@@ -345,3 +345,32 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await expect(untitledRows).toHaveCount(before);
   await expect(page.getByTestId(`file:blank-page-${stamp}.md`)).toBeVisible();
 });
+
+test('a blank document that opens late leaves the cursor where the person has gone meanwhile (0135)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  // The live editing held back: the blank document opens only once it is let through.
+  let letThrough!: () => void;
+  const through = new Promise<void>((resolve) => (letThrough = resolve));
+  await page.routeWebSocket(/\/collab/, async (ws) => {
+    await through;
+    ws.connectToServer();
+  });
+  await page.goto(`/?token=${E2E.token}&name=Late&email=late%40example.org`);
+  const plus = page.getByRole('button', { name: 'New document', exact: true });
+  await plus.click({ button: 'right' });
+  await page.getByTestId('context:new-file').click();
+  const dialog = page.getByTestId('new-file');
+  const title = dialog.locator('input[name="title"]');
+  await title.fill(`Late notes ${stamp}`);
+
+  // The blank document opens: its title does not take the cursor from the dialog.
+  letThrough();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('');
+  await expect(title).toBeFocused();
+  await page.keyboard.type(' again');
+  await expect(title).toHaveValue(`Late notes ${stamp} again`);
+  await expect(page.getByTestId('new-file-path')).toContainText(`late-notes-${stamp}-again.md`);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});

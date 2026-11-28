@@ -2,21 +2,25 @@
 // (typst.ts: its module and the glue it is driven by) and the fonts Typst comes with.
 //
 //   KURAA_PANDOC_WASM, KURAA_TYPST_WASM,   named by whoever starts the host (the
-//   KURAA_TYPST_FONTS                       desktop app: the copies in its resources)
+//   KURAA_TYPST_FONTS                       Electron app: the copies in its resources)
 //   render/ beside this module              a bundle that carries them (the server's)
-//   the cache folder, the dependency        where scripts/fetch-render-tools.mjs keeps
-//                                           pandoc and the fonts, once per computer, and
-//                                           typst.ts as installed (development)
+//   the cache folder                        where they are fetched when first needed
+//                                           (fetch.ts, 0135), once per computer, as
+//                                           scripts/fetch-render-tools.mjs does in a checkout
+//   the dependency                          typst.ts as installed (development)
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sources from './sources.json' with { type: 'json' };
 
-export const PANDOC_VERSION = '3.14';
+export const PANDOC_VERSION = sources.pandoc.version;
 /** Typst's version (typst.ts 0.8.0-rc4 builds it), and the tag of its fonts. */
-export const TYPST_VERSION = '0.15.1';
+export const TYPST_VERSION = sources.typst.typst;
 const GLUE = 'typst_ts_web_compiler.mjs';
+/** Where fetch.ts keeps typst.ts in the cache (sources.json's version). */
+const TYPST_FOLDER = `typst-ts-${sources.typst.version}`;
 const MODULE = 'typst_ts_web_compiler_bg.wasm';
 
 /** The folder scripts/fetch-render-tools.mjs keeps them in (as it has it). */
@@ -55,7 +59,7 @@ function installed(): string | null {
 
 /** Typst's compiler (its module and glue) and its fonts, if all are here. */
 export function typstParts(): { glue: string; module: string; fonts: string } | null {
-  const dir = first(process.env.KURAA_TYPST_WASM, beside('render', 'typst'), installed());
+  const dir = [process.env.KURAA_TYPST_WASM, beside('render', 'typst'), join(cacheDir(), TYPST_FOLDER), installed()].find((d) => !!d && existsSync(join(d, GLUE)) && existsSync(join(d, MODULE))) ?? null;
   const fonts = first(process.env.KURAA_TYPST_FONTS, beside('render', 'typst-fonts'), join(cacheDir(), `typst-fonts-v${TYPST_VERSION}`));
   if (!dir || !fonts || !existsSync(join(dir, GLUE)) || !existsSync(join(dir, MODULE))) return null;
   return { glue: join(dir, GLUE), module: join(dir, MODULE), fonts };

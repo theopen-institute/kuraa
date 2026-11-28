@@ -493,7 +493,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                   <span v-if="t.error && !toolBusy(t)" class="component-about component-unavailable">{{ S.components.failed(t.error) }}</span>
                 </td>
                 <td class="component-cell">
-                  <template v-if="tools.allowInstalls">
+                  <template v-if="tools.allowInstalls || t.always">
                     <button
                       v-if="t.state === 'absent' || t.state === 'downloading'"
                       type="button"

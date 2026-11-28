@@ -6,28 +6,68 @@
 // R Markdown, whose chunks are code, is still the R engine's, as is a PDF a
 // header asks LaTeX for, where code runs.
 //
-// Where the programs are: where.ts (the desktop app's resources, a bundle's
-// render/ folder, or scripts/fetch-render-tools.mjs's cache).
-import { defineRunComponent, type Renderer, type RenderFormat } from '@kuraa/run-kit';
+// Where the programs are: where.ts (the Electron app's resources, a bundle's
+// render/ folder, or the cache). Not there, they are fetched when first needed
+// (0135, fetch.ts): a render answers with what it needs downloaded, which people
+// are offered, and rendered again once it is here.
+import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat } from '@kuraa/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
+import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
 import { latexAsked, renderMarkdown } from './render.js';
 import { pandocWasm, typstParts } from './where.js';
 
 export { PANDOC_VERSION, TYPST_VERSION, cacheDir, pandocWasm, typstParts } from './where.js';
+export { fetchPandoc, fetchTypst, fetchTypstCompiler, fetchFonts, untar, sources } from './fetch.js';
 export { sealGlue } from './typst.js';
 export { headerOf, headerOptions } from './header.js';
 
-const NO_PANDOC = 'pandoc is not on this computer (it comes with the app; in a checkout, `node scripts/fetch-render-tools.mjs` fetches it).';
-const NO_TYPST = 'Making a PDF needs Typst’s fonts, which are not on this computer (they come with the app; in a checkout, `node scripts/fetch-render-tools.mjs` fetches them).';
+const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
+const NEEDS_PANDOC = `Rendering this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}).`;
+const NEEDS_TYPST = `Making a PDF needs Typst and its fonts, downloaded once for this computer (${mb(sources.typst.bytes + sources.fonts.bytes)}).`;
+const IMPORT_NEEDS_PANDOC = `Importing this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}): Settings › Components › Tools, or render a document to download it there.`;
+
+/** Size and time of what is here, as the cache has it; or, for a copy something carries (the Electron app, a bundle), its being here. */
+async function presence(folders: string[], here: boolean): Promise<{ size: number; at: string } | null> {
+  if (!here) return null;
+  const parts = await Promise.all(folders.map((f) => fetched(f)));
+  if (parts.every((p) => p)) return { size: parts.reduce((n, p) => n + p!.size, 0), at: parts.map((p) => p!.at).sort().at(-1)! };
+  return { size: 0, at: '' };
+}
+
+/** What it fetches when first needed (0135). */
+export const pandocDownloads: RendererDownload[] = [
+  {
+    id: 'pandoc',
+    label: 'pandoc',
+    description: 'Renders Markdown to HTML, Word and EPUB, and imports Word, OpenDocument, RTF, EPUB and HTML documents, on this computer, running no code of theirs.',
+    version: sources.pandoc.version,
+    downloadBytes: sources.pandoc.bytes,
+    present: () => presence([FOLDERS.pandoc], !!pandocWasm()),
+    fetch: async ({ progress, signal }) => void (await fetchPandoc(progress, signal)),
+    remove: () => removeFetched(FOLDERS.pandoc),
+  },
+  {
+    id: 'typst',
+    label: 'Typst',
+    description: 'Makes PDFs from Markdown (with pandoc) on this computer, with the fonts it comes with.',
+    version: sources.typst.typst,
+    downloadBytes: sources.typst.bytes + sources.fonts.bytes,
+    present: () => presence([FOLDERS.typst, FOLDERS.fonts], !!typstParts()),
+    fetch: ({ progress, signal }) => fetchTypst(progress, signal),
+    remove: async () => {
+      await removeFetched(FOLDERS.typst);
+      await removeFetched(FOLDERS.fonts);
+    },
+  },
+];
 
 export const pandocRenderer: Renderer = {
   id: 'pandoc',
   label: 'pandoc and Typst',
   extensions: ['.md', '.markdown'],
   formats: ['html', 'docx', 'pdf', 'epub'],
-  async unavailable(format: RenderFormat) {
-    if (!pandocWasm()) return NO_PANDOC;
-    if (format === 'pdf' && !typstParts()) return NO_TYPST;
+  // What it lacks is downloaded when first needed (render answers with `needs`): nothing makes it unavailable.
+  async unavailable(_format: RenderFormat) {
     return null;
   },
   async prefersEngine(req) {
@@ -37,16 +77,19 @@ export const pandocRenderer: Renderer = {
   },
   async render(ctx, req) {
     const wasm = pandocWasm();
-    if (!wasm) return { ok: false, message: NO_PANDOC, log: '' };
-    return renderMarkdown(ctx, req, { wasm, typst: typstParts() });
+    if (!wasm) return { ok: false, message: NEEDS_PANDOC, log: '', needs: { tool: 'pandoc' } };
+    const typst = typstParts();
+    if (req.format === 'pdf' && !typst) return { ok: false, message: NEEDS_TYPST, log: '', needs: { tool: 'typst' } };
+    return renderMarkdown(ctx, req, { wasm, typst });
   },
   // Importing (0116): Word, OpenDocument, RTF, EPUB and HTML into Markdown.
   convertsFrom: Object.keys(READERS),
   async convert(ctx, req) {
     const wasm = pandocWasm();
-    if (!wasm) return { ok: false, message: NO_PANDOC, log: '' };
+    if (!wasm) return { ok: false, message: IMPORT_NEEDS_PANDOC, log: '' };
     return convertToMarkdown(ctx, req, wasm);
   },
+  downloads: pandocDownloads,
 };
 
 export default defineRunComponent({

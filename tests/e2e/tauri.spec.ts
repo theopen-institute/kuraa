@@ -265,15 +265,20 @@ test('opens folders with the system’s dialog: from the page, from the menu, an
   }
 });
 
-test('renders with the pandoc and Typst it carries, and saves what it renders where the person says', async () => {
+test('renders after downloading pandoc when first needed, and saves what it renders where the person says', async () => {
   const dir = makeRepo();
-  // Only its own copies: the computer's cache pointed at nothing.
-  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS, env: { KURAA_RENDER_TOOLS: mkdtempSync(join(tmpdir(), 'kuraa-no-render-tools-')) } });
+  // Nothing on this computer yet: the cache pointed at an empty folder (the app carries no pandoc: 0135).
+  const cache = mkdtempSync(join(tmpdir(), 'kuraa-no-render-tools-'));
+  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS, env: { KURAA_RENDER_TOOLS: cache } });
   try {
     await openNotes(app);
     await click(app, 'document-menu-button');
     await click(app, 'menu-export');
-    await app.waitFor(inPage(`return ($t('render-status')?.textContent ?? '').includes('Rendered to HTML.');`), { timeout: 60_000 });
+    // The render says it needs pandoc, and offers to download it; once downloaded (checked), it renders.
+    await app.waitFor(inPage(`return ($t('render-download-tool')?.textContent ?? '').startsWith('Download pandoc');`), { timeout: 30_000 });
+    await click(app, 'render-download-tool');
+    await app.waitFor(inPage(`return ($t('render-status')?.textContent ?? '').includes('Rendered to HTML.');`), { timeout: 120_000 });
+    expect(existsSync(join(cache, 'pandoc-3.14', 'pandoc.wasm'))).toBe(true);
     // Shown in a sandboxed frame (no script of the page's reaches it): what it was given.
     await app.waitFor(inPage(`return ($t('render-frame')?.srcdoc ?? '').includes('Field notes');`));
     // Saved as HTML…: the system's save dialog says where (answered here), and the file is there.

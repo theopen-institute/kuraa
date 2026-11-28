@@ -25,12 +25,13 @@ import {
   DEFAULT_POLICY, parseSize, readWorkspaceFile, writeWorkspaceFile,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent,
-  type Tool, type ToolUse,
+  type RendererDownload, type Tool, type ToolUse,
 } from '@kuraa/run-kit';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
 import type { RunComponents } from './components.js';
 import { renameOver } from './files.js';
 import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
+import { downloadInfo, startDownload, startRemove } from './render-downloads.js';
 
 export interface RunOptions {
   /** Engines to turn on, by id: ['r']. None: running is off. */
@@ -421,6 +422,20 @@ export class Runner {
     return this.o.components.tools.get(id);
   }
 
+  /** What renderers that need no environment fetch when first needed (0135: pandoc, Typst), whether or not code runs here. */
+  renderDownloads(): RendererDownload[] {
+    return [...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []);
+  }
+
+  renderDownload(id: string): RendererDownload | undefined {
+    return this.renderDownloads().find((d) => d.id === id);
+  }
+
+  /** Whether there is a tool or a renderer's download by this id. */
+  hasTool(id: string): boolean {
+    return !!this.tool(id) || !!this.renderDownload(id);
+  }
+
   /** Where installers run, and the environment's architecture. Throws, saying why, if code cannot run here. */
   private async toolEnv(): Promise<ToolEnv> {
     if (!this.enabled) throw new Error('Running code is turned off on this host, and tools are used only where code runs.');
@@ -439,11 +454,14 @@ export class Runner {
   async listTools(): Promise<{ allowInstalls: boolean; arch: string | null; tools: ToolInfo[] }> {
     const arch = this.enabled ? ((await this.status(this.env!)).arch ?? null) : null;
     const tools = await Promise.all([...this.o.components.tools.values()].map((t) => this.tools.info(t, arch)));
-    return { allowInstalls: this.allowInstalls && this.enabled, arch, tools };
+    const downloads = await Promise.all(this.renderDownloads().map((d) => downloadInfo(d)));
+    return { allowInstalls: this.allowInstalls && this.enabled, arch, tools: [...downloads, ...tools] };
   }
 
   /** Start downloading a tool (or join its download). Resolves once it has started; `done` when it has finished. */
   async downloadTool(id: string): Promise<{ ok: boolean; message: string; done: Promise<ToolResult> }> {
+    const download = this.renderDownload(id);
+    if (download) return startDownload(download, (m) => this.o.log(m));
     const tool = this.toolOrThrow(id);
     if (!this.allowInstalls) return refused('Downloading tools is turned off in this host’s Settings (Let documents install packages and download tools).');
     const env = await this.toolEnv();
@@ -456,6 +474,8 @@ export class Runner {
   }
 
   async removeTool(id: string): Promise<{ ok: boolean; message: string; done: Promise<ToolResult> }> {
+    const download = this.renderDownload(id);
+    if (download) return startRemove(download, (m) => this.o.log(m));
     const tool = this.toolOrThrow(id);
     if (!this.allowInstalls) return refused('Removing tools is turned off in this host’s Settings (Let documents install packages and download tools).');
     const done = this.tools.remove(tool);
@@ -577,6 +597,9 @@ export class Runner {
 
   /** What to offer people for a tool a render needs: its name and size, if they may download it here. */
   toolOffer(id: string): { tool: string; label: string; downloadBytes: number } | null {
+    // A renderer's download (0135) is offered whether or not code runs here: it runs none.
+    const download = this.renderDownload(id);
+    if (download) return { tool: download.id, label: download.label, downloadBytes: download.downloadBytes };
     const tool = this.tool(id);
     return tool && this.allowInstalls ? { tool: tool.id, label: tool.label, downloadBytes: tool.downloadBytes } : null;
   }

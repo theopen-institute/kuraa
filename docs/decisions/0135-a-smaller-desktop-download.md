@@ -1,0 +1,50 @@
+# 0135 · A smaller desktop download: pandoc and Typst when first needed, and a Node of our own
+
+> Changes [0107](0107-rendering-without-podman.md) and [0113](0113-typst-sealed-in-webassembly.md) (pandoc and
+> Typst came with the app) for the Tauri app ([0127](0127-a-tauri-shell.md)).
+
+The owner, shown what the Tauri app's 88 MB download is made of (Node 37 MB, pandoc 16, git 14, Typst 10,
+its fonts 6, the shell 1): *"slim down node, and make pandoc/typst/fonts install on demand"*. Not every
+person renders, nor on every device; and Node carried data and parts the hub never uses.
+
+## pandoc and Typst, fetched when first needed
+
+- **The renderer says what it downloads** (`Renderer.downloads` in run-kit, a `RendererDownload` each:
+  what it is, how big, whether it is here, how to fetch and remove it). `@kuraa/render-pandoc` has two:
+  **pandoc** (pandoc.wasm, 17 MB), and **Typst** (typst.ts's module and glue, 11 MB, with its fonts,
+  10 MB).
+- **A render asks for what it lacks** rather than failing: with no pandoc, `render` answers with `needs:
+  { tool: 'pandoc' }` (a PDF, once pandoc is here, `typst`), as a render already asked for LaTeX. The
+  Preview shows *Download pandoc (about 17 MB)*, follows the download, and renders again once it is
+  here. Nothing is unavailable meanwhile: the render buttons stay.
+- **Listed with the tools** (Settings › Components › Tools), downloaded and removed through the same
+  routes (`/api/tools`, `render-downloads.ts`), but **whether or not code runs here**: they run in the
+  host and run no one's code, unlike the tools, which install through the environment. `ToolInfo.always`
+  says so to the client. One download of each at a time, for every host in the process.
+- **Checked, kept once per computer**: each comes from where `packages/render-pandoc/src/sources.json`
+  says (pandoc's GitHub release; typst.ts's npm package, against the lockfile's own integrity hash; the
+  fonts from typst-assets, each by its sha256), and is kept in the render-tools cache folder `where.ts`
+  already looked in, made whole under another name before it takes its own. `scripts/fetch-render-tools.mjs`
+  (a checkout's) reads the same `sources.json`.
+- **Importing** (0116) needs pandoc too: without it, the import says to download it (Settings, or by
+  rendering once).
+- **The Tauri app carries neither.** The Electron app (until it goes) and the server's release still do.
+
+## A Node of our own
+
+`apps/tauri/scripts/build-node.mjs` builds Node from nodejs.org's source (checked) with ICU's English data
+only (`small-icu`) and without npm, Corepack, Amaro (TypeScript), the inspector and SQLite: the hub
+formats numbers and compares names in English, and normalises Unicode (all of which small-icu has); it
+uses none of the rest. The page runs in the system's webview, with the system's own ICU. Packed as
+nodejs.org packs its builds.
+
+The **Node workflow** (`.github/workflows/node.yml`, run by hand when `NODE_VERSION` changes) builds it on
+each platform the app ships on and publishes the archives, with their checksums, as a release of its own
+(`node-v<version>-kuraa`, which is not a version of Kuraa). `fetch-node.mjs` takes ours for every target
+whose checksum is pinned in its `SLIM`, and nodejs.org's otherwise (or with `KURAA_NODE=official`).
+
+## Not done
+
+- **git** (14 MB) still comes with the app: it is what makes every device run the same git, and no one
+  need install one.
+- Typst's fonts are fetched with Typst, not one by one as documents use them.

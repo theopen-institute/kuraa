@@ -397,6 +397,32 @@ export interface Renderer {
    * the Markdown names them by `media` paths. Given nothing of the workspace.
    */
   convert?(ctx: RendererContext, req: ConvertRequest): Promise<ConvertResult>;
+  /**
+   * What it downloads when it is first needed, rather than coming with the app
+   * (0135): pandoc, Typst. Its `render` answers with `needs` (a download's id)
+   * while one it needs is not here; the host lists them with the tools, and
+   * downloads one when asked (whether or not code runs here: they run none).
+   */
+  downloads?: RendererDownload[];
+}
+
+/** Something a renderer that needs no environment fetches when it is first needed (0135), kept once per computer. */
+export interface RendererDownload {
+  /** A short id: 'pandoc'. A render's `needs` names it. */
+  id: string;
+  /** Its name, as people know it: 'pandoc'. */
+  label: string;
+  /** A sentence on what it is for (the Components panel). */
+  description: string;
+  version: string;
+  /** Roughly how much it downloads, in bytes. */
+  downloadBytes: number;
+  /** Whether it is on this computer: its size there and when it came, or null. */
+  present(): Promise<{ size: number; at: string } | null>;
+  /** Fetch it (checked), saying how far it has come, in plain words. */
+  fetch(o: { progress(message: string): void; signal?: AbortSignal }): Promise<void>;
+  /** Remove what was fetched (a copy something else carries stays). */
+  remove(): Promise<void>;
 }
 
 /** A file to convert into Markdown (0116). */

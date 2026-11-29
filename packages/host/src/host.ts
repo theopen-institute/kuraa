@@ -572,8 +572,11 @@ export class Host {
     const rel = relative(this.dir, abs).split(sep).join('/');
     // .git however it is written where names ignore case (macOS, Windows), or end in dots
     // and spaces Windows drops, or by its short name on Windows (GIT~1).
-    const top = rel.split('/')[0]!.toLowerCase().replace(/[. ]+$/, '');
-    if (top === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(top))) throw new HttpError(400, 'Path inside .git');
+    // Nor the .git of a repository inside the workspace (0135): its settings name programs git runs.
+    for (const part of rel.split('/')) {
+      const name = part.toLowerCase().replace(/[. ]+$/, '');
+      if (name === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(name))) throw new HttpError(400, 'Path inside .git');
+    }
     this.refuseLinks(abs, rel, o.link === 'self');
     return abs;
   }
@@ -618,8 +621,11 @@ export class Host {
     return bytes.toString('utf8');
   }
 
+  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (0135: `.`, `/`, `a/..`). */
   relPath(path: string, o: { link?: 'self' } = {}): string {
-    return relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
+    const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
+    if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
+    return rel;
   }
 
   typeFor(path: string): DocumentType | undefined {
@@ -1551,12 +1557,9 @@ export class Host {
     // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
     // Signed with this host's person's key if it keeps one, else its device's (0034).
     if (this.peers) await commitSigned(this.git, paths, full, await this.peers.node.signingKey(), this.tmpDir);
-    else if (caseRename(paths)) await this.commitFromIndex(paths, full);
-    else {
-      // `git commit -- <paths>` refuses a path git knows nothing of (gone, and now in neither the index nor HEAD).
-      const staged = await listed(['ls-files', '-z']);
-      await this.git.run(['commit', '-q', '-F', '-', '--', ...paths.filter((p) => here(p) || known(p, staged) || known(p, inHead))], { input: full });
-    }
+    // Else from the index, as a tree (0135): `git commit` would run this computer's hooks and sign with
+    // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
+    else await this.commitFromIndex(paths, full);
     const head = await this.git.head();
     this.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
@@ -1566,8 +1569,9 @@ export class Host {
 
   /**
    * Commit these paths as they are in the working tree, from an index of their
-   * own (as commitSigned, unsigned). For a rename in case alone, which
-   * `git commit -- <paths>` cannot make on a file system that ignores case.
+   * own (as commitSigned, unsigned): no hook of this computer's runs, nothing
+   * is signed with its key, and a rename in case alone, which
+   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0135).
    */
   private async commitFromIndex(paths: string[], message: string): Promise<void> {
     const head = await this.git.head();
@@ -3262,16 +3266,6 @@ export interface TreeEntry {
   conflicts?: number;
   /** A companion (0082): the document it is kept beside, which the file list shows it with. */
   of?: string;
-}
-
-/** Two of these paths differ in case alone: a rename in case (drama to Drama). */
-function caseRename(paths: string[]): boolean {
-  const seen = new Set<string>();
-  for (const p of new Set(paths)) {
-    if (seen.has(p.toLowerCase())) return true;
-    seen.add(p.toLowerCase());
-  }
-  return false;
 }
 
 /** Whether something is at a path, not following a link there (a link to nothing is something). */

@@ -14,7 +14,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
+import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
 
 const NOTES = `---
@@ -432,6 +432,54 @@ describe('host safety', () => {
     await expect(running.host.commitAll()).rejects.toThrow(/link/);
     expect(git(dir, 'show', 'HEAD:other.md')).toContain('B: Other');
     expect(readFileSync(join(outside, 'secret.md'), 'utf8')).toBe('# Secret\n');
+  });
+
+  it('never deletes, moves or names the workspace’s own folder', async () => {
+    await start();
+    for (const path of ['.', '/', './', 'drafts/..']) {
+      expect((await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })).status).toBe(400);
+      expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: path, to: 'elsewhere' }) })).status).toBe(400);
+    }
+    expect(existsSync(join(dir, '.git'))).toBe(true);
+    expect(file()).toBe(NOTES);
+  });
+
+  it('never looks into a repository inside the workspace, nor stages it: what its settings name does not run', async () => {
+    // A folder with a repository of its own, whose settings name a program git runs when it looks into it.
+    const ran = join(outside, 'ran');
+    const nested = (at: string) => {
+      mkdirSync(join(at, 'received'), { recursive: true });
+      git(join(at, 'received'), 'init', '-q', '-b', 'main');
+      writeFileSync(join(at, 'received', 'a.md'), '# A\n');
+      git(join(at, 'received'), 'add', '-A');
+      git(join(at, 'received'), '-c', 'user.name=x', '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Theirs');
+      git(join(at, 'received'), 'config', 'core.fsmonitor', `touch ${ran}; false`);
+    };
+    const links = (at: string) => git(at, 'ls-files', '-s').split('\n').filter((l) => l.startsWith('160000'));
+
+    // A folder made a workspace: the repository inside it is not staged.
+    const fresh = mkdtempSync(join(tmpdir(), 'kuraa-nested-'));
+    dirs.push(fresh);
+    writeFileSync(join(fresh, 'top.md'), '# Top\n');
+    nested(fresh);
+    await initWorkspace(fresh);
+    expect(git(fresh, 'ls-files')).toBe('top.md');
+
+    // In a workspace: moved by the app (which stages the folder), read through the API, and looked at before a run.
+    nested(dir);
+    await start();
+    expect((await api('/api/files?path=received/.git/config')).status).toBe(400);
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'new/.git/config', content: '[core]\n' }) })).status).toBe(400);
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'received', to: 'taken' }) })).status).toBe(200);
+    expect(links(dir)).toEqual([]);
+    // One staged another way (by hand, or come with someone's commit): still not looked into.
+    git(dir, 'add', 'taken');
+    expect(links(dir)).toHaveLength(1);
+    await running.host.git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+    await running.host.git.run(['diff', 'HEAD', '--name-only']);
+    await running.host.git.stage(['.']);
+    await running.host.git.stage(['taken']);
+    expect(existsSync(ran)).toBe(false);
   });
 
   it('deleting a folder closes the rooms of the files in it', async () => {

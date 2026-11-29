@@ -859,13 +859,26 @@ watch([() => props.jumpToConflict, view], ([jump, v]) => {
   emit('jumped');
 }, { immediate: true });
 
-// Asked to start in the title (a new document).
+// Asked to start in the title (a new document), once it is open: unless the person has gone elsewhere
+// meanwhile (a dialog opened, a field typed in, while the document was still opening), whose typing
+// would then go into the title (0139).
+let titleAskedFrom: Element | null = null;
 watch([() => props.focusTitle, view], async ([want, v]) => {
-  if (!want || !v) return;
+  if (!want) {
+    titleAskedFrom = null;
+    return;
+  }
+  titleAskedFrom ??= document.activeElement;
+  if (!v) return;
   await nextTick();
-  const title = mount.value?.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
-  if (title) title.focus();
-  else v.focus();
+  const now = document.activeElement;
+  const elsewhere = !!now && now !== document.body && now !== titleAskedFrom && !mount.value?.contains(now);
+  titleAskedFrom = null;
+  if (!elsewhere) {
+    const title = mount.value?.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
+    if (title) title.focus();
+    else v.focus();
+  }
   emit('titleFocused');
 }, { immediate: true });
 

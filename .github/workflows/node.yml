@@ -75,6 +75,8 @@ jobs:
   publish:
     needs: build
     if: ${{ !cancelled() }}
+    # One run adds to the release at a time.
+    concurrency: node-publish
     runs-on: ubuntu-latest
     permissions:
       contents: write

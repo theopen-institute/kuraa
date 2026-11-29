@@ -105,6 +105,23 @@ export function huesFor(people: string[]): Map<string, number> {
   return out;
 }
 
+/**
+ * Each person's colour in a thread, where they kept one in what they wrote: the first of theirs that kept one (those
+ * with none take a hue, huesFor). A colour is anyone's to write in their annotations, another's among them, so one that
+ * someone earlier in the thread has is not taken again (0136): two people in one thread never look alike, whatever
+ * their annotations say.
+ */
+export function ownColours(messages: Pick<Message, 'person' | 'color'>[]): Map<string, string> {
+  const own = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const m of messages) {
+    if (!m.color || own.has(m.person) || taken.has(m.color.toLowerCase())) continue;
+    own.set(m.person, m.color);
+    taken.add(m.color.toLowerCase());
+  }
+  return own;
+}
+
 /** What reads on a colour: dark on a light one (#rrggbb), else white. */
 function inkOn(hex: string | undefined): string {
   if (!hex) return '#fff';
@@ -174,9 +191,7 @@ export function threadView(o: ThreadOptions): ThreadView {
     if (!t) return;
     const folded = o.id !== 'new' && loadFolded().has(o.id);
     const people = [...new Map(t.messages.map((m) => [m.person, m])).values()];
-    // Each person's colour: their own (the first of their messages that kept one), else a hue from their identity.
-    const own = new Map<string, string>();
-    for (const m of t.messages) if (m.color && !own.has(m.person)) own.set(m.person, m.color);
+    const own = ownColours(t.messages);
     const hues = huesFor(t.messages.map((m) => m.person).filter((p) => !own.has(p)));
     const colour = (person: string) => own.get(person) ?? `hsl(${hues.get(person) ?? 160} 45% 42%)`;
     const paint = (e: HTMLElement, person: string) => {

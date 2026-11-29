@@ -226,7 +226,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         if (!running.hub.hub.joinsUnderWay || Date.now() - since > 3600_000) return fn();
         setTimeout(() => whenIdle(fn, since), 5000).unref();
       };
-      autoUpdate({ ...o.released, all: !!(o.autoUpdateAll || values['auto-update-all']), log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), workspaces: () => running.hub.hub.listing().workspaces.length });
+      autoUpdate({ ...o.released, all: !!(o.autoUpdateAll || values['auto-update-all']), log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), workspaces: () => running.hub.hub.openWorkspaces });
     }
   }
 }

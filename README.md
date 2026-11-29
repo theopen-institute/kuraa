@@ -387,7 +387,7 @@ Members learn them from it, and invite links made from then on carry them. With
 the release key, puts it beside the one running, and restarts to use it at night (between 3 and 5),
 or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). A
 release that changes how devices sync (its protocol) is held until devices of two of its workspaces
-run it (of its one, if it holds one), so it does not leave every member behind overnight, nor take
+run it (of its one, if it holds one; of those that open, [0153](docs/decisions/0153-a-hold-counts-workspaces-that-open.md)), so it does not leave every member behind overnight, nor take
 it on one member's word; `--auto-update-all` takes it at once
 ([decisions 0112](docs/decisions/0112-server-hardening.md), [0121](docs/decisions/0121-server-review.md)). Removed
 from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`

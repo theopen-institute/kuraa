@@ -62,6 +62,8 @@ export interface ToolInfo {
   note: string | null;
   /** If it has parts: what they are called, and how many were added on this computer. */
   parts: { label: string; added: number } | null;
+  /** Fetched by the host itself (a renderer's: pandoc, Typst, 0135): downloadable and removable whether or not code runs here. */
+  always?: boolean;
 }
 
 /** What an install needs from the host: where to run it and with what limits. */

@@ -44,6 +44,8 @@ export interface ToolInfo {
   unavailable: string | null;
   note: string | null;
   parts: { label: string; added: number } | null;
+  /** Fetched by the host itself (pandoc, Typst: 0135): downloadable whether or not code runs there. */
+  always?: boolean;
 }
 export interface ToolsInfo {
   /** People here may download tools and remove them. */

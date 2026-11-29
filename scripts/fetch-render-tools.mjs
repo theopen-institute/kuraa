@@ -21,38 +21,19 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, env, exit, pid, platform, stderr, stdout } from 'node:process';
 
-export const PANDOC = {
-  version: '3.14',
-  url: 'https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-wasm.zip',
-  sha256: '84e1023db1892cfdeb9ee518b8d95e6f6c667bbde7c99f24ec889a2099367ee5',
-};
+// What is fetched, and its checksums: @kuraa/render-pandoc's sources.json, which the app fetches from too
+// when it is first needed (0135).
+const SOURCES = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'packages', 'render-pandoc', 'src', 'sources.json'), 'utf8'));
+export const PANDOC = SOURCES.pandoc;
 /** The fonts Typst comes with, as typst-assets has them at this tag (Typst's version). */
-export const FONTS_TAG = 'v0.15.1';
-const FONTS = [
-  ['DejaVuSansMono-Bold.ttf', 'bce60f1b4421acd9ea51ba6623d7024ecbe6817a953e3654df62a5e6bdf8f769'],
-  ['DejaVuSansMono-BoldOblique.ttf', '91713a71d550bba22c2a6b2bb2a9ad8f9a159e12e4e9f0a5b2677998ba21213e'],
-  ['DejaVuSansMono-Oblique.ttf', '742097840c541870e8d6dc5c9b37bb1ceeea6c0dedd1d475faf903ef9df734b0'],
-  ['DejaVuSansMono.ttf', 'b4a6c3e4faab8773f4ff761d56451646409f29abedd68f05d38c2df667d3c582'],
-  ['LibertinusSerif-Bold.otf', '0264914210ed51b3231ebc92ce529e9f2e166ba9eebf0cd4a579558690a27b64'],
-  ['LibertinusSerif-BoldItalic.otf', '47a665259f09f554f5d133d7718cdad43ff462c6a6b2328f38023465e62d57ce'],
-  ['LibertinusSerif-Italic.otf', '9a393d63d6e05f620d3dc0190dfd35a8ede58c0808cf0fc9de7fcb9c723e4c24'],
-  ['LibertinusSerif-Regular.otf', 'fcf06307a77367394fcb0ccb241e59eea70dba3d732be309647611224679c733'],
-  ['LibertinusSerif-Semibold.otf', 'a4b3f28e85881db34695c1f005e4c79233a6caf3a2bd286c9b418c025fb99308'],
-  ['LibertinusSerif-SemiboldItalic.otf', '397f0d7aba35ae6a988948ae046c14c6b1e0d270fcc6e292b8bc29fd625c6101'],
-  ['NewCM10-Bold.otf', '40b0b32b63655fe802679ee4a14adb29c762a4712095d9c84cf7df7852b5152e'],
-  ['NewCM10-BoldItalic.otf', 'fb53f43500c8ffbcc6dfdea5a519961d475543174ea2a0dcbe16c08510299fdf'],
-  ['NewCM10-Italic.otf', 'a55d07607eec48889b6e7e7d51d7703c3beb915a39690f34fe01b4e2a744a9d6'],
-  ['NewCM10-Regular.otf', '328698d764ccdf7acf6bc1088aefd83a237f6a1d8b812de1e77ac5e4483bf3d1'],
-  ['NewCMMath-Bold.otf', 'c6c0e060da57d4f44274705afb956013047231dc62be5a4b02a351ab0dc43f2f'],
-  ['NewCMMath-Book.otf', '2ea09ebc9167b1e1a66f31390dc917f2d4004ecfca72d51b28010e4ad6becd95'],
-  ['NewCMMath-Regular.otf', 'd66ac1cc91c55c24d3636ae2df1238076debdff51841f9893fc5419cc2df3df7'],
-];
+export const FONTS_TAG = SOURCES.fonts.tag;
+const FONTS = SOURCES.fonts.files;
 
 /** The folder kept once per computer (as @kuraa/render-pandoc's where.ts has it). */
 export function cacheDir() {
@@ -109,7 +90,7 @@ export async function fetchPandoc(cache = cacheDir()) {
 export async function fetchFonts(cache = cacheDir()) {
   const dir = join(cache, `typst-fonts-${FONTS_TAG}`);
   const fetched = await fill(dir, async (tmp) => {
-    for (const [name, sha256] of FONTS) writeFileSync(join(tmp, name), await download(`https://raw.githubusercontent.com/typst/typst-assets/${FONTS_TAG}/files/fonts/${name}`, sha256));
+    for (const [name, sha256] of FONTS) writeFileSync(join(tmp, name), await download(`${SOURCES.fonts.base}${name}`, sha256));
   });
   stdout.write(`Typst's fonts (${FONTS_TAG}): ${fetched ? 'fetched' : 'already there'}\n`);
   return dir;

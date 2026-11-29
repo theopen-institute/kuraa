@@ -14,9 +14,16 @@ import { join } from 'node:path';
 import { readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
 import { MANIFEST, readManifest } from './packages.js';
 import { checkedLock } from './renv-lock.js';
+import pins from './pins.json' with { type: 'json' };
 
-/** The starter set: R with the tidyverse (and the system libraries most packages need). */
-export const DEFAULT_IMAGE = 'docker.io/rocker/tidyverse:4.5';
+/**
+ * The starter set: R with the tidyverse (and the system libraries most packages
+ * need), pinned by the digest of its multi-architecture index (pins.json), so
+ * that what is published under its tag next is not taken unseen (0136).
+ */
+export const DEFAULT_IMAGE = pins.image;
+/** Its name without the digest: a workspace naming it so (as before it had one) is given the pinned image. */
+const DEFAULT_NAME = DEFAULT_IMAGE.slice(0, DEFAULT_IMAGE.indexOf('@'));
 // Never starting with '-', so a name cannot pass for an option to apt-get or install2.r.
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
 const IMAGE = /^[A-Za-z0-9./:@_-]+$/;
@@ -69,8 +76,10 @@ const names = (v: unknown, what: string): string[] => {
  */
 export function imageRecipe(requirements: unknown, workspace: string, options?: unknown, allowInstalls = false): ImageRecipe {
   const req = (requirements ?? {}) as Requirements;
-  const image = req.image === undefined ? DEFAULT_IMAGE : String(req.image);
-  if (!IMAGE.test(image)) throw new Error('.kuraa/run.json: r.image is not an image name.');
+  const named = req.image === undefined ? DEFAULT_IMAGE : String(req.image);
+  if (!IMAGE.test(named)) throw new Error('.kuraa/run.json: r.image is not an image name.');
+  // Any other name, with a digest or without, is taken as it is, where the host allows it.
+  const image = named === DEFAULT_NAME ? DEFAULT_IMAGE : named;
   const allowed = [DEFAULT_IMAGE, ...((options as ROptions | undefined)?.images ?? [])];
   if (!allowed.includes(image)) {
     throw new Error(`.kuraa/run.json asks for the image ${image}, which this host does not allow. It allows ${allowed.join(', ')}; whoever runs the host can allow more with --r-image.`);

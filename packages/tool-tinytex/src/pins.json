@@ -1,0 +1,4 @@
+{
+  "$comment": "What TinyTeX's installer image is built from (decision 0136): Ubuntu by the digest of its multi-architecture index, the tag kept to be read. node scripts/pin-images.mjs says what it points to now; --write pins it to that.",
+  "image": "docker.io/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
+}

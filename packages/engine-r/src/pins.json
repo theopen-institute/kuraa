@@ -1,0 +1,4 @@
+{
+  "$comment": "What the R image is built from (decision 0136): the default base image by the digest of its multi-architecture index, the tag kept to be read. node scripts/pin-images.mjs says what it points to now; --write pins it to that.",
+  "image": "docker.io/rocker/tidyverse:4.5@sha256:595cc85b8e8a59a23e224a241ea4289bf607d8e0d15e5a91490da684b7fdeacc"
+}

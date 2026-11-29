@@ -13,10 +13,14 @@
 // The installer's image is Ubuntu 24.04, the base of the default R image
 // (rocker/tidyverse), so its layers are already on the computer, with perl
 // (tlmgr), curl, xz, fontconfig and gpg (tlmgr verifies CTAN's signature with
-// it). It is small and does not change when the R image does.
+// it). It is small and does not change when the R image does. It is pinned by
+// the digest of its multi-architecture index (pins.json; scripts/pin-images.mjs
+// updates it), so that what is published under its tag next is not taken
+// unseen (0136).
 import { defineRunComponent, type Tool } from '@kuraa/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';
 import { missingParts, validPart } from './missing.js';
+import pins from './pins.json' with { type: 'json' };
 
 export { missingParts, validPart } from './missing.js';
 
@@ -29,8 +33,10 @@ const BUNDLES: Record<string, { file: string; sha256: string; bytes: number }> =
 };
 const INSIDE = '/opt/kuraa/tools/tinytex';
 
+/** The installer's base image, with its digest. */
+export const INSTALLER_BASE = pins.image;
 const INSTALLER_IMAGE = [
-  'FROM docker.io/library/ubuntu:24.04',
+  `FROM ${INSTALLER_BASE}`,
   'RUN apt-get update && apt-get install -y --no-install-recommends perl curl xz-utils ca-certificates fontconfig gpg \\',
   ' && rm -rf /var/lib/apt/lists/*',
   '',

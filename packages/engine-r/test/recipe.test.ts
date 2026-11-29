@@ -126,11 +126,22 @@ describe('R image recipe', () => {
   });
 
   it('takes a base image by its digest, where the operator allows that one (0136)', () => {
-    // A tag can be moved to another image; a digest names one. The default is by tag still: this is how an owner pins.
+    // A tag can be moved to another image; a digest names one.
     const pinned = `docker.io/rocker/tidyverse@sha256:${'0123456789abcdef'.repeat(4)}`;
     expect(imageRecipe({ image: pinned }, ws(), { images: [pinned] }).containerfile).toContain(`FROM ${pinned}\n`);
     // Allowed by digest is not allowed by tag, nor by another digest.
     expect(() => imageRecipe({ image: 'docker.io/rocker/tidyverse:4.5.1' }, ws(), { images: [pinned] })).toThrow('does not allow');
     expect(() => imageRecipe({ image: pinned.replace(/0/g, '1') }, ws(), { images: [pinned] })).toThrow('does not allow');
+    // One allowed by tag alone is taken by tag, as before.
+    expect(imageRecipe({ image: 'docker.io/rocker/r-ver:4.5' }, ws(), { images: ['docker.io/rocker/r-ver:4.5'] }).containerfile).toContain('FROM docker.io/rocker/r-ver:4.5\n');
+  });
+
+  it('starts from the default image by its digest, the tag kept to be read (0136)', () => {
+    expect(DEFAULT_IMAGE).toMatch(/^docker\.io\/rocker\/tidyverse:[0-9.]+@sha256:[0-9a-f]{64}$/);
+    expect(imageRecipe(undefined, ws()).containerfile.split('\n')[0]).toBe(`FROM ${DEFAULT_IMAGE}`);
+    // A workspace naming it by its tag, as before it had a digest, is given the pinned image, not what the tag is now.
+    const tag = DEFAULT_IMAGE.slice(0, DEFAULT_IMAGE.indexOf('@'));
+    expect(imageRecipe({ image: tag }, ws()).containerfile.split('\n')[0]).toBe(`FROM ${DEFAULT_IMAGE}`);
+    expect(() => imageRecipe({ image: `${tag}.9` }, ws())).toThrow('does not allow');
   });
 });

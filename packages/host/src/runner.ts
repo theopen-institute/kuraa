@@ -910,14 +910,19 @@ export class Runner {
     }
   }
 
-  /** Keep the latest run of each chunk: same label, or same position among unlabelled chunks, or same code. */
+  /**
+   * Keep the latest run of each chunk: the same label, or without labels the
+   * same position. By its code only where neither says (one has a label, the
+   * other none: a chunk given a label where it stands, or one that lost it),
+   * and then only at the same position: two chunks that read the same are two
+   * chunks, each with its output (0135).
+   */
   private async remember(record: RunRecord): Promise<void> {
     if (record.state === 'cancelled') return;
     const c = record.chunk;
     const same = (r: RunRecord) =>
-      (c.label !== null && r.chunk.label === c.label) ||
-      (c.label === null && r.chunk.label === null && r.chunk.index === c.index) ||
-      r.chunk.codeHash === c.codeHash;
+      c.label !== null && r.chunk.label !== null ? r.chunk.label === c.label
+        : r.chunk.index === c.index && (c.label === r.chunk.label || r.chunk.codeHash === c.codeHash);
     await this.changeCache(record.path, (runs) => [...runs.filter((r) => !same(r)), record]);
   }
 

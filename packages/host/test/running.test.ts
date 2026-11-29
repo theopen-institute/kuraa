@@ -63,6 +63,40 @@ function setup(o: { hidden?: (path: string) => Promise<string[]>; options?: Part
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean | Promise<boolean>, ms = 3000): Promise<void> {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await cond()) return;
+    await sleep(10);
+  }
+  throw new Error('Timed out waiting');
+}
+
+describe('the latest run of each chunk', () => {
+  it('is kept for each of two chunks with the same code (0135)', async () => {
+    const t = setup();
+    await t.finished(t.run('summary(df)', { index: 0 }));
+    await t.finished(t.run('summary(df)', { index: 1 }));
+    await t.finished(t.run('summary(df)', { index: 2, label: 'named' }));
+    await t.finished(t.run('summary(df)', { index: 3, label: 'other' }));
+    const kept = async () => (await t.runner.outputs('doc.Rmd')).map((r) => [r.chunk.label, r.chunk.index]);
+    await until(async () => (await kept()).some(([label]) => label === 'other'));
+    expect(await kept()).toEqual([[null, 0], [null, 1], ['named', 2], ['other', 3]]);
+    // Run again, a chunk's run replaces its own: by label wherever it now is, by place without one.
+    await t.finished(t.run('summary(df)', { index: 1 }));
+    await t.finished(t.run('summary(df)', { index: 5, label: 'named' }));
+    await until(async () => (await kept()).some(([, index]) => index === 5));
+    expect(await kept()).toEqual([[null, 0], ['other', 3], [null, 1], ['named', 5]]);
+  });
+
+  it('replaces by its code the run of a chunk that has since been given a label, or lost it', async () => {
+    const t = setup();
+    await t.finished(t.run('x <- 1', { index: 0 }));
+    await t.finished(t.run('x <- 1', { index: 0, label: 'setup' }));
+    const kept = async () => (await t.runner.outputs('doc.Rmd')).map((r) => r.chunk.label);
+    await until(async () => (await kept()).includes('setup'));
+    expect(await kept()).toEqual(['setup']);
+  });
+});
 
 describe('a session', () => {
   it('dropped while what it may not see is asked never opens (0135)', async () => {

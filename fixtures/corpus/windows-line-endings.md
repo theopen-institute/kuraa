@@ -1,7 +1,7 @@
 ---
 title: Notes kept on the laboratory's Windows machine
 author: R. Okafor
----
+...
 
 # Calibration log {#calibration}
 

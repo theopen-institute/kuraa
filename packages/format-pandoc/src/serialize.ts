@@ -53,7 +53,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return `${fence}${a.info ? String(a.info) : ''}\n${withNewline(node.textContent)}${fence}`;
       }
       case 'front_matter':
-        return `---\n${withNewline(node.textContent)}---`;
+        return `---\n${withNewline(node.textContent)}${a.close === '...' ? '...' : '---'}`;
       case 'raw_block':
         return node.textContent;
       case 'math_display':

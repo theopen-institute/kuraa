@@ -33,6 +33,7 @@ const CASES: Record<string, string> = {
   'a fence of math never closed': '$$\nunclosed\n\nmore\n',
   'a figure whose caption holds a citation, math and emphasis': '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a} trailing text\n',
   'a pipe table with bars escaped in code, an address, a citation and a note': '| Cmd | Does |\n|---|---|\n| `a \\| b` | pipe [l](a\\|b) ^[n \\| m] [@k, p. 1\\|2] $x \\| y$ |\n',
+  'a header closed with three dots, and a rule after': '---\ntitle: T\nauthor: A\n...\n\nBody\n\n---\n\nAfter the rule.\n',
   'a fenced div within a list item': '1. step\n\n   ::: {.note}\n   careful\n   :::\n\n2. next\n',
   'a fenced div of several blocks within a list item': '- step\n\n  ::: {.note}\n  careful\n\n  and *slow*\n  :::\n\n- next\n',
   'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
@@ -186,6 +187,21 @@ describe('constructs written again from the document', () => {
     for (const dashes of ['--- ---', '- - -', '-- -', '---', '-  -  -  -']) expect(texts(written(p(dashes)))).toEqual([`paragraph:${dashes}`]);
     expect(texts(written(p('a', s.node('hard_break'), '--- ---')))).toEqual(['paragraph:a--- ---']);
     if (hasPandoc) expect((pandocAst(written(p('--- ---'))) as { blocks: { t: string }[] }).blocks.map((b) => b.t)).toEqual(['Para']);
+  });
+
+  it('a header closed with three dots is the header', () => {
+    const text = CASES['a header closed with three dots, and a rule after']!;
+    expect(kinds(text)).toEqual(['front_matter', 'paragraph', 'horizontal_rule', 'paragraph']);
+    const parsed = md.parse(text);
+    expect(parsed.doc.firstChild!.textContent).toBe('title: T\nauthor: A');
+    expect(parsed.blocks[0]).toEqual({ from: 0, to: text.indexOf('Body') });
+    // Changed, it is closed as it was.
+    const changed = md.parse(text.replace('title: T', 'title: Other'));
+    expect(md.serialize(changed.doc, parsed)).toBe(text.replace('title: T', 'title: Other'));
+    expect(kinds('---\n...\n\nBody\n')).toEqual(['front_matter', 'paragraph']);
+    expect(kinds('﻿---\r\ntitle: T\r\n...\r\n\r\nBody\r\n')).toEqual(['front_matter', 'paragraph']);
+    // Dots that close nothing are text, as they were.
+    expect(kinds('Text\n\n---\ntitle: T\n...\n')).not.toContain('front_matter');
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

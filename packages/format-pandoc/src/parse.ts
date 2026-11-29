@@ -970,7 +970,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
     }
   }
 
-  topLevel(bom, source.length, items, true);
+  // A header closed with `...`, as YAML ends a document and as the title, the header's fields and the count of
+  // words already take it (0135): micromark's header ends only with `---`, so this one was a rule and a
+  // paragraph, or ran on to the next rule in the document. Cut off here, where it is the first to close.
+  const dotted = /^---[ \t]*\n(?:([\s\S]*?)\n)?(---|\.\.\.)[ \t]*(?=\n|$)/.exec(source.slice(bom));
+  if (dotted?.[2] === '...') {
+    items.push({ node: n.front_matter!.create({ close: '...' }, text(dotted[1] ?? '')), start: bom });
+    topLevel(bom + dotted[0].length, source.length, items, false);
+  } else topLevel(bom, source.length, items, true);
   const firstBlock = n.paragraph!.create();
   if (!items.length) items.push({ node: firstBlock, start: 0 });
 

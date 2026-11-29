@@ -53,6 +53,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
   }),
 
   front_matter: codeText('block', {
+    // close: the line that ends it in the file, `---` or `...` (0135), written back as it was.
+    attrs: { close: { default: '---' } },
     parseDOM: [{ tag: 'pre.front-matter', preserveWhitespace: 'full' }],
     toDOM: () => ['pre', { class: 'front-matter' }, ['code', 0]],
   }),

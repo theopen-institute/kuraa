@@ -95,7 +95,7 @@ describe('constructs written again from the document', () => {
     const p = (...c: (PMNode | string)[]) => s.node('paragraph', null, c.map((x) => (typeof x === 'string' ? s.text(x) : x)));
     expect(written(p('a', br), p('b'))).toBe('a\n\nb\n');
     expect(written(p('a ', br, br), p('b'))).toBe('a\n\nb\n');
-    expect(written(p(s.text('a', [s.mark('strong')]), s.node('hard_break', null, null, [s.mark('strong')])), p('b'))).toBe('**a**\n\nb\n');
+    expect(written(p(s.text('a', [s.mark('strong')]), s.node('hard_break', null, undefined, [s.mark('strong')])), p('b'))).toBe('**a**\n\nb\n');
     expect(written(p('a', br, 'b', br))).toBe('a\\\nb\n');
     expect(written(s.node('bullet_list', null, [s.node('list_item', null, [p('a', br)]), s.node('list_item', null, [p('b')])]))).toBe('- a\n- b\n');
     expect(written(s.node('definition_list', null, [s.node('dl_term', null, [s.text('t'), br]), s.node('dl_def', null, [p('d', br)])]))).toBe('t\n:   d\n');

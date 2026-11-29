@@ -1,0 +1,111 @@
+// Where everyone's annotations are in the text is found once for a document and a state of the room (0135), not by
+// each of the editor's readers (its decorations, the tags and bubbles in the margin, the panel) at every transaction:
+// each anchor's place costs a walk of the document. The feature's editor half, with no DOM: its plugin's
+// decorations and its margin asked as the editor asks them.
+import { describe, expect, it } from 'vitest';
+import { Schema, type Node } from 'prosemirror-model';
+import { EditorState, type Plugin } from 'prosemirror-state';
+import type { DecorationSet, EditorView } from 'prosemirror-view';
+import type { FeatureEditorContext, FeatureState, Json } from '@kuraa/feature-kit/client';
+import { annotationsClient } from '../src/client.js';
+
+const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*', toDOM: () => ['p', 0] }, text: {} } });
+const docOf = (...paragraphs: string[]): Node => schema.node('doc', null, paragraphs.map((t) => schema.node('paragraph', null, t ? [schema.text(t)] : [])));
+
+/** A room's state for the feature, its anchors plain positions; counts each place asked for. */
+function room(entries: { [id: string]: Json }) {
+  const watchers = new Set<() => void>();
+  const room = {
+    asked: 0,
+    entries,
+    change() {
+      for (const fn of [...watchers]) fn();
+    },
+    state: {
+      me: 'ada',
+      entries: () => room.entries,
+      others: () => ({}),
+      update: () => undefined,
+      observe: (fn: () => void) => {
+        watchers.add(fn);
+        return () => watchers.delete(fn);
+      },
+      anchorAt: (pos: number) => pos,
+      positionOf: (anchor: Json) => {
+        room.asked++;
+        return typeof anchor === 'number' ? anchor : null;
+      },
+    } as FeatureState,
+  };
+  return room;
+}
+
+const comment = (id: string, from: number, to: number): Json => ({
+  item: { id, type: 'Annotation', motivation: 'commenting', created: '2026-01-01T00:00:00Z', body: { type: 'TextualBody', value: 'Why?' }, target: { source: '../a.md', selector: [{ type: 'TextQuoteSelector', exact: 'x' }] } },
+  from,
+  to,
+});
+
+function open(state: FeatureState) {
+  const ctx = {
+    path: 'a.md',
+    schema,
+    state,
+    status: () => ({ settings: {} }),
+    person: () => ({ name: 'Ada', color: '#aa3355' }),
+    request: async () => ({ path: '', book: { scheme: '', label: '', codes: [] } }),
+    onMessage: () => () => undefined,
+    companions: async () => [],
+    redraw: () => undefined,
+  } as unknown as FeatureEditorContext;
+  const editor = annotationsClient.editor!(ctx)!;
+  const plugin = editor.plugins!()[0] as Plugin;
+  const decorations = (s: EditorState) => plugin.props.decorations!.call(plugin, s) as DecorationSet;
+  return { editor, plugin, decorations };
+}
+
+/** As much of a view as the feature asks of one where nothing is drawn. */
+const viewOf = (state: EditorState) => ({ state, isDestroyed: false, dispatch: () => undefined }) as unknown as EditorView;
+
+describe('where annotations are in the text', () => {
+  it('is found once for a document and a state of the room, whoever asks', () => {
+    const r = room({ a: comment('a', 1, 4), b: comment('b', 8, 11) });
+    const { editor, plugin, decorations } = open(r.state);
+    const state = EditorState.create({ schema, doc: docOf('First one', 'Second one'), plugins: [plugin] });
+    const view = viewOf(state);
+
+    expect(decorations(state).find()).toHaveLength(2);
+    expect(r.asked).toBe(4);
+    // The same document, the room as it was: the margin, and the text drawn again, ask for no place again.
+    expect(editor.margin!(view)).toHaveLength(2);
+    decorations(state);
+    editor.margin!(view);
+    expect(r.asked).toBe(4);
+
+    // The room's state changed (anyone's annotation): found again, once.
+    plugin.spec.view!(view);
+    r.entries = { ...r.entries, c: comment('c', 12, 15) };
+    r.change();
+    expect(decorations(state).find()).toHaveLength(3);
+    expect(editor.margin!(view)).toHaveLength(3);
+    expect(r.asked).toBe(10);
+  });
+
+  it('is found again once the editor has taken a change to the text: the room has the change only then', () => {
+    const r = room({ a: comment('a', 1, 4) });
+    const { editor, plugin, decorations } = open(r.state);
+    const before = EditorState.create({ schema, doc: docOf('First one'), plugins: [plugin] });
+    const views = plugin.spec.view!(viewOf(before));
+    decorations(before);
+    expect(r.asked).toBe(2);
+
+    // Typed before the passage. Drawn while the room is still as it was (its anchors where they were)…
+    const after = before.apply(before.tr.insertText('So ', 1));
+    expect(decorations(after).find().map((d) => [d.from, d.to])).toEqual([[1, 4]]);
+    // …then the room takes the change, the editor's views are told, and whoever asks next has it where it now is.
+    r.entries = { a: comment('a', 4, 7) };
+    views.update!(viewOf(after), before);
+    expect(editor.margin!(viewOf(after)).map((m) => m.pos)).toEqual([4]);
+    expect(r.asked).toBe(6);
+  });
+});

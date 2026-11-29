@@ -83,6 +83,12 @@ interface Store {
   listeners: Set<() => void>;
   /** Found passages of people's files, for one document. */
   cached: { doc: Node | null; shown: Shown[] };
+  /**
+   * Everyone's, as last found for one document (0135): found once for a document and a state of the room, not by every
+   * reader at every transaction (each anchor's place costs a walk of the document). Let go (`stale`) when the room's
+   * state, the files, or whose are shown change, and when the editor has taken a change to the text.
+   */
+  all: { doc: Node; whose: Whose; shown: readonly Shown[] } | null;
   /** What is being coded while the code box is open (a passage, or a point: both ends one place): shown in the text meanwhile. */
   coding: { from: Json; to: Json } | null;
   /** How to close the code box, while it is open. */
@@ -174,10 +180,18 @@ const saveWhose = (w: Whose) => {
   } catch { /* for this page only */ }
 };
 
-/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. */
-function collect(store: Store, doc: Node): Shown[] {
+/** What was found is no longer so (0135): found again when next asked for; the files' passages too, where they may have changed. */
+function stale(store: Store, files = true) {
+  store.all = null;
+  if (files) store.cached = { doc: null, shown: [] };
+}
+
+/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. Not to be changed: kept (0135). */
+function collect(store: Store, doc: Node): readonly Shown[] {
   const { ctx } = store;
   const state = ctx.state;
+  const whose: Whose = state ? loadWhose() : 'everyone';
+  if (store.all && store.all.doc === doc && store.all.whose === whose) return store.all.shown;
   const out: Shown[] = [];
   const live = new Set<string>();
   if (state) {
@@ -220,7 +234,9 @@ function collect(store: Store, doc: Node): Shown[] {
     store.cached = { doc, shown };
   }
   const all = [...out, ...store.cached.shown.filter((s) => !live.has(s.person))];
-  return state && loadWhose() === 'mine' ? all.filter((s) => s.mine) : all;
+  const shown = whose === 'mine' ? all.filter((s) => s.mine) : all;
+  store.all = { doc, whose, shown };
+  return shown;
 }
 
 const key = new PluginKey('kuraa-annotations');
@@ -784,7 +800,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
 
 function editor(ctx: FeatureEditorContext) {
   injectStyle();
-  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, card: null, cardFor: null, coding: null, closeBox: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
+  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
   const codes = codesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
@@ -794,12 +810,16 @@ function editor(ctx: FeatureEditorContext) {
   };
   // Only the live document's is its panel's (a past version's is its own).
   if (ctx.state) stores.set(ctx.path, store);
+  /** Where the pointer last was over the text, until it is looked up (at the next frame), and whether a look is due. */
+  let pointer: { left: number; top: number } | null = null;
+  let pointing = false;
+  const frame = (fn: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16));
   let liveKey = '';
   const switches = () => `${commenting(ctx)} ${coding(ctx)}`;
   let switched = switches();
   const load = async () => {
     store.files = await ctx.companions(SUFFIX).catch(() => []);
-    store.cached = { doc: null, shown: [] };
+    stale(store);
     tell(store);
   };
   const plugin = new Plugin({
@@ -875,15 +895,26 @@ function editor(ctx: FeatureEditorContext) {
         // A coded passage pointed at: highlighted, its tags too.
         mousemove: (view, e) => {
           if (!coding(ctx)) return false;
-          const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
-          const keys = new Set<string>();
-          if (at && at.inside >= 0) {
-            for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
-          }
-          hoverText(keys);
+          // Looked up once a frame, where the pointer then is, not at every move of it (0135).
+          pointer = { left: e.clientX, top: e.clientY };
+          if (pointing) return false;
+          pointing = true;
+          frame(() => {
+            pointing = false;
+            const where = pointer;
+            pointer = null;
+            if (!where || view.isDestroyed || !coding(ctx)) return;
+            const at = view.posAtCoords(where);
+            const keys = new Set<string>();
+            if (at && at.inside >= 0) {
+              for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
+            }
+            hoverText(keys);
+          });
           return false;
         },
         mouseleave: () => {
+          pointer = null;
           hoverText(new Set());
           return false;
         },
@@ -912,12 +943,17 @@ function editor(ctx: FeatureEditorContext) {
           liveKey = now;
           void load();
         }
-        store.cached = { doc: null, shown: [] };
+        stale(store);
         tell(store);
       });
       void load();
       return {
-        update: () => store.card?.move(),
+        update: (view, prev) => {
+          // The text changed: the room has it only now (its binding's view comes before this one), so places found
+          // while the editor drew this change were the ones before it. Found again by whoever asks next (0135).
+          if (prev.doc !== view.state.doc) stale(store, false);
+          store.card?.move();
+        },
         destroy: () => {
           off?.();
           closeOpen(store);
@@ -1145,7 +1181,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     whose.value = loadWhose();
     whose.onchange = () => {
       saveWhose(whose.value as Whose);
-      s.cached = { doc: null, shown: [] };
+      stale(s);
       tell(s);
     };
     body.append(el('div', { cls: 'kuraa-bar' }, state ? button('Comment on the document', () => {

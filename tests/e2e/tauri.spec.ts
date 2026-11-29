@@ -467,11 +467,11 @@ test('updates: a release with code for this shell is taken as its code alone, ru
 
 /**
  * The app that started again by itself (not the test's child), through the control file it says where it listens in
- * anew: only once the file names another app than `before` (the line the first one wrote), which answers. Until then
- * the file may still name the first, going (on Windows, a connection to it is reset).
+ * anew. Called once the first has gone: what answers at the address the file names is the one started again; until it
+ * has written its own, the file names the first, whose port refuses or resets the connection (Windows), tried again.
  */
-async function attach(control: string, before: string): Promise<{ ask: <T>(r: object) => Promise<T>; quit: () => Promise<void> }> {
-  const c = await connectControl(control, { not: before, timeout: 30_000, label: 'app started again', whyGone: () => 'The app started again went away.' });
+async function attach(control: string): Promise<{ ask: <T>(r: object) => Promise<T>; quit: () => Promise<void> }> {
+  const c = await connectControl(control, { timeout: 30_000, label: 'app started again', whyGone: () => 'The app started again went away.' });
   step('app started again: answering');
   return { ask: (r) => c.ask(r), quit: async () => (await c.ask({ op: 'quit' }).catch(() => undefined), await c.closed) };
 }
@@ -507,16 +507,15 @@ test('updates: code downloaded that does not start is marked bad, the app starts
     first.stderr!.on('data', hear);
     first.once('exit', (code, signal) => step(`the first app exited (${signal ?? `code ${code}`})`));
     watchApp('the app on its downloaded code, and the one it started again', data, () => firstSaid);
-    // The line it writes in the control file: the app it starts again writes another.
-    await expect.poll(() => (existsSync(control) ? readFileSync(control, 'utf8') : ''), { timeout: 30_000 }).toContain('\n');
-    const before = readFileSync(control, 'utf8');
-    step(`the first app listens: ${before.trim().split(' ')[0]}`);
     await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
     step('its code is marked bad');
     await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
-    const again = await attach(control, before);
+    const again = await attach(control);
     try {
       await expect.poll(() => again.ask<string>({ op: 'eval', js: 'location.href', window: 'main' }).catch(() => ''), { timeout: 30_000 }).toMatch(/127\.0\.0\.1/);
+      // Started again once: the host stopping and its hello failing both say the code did not start (0145; twice, the app
+      // started twice, one copy then giving way to the other).
+      expect(appLog(data).match(/did not start/g)).toHaveLength(1);
       // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).
       const archives = release.asked.filter((p) => p.endsWith('-code.tar.gz')).length;
       await again.ask({ op: 'menu', id: 'updates' });

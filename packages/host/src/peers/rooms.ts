@@ -36,6 +36,8 @@
 // Who edited is credited as the devices' records say, not as a message says;
 // and a device sets where people are (awareness) only for those it brought.
 import { randomBytes } from 'node:crypto';
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser } from '@kuraa/session/server';
 import type { Host, RoomView } from '../host.js';
 import { isAncestor } from '../merging.js';
@@ -124,28 +126,12 @@ const through = (link: string, origin: string) => (origin === link ? link : `${l
 /** An awareness update (y-protocols): each client's id, clock and state (JSON; null, gone). */
 interface AwarenessEntry { id: number; clock: number; state: string }
 
-/** An awareness update read (y-protocols' encoding: lib0 variable-length numbers and strings); null if it is not one. */
+/** An awareness update read (y-protocols' encoding, lib0's: variable-length numbers and strings); null if it is not one (or its states are not UTF-8). */
 export function readAwareness(bytes: Uint8Array): AwarenessEntry[] | null {
-  let at = 0;
-  const uint = (): number => {
-    let n = 0;
-    for (let mult = 1; ; mult *= 128) {
-      if (at >= bytes.length || mult > 2 ** 49) throw new Error('short');
-      const b = bytes[at++]!;
-      n += (b & 127) * mult;
-      if (b < 128) return n;
-    }
-  };
+  const d = decoding.createDecoder(bytes);
   try {
     const out: AwarenessEntry[] = [];
-    for (let count = uint(); count > 0; count--) {
-      const id = uint();
-      const clock = uint();
-      const length = uint();
-      if (at + length > bytes.length) return null;
-      out.push({ id, clock, state: Buffer.from(bytes.subarray(at, at + length)).toString('utf8') });
-      at += length;
-    }
+    for (let count = decoding.readVarUint(d); count > 0; count--) out.push({ id: decoding.readVarUint(d), clock: decoding.readVarUint(d), state: decoding.readVarString(d) });
     return out;
   } catch {
     return null;
@@ -154,20 +140,14 @@ export function readAwareness(bytes: Uint8Array): AwarenessEntry[] | null {
 
 /** An awareness update made of entries (readAwareness, back). */
 export function writeAwareness(entries: AwarenessEntry[]): Uint8Array {
-  const out: number[] = [];
-  const uint = (n: number) => {
-    for (; n >= 128; n = Math.floor(n / 128)) out.push((n % 128) | 128);
-    out.push(n);
-  };
-  uint(entries.length);
-  for (const e of entries) {
-    uint(e.id);
-    uint(e.clock);
-    const text = Buffer.from(e.state, 'utf8');
-    uint(text.length);
-    out.push(...text);
+  const e = encoding.createEncoder();
+  encoding.writeVarUint(e, entries.length);
+  for (const { id, clock, state } of entries) {
+    encoding.writeVarUint(e, id);
+    encoding.writeVarUint(e, clock);
+    encoding.writeVarString(e, state);
   }
-  return new Uint8Array(out);
+  return encoding.toUint8Array(e);
 }
 
 export class Rooms {

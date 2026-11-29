@@ -27,7 +27,7 @@ import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord
 import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person } from './person.js';
-import { keptKey, type KeyPair } from '../keys.js';
+import { keptKey, writePrivate, type KeyPair } from '../keys.js';
 
 export interface Member {
   /** The remote's name: `laptop`. */
@@ -178,7 +178,7 @@ export class Identity {
   /**
    * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
    * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
-   * beside it never were (writeWhole). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
+   * beside it never were (writePrivate). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
    */
   private async closeConfig(): Promise<void> {
     if (process.platform === 'win32') return;
@@ -582,7 +582,7 @@ export class Identity {
   private async writeRecords(list: MemberRecord[]): Promise<void> {
     await mkdir(this.stateDir, { recursive: true });
     // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
-    await writeWhole(this.recordsFile, JSON.stringify(list, null, 1));
+    await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
     // As written: not read again (each record's signatures checked) until another process changes the file.
     const stamp = await this.stamp(this.recordsFile);
     this.recordsCache = stamp ? { stamp, value: list } : null;
@@ -1594,7 +1594,7 @@ export class Identity {
     const list = await this.links();
     list.push({ id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) });
     await mkdir(this.stateDir, { recursive: true });
-    await writeWhole(this.linksFile, JSON.stringify(list));
+    await writePrivate(this.linksFile, JSON.stringify(list));
     await this.decide('link', id, { topic, expires });
     return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
   }
@@ -1965,16 +1965,4 @@ export function checkLink(l: InviteLink, o: { workspace: string; members: string
 /** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
 export function linkSigned(l: InviteLink): boolean {
   return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
-}
-
-/**
- * Write a file whole, readable only by this computer's user: to a file beside it,
- * then put in its place, so whoever reads it meanwhile (this process too, as it
- * takes records from several devices at once) finds it as it was, or as it is
- * now, never half written.
- */
-async function writeWhole(file: string, text: string): Promise<void> {
-  const part = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.part`;
-  await writeFile(part, text, { mode: 0o600 });
-  await rename(part, file);
 }

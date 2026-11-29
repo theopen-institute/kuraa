@@ -13,7 +13,7 @@ export { loadRunComponents, type RunComponents } from './components.js';
 export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa/server, 0099). */
-export { keptKey, type KeyPair } from './keys.js';
+export { keptKey, writePrivate, type KeyPair } from './keys.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, OWNER_OFF, type HubOptions, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';

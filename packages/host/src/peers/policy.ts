@@ -75,6 +75,7 @@
 // members, other groups (`group:<name>`).
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
+import TinyQueue from 'tinyqueue';
 import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
@@ -657,7 +658,9 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
   // How many of each one's parents are not in the order yet, and which name each as a parent.
   const missing = new Map<PolicyEntry, number>();
   const children = new Map<string, PolicyEntry[]>();
-  const ready = new Heap<PolicyEntry>((a, b) => a.id < b.id);
+  // The least ID on top: so the one order takes time growing with its length, not its square. IDs are each one's
+  // own (byId), so which is least never depends on how the queue holds them.
+  const ready = new TinyQueue<PolicyEntry>([], (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const e of byId.values()) {
     if ((e.op.t === 'genesis') !== (e.parents.length === 0)) continue;
     const parents = [...new Set(e.parents)];
@@ -680,41 +683,6 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
     }
   }
   return out;
-}
-
-/** A binary heap, the least on top: so the one order takes time growing with its length, not its square. */
-class Heap<T> {
-  private readonly items: T[] = [];
-  constructor(private readonly less: (a: T, b: T) => boolean) {}
-
-  push(x: T): void {
-    const a = this.items;
-    a.push(x);
-    for (let i = a.length - 1; i > 0;) {
-      const up = (i - 1) >> 1;
-      if (!this.less(a[i]!, a[up]!)) break;
-      [a[i], a[up]] = [a[up]!, a[i]!];
-      i = up;
-    }
-  }
-
-  pop(): T | undefined {
-    const a = this.items;
-    const top = a[0];
-    const last = a.pop();
-    if (!a.length || last === undefined) return top;
-    a[0] = last;
-    for (let i = 0; ;) {
-      const l = 2 * i + 1;
-      let m = i;
-      if (l < a.length && this.less(a[l]!, a[m]!)) m = l;
-      if (l + 1 < a.length && this.less(a[l + 1]!, a[m]!)) m = l + 1;
-      if (m === i) break;
-      [a[i], a[m]] = [a[m]!, a[i]!];
-      i = m;
-    }
-    return top;
-  }
 }
 
 /** What a policy is made of, as operations are applied to it. */

@@ -135,6 +135,24 @@ describe('a workspace’s policy', () => {
     expect(evaluate(h.entries.filter((_, i) => i !== 1), h.ctx()).role(cy.id)).toBeNull();
   });
 
+  it('puts operations in one order whatever order they come in: parents first, then the least ID among those ready', () => {
+    const h = history();
+    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    // Many made at the same time, all after the genesis alone; then one after all of them, and some after that.
+    const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'rule', path: `d${i}/`, by: ['admins'] }, ada, [g.id]));
+    const join = h.add({ t: 'perm', path: 'x/', write: ['admins'] }, ada, side.map((e) => e.id));
+    const after = Array.from({ length: 20 }, (_, i) => h.add({ t: 'rule', path: `e${i}/`, by: ['admins'] }, ada, [join.id]));
+    const want = [g, ...[...side].sort((a, b) => (a.id < b.id ? -1 : 1)), join, ...[...after].sort((a, b) => (a.id < b.id ? -1 : 1))].map((e) => e.id);
+    let seed = 7;
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    for (let round = 0; round < 20; round++) {
+      const shuffled = [...h.entries].sort(() => random() - 0.5);
+      const p = evaluate(shuffled, h.ctx());
+      expect(p.judged).toEqual(want.slice(1));
+      expect(p.applied).toEqual(want);
+    }
+  });
+
   it('reads no legacy genesis, seal, verifier, witness, email entry or join from before links were let in by (0161)', () => {
     const admins = [ada.id];
     expect(readOp({ t: 'genesis', admins, legacy: false })).toEqual({ t: 'genesis', admins, legacy: false });

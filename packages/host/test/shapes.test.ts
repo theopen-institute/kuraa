@@ -9,6 +9,7 @@ import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/pee
 import { makeOp, readOp } from '../src/peers/policy.js';
 import { readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { readHeads, readOutputs } from '../src/peers/link.js';
+import { readAwareness, writeAwareness } from '../src/peers/rooms.js';
 
 const H = (c: string) => c.repeat(64 / c.length);
 const SIG = 'ab'.repeat(64);
@@ -304,5 +305,26 @@ describe('readHeads and readOutputs', () => {
     expect(readOutputs({ [H('a')]: OID })).toEqual({ [H('a')]: OID });
     for (const v of [null, 5, [OID], { [H('a').slice(1)]: OID }, { [H('A')]: OID }, { main: OID }, { [H('a')]: 'x' }, { [H('a')]: 5 }]) expect(readOutputs(v)).toBeNull();
     expect(readOutputs(Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [i.toString(16).padStart(64, '0'), OID])))).toBeNull();
+  });
+});
+
+describe('awareness updates (y-protocols, lib0’s encoding)', () => {
+  const entries = [{ id: 1, clock: 0, state: 'null' }, { id: 2 ** 32 - 1, clock: 2 ** 40, state: JSON.stringify({ user: { name: 'Ünïcode 名前' } }) }];
+  it('read back as written, and as y-protocols writes them', () => {
+    expect(readAwareness(writeAwareness(entries))).toEqual(entries);
+    expect(readAwareness(writeAwareness([]))).toEqual([]);
+    // One client, id 300, clock 2, state "{}": as y-protocols' encodeAwarenessUpdate writes it.
+    expect(readAwareness(new Uint8Array([1, 0xac, 0x02, 2, 2, 0x7b, 0x7d]))).toEqual([{ id: 300, clock: 2, state: '{}' }]);
+    expect(writeAwareness([{ id: 300, clock: 2, state: '{}' }])).toEqual(new Uint8Array([1, 0xac, 0x02, 2, 2, 0x7b, 0x7d]));
+  });
+  it('refuse one cut short, or saying more than it holds, even inside more bytes', () => {
+    const whole = writeAwareness(entries);
+    for (let n = 1; n < whole.length; n++) expect(readAwareness(whole.subarray(0, n))).toBeNull();
+    const inside = new Uint8Array([1, 1, 1, 5, 0x7b, 0x7d, 0x20, 0x20, 0x20]);
+    expect(readAwareness(inside.subarray(0, 6))).toBeNull();
+    expect(readAwareness(new Uint8Array([1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]))).toBeNull();
+  });
+  it('refuse a state that is not UTF-8', () => {
+    expect(readAwareness(new Uint8Array([1, 1, 1, 1, 0xff]))).toBeNull();
   });
 });

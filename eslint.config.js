@@ -30,7 +30,14 @@ for (const dir of readdirSync(new URL('./packages', import.meta.url))) {
     throw new Error(`packages/${dir} depends on @kuraa/feature-kit but is not a feature the lint rules know: add it to @kuraa/features (or to FEATURES in eslint.config.js).`);
   }
 }
-const featureSrc = (glob) => FEATURES.map((f) => `packages/${f}/src/${glob}`);
+// Components import each other only through a /contract entry (0143): types, extension points'
+// tokens and pure functions, said to be relied on. Merged into each feature's own blocks below, as a
+// later block's no-restricted-imports replaces an earlier one's.
+const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${FEATURES.filter((x) => x !== f).join('|')})(?!/contract$)(/.*)?$`, message: 'A component imports another only through its contract (@kuraa/<component>/contract, decision 0143).' }] }] });
+const featureCore = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats).');
+const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa/feature-kit/client.');
+// Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
+const CLIENT_EXTRA = { annotations: ['format.ts'] };
 // The core imports no feature: whoever starts it passes them, as run components. Their contract
 // (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
@@ -100,24 +107,30 @@ export default tseslint.config(
     // through @kuraa/feature-kit (and draw with @kuraa/feature-ui). No Yjs (the session gives rooms'
     // state as JSON and anchors), no host, client or session. A feature may use Vue inside its own
     // package (0087); the contract may not.
-    files: ['packages/feature-kit/src/**', 'packages/features/src/**', ...featureSrc('**')],
-    rules: merge(
-      restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats).'),
-      noYjs,
-    ),
+    files: ['packages/feature-kit/src/**', 'packages/features/src/**'],
+    rules: merge(featureCore, noYjs),
   },
+  // Each feature's own: the same, and other features only through their contracts (0143).
+  ...FEATURES.map((f) => ({ files: [`packages/${f}/src/**`], rules: merge(featureCore, noYjs, contractOnly(f)) })),
   {
     files: ['packages/feature-kit/src/**'],
     rules: merge(restrict(['vue', '@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'The feature contract is free of any framework, and of the core.'), noYjs),
   },
   {
     // A feature's client half (and what it draws, its .vue files) runs in the browser.
-    files: ['packages/feature-kit/src/index.ts', 'packages/feature-kit/src/client.ts', 'packages/features/src/client.ts', ...featureSrc('client.ts'), ...featureSrc('client/**'), ...featureSrc('**/*.vue'), 'packages/annotations/src/format.ts'],
-    rules: merge(
-      restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa/feature-kit/client.'),
-      noYjs,
-    ),
+    files: ['packages/feature-kit/src/index.ts', 'packages/feature-kit/src/extensions.ts', 'packages/feature-kit/src/client.ts', 'packages/features/src/client.ts'],
+    rules: merge(featureClient, noYjs),
   },
+  ...FEATURES.map((f) => ({
+    files: ['client.ts', 'client/**', '**/*.vue', ...(CLIENT_EXTRA[f] ?? [])].map((g) => `packages/${f}/src/${g}`),
+    rules: merge(featureClient, noYjs, contractOnly(f)),
+  })),
+  // A component's contract (0143) is used by other components' halves, in the browser and on the host:
+  // plain data and pure functions, no framework, no Node, no core.
+  ...FEATURES.map((f) => ({
+    files: [`packages/${f}/src/contract.ts`],
+    rules: merge(restrict(['vue', 'node:*', '@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'A component’s contract is plain data and pure functions: no framework, no Node, no core (decision 0143).'), noYjs, contractOnly(f)),
+  })),
   {
     // What components draw with: the kernel's types, the DOM, and Vue for its components.
     files: ['packages/feature-ui/src/**'],

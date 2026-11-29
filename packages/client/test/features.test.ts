@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { defineClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { activeFeatures, FeatureContexts, FeatureMessages, marginLayout, servicesFor, type FeatureApp } from '../src/features.js';
+import { contribute, contributionsTo, defineClientFeature, extensionPoint, type ClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
-const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined } as FeatureApp;
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined } as FeatureApp;
 
 describe('features in the client', () => {
   it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
@@ -53,6 +53,61 @@ describe('features in the client', () => {
     off();
     bus.emit('a', { n: 3 }, null);
     expect(heard).toEqual([[{ n: 1 }, 'x.md']]);
+  });
+
+  it('are not used while a feature they require is hidden by this person (0143)', () => {
+    const a = defineClientFeature({ id: 'a' });
+    const b = defineClientFeature({ id: 'b' });
+    const c = defineClientFeature({ id: 'c' });
+    // b requires a, c requires b: the host has them all on; hiding a takes b and c out of use here.
+    const all = [status('a', true), { ...status('b', true), requires: ['a'] }, { ...status('c', true), requires: ['b'] }];
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
+    expect(activeFeatures({ a, b, c }, all, [], contexts).map((f) => f.feature.id)).toEqual(['a', 'b', 'c']);
+    expect(activeFeatures({ a, b, c }, all, ['a'], contexts).map((f) => f.feature.id)).toEqual([]);
+    // A required feature the host does not list (not loaded) keeps it out of use too.
+    expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], [], contexts)).toEqual([]);
+  });
+
+  it('read what the features in use contribute to their own points through their context (0143)', () => {
+    const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
+    const rows = defineClientFeature({ id: 'rows', provides: [ROWS] });
+    const stars = defineClientFeature({ id: 'stars', contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
+    const broken = defineClientFeature({ id: 'broken', contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
+    const all = [status('rows', true), status('stars', true), status('broken', true)];
+    const failed: string[] = [];
+    let inUse: ClientFeature[] = [];
+    const withPoints: FeatureApp = { ...app, contributions: (f, point) => contributionsTo(f, point, inUse, (from) => failed.push(from)) };
+    const list = activeFeatures({ rows, stars, broken }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
+    inUse = list.map((f) => f.feature);
+    const ctx = list[0]!.ctx;
+    expect(ctx.contributions!(ROWS).map((c) => [c.from, c.value.badge('a.md')])).toEqual([['stars', '★ a.md'], ['broken', undefined]]);
+    expect(failed).toEqual(['broken']);
+    // Hidden by this person, a feature's contributions are not asked for.
+    inUse = activeFeatures({ rows, stars, broken }, all, ['stars'], new FeatureContexts(withPoints, new FeatureMessages(), () => all)).map((f) => f.feature);
+    expect(ctx.contributions!(ROWS).map((c) => c.from)).toEqual(['broken']);
+    // A point it does not offer is not its to read.
+    expect(() => list[1]!.ctx.contributions!(ROWS)).toThrow(/stars asks for the contributions to rows\.badges@1, which it does not offer/);
+  });
+
+  it('say how each stands with the others: what it needs, adds to, and what builds on it (0143)', () => {
+    const ROWS = extensionPoint<object>('files.rows', 2);
+    const OLD = extensionPoint<object>('files.rows', 1);
+    const files = defineClientFeature({ id: 'files', provides: [ROWS] });
+    const nest = defineClientFeature({ id: 'nest', contributes: [contribute(ROWS, {})] });
+    const old = defineClientFeature({ id: 'old', contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
+    const all: FeatureStatus[] = [
+      { ...status('files', false), label: 'Files' },
+      { ...status('nest', true), label: 'Nesting', requires: ['files'], provides: ['nest.split@1'] },
+      { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
+    ];
+    const r = featureRelations(all, { files, nest, old });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [] });
+    expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
+    expect(r.get('old')!.addsTo).toEqual(['Nesting']);
+    expect(r.get('old')!.passedOver).toEqual([
+      { point: 'files.rows', version: 1, offered: [2], owner: 'Files' },
+      { point: 'nowhere.x', version: 1, offered: [], owner: null },
+    ]);
   });
 
   it('keep margin marks clear of each other, in order down the page', () => {

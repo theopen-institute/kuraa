@@ -9,9 +9,9 @@
 // header, open or not.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
-import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/tree';
+import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/contract';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
-import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/details';
+import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/contract';
 import type { DocumentCard, FolderCard } from './index.js';
 import { S } from './strings.js';
 

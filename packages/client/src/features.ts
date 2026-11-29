@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, type ClientFeature, type CoreHost, type CoreService, type FeatureClientContext, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { FEATURE_API_VERSION, inUseWith, passedOver, type ClientFeature, type Contributed, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -56,6 +56,10 @@ export interface FeatureApp {
   changed(): void;
   /** A workspace file's type, as the client opens it (0123). */
   typeOf(path: string): DocumentType | undefined;
+  /** What the client halves in use contribute to one of a feature's own points (0143), guarded. */
+  contributions<T>(feature: ClientFeature, point: ExtensionPoint<T>): Contributed<T>[];
+  /** Be told, for a feature, when the client halves in use change (0143). */
+  onContributions(feature: string, fn: () => void): () => void;
 }
 
 /** What hosts tell features' client halves, passed on to whoever listens (Editor.vue hears it from rooms). */
@@ -118,15 +122,77 @@ export class FeatureContexts {
 
 /**
  * The client halves to use: written for this contract, with their host half
- * loaded and on for the workspace, and not hidden by this person. In the order
- * the host lists them.
+ * loaded and on for the workspace, and not hidden by this person, nor any
+ * feature it requires (0143: the host has already counted those that are
+ * off). In the order the host lists them.
  */
 export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts): ActiveFeature[] {
+  const by = new Map(status.map((s) => [s.id, s]));
+  const inUse = (id: string) => inUseWith(id, (x) => !!by.get(x)?.on && !hidden.includes(x), (x) => by.get(x)?.requires);
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];
-    if (!feature || feature.apiVersion !== FEATURE_API_VERSION || !s.on || hidden.includes(s.id)) continue;
+    if (!feature || feature.apiVersion !== FEATURE_API_VERSION || !inUse(s.id)) continue;
     out.push(contexts.of(feature, s));
+  }
+  return out;
+}
+
+/** How a feature stands with others (0143), for Settings › Components: each a list of features' labels, or sentences. */
+export interface FeatureRelations {
+  /** What it requires (its host half's `requires`). */
+  needs: string[];
+  /** Of those, what is off here, or hidden by you: why it is not in use. */
+  waitingFor: string[];
+  /** The features whose points it contributes to, on either half. */
+  addsTo: string[];
+  /** The features that contribute to its points. */
+  builtOnBy: string[];
+  /** Its contributions no feature here can use, and why. */
+  passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
+}
+
+/** `files.rows@1` as a point. */
+const fromKey = (key: string): { id: string; version: number } => ({ id: key.slice(0, key.lastIndexOf('@')), version: Number(key.slice(key.lastIndexOf('@') + 1)) });
+
+/**
+ * How each feature the host lists stands with the others (0143): from its host
+ * half's `requires`, `provides` and `contributes` (as the host says) and its
+ * client half's (as the page has it). Host points and client points are
+ * apart: a contribution reaches only a point on its own half.
+ */
+export function featureRelations(status: FeatureStatus[], clients: Record<string, ClientFeature>, hidden: string[] = []): Map<string, FeatureRelations> {
+  const label = (id: string) => status.find((s) => s.id === id)?.label ?? id;
+  const owner = (point: string) => point.slice(0, point.indexOf('.'));
+  const hostHalves: Extending[] = status.map((s) => ({
+    id: s.id,
+    provides: (s.provides ?? []).map((k) => ({ ...fromKey(k) })),
+    contributes: (s.contributes ?? []).map((k) => ({ point: fromKey(k), contribution: null })),
+  }));
+  const clientHalves: Extending[] = status.flatMap((s) => (clients[s.id] ? [{ id: s.id, provides: clients[s.id]!.provides, contributes: clients[s.id]!.contributes }] : []));
+  const loaded = new Set(status.map((s) => s.id));
+  const out = new Map<string, FeatureRelations>();
+  for (const s of status) {
+    const needs = (s.requires ?? []).map(label);
+    const waitingFor = (s.requires ?? []).filter((r) => !status.find((x) => x.id === r)?.on || hidden.includes(r)).map(label);
+    const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
+    const addsTo = new Set<string>();
+    const builtOnBy = new Set<string>();
+    for (const halves of [hostHalves, clientHalves]) {
+      const own = halves.find((h) => h.id === s.id);
+      // Its contributions to points another feature offers on this half.
+      for (const c of own?.contributes ?? []) {
+        if (owner(c.point.id) !== s.id && halves.some((h) => (h.provides ?? []).some((p) => same(p, c.point)))) addsTo.add(owner(c.point.id));
+      }
+      // Other features' contributions to its points on this half.
+      for (const h of halves) {
+        if (h.id !== s.id && (h.contributes ?? []).some((c) => (own?.provides ?? []).some((p) => same(p, c.point)))) builtOnBy.add(h.id);
+      }
+    }
+    const passed = [...passedOver(hostHalves), ...passedOver(clientHalves)]
+      .filter((x) => x.from === s.id)
+      .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed });
   }
   return out;
 }
@@ -166,6 +232,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     filesChanged: () => app.filesChanged(),
     marksChanged: () => app.marksChanged(),
     typeOf: (path) => app.typeOf(path),
+    contributions: (point) => app.contributions(feature, point),
+    onContributions: (fn) => app.onContributions(feature.id, fn),
   };
 }
 

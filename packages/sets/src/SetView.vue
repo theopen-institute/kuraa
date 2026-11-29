@@ -9,7 +9,7 @@
 // (the folder's order, the file tree's too), while no sort is chosen.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
-import { buildTree, placeName, type Folder } from '@kuraa/files/tree';
+import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import type { DocumentSet, Filter, Property } from './set.js';
 import { filtered, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';

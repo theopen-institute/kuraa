@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { headingsUp, plainTitle, planWord } from '../src/word.js';
 import { anchorNotes, itemFiles, planScrivener, projectFile, readNotes, readProject, readProjectNotes } from '../src/scrivener.js';
 import { documentText, isoDate, writePlan, type PlannedFolder } from '../src/plan.js';
-import { readPage } from '@kuraa/annotations/format';
+import { readPage } from '@kuraa/annotations/contract';
 import { scrivenerWants } from '../src/choose.js';
 import type { ConvertedFile } from '@kuraa/feature-kit/host';
 

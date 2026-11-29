@@ -11,8 +11,9 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { defineFeature, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
-import { marksFeature, readMarks } from '@kuraa/feature-example';
+import { contribute, defineFeature, extensionPoint, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
+import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkFeatures, featureStore } from '../src/features.js';
@@ -160,6 +161,79 @@ describe('features', () => {
     expect(() => checkFeatures([{ ...marksFeature, companions: ['marks'] }])).toThrow(/suffix/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, extension: 'json' } }])).toThrow(/extension/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, companion: '.other' } }])).toThrow(/not one of its companions/);
+    // Extension points (0143): its own only under its id; what it requires, other features, in no loop.
+    expect(() => checkFeatures([{ ...markLengthsFeature, provides: [MARK_NOTES] }])).toThrow(/provides marks\.notes, which is not under its own id/);
+    expect(() => checkFeatures([{ ...marksFeature, requires: ['marks'] }])).toThrow(/other features' ids/);
+    expect(() => checkFeatures([{ ...marksFeature, requires: ['mark-lengths'] }, { ...markLengthsFeature, requires: ['marks'] }])).toThrow(/require each other.*marks requires mark-lengths requires marks/);
+  });
+
+  it('gives a feature what the features on contribute to its own points, and only while they are on (0143)', async () => {
+    const broken = defineFeature({ id: 'broken', label: 'Broken', contributes: [contribute(MARK_NOTES, { note: () => { throw new Error('no note'); } })] });
+    await running.close();
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature, broken] });
+    await turn('marks', true);
+    await turn('broken', true);
+    const a = await connect('notes.md');
+    mark(a, 'm1', 'tide');
+    await until(() => !!file(COMPANION) && git(dir, 'status', '--porcelain') === '', 10_000, 'the companion committed');
+    type All = { marks: { quote: string; notes?: string[] }[] }[];
+    // Mark lengths off: nothing of it asked for; the broken one says nothing, and the route goes on.
+    expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
+    await turn('mark-lengths', true);
+    expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]!.notes).toEqual(['4 characters']);
+    // How each stands says what it offers and what it brings.
+    type S = { features: { id: string; provides?: string[]; contributes?: string[]; requires?: string[] }[] };
+    const st = ((await json('/api/features')).body as S).features;
+    expect(st.find((f) => f.id === 'marks')).toMatchObject({ provides: ['marks.notes@1'], contributes: [], requires: [] });
+    expect(st.find((f) => f.id === 'mark-lengths')).toMatchObject({ provides: [], contributes: ['marks.notes@1'] });
+    // Off again: its contribution is no longer asked for.
+    await turn('mark-lengths', false);
+    expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
+  });
+
+  it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0143)', async () => {
+    const POINT = extensionPoint<{ hello: string }>('listener.hellos', 1);
+    const heard: string[][] = [];
+    const listener = defineFeature({
+      id: 'listener',
+      label: 'Listener',
+      provides: [POINT],
+      open(ctx) {
+        ctx.onContributions!(() => heard.push(ctx.contributions!(POINT).map((c) => c.value.hello)));
+        return {};
+      },
+    });
+    const opened: string[] = [];
+    const needy = defineFeature({
+      id: 'needy',
+      label: 'Needy',
+      requires: ['marks'],
+      contributes: [contribute(POINT, { hello: 'from needy' })],
+      open() {
+        opened.push('needy');
+        return { routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }] };
+      },
+    });
+    await running.close();
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, listener, needy] });
+    await turn('listener', true);
+    type S = { features: { id: string; on: boolean; workspace: boolean; requires?: string[] }[] };
+    const needyNow = async () => ((await json('/api/features')).body as S).features.find((f) => f.id === 'needy')!;
+    // On for the workspace, but marks is off: so is it, its routes not there, never opened.
+    await turn('needy', true);
+    expect(await needyNow()).toMatchObject({ on: false, workspace: true, requires: ['marks'] });
+    expect((await api('/api/features/needy/ping')).status).toBe(409);
+    expect(opened).toEqual([]);
+    // Marks on: it is on too, opened, and the listener hears its contribution.
+    await turn('marks', true);
+    expect(await needyNow()).toMatchObject({ on: true });
+    expect((await json('/api/features/needy/ping')).body).toBe('pong');
+    expect(opened).toEqual(['needy']);
+    expect(heard.at(-1)).toEqual(['from needy']);
+    // Marks off: it goes with it, and the listener hears that it went.
+    await turn('marks', false);
+    expect(await needyNow()).toMatchObject({ on: false, workspace: true });
+    expect(heard.at(-1)).toEqual([]);
   });
 
   it('is off for a workspace until it is turned on there, which is committed for everyone', async () => {

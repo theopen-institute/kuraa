@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../packages/host/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
-import { marksFeature } from '../../packages/feature-example/src/index.js';
+import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { E2E, NOTES } from './env.js';
@@ -32,8 +32,8 @@ const running = await startHost({
   host: '127.0.0.1',
   token: E2E.token,
   run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
-  // The standard features (annotations) and the example one (0082), off until a test turns them on for the workspace.
-  features: [...standardFeatures, marksFeature],
+  // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0143), off until a test turns them on for the workspace.
+  features: [...standardFeatures, marksFeature, markLengthsFeature],
   staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
   timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
   log: (m) => console.log(`[host] ${m}`),

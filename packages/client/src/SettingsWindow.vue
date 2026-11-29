@@ -37,7 +37,7 @@ import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
-import type { ActiveFeature } from './features.js';
+import type { ActiveFeature, FeatureRelations } from './features.js';
 
 const props = defineProps<{
   hub: HubApi;
@@ -66,6 +66,8 @@ const props = defineProps<{
   /** Turn a feature on or off for the workspace (the app's: it goes through if Settings closes meanwhile). */
   turnFeature?: (id: string, on: boolean) => Promise<void>;
   featureParts?: ActiveFeature[];
+  /** How each feature stands with the others (0143): what it needs, adds to, and what builds on it. */
+  featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
 }>();
 const emit = defineEmits<{
@@ -230,6 +232,7 @@ useDialog(root, () => {
             :workspace-name="workspace?.name ?? null"
             :features="features ?? []"
             :feature-parts="featureParts ?? []"
+            :feature-relations="featureRelations ?? new Map()"
             :hidden-features="hiddenFeatures ?? []"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"

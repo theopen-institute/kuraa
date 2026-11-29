@@ -151,6 +151,9 @@ workspaces, **New file**, **Files…** and **Settings…**:
 [0089](docs/decisions/0089-preview-search-and-outline-are-components.md),
 [0092](docs/decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](docs/decisions/0091-the-feature-runtime-commands-and-places.md)).
+A component may offer **extension points** of its own for others to build on, and Settings › Components
+says under each what it needs, what it adds to and what adds to it; components use each other's code only
+through a `/contract` entry ([0143](docs/decisions/0143-components-own-extension-points.md)).
 
 Any folder can be **arranged by hand**: drag a file or folder between two rows of the file tree (a line
 shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain

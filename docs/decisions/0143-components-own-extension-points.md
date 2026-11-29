@@ -1,12 +1,16 @@
-# 0143 · Components' own extension points (proposed)
+# 0143 · Components' own extension points
 
-**Status: proposed.** A component may offer **extension points** of its own, which other components
+**Status: step 1 built** (the contract and its registry on both halves, Settings, `/contract` entries
+and their lint rule, and the example's point; the first two real points wait for documents with
+children). A component may offer **extension points** of its own, which other components
 contribute to, as the core offers hooks today. The core keeps them in one registry, checks their
 versions, gives each point's component only the contributions of components in use, and shows in
 Settings which components build on which. Components import each other only through a `/contract`
 entry of types, point tokens and pure functions. The first two points are the file tree's rows
 (nesting a document by dropping it onto another) and a split's aftermath (comments following the
 text they are on), both for documents with children, decided apart.
+
+The owner, of the record as proposed: *"okay, go through with those next steps."*
 
 The owner, of documents with children and splitting, which a gap analysis against Scrivener put
 first among what Kuraa lacks:
@@ -73,7 +77,8 @@ export interface RowExtension { /* … */ }
 export const ROWS = extensionPoint<RowExtension>('files.rows', 1);
 ```
 
-On each half of a feature (`ClientFeature`, `HostFeature`), three new optional fields:
+On each half of a feature (`ClientFeature`, `HostFeature`), two new optional fields, and a third on
+the host half:
 
 - **`provides`**: the points it offers, by token. A point's id begins with its component's id and a
   dot (`files.rows`): a component offers points only under its own name, so two never collide. A
@@ -81,15 +86,19 @@ On each half of a feature (`ClientFeature`, `HostFeature`), three new optional f
   from one to the other.
 - **`contributes`**: what it brings to others' points, each `{ point, contribution }`, where the
   contribution has the point's type (plain values and functions).
-- **`requires`**: the components it cannot be used without (below). Absent: none.
+- **`requires`** (the host half's): the components it cannot be used without (below). Absent: none.
+  The host counts it in whether the component is on, and tells the page (`FeatureStatus.requires`),
+  which counts it again for what this person hid.
 
 The component that offers a point reads what is contributed to it from its context
 (`FeatureClientContext`, or `FeatureContext` on the host):
 
 - **`contributions(point)`**: each contribution in use, with the id of the component it is from, in
   the order components are listed (`@kuraa/features`), the same on every device of a release;
-- **`onContributions(point, fn)`**: told when they change (a component turned on or off, or hidden
-  by this person), returning how to stop.
+- **`onContributions(fn)`**: told when they may have changed (a component turned on or off, or
+  hidden by this person), returning how to stop.
+
+Both are optional in the contract, absent in a core from before them, as 0142's calls are.
 
 Each half extends only its own side: a client half contributes to client points, a host half to
 host points.
@@ -126,8 +135,9 @@ whole contract stay as [0091](0091-the-feature-runtime-commands-and-places.md) l
 A contribution may hold functions. Every component already has full access (0091: trusted as
 installed programs), so this gives none any more. But a contribution must not break the component
 it extends, as a feature cannot refuse or hold up what the core does: the core wraps each function
-it hands over, so a contribution that throws, or rejects, is logged with its component's id and
-taken as having said nothing (`undefined`, or `false` where the point asks yes or no). A slow one is
+it hands over (itself, where it is a function, or each function among its own fields), so a
+contribution that throws, or rejects, is logged with its component's id and taken as having said
+nothing (`undefined`), which a point's component reads as no. A slow one is
 the offering component's to bound, where it waits.
 
 ### Where the types live: a component's `/contract`
@@ -140,14 +150,20 @@ interface, as the core's contract is: changed with care, its points versioned.
 A component imports another only through its `/contract`; a new lint rule says so, beside the rule
 that keeps run components apart. The corkboard's imports move there: the tree's sort and order
 helpers to `@kuraa/files/contract` (Compile then uses them in place of its copy), the statuses and
-label colours to `@kuraa/details/contract`. Sharing code this way needs no extension point: it is a
-library, not a contribution.
+label colours to `@kuraa/details/contract`; the import's use of Compile's settings and of the
+annotations' format to `@kuraa/compile/contract` and `@kuraa/annotations/contract`. The subpaths they
+went through before (`@kuraa/files/tree`, `@kuraa/details/details`, `@kuraa/annotations/format`) are
+no longer exported. A contract is browser-safe too, as client halves use it: no framework, no Node,
+no core. Sharing code this way needs no extension point: it is a library, not a contribution.
 
 ### In Settings
 
-Settings › Components shows, for a component, what it builds on (*Adds to: Files*) and what it
-needs (*Needs Files*); and, for a component that offers points, what builds on it, so whoever turns
-it off knows what else changes.
+Settings › Components shows, under a component's description, what it needs (*Needs Files.*, or
+*Needs Files: off until it is on.*), what it builds on (*Adds to Files.*), what builds on it
+(*Nesting adds to this.*), so whoever turns it off knows what else changes, and any contribution no
+component here can use (*Written for version 1 of Files’s rows, which this Files does not offer (it
+offers 2): not used.*). The host says what its halves offer and bring (`FeatureStatus.provides` and
+`contributes`, as `files.rows@1`); the page knows its own.
 
 These are additions to the contract, so `FEATURE_API_VERSION` stays 2.
 
@@ -217,10 +233,14 @@ splits among commits brought in (its `merge` event) as among its own.
 
 ## The build order
 
-1. The contract (`extensionPoint`, `provides`, `contributes`, `requires`, `contributions`,
-   `onContributions`), the registry on both halves, the wrapping of contributions, and Settings ›
-   Components; `@kuraa/feature-example` offering a point and contributing to one, as the test; the
-   lint rule, with the corkboard's and Compile's shared code moved into `/contract` entries.
+1. *Built.* The contract (`extensionPoint`, `contribute`, `provides`, `contributes`, `requires`,
+   `contributions`, `onContributions`; `@kuraa/feature-kit`'s `extensions.ts`, the same on both
+   halves), the registry on the host (`HostFeatures`) and in the page (`featureHost`), the wrapping
+   of contributions, and Settings › Components. The example offers a point, `marks.notes` (notes on
+   each mark `GET all` lists, from `@kuraa/feature-example/contract`), and a second example, **Mark
+   lengths** (`markLengthsFeature`), builds on it, adding each mark's length; the browser tests' host
+   has both. The lint rule, with the corkboard's, the set list's, the import's and Compile's shared
+   code moved into `/contract` entries.
 2. `files.rows`, with `@kuraa/subdocuments` (its own record).
 3. `subdocuments.split`, with `@kuraa/annotations`, and trailers in `FeatureHistory.log`.
 

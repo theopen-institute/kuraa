@@ -754,6 +754,15 @@ export const S = {
     formatOffOnHost: 'Off on this host: its files open as Text files.',
     /** To the host's owner: on for the workspace, off in their own column. */
     featureOffHere: 'On for this workspace, but off on this computer: it does nothing here until it is on here too.',
+    /** How a feature stands with others (0143): what it requires, adds to, and what builds on it. */
+    needs: (labels: string[]) => `Needs ${list(labels)}.`,
+    waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
+    addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
+    builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
+    passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
+      owner
+        ? `Written for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} does not offer (it offers ${list(offered.map(String))}): not used.`
+        : `Adds to ${point}, which no component here offers: not used.`,
     /** A feature its owner hid for themselves (a You column they no longer have). */
     hiddenHere: 'Hidden for you in this browser.',
     showIt: 'Show it',

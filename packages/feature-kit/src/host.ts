@@ -4,7 +4,7 @@
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
 import type { DocumentType, ParsedDocument, SourceMap } from '@kuraa/kernel';
-import { FEATURE_API_VERSION, type Anchor, type FeatureSettings, type Json, type Person } from './index.js';
+import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
@@ -53,6 +53,22 @@ export interface HostFeature {
   describe?(change: { path: string; before: string | null; after: string | null }): string | null;
   /** Opened for each workspace where it is on; closed when it goes off, or the host stops. */
   open?(ctx: FeatureContext): FeatureSession;
+  /**
+   * Extension points of its own (0143), host side: tokens made with
+   * extensionPoint() under its own id (`subdocuments.split`), for other
+   * components' host halves to contribute to; it reads them with
+   * `ctx.contributions(point)`.
+   */
+  provides?: ExtensionPoint[];
+  /** What it brings to other components' host points (0143): `contribute(point, …)`. Used only while both are on. */
+  contributes?: Contribution[];
+  /**
+   * The components it is nothing without (0143), by id: it is on only while
+   * every one of them is (all the way down), and Settings says so. Building on
+   * a component needs none: a contribution is simply not asked for while the
+   * component offering its point is off.
+   */
+  requires?: string[];
 }
 
 /**
@@ -317,6 +333,15 @@ export interface FeatureContext {
   /** Tell its client halves: those with `path` open, or every one with any document open. */
   tell(message: Json, path?: string): void;
   log(message: string): void;
+  /**
+   * What the components on contribute to one of its own points (0143), in the
+   * order components are listed: each function guarded, so one that throws or
+   * rejects is logged and says nothing (undefined). Throws if it does not
+   * offer the point (`provides`). Absent in a host from before them.
+   */
+  contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
+  onContributions?(fn: () => void): () => void;
 }
 
 /** A request to one of its routes: /api/features/<id>/<path>. */

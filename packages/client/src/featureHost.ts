@@ -9,14 +9,14 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import type { ClientFeature, CodeSession, CoreHost, DocumentHeader, FileMark, FeatureMenuEntry, FeatureMenuItem, FeaturePanel as FeaturePanelSpec, FeatureStatus, MatchTarget, Person } from '@kuraa/feature-kit/client';
+import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type DocumentHeader, type FileMark, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { activeFeatures, FeatureContexts, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
@@ -166,13 +166,37 @@ export function useFeatureHost(o: FeatureHostOptions) {
     marksChanged: () => o.marksChanged?.(),
     typeOf: (p) => o.typeOf(p),
     changed: () => void load(),
+    // Components' own points (0143): what the client halves in use bring, each guarded.
+    contributions: (feature, point) => contributionsTo(feature, point, features.value.map((f) => f.feature), (from, e) => {
+      console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
+    }),
+    onContributions: (feature, fn) => {
+      const set = contributionListeners.get(feature) ?? new Set();
+      set.add(fn);
+      contributionListeners.set(feature, set);
+      return () => set.delete(fn);
+    },
   };
+  /** Told, by feature, when the client halves in use change, so contributions to its points may have (0143). */
+  const contributionListeners = new Map<string, Set<() => void>>();
   const contexts = new FeatureContexts(app, messages, () => status.value);
 
   /** The client halves in use: on for the workspace, and not hidden by this person. */
   const features = computed(() => activeFeatures(o.clients(), status.value, hidden.value, contexts));
   /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(o.clients(), status.value, [], contexts));
+  /** How each feature stands with the others (0143): what it needs, adds to, and what builds on it, for Settings › Components. */
+  const relations = computed(() => featureRelations(status.value, o.clients(), hidden.value));
+  // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
+  watch(() => features.value.map((f) => f.feature.id).join(' '), () => {
+    const inUse = new Set(features.value.map((f) => f.feature.id));
+    for (const [id, set] of contributionListeners) {
+      if (!inUse.has(id)) continue;
+      for (const fn of [...set]) {
+        try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} failed on contributions changing`, e); }
+      }
+    }
+  });
   /** Turn a feature on or off for the workspace (Settings › Components), and follow it once it is. */
   async function turn(id: string, on: boolean) {
     const at = api.value;
@@ -445,7 +469,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
-    features, forSettings, dispose,
+    features, forSettings, relations, dispose,
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,

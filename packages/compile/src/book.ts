@@ -9,6 +9,7 @@
 // title page, a table of contents, numbering, a Word template, a cover). What
 // is asked to be left out (a document, or a folder with all in it) is. A
 // folder may give its documents no titles: they run on, a separator between.
+import { byShownName, inOrder } from '@kuraa/files/contract';
 
 /** A file in the workspace as the tree knows it. */
 export interface CompileEntry {
@@ -29,7 +30,6 @@ export type BookItem =
   | { kind: 'document'; path: string; level: number };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-const shownName = (f: CompileEntry) => f.title || nameOf(f.path);
 /** The app's own files (a folder's order, a component's), and git's placeholder: not in a book. */
 const hidden = (name: string) => name.startsWith('.kuraa-') || name === '.gitkeep';
 
@@ -54,11 +54,10 @@ export function bookItems(folder: string, entries: readonly CompileEntry[], orde
       if (slash >= 0) folders.add(rest.slice(0, slash));
       else if (!hidden(rest)) files.push(e);
     }
-    // As the tree sorts them (packages/files/src/tree.ts): folders by name, then files by title, numbers in order.
-    files.sort((a, b) => shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
+    // In the order the tree shows them (its contract, 0143): folders by name, then files by title; then as arranged.
+    files.sort(byShownName);
     const byName = [...[...folders].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, folder: true, book: false })), ...files.map((f) => ({ name: nameOf(f.path), folder: false, book: !!f.book }))];
-    const order = orders.get(dir);
-    const shown = order ? [...order.flatMap((n) => byName.filter((c) => c.name === n)), ...byName.filter((c) => !order.includes(c.name))] : byName;
+    const shown = inOrder(byName, orders.get(dir));
     return shown.flatMap((c): BookItem[] => {
       const path = prefix + c.name;
       if (left(path) || (c.folder && (c.name === '.kuraa' || c.name === '.git'))) return [];

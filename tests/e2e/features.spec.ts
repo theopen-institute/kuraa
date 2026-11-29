@@ -119,3 +119,15 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
+
+test('Settings says which components build on which (0143)', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await openComponents(page);
+  // Mark lengths contributes to a point of the marks example's own: each says so, whether or not either is on.
+  await expect(page.getByTestId('feature-adds-to-mark-lengths')).toHaveText('Adds to Marks (example).');
+  await expect(page.getByTestId('feature-built-on-marks')).toHaveText('Mark lengths (example) adds to this.');
+  // It requires nothing, and nothing it brings is passed over.
+  await expect(page.getByTestId('feature-needs-mark-lengths')).toHaveCount(0);
+  await expect(page.getByTestId('feature-passed-over-mark-lengths')).toHaveCount(0);
+  await page.getByTestId('settings-close').click();
+});

@@ -7,7 +7,7 @@
 //
 //   its routes   GET cards?folder=
 import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
-import { detailsOfText } from '@kuraa/details/details';
+import { detailsOfText } from '@kuraa/details/contract';
 import { proseWords, targetOf } from '@kuraa/kernel';
 
 /** A document's card: its details, words and target. */

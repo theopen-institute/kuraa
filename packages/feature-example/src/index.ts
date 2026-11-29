@@ -8,8 +8,13 @@
 //   its room state     each person's marks, by id: anchors at their ends, live as people type
 //   its routes         GET all (everyone's marks on every document), POST clear (yours on one)
 //   what it listens to renames and settings, to say so in the host's log
+//   its extension point marks.notes (0143, ./contract): notes other components add to each mark GET all lists
+//
+// markLengthsFeature, below, is a second example: a component that builds on
+// this one, contributing a note to each mark (its length), and nothing else.
 import { createTextType } from '@kuraa/format-text';
-import { defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { MARK_NOTES } from './contract.js';
 import { OWN_NAME } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks } from './marks.js';
 
@@ -33,6 +38,7 @@ export const marksFeature = defineFeature({
   id: 'marks',
   label: 'Marks (example)',
   description: 'Mark passages in a document, kept beside it in a file of their own.',
+  provides: [MARK_NOTES],
   types: [marksType],
   companions: [SUFFIX],
   room: {
@@ -88,11 +94,22 @@ export const marksFeature = defineFeature({
           path: 'all',
           async handle(): Promise<FeatureResponse> {
             const out: Json[] = [];
+            // What the components on add to each mark (0143): their notes, where any has one.
+            const noters = ctx.contributions?.(MARK_NOTES) ?? [];
             for (const p of await ctx.list()) {
               const doc = ctx.documentOf(p);
               if (!doc) continue;
               const person = p.slice(p.lastIndexOf('/@') + 2, p.lastIndexOf('/@') + 66);
-              out.push({ path: doc, person, marks: readMarks(await ctx.read(p)) as unknown as Json });
+              const marks: Json[] = [];
+              for (const m of readMarks(await ctx.read(p))) {
+                const notes: string[] = [];
+                for (const c of noters) {
+                  const note = await c.value.note({ path: doc, quote: m.quote, by: m.by });
+                  if (typeof note === 'string' && note) notes.push(note);
+                }
+                marks.push({ ...(m as unknown as { [key: string]: Json }), ...(notes.length ? { notes } : {}) });
+              }
+              out.push({ path: doc, person, marks });
             }
             return { body: out };
           },
@@ -110,6 +127,18 @@ export const marksFeature = defineFeature({
       ],
     };
   },
+});
+
+/**
+ * A component built on the marks example (0143): it adds a note to each mark,
+ * how many characters it holds, through `marks.notes`. It requires nothing:
+ * with marks off, its contribution is simply not asked for.
+ */
+export const markLengthsFeature = defineFeature({
+  id: 'mark-lengths',
+  label: 'Mark lengths (example)',
+  description: 'Adds how long each mark is to the marks example.',
+  contributes: [contribute(MARK_NOTES, { note: (m) => `${[...m.quote].length} characters` })],
 });
 
 export default marksFeature;

@@ -1439,6 +1439,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :tools-key="toolsKey"
       :features="fh.status.value"
       :feature-parts="fh.forSettings.value"
+      :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
       :turn-feature="fh.turn"
       @save-settings="useSettings"

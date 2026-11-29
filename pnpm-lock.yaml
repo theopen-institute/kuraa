@@ -396,6 +396,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/files':
+        specifier: workspace:*
+        version: link:../files
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

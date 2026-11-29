@@ -11,7 +11,7 @@ import type { EditorUi, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { FEATURE_API_VERSION, type Anchor, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
+import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
@@ -76,6 +76,18 @@ export interface ClientFeature {
    * open document until a document is opened.
    */
   folderViews?: FolderView[];
+  /**
+   * Extension points of its own (0143), client side: tokens made with
+   * extensionPoint() under its own id (`files.rows`), for other components'
+   * client halves to contribute to; it reads them with `ctx.contributions(point)`.
+   */
+  provides?: ExtensionPoint[];
+  /**
+   * What it brings to other components' client points (0143):
+   * `contribute(point, …)`. Used only while both are in use (on, and not
+   * hidden by this person). What it requires is its host half's (`requires`).
+   */
+  contributes?: Contribution[];
 }
 
 /**
@@ -310,6 +322,15 @@ export interface FeatureClientContext {
    * fields (`header`), or is Markdown a book is made of (`markdown`).
    */
   typeOf(path: string): DocumentType | undefined;
+  /**
+   * What the components in use contribute to one of its own points (0143), in
+   * the order components are listed: each function guarded, so one that throws
+   * or rejects is logged and says nothing (undefined). Throws if it does not
+   * offer the point (`provides`). Absent in a core from before them.
+   */
+  contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
+  onContributions?(fn: () => void): () => void;
 }
 
 /** A feature's mark on a file or folder in navigation (0093). */

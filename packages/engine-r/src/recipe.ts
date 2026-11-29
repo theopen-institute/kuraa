@@ -14,9 +14,17 @@ import { join } from 'node:path';
 import { readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
 import { MANIFEST, readManifest } from './packages.js';
 import { checkedLock } from './renv-lock.js';
+import { INSTALL_PAK, pakSums } from './pak.js';
+import pins from './pins.json' with { type: 'json' };
 
-/** The starter set: R with the tidyverse (and the system libraries most packages need). */
-export const DEFAULT_IMAGE = 'docker.io/rocker/tidyverse:4.5';
+/**
+ * The starter set: R with the tidyverse (and the system libraries most packages
+ * need), pinned by the digest of its multi-architecture index (pins.json), so
+ * that what is published under its tag next is not taken unseen (0136).
+ */
+export const DEFAULT_IMAGE = pins.image;
+/** Its name without the digest: a workspace naming it so (as before it had one) is given the pinned image. */
+const DEFAULT_NAME = DEFAULT_IMAGE.slice(0, DEFAULT_IMAGE.indexOf('@'));
 // Never starting with '-', so a name cannot pass for an option to apt-get or install2.r.
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
 const IMAGE = /^[A-Za-z0-9./:@_-]+$/;
@@ -69,8 +77,10 @@ const names = (v: unknown, what: string): string[] => {
  */
 export function imageRecipe(requirements: unknown, workspace: string, options?: unknown, allowInstalls = false): ImageRecipe {
   const req = (requirements ?? {}) as Requirements;
-  const image = req.image === undefined ? DEFAULT_IMAGE : String(req.image);
-  if (!IMAGE.test(image)) throw new Error('.kuraa/run.json: r.image is not an image name.');
+  const named = req.image === undefined ? DEFAULT_IMAGE : String(req.image);
+  if (!IMAGE.test(named)) throw new Error('.kuraa/run.json: r.image is not an image name.');
+  // Any other name, with a digest or without, is taken as it is, where the host allows it.
+  const image = named === DEFAULT_NAME ? DEFAULT_IMAGE : named;
   const allowed = [DEFAULT_IMAGE, ...((options as ROptions | undefined)?.images ?? [])];
   if (!allowed.includes(image)) {
     throw new Error(`.kuraa/run.json asks for the image ${image}, which this host does not allow. It allows ${allowed.join(', ')}; whoever runs the host can allow more with --r-image.`);
@@ -93,13 +103,15 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
     `    ${['libfontconfig1-dev', 'libfreetype6-dev', 'libharfbuzz-dev', 'libfribidi-dev', 'libpng-dev', 'libtiff5-dev', 'libjpeg-dev', 'libwebp-dev', 'curl', 'xz-utils', ...system].join(' ')} \\`,
     ' && rm -rf /var/lib/apt/lists/*',
     `RUN install2.r --error --skipinstalled evaluate jsonlite knitr ragg rmarkdown ${packages.join(' ')}`.trimEnd(),
-    // pak installs packages for the workspace (see packages.ts), with their system requirements known.
-    `RUN R -q -e 'install.packages("pak", repos = sprintf("https://r-lib.github.io/p/pak/stable/%s/%s/%s", .Platform$pkgType, R.Version()$os, R.Version()$arch))'`,
+    // pak installs packages for the workspace (see packages.ts), with their system requirements known:
+    // the release pins.json names, checked against its SHA-256 (pak.ts; 0136).
+    'COPY pak.sha256 install-pak.sh /tmp/kuraa-pak/',
+    'RUN sh /tmp/kuraa-pak/install-pak.sh && rm -rf /tmp/kuraa-pak',
     // Rendering documents (render.ts): pandoc (rocker's images other than r-ver have it), and Typst for PDFs.
     'RUN command -v pandoc >/dev/null || /rocker_scripts/install_pandoc.sh',
     TYPST,
   ];
-  const context: Record<string, string> = {};
+  const context: Record<string, string> = { 'pak.sha256': pakSums(), 'install-pak.sh': INSTALL_PAK };
   if (renv) {
     // Its content, not a placeholder: sessions and the installer must build the same image. Never through a link (0037).
     // Not the file as it is, but what of it says which packages, from where a package may come (renv-lock.ts):

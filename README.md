@@ -578,6 +578,12 @@ the ones that ship are R and **Podman**: a container with no network, the worksp
 `.git` hidden, nothing else of the computer visible. Install Podman once: `brew install podman`,
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
 minutes. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+The images the app builds from are pinned by digest, their tags kept to be read
+(`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
+and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of
+its own: `node scripts/pin-images.mjs` says what the tags point to now and which pak CRAN has,
+`--write` pins them to that (the pins are in each package's `pins.json`; [decision 0136](docs/decisions/0136-what-a-review-of-the-whole-application-found.md)).
+`--r-image` and `r.image` take a name with a digest or without, as given.
 
 **Nothing in a document runs on the computer itself** ([decision 0018](docs/decisions/0018-untrusted-users.md)):
 code runs only where the environment keeps it from your files and network. No environment

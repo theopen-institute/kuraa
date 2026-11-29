@@ -16,8 +16,10 @@ export interface Message {
   person: string;
   /** Their colour (their cursor's, 0129), as #rrggbb: yours as it is now, others' as their annotation kept it; null where none was kept. */
   color: string | null;
-  /** Their name ('You' for yours). */
+  /** Their name ('You' for yours): whose own file it is in, by the name the workspace knows them by (0136). */
   who: string;
+  /** Said quietly (a title on the name) where the message names another writer than whose file it is in (0136). */
+  named?: string | null;
   mine: boolean;
   /** When, as shown. */
   when: string;
@@ -222,7 +224,9 @@ export function threadView(o: ThreadOptions): ThreadView {
       face.setAttribute('aria-hidden', 'true');
       const body = make('div', 'kuraa-inline-body');
       const meta = make('div', 'kuraa-inline-meta');
-      meta.append(make('span', 'kuraa-inline-name', m.who), make('span', 'kuraa-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
+      const name = make('span', 'kuraa-inline-name', m.who);
+      if (m.named) name.title = m.named;
+      meta.append(name, make('span', 'kuraa-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
       body.append(meta);
       // Yours to edit or delete: beside who and when, shown as the message is pointed at.
       if (m.mine && t.canWrite && editing !== m.id) {

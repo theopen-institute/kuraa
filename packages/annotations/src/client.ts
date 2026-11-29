@@ -34,7 +34,8 @@ import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { defineClientFeature, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
-import { INLINE_CLASS, SUFFIX, aboutOf, codeOf, creatorColourOf, creatorOf, findPassage, isInline, isPoint, kindOf, readPage, textOf, type About, type Item } from './format.js';
+import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, isInline, isPoint, kindOf, readPage, textOf, type About, type Item } from './format.js';
+import { S } from './strings.js';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
 import { openCodeBox, openMenu, type ScreenBox, type Suggestion } from './codebox.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
@@ -147,6 +148,80 @@ export function codesOf(ctx: FeatureClientContext): Codes {
   });
   void codes.reload();
   return c;
+}
+
+// ---------------------------------------------------------------------------
+// People's names (0136): an annotation is shown as by whose own file it is in, by the name the workspace knows them
+// by, asked of the core (one per feature context, as the codebook is) and kept; asked again where someone is not known
+// (one just joined, another workspace opened), at most every so often.
+
+export interface Names {
+  known: Map<string, string>;
+  /** Changed each time what is known changes: what is drawn from it is drawn again. */
+  version: number;
+  listeners: Set<() => void>;
+  /** Ask the core again, unless it was asked a moment ago. */
+  ask(): void;
+}
+const ASK_AGAIN_MS = 20_000;
+const peopleNames = new WeakMap<object, Names>();
+
+/** The names of the workspace's people for a feature context, loaded once and asked again where one is missing. */
+export function namesOf(ctx: FeatureClientContext): Names {
+  let n = peopleNames.get(ctx.request);
+  if (n) return n;
+  let last = -Infinity;
+  let asking = false;
+  const names: Names = {
+    known: new Map(),
+    version: 0,
+    listeners: new Set(),
+    ask() {
+      if (asking || !ctx.people || Date.now() - last < ASK_AGAIN_MS) return;
+      asking = true;
+      last = Date.now();
+      ctx.people().then((got) => {
+        // Added to, never taken from: someone since taken out keeps the name they had, not the one their file says.
+        let changed = false;
+        for (const [id, name] of Object.entries(got)) {
+          if (typeof name !== 'string' || !name.trim() || names.known.get(id) === name.trim()) continue;
+          names.known.set(id, name.trim());
+          changed = true;
+        }
+        if (!changed) return;
+        names.version++;
+        for (const fn of [...names.listeners]) fn();
+      }, () => undefined).finally(() => {
+        asking = false;
+      });
+    },
+  };
+  n = names;
+  peopleNames.set(ctx.request, n);
+  names.ask();
+  return n;
+}
+
+/**
+ * Who made an annotation, as shown (0136): the person whose own file it is in (`owner`), by the name the workspace knows
+ * them by; you, where it has not said (a workspace not synced, where every file of yours is yours by your ID), by your
+ * name here. The name written inside only where nobody by that ID is known (authorOf).
+ */
+function authorIn(ctx: FeatureClientContext, item: Item, owner: string | null): { name: string; named: string | null } {
+  const names = namesOf(ctx);
+  return authorOf(item, owner, (person) => {
+    const known = names.known.get(person);
+    if (known) return known;
+    if (person === ctx.status().me) return ctx.person().name;
+    names.ask();
+    return null;
+  });
+}
+
+/** Who made an annotation, in words ('Someone' where nothing names them), and a quiet note where it names another (0136). */
+function whoMade(ctx: FeatureClientContext, a: { item: Item; person: string | null }): { name: string; title: string | undefined } {
+  const { name, named } = authorIn(ctx, a.item, a.person);
+  return { name: name || S.someone, title: named ? S.namedOther(named) : undefined };
 }
 
 /** Whether the workspace codes. */
@@ -361,7 +436,7 @@ function openThread(store: Store, view: EditorView, id: string, owner?: HTMLElem
     const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id);
     return { c, replies: replies.sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))) };
   };
-  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, t ? [t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)]) : null]);
+  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, namesOf(ctx).version, t ? [t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)]) : null]);
   let shownAs = '';
   const follow = () => {
     const t = thread();
@@ -387,7 +462,8 @@ function openThread(store: Store, view: EditorView, id: string, owner?: HTMLElem
       if (quote) box.append(el('div', { cls: 'kuraa-card-quote', text: `“${quote.length > 140 ? `${quote.slice(0, 140)}…` : quote}”` }));
       for (const a of [t.c, ...t.replies]) {
         const row = el('div', { cls: a === t.c ? 'kuraa-card-entry' : 'kuraa-card-entry kuraa-card-reply', testid: a === t.c ? 'thread-comment' : 'thread-reply' });
-        row.append(el('div', { cls: 'kuraa-meta', text: `${a.mine ? 'You' : creatorOf(a.item) || 'Someone'} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}` }));
+        const who = whoMade(ctx, a);
+        row.append(el('div', { cls: 'kuraa-meta', text: `${a.mine ? 'You' : who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
         if (editing === a.id && a.mine && state) {
           const k = draft(`edit:${a.id}`);
           const stop = () => {
@@ -511,17 +587,22 @@ function inlineThread(store: Store, id: string): Thread | null {
   return {
     quote,
     canWrite: !!store.ctx.state,
-    messages: [c, ...replies].map((a) => ({
-      id: a.id,
-      person: a.person,
-      who: a.mine ? 'You' : creatorOf(a.item) || 'Someone',
-      // Yours in your colour as it is now; others' in the colour their annotation kept (0129).
-      color: (a.mine && /^#[0-9a-f]{6}$/i.test(store.ctx.person().color) ? store.ctx.person().color : null) || creatorColourOf(a.item),
-      mine: a.mine,
-      when: when(String(a.item.created ?? '')),
-      edited: !!a.item.modified && a.item.modified !== a.item.created,
-      text: textOf(a.item),
-    })),
+    messages: [c, ...replies].map((a) => {
+      // By whose own file it is in (0136), with a note where it names another.
+      const by = whoMade(store.ctx, a);
+      return {
+        id: a.id,
+        person: a.person,
+        who: a.mine ? 'You' : by.name,
+        named: a.mine ? null : by.title ?? null,
+        // Yours in your colour as it is now; others' in the colour their annotation kept (0129).
+        color: (a.mine && /^#[0-9a-f]{6}$/i.test(store.ctx.person().color) ? store.ctx.person().color : null) || creatorColourOf(a.item),
+        mine: a.mine,
+        when: when(String(a.item.created ?? '')),
+        edited: !!a.item.modified && a.item.modified !== a.item.created,
+        text: textOf(a.item),
+      };
+    }),
   };
 }
 
@@ -779,7 +860,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
   const { ctx } = store;
   const state = ctx.state;
   const mine = g.list.filter((s) => s.mine);
-  const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : creatorOf(s.item) || 'someone')))];
+  const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
   const quote = g.list[0]?.about?.kind === 'passage' ? g.list[0].about.exact : '';
   const label = g.code?.label ?? NO_CODE;
   // One at a time, and none left open when its document closes (0136): what it offers acts on this document's room.
@@ -808,6 +889,7 @@ function editor(ctx: FeatureEditorContext) {
   injectStyle();
   const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
   const codes = codesOf(ctx);
+  const names = namesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
     if (keys.size === store.hoverText.size && [...keys].every((k) => store.hoverText.has(k))) return;
@@ -956,6 +1038,9 @@ function editor(ctx: FeatureEditorContext) {
       };
       store.listeners.add(redraw);
       codes.listeners.add(redraw);
+      // People's names come (0136): what names them drawn again, here, in the card and in the panel.
+      const named = () => tell(store);
+      names.listeners.add(named);
       // People coming and going from the room: their files read again (shown from them while they are away).
       const off = ctx.state?.observe(() => {
         const now = ctx.state ? [ctx.state.me, ...Object.keys(ctx.state.others())].sort().join() : '';
@@ -979,6 +1064,7 @@ function editor(ctx: FeatureEditorContext) {
           closeOpen(store);
           store.listeners.delete(redraw);
           codes.listeners.delete(redraw);
+          names.listeners.delete(named);
           if (stores.get(ctx.path) === store) stores.delete(ctx.path);
         },
       };
@@ -1007,14 +1093,14 @@ function editor(ctx: FeatureEditorContext) {
         label: '💬',
         icon: BUBBLE,
         color: (s.mine ? ctx.person().color : null) || creatorColourOf(s.item) || undefined,
-        title: `${creatorOf(s.item) || 'Someone'}: ${textOf(s.item)}`,
+        title: `${whoMade(ctx, s).name}: ${textOf(s.item)}`,
         active: store.cardFor === s.id,
         run: (at: HTMLElement) => openThread(store, view, s.id, at),
       })) : [];
       if (!coding(ctx)) return items;
       // A tag for each code at each passage, in its colour, at the passage's first line.
       const tags: MarginItem[] = codedGroups(store, codes, view.state.doc).map((g) => {
-        const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : creatorOf(s.item) || 'someone')))];
+        const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
         const label = g.code?.label ?? NO_CODE;
         return {
           key: `code:${g.key}`,
@@ -1183,7 +1269,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
    */
   let shownAs = '';
   const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
-    pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus,
+    pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
   ]);
   /** The document's store told of something: drawn again only if what is shown changed. */
@@ -1257,7 +1343,8 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
 
     const entry = (a: Shown, isReply: boolean) => {
       const wrap = el('div', { cls: isReply ? 'kuraa-reply' : 'kuraa-comment', testid: isReply ? 'annotations-reply' : 'annotations-comment-row' });
-      wrap.append(el('div', { cls: 'kuraa-meta', text: `${creatorOf(a.item) || 'Someone'} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}` }));
+      const who = whoMade(pctx, a);
+      wrap.append(el('div', { cls: 'kuraa-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
       if (s.editing === a.id && a.mine && state) {
         wrap.append(composer(`edit:${a.id}`, 'Your comment', (text) => {
           editComment(state, a.id, text);
@@ -1329,7 +1416,8 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       for (const a of lost) {
         const row = el('div', { cls: 'kuraa-comment' });
         if (a.about?.kind === 'passage') row.append(el('blockquote', { text: a.about.exact }));
-        row.append(el('div', { cls: 'kuraa-meta', text: `${creatorOf(a.item) || 'Someone'} · ${when(String(a.item.created ?? ''))}` }), el('div', { cls: 'kuraa-text', text: textOf(a.item) }));
+        const who = whoMade(pctx, a);
+        row.append(el('div', { cls: 'kuraa-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}`, title: a.mine ? undefined : who.title }), el('div', { cls: 'kuraa-text', text: textOf(a.item) }));
         if (a.mine && state) row.append(el('div', { cls: 'kuraa-actions' }, button('Delete', () => state.update({ remove: [a.id] }), 'annotations-delete', 'danger')));
         box.append(row);
       }
@@ -1353,35 +1441,47 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-recent' });
   root.append(viewLink(pctx, '← Comments in this document', 'annotations-to-comments', 'comments', true), body);
   let live = true;
+  // `by` is the name written inside; whose own file it is in (`person`, absent from an older host) says who wrote it (0136).
+  let rows: { path: string; person?: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] | null = null;
   const draw = async () => {
+    rows = null;
     if (!commenting(pctx)) {
       body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Comments are off for this workspace (Settings › Components, under Annotations). Those made are kept.' }));
       return;
     }
     body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Looking…' }));
-    let rows: { path: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[];
     try {
-      rows = (await pctx.request('GET', 'recent')) as unknown as typeof rows;
+      const got = (await pctx.request('GET', 'recent')) as unknown as NonNullable<typeof rows>;
+      if (!live) return;
+      rows = got;
     } catch (e) {
       if (live) body.replaceChildren(el('p', { cls: 'kuraa-note', text: (e as Error).message }));
       return;
     }
-    if (!live) return;
+    show();
+  };
+  /** The rows, as they are (drawn again as people's names come). */
+  const show = () => {
+    if (!rows) return;
     body.replaceChildren();
     if (!rows.length) body.append(el('p', { cls: 'kuraa-note', text: 'No comments in this workspace yet.' }));
     for (const r of rows) {
       const row = el('button', { cls: 'kuraa-recent', testid: 'annotations-recent-row' });
       row.type = 'button';
-      row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${r.by || 'Someone'} · ${when(r.created)}${r.kind === 'reply' ? ' · reply' : ''}` }));
+      const who = whoMade(pctx, { item: { creator: { name: r.by } }, person: r.person ?? null });
+      row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name} · ${when(r.created)}${r.kind === 'reply' ? ' · reply' : ''}`, title: who.title }));
       if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.append(el('span', { cls: 'kuraa-text', text: r.text }));
       row.onclick = () => pctx.openFile(r.path, r.at ?? undefined);
       body.append(row);
     }
   };
+  const names = namesOf(pctx);
+  names.listeners.add(show);
   void draw();
   return () => {
     live = false;
+    names.listeners.delete(show);
     body.remove();
   };
 }
@@ -1653,7 +1753,9 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
       const code = resolveCode(codes.book, r.code);
       const row = el('button', { cls: 'kuraa-recent', testid: 'retrieve-row' });
       row.type = 'button';
-      row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${r.by || 'Someone'}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}` }));
+      // By whose own file it is in (0136); `by`, the name written inside, only where nobody by that ID is known.
+      const who = whoMade(pctx, { item: { creator: { name: r.by } }, person: r.person || null });
+      row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
       if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.onclick = () => pctx.openFile(r.path, r.at ?? undefined);
       body.append(row);
@@ -1665,10 +1767,13 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
   };
   retrieveListeners.add(follow);
   codes.listeners.add(draw);
+  const names = namesOf(pctx);
+  names.listeners.add(draw);
   void load();
   return () => {
     retrieveListeners.delete(follow);
     codes.listeners.delete(draw);
+    names.listeners.delete(draw);
     body.remove();
   };
 }

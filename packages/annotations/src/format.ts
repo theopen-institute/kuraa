@@ -288,10 +288,41 @@ export function textOf(item: Item): string {
   return '';
 }
 
-/** Who made an annotation, by name. */
+/**
+ * The name an annotation gives its maker (`creator.name`): what the writer's app filled in, freely, so no proof of
+ * who made it. Shown only as authorOf says (0136).
+ */
 export function creatorOf(item: Item): string {
   const c = item.creator;
   return isObject(c) && typeof c.name === 'string' ? c.name : '';
+}
+
+/**
+ * Who made an annotation, as shown (0136): the person whose own file it is in (`owner`, from the file's name,
+ * `@<identity ID>`, which only they may change: every device's gate refuses anyone else's change to it), by the name
+ * the workspace knows them by (`known`). The name written inside proves nothing (Bo may write, in his own file, a
+ * comment that names Ada): it is shown only where nobody by the owner's ID is known (a workspace copied by hand from
+ * someone else's, a person since taken out of it), as the best there is, and is '' where it names nobody either.
+ * `named`: the name inside, where it is another than the one shown (to say so, quietly); else null.
+ */
+export function authorOf(item: Item, owner: string | null, known: (person: string) => string | null | undefined): { name: string; named: string | null } {
+  const inside = creatorOf(item).trim();
+  const name = (owner ? known(owner) : null)?.trim();
+  if (!name) return { name: inside, named: null };
+  return { name, named: inside && inside !== name ? inside : null };
+}
+
+/**
+ * An annotation as this app writes it into a person's own file (0136): its creator that person, by their identity,
+ * whatever the room was given (a room's map is changed only from its person's devices, so this changes nothing but
+ * what another program put there). A creator that is no person of Kuraa's (another tool's, or none) is left as it
+ * was, as everything this version does not know is kept; the name and colour stay as the writer's app gave them.
+ */
+export function ownedBy(item: Item, person: string): Item {
+  const c = item.creator;
+  const id = `urn:kuraa:person:${person}`;
+  if (!isObject(c) || typeof c.id !== 'string' || !c.id.startsWith('urn:kuraa:person:') || c.id === id) return item;
+  return { ...item, creator: { ...c, id } };
 }
 
 /** Its maker's colour as it was when they made it (their cursor's, 0129), as #rrggbb; null where none was kept. */

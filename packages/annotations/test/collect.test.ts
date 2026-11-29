@@ -46,13 +46,15 @@ const comment = (id: string, from: number, to: number): Json => ({
   to,
 });
 
-function open(state: FeatureState) {
+function open(state: FeatureState, people?: () => Promise<{ [id: string]: string }>) {
   const ctx = {
     path: 'a.md',
     schema,
     state,
-    status: () => ({ settings: {} }),
+    status: () => ({ settings: {}, me: state.me }),
     person: () => ({ name: 'Ada', color: '#aa3355' }),
+    people,
+    // Its own per test: what is kept by context (the codebook, people's names) is not another test's.
     request: async () => ({ path: '', book: { scheme: '', label: '', codes: [] } }),
     onMessage: () => () => undefined,
     companions: async () => [],
@@ -107,6 +109,44 @@ describe('where annotations are in the text', () => {
     views.update!(viewOf(after), before);
     expect(editor.margin!(viewOf(after)).map((m) => m.pos)).toEqual([4]);
     expect(r.asked).toBe(6);
+  });
+});
+
+describe('who a comment is shown as by (0136)', () => {
+  /** A comment that names its writer (by Ada's identity, and a name). */
+  const by = (id: string, from: number, to: number, name: string): Json => {
+    const c = comment(id, from, to) as { item: { [key: string]: Json } };
+    return { ...c, item: { ...c.item, creator: { id: 'urn:kuraa:person:ada', type: 'Person', name } } } as unknown as Json;
+  };
+  const othersOf = (r: ReturnType<typeof room>, others: { [person: string]: { [id: string]: Json } }) => {
+    r.state.others = () => others;
+    return r;
+  };
+
+  it('is whose own map (and file) it is in, by the name the workspace knows them by, not the name it gives', async () => {
+    // Bo's comment, in his own map, says it is Ada's.
+    const r = othersOf(room({}), { bo: { f: by('f', 1, 4, 'Ada') } });
+    let asked = 0;
+    const { editor, plugin } = open(r.state, async () => {
+      asked++;
+      return { ada: 'Ada', bo: 'Bo' };
+    });
+    const state = EditorState.create({ schema, doc: docOf('First one'), plugins: [plugin] });
+    plugin.spec.view!(viewOf(state));
+    await new Promise((go) => setTimeout(go, 0));
+    expect(editor.margin!(viewOf(state)).map((m) => m.title)).toEqual(['Bo: Why?']);
+    // Known, nobody new: not asked again.
+    editor.margin!(viewOf(state));
+    expect(asked).toBe(1);
+  });
+
+  it('is the name it gives only where nobody by its owner’s ID is known; yours by your name here, where the workspace says none', async () => {
+    const r = othersOf(room({ m: by('m', 6, 9, 'Someone else') }), { cy: { c: by('c', 1, 4, 'Cy') } });
+    const { editor, plugin } = open(r.state, async () => ({}));
+    const state = EditorState.create({ schema, doc: docOf('First one'), plugins: [plugin] });
+    plugin.spec.view!(viewOf(state));
+    await new Promise((go) => setTimeout(go, 0));
+    expect(editor.margin!(viewOf(state)).map((m) => m.title).sort()).toEqual(['Ada: Why?', 'Cy: Why?']);
   });
 });
 

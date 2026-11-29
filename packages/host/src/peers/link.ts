@@ -229,7 +229,7 @@ export type ControlMessage =
   /** Run outputs as they happen (outputs.ts, 0062): only on their own channel. */
   | { type: 'outputs'; frame: OutputsFrame };
 
-/** A ref's name as git allows one (no control characters, spaces or what git refuses), or none at all. */
+/** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')
   && !name.endsWith('.lock') && !name.includes('//') && !name.includes('@{') && !/[\x00-\x20\x7f~^:?*[\\]/.test(name));
 const heads = z.record(refName, commit);

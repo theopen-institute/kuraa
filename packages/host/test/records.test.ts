@@ -370,7 +370,6 @@ const signsWith = (ws: string, key: { publicKey: Buffer; secretKey: Buffer }) =>
 const revokeFor = (ws: string, key: { publicKey: Buffer }, p: TestIdentity) =>
   signRecord({ kind: 'revoke-key', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key) }, bo);
 
-
 function repo(): { dir: string; git: Git; id: Identity } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-records-'));
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });

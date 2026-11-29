@@ -299,9 +299,12 @@ export class PeerLink {
       },
     });
     this.outputsChannel.open();
+    // Streams only from a device let in (0135): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
+    // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
+    // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
     this.mux.pair({ protocol: GIT }, (id) => this.acceptGit(id));
     this.mux.pair({ protocol: TUNNEL }, (id) => {
-      if (id && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
+      if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
     });
     conn.on('error', () => this.close());
     conn.on('close', () => this.close());
@@ -374,7 +377,7 @@ export class PeerLink {
   }
 
   private acceptGit(id: Buffer | null): void {
-    if (!id || this.streams >= MAX_STREAMS) return;
+    if (!id || !this.accepted || this.streams >= MAX_STREAMS) return;
     this.byteChannel(GIT, id, null, true);
   }
 

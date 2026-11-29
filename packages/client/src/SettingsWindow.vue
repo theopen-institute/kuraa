@@ -161,7 +161,7 @@ function thenClose(then: () => void) {
   void close(then);
 }
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => {
   if (section.value === 'document' && documentPart.value?.escape()) return;
   if (host.value?.picking) return;
@@ -170,8 +170,8 @@ useDialog(root, () => {
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="close()">
-    <div ref="root" class="modal preferences settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-testid="settings-window">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="settings-title" @mousedown.self="close()">
+    <div class="modal preferences settings" data-testid="settings-window">
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
           <h2 id="settings-title">{{ S.preferences.title }}</h2>
@@ -252,5 +252,5 @@ useDialog(root, () => {
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>

@@ -17,15 +17,15 @@ const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
 const welcome = computed(() => !props.cancellable);
 /** Ask for the host only where the shell does not supply it and nothing brought it. */
 const part = computed(() => (props.shell.managesHost || (props.initial.hostUrl && props.initial.token) ? 'profile' : 'all'));
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => {
   if (props.cancellable) emit('cancel');
 });
 </script>
 
 <template>
-  <div class="modal-backdrop">
-    <div ref="root" class="modal settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-testid="settings">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="settings-title">
+    <div class="modal settings-dialog" data-testid="settings">
       <template v-if="welcome">
         <h2 id="settings-title">{{ S.settings.welcome }}</h2>
         <p class="welcome-question">{{ S.settings.welcomeQuestion }}</p>
@@ -43,5 +43,5 @@ useDialog(root, () => {
         @cancel="emit('cancel')"
       />
     </div>
-  </div>
+  </dialog>
 </template>

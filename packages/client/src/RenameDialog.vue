@@ -96,13 +96,13 @@ function submit() {
   emit('rename', titled.value ? { to, title: t } : { to });
 }
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('cancel')">
-    <form ref="root" class="modal naming" role="dialog" aria-modal="true" aria-labelledby="rename-title" data-testid="rename" @submit.prevent="submit">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="rename-title" @mousedown.self="emit('cancel')">
+    <form class="modal naming" data-testid="rename" @submit.prevent="submit">
       <h2 id="rename-title">{{ S.rename.title }}</h2>
       <label class="field">
         <span>{{ S.rename.type }}</span>
@@ -135,5 +135,5 @@ useDialog(root, () => emit('cancel'));
         <button type="submit" class="primary">{{ S.common.rename }}</button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

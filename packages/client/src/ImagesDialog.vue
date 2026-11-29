@@ -62,15 +62,15 @@ function submit() {
   emit('done', addable.value.map((c) => ({ file: chosenChoice(c)!.file!, name: c.name, alt: c.alt.replace(/\s+/g, ' ').trim() })));
 }
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('done', null));
 const firstAlt = useTemplateRef<HTMLInputElement[]>('alt');
 onMounted(() => firstAlt.value?.[0]?.focus());
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('done', null)">
-    <form ref="root" class="modal add-images" role="dialog" aria-modal="true" aria-labelledby="add-images-title" data-testid="add-images" @submit.prevent="submit">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="add-images-title" @mousedown.self="emit('done', null)">
+    <form class="modal add-images" data-testid="add-images" @submit.prevent="submit">
       <h2 id="add-images-title">{{ S.images.title(candidates.length) }}</h2>
       <ul class="add-images-list">
         <li v-for="(c, i) in candidates" :key="i" class="add-image" data-testid="add-image">
@@ -125,5 +125,5 @@ onMounted(() => firstAlt.value?.[0]?.focus());
         <button type="submit" class="primary" :disabled="!ready" data-testid="add-images-ok">{{ S.images.add(addable.length || candidates.length) }}</button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

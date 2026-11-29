@@ -12,7 +12,7 @@ import { useDialog, vFocus } from './vue.js';
 const props = defineProps<{ files: TreeFile[] }>();
 const emit = defineEmits<{ open: [path: string]; close: [] }>();
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('close'));
 
 const filter = ref('');
@@ -46,8 +46,8 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('close')">
-    <div ref="root" class="modal files-list" role="dialog" aria-modal="true" :aria-label="S.fallback.files" data-testid="files-list" @keydown="onKey">
+  <dialog ref="root" class="modal-backdrop" :aria-label="S.fallback.files" @mousedown.self="emit('close')">
+    <div class="modal files-list" data-testid="files-list" @keydown="onKey">
       <input v-model="filter" v-focus type="search" :placeholder="S.fallback.filter" :aria-label="S.fallback.filter" spellcheck="false" data-testid="files-filter" @input="active = 0">
       <ul role="listbox" :aria-label="S.fallback.files">
         <li v-for="(f, i) in shown" :key="f.path" role="option" :aria-selected="i === active">
@@ -59,5 +59,5 @@ function onKey(e: KeyboardEvent) {
       </ul>
       <p v-if="!shown.length" class="muted">{{ filter.trim() ? S.fallback.nothing : S.fallback.none }}</p>
     </div>
-  </div>
+  </dialog>
 </template>

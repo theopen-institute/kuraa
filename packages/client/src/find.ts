@@ -1,144 +1,106 @@
-// Find and replace in the rich view. The matches are found in the document's
-// text (not in code blocks, which have their own editors, nor across a chip) and
-// highlighted with decorations, which only this view sees. Replacing is an
-// ordinary edit, so it reaches everyone like typing; the matches are found again
-// after every change, whoever made it.
-import type { Node as PMNode } from 'prosemirror-model';
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+// Find and replace in the rich view, through prosemirror-search (0158): its
+// plugin keeps the query and marks the matches with decorations, which only this
+// view sees; its commands go from match to match. Replacing is an
+// ordinary edit, so it reaches everyone like typing. What is ours: the text is
+// matched as written (a regular expression of the query's characters), never in
+// a code block (they have their own editors), and with case set aside by
+// Unicode's case folding, which keeps each character where it is (İ, whose lower
+// case is two characters, put every match after it one late: 0136); and what
+// replaces a match is inserted as typed.
+import { type Command, type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { findNext, findPrev, getMatchHighlights, getSearchState, search, SearchQuery, setSearchState } from 'prosemirror-search';
+import type { EditorView } from 'prosemirror-view';
 
 export interface Match { from: number; to: number }
 
-export interface FindState {
-  query: string;
-  caseSensitive: boolean;
-  matches: Match[];
-  /** The match the cursor is on (-1: none). */
-  current: number;
-  decorations: DecorationSet;
-}
+/** The query's characters, each as itself in a regular expression (the `u` flag's rules). */
+const literally = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
-export const findKey = new PluginKey<FindState>('find');
+/** Not in a code block. */
+const notInCode = (state: EditorState, m: Match) => !state.doc.resolve(m.from).parent.type.spec.code;
 
 /**
- * Text with case set aside, each character where it was: a character whose lower case is longer
- * (İ, a Turkish capital, becomes i and a combining dot) is kept as it is, so a place found in the
- * folded text is the same place in the text itself. With toLowerCase alone, every match after
- * such a character was marked, and replaced, one character late (0136).
+ * The query for `text`: a regular expression of its characters, as the
+ * library's own string search lowercases the whole text and so counts places
+ * in it wrongly after a character whose lower case is longer; the `i` flag (with
+ * `u`) folds case a character at a time.
  */
-export function foldCase(text: string): string {
-  const lower = text.toLowerCase();
-  if (lower.length === text.length) return lower;
-  let out = '';
-  for (const c of text) {
-    const l = c.toLowerCase();
-    out += l.length === c.length ? l : c;
-  }
-  return out;
+export function query(text: string, caseSensitive: boolean): SearchQuery {
+  return new SearchQuery({ search: literally(text), regexp: true, caseSensitive, filter: notInCode });
 }
 
-/** Where `query` occurs in the document's text. */
-export function findMatches(doc: PMNode, query: string, caseSensitive: boolean): Match[] {
-  if (!query) return [];
-  const q = caseSensitive ? query : foldCase(query);
-  const out: Match[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.spec.code) return false;
-    if (!node.isTextblock) return true;
-    // The block's text, with each chip as one character no query matches.
-    let text = '';
-    node.forEach((child) => {
-      text += child.isText ? child.text! : '￼'.repeat(child.nodeSize);
-    });
-    const hay = caseSensitive ? text : foldCase(text);
-    for (let i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, i + Math.max(1, q.length))) out.push({ from: pos + 1 + i, to: pos + 1 + i + q.length });
-    return false;
-  });
-  return out;
+/** The plugin: matches marked (`ProseMirror-search-match`, the selected one `ProseMirror-active-search-match`). */
+export const findPlugin = () => search();
+
+/** Every match, in order. */
+export function findMatches(state: EditorState): Match[] {
+  return getMatchHighlights(state).find().map((d) => ({ from: d.from, to: d.to })).sort((a, b) => a.from - b.from);
 }
 
-function decorate(doc: PMNode, matches: Match[], current: number): DecorationSet {
-  return DecorationSet.create(doc, matches.map((m, i) => Decoration.inline(m.from, m.to, { class: i === current ? 'find-match find-current' : 'find-match' })));
+/** How many matches, and which is selected (1-based; 0 if none is). */
+export function findCount(state: EditorState): { total: number; current: number } {
+  const matches = findMatches(state);
+  const { from, to } = state.selection;
+  return { total: matches.length, current: matches.findIndex((m) => m.from === from && m.to === to) + 1 };
 }
 
-/** The first match at or after a position, else the first. */
-const nearest = (matches: Match[], pos: number) => (matches.length ? Math.max(0, matches.findIndex((m) => m.from >= pos)) : -1);
+/** Where the cursor was as the bar was opened: typing looks from there, and Escape puts it back. */
+export interface Place { anchor: number; head: number }
 
-interface FindMeta { query?: string; caseSensitive?: boolean; current?: number }
+export const placeOf = (view: EditorView): Place => ({ anchor: view.state.selection.anchor, head: view.state.selection.head });
 
-export function findPlugin(): Plugin<FindState> {
-  return new Plugin<FindState>({
-    key: findKey,
-    state: {
-      init: () => ({ query: '', caseSensitive: false, matches: [], current: -1, decorations: DecorationSet.empty }),
-      apply(tr: Transaction, prev: FindState, _old, state: EditorState): FindState {
-        const meta = tr.getMeta(findKey) as FindMeta | undefined;
-        if (!meta && !tr.docChanged) return prev;
-        const query = meta?.query ?? prev.query;
-        const caseSensitive = meta?.caseSensitive ?? prev.caseSensitive;
-        if (!query) return { query, caseSensitive, matches: [], current: -1, decorations: DecorationSet.empty };
-        const matches = findMatches(state.doc, query, caseSensitive);
-        let current = meta?.current ?? -1;
-        if (current < 0 || current >= matches.length) {
-          // Keep to the match the cursor was on, or the next one after the cursor.
-          const was = prev.matches[prev.current];
-          current = nearest(matches, was && !meta ? tr.mapping.map(was.from) : state.selection.from);
-        }
-        return { query, caseSensitive, matches, current, decorations: decorate(state.doc, matches, current) };
-      },
-    },
-    props: { decorations: (state) => findKey.getState(state)?.decorations },
-  });
+/** The cursor back at `place` (as near as the document now allows). */
+export function putBack(view: EditorView, place: Place): void {
+  const { doc } = view.state;
+  const at = (n: number) => doc.resolve(Math.min(n, doc.content.size));
+  view.dispatch(view.state.tr.setSelection(TextSelection.between(at(place.anchor), at(place.head))));
 }
 
-export function findState(view: EditorView): FindState | undefined {
-  return findKey.getState(view.state);
+/**
+ * Look for `text`, selecting the match at or after `from` (the cursor, by
+ * default), as typing in the bar goes there; nothing for no text.
+ */
+export function setQuery(view: EditorView, text: string, caseSensitive: boolean, from = view.state.selection.from): void {
+  const q = query(text, caseSensitive);
+  const tr = setSearchState(view.state.tr, q);
+  const start = Math.min(from, view.state.doc.content.size);
+  const at = q.valid ? (q.findNext(view.state, start) ?? q.findNext(view.state, 0)) : null;
+  if (at) tr.setSelection(TextSelection.create(tr.doc, at.from, at.to)).scrollIntoView();
+  view.dispatch(tr);
 }
 
-/** Look for `query` (from the cursor). */
-export function setQuery(view: EditorView, query: string, caseSensitive: boolean): void {
-  view.dispatch(view.state.tr.setMeta(findKey, { query, caseSensitive, current: -1 } satisfies FindMeta));
-}
+const run = (view: EditorView, command: Command) => command(view.state, view.dispatch, view);
 
 /** Go to the next (or previous) match, selecting it. */
 export function step(view: EditorView, dir: 1 | -1): void {
-  const s = findState(view);
-  if (!s?.matches.length) return;
-  const current = s.current < 0 ? nearest(s.matches, view.state.selection.from) : (s.current + dir + s.matches.length) % s.matches.length;
-  select(view, current);
+  run(view, dir > 0 ? findNext : findPrev);
 }
 
-function select(view: EditorView, current: number): void {
-  const m = findState(view)!.matches[current]!;
-  const tr = view.state.tr.setMeta(findKey, { current } satisfies FindMeta);
-  tr.setSelection(TextSelection.create(tr.doc, m.from, m.to)).scrollIntoView();
-  view.dispatch(tr);
-}
-
-/** Replace the current match (going to it first if the cursor is not on it), then go to the next. */
-export function replaceOne(view: EditorView, replacement: string): void {
-  const s = findState(view);
-  if (!s?.matches.length) return;
-  const m = s.matches[s.current];
-  const sel = view.state.selection;
-  if (!m || sel.from !== m.from || sel.to !== m.to) return select(view, s.current < 0 ? nearest(s.matches, sel.from) : s.current);
-  const tr = view.state.tr;
+/** Put `replacement` in place of a match, as typed (the library's own replacing reads `$` as a group's, and loses one at the start). */
+function put(tr: Transaction, m: Match, replacement: string): void {
   if (replacement) tr.insertText(replacement, m.from, m.to);
   else tr.delete(m.from, m.to);
-  view.dispatch(tr);
-  const next = findState(view)!;
-  if (next.matches.length) select(view, nearest(next.matches, tr.mapping.map(m.to)));
 }
 
-/** Replace every match, in one edit. Returns how many. */
-export function replaceAll(view: EditorView, replacement: string): number {
-  const s = findState(view);
-  if (!s?.matches.length) return 0;
-  const tr = view.state.tr;
-  for (const m of [...s.matches].reverse()) {
-    if (replacement) tr.insertText(replacement, m.from, m.to);
-    else tr.delete(m.from, m.to);
-  }
+/** Replace the selected match (going to the nearest first, if none is), then go to the next. */
+export function replaceOne(view: EditorView, replacement: string): void {
+  const { state } = view;
+  const q = getSearchState(state)?.query;
+  const { from, to } = state.selection;
+  const on = findMatches(state).find((m) => m.from === from && m.to === to);
+  if (!q?.valid) return;
+  if (!on) return step(view, 1);
+  const tr = state.tr;
+  put(tr, on, replacement);
+  const then = state.apply(tr);
+  const next = q.findNext(then, tr.mapping.map(on.to)) ?? q.findNext(then, 0);
+  if (next) tr.setSelection(TextSelection.create(tr.doc, next.from, next.to));
   view.dispatch(tr.scrollIntoView());
-  return s.matches.length;
+}
+
+/** Replace every match, in one edit. */
+export function replaceAll(view: EditorView, replacement: string): void {
+  const tr = view.state.tr;
+  for (const m of findMatches(view.state).reverse()) put(tr, m, replacement);
+  if (tr.docChanged) view.dispatch(tr.scrollIntoView());
 }

@@ -87,13 +87,13 @@ function submit() {
   emit('create', { path: p, type: t.id, title: null });
 }
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('cancel')">
-    <form ref="root" class="modal naming" role="dialog" aria-modal="true" aria-labelledby="new-file-title" data-testid="new-file" @submit.prevent="submit">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="new-file-title" @mousedown.self="emit('cancel')">
+    <form class="modal naming" data-testid="new-file" @submit.prevent="submit">
       <h2 id="new-file-title">{{ S.newFile.title }}</h2>
       <label class="field">
         <span>{{ S.newFile.type }}</span>
@@ -125,5 +125,5 @@ useDialog(root, () => emit('cancel'));
         <button type="submit" class="primary">{{ S.common.create }}</button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

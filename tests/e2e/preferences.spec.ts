@@ -51,6 +51,8 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     // Beneath it in the list, how many there are at the highest level its owner switches them at: the host (0095).
     await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ available · This computer/);
     await page.getByTestId('settings-tab-components').click();
+    // Behind its (?), shown on pointing (0152, 0158).
+    await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('decided as it starts');
     await expect(switches.getByTestId('components-formats').getByTestId('pref-format-rmarkdown')).toBeChecked();
     // One kind at a time, a tab each (0104); the arrow keys move between them.

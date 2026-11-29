@@ -44,13 +44,13 @@ void go(props.start ?? null).then(() => {
   if (error.value && props.start) void go(null);
 });
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('cancel')">
-    <form ref="root" class="modal folder-picker" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title" data-testid="folder-picker" @submit.prevent="go(typed.trim() || null)">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="folder-picker-title" @mousedown.self="emit('cancel')">
+    <form class="modal folder-picker" data-testid="folder-picker" @submit.prevent="go(typed.trim() || null)">
       <h2 id="folder-picker-title">{{ title }}</h2>
       <div class="folder-picker-bar">
         <button type="button" :disabled="busy || !listing?.parent" :title="listing?.parent ? S.folderPicker.upTitle(listing.parent) : ''" data-testid="folder-picker-up" @click="go(listing!.parent)">{{ S.folderPicker.up }}</button>
@@ -76,5 +76,5 @@ useDialog(root, () => emit('cancel'));
         <button type="button" class="primary" :disabled="busy || !listing" data-testid="folder-picker-choose" @click="emit('chosen', listing!.path)">{{ S.folderPicker.choose }}</button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

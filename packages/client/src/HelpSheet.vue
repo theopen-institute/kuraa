@@ -39,13 +39,13 @@ function keyLabels(keys: string[] = []): string[] {
 /** A note with the keys it names in braces ({Mod-Click}) shown for this system; other braces ({r label}) as they are. */
 const noteText = (item: HelpItem) => item.note?.replace(/\{((?:Mod|Ctrl|Alt|Shift)-[^}]+)\}/g, (_, k: string) => keyLabel(k));
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('close'));
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('close')">
-    <div ref="root" class="modal help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" data-testid="help">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="help-title" @mousedown.self="emit('close')">
+    <div class="modal help-sheet" data-testid="help">
       <header class="help-head">
         <div class="help-heading">
           <h2 id="help-title">{{ S.help.title }}</h2>
@@ -93,5 +93,5 @@ useDialog(root, () => emit('close'));
         </table>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>

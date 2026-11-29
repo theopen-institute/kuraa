@@ -3,7 +3,8 @@
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { EditorView } from 'prosemirror-view';
-import { findState, replaceAll, replaceOne, setQuery, step } from './find.js';
+import { getSearchState } from 'prosemirror-search';
+import { findCount, placeOf, putBack, replaceAll, replaceOne, setQuery, step, type Place } from './find.js';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 
@@ -27,22 +28,31 @@ const editable = computed(() => props.view.editable);
 
 const counts = computed(() => {
   void props.tick;
-  const s = findState(props.view);
-  return { total: s?.matches.length ?? 0, current: s && s.current >= 0 ? s.current + 1 : 0 };
+  return findCount(props.view.state);
 });
 
-watch([query, caseSensitive], () => setQuery(props.view, query.value, caseSensitive.value));
+/**
+ * Where the cursor was as the bar opened: what is typed is looked for from there (the match
+ * found selected, as typing goes there), and closing the bar puts the cursor back, until a
+ * match is gone to or replaced (null).
+ */
+let origin: Place | null = placeOf(props.view);
+const look = (v = props.view) => setQuery(v, query.value, caseSensitive.value, origin ? Math.min(origin.anchor, origin.head) : undefined);
+watch([query, caseSensitive], () => look());
 onMounted(() => {
-  setQuery(props.view, query.value, caseSensitive.value);
+  look();
   input.value?.select();
 });
 // The bar gone however it went (Source shown, not only Escape or ×): nothing is looked for, so
 // nothing stays highlighted with no bar to clear it (0136). A view opened again under the bar
 // (the workspace's features changed) is asked for what the bar still says.
 onBeforeUnmount(() => {
-  if (!props.view.isDestroyed && findState(props.view)?.query) setQuery(props.view, '', caseSensitive.value);
+  if (!props.view.isDestroyed && getSearchState(props.view.state)?.query.valid) setQuery(props.view, '', caseSensitive.value);
 });
-watch(() => props.view, (v) => setQuery(v, query.value, caseSensitive.value));
+watch(() => props.view, (v) => {
+  origin = placeOf(v);
+  look(v);
+});
 watch(() => props.focusKey, () => {
   if (props.initial) query.value = props.initial;
   void nextTick(() => input.value?.select());
@@ -50,6 +60,7 @@ watch(() => props.focusKey, () => {
 
 function close() {
   setQuery(props.view, '', caseSensitive.value);
+  if (origin) putBack(props.view, origin);
   emit('close');
   props.view.focus();
 }
@@ -60,13 +71,13 @@ function onKey(e: KeyboardEvent) {
     close();
   } else if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'find') {
     e.preventDefault();
-    step(props.view, e.shiftKey ? -1 : 1);
+    go(e.shiftKey ? -1 : 1);
   } else if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'replace') {
     e.preventDefault();
-    replaceOne(props.view, replacement.value);
+    one();
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
     e.preventDefault();
-    step(props.view, e.shiftKey ? -1 : 1);
+    go(e.shiftKey ? -1 : 1);
   }
 }
 
@@ -75,7 +86,16 @@ function keepFocus(e: MouseEvent) {
   if ((e.target as HTMLElement).closest('button')) e.preventDefault();
 }
 
+function go(dir: 1 | -1) {
+  origin = null;
+  step(props.view, dir);
+}
+function one() {
+  origin = null;
+  replaceOne(props.view, replacement.value);
+}
 function all() {
+  origin = null;
   replaceAll(props.view, replacement.value);
 }
 </script>
@@ -101,14 +121,14 @@ function all() {
         data-testid="find-case"
         @click="caseSensitive = !caseSensitive"
       >Aa</button>
-      <button type="button" :title="`${S.find.previous} (${keyLabel('Shift-Enter')})`" :aria-label="S.find.previous" data-testid="find-previous" :disabled="!counts.total" @click="step(view, -1)">↑</button>
-      <button type="button" :title="`${S.find.next} (${keyLabel('Enter')})`" :aria-label="S.find.next" data-testid="find-next" :disabled="!counts.total" @click="step(view, 1)">↓</button>
+      <button type="button" :title="`${S.find.previous} (${keyLabel('Shift-Enter')})`" :aria-label="S.find.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
+      <button type="button" :title="`${S.find.next} (${keyLabel('Enter')})`" :aria-label="S.find.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
       <button v-if="editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.find.replace }}</button>
       <button type="button" :title="`${S.find.close} (${keyLabel('Escape')})`" :aria-label="S.find.close" data-testid="find-close" @click="close">✕</button>
     </div>
     <div v-if="replacing && editable" class="find-row">
       <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.find.replaceWith" :aria-label="S.find.replaceWith" spellcheck="false">
-      <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="replaceOne(view, replacement)">{{ S.find.replace }}</button>
+      <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="one">{{ S.find.replace }}</button>
       <button type="button" data-testid="replace-all" :disabled="!counts.total" @click="all">{{ S.find.replaceAll }}</button>
     </div>
   </div>

@@ -21,7 +21,7 @@ import ErrorBanner from './ErrorBanner.vue';
 
 const props = defineProps<{ api: HostApi; path: string; name: string }>();
 const emit = defineEmits<{ close: []; saved: [what: string] }>();
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('close'));
 
 const people = shallowRef<PeopleInfo | null>(null);
@@ -138,8 +138,8 @@ async function save() {
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('close')">
-    <form ref="root" class="modal naming readers permissions" role="dialog" aria-modal="true" aria-labelledby="permissions-title" data-testid="permissions-dialog" @submit.prevent="save">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="permissions-title" @mousedown.self="emit('close')">
+    <form class="modal naming readers permissions" data-testid="permissions-dialog" @submit.prevent="save">
       <h2 id="permissions-title">{{ everything ? S.permissions.titleEverything : folder ? S.permissions.titleFolder(name) : S.permissions.title(name) }}</h2>
       <p v-if="loaded && !people?.founded" class="naming-hint">{{ S.readers.notShared }}</p>
       <template v-else-if="people && info">
@@ -185,5 +185,5 @@ async function save() {
         <button v-if="people?.founded && (canRead || canRule)" type="submit" class="primary" :disabled="busy" data-testid="permissions-save">{{ S.readers.save }}</button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

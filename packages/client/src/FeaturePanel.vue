@@ -6,15 +6,14 @@
 // page, modal, its frame the client's and all in it the feature's (0092). What the panel is told of the open document
 // (it changed, another was opened) goes to whoever the feature asked to be
 // told; each time it is asked for, to whoever listens for that (onAsk).
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import { documentHeader } from './header.js';
 import type { ActiveFeature } from './features.js';
 import { S } from './strings.js';
-import { useReturnFocus } from './vue.js';
-import { trapFocus } from './focus.js';
+import { useDialog, useReturnFocus } from './vue.js';
 import FeatureMount from './FeatureMount.vue';
 
 const props = defineProps<{
@@ -40,15 +39,11 @@ useReturnFocus(root);
 
 // A dialog (0092): the focus kept in it; Escape and a click outside close it, unless it is held open.
 const held = ref(false);
-const dialog = useTemplateRef<HTMLElement>('dialog');
+const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const tryClose = () => {
   if (!held.value) emit('close');
 };
-let release: (() => void) | null = null;
-onMounted(() => {
-  if (dialog.value) release = trapFocus(dialog.value, { onEscape: tryClose });
-});
-onBeforeUnmount(() => release?.());
+useDialog(dialog, tryClose);
 
 const listeners = new Set<() => void>();
 const askers = new Set<() => void>();
@@ -109,11 +104,11 @@ const mount = computed(() => {
 <template>
   <FeatureMount v-if="panel.place === 'over'" :key="`${active.feature.id}:${panel.id}`" class="feature-over" :testid="`feature-over-${active.feature.id}-${panel.id}`" :mount="mount" />
   <FeatureMount v-else-if="panel.place === 'foot'" :key="`${active.feature.id}:${panel.id}`" class="feature-foot" :testid="`feature-foot-${active.feature.id}-${panel.id}`" :mount="mount" />
-  <div v-else-if="panel.place === 'dialog'" class="modal-backdrop" @mousedown.self="tryClose">
-    <div ref="dialog" class="modal feature-dialog" role="dialog" aria-modal="true" :aria-label="panel.label" :data-testid="`feature-dialog-${active.feature.id}-${panel.id}`">
+  <dialog v-else-if="panel.place === 'dialog'" ref="dialog" class="modal-backdrop" :aria-label="panel.label" @mousedown.self="tryClose">
+    <div class="modal feature-dialog" :data-testid="`feature-dialog-${active.feature.id}-${panel.id}`">
       <FeatureMount :key="`${active.feature.id}:${panel.id}`" class="feature-dialog-body" :mount="mount" />
     </div>
-  </div>
+  </dialog>
   <aside v-else ref="root" class="pane pane-right side-panel feature-panel" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="emit('close')">
     <div class="pane-header">
       <span>{{ panel.label }}</span>

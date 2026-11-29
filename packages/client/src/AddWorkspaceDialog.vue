@@ -71,7 +71,7 @@ const slowText = computed(() => {
   return step === 'looking' && seconds.value >= 20 ? S.addWorkspace.stillLooking : '';
 });
 
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => {
   if (!busy.value) emit('cancel');
 });
@@ -108,8 +108,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="!busy && emit('cancel')">
-    <form ref="root" class="modal naming add-workspace" role="dialog" aria-modal="true" aria-labelledby="add-workspace-title" data-testid="add-workspace" @submit.prevent="submit">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="add-workspace-title" @mousedown.self="!busy && emit('cancel')">
+    <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
       <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
@@ -160,5 +160,5 @@ async function submit() {
         </button>
       </div>
     </form>
-  </div>
+  </dialog>
 </template>

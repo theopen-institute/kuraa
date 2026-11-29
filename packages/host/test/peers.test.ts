@@ -3,7 +3,7 @@
 // devices editing one document live, and every member with the same say (0038).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +28,9 @@ import { hashText } from '@kuraa/kernel';
 import { Git } from '../src/git.js';
 import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
 import type { PeerNode } from '../src/peers/node.js';
+import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { dialTcp } from '../src/peers/tcp.js';
+import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
@@ -1145,6 +1148,68 @@ describe('invite links', () => {
     const fromBo = await b.host.peers!.inviteLink({ hours: 24, once: false });
     expect(file(await joinBy(fromBo, 'welcome'))).toBe(NOTES);
   });
+});
+
+// 0136: a device's first hello, sent before it hears anything, gave whoever connected its name, and to one it did not
+// know its person's name and identity and every policy operation its key signed. Anyone who knows a device's key can
+// connect: it is in clear on the local network, seen by DHT nodes, known to whoever was a member once.
+describe('what a device says to whoever connects', () => {
+  const freePort = () => new Promise<number>((resolve) => {
+    const srv = createServer().listen(0, () => {
+      const { port } = srv.address() as { port: number };
+      srv.close(() => resolve(port));
+    });
+  });
+
+  it('tells one that knows only its key nothing of who it is, nor more for a code made up to show it knows the secret', async () => {
+    const port = await freePort();
+    const dirA = repo();
+    const a = await start(dirA, { net: { peerPort: port, publicAddress: '127.0.0.1' } });
+    const ada = await personFor(dirA);
+    const { device } = await a.host.peers!.status();
+    const ws = (await a.host.peers!.node.identity.workspace())!.id;
+    // A stranger dials Ada's device by its key, as anyone who has seen it can.
+    const said: ControlMessage[] = [];
+    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
+    link.onMessage((m) => said.push(m));
+    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
+    const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
+    expect(hello.workspace).toBe(ws);
+    expect(hello.digest).toBe('');
+    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'outputs', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    // A code it made up, and no proof: turned away, told nothing more.
+    link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
+    await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
+    expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
+    const all = JSON.stringify(said);
+    for (const s of [ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
+    link.close();
+  });
+
+  it('lets in a device of someone given a place, whose records it has not had, by what that one shows once it has shown it knows the secret', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    // Ada gives Bo a place; Bo's device has the workspace as Ada's had it (copied, secret and all), and a key of its own.
+    const bo = await personFor(dirB, 'Bo');
+    await a.host.peers!.setRole(bo.id, 'member');
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    cpSync(dirA, dirB, { recursive: true });
+    rmSync(join(dirB, '.git', 'kuraa', 'device.json'));
+    git(dirB, 'config', 'kuraa.devicename', 'bee');
+    const again = await start(dirA);
+    const b = await start(dirB);
+    const boKey = (await b.host.peers!.status()).device.key;
+    // Bo's device knows Ada's, which does not know it: Ada's says so, with a code from the secret; Bo's answers with
+    // what shows it is in, and is let in by it.
+    await until(async () => (await again.host.peers!.status()).devices.some((d) => d.key === boKey && d.online), 30_000, 'Bo’s device online on Ada’s');
+    await until(async () => (await again.host.peers!.people()).people.some((p) => p.name === 'Bo'), 15_000, 'Bo a person of the workspace on Ada’s device');
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
+    await until(() => existsSync(join(dirA, 'from-bo.md')), 20_000, 'Bo’s file on Ada’s device');
+  }, 90_000);
 });
 
 describe('finding each other, and what it costs (0050)', () => {

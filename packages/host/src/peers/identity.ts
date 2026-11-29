@@ -17,7 +17,7 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 // - A workspace from before policies, until it is founded again (legacy.ts,
 //   0078): the last working out of its legacy policy here, .git/kuraa/legacy-last.json.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -91,6 +91,21 @@ export function topicsFor(secret: string, now = Date.now()): Buffer[] {
 /** The key a device's announcements on the local network are made with (lan.ts): from the secret, so only devices that know it can tell them. */
 export function lanKeyFor(secret: string): Buffer {
   return createHash('sha256').update(`kuraa local network\0${secret}`).digest();
+}
+
+/**
+ * What a device says in its hello to show it knows the workspace's secret (0136), as only devices in it do: from
+ * the secret, for this device to that one, so it shows nothing said to any other. Until a device has shown it, it
+ * learns nothing of who this one's person is.
+ */
+export function belongsFor(secret: string, from: string, to: string): string {
+  return createHmac('sha256', secret).update(`kuraa belongs\0${from}\0${to}`).digest('hex');
+}
+
+/** Whether a device's hello shows it knows the workspace's secret (belongsFor). */
+export function belongs(secret: string, from: string, to: string, said: unknown): boolean {
+  if (!secret || typeof said !== 'string' || !/^[0-9a-f]{64}$/.test(said)) return false;
+  return timingSafeEqual(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
 }
 
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
@@ -379,9 +394,14 @@ export class Identity {
     return [signs, ...vouches, ...events, ...ops];
   }
 
-  /** The records that show this device to be in (0072), for a device that may not know yet. */
+  /**
+   * The records that show this device to be in (0072), for a device that may not know yet: of the policy
+   * operations its key signed, only its joins (0136). The rest (an admin's grants and revokes, naming others, rules
+   * with their paths) show nothing of whether it is in, and reach that device as every member's records do.
+   */
   async proof(): Promise<MemberRecord[]> {
-    return this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records()).slice(0, MAX_PROOF);
+    const mine = this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records());
+    return mine.filter((r) => r.kind !== 'policy' || r.op?.t === 'join').slice(0, MAX_PROOF);
   }
 
   /**

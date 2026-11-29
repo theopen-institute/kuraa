@@ -25,7 +25,7 @@ import { gitEnv, gitPath, spawnGit, type Git } from '../git.js';
 import { GitBridge } from './bridge.js';
 import { useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
-import { Identity, MAX_PROOF, TOPIC_WEEK, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
+import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
 import { joinLan } from './lan.js';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { Socket } from 'node:net';
@@ -1343,7 +1343,8 @@ export class PeerNode {
   /**
    * Whether to turn a device away before it says anything: a removed one. Only
    * devices that know the workspace's secret find it at all; any other device
-   * not paired is turned away after its hello, unless it brings an invite link.
+   * not paired is turned away after its hello, unless it brings an invite link,
+   * or shows it knows the secret and then what shows it is in (0136: prove).
    */
   private refuse(key: string): boolean {
     return this.closing || this.removedKeys.has(key);
@@ -1405,17 +1406,22 @@ export class PeerNode {
    * three git processes a device, a device each, on every change, made a server
    * of many members spend its time on hellos).
    */
-  private async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: string; outputs: Record<string, string>; digest: string }): Promise<ControlMessage> {
+  private async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: string; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
     const shown = await this.linkToShow();
     const paired = link.accepted || (await this.identity.members()).some((m) => m.key === link.key);
+    // Who it is, only to a device paired with or that has shown it knows the secret (0136): anyone who knows this
+    // device's key (on the local network, from the DHT, a member once) can connect, and this hello goes before
+    // anything is heard. A device joining says it, asking to be let in.
+    const told = paired || link.belongs || !!this.o.joining;
     return {
       type: 'hello',
       protocol: PROTOCOL,
       minProtocol: MIN_PROTOCOL,
-      ...(ownVersion ? { version: ownVersion } : {}),
+      ...(ownVersion && told ? { version: ownVersion } : {}),
       workspace: this.ws.id,
       forkedFrom: this.ws.forkedFrom,
-      name: this.name,
+      ...(told ? { name: this.name } : {}),
+      ...(this.ws.secret && !this.o.joining ? { belongs: belongsFor(this.ws.secret, this.myKey, link.key) } : {}),
       // Which records it holds (who is in, and who people are), as a hash: a device that holds
       // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
       digest: paired ? same?.digest ?? digestOf(await this.identity.records()) : '',
@@ -1437,8 +1443,9 @@ export class PeerNode {
       // that may not know it yet (0071): a device not paired must not get a link that may still let people in.
       // Never with the secret half of its key (0121): only this device, its holder, proves it holds it (linkProof).
       ...(shown && (this.o.ticket || paired) ? { link: withoutSecret(shown) } : {}),
-      // To a device that may not know this one is in (0072): what shows it is.
-      ...(!paired && !this.o.joining ? { proof: await this.identity.proof() } : {}),
+      // To a device that may not know this one is in (0072): what shows it is. Only once it has shown it knows the
+      // workspace's secret, and said it does not know this one (0136: prove).
+      ...(proving ? { proof: await this.identity.proof() } : {}),
       // Joining: the key its join will be signed with, for the device letting it in to say so in the policy (admit).
       // Joined, to a member that may not have heard (0136): the same, as it holds the link still, so that member lets
       // it in as the one it joined through did.
@@ -1566,6 +1573,28 @@ export class PeerNode {
   }
 
   private async hello(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
+    // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
+    if (h.workspace === this.ws.id && belongs(this.ws.secret, link.key, this.myKey, h.belongs)) link.belongs = true;
+    await this.heard(link, h);
+    await this.prove(link, h);
+  }
+
+  /**
+   * A device that does not know this one (its hello's digest empty) and has shown it knows the workspace's secret
+   * (0136): sent, once, a hello saying who this device is, with what shows it is in (proof). Never in the first
+   * hello, which goes before anything is heard, to whoever connects; not to a device turned away, nor while joining
+   * (a device joining shows its link instead). The other, not knowing this one, waits for it (heard).
+   */
+  private async prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
+    if (link.proved || !link.belongs || h.digest !== '' || this.o.joining || link.closed || this.turnedAway.has(link)) return;
+    link.proved = true;
+    link.send(await this.helloFor(link, null, true));
+  }
+
+  /** Links this device said bye on: told nothing more (prove). */
+  private readonly turnedAway = new WeakSet<PeerLink>();
+
+  private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
     // Another version of what devices say: no syncing, and each says why (an older device, which
     // does not know of this, sees only that it was turned away). The newer one's kuraa is the one to have.
     // What a device says of its version is news only from one known to be in the workspace (0099: anyone can reach
@@ -1586,13 +1615,14 @@ export class PeerNode {
       this.versions.set(link.key, theirs);
       // The oldest forgotten: any device can say hello.
       if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);
-      if (known !== theirs) this.o.log(`peers: ${saidByPeer(h.name)} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
+      if (known !== theirs) this.o.log(`peers: ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
       if (theirs > PROTOCOL && inWorkspace && Date.now() - protocolToldAt > NEWS_MS) {
         protocolToldAt = Date.now();
         // With the protocol it speaks and the workspace it is in (0121: a server switches only where its devices do).
         versionNews.emit('newer', theirs, this.ws.id);
       }
       link.send({ type: 'bye', reason: theirs > PROTOCOL ? 'this device runs an older kuraa: update it to sync' : 'the other device runs an older kuraa: update that one to sync' });
+      this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);
       return;
     }
@@ -1614,6 +1644,7 @@ export class PeerNode {
     }
     const bye = (reason: string) => {
       link.send({ type: 'bye', reason });
+      this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);
     };
     if (this.removedKeys.has(link.key)) return bye('this device was removed from the workspace');
@@ -1624,7 +1655,8 @@ export class PeerNode {
     let member: Member | undefined = (await this.identity.members()).find((x) => x.key === link.key);
     // A fork meeting a device of the workspace it was forked from: in that one, as the records of it here say (0072).
     if (!member && !same && (this.ws.forkedFrom ?? '').startsWith(`${h.workspace}@`) && (await this.identity.devicesOf(h.workspace)).has(link.key)) {
-      member = (await this.identity.remotes()).find((x) => x.key === link.key) ?? { key: link.key, name: (await this.identity.addRemote(link.key, h.name)) ?? h.name };
+      const name = h.name ?? 'device';
+      member = (await this.identity.remotes()).find((x) => x.key === link.key) ?? { key: link.key, name: (await this.identity.addRemote(link.key, name)) ?? name };
     }
     if (!member && this.o.joining) {
       // Joining: a device of the workspace may let this one in; it is paired with
@@ -1637,7 +1669,8 @@ export class PeerNode {
     }
     // A device this one does not know to be in, showing it is (0072): of its records, those about it, taken only if
     // they show it is in, and it is judged again. Nothing else a stranger sends is kept, or passed on.
-    if (!member && same && Array.isArray(h.proof) && h.proof.length && this.mayWeigh(link.key)) {
+    // Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
+    if (!member && same && link.belongs && Array.isArray(h.proof) && h.proof.length && this.mayWeigh(link.key)) {
       const proven = await this.identity.proven(link.key, h.proof.slice(0, MAX_PROOF));
       if (proven.length) await this.takeRecords(link, proven);
       member = (await this.identity.members()).find((x) => x.key === link.key);
@@ -1652,6 +1685,12 @@ export class PeerNode {
     const recently = this.letIn.get(link.key);
     if (!member && same && recently && recently.until > Date.now()) member = { key: link.key, name: recently.name };
     if (!member) {
+      // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
+      // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
+      if (same && link.belongs && !Array.isArray(h.proof) && typeof h.link !== 'string') {
+        link.hello = h;
+        return;
+      }
       if (!same || typeof h.link !== 'string') return bye('not in this workspace');
       const code = h.link;
       // One device let in by a link at a time here (0071): two at once by a link for one person would both
@@ -1667,7 +1706,7 @@ export class PeerNode {
         // no one in by a link from before, which has no key: whoever saw one could be let in by it.
         if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
         if (this.can(this.myKey, 'exposed') && l.grant && !l.grant.linkKey) return { why: 'the link was made by an older kuraa, and a server lets no one in by one: ask for a new link' };
-        const name = await this.admit(link.key, h.name);
+        const name = await this.admit(link.key, h.name ?? 'device');
         if (!name) return { why: 'this device was removed from the workspace' };
         // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
         if (l.once) await this.identity.useLink(l.id);
@@ -1736,11 +1775,12 @@ export class PeerNode {
       people.add(l.issuer.key);
       fromServer = !people.has(link.key);
       if (!known.has(link.key)) {
-        this.o.log(`peers: ${saidByPeer(link.hello.name)} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not show it to be in the workspace; not joining through it`);
+        this.o.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not show it to be in the workspace; not joining through it`);
         link.close();
         return;
       }
-      const name = await this.identity.addRemote(link.key, link.hello.name);
+      // By the name its welcome says: its hello says none to a device joining, which cannot show it knows the secret (0136).
+      const name = await this.identity.addRemote(link.key, typeof m.name === 'string' && m.name ? m.name : link.hello.name ?? 'device');
       if (!name) return;
       link.accepted = true;
       link.remote = name;

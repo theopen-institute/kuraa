@@ -24,7 +24,8 @@ export const detailsFeature = defineFeature({
       const out = new Map<string, Details>();
       for (const p of await ctx.list()) {
         const type = ctx.typeOf(p);
-        if (!hasDetails(type) || ctx.documentOf(p) !== null) continue;
+        // (Not a file kept beside a document, 0124: belongsTo; documentOf knows only this feature's companions, and it has none, 0135.)
+        if (!hasDetails(type) || ctx.belongsTo(p) !== null) continue;
         const text = await ctx.read(p);
         const d = text === null ? null : detailsOfText(type, text);
         if (d && !isEmpty(d)) out.set(p, d);

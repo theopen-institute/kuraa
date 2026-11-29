@@ -128,6 +128,17 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await page.keyboard.type('Later');
   await expect(editor.locator('h1', { hasText: 'Later' })).toHaveCount(1);
   await expect(tags).toHaveCount(1);
+  // A deeper heading's cue (0135): the second # closes the box, both typed as text, and no code named "# …" is made.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('#');
+  await expect(box).toBeVisible();
+  await page.keyboard.type('#');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.type('# Much later');
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('h3', { hasText: 'Much later' })).toHaveCount(1);
+  await expect(tags).toHaveCount(1);
+  expect(codebook().map((c) => c.prefLabel)).toEqual(['Distrust of institutions']);
 
   // Coding off, then annotations: nothing of them shown; the codebook kept.
   await openComponents(page);

@@ -260,6 +260,12 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       // part of the address (`<http://e.org/a*(b)*c>` was written with its asterisks escaped, another address).
       const verbatim = node.isText && !code && marks.length === 1 && isAuto(marks[0]!);
       let content = oneLine && node.type.name === 'hard_break' ? ' ' : verbatim ? node.text! : inlineContent(node, code, inTable);
+      // A digit straight after `$…$` makes it no math to Pandoc (`$x$2` is text), and so here: one pasted or put
+      // there is written as a character reference, `$x$&#50;`, which both read as the math and the digit (0136).
+      const before = nodes[idx - 1];
+      if (before?.type.name === 'math_inline' && !before.attrs.display && node.isText && !code && before.marks.length === node.marks.length && before.marks.every((m, i) => m.eq(node.marks[i]!)) && /^\d/.test(content)) {
+        content = `&#${content.charCodeAt(0)};${content.slice(1)}`;
+      }
       const script = scriptOf(node);
       if (script && node.isText && !code) {
         // A space within one is written escaped (0136): `~a b~` is no subscript, to Pandoc or here. Those at its

@@ -784,6 +784,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     for (let i = 0; i < value.length; i++) {
       // A backslash escape maps to the escaped character, not the backslash.
       if (source[p] === '\\' && source[p + 1] === value[i] && /[!-/:-@[-`{-~]/.test(value[i]!)) p++;
+      // A character by its number (`&#50;`, as a digit after math is written: 0136) maps to the reference.
+      const ref = source[p] === '&' ? /^&#(?:(\d{1,7})|[xX]([0-9A-Fa-f]{1,6}));/.exec(source.slice(p, p + 12)) : null;
+      const code = ref ? (ref[1] ? Number(ref[1]) : parseInt(ref[2]!, 16)) : -1;
+      if (ref && code < 0x10000 && String.fromCharCode(code) === value[i]) {
+        map[i] = p;
+        p += ref[0].length;
+        continue;
+      }
       while (p < e && source[p] !== value[i]) p++;
       if (p >= e) return null;
       map[i] = p++;

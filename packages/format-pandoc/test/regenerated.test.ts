@@ -51,6 +51,7 @@ const CASES: Record<string, string> = {
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
   'autolinks holding what text would have escaped': 'See <http://e.org/a*(b)*c>, <http://e.org/a_b_c>, <http://e.org/~a~b>, <http://e.org/a`b`c>, <http://e.org/$x$2> and <me_x@x.org>.\n',
   'strikeout beside punctuation': 'x~~(a)~~b, (~~a~~) and H~2~O.\n\nx~~(a) b (c)~~d.\n\nx~~(@doe)~~.\n\nx\\~~(a)~~b.\n',
+  'math before a digit, written by its number': 'So $x$&#50; and $y$&#51;0 apples, as @doe has it; $5 and $6 are prices.\n',
   'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
   'subscript and superscript with a space': 'H~a\\ b~ and 2^c\\ d^ here.\n',
   'a heading of attributes alone': '## {#id}\n\nText.\n\n# {.unnumbered}\n',
@@ -123,6 +124,24 @@ describe('constructs written again from the document', () => {
     expect(back.child(1).childCount).toBe(2);
     expect(back.child(1).child(0).firstChild!.text).toBe('x|y');
     expect(back.child(1).child(0).lastChild!.marks[0]!.attrs.href).toBe('u|v');
+  });
+
+  it('math before a digit is written so that it is still math, the digit by its number (0136)', () => {
+    const p = (...c: PMNode[]) => s.node('paragraph', null, c);
+    const math = (tex: string, marks: ReturnType<typeof s.mark>[] = []) => s.node('math_inline', { tex }, undefined, marks);
+    const doc = s.node('doc', null, [p(math('x'), s.text('2 apples, as '), s.node('citation', { text: '@doe' }), s.text(' has it'))]);
+    const text = written(...doc.content.content);
+    expect(text).toBe('$x$&#50; apples, as @doe has it\n');
+    expect(md.parse(text).doc.eq(doc)).toBe(true);
+    // Within emphasis alike; not where a mark ends or starts between them, nor after display math.
+    const em = s.mark('em');
+    expect(written(p(math('x', [em]), s.text('2', [em])))).toBe('*$x$&#50;*\n');
+    expect(written(p(math('x'), s.text('2', [s.mark('strong')])))).toBe('$x$**2**\n');
+    expect(written(p(s.node('math_inline', { tex: 'x', display: true }), s.text('2')))).toBe('$$x$$2\n');
+    if (hasPandoc) {
+      const inlines = (pandocAst(text) as { blocks: { c: { t: string }[] }[] }).blocks[0]!.c.map((i) => i.t);
+      expect(inlines.slice(0, 2)).toEqual(['Math', 'Str']);
+    }
   });
 
   it('strikeout beside punctuation is strikeout, as to Pandoc (0136)', () => {

@@ -128,7 +128,7 @@ export class SourceEditor {
     return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
   }
 
-  /** Who may change the document became known, or changed, with the source shown (0135). */
+  /** Who may change the document became known, or changed, with the source shown (0136). */
   setReadOnly(readOnly: boolean): void {
     this.cm.dispatch({ effects: this.readOnly.reconfigure(SourceEditor.editableAs(readOnly)), annotations: fromDocument.of(true) });
   }

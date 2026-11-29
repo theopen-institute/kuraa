@@ -46,7 +46,7 @@ export interface SearchResult {
 }
 
 /**
- * A text in lower case with every character in its place (0135): one whose lower case is another length (İ, whose
+ * A text in lower case with every character in its place (0136): one whose lower case is another length (İ, whose
  * lower case is two characters) is left as it is, so a column in what is folded is the same column in the text.
  * (Lower-cased whole, every match after such a character was shown, and found again, a column further on.)
  */

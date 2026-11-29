@@ -91,7 +91,7 @@ describe('run outputs as they happen (0062)', () => {
 describe('git streams between devices', () => {
   it('make a fast writer wait for a slow reader, rather than pile up what it sent', async () => {
     const [a, b] = linked();
-    // Let in, as node.ts does at its hello: streams are opened for no other (0135).
+    // Let in, as node.ts does at its hello: streams are opened for no other (0136).
     b.accepted = true;
     let served: import('node:stream').Duplex | null = null;
     b.onGit((_service, _protocol, stream) => (served = stream));
@@ -123,7 +123,7 @@ describe('git streams between devices', () => {
     b.close();
   });
 
-  // 0135: a channel was opened for whoever asked, and took up to 2 MiB of what it was sent before any request came to be
+  // 0136: a channel was opened for whoever asked, and took up to 2 MiB of what it was sent before any request came to be
   // refused: 32 of them, 64 MB held for a stranger for as long as it was given to say hello.
   it('are not opened for a device not let in: nothing it sends on one is taken, and the stream is closed for it', async () => {
     for (const protocol of ['kuraa/git/1', 'kuraa/tunnel/1']) {

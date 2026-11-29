@@ -97,7 +97,7 @@ export interface RoomConnection {
    */
   unsent(schema: Schema): { base: PMNode; ours: PMNode } | null;
   /**
-   * Edits an earlier room of this file held here that the host never had (0135: made offline, the
+   * Edits an earlier room of this file held here that the host never had (0136: made offline, the
    * page then closed or loaded again after the host had let go of that room), as `unsent`. Null if none.
    * Once they are in this room, `settle`.
    */
@@ -119,7 +119,7 @@ export interface RoomConnection {
 
 const CACHE_INDEX = 'kuraa:room-cache';
 
-/** Where a cached room keeps the room as the host last had all of this client's edits, while it holds edits not yet sent (0135). */
+/** Where a cached room keeps the room as the host last had all of this client's edits, while it holds edits not yet sent (0136). */
 const ACKED = 'acked';
 /** How long after the host and a room agree what is kept of edits not yet sent is let go of: what was on its way has arrived. */
 const ACKED_SETTLE_MS = 5000;
@@ -149,7 +149,7 @@ function settleCache(cacheKey: string, room: string): void {
 }
 
 /**
- * What a cached room of an older generation holds that the host never had (0135): edits made
+ * What a cached room of an older generation holds that the host never had (0136): edits made
  * offline, the page then closed or loaded again after the host had let go of that room. Null
  * if it holds none, or cannot be read.
  */
@@ -195,7 +195,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   let unsynced = 0;
   const waiting = new Set<(arrived: boolean) => void>();
   // While edits made here are on their way, the room as the host last had them all is kept with the
-  // cache (0135): they are known for what they are when the page is next opened, whatever became of the room.
+  // cache (0136): they are known for what they are when the page is next opened, whatever became of the room.
   // One kept by an earlier page stays as it is: edits that page made are still not the host's.
   let held = false;
   cache?.once('synced', () => void cache?.get(ACKED).then((was) => (held ||= was !== undefined), () => undefined));

@@ -87,6 +87,6 @@ export function resolveShell(): ResolvedShell {
   } catch {
     tab = { overrides: fromLink, defaults };
   }
-  // A tab in a browser: it asks before it is closed with edits not yet sent (0135). Never the desktop apps (above).
+  // A tab in a browser: it asks before it is closed with edits not yet sent (0136). Never the desktop apps (above).
   return { shell: { ...webShell, ...(workspace ? { workspace } : {}), unsent: leaveGuard() }, ...tab };
 }

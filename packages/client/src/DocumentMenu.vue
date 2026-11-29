@@ -30,7 +30,7 @@ const props = defineProps<{
   at: { top: number; right: number };
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
   shared?: boolean;
-  /** This person may not change the document (0066): what would change it is not offered (0135). */
+  /** This person may not change the document (0066): what would change it is not offered (0136). */
   readOnly?: boolean;
   /** What features add (0082, 0092): groups of their own, after the versions; an item or a line of words each. */
   featureGroups?: MenuLine[][];

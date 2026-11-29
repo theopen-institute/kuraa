@@ -103,9 +103,9 @@ jobs:
     env:
       # Where the app built looks for updates, and where electron-builder adds the builds. The token that lets it
       # add them (GH_TOKEN, which can write to the repository) is given only to the steps that build and add
-      # (0135): for the whole job, pnpm install and every dependency's install script ran with it.
+      # (0136): for the whole job, pnpm install and every dependency's install script ran with it.
       KURAA_UPDATES: github:${{ github.repository }}
-      # A release is signed, or its build fails (electron-builder.config.cjs, 0135). A platform to release unsigned
+      # A release is signed, or its build fails (electron-builder.config.cjs, 0136). A platform to release unsigned
       # all the same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
       KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
       TAG: ${{ needs.tag.outputs.tag }}
@@ -160,7 +160,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: pnpm --filter @kuraa/desktop release:linux
 
-      # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0135): a
+      # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0136): a
       # release was published without ever having been started. The builds are in the draft by now; if this
       # fails the job does, and the draft is not published. Linux needs a display.
       - name: Start the app that was built

@@ -7,7 +7,7 @@ type InTable = boolean | 'grid';
 
 /**
  * How many blocks may be within each other in a document read from a file (quotes, lists, divs,
- * notes, definitions); the parser keeps what is deeper as it is written (0135). More than people nest.
+ * notes, definitions); the parser keeps what is deeper as it is written (0136). More than people nest.
  */
 export const NESTING_MOST = 100;
 
@@ -37,7 +37,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
 
   /**
    * A block as markdown. One deeper than any read from a file (which has at most NESTING_MOST within each other, and
-   * a list's items) is written as its text, a blank line between its blocks (0135): two thousand blocks each in the
+   * a list's items) is written as its text, a blank line between its blocks (0136): two thousand blocks each in the
    * last, as another device may send them, could not be written at all (the stack ran out), nor so the document saved.
    */
   function blockToMd(node: PMNode): string {
@@ -58,7 +58,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     const a = node.attrs;
     switch (node.type.name) {
       case 'paragraph':
-        // Spaces before its first word have no markdown form: four of them, or a tab, made it a block of code (0135).
+        // Spaces before its first word have no markdown form: four of them, or a tab, made it a block of code (0136).
         return escapeLineStarts(inlinesToMd(node, false).replace(/^[ \t]+/, ''));
       case 'heading': {
         // Headings are one line: hard breaks become spaces.
@@ -74,7 +74,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return prefixLines(ctx.blocks(children(node)), '> ', '> ', '>');
       case 'code_block': {
         const fence = fenceFor(node.textContent, String(a.fence || '```'));
-        // A fence of backticks names no language with a backtick in it (0135): the line was no fence then, and the code a paragraph.
+        // A fence of backticks names no language with a backtick in it (0136): the line was no fence then, and the code a paragraph.
         const info = String(a.info ?? '').replace(fence[0] === '`' ? /[`\n]/g : /\n/g, '');
         return `${fence}${info}\n${withNewline(node.textContent)}${fence}`;
       }
@@ -199,7 +199,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     let active: Mark[] = [];
     const nodes: PMNode[] = [];
     parent.forEach((c) => nodes.push(c));
-    // A line break at the end has no markdown form (0135): a backslash there is read as a backslash (by Pandoc, as a
+    // A line break at the end has no markdown form (0136): a backslash there is read as a backslash (by Pandoc, as a
     // break the next paragraph does not have). Nor has the space before it.
     for (let last = nodes[nodes.length - 1]; last; last = nodes[nodes.length - 1]) {
       if (last.type.name === 'hard_break') nodes.pop();
@@ -256,7 +256,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       let content = oneLine && node.type.name === 'hard_break' ? ' ' : inlineContent(node, code, inTable);
       const script = scriptOf(node);
       if (script && node.isText && !code) {
-        // A space within one is written escaped (0135): `~a b~` is no subscript, to Pandoc or here. Those at its
+        // A space within one is written escaped (0136): `~a b~` is no subscript, to Pandoc or here. Those at its
         // ends are put outside it, as with any mark.
         const first = !scriptOf(nodes[idx - 1])?.eq(script);
         const last = !scriptOf(nodes[idx + 1])?.eq(script);
@@ -293,7 +293,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return '\\\n';
       case 'image': {
         const title = a.title ? ` "${String(a.title).replace(/"/g, '\\"')}"` : '';
-        // Its description as the file had it, where it was more than text (0135); in a pipe table, on the cell's line.
+        // Its description as the file had it, where it was more than text (0136); in a pipe table, on the cell's line.
         const written = String(a.altSource ?? '');
         const alt = !written ? escapeText(String(a.alt), inTable) : inTable === true ? written.replace(/\n/g, ' ') : written;
         return `![${alt}](${destination(String(a.src))}${title})${a.attrs ?? ''}`;
@@ -302,7 +302,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       case 'citation':
         return String(a.text);
       case 'math_inline': {
-        // In a pipe table a bar is `\vert{}`, the same sign: `\|`, as a bar is escaped there, is another in TeX (0135).
+        // In a pipe table a bar is `\vert{}`, the same sign: `\|`, as a bar is escaped there, is another in TeX (0136).
         const tex = inTable === true ? String(a.tex).replace(/\\[\s\S]|\|/g, (x) => (x === '|' ? '\\vert{}' : x)) : String(a.tex);
         return a.display ? `$$${tex}$$` : `$${tex}$`;
       }
@@ -356,7 +356,7 @@ export function preserve(nodes: PMNode[], previous: ParsedDocument, generate: (n
     return b ? previous.text.slice(b.from, b.to) : '';
   };
 
-  // What is written again ends its lines as most of the file's lines end (0135): a block edited in a file
+  // What is written again ends its lines as most of the file's lines end (0136): a block edited in a file
   // from Windows was written with line feeds alone, among lines ending CR LF.
   const count = (ending: string) => previous.text.split(ending).length - 1;
   const eol = previous.text.includes('\r\n') && count('\r\n') * 2 > count('\n') ? '\r\n' : '\n';
@@ -400,7 +400,7 @@ export function preserve(nodes: PMNode[], previous: ParsedDocument, generate: (n
     lastPrev = -2;
   });
   if (lastPrev !== prev.length - 1) out = out.replace(/(\r?\n)(?:\r?\n)+$/, '$1');
-  // A byte order mark the file began with stays, though its first block was written again (0135).
+  // A byte order mark the file began with stays, though its first block was written again (0136).
   if (previous.text.startsWith('\uFEFF') && !out.startsWith('\uFEFF')) out = `\uFEFF${out}`;
   return out;
 }
@@ -417,7 +417,7 @@ function children(node: PMNode): PMNode[] {
 /**
  * Whether a block of a list item may be written on the line after the one before it, as a tight
  * list has them: a nested list (one that starts at 1, if numbered) or fenced code after a
- * paragraph. Anything else needs a blank line between (0135): written without, a paragraph or a
+ * paragraph. Anything else needs a blank line between (0136): written without, a paragraph or a
  * table after a nested list was the last line of that list's last item, and a table after a
  * paragraph more of the paragraph. The parser counts a list loose by the same rule.
  */
@@ -429,7 +429,7 @@ export function followsClosely(before: PMNode, block: PMNode): boolean {
 
 /**
  * The lines of code, math or a header, each ended. Always: what ends with a newline ends with an
- * empty line, which is a line of the block (0135: written without, blank lines at the end of code
+ * empty line, which is a line of the block (0136: written without, blank lines at the end of code
  * went one at each time the block was written again).
  */
 function withNewline(s: string): string {
@@ -510,7 +510,7 @@ export function escapeText(text: string, inTable: InTable): string {
 }
 
 /**
- * A pipe table's cell with every bar escaped (0135): text's are already, but one in code, an
+ * A pipe table's cell with every bar escaped (0136): text's are already, but one in code, an
  * address, a citation, a note or raw text was written as it is, and divided the row when the file
  * was next read. A bar after a backslash that escapes it is left.
  */
@@ -525,11 +525,11 @@ export function escapeLineStarts(text: string): string {
     .map((line) => {
       const ws = /^\s*/.exec(line)?.[0] ?? '';
       const rest = line.slice(ws.length);
-      // A hash starts a heading only before a space: `#. a` is an item of a list Pandoc numbers, and was `\#. a` (0135).
+      // A hash starts a heading only before a space: `#. a` is an item of a list Pandoc numbers, and was `\#. a` (0136).
       if (/^(?:>|#{1,6}(?:[ \t]|$))/.test(rest) || /^\|( |$)/.test(rest)) return `${ws}\\${rest}`;
       if (/^[-+:][ \t]/.test(rest) || /^[-+]$/.test(rest)) return `${ws}\\${rest}`;
       if (/^[=-]+[ \t]*$/.test(rest) || /^:{3,}/.test(rest)) return `${ws}\\${rest}`;
-      // Dashes with spaces among them are a rule too (`--- ---`: 0135).
+      // Dashes with spaces among them are a rule too (`--- ---`: 0136).
       if (/^(?:-[ \t]*){3,}$/.test(rest)) return `${ws}\\${rest}`;
       const num = /^(\d+)([.)])(?=[ \t]|$)/.exec(rest);
       if (num) return `${ws}${num[1]}\\${rest.slice(num[1]!.length)}`;

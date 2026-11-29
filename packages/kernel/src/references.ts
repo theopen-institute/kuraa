@@ -21,7 +21,7 @@ export interface Reference {
    * which must stay as wide as the others): where the column ends on each line of the table, in
    * order (the place at which it is made wider), and what fills the column there (a space on a
    * line of cells, a dash on a border). A target written again longer or shorter is made up for
-   * at these places (0135).
+   * at these places (0136).
    */
   column?: { at: number; fill: string }[];
 }
@@ -117,7 +117,7 @@ export function rewriteReferences(text: string, refs: Reference[], oldDoc: strin
   }
   if (!edits.length) return null;
   // A table drawn in text (a grid table) is one only while its lines are as wide as each other: with a
-  // target longer or shorter its line was not, and the table was no table when next read (0135). A line
+  // target longer or shorter its line was not, and the table was no table when next read (0136). A line
   // that grows takes the spaces its cell has to spare (all but one); the column is widened on every line by
   // what the longest still lacks, and a line that grew less is filled to that.
   for (const { ends, grown } of columns.values()) {

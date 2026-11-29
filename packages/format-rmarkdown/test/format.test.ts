@@ -7,7 +7,7 @@ runFormatSuite(rmarkdown, corpusFiles(/\.rmd$/i), {
 });
 
 describe('chunks written again from the document', () => {
-  it('a chunk keeps the blank lines it ends with (0135)', () => {
+  it('a chunk keeps the blank lines it ends with (0136)', () => {
     for (const text of ['```{r}\nx <- 1\n\n\n```\n', '```{r}\nx <- 1\n```\n', '```{r}\n```\n']) {
       const parsed = rmarkdown.parse(text);
       expect(parsed.doc.firstChild!.type.name).toBe('code_chunk');

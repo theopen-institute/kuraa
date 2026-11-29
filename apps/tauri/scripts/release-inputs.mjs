@@ -1,5 +1,5 @@
 // What a release of the Tauri app is signed with, and whether it is all there
-// (0135): a build that installed copies update to (KURAA_UPDATES) is signed, or
+// (0136): a build that installed copies update to (KURAA_UPDATES) is signed, or
 // not built. Before, a secret not set left the build to go on unsigned, and be
 // published, nothing failing.
 //

@@ -74,7 +74,7 @@ describe('keys', () => {
     expect(keyMatches(e('/', 'Slash'), 'Mod-/')).toBe(false);
   });
 
-  it('takes AltGr for typing, not for Ctrl+Alt (0135)', () => {
+  it('takes AltGr for typing, not for Ctrl+Alt (0136)', () => {
     const e = (key: string, code: string, altGraph: boolean | null, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
       key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
       ...(altGraph === null ? {} : { getModifierState: (k: string) => k === 'AltGraph' && altGraph }),

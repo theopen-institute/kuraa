@@ -1,4 +1,4 @@
-// Where everyone's annotations are in the text is found once for a document and a state of the room (0135), not by
+// Where everyone's annotations are in the text is found once for a document and a state of the room (0136), not by
 // each of the editor's readers (its decorations, the tags and bubbles in the margin, the panel) at every transaction:
 // each anchor's place costs a walk of the document. The feature's editor half, with no DOM: its plugin's
 // decorations and its margin asked as the editor asks them.
@@ -111,7 +111,7 @@ describe('where annotations are in the text', () => {
 });
 
 describe('what the feature draws in the text', () => {
-  it('is nothing where it fails, said once: the editor is not stopped by it (0135)', () => {
+  it('is nothing where it fails, said once: the editor is not stopped by it (0136)', () => {
     const r = room({ a: comment('a', 1, 4) });
     let broken = true;
     const positionOf = r.state.positionOf;

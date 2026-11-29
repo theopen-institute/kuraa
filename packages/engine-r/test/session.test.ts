@@ -127,7 +127,7 @@ describe('the R session', () => {
     await expect(session.ready).rejects.toThrow('Stopped before R started.');
   });
 
-  it('starts nothing for a workspace that asks for installs where they are off, saying why (0135)', async () => {
+  it('starts nothing for a workspace that asks for installs where they are off, saying why (0136)', async () => {
     const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }));
     const session = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] } }));
     await expect(session.ready).rejects.toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs, and installing packages is turned off');
@@ -138,7 +138,7 @@ describe('the R session', () => {
     await allowed.stop();
   });
 
-  it('tells the environment still starting it that it is not wanted: stopped, or the host closing (0135)', async () => {
+  it('tells the environment still starting it that it is not wanted: stopped, or the host closing (0136)', async () => {
     const waiting = (): { environment: Environment; signal: () => AbortSignal | undefined } => {
       let signal: AbortSignal | undefined;
       const environment: Environment = {
@@ -189,7 +189,7 @@ describe('the R session', () => {
     expect(refs).toEqual([['dplyr']]);
   });
 
-  it('answers install.packages() with the number of its asking (0135)', async () => {
+  it('answers install.packages() with the number of its asking (0136)', async () => {
     const answers: Record<string, unknown>[] = [];
     const { environment } = standIn((d) => void (async () => {
       d.say({ type: 'ready', r: 'R' });
@@ -208,7 +208,7 @@ describe('the R session', () => {
     await session.stop();
   });
 
-  it('passes on as used from the environment only names and versions of their shape, and so many (0135)', async () => {
+  it('passes on as used from the environment only names and versions of their shape, and so many (0136)', async () => {
     const { environment } = standIn((d) => void (async () => {
       d.say({ type: 'ready', r: 'R' });
       const req = (await d.requests.next()).value as { id: string };
@@ -257,7 +257,7 @@ describe('R packages', () => {
     expect(existsSync(outside)).toBe(true);
   });
 
-  it('records as used from the environment only what has a package’s name and a version’s shape (0135)', async () => {
+  it('records as used from the environment only what has a package’s name and a version’s shape (0136)', async () => {
     const ws = mkdtempSync(join(tmpdir(), 'kuraa-manifest-'));
     const commits: string[] = [];
     const ctx = { ...context(standIn(() => undefined).environment), workspace: ws, commit: async (_paths: string[], message: string) => void commits.push(message) } as PackageContext;

@@ -1,5 +1,5 @@
 // A scratch folder is a process's to write: whatever it left there, the next
-// process starts with an empty one (0135).
+// process starts with an empty one (0136).
 import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

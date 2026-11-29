@@ -24,7 +24,7 @@ export const detailsFeature = defineFeature({
       const out = new Map<string, Details>();
       for (const p of await ctx.list()) {
         const type = ctx.typeOf(p);
-        // (Not a file kept beside a document, 0124: belongsTo; documentOf knows only this feature's companions, and it has none, 0135.)
+        // (Not a file kept beside a document, 0124: belongsTo; documentOf knows only this feature's companions, and it has none, 0136.)
         if (!hasDetails(type) || ctx.belongsTo(p) !== null) continue;
         const text = await ctx.read(p);
         const d = text === null ? null : detailsOfText(type, text);
@@ -58,7 +58,7 @@ export const detailsFeature = defineFeature({
       if (!known) happened++;
       else if (take(path, text)) ctx.tell({ changed: path });
     };
-    // What happens to files changes what is known of them alone (0135: every rename, deletion and merge let go of all
+    // What happens to files changes what is known of them alone (0136: every rename, deletion and merge let go of all
     // of it, and the next question read every document in the workspace again). One at a time, in the order they happened.
     let last: Promise<unknown> = Promise.resolve();
     const follow = (fn: () => Promise<boolean> | boolean) => {

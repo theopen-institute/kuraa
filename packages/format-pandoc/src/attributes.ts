@@ -108,7 +108,7 @@ export function withImageAlign(raw: string, align: ImageAlign): string {
 /**
  * An image's attributes with its description changed (its dialog): the words given are its
  * description, as text, and what the file had there (`altSource`, where a caption's citations,
- * math and emphasis are kept: 0135) goes with the old one. Unchanged, nothing changes.
+ * math and emphasis are kept: 0136) goes with the old one. Unchanged, nothing changes.
  */
 export function described(attrs: Record<string, unknown>, alt: string): Record<string, unknown> {
   return alt === attrs.alt ? attrs : { ...attrs, alt, altSource: '' };

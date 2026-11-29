@@ -170,7 +170,7 @@ pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {
 }
 
 /// What a test asked the page to work out (testing.rs), answered. Only in the tests' build: a release has no such
-/// command, and no page is given it (0135).
+/// command, and no page is given it (0136).
 #[cfg(feature = "test-control")]
 #[tauri::command]
 pub fn test_result(webview: Webview, id: u64, ok: Option<serde_json::Value>, error: Option<String>) -> Result<(), String> {

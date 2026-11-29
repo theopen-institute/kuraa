@@ -69,7 +69,7 @@ export const compileFeature = defineFeature({
     return `Compile settings for ${where}`;
   },
   open(ctx) {
-    // Into the file as it is (0135): what else it says, and its comments, are kept.
+    // Into the file as it is (0136): what else it says, and its comments, are kept.
     const save = async (c: FolderCompile, by?: Person | null) => {
       const file = compileFileOf(c.folder);
       await ctx.write(file, writeCompile(c, await ctx.read(file)), { by });

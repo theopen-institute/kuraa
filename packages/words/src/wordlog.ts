@@ -18,13 +18,13 @@
 // A commit never changes, so what it counts is kept (the feature's store, on
 // this device) and counted once: kept by day, a day's commits under a name of
 // their own, so only the days asked for are read, and only a day that gained a
-// commit is written again (0135: all of them, ever, were one value, read whole
+// commit is written again (0136: all of them, ever, were one value, read whole
 // and written whole at every new commit, though seven days are asked for).
 import { wordChange } from '@kuraa/kernel';
 import type { CommitPerson, FeatureContext, FileAt, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 
 /**
- * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0135); 3: kept in the feature's
+ * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0136); 3: kept in the feature's
  * store (0125), its documents by their type's prose (0123), all under `commits` (forgotten when met).
  */
 const CACHE = 'commits';

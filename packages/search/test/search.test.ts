@@ -31,7 +31,7 @@ describe('matches in a text (0124)', () => {
     expect(searchText('x\n'.repeat(MAX_PER_FILE), 'x', false).more).toBe(false);
   });
 
-  it('says a match’s column in the line as it is, after a character whose lower case is longer (0135)', () => {
+  it('says a match’s column in the line as it is, after a character whose lower case is longer (0136)', () => {
     // İ in lower case is two characters: found in the lower-cased line, each match after one was a column on.
     const line = 'İzmir’de İyi bir Gelgit, gelgit';
     const found = searchText(line, 'gelgit', false).matches;

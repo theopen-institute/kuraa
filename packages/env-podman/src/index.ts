@@ -29,7 +29,7 @@
 //
 // A build has the network (it installs what its recipe says), so it is held
 // to the memory and CPUs of the process it is for, has a time limit, and is
-// ended when nobody waits for it any more, or with the host's process (0135).
+// ended when nobody waits for it any more, or with the host's process (0136).
 //
 // Operator options: { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 }.
 import { spawn, execFile, execFileSync } from 'node:child_process';
@@ -236,7 +236,7 @@ let endsWithProcess = false;
 /**
  * Limits for a build, from the policy of the process it is for: a build runs
  * what its recipe says (installing packages, which compiles them) with the
- * network, so it gets no more memory or CPU than the process itself will (0135).
+ * network, so it gets no more memory or CPU than the process itself will (0136).
  * `podman build` has no --cpus: the same as a quota of a period.
  */
 export function buildLimits(policy: Policy): string[] {

@@ -82,7 +82,7 @@ export function keyMatches(
   windows = isWindows(),
 ): boolean {
   const p = parse(spec);
-  // AltGr types a character (ó on a Polish keyboard, @ on a German one) and is no shortcut (0135):
+  // AltGr types a character (ó on a Polish keyboard, @ on a German one) and is no shortcut (0136):
   // Windows tells it as Ctrl and Alt, so by the physical key it was Mod-Alt-o, and the character
   // was never typed. Where the browser does not say AltGr, a character that is not the
   // shortcut's own, typed with both held on Windows, is taken for it.

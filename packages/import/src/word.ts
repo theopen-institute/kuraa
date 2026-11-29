@@ -80,7 +80,7 @@ const trimmed = (lines: string[]) => lines.join('\n').replace(/^\s+|\s+$/g, '');
 /**
  * The text's footnotes (`[^1]: …`, with the indented lines that are still theirs), by label, and the
  * text without them. Pandoc writes every one at the end of the file: split, they would all be the
- * last document's, each chapter left with marks for notes it does not hold (0135).
+ * last document's, each chapter left with marks for notes it does not hold (0136).
  */
 function takeNotes(body: string): { text: string; notes: Map<string, string> } {
   const notes = new Map<string, string>();

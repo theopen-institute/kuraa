@@ -105,7 +105,7 @@ describe('run components', () => {
     expect(await echo()).toEqual({ status: 503, text: 'down is switched off' });
   });
 
-  it('runs code only for a document that is there: a name alone starts no session (0135)', async () => {
+  it('runs code only for a document that is there: a name alone starts no session (0136)', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] });
     mkdirSync(join(dir, 'folder'));
     const post = async (path: string) => {

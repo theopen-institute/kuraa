@@ -303,7 +303,7 @@ describe('a released server', () => {
         return { ok: false, out: '' };
       }
     };
-    // A command run by hand is no start that failed (0135): however many, the version is not gone back from for them.
+    // A command run by hand is no start that failed (0136): however many, the version is not gone back from for them.
     for (let i = 0; i < 6; i++) expect(start(i % 2 ? '--version' : 'server', 'status').ok).toBe(false);
     expect(currentVersion(root)).toBe('0.2.0');
     expect(existsSync(join(root, 'failed'))).toBe(false);

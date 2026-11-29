@@ -55,7 +55,7 @@ interface Highlight {
   decorations: DecorationSet;
   /**
    * Each line as it is shown: its length, and its marks by where they are in it. After a change, the
-   * lines that read the same at the start and at the end keep the decorations they have (0135).
+   * lines that read the same at the start and at the end keep the decorations they have (0136).
    */
   lines: string[];
   /** Where each line started in the document these are for, and that document's size. */
@@ -73,7 +73,7 @@ const highlightKey = new PluginKey<Highlight>('lines-highlight');
 /**
  * Syntax highlighting for a lines document, re-parsing incrementally after each change.
  *
- * The decorations too are changed only where they differ (0135). Making the whole set again on every
+ * The decorations too are changed only where they differ (0136). Making the whole set again on every
  * keystroke cost a quarter of a second in a file of 5,000 lines and eight seconds in one of 20,000:
  * ProseMirror places each decoration by looking through all of them for every line. Now the marks
  * are worked out for every line (which is quick), compared with what each line had, and only the

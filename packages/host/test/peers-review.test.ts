@@ -374,7 +374,7 @@ describe('edits passed on in a room', () => {
   });
 });
 
-// 0135: a device let in could say it opened rooms without end, each kept here while it stayed connected.
+// 0136: a device let in could say it opened rooms without end, each kept here while it stayed connected.
 describe('the rooms a device says it has open', () => {
   it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
@@ -408,7 +408,7 @@ describe('a stream between devices', () => {
   it('is closed when the other end sends past its window, not piled up here', async () => {
     const [x, y] = duplexPair();
     const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
-    // Let in (node.ts, at its hello): a stream is opened for no other (0135).
+    // Let in (node.ts, at its hello): a stream is opened for no other (0136).
     a.accepted = true;
     let served: Duplex | null = null;
     a.onGit((_service, _protocol, stream) => (served = stream));

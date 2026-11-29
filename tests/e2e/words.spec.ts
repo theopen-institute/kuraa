@@ -68,7 +68,7 @@ test('words counted as typed, a document’s target and details kept in its head
   await page.getByTestId('details-keywords').press('Enter');
   await expect(page.getByTestId(`mark:label:${path}`)).toBeAttached();
   await expect.poll(() => readIn(path), { timeout: 10_000 }).toMatch(/synopsis: They come by sea\.\n[\s\S]*label: Chapter\n[\s\S]*status: First draft\n[\s\S]*keywords:\n {2}- sea\n {2}- arrival\n/);
-  // A synopsis typed and the panel closed with Esc, the field never left (0135): kept all the same.
+  // A synopsis typed and the panel closed with Esc, the field never left (0136): kept all the same.
   await page.getByTestId('details-synopsis').fill('They come by sea, at night.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('details-panel')).toHaveCount(0);

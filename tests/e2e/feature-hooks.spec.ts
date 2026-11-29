@@ -74,7 +74,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await marksOn(page, false);
 });
 
-test('a note said again is shown again; one that is not about the open document stays when another is opened (0135)', async ({ page }) => {
+test('a note said again is shown again; one that is not about the open document stays when another is opened (0136)', async ({ page }) => {
   const id = Date.now().toString(36);
   const [one, two] = [`said-one-${id}.md`, `said-two-${id}.md`];
   for (const p of [one, two]) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: 'The tide went out.\n' }) })).status).toBe(201);
@@ -116,7 +116,7 @@ test('a note said again is shown again; one that is not about the open document 
   }
 });
 
-test('a feature turned on while someone is writing leaves them where they were (0135)', async ({ page }) => {
+test('a feature turned on while someone is writing leaves them where they were (0136)', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `where-${id}.md`;
   const filler = Array.from({ length: 60 }, (_, i) => `Line ${i} of the notes.`).join('\n\n');

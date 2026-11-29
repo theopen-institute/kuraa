@@ -132,7 +132,7 @@ describe('podman environment', () => {
     expect(info).toBe('info --format {{.Host.Arch}}');
     expect(exists).toMatch(/^image exists localhost\/kuraa-env:[0-9a-f]{16}$/);
     expect(build).toMatch(/^build --tag localhost\/kuraa-env:[0-9a-f]{16} --file .*Containerfile /);
-    // With no more memory or CPU than the process it is for (0135).
+    // With no more memory or CPU than the process it is for (0136).
     expect(build).toContain(' --memory=4g --cpu-period=100000 --cpu-quota=200000 ');
     expect(run).toContain('--workdir=/work/reports');
     expect(run).toMatch(/--entrypoint=\["Rscript"\] localhost\/kuraa-env:[0-9a-f]{16} \/kuraa\/driver\.R$/);
@@ -141,7 +141,7 @@ describe('podman environment', () => {
   });
 });
 
-describe('building an image (0135)', () => {
+describe('building an image (0136)', () => {
   const request = (containerfile: string, signal?: AbortSignal): StartRequest => {
     const ws = mkdtempSync(join(tmpdir(), 'kuraa-ws-'));
     return {

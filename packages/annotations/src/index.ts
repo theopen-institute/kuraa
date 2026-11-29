@@ -42,7 +42,7 @@ export interface RoomAnnotation {
 const pageType = {
   ...createTextType({ id: 'annotations', label: 'Annotations', description: 'A person’s annotations on a document, kept beside it', files: [{ extensions: [EXTENSION], language: 'json' }], priority: 5 }),
   match: (path: string) => OWN_NAME.test(path.slice(path.lastIndexOf('/') + 1)) && path.slice(0, path.lastIndexOf('/')).endsWith(SUFFIX) && path.endsWith(EXTENSION),
-  // By id; a side that is no page as it stands (0135) is merged as any text, by line, so nothing of it goes unseen.
+  // By id; a side that is no page as it stands (0136) is merged as any text, by line, so nothing of it goes unseen.
   merge: (base: string, a: string, b: string, sides: Parameters<typeof mergeLines>[3]) =>
     isPage(a) && isPage(b) ? { text: mergePages(isPage(base) ? base : '', a, b), conflicts: 0 } : mergeLines(base, a, b, sides),
   conflicts: () => 0,
@@ -112,7 +112,7 @@ export const annotationsFeature = defineFeature({
     },
     // The file as it is, with what its person changed here; each passage named as the text has it now.
     write({ path, person, entries, removed, companion, text, sourceMap, positionOf }) {
-      // A file that is no page as it stands is left as it is (0135), not written over with what was changed here alone.
+      // A file that is no page as it stands is left as it is (0136), not written over with what was changed here alone.
       if (!isPage(companion)) return companion;
       const items = new Map(readPage(companion).map((i) => [String(i.id), i]));
       for (const id of removed) items.delete(id);

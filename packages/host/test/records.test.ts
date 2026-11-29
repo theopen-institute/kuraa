@@ -636,7 +636,7 @@ describe('a device and its records', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
   });
 
-  // 0135: the latest secret on record counted whoever made it, so one a device made while in, dated after the one made
+  // 0136: the latest secret on record counted whoever made it, so one a device made while in, dated after the one made
   // as it was removed, kept the devices that held it on a secret the removed one made, apart from the rest.
   describe('a secret made by a device since removed', () => {
     /** Ada's device (the owner's), Bo a member; and devices that only take records (as another member's would). */
@@ -706,7 +706,7 @@ describe('a device and its records', () => {
     });
   });
 
-  // 0135: the secret is in the repository's config, which git makes readable by everyone on the computer.
+  // 0136: the secret is in the repository's config, which git makes readable by everyone on the computer.
   it.skipIf(process.platform === 'win32')('keeps the config that holds its secret from other users of the computer: made, at its start, its secret made anew, forked', async () => {
     const { dir, git, id } = repo();
     const config = join(dir, '.git', 'config');

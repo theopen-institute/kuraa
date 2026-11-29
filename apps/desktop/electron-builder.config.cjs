@@ -23,7 +23,7 @@
 // AZURE_CLIENT_SECRET). The installed app then takes only updates signed by the
 // same publisher. Without them, the build is not signed.
 //
-// A release is signed, or not built (0135): with KURAA_UPDATES (a build installed
+// A release is signed, or not built (0136): with KURAA_UPDATES (a build installed
 // copies update to; the Release workflow sets it), a Mac build without a Developer
 // ID or Apple's credentials, or a Windows build without the Azure account, stops
 // here, where it used to go on and be published unsigned, nothing failing.

@@ -1,4 +1,4 @@
-// Running code on the host, as the review of 0135 found it: what a session may
+// Running code on the host, as the review of 0136 found it: what a session may
 // see, how many there are, what code leaves behind, and which output is which
 // chunk's. With an engine and an environment that start no process.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -73,7 +73,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 3000): Promise
 
 describe('scratch', () => {
   // Windows has no such modes, and root reads everything.
-  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('that code left closed to everyone is still emptied for the next session (0135)', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('that code left closed to everyone is still emptied for the next session (0136)', async () => {
     const t = setup();
     expect((await t.finished(t.run('a'))).state).toBe('done');
     const scratch = t.opened[0]!.ctx.scratch;
@@ -90,7 +90,7 @@ describe('scratch', () => {
 });
 
 describe('the latest run of each chunk', () => {
-  it('is kept for each of two chunks with the same code (0135)', async () => {
+  it('is kept for each of two chunks with the same code (0136)', async () => {
     const t = setup();
     await t.finished(t.run('summary(df)', { index: 0 }));
     await t.finished(t.run('summary(df)', { index: 1 }));
@@ -117,7 +117,7 @@ describe('the latest run of each chunk', () => {
 });
 
 describe('a session', () => {
-  it('dropped while what it may not see is asked never opens (0135)', async () => {
+  it('dropped while what it may not see is asked never opens (0136)', async () => {
     let asked!: () => void;
     const asking = new Promise<void>((r) => (asked = r));
     let answer!: (hide: string[]) => void;
@@ -131,7 +131,7 @@ describe('a session', () => {
     expect(t.opened).toHaveLength(0);
   });
 
-  it('is started afresh when what it may not see has changed since it opened, the run saying so (0135)', async () => {
+  it('is started afresh when what it may not see has changed since it opened, the run saying so (0136)', async () => {
     let hidden = ['private/pay.csv'];
     const t = setup({ hidden: async () => hidden });
     mkdirSync(join(t.root, 'private'));
@@ -165,7 +165,7 @@ describe('a session', () => {
 });
 
 describe('packages used from the environment', () => {
-  it('are passed on to be recorded once each, however many a process names (0135)', async () => {
+  it('are passed on to be recorded once each, however many a process names (0136)', async () => {
     const recorded: string[] = [];
     const t = setup();
     t.engine.packages = {
@@ -188,7 +188,7 @@ describe('packages used from the environment', () => {
 });
 
 describe('sessions at once', () => {
-  it('are at most so many: the one longest unused makes room, and when all are busy the run says so (0135)', async () => {
+  it('are at most so many: the one longest unused makes room, and when all are busy the run says so (0136)', async () => {
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     const t = setup({ options: { maxSessions: 2 }, reply: (code) => (code === 'hold' ? held : Promise.resolve()) });
@@ -220,7 +220,7 @@ describe('sessions at once', () => {
 });
 
 describe('what is hidden from code', () => {
-  it('is only what is on this disk, and a folder whole where everything in it is hidden (0135)', async () => {
+  it('is only what is on this disk, and a folder whole where everything in it is hidden (0136)', async () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-hidden-'));
     roots.push(root);
     for (const d of ['private/deep', 'mixed/inner', 'empty']) mkdirSync(join(root, d), { recursive: true });
@@ -235,7 +235,7 @@ describe('what is hidden from code', () => {
 });
 
 describe('what an engine is given to start with', () => {
-  it('says whether people may install here, and when the host closes (0135)', async () => {
+  it('says whether people may install here, and when the host closes (0136)', async () => {
     const off = setup();
     await off.finished(off.run('a'));
     expect(off.opened[0]!.ctx.allowInstalls).toBe(false);

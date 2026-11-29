@@ -29,7 +29,7 @@ const read = (dir: string, name: string) => JSON.parse(readFileSync(join(dir, na
 const at = (file: string) => `https://github.com/someone/kuraa/releases/download/v${version}/${file}`;
 
 describe('the updater manifest', () => {
-  it('lists a Linux package under its own kind, which a copy installed from one asks for first (0135)', () => {
+  it('lists a Linux package under its own kind, which a copy installed from one asks for first (0136)', () => {
     const dir = bundle({ appimage: ['Kuraa_1_amd64.AppImage'], deb: ['Kuraa_1_amd64.deb'], rpm: ['Kuraa-1-1.x86_64.rpm'] });
     run(['part', '--bundle', dir, '--os', 'linux']);
     const part = read(dir, `latest-linux-${cpu}.json`);

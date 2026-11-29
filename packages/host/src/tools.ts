@@ -363,7 +363,7 @@ export class ToolStore {
   private async runInstaller(tool: Tool, env: ToolEnv, target: string, command: (view: PathView) => ToolCommand, progress: (m: string) => void): Promise<{ reply: Record<string, unknown> | null; log: string; why?: string }> {
     const work = join(this.root, '.work', tool.id);
     const files = join(work, 'files');
-    // Emptied, or another beside it if what an installer left cannot be removed (0135).
+    // Emptied, or another beside it if what an installer left cannot be removed (0136).
     const scratch = await emptiedDir(join(work, 'scratch'));
     await mkdir(files, { recursive: true });
     for (const [name, content] of Object.entries(tool.installer.files)) {

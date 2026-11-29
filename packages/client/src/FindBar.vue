@@ -37,7 +37,7 @@ onMounted(() => {
   input.value?.select();
 });
 // The bar gone however it went (Source shown, not only Escape or ×): nothing is looked for, so
-// nothing stays highlighted with no bar to clear it (0135). A view opened again under the bar
+// nothing stays highlighted with no bar to clear it (0136). A view opened again under the bar
 // (the workspace's features changed) is asked for what the bar still says.
 onBeforeUnmount(() => {
   if (!props.view.isDestroyed && findState(props.view)?.query) setQuery(props.view, '', caseSensitive.value);

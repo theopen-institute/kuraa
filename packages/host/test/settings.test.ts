@@ -346,7 +346,7 @@ describe('pnpm host', () => {
     }
   });
 
-  it('writes settings whole, each write through a file of its own, on the disk before it takes the name (0135)', async () => {
+  it('writes settings whole, each write through a file of its own, on the disk before it takes the name (0136)', async () => {
     const dir = temp('kuraa-settings-');
     const file = join(dir, 'settings.json');
     // Written at once (two windows of one program): a temporary name by the process alone was one file for both,

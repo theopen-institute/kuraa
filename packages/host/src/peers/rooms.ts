@@ -96,12 +96,12 @@ const HANDOVER_MS = 10_000;
 const MEET_MS = 250;
 
 /**
- * The most rooms one device is counted as having open (0135): a room is a document open in someone's app there, so
+ * The most rooms one device is counted as having open (0136): a room is a document open in someone's app there, so
  * far more than anyone has; past it, the rest it says it opens are not kept (a device let in could name rooms without
  * end, each kept here for as long as it stayed connected).
  */
 export const ROOMS_MOST = 1024;
-/** The longest a room's key (branch, path, type version) and a session's id are taken (0135): longer than any made. */
+/** The longest a room's key (branch, path, type version) and a session's id are taken (0136): longer than any made. */
 const ROOM_KEY_MOST = 16 * 1024;
 const SESSION_ID_MOST = 256;
 
@@ -608,7 +608,7 @@ export class Rooms {
       case 'sync': {
         if (typeof m.session !== 'string' || !m.session || m.session.length > SESSION_ID_MOST) return;
         const before = theirs.get(m.key);
-        // So many open there already, or no key a room has: not kept (0135).
+        // So many open there already, or no key a room has: not kept (0136).
         if (!before && (theirs.size >= ROOMS_MOST || m.key.length > ROOM_KEY_MOST)) return;
         const path = pathOf(m.key);
         const fresh = path !== null && ![...theirs.keys()].some((k) => pathOf(k) === path);

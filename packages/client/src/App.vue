@@ -410,7 +410,7 @@ async function openMatch(p: string, target: MatchTarget) {
 
 /**
  * Ask again who may change the open file. The last asked wins, for the file still open. What was
- * known of another file is let go of at once (0135): the next document opened read-only, with
+ * known of another file is let go of at once (0136): the next document opened read-only, with
  * the bar saying why, where the one before it was, and one that may not be changed could be
  * typed in until the answer came where the one before could.
  */
@@ -441,7 +441,7 @@ async function loadAccess() {
 }
 /**
  * Whether the open document is shown, not edited (0066). Until the host has said who may change
- * it, it is not to be typed in (0135: edits that would not be kept), unless nothing could say
+ * it, it is not to be typed in (0136: edits that would not be kept), unless nothing could say
  * otherwise: a document just made here, or a workspace not shared, which has no rules.
  */
 const readOnly = computed(() => {
@@ -723,14 +723,14 @@ function select(next: string | null) {
   // A document opened: in place of a folder's view (0096).
   if (next !== null) mainView.value = null;
   if (next === path.value) return;
-  // What a renamed file's editor left for the editor at its new name (0135) is for that file alone.
+  // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
   if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
   liveTitle.value = null;
   liveConflicts.value = null;
   view(null);
   status.value = null;
   // A note about the document being left goes with it; one about anything else (an update ready
-  // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0135).
+  // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
   if (notice.value?.document) notice.value = null;
   showSource.value = false;
   path.value = next;
@@ -874,7 +874,7 @@ async function refreshTree(selectPath?: string | null) {
       error.value = null;
       // The file this tab had open when last here may be gone since (deleted, renamed, on another
       // device or while the tab was away): then nothing is open, which is a blank page (0097),
-      // not a main pane with nothing in it (0135).
+      // not a main pane with nothing in it (0136).
       if (remembered !== null) {
         const was = remembered;
         remembered = null;
@@ -1023,7 +1023,7 @@ const hostRegistry = computed(() => {
   return markRaw(r);
 });
 // One note is shown at a time: the app's or the open document's own (an outside edit merged, saving
-// going again), whichever was said last. A note kept from before this document was opened (0135)
+// going again), whichever was said last. A note kept from before this document was opened (0136)
 // is thus not in the way of what the document says, and is shown again once that fades.
 const documentNoticeGone = shallowRef<Notice | null>(null);
 const documentNotice = computed(() => {
@@ -1056,7 +1056,7 @@ watch(() => status.value?.connection, (c) => {
 });
 onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
-// How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0135).
+// How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 watch(() => status.value?.unsynced ?? 0, (n) => props.shell.unsent?.(n));
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();

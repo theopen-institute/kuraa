@@ -15,7 +15,7 @@
 // with dpkg or rpm, as root, so the system asks for an administrator's password
 // (pkexec): only when the person says so (Restart now), never on quitting, and
 // before anything is stopped, so saying no leaves the app as it was, with what
-// it downloaded (0051, 0135).
+// it downloaded (0051, 0136).
 //
 // Not in a build without a place to look (no KURAA_UPDATES), nor run from the
 // repository (`tauri dev`).
@@ -151,7 +151,7 @@ impl Updates {
     }
 
     /// Put the update downloaded in place: true if there was one. One that could not be (a package's password not
-    /// given) stays ready, to try again, not downloaded again (0135).
+    /// given) stays ready, to try again, not downloaded again (0136).
     pub fn install(&self, app: &AppHandle) -> Result<bool, String> {
         let Some(ready) = self.ready.lock().unwrap().clone() else { return Ok(false) };
         if std::mem::replace(&mut *self.installing.lock().unwrap(), true) {
@@ -167,7 +167,7 @@ impl Updates {
 
     /// As the app quits: a downloaded update put in place for the next start. Not a package, whose install asks for
     /// a password: that is for Restart now alone, as the Electron app has it (0051). Asked on every quit, after the
-    /// hub had stopped, saying no only had it downloaded and asked again the next time (0135).
+    /// hub had stopped, saying no only had it downloaded and asked again the next time (0136).
     pub fn install_on_exit(&self, app: &AppHandle) -> Result<bool, String> {
         if asks_password() {
             return Ok(false);

@@ -1,6 +1,6 @@
 // Scratch folders: a process's to write, so whatever it left there (all it was
 // allowed to write, folders closed to everyone) must not be the next process's,
-// nor stop it from starting (0135).
+// nor stop it from starting (0136).
 import { randomBytes } from 'node:crypto';
 import { chmod, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';

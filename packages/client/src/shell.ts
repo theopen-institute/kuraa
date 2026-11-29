@@ -42,7 +42,7 @@ export interface Shell {
   spelling?: Spelling;
   /**
    * Be told how many edits to the open document are not yet sent to the host, as that changes: the
-   * page in a browser asks before its tab is closed with any (0135). The desktop apps take none
+   * page in a browser asks before its tab is closed with any (0136). The desktop apps take none
    * of this: nothing keeps their window from closing.
    */
   unsent?(count: number): void;

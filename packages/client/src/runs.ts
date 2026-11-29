@@ -230,7 +230,7 @@ export class ChunkRunner {
       }
     };
     pass((c, r) => c.label !== null && r.chunk.label === c.label);
-    // By code: first the run made at the chunk's own place, so that of two chunks that read the same each has its own (0135).
+    // By code: first the run made at the chunk's own place, so that of two chunks that read the same each has its own (0136).
     pass((c, r) => r.chunk.codeHash === c.codeHash && c.label === null && r.chunk.label === null && r.chunk.index === c.index);
     pass((c, r) => r.chunk.codeHash === c.codeHash && (c.label === null || r.chunk.label === null));
     pass((c, r) => c.label === null && r.chunk.label === null && r.chunk.index === c.index);

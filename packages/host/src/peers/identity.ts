@@ -96,7 +96,7 @@ export function lanKeyFor(secret: string): Buffer {
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
 export function remoteName(name: string): string {
   const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
-  // None git refuses (0135): two dots together, an ending in `.lock`, more than a folder's name may be
+  // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
   // long. A device says its own name to every other, each of which makes a remote of it.
   let ok = clean.replace(/\.{2,}/g, '.').slice(0, 64);
   for (let was = ''; was !== ok; ) {
@@ -165,7 +165,7 @@ export class Identity {
 
   /**
    * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
-   * from), for this computer's user alone (0135): git makes it readable by everyone on the computer, while the records
+   * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
    * beside it never were (writeWhole). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
    */
   private async closeConfig(): Promise<void> {
@@ -212,7 +212,7 @@ export class Identity {
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
     await this.write(['config', 'kuraa.workspace', ws.id]);
-    // For this user alone before the secret is in it (0135).
+    // For this user alone before the secret is in it (0136).
     await this.closeConfig();
     await this.write(['config', 'kuraa.secret', ws.secret]);
     if (ws.forkedFrom) await this.write(['config', 'kuraa.forkedfrom', ws.forkedFrom]);
@@ -488,7 +488,7 @@ export class Identity {
     const have = new Set(remotes.map((r) => r.key));
     for (const [key, d] of inside) {
       if (key === self || have.has(key)) continue;
-      // One device's name never stands in the way of the rest (0135): a name git will not have as a
+      // One device's name never stands in the way of the rest (0136): a name git will not have as a
       // remote's gives way to a plain one. Git's settings held by another writer: later, as ever.
       try {
         await this.addRemoteNow(key, d.name || 'device');
@@ -1222,7 +1222,7 @@ export class Identity {
   }
 
   /**
-   * Whether a device has said it holds this device's join by a link (0135): the policy it last acknowledged (0072)
+   * Whether a device has said it holds this device's join by a link (0136): the policy it last acknowledged (0072)
    * comes after the join `signer` made by link `link`. Until it has, it may not know this device is in.
    */
   async holdsJoin(device: string, link: string, signer: string): Promise<boolean> {
@@ -1364,7 +1364,7 @@ export class Identity {
     const list = await this.records();
     const ws = await this.workspace();
     if (!ws) return;
-    // A workspace from before 0135: its config, which holds the secret, was readable by everyone on the computer.
+    // A workspace from before 0136: its config, which holds the secret, was readable by everyone on the computer.
     await this.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
     // Removals from before (0072: none made now).
@@ -1386,7 +1386,7 @@ export class Identity {
 
   /**
    * The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null
-   * if none says. Not a record made by a device now out (0135): a device does not take one from a device out (judge),
+   * if none says. Not a record made by a device now out (0136): a device does not take one from a device out (judge),
    * but one taken while its maker was in stayed the latest where it was dated after the remover's, so a device that
    * held it went on being found by a secret the removed one made, apart from those that never took it. Whoever
    * removes a device makes the secret anew, so there is a later one of someone in; worked out again whenever who is
@@ -1462,7 +1462,7 @@ export class Identity {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write(['config', '--add', 'kuraa.revokedlinks', r.subject]);
-    // The secret, or who is out, and so whose secret counts (0135); `secretLater`: once for all the records being taken.
+    // The secret, or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
@@ -1496,7 +1496,7 @@ export class Identity {
         const was = await this.records();
         try {
           const kept = await this.takeNow(list);
-          // What they make of the policy can be worked out, or none of them is kept (0135).
+          // What they make of the policy can be worked out, or none of them is kept (0136).
           if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.policy();
           return kept;
         } catch (e) {
@@ -1512,7 +1512,7 @@ export class Identity {
   }
 
   /**
-   * Why this workspace's records are no longer taken here, if they are not (0135): with those last
+   * Why this workspace's records are no longer taken here, if they are not (0136): with those last
    * offered, its history of permissions was more than is worked out (PolicyTooLarge). Someone in
    * the workspace made far more operations than people do, by design; every device they reach
    * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
@@ -1557,7 +1557,7 @@ export class Identity {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.keepRecord(r))) continue;
-          // The secret, and who is out (whose secret counts, 0135): applied once all are taken, not worked out for each.
+          // The secret, and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
           await this.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.

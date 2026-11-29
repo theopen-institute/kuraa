@@ -30,7 +30,7 @@ describe('the corkboard', () => {
     writeFileSync(join(dir, 'novel/coast/cliffs.md'), 'High ones here.\n');
     writeFileSync(join(dir, 'novel/coast/beach.md'), 'Sand.\n');
     writeFileSync(join(dir, 'novel/map.png'), 'not a picture');
-    // Files kept beside documents (their own files, 0109): no cards of their own, and not counted in a folder's (0135).
+    // Files kept beside documents (their own files, 0109): no cards of their own, and not counted in a folder's (0136).
     mkdirSync(join(dir, 'novel/a.md.files'), { recursive: true });
     writeFileSync(join(dir, 'novel/a.md.files/aside.md'), 'Kept with Arrival, not a chapter.\n');
     mkdirSync(join(dir, 'novel/coast/cliffs.md.files'), { recursive: true });

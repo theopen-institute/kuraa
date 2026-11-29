@@ -26,7 +26,7 @@ export interface NodeViewContext {
  * ProseMirror then asks nothing of its node views: the editor says so (editableChanged).
  */
 const codeViews = new WeakMap<PMView, Set<CodeView>>();
-/** A view became read-only, or editable again: its code blocks follow (0135). */
+/** A view became read-only, or editable again: its code blocks follow (0136). */
 export function editableChanged(view: PMView): void {
   for (const c of codeViews.get(view) ?? []) c.syncEditable();
 }
@@ -40,7 +40,7 @@ class CodeView implements NodeView {
   dom: HTMLElement;
   private cm: CMView;
   private updating = false;
-  /** Whether the code can be typed in: as the document can (0135: it was as the document could when the block was first shown). */
+  /** Whether the code can be typed in: as the document can (0136: it was as the document could when the block was first shown). */
   private editable = new Compartment();
   private isEditable: boolean;
   private label: HTMLElement | null = null;
@@ -241,7 +241,7 @@ class CodeView implements NodeView {
     this.output.replaceChildren(meta, body);
   }
 
-  /** The code and its header are to be typed in only where the document is (0135). */
+  /** The code and its header are to be typed in only where the document is (0136). */
   syncEditable(): void {
     const now = this.view.editable;
     if (now === this.isEditable) return;

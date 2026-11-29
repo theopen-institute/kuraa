@@ -105,7 +105,7 @@ describe('words by day on a host', () => {
     // From a day on; counted once (kept), the same again.
     expect(await days('2026-01-12')).toEqual([{ date: '2026-01-12', people: [{ name: 'Ana', email: 'ana@example.org', net: 1, added: 1 }] }]);
     expect((await fetch(`${running.url}/api/features/words/days?since=yesterday`, { headers: { authorization: `Bearer ${running.token}` } })).status).toBe(400);
-    // What it counted is kept on this device, in its store (0125): in .git, never committed. By day (0135), each
+    // What it counted is kept on this device, in its store (0125): in .git, never committed. By day (0136), each
     // day's commits in a file of their own; what an earlier version kept of them all in one is let go of.
     const kept = (name: string) => join(dir, `.git/kuraa/features/words/${name}.json`);
     expect(['commits-2026-01-10', 'commits-2026-01-11', 'commits-2026-01-12'].map((n) => existsSync(kept(n)))).toEqual([true, true, true]);
@@ -113,7 +113,7 @@ describe('words by day on a host', () => {
     expect(git({}, 'status', '--porcelain')).toBe('');
   });
 
-  it('keeps what it counted by day: a new commit writes its day again, and no other (0135)', async () => {
+  it('keeps what it counted by day: a new commit writes its day again, and no other (0136)', async () => {
     const kept = (name: string) => join(dir, `.git/kuraa/features/words/${name}.json`);
     mkdirSync(join(dir, '.git/kuraa/features/words'), { recursive: true });
     writeFileSync(kept('commits'), JSON.stringify({ version: 3, commits: { [git({}, 'rev-parse', 'HEAD~1')]: { date: '2026-01-12', people: [{ name: 'Old', email: 'old@example.org' }], net: 99, added: 99 } } }));

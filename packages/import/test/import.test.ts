@@ -38,7 +38,7 @@ describe('a Word document', () => {
     expect(planWord('Just words.\n', 'notes', 'chapters', []).items.map((i) => i.kind === 'document' && i.title)).toEqual(['notes']);
   });
 
-  it('gives each document the notes it marks, which pandoc writes all at the end of the file (0135)', () => {
+  it('gives each document the notes it marks, which pandoc writes all at the end of the file (0136)', () => {
     const noted = [
       '# One', '', 'First chapter text.[^1] And more.[^3]', '',
       '# Two', '', 'Second chapter text.[^2]', '', '```', '[^9]: not a note', '```', '',

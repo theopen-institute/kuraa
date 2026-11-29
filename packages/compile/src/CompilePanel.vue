@@ -113,7 +113,7 @@ const cover = ref('');
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
 /**
- * The fields this person has changed here and that are not yet kept (0135): typed in and not yet left, or, the title
+ * The fields this person has changed here and that are not yet kept (0136): typed in and not yet left, or, the title
  * and the format, not yet compiled with. Every other field shows what is kept for the folder, as it is now: someone
  * else's change to it is shown here, and Compile does not put back what this panel showed before it.
  */
@@ -191,7 +191,7 @@ function fill(all: boolean) {
   referenceDoc.value = s?.referenceDoc ?? '';
   cover.value = s?.cover ?? '';
 }
-// What is kept for the folders read again (first read after the panel opened, or someone changed it): shown (0135).
+// What is kept for the folders read again (first read after the panel opened, or someone changed it): shown (0136).
 watch(known, () => fill(false));
 
 // Another folder chosen: its title and format as last compiled, and how its renders stand.
@@ -257,7 +257,7 @@ async function compile() {
   const t = title.value.trim() || shownName.value;
   try {
     // Kept for the folder, for next time (and the mark by its name): the format compiled to, and the title only where
-    // it was changed here (0135: as it stood when this panel was opened, it would undo a title someone has set since).
+    // it was changed here (0136: as it stood when this panel was opened, it would undo a title someone has set since).
     await ctx.request('POST', 'settings', { folder: f, format: format.value, ...(edited.title ? { title: t === shownName.value ? null : t } : {}) });
     edited.title = false;
     edited.format = false;

@@ -32,7 +32,7 @@ function typed(): { [key: string]: unknown } | null {
 }
 
 /**
- * The panel closing (Esc), or another document opened, with something typed in a field not yet left (0135): kept, as
+ * The panel closing (Esc), or another document opened, with something typed in a field not yet left (0136): kept, as
  * leaving the field would have kept it. Into the open document where it is still the one; else through the host,
  * by its path.
  */

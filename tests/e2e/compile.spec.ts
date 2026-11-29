@@ -82,7 +82,7 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await page.getByTestId('context:sort-by-name').click();
   await expect.poll(rowsIn(page, folder)).toBe('a.md b.md c.md tide.md');
 
-  // Someone else sets the book's title while this panel is open (0135): shown here; and Compile, which keeps the
+  // Someone else sets the book's title while this panel is open (0136): shown here; and Compile, which keeps the
   // format compiled to, does not put back the title this panel had (it sends a title only where it was changed here).
   const elsewhere = { body: { folder, title: 'Set elsewhere' }, by: { name: 'Editor', email: 'e@example.org', color: '#654321' } };
   expect((await api('/api/features/compile/settings', { method: 'POST', body: JSON.stringify(elsewhere) })).status).toBe(200);

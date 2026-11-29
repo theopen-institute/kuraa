@@ -1,4 +1,4 @@
-// A source file's highlighting, changed only where it differs after an edit (0135), is what
+// A source file's highlighting, changed only where it differs after an edit (0136), is what
 // highlighting the whole file afresh gives, whatever the edit.
 import { describe, expect, it } from 'vitest';
 import { Schema, type Node as PMNode } from 'prosemirror-model';

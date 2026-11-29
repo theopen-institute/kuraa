@@ -24,7 +24,7 @@ export const findKey = new PluginKey<FindState>('find');
  * Text with case set aside, each character where it was: a character whose lower case is longer
  * (İ, a Turkish capital, becomes i and a combining dot) is kept as it is, so a place found in the
  * folded text is the same place in the text itself. With toLowerCase alone, every match after
- * such a character was marked, and replaced, one character late (0135).
+ * such a character was marked, and replaced, one character late (0136).
  */
 export function foldCase(text: string): string {
   const lower = text.toLowerCase();

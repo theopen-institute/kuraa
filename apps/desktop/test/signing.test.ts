@@ -1,4 +1,4 @@
-// A release is signed, or not built (0135): electron-builder's configuration
+// A release is signed, or not built (0136): electron-builder's configuration
 // (electron-builder.config.cjs) stops a build that installed copies update to
 // (KURAA_UPDATES) when what signs it is missing, where it went on unsigned.
 import { execFileSync } from 'node:child_process';

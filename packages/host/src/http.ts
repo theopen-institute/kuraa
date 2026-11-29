@@ -39,7 +39,7 @@ export function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 /**
- * A request's body, as JSON. Only one that says it is JSON (0135): a page anywhere can send a body as
+ * A request's body, as JSON. Only one that says it is JSON (0136): a page anywhere can send a body as
  * a form's or as plain text without the browser asking this host first, and one that is JSON only
  * when it says so is never such a request. A request with no body need not say what it is.
  */
@@ -73,7 +73,7 @@ export function localUrl(addr: AddressInfo): string {
 
 /**
  * The token a request gives. As a password (`git`: HTTP basic auth) only where git's clients ask,
- * under /git (0135): a browser keeps a name and password once given and sends them by itself, with
+ * under /git (0136): a browser keeps a name and password once given and sends them by itself, with
  * requests a page elsewhere makes too, so the API takes the token only as a header a page must set.
  */
 export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string | null {
@@ -118,7 +118,7 @@ function str(v: unknown, name: string): string {
 /** Who asked, as the client says: a name, an email (for credit) and a colour. Null without a name, unless `anonymous` stands in. */
 export function personOf(v: unknown, anonymous?: string): PresenceUser | null {
   const by = (v && typeof v === 'object' ? v : {}) as { name?: unknown; email?: unknown; color?: unknown };
-  // Each one line (0135): a name is said in the messages of commits made for them.
+  // Each one line (0136): a name is said in the messages of commits made for them.
   const name = typeof by.name === 'string' ? oneLine(by.name) : anonymous;
   if (name === undefined) return null;
   return { name, email: typeof by.email === 'string' ? oneLine(by.email) : '', color: typeof by.color === 'string' ? oneLine(by.color) : '#888888' };
@@ -244,7 +244,7 @@ const runRoutes: Route[] = [
     requireRunning(host, ' Whoever runs the host can turn it on.');
     const body = await readBody(req);
     const path = host.relPath(str(body.path, 'path'));
-    // Only for a document that is there (0135): every path code is run for gets a session of its own,
+    // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
     if (!isDocument(host, path)) throw new HttpError(404, `There is no document ${path} to run code for.`);
     const engine = host.runner.engineFor(String(body.engine ?? ''));
@@ -378,7 +378,7 @@ const fileRoutes: Route[] = [
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      // Written whole and committed, or not left there (0135).
+      // Written whole and committed, or not left there (0136).
       return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
     send(res, 201, { path, commit });
@@ -398,7 +398,7 @@ const fileRoutes: Route[] = [
       await host.requireWritable();
       if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
       const keep = `${path}/.gitkeep`;
-      // Made and committed, or not left there (0135).
+      // Made and committed, or not left there (0136).
       return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     send(res, 201, { path, commit });
@@ -558,7 +558,7 @@ const historyRoutes: Route[] = [
     const ref = host.refFor(path);
     const log = await host.git.run(
       ['log', ...(ref === 'HEAD' ? [] : [ref]), '--follow', '-n', '200', '--name-only', '--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1d', '--', path],
-      // The file of this name alone (0135): `a*.md` is not every file beginning with a.
+      // The file of this name alone (0136): `a*.md` is not every file beginning with a.
       { allowFail: true, env: LITERAL_PATHS },
     );
     const commits = log.stdout.split('\x1e').filter((s) => s.trim()).map((entry) => {
@@ -959,7 +959,7 @@ function findRoute(method: string, path: string): { route: Route; params: string
 }
 
 /**
- * What a request asks for, or null if it is no address (`//`, `//[`: 0135). Read before anything
+ * What a request asks for, or null if it is no address (`//`, `//[`: 0136). Read before anything
  * else, token or not, so one that cannot be read must be an answer (400), never an error nobody caught.
  */
 export function requestUrl(req: IncomingMessage): URL | null {
@@ -1084,7 +1084,7 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     GIT_HTTP_MAX_REQUEST_BUFFER: '100M',
   });
   // Stopped (git, and what it started) when whoever asked has gone, when nothing has passed either way
-  // for a while, or after a long time whatever it is doing (0135): a clone left in the middle had its
+  // for a while, or after a long time whatever it is doing (0136): a clone left in the middle had its
   // backend waiting for good to write to nobody, and this request never done.
   let over = false;
   const stop = () => {
@@ -1158,7 +1158,7 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
     await host.serial(() => host.checkAll());
-    // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0135).
+    // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
     host.refsChanged();
   }
 }

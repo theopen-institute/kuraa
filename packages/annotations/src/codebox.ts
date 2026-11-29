@@ -168,7 +168,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
       e.preventDefault();
       cancel('# ');
     } else if (e.key === '#' && o.point && !input.value) {
-      // A second # at the caret is a heading's cue being typed (`## `), not a code named "#…" (0135): both typed as text.
+      // A second # at the caret is a heading's cue being typed (`## `), not a code named "#…" (0136): both typed as text.
       e.preventDefault();
       cancel('##');
     } else if (e.key === 'Backspace' && !input.value) {

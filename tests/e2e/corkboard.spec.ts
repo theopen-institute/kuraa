@@ -73,7 +73,7 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await expect.poll(orderOf(folder)).toBe('coast b.md a.md');
   await expect.poll(cardsIn(page)).toBe('coast b.md a.md');
 
-  // Arranged from the keyboard too (0135), as in the file tree: Alt+↓ on a card puts it a place later, Alt+↑ a place
+  // Arranged from the keyboard too (0136), as in the file tree: Alt+↓ on a card puts it a place later, Alt+↑ a place
   // earlier; the focus stays with it; at the folder's end, nothing.
   await page.getByTestId(`card-open:${folder}/b.md`).focus();
   await page.keyboard.press('Alt+ArrowDown');

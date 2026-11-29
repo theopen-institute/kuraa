@@ -1,6 +1,6 @@
 // What pnpm install fetches for rendering (scripts/fetch-render-tools.mjs
 // --quiet-fail): being offline is forgiven; a download that is not what its
-// checksum says is not (0135). Either way nothing half fetched is left.
+// checksum says is not (0136). Either way nothing half fetched is left.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

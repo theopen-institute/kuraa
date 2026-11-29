@@ -52,7 +52,7 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
   await expect(page.getByTestId('fallback-menu')).toHaveCount(0);
 });
 
-test('a file this tab remembers that is no longer there: a blank document, not an empty page (0135)', async ({ page }) => {
+test('a file this tab remembers that is no longer there: a blank document, not an empty page (0136)', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `nav-gone-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Gone ${id}\n---\n\nHigh water.\n` }) })).status).toBe(201);

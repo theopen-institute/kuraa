@@ -90,7 +90,7 @@ export class Relay {
         if (handled) throw null;
       },
       onUpgrade: async ({ request, socket }) => {
-        // An address that cannot be read (`//`) is no room's: refused, as any other path (0135).
+        // An address that cannot be read (`//`) is no room's: refused, as any other path (0136).
         let pathname: string | null = null;
         try {
           pathname = new URL(request.url ?? '/', 'http://localhost').pathname;

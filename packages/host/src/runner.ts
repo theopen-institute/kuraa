@@ -120,7 +120,7 @@ const extensionOf = (path: string): string => {
 const MAX_OUTPUTS = 1000;
 /** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
 export const DEFAULT_MAX_SESSIONS = 8;
-/** The most packages remembered as already passed on to be recorded as used from the environment (0135). */
+/** The most packages remembered as already passed on to be recorded as used from the environment (0136). */
 const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
@@ -822,7 +822,7 @@ export class Runner {
   private uses = 0;
 
   /**
-   * Room for one more session (0135): each is a process with the memory the
+   * Room for one more session (0136): each is a process with the memory the
    * policy allows it, and a session lives until it has been idle a good while,
    * so without an end to them, opening document after document fills the
    * computer. Past the most this host runs at once, the session unused longest
@@ -885,14 +885,14 @@ export class Runner {
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const byNow = () => this.active.get(path)?.record.by ? { ...this.active.get(path)!.record.by, email: '' } : null;
     // Scratch of its own, emptied: what an earlier session left (all it was allowed to write, say) is not this one's.
-    // Another folder if that one cannot be emptied (0135): what code left never stops the document's next session.
+    // Another folder if that one cannot be emptied (0136): what code left never stops the document's next session.
     const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);
     const hide = await this.hiddenNow(path);
     s.hide = hide;
-    // Restarted, left idle or closed while that was asked (0135): opened now, its process would be nobody's to stop.
+    // Restarted, left idle or closed while that was asked (0136): opened now, its process would be nobody's to stop.
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
       ...ctx,
@@ -964,7 +964,7 @@ export class Runner {
     let s = this.sessionFor(path, job.engine);
     // A session opened for an earlier run was shown the workspace as it might be read then. If what
     // this document's code may not see has changed since (a file put in a space fewer people read,
-    // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0135).
+    // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0136).
     let afresh = false;
     if (s.hide) {
       const hide = await this.unlessCancelled(job, this.hiddenNow(path));
@@ -1009,7 +1009,7 @@ export class Runner {
    * same position. By its code only where neither says (one has a label, the
    * other none: a chunk given a label where it stands, or one that lost it),
    * and then only at the same position: two chunks that read the same are two
-   * chunks, each with its output (0135).
+   * chunks, each with its output (0136).
    */
   private async remember(record: RunRecord): Promise<void> {
     if (record.state === 'cancelled') return;
@@ -1084,7 +1084,7 @@ export class Runner {
 
   async close(): Promise<void> {
     this.closed = true;
-    // What is being started for this host (an image being built, an installer) is not wanted now (0135).
+    // What is being started for this host (an image being built, an installer) is not wanted now (0136).
     this.closing.abort();
     this.unsubscribeTools();
     for (const t of this.idle.values()) clearTimeout(t);
@@ -1100,7 +1100,7 @@ export class Runner {
 const MAX_FOLDERS_READ = 2000;
 
 /**
- * Workspace files to hide from code, as an environment is given them (0135):
+ * Workspace files to hide from code, as an environment is given them (0136):
  * only those on this device's disk (a file of a space this device does not hold
  * is not there to be seen, and nothing can be put over a name that is not
  * there), and a folder in place of its files where everything in it is hidden

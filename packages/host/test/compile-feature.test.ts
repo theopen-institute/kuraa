@@ -95,7 +95,7 @@ describe('Compile', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
-  it('writes into a folder’s file as it is: keys it does not know, and comments, are kept (0135)', async () => {
+  it('writes into a folder’s file as it is: keys it does not know, and comments, are kept (0136)', async () => {
     const HAND = '# Ask Ana before changing.\ntitle: The Coast\npublisher: Lighthouse Press # ours\n';
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'novel/.kuraa-compile.yml', content: HAND }) })).status).toBe(201);
     expect((await post('settings', { folder: 'novel', format: 'pdf' })).status).toBe(200);

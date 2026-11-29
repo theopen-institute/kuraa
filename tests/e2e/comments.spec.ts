@@ -154,7 +154,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
 
-// A reply begun in the panel does not take what is typed in the text afterwards (0135): the panel was drawn
+// A reply begun in the panel does not take what is typed in the text afterwards (0136): the panel was drawn
 // again, its box taking the focus, at whatever the document's annotations told of (a thread opened and closed
 // at the text, a passage pointed at, anyone's comment), so someone back in the text typed into the reply.
 test('comments: a reply box open in the panel leaves the focus where the person has gone', async ({ page }) => {

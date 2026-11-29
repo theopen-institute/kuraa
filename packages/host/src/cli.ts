@@ -37,7 +37,7 @@
 //   --component <path or package>...   more run components; @kuraa/run-components always loads
 //   --allow-unsandboxed                an environment that is not sandboxed
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
-// A flag only, for now (0135: not yet a setting):
+// A flag only, for now (0136: not yet a setting):
 //   --max-sessions N                   the most code sessions at once (default 8)
 //
 // KURAA_GIT_DIR names a git a shell ships (scripts/fetch-git.mjs's layout), run instead of the computer's.

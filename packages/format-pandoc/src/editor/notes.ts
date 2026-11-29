@@ -223,7 +223,7 @@ function noteRules(schema: Schema): InputRule[] {
 }
 
 // ---------------------------------------------------------------------------
-// What the dialogs take (0135): a label or a note's text is written into the file as it is given,
+// What the dialogs take (0136): a label or a note's text is written into the file as it is given,
 // so one the file cannot hold (a label with a space, a note with a stray `]` or a blank line) was
 // read back as text, or ended the note where it stood.
 

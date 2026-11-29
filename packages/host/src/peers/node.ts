@@ -1428,14 +1428,14 @@ export class PeerNode {
       // To a device that may not know this one is in (0072): what shows it is.
       ...(!paired && !this.o.joining ? { proof: await this.identity.proof() } : {}),
       // Joining: the key its join will be signed with, for the device letting it in to say so in the policy (admit).
-      // Joined, to a member that may not have heard (0135): the same, as it holds the link still, so that member lets
+      // Joined, to a member that may not have heard (0136): the same, as it holds the link still, so that member lets
       // it in as the one it joined through did.
       ...(this.o.joining && this.o.ticket ? await this.joiningProof(this.o.ticket) : shown && paired && !link.accepted ? await this.joinedProof(shown, link.key) : {}),
     };
   }
 
   /**
-   * Having joined by a link, for a member that has not said it holds this device's join (0135): what a device joining
+   * Having joined by a link, for a member that has not said it holds this device's join (0136): what a device joining
    * shows, the key it signs with and the link's key's word for it. Since 0121 a link is shown without its key's secret
    * half and let in only with that word, which was sent only while joining: a member that had not heard of this
    * device from the one that let it in (gone offline first) turned it away. Not once the member has acknowledged the
@@ -1837,7 +1837,7 @@ export class PeerNode {
     const before = new Set((await this.identity.members()).map((m) => m.key));
     const stood = this.identity.tooLarge;
     const taken = await this.identity.takeRecords(records);
-    // Said once (0135): the records offered were not kept.
+    // Said once (0136): the records offered were not kept.
     if (this.identity.tooLarge && !stood) this.o.log(`peers: ${this.identity.tooLarge}`);
     if (!taken.length) return;
     // Out (0072): dropped, its key revoked, or its person taken out.
@@ -1907,7 +1907,7 @@ export class PeerNode {
     await this.refresh();
     // How much of the policy this device holds, if that changed (0072): its person confirms the removals in it.
     await this.identity.acknowledge().catch((e: Error) => this.o.log(`peers: could not acknowledge the policy: ${e.message}`));
-    // The secret that counts may be another's now, its maker out (0135).
+    // The secret that counts may be another's now, its maker out (0136).
     await this.secretChanged();
     // Links made, revoked or used: announced, or no longer.
     await this.retopic();

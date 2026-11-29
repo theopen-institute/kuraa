@@ -88,7 +88,7 @@ export type PeersInfo =
       removed?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
-      /** Why the workspace's records are no longer taken on the host's device, if they are not (0135). */
+      /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
       tooLarge?: string;
       /** The workspace's people, as its policy says (0066). */
       people?: PeopleInfo;

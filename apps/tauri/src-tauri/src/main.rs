@@ -17,7 +17,7 @@
 // downloaded update in place.
 //
 // One app runs on one data folder: started again, it brings the first one's
-// window forward, opens there the folder it was given (--open), and goes (0135).
+// window forward, opens there the folder it was given (--open), and goes (0136).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
@@ -168,7 +168,7 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     }
 }
 
-/// The name a second launch finds the first by (0135): the app's own; or, with its data kept elsewhere
+/// The name a second launch finds the first by (0136): the app's own; or, with its data kept elsewhere
 /// (KURAA_USER_DATA: the tests, `pnpm try`), a name for that folder, so only launches on the same data are one app,
 /// and a test never finds the person's own app running.
 fn instance_name(identifier: &str, data: Option<&std::path::Path>) -> String {
@@ -205,7 +205,7 @@ fn main() {
     let hidden = std::env::var("KURAA_HIDDEN_WINDOWS").is_ok_and(|v| v == "1");
     let shell = Shell::new(hidden);
     let mut context = tauri::generate_context!();
-    // One app on one data folder (0135): a second launch started a second hub on the same list of workspaces, the
+    // One app on one data folder (0136): a second launch started a second hub on the same list of workspaces, the
     // same folders and this device's identity. It hands what it was to open to the first and goes (Tauri's
     // single-instance plugin, which must come first: it ends a second launch before anything else starts).
     // The plugin finds the first by the app's identifier (on Linux, a D-Bus name, which can be given), so with

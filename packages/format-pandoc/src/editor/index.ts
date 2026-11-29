@@ -213,7 +213,7 @@ function markdownRules(schema: Schema, ext: PandocEditorExtension): InputRule[] 
     markRule(/(?<![\^\\])\^([^^\s]+)\^$/, m.superscript),
     markRule(/(?<![`\\])`([^`]+)`$/, m.code),
     markRule(/(?<![!\\])\[([^\]]+)\]\(([^)\s]+)\)$/, m.link, (x) => ({ href: x[2] })),
-    // A digit typed straight after math makes it the text it was typed as (0135): to Pandoc `$…$` before a digit is
+    // A digit typed straight after math makes it the text it was typed as (0136): to Pandoc `$…$` before a digit is
     // not math, so a range of prices (`from $5-$10`) made math of `5-`, which the file was then read without.
     // (The math is the one character the rules see for a node; Backspace gives it back.)
     n.math_inline ? new InputRule(/￼\d$/, (state, x, start, end) => {

@@ -27,7 +27,7 @@ export function trackAcknowledged(ydoc: Y.Doc, unsynced: () => number, kept?: (a
   const before = (tr: Y.Transaction) => {
     if (tr.local && unsynced() === 0) {
       acked = Y.encodeStateAsUpdate(ydoc);
-      // Kept where it outlives the page (0135), for edits the host never had when the page is next opened.
+      // Kept where it outlives the page (0136), for edits the host never had when the page is next opened.
       kept?.(acked);
     }
   };

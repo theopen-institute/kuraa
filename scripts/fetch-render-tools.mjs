@@ -54,7 +54,7 @@ async function download(url, sha256) {
   return bytes;
 }
 
-/** What came is not what was expected: said as that, never as being offline (0135). */
+/** What came is not what was expected: said as that, never as being offline (0136). */
 class ChecksumMismatch extends Error {}
 
 /** A folder made whole before it takes its name: a fetch that fails or is interrupted leaves nothing half there, nor the folder it was making. */
@@ -132,7 +132,7 @@ async function main() {
   } catch (e) {
     if (!quiet) throw e;
     // A download that is not what its checksum says is no network trouble: it was said as "could not fetch", the
-    // install going on as if offline (0135). It fails, whatever else is forgiven.
+    // install going on as if offline (0136). It fails, whatever else is forgiven.
     if (e instanceof ChecksumMismatch) {
       stderr.write(`What was downloaded is not what was expected, and was not kept: ${e.message}\n`);
       exit(1);

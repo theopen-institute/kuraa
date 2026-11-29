@@ -88,7 +88,7 @@ test('an admin says who can change a document; to someone else it is read only, 
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
     // Nothing to edit it by (0072).
     await expect(bo.getByTestId('suggest')).toHaveCount(0);
-    // Nor is anything offered that would change it (0135). Its code, which could be typed in when it was first
+    // Nor is anything offered that would change it (0136). Its code, which could be typed in when it was first
     // shown, cannot now, nor the language above it; a click below the last block adds no paragraph to type in;
     // and the menu has Find, not Insert table.
     await expect(bo.locator('.code-node .cm-content')).toHaveAttribute('contenteditable', 'false');

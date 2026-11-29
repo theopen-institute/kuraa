@@ -65,7 +65,7 @@ describe('a folder compiled through the contract (0126)', () => {
     ]);
   });
 
-  it('reads the folder’s own documents, each once, and none of the rest of the workspace (0135)', async () => {
+  it('reads the folder’s own documents, each once, and none of the rest of the workspace (0136)', async () => {
     const all = { ...files, 'essays/one.md': '---\ntitle: One\n---\n\nAn essay.\n', 'essays/.kuraa-order': 'one.md\n', 'readme.md': 'About.\n', 'novella/x.md': 'Not in novel/.\n' };
     const read: string[] = [];
     const counting = (): FeatureContext => {

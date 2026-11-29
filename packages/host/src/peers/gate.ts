@@ -209,13 +209,13 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
   if (!list.length) return none;
   const cutKeys = ctx.cutKeys ?? new Map<string, { person: string; heads: string[] }>();
   // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text:
-  // as it stands at each commit, from the commits before it (0135), and at the last, what is refused of the whole.
+  // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole.
   let tainted = new Map<string, { commit: string; by: string | null } | null>();
   const states = new Map<string, typeof tainted>();
   const blobAt = async (commit: string, path: string) => (await git.run(['rev-parse', '-q', '--verify', `${commit}:${path}`], { allowFail: true })).stdout.trim();
   /**
    * What stands refused as a commit begins: what did at its parent. A change by someone who may takes up a refused one
-   * only where it was made on top of it, not beside it (0135: judged in the order the commits are listed, a refused
+   * only where it was made on top of it, not beside it (0136: judged in the order the commits are listed, a refused
    * change merged with an allowed one to the same file passed whenever the allowed one was listed last, which the
    * merge's maker chooses by the order of its parents). At a merge, what was refused on one side still is, unless the
    * merge has the file as it is on a side where nothing of it is refused: then the refused change is not in it.

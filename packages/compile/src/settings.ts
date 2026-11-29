@@ -138,7 +138,7 @@ const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'numbering', 'sepa
 /**
  * A folder's Compile file; null (none) where it says nothing.
  *
- * Given the file as it is (`was`), only what changed is changed in it (0135): the file is plain YAML that people
+ * Given the file as it is (`was`), only what changed is changed in it (0136): the file is plain YAML that people
  * read and write, and written afresh at every change it lost the keys Compile does not know and every comment
  * written in it. A key whose reading is as it was is left as written; with no key left at all there is no file.
  * A file that is not a mapping is written afresh, as one that was not there.

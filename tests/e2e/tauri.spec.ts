@@ -342,7 +342,7 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
   }
 });
 
-test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0135)', async () => {
+test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0136)', async () => {
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
   const [first, second] = [makeRepo(), makeRepo()];
   const app = await launchTauri({ args: ['--open', first], timings: TIMINGS, data });

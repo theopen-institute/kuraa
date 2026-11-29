@@ -1,7 +1,7 @@
 // pnpm release <version> (scripts/release.mjs), run on a copy in a repository
 // made for the test, whose origin is a folder beside it: it makes nothing while
 // origin's main has moved on, and says how to take back what a refused push
-// leaves (0135).
+// leaves (0136).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

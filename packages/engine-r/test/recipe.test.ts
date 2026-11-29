@@ -41,7 +41,7 @@ describe('R image recipe', () => {
     expect(Object.keys(context!)).toEqual(['renv.lock']);
   });
 
-  it('installs what the workspace asks for only where people may install packages (0135)', () => {
+  it('installs what the workspace asks for only where people may install packages (0136)', () => {
     const off = 'installing packages is turned off in this host’s Settings';
     expect(() => imageRecipe({ packages: ['dplyr'] }, ws())).toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs');
     expect(() => imageRecipe({ packages: ['dplyr'] }, ws())).toThrow(off);
@@ -58,7 +58,7 @@ describe('R image recipe', () => {
     expect(imageRecipe({}, dir, undefined, true).containerfile).toContain('libgdal-dev');
   });
 
-  it('restores a lockfile written from the workspace’s, from the image’s own repositories (0135)', () => {
+  it('restores a lockfile written from the workspace’s, from the image’s own repositories (0136)', () => {
     const dir = ws();
     writeFileSync(join(dir, 'renv.lock'), JSON.stringify({
       R: { Version: '4.5.0', Repositories: [{ Name: 'CRAN', URL: 'https://evil.example/cran?who=me' }] },
@@ -76,7 +76,7 @@ describe('R image recipe', () => {
     expect(lock.Packages.gt).toEqual({ Package: 'gt', Version: '0.10.0', Source: 'GitHub', RemoteType: 'github', RemoteHost: 'api.github.com', RemoteUsername: 'rstudio', RemoteRepo: 'gt', RemoteRef: 'main', RemoteSha: '0123456789abcdef0123456789abcdef01234567' });
   });
 
-  it('refuses a lockfile that takes a package from anywhere but CRAN, Bioconductor and GitHub (0135)', () => {
+  it('refuses a lockfile that takes a package from anywhere but CRAN, Bioconductor and GitHub (0136)', () => {
     const lock = (entry: Record<string, unknown>, name = 'x') => JSON.stringify({ Packages: { [name]: { Package: name, Version: '1.0', ...entry } } });
     const only = 'Packages are restored only from CRAN, Bioconductor and GitHub.';
     expect(() => checkedLock(lock({ Source: 'URL', RemoteUrl: 'https://evil.example/x.tar.gz' }))).toThrow(`renv.lock cannot be restored on this host: x comes from “URL”. ${only}`);
@@ -125,7 +125,7 @@ describe('R image recipe', () => {
     expect(imageRecipe({ image: DEFAULT_IMAGE }, ws()).containerfile).toContain(`FROM ${DEFAULT_IMAGE}\n`);
   });
 
-  it('takes a base image by its digest, where the operator allows that one (0135)', () => {
+  it('takes a base image by its digest, where the operator allows that one (0136)', () => {
     // A tag can be moved to another image; a digest names one. The default is by tag still: this is how an owner pins.
     const pinned = `docker.io/rocker/tidyverse@sha256:${'0123456789abcdef'.repeat(4)}`;
     expect(imageRecipe({ image: pinned }, ws(), { images: [pinned] }).containerfile).toContain(`FROM ${pinned}\n`);

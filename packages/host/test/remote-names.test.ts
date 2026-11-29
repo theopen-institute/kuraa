@@ -1,4 +1,4 @@
-// A device's name becomes a git remote's on every other device (0135): whatever a device calls
+// A device's name becomes a git remote's on every other device (0136): whatever a device calls
 // itself, the name made of it is one git takes.
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';

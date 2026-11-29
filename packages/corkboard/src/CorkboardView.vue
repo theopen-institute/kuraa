@@ -166,7 +166,7 @@ function drop(e: DragEvent) {
 }
 
 /**
- * Alt+↑ or Alt+↓ on a card or a row (0135: as in the file tree, where arranging here was by dragging alone): a place
+ * Alt+↑ or Alt+↓ on a card or a row (0136: as in the file tree, where arranging here was by dragging alone): a place
  * earlier or later in the folder's order, which the folder keeps from then on. Not while typing in one of its
  * fields, where the keys are the field's. The focus stays with what was moved.
  */

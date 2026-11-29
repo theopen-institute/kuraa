@@ -907,7 +907,7 @@ describe('equal members, and forks', () => {
     await expect(a.host.peers!.removeDevice(adaKey)).rejects.toThrow('This is this device');
   });
 
-  // 0135: since 0121 a link is shown without its key's secret half, and its holder proves it holds it; a device that had
+  // 0136: since 0121 a link is shown without its key's secret half, and its holder proves it holds it; a device that had
   // joined showed the link and no longer the proof, so only the device that let it in, and those that heard, knew it.
   it('let in a device that joined through another, gone offline before the rest heard of it', async () => {
     const { a, b, dirA, dirB } = await pair();

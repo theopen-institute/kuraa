@@ -43,7 +43,7 @@ const CONTROL = 'kuraa/control/1';
  * the owner changes its readers: an older device would count an admin's change,
  * and send it the space); 13: 0121 (links of their own key, joins proving it;
  * spaces made with a nonce; the owner's `rules`, by which a workspace's history
- * is judged: an older device reads none of them); 14: 0135 (a refused change
+ * is judged: an older device reads none of them); 14: 0136 (a refused change
  * stays refused merged beside an allowed change to the same file: an older
  * device judged it by the order of the merge's parents, and took it).
  */
@@ -179,7 +179,7 @@ export type ControlMessage =
       proof?: unknown[];
       /**
        * A device joining by a link: the signing key its join will be signed with (the device letting it in says so:
-       * policy.ts, admit). And one that joined by it (0135), to a member that has not said it holds its join.
+       * policy.ts, admit). And one that joined by it (0136), to a member that has not said it holds its join.
        */
       signer?: string;
       /**
@@ -302,7 +302,7 @@ export class PeerLink {
       },
     });
     this.outputsChannel.open();
-    // Streams only from a device let in (0135): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
+    // Streams only from a device let in (0136): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
     // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
     // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
     this.mux.pair({ protocol: GIT }, (id) => this.acceptGit(id));

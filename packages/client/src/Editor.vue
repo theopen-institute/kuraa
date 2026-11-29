@@ -66,7 +66,7 @@ const props = defineProps<{
   spelling?: Spelling;
   /**
    * What was typed in this file's room under the name it had before it was renamed or moved, and the
-   * host never had (0135): made again here as the document opens, as for a room replaced (carry.ts).
+   * host never had (0136): made again here as the document opens, as for a room replaced (carry.ts).
    */
   carried?: CarriedEdits | null;
 }>();
@@ -81,7 +81,7 @@ const emit = defineEmits<{
   filesChanged: [];
   /** The file was renamed (to this path) or deleted (null), here or on another device: its room is closed. */
   gone: [to: string | null];
-  /** As this editor goes, its file renamed or moved to `to`: what was typed here that the host never had, for the editor of the file there (0135). */
+  /** As this editor goes, its file renamed or moved to `to`: what was typed here that the host never had, for the editor of the file there (0136). */
   carry: [to: string, edits: CarriedEdits];
   /** What was given as `carried` is taken up, once: not to be given to an editor of this file again. */
   carryTaken: [];
@@ -186,7 +186,7 @@ function onBlankMouseDown(e: MouseEvent) {
     return;
   }
   const block = defaultBlock(v.state.schema);
-  // In a document that may not be changed, nothing is added to type in (0135).
+  // In a document that may not be changed, nothing is added to type in (0136).
   if (v.editable && e.clientY >= v.dom.getBoundingClientRect().bottom) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
@@ -272,7 +272,7 @@ export type CarriedEdits = Carried & { type: string };
  * Where the person was in a document that is opened again under them (the workspace's features
  * changed, one was seeded, the room was replaced): the selection, as its places in the document,
  * whether the text or the title had the focus, and how far it was scrolled. The document is
- * the same one, so they are put back once it is shown again (0135: it opened at the top, with
+ * the same one, so they are put back once it is shown again (0136: it opened at the top, with
  * no cursor, and what was typed next went nowhere).
  */
 interface Place {
@@ -466,7 +466,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       return;
     }
     // Or the edits an earlier room held here when the page was closed or loaded again, which the host
-    // never had (0135: made offline, the host having let go of that room meanwhile).
+    // never had (0136: made offline, the host having let go of that room meanwhile).
     const before = carried ?? (await conn.left(type.schema));
     if (cancelled) {
       conn.destroy();
@@ -570,7 +570,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
           const a = (e.target as Element | null)?.closest?.('a[href]');
           const href = a?.getAttribute('href');
           // In a document that may not be changed there is no cursor to put in the link, and a plain click would be
-          // the browser's, leaving the app for the link (0135): it opens the link, as ⌘-click does.
+          // the browser's, leaving the app for the link (0136): it opens the link, as ⌘-click does.
           if (v.editable && (!(isMac() ? e.metaKey : e.ctrlKey) || e.button !== 0)) return false;
           if (!href || e.button !== 0) return false;
           e.preventDefault();
@@ -643,7 +643,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
 }
 
 let close: (() => void) | null = null;
-/** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0135). */
+/** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0136). */
 function reopen(carried: Carried | null = null) {
   const place = placeNow();
   close?.();
@@ -655,7 +655,7 @@ let wentTo: string | null = null;
  * This document is left, its file renamed or moved and its room here closed: what was typed here that
  * the host never had is given to the app, for the editor of the file where it went (`carried`), and
  * this room's cache is let go of (nothing opens it again). Done as the editor goes, not when the room
- * is told, so it holds what was typed up to then (0135).
+ * is told, so it holds what was typed up to then (0136).
  */
 function handOver() {
   const conn = connection;
@@ -671,7 +671,7 @@ onMounted(() => {
   close = open(given);
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
-// or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0135).
+// or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
 const featureKey = computed(() => (props.features ?? []).filter((f) => f.feature.editor).map((f) => f.feature.id).join(' '));
 watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], (now, was) => {
   // Another document: opened afresh. The same one (its features, its format's editing, or the access code changed): where the person was.
@@ -832,7 +832,7 @@ function command(name: keyof FormatCommands): boolean {
   const v = view.value;
   const c = commands[name];
   if (!v || !c || props.showSource) return false;
-  // What changes the document is not done to one that may not be changed (0135); going to a conflict is.
+  // What changes the document is not done to one that may not be changed (0136); going to a conflict is.
   if (!v.editable && name !== 'nextConflict') return false;
   v.focus();
   return c(v.state, v.dispatch, v);
@@ -889,7 +889,7 @@ watch(() => props.readOnly, () => {
   const v = view.value;
   if (!v) return;
   v.setProps({});
-  // Its code blocks are editors of their own, asked nothing by that (0135).
+  // Its code blocks are editors of their own, asked nothing by that (0136).
   editableChanged(v);
   source?.setReadOnly(!!props.readOnly);
 });

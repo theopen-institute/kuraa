@@ -1,5 +1,5 @@
 // Find in the document: matches are where the words are, whatever setting case aside
-// does to the characters before them (0135).
+// does to the characters before them (0136).
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
 import { findMatches, foldCase } from '../src/find.js';

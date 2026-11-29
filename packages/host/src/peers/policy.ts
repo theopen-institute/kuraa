@@ -869,7 +869,7 @@ function freshState(genesis: PolicyEntry): State {
 }
 
 /**
- * Which operations are in one's past: a bit for each, by its place in the order (0135). A set of
+ * Which operations are in one's past: a bit for each, by its place in the order (0136). A set of
  * their names for each grew as the square of their number: gigabytes, for some thousands.
  */
 class Past {
@@ -886,14 +886,14 @@ class Past {
 }
 
 /**
- * What is asked later of the policy an operation was judged by (0135: the whole of it was kept
+ * What is asked later of the policy an operation was judged by (0136: the whole of it was kept
  * for each, the square of their number again): who the owner was, and, for a rule, what the path's
  * permission said, and for a space, whether there was one.
  */
 interface Before { owner: string; perm?: Perm; space?: boolean }
 
 /**
- * The most working out a workspace's operations may take (0135): every operation looked at, each
+ * The most working out a workspace's operations may take (0136): every operation looked at, each
  * time the policy is put together from some of them. Operations each made after all before it (as
  * people make them) cost one look each; operations made side by side, as many as the cube of
  * their number, which someone in the workspace can make by design. Past this the working out
@@ -901,12 +901,12 @@ interface Before { owner: string; perm?: Perm; space?: boolean }
  * a count every device comes to alike, for the same operations, whatever its speed.
  */
 export const WORK_MOST = 40_000_000;
-/** The most operations a workspace's policy is worked out from (0135): far more than people make. */
+/** The most operations a workspace's policy is worked out from (0136): far more than people make. */
 export const OPERATIONS_MOST = 10_000;
 /** How much working out the last policy took (tests, and whoever measures). */
 export const worked = { last: 0 };
 
-/** A workspace's permission history is more than is worked out (0135): OPERATIONS_MOST, WORK_MOST. */
+/** A workspace's permission history is more than is worked out (0136): OPERATIONS_MOST, WORK_MOST. */
 export class PolicyTooLarge extends Error {
   constructor(readonly operations: number) {
     super(`This workspace's history of permissions is too large to work out (${operations} operations): someone in it made far more than people do. Changes to who is in it and what they may do are no longer taken on this device.`);
@@ -1482,10 +1482,10 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
   // along it since. A line begun after operations at once starts from what settling them made.
   let lineFrom: Folded = { state: freshState(genesis), counted: new Set(), clashes: [] };
   let lineIds: string[] = [];
-  // Whether the line's policy is this loop's own to change (0135): one that settling made is kept as it is (it is
+  // Whether the line's policy is this loop's own to change (0136): one that settling made is kept as it is (it is
   // where the line began, and is asked for again by the same past), so the first applied to it is applied to a copy.
   let own = true;
-  // Those taken so far, as bits by place: whether an operation comes after them all is asked of each (0135: by
+  // Those taken so far, as bits by place: whether an operation comes after them all is asked of each (0136: by
   // looking each of them up in its past, the square of their number).
   const taken = new Uint32Array((ops.length >>> 5) + 1);
   for (const e of ops) {

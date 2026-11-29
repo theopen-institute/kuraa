@@ -333,7 +333,7 @@ test('flags set what runs and which formats are on; the window shows only the ap
     expect(await page.evaluate(() => window.open('file:///etc/hosts') === null)).toBe(true);
     expect(app.windows()).toHaveLength(1);
 
-    // A page is given only what the app uses (0135): copying to the clipboard; not the camera, the microphone,
+    // A page is given only what the app uses (0136): copying to the clipboard; not the camera, the microphone,
     // where the computer is, notifications or reading the clipboard, which Electron grants unless told otherwise.
     const state = (name: string) => page.evaluate(async (n) => (await navigator.permissions.query({ name: n as PermissionName })).state, name);
     expect(await state('clipboard-write')).toBe('granted');
@@ -388,7 +388,7 @@ async function openPreferences(app: ElectronApplication, page: Page): Promise<Lo
   return prefs;
 }
 
-test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0135)', async () => {
+test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0136)', async () => {
   const data = mkdtempSync(join(tmpdir(), 'kuraa-desktop-data-'));
   const [first, second] = [makeRepo(), makeRepo()];
   const timings = { flushMs: 300, idleCommitMs: 1000, maxCommitMs: 10_000, dropMs: 1000 };

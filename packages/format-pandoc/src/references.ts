@@ -12,7 +12,7 @@ const DEFINITION = /^\s*\[(?:[^\]\\]|\\.)+\]:\s*(<[^<>\n]*>|\S+)/s;
 
 export function pandocReferences(source: string): Reference[] {
   let root: MdNode;
-  // Read as the document is (0135): its lines ended by line feeds alone, and from after a byte order
+  // Read as the document is (0136): its lines ended by line feeds alone, and from after a byte order
   // mark (micromark counts from there); each place found is given as it is in the file.
   const lines = unixLines(source);
   const text = lines.text;
@@ -74,7 +74,7 @@ const GRID_BORDER = /^[ \t>]*\+[-=:+]*\+[ \t]*$/;
 
 /**
  * For a target within a grid table: where its column ends on each line of the table, and what fills
- * the column there (0135). A grid table's lines are all as wide as its first, so a target written
+ * the column there (0136). A grid table's lines are all as wide as its first, so a target written
  * again longer or shorter needs its column kept so (the kernel does, with these). Undefined where
  * the target is in no grid table, or in one without an edge of the column on every line (a cell
  * across columns): its target is then written as anywhere.

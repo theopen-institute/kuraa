@@ -8,7 +8,7 @@ import { S } from './strings.js';
 const props = defineProps<{ notice: Notice | null }>();
 const emit = defineEmits<{ dismiss: [notice: Notice] }>();
 // The note that faded or was dismissed: that one, not its words, so the same words said again
-// are shown again (0135: a second "Saved version", a second outside edit merged, were not).
+// are shown again (0136: a second "Saved version", a second outside edit merged, were not).
 const hidden = shallowRef<Notice | null>(null);
 
 watch(() => props.notice, (notice, _prev, onCleanup) => {

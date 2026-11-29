@@ -80,7 +80,7 @@ test('find and replace in the document, seen by everyone', async ({ browser }) =
   expect(readFileSync(file, 'utf8')).toContain('# seas\n');
 });
 
-test('replacing changes the words found, after a letter whose lower case is longer; nothing stays marked once the bar is gone (0135)', async ({ page }) => {
+test('replacing changes the words found, after a letter whose lower case is longer; nothing stays marked once the bar is gone (0136)', async ({ page }) => {
   const path = `find-fold-${Date.now().toString(36)}.md`;
   await create(path, 'İstanbul’da İyi: the Tide came in.\n\nNo tide today.\n');
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));

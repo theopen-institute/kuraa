@@ -274,7 +274,7 @@ export class Renders {
       return undefined;
     });
     // Emptied, not made again: Podman on a Mac can take a folder removed and made again for one missing.
-    // Another folder if what a render left there cannot be removed (0135): it never stops the next one.
+    // Another folder if what a render left there cannot be removed (0136): it never stops the next one.
     const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'render', createHash('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */

@@ -1,4 +1,4 @@
-// The details feature's host half follows what happens to files by what changed alone (0135): a rename, a deletion
+// The details feature's host half follows what happens to files by what changed alone (0136): a rename, a deletion
 // or work brought in from elsewhere let go of all it knew, and the next question read every document in the
 // workspace again. Against a workspace of its own making, which counts what is read.
 import { describe, expect, it } from 'vitest';

@@ -139,7 +139,7 @@ const MAX_LOG = 200_000;
 async function runInstaller(ctx: PackageContext, request: { refs: string[]; environment?: { name: string; version: string }[] }): Promise<{ result: InstallerResult; log: string }> {
   const where = layout(ctx);
   // Its own scratch, per workspace (installs for one workspace run one at a time), emptied first:
-  // another beside it if what a package's build left there cannot be removed (0135).
+  // another beside it if what a package's build left there cannot be removed (0136).
   const scratch = await emptiedDir(join(ctx.dataDir, 'tmp', ctx.workspaceKey));
   await Promise.all([where.lib, where.cache, where.downloads, ctx.files].map((d) => mkdir(d, { recursive: true })));
   await writeIfChanged(join(ctx.files, 'install.R'), R_INSTALLER);
@@ -189,7 +189,7 @@ async function runInstaller(ctx: PackageContext, request: { refs: string[]; envi
     timedOut = true;
     proc.kill();
   }, INSTALL_MS);
-  // The host closing ends it: it has the network, and nobody is left to hear how it went (0135).
+  // The host closing ends it: it has the network, and nobody is left to hear how it went (0136).
   const closing = () => proc.kill();
   if (ctx.signal?.aborted) closing();
   ctx.signal?.addEventListener('abort', closing, { once: true });
@@ -302,7 +302,7 @@ export const rPackages: PackageManager = {
     const m = readManifest(ctx.workspace);
     const lib = libraryNow(layout(ctx).lib);
     // What a process said it loaded, and its code can say anything: only names and versions of
-    // their shape go into a file that is committed, and into the commit's message (0135).
+    // their shape go into a file that is committed, and into the commit's message (0136).
     const fresh = packages.filter(isUsed).filter((p) => !lib[p.name] && m.environment[p.name] !== p.version);
     if (!fresh.length) return;
     for (const p of fresh) m.environment[p.name] = p.version;

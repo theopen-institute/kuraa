@@ -71,7 +71,7 @@ const MATH_FENCED = /^ {0,3}\${2,}[ \t]*\n(?:[\s\S]*\n)? {0,3}\${2,}[ \t]*$/;
 /**
  * micromark takes any line starting `$$` for the start of a block of math, which ends only at a
  * line of `$$` alone: `$$\begin{aligned}`, closed by `\end{aligned}$$`, or a block closed by
- * `$$ {#eq:one}`, took in the rest of the file (0135). To Pandoc these are math within a
+ * `$$ {#eq:one}`, took in the rest of the file (0136). To Pandoc these are math within a
  * paragraph, which a blank line ends. What is not fenced as a block is read again that way, in
  * its place (at the top level of the fragment, where the source has no container's prefixes).
  */
@@ -121,7 +121,7 @@ const GRID_START = /^\+[-=:]+\+/;
  * What a grid table's cell, read alone, could not read as it is read in the
  * document: a footnote's reference, a link to a reference given elsewhere
  * (`[text][ref]`, `[ref]`). Such a table stays raw. Looked for in the cell
- * without what a backslash escapes (0135): brackets so written are text, and are
+ * without what a backslash escapes (0136): brackets so written are text, and are
  * how the editor writes a bracket, so its own table came back raw.
  */
 const NEEDS_DOCUMENT = /\[\^|\]\[|\[(?![@-])[^\]]*\](?![(\{])/;
@@ -151,7 +151,7 @@ const indented = (l: Line) => /^( {4}|\t)/.test(l.text);
 function definitionListEnd(lines: Line[], i: number): number {
   const isTermAt = (k: number) => {
     const l = lines[k];
-    // A term starts its line: one indented may be a list item's, which is not this scan's to take out of its list (0135).
+    // A term starts its line: one indented may be a list item's, which is not this scan's to take out of its list (0136).
     if (!l || blank(l) || /^[ \t]/.test(l.text) || DEF_MARKER.test(l.text) || /^ {0,3}(:{3,}|`{3,}|~{3,}|[-*+] |\d+[.)] |#|>)/.test(l.text)) return false;
     if (k > 0 && !blank(lines[k - 1])) return false;
     let j = k + 1;
@@ -182,7 +182,7 @@ const DASH_GROUPS = /^[ \t]*-{2,}([ \t]+-{2,})+[ \t]*$/;
  * `scan.none` is the line before which no such table starts: where the lines after a rule were
  * read and no table ended (at two blank lines, or the file's end), none starts at a later rule
  * before there either, as its end would have ended the first. Without it every rule of a long
- * file had the rest of the file read for it (0135).
+ * file had the rest of the file read for it (0136).
  */
 function multilineTableEnd(lines: Line[], i: number, scan: { none: number }): number {
   if (i < scan.none || !DASHES.test(lines[i]?.text ?? '') || (i > 0 && !blank(lines[i - 1]))) return -1;
@@ -227,7 +227,7 @@ const LIST_ITEM = /^ {0,3}(?:[-*+](?:[ \t]|$)|(?:\(?(?:\d{1,9}|[A-Za-z]|[ivxlcdm
 
 /**
  * Whether the indented line i may be within a list item: the line with text before it is
- * indented too, or starts an item. A fenced div there is the item's (0135): taken for a block of
+ * indented too, or starts an item. A fenced div there is the item's (0136): taken for a block of
  * the document, it divided the list in two, and its item lost it.
  */
 function withinItem(lines: Line[], i: number): boolean {
@@ -241,7 +241,7 @@ function scanRegions(text: string, from: number, to: number): Region[] {
   const lines = splitLines(text, from, to);
   let mdStart = from;
   let codeFence: string | null = null;
-  // The line that closes the block of math a line opens: within one, a line of colons is math (0135).
+  // The line that closes the block of math a line opens: within one, a line of colons is math (0136).
   // Once no line is left to close one, none is looked for again.
   let mathOpen = true;
   const mathEnd = (i: number): number => {
@@ -252,7 +252,7 @@ function scanRegions(text: string, from: number, to: number): Region[] {
   };
   const tables = { none: 0 };
   // The line that closes each fenced div's opening line, or -1, where a search has told: one for a fence never
-  // closed tells of every fence after it, which was each searched for to the end of the file (0135).
+  // closed tells of every fence after it, which was each searched for to the end of the file (0136).
   const closes = new Map<number, number>();
   // The file's YAML header (`---` … `---` or `...`), left to the markdown: its
   // opening `---` is not a multiline table's first rule.
@@ -329,7 +329,7 @@ function scanRegions(text: string, from: number, to: number): Region[] {
 
 /**
  * A text with each line ended by a line feed alone, and where each place in it is in the text as
- * it was. A file from Windows ends its lines CR LF (0135): what here reads lines by `\n` and `$`
+ * it was. A file from Windows ends its lines CR LF (0136): what here reads lines by `\n` and `$`
  * found no fenced div in one, and code, math and raw blocks held the CRs. It is read without
  * them; the places named in the source (each block's, each reference's) are the file's own.
  */
@@ -377,7 +377,7 @@ export function createParser(schema: Schema, hooks: ParseHooks[] = []) {
 
 /**
  * `depth`: how many blocks this text is within (a definition's or a cell's, read as a text of its
- * own). Blocks within blocks deeper than NESTING_MOST are kept as they are written (0135): two
+ * own). Blocks within blocks deeper than NESTING_MOST are kept as they are written (0136): two
  * thousand fenced divs, each in the last, were read as that many blocks, which nothing could
  * then write (the stack ran out), nor could a few more be read at all.
  */
@@ -451,7 +451,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         if (list) return list;
         // Within a list item or a quote, a fenced div's fences and a definition's marker are lines of a paragraph
         // here (the scan for them is of whole lines, at the top). Kept as written, they are still what they
-        // are to Pandoc once the item is written again; as text, their colons would be escaped (0135).
+        // are to Pandoc once the item is written again; as text, their colons would be escaped (0136).
         const nested = ((node.position?.start as { column?: number } | undefined)?.column ?? 1) > 1;
         if (nested && /(?:^|\n)[ \t>]*(?::{3,}|[:~](?:[ \t]|$))/.test(src)) return raw(node);
         return n.paragraph!.create(null, convertInlines(node, []));
@@ -494,7 +494,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
           containerContent(node.children),
         );
       case 'table':
-        // One Pandoc reads with other columns than micromark does stays as it is written (0135).
+        // One Pandoc reads with other columns than micromark does stays as it is written (0136).
         return barWithinSpan(slice(node)) ? raw(node) : table(node);
       default:
         // html, definition (reference links) and anything unknown: tier 3.
@@ -504,7 +504,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
 
   /**
    * Pandoc's rule: a list is loose if blank lines separate items or an item's blocks. Not a blank
-   * line that had to be there whatever the list is (after a nested list, before a table: 0135),
+   * line that had to be there whatever the list is (after a nested list, before a table: 0136),
    * which a tight list is written with too (`followsClosely`); between two paragraphs it counts, as it did.
    */
   function isLoose(list: MdNode, contents: PMNode[][]): boolean {
@@ -571,7 +571,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     const last = children[children.length - 1];
     if (last?.type === 'text' && typeof last.value === 'string' && slice(last) === last.value) {
       // Attributes (an identifier, a class, a key and its value) may be all a heading has: `## {#id}`, a heading
-      // without text to Pandoc. They were its text, and escaped when written again (0135).
+      // without text to Pandoc. They were its text, and escaped when written again (0136).
       const m = /(?:^|[ \t]+)(\{[^{}\n]*\})[ \t]*$/.exec(last.value);
       if (m?.[1] && (/^[ \t]/.test(m[0]) || (children.length === 1 && /^\{\s*(?:[#.][^\s}]|-\s*\}|[\w:-]+=)/.test(m[1])))) {
         // A closing sequence before the attributes (`## Title ## {#id}`) is not text, as in Pandoc.
@@ -732,8 +732,8 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
   /** Bare citations, superscript and subscript inside plain text. */
   function patterns(value: string, base: number, escaped: (i: number) => boolean, marks: readonly Mark[]): PMNode[] {
     const out: PMNode[] = [];
-    // The last: `\ `, Pandoc's space that does not break, kept as written (0135: as text, its backslash was escaped).
-    // Superscript and subscript hold no space but one escaped (`H~a\ b~`, as Pandoc has it and as one with a space is written: 0135).
+    // The last: `\ `, Pandoc's space that does not break, kept as written (0136: as text, its backslash was escaped).
+    // Superscript and subscript hold no space but one escaped (`H~a\ b~`, as Pandoc has it and as one with a space is written: 0136).
     const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
     let last = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
@@ -742,7 +742,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       if (m[4] && escaped(base + m.index)) continue;
       const closeAt = m.index + m[0].length - 1;
       // A mark's closing sign must not be escaped; a command has none (its last letter follows its backslash
-      // where it has one letter, `\S`, which was so taken for escaped and written `\\S`: 0135).
+      // where it has one letter, `\S`, which was so taken for escaped and written `\\S`: 0136).
       if (escaped(base + at) || (!m[1] && !m[4] && escaped(base + closeAt))) continue;
       // The backslash of a space within one is a backslash as written, not one escaped itself.
       const script = m[2] ?? m[3];
@@ -786,7 +786,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         const display = src.startsWith('$$');
         const d = display ? 2 : 1;
         const after = source[end(node)] ?? '';
-        // Pandoc's rules for `$…$` (no space inside its ends, no digit after): `$$ x $$` is math as it stands (0135).
+        // Pandoc's rules for `$…$` (no space inside its ends, no digit after): `$$ x $$` is math as it stands (0136).
         const valid = src.length > 2 * d && (display || (!/\s/.test(src[d] ?? '') && !/\s/.test(src[src.length - d - 1] ?? '') && !/\d/.test(after)));
         if (!valid) return text(src, marks);
         return [n.math_inline!.create({ tex: String(node.value ?? ''), display }, null, marks)];
@@ -795,7 +795,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         return [n.hard_break!.create(null, null, marks)];
       case 'image': {
         // Its description as written, between `![` and `](`: a figure's caption, whose citations, math and emphasis
-        // the text alone (mdast's `alt`) does not hold, and which was written back without them (0135).
+        // the text alone (mdast's `alt`) does not hold, and which was written back without them (0136).
         const src = slice(node);
         const close = src.startsWith('![') ? matchBracket(src, 1) : -1;
         const written = close > 0 && src[close + 1] === '(' ? clean(src.slice(2, close)) : '';
@@ -875,7 +875,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         const be = end(b);
         const contained = bs >= cand.from && be <= cand.to;
         const encloses = bs <= cand.from && be >= cand.to;
-        // A link's text may hold one too (`[[a]{.x}](u)`, whose span was written back as escaped brackets: 0135);
+        // A link's text may hold one too (`[[a]{.x}](u)`, whose span was written back as escaped brackets: 0136);
         // not the link's own brackets, which start where it does.
         return encloses ? b.type === 'emphasis' || b.type === 'strong' || b.type === 'delete' || (b.type === 'link' && bs < cand.from) : contained;
       });
@@ -962,7 +962,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
   // Top level: regions, blocks and their source ranges.
 
   const items: { node: PMNode; start: number }[] = [];
-  // A byte order mark (files saved on Windows) is no part of the first line (0135): micromark passes over it and counts
+  // A byte order mark (files saved on Windows) is no part of the first line (0136): micromark passes over it and counts
   // from after it, so every place it named in the source was one short. Read from after it; the first block keeps it.
   const bom = source.startsWith('\uFEFF') ? 1 : 0;
 
@@ -1025,7 +1025,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
   }
 
   // A header closed with `...`, as YAML ends a document and as the title, the header's fields and the count of
-  // words already take it (0135): micromark's header ends only with `---`, so this one was a rule and a
+  // words already take it (0136): micromark's header ends only with `---`, so this one was a rule and a
   // paragraph, or ran on to the next rule in the document. Cut off here, where it is the first to close.
   const dotted = /^---[ \t]*\n(?:([\s\S]*?)\n)?(---|\.\.\.)[ \t]*(?=\n|$)/.exec(source.slice(bom));
   if (dotted?.[2] === '...') {
@@ -1067,7 +1067,7 @@ function containing<S extends { from: number; to: number }>(specials: readonly S
 /**
  * Whether a line of a pipe table has a bar inside code or math. To Pandoc it is part of the code;
  * by GFM's rule, which micromark follows, it ends the cell: the row was read with a column too
- * many, and written so once the table was edited (0135). A bar escaped (`\|`) is no such bar.
+ * many, and written so once the table was edited (0136). A bar escaped (`\|`) is no such bar.
  */
 function barWithinSpan(src: string): boolean {
   const bar = /(?:^|[^\\])(?:\\\\)*\|/;

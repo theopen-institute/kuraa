@@ -198,7 +198,7 @@ describe('which run is which chunk’s', () => {
     return runner;
   };
 
-  it('of two unlabelled chunks with the same code, each has its own run (0135)', () => {
+  it('of two unlabelled chunks with the same code, each has its own run (0136)', () => {
     const first = chunk(0, 'summary(df)');
     const second = chunk(1, 'summary(df)');
     const runner = runnerOf([first, second]);

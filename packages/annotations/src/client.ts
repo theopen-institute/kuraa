@@ -84,7 +84,7 @@ interface Store {
   /** Found passages of people's files, for one document. */
   cached: { doc: Node | null; shown: Shown[] };
   /**
-   * Everyone's, as last found for one document (0135): found once for a document and a state of the room, not by every
+   * Everyone's, as last found for one document (0136): found once for a document and a state of the room, not by every
    * reader at every transaction (each anchor's place costs a walk of the document). Let go (`stale`) when the room's
    * state, the files, or whose are shown change, and when the editor has taken a change to the text.
    */
@@ -182,13 +182,13 @@ const saveWhose = (w: Whose) => {
   } catch { /* for this page only */ }
 };
 
-/** What was found is no longer so (0135): found again when next asked for; the files' passages too, where they may have changed. */
+/** What was found is no longer so (0136): found again when next asked for; the files' passages too, where they may have changed. */
 function stale(store: Store, files = true) {
   store.all = null;
   if (files) store.cached = { doc: null, shown: [] };
 }
 
-/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. Not to be changed: kept (0135). */
+/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. Not to be changed: kept (0136). */
 function collect(store: Store, doc: Node): readonly Shown[] {
   const { ctx } = store;
   const state = ctx.state;
@@ -782,7 +782,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
   const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : creatorOf(s.item) || 'someone')))];
   const quote = g.list[0]?.about?.kind === 'passage' ? g.list[0].about.exact : '';
   const label = g.code?.label ?? NO_CODE;
-  // One at a time, and none left open when its document closes (0135): what it offers acts on this document's room.
+  // One at a time, and none left open when its document closes (0136): what it offers acts on this document's room.
   store.closeMenu?.();
   store.closeMenu = openMenu(at, {
     title: label,
@@ -828,7 +828,7 @@ function editor(ctx: FeatureEditorContext) {
     stale(store);
     tell(store);
   };
-  // What it draws in the text never stops the editor (0135): a prop of a plugin that throws breaks the document it is
+  // What it draws in the text never stops the editor (0136): a prop of a plugin that throws breaks the document it is
   // in for as long as it is open, so where this one fails it draws nothing, and says so once (not at every keystroke).
   const said = new Set<string>();
   const safely = <T>(what: string, otherwise: T, fn: () => T): T => {
@@ -913,7 +913,7 @@ function editor(ctx: FeatureEditorContext) {
         // A coded passage pointed at: highlighted, its tags too.
         mousemove: (view, e) => {
           if (!coding(ctx)) return false;
-          // Looked up once a frame, where the pointer then is, not at every move of it (0135).
+          // Looked up once a frame, where the pointer then is, not at every move of it (0136).
           pointer = { left: e.clientX, top: e.clientY };
           if (pointing) return false;
           pointing = true;
@@ -970,7 +970,7 @@ function editor(ctx: FeatureEditorContext) {
       return {
         update: (view, prev) => {
           // The text changed: the room has it only now (its binding's view comes before this one), so places found
-          // while the editor drew this change were the ones before it. Found again by whoever asks next (0135).
+          // while the editor drew this change were the ones before it. Found again by whoever asks next (0136).
           if (prev.doc !== view.state.doc) stale(store, false);
           store.card?.move();
         },
@@ -1132,7 +1132,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   };
 
   // The boxes to type in that the panel has (by id), and the one that had the focus when it was last drawn again
-  // (0135): a box takes the focus when it is first opened, and keeps it, with its selection, through a redraw; one
+  // (0136): a box takes the focus when it is first opened, and keeps it, with its selection, through a redraw; one
   // already open never takes it from where the person has since gone (the text, say).
   let composers = new Set<string>();
   let wasOpen = new Set<string>();
@@ -1179,7 +1179,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
 
   /**
    * What the panel shows, in short: drawn again only when it changes (a click is not lost to a redraw as someone types;
-   * nor, 0135, to whatever else the document's store tells of: a passage pointed at, a card opened at the text).
+   * nor, 0136, to whatever else the document's store tells of: a passage pointed at, a card opened at the text).
    */
   let shownAs = '';
   const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
@@ -1803,7 +1803,7 @@ function injectStyle() {
 }
 
 /**
- * One workspace's codes are not another's (0135): the context, and so the codebook kept for it, lasts as long as the
+ * One workspace's codes are not another's (0136): the context, and so the codebook kept for it, lasts as long as the
  * page, and a workspace opened after another offered the first one's codes, and coded with them. As each is opened
  * its codebook is read afresh, and what the last one asked Retrieve for is let go of.
  */

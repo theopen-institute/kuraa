@@ -80,7 +80,7 @@ function driver(): Driver {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe.skipIf(!READY)('the R driver', () => {
-  it('interrupted while it puts a chunk’s answer together still answers, and R goes on (0135)', async () => {
+  it('interrupted while it puts a chunk’s answer together still answers, and R goes on (0136)', async () => {
     const d = driver();
     expect(await d.next()).toMatchObject({ type: 'ready' });
     // Stop pressed as the chunk finishes: the interrupt arrives once its code has run, while the
@@ -105,7 +105,7 @@ describe.skipIf(!READY)('the R driver', () => {
     expect(d.exited()).toBe(false);
   }, 30_000);
 
-  it('an interrupt that comes after a chunk has answered is not the next chunk’s (0135)', async () => {
+  it('an interrupt that comes after a chunk has answered is not the next chunk’s (0136)', async () => {
     const d = driver();
     expect(await d.next()).toMatchObject({ type: 'ready' });
     d.run('a', 'x <- 41');
@@ -125,7 +125,7 @@ describe.skipIf(!READY)('the R driver', () => {
     expect(await d.next()).toMatchObject({ type: 'result', id: 'd', outputs: [{ type: 'text', text: '[1] 41\n' }] });
   }, 30_000);
 
-  it('install.packages() takes only the answer to its own asking (0135)', async () => {
+  it('install.packages() takes only the answer to its own asking (0136)', async () => {
     const d = driver();
     expect(await d.next()).toMatchObject({ type: 'ready' });
     d.run('a', 'install.packages("one")');

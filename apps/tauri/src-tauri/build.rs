@@ -3,7 +3,7 @@
 //
 // The tests' command (test_result) is only in a build with the `test-control`
 // feature, and only that build takes the capability that gives it
-// (capabilities/test/): a release has neither (0135).
+// (capabilities/test/): a release has neither (0136).
 fn main() {
     let test = std::env::var_os("CARGO_FEATURE_TEST_CONTROL").is_some();
     // A pattern of our own: Tauri then leaves it to us to say when to look again.

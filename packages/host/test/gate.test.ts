@@ -253,7 +253,7 @@ describe('the gate, step 4', () => {
     }
   });
 
-  it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0135)', async () => {
+  it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0136)', async () => {
     const r = repo();
     const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
     // Ada changes her file; Bo, who may not, changes it too, from the same start.

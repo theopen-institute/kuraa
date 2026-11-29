@@ -53,7 +53,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
   }),
 
   front_matter: codeText('block', {
-    // close: the line that ends it in the file, `---` or `...` (0135), written back as it was.
+    // close: the line that ends it in the file, `---` or `...` (0136), written back as it was.
     attrs: { close: { default: '---' } },
     parseDOM: [{ tag: 'pre.front-matter', preserveWhitespace: 'full' }],
     toDOM: () => ['pre', { class: 'front-matter' }, ['code', 0]],
@@ -156,7 +156,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
     group: 'inline',
     draggable: true,
     // altSource: its description as the file has it, where that is more than its text (a caption's citations, math,
-    // emphasis, links), written back as it stood until the image is described anew (0135); '' where the text says it all.
+    // emphasis, links), written back as it stood until the image is described anew (0136); '' where the text says it all.
     attrs: { src: { default: '' }, alt: { default: '' }, title: { default: null }, attrs: { default: '' }, altSource: { default: '' } },
     parseDOM: [{
       tag: 'img[src]',

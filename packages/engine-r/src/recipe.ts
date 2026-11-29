@@ -63,7 +63,7 @@ const names = (v: unknown, what: string): string[] => {
  * fetched from the network as the image is built, so it is taken only where
  * people may install packages (`allowInstalls`: the host's --allow-installs);
  * elsewhere a workspace that asks is refused, saying why, rather than run
- * without what it asked for (0135). The system libraries its package manifest
+ * without what it asked for (0136). The system libraries its package manifest
  * lists are left out there too, as its packages are: the manifest is a file of
  * the workspace's like any other.
  */

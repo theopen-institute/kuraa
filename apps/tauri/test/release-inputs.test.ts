@@ -1,4 +1,4 @@
-// A release of the Tauri app is signed, or not built (0135): what
+// A release of the Tauri app is signed, or not built (0136): what
 // scripts/build.mjs asks for before it builds one (scripts/release-inputs.mjs).
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a build script, in plain JavaScript

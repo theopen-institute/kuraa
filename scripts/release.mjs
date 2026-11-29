@@ -55,7 +55,7 @@ if (git('status', '--porcelain')) fail('there are uncommitted changes: commit or
 if (git('branch', '--show-current') !== 'main') fail('release from main');
 const tag = `v${version}`;
 if (git('tag', '--list', tag)) fail(`${tag} is a tag already`);
-// This main holds all of origin's, and origin has no such tag, before anything is made (0135): the push is both or
+// This main holds all of origin's, and origin has no such tag, before anything is made (0136): the push is both or
 // neither, so a main origin had moved on from was refused, with the commit and the tag left here, and the next
 // run stopped at "is a tag already".
 try {

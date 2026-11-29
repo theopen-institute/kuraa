@@ -105,7 +105,7 @@ useBundledRenderTools();
 // names keep their case) another folder would leave everything there behind.
 if (process.env.KURAA_USER_DATA) app.setPath('userData', process.env.KURAA_USER_DATA);
 else if (app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'kuraa'));
-// One app on one data folder (0135): started again (on Windows and Linux, any second launch), it ran a second hub
+// One app on one data folder (0136): started again (on Windows and Linux, any second launch), it ran a second hub
 // on the same list of workspaces, the same folders and this device's identity. Electron's lock is kept with the
 // data, so it is asked for once the data's folder is set: a test's app, with data of its own, is another app.
 // The second gives the first the folder it was to open (--open, from where it was started), and goes.
@@ -552,7 +552,7 @@ app.on('second-instance', (_event, _argv, _cwd, data) => {
 const PERMITTED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 
 /**
- * The app's own pages get what the app uses, and nothing else gets anything (0135): with no handler Electron
+ * The app's own pages get what the app uses, and nothing else gets anything (0136): with no handler Electron
  * grants whatever a page asks (the camera, the microphone, where the computer is, notifications, reading the
  * clipboard, USB and serial devices), and a rendered document in the Preview is a page. Cut, copy and paste from
  * the keyboard and the menus ask nothing; spell checking is the platform's.

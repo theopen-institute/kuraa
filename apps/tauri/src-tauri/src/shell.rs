@@ -82,7 +82,7 @@ pub fn app_url(path: &str) -> Url {
 
 /// Whether an address is one of the app's own pages: the whole origin theirs (scheme, host and port). By the host
 /// alone, `http://tauri.localhost:9999/` (any program listening on this computer) was the app, shown in the window
-/// and answered as its own page (0135).
+/// and answered as its own page (0136).
 pub fn is_app_url(url: &Url) -> bool {
     same_origin(url, &app_url(""))
 }
@@ -110,7 +110,7 @@ pub fn webview_data(app: &AppHandle) -> Option<PathBuf> {
     app.path().local_data_dir().ok().map(|dir| dir.join(built))
 }
 
-/// The app started again on the same data (0135; main.rs): this one's window comes forward, and the folder the
+/// The app started again on the same data (0136; main.rs): this one's window comes forward, and the folder the
 /// other was to open (--open) opens here. Its other flags are not taken: they are for an app as it starts.
 pub fn second_launch(app: &AppHandle, args: Vec<String>, cwd: String) {
     let shell = app.state::<Shared>().inner().clone();
@@ -429,7 +429,7 @@ impl Shell {
             if crate::updates::asks_password() {
                 // A package: installed first, the app running as ever (the password asked for meanwhile), so one
                 // refused or failed stops nothing, and is said; once in place, the app quits as it always does
-                // (saving every workspace first) and starts again (0051, 0135).
+                // (saving every workspace first) and starts again (0051, 0136).
                 log(&app, "[updates] installing the package: the system asks for an administrator's password");
                 match shell.updates.install(&app) {
                     Ok(true) => {

@@ -1,4 +1,4 @@
-// One workspace's codes are not another's (0135): a feature's context lasts as long as the page, so
+// One workspace's codes are not another's (0136): a feature's context lasts as long as the page, so
 // what it keeps of a workspace is read afresh as each is opened (activate).
 import { describe, expect, it } from 'vitest';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';

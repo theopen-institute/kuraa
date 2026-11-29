@@ -466,7 +466,7 @@ export class Host {
     this.relay = new Relay({
       authenticate: (token, params) => {
         if (!sameToken(token, this.token)) throw new Error('Invalid token');
-        // Each one line (0135): the name is said in the messages of commits made here.
+        // Each one line (0136): the name is said in the messages of commits made here.
         return {
           name: oneLine(params.get('name') ?? '') || 'Anonymous',
           email: oneLine(params.get('email') ?? ''),
@@ -506,7 +506,7 @@ export class Host {
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
-    // What a host before this one wrote from its rooms and did not commit (0135): committed now, not when someone next opens it.
+    // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
@@ -588,7 +588,7 @@ export class Host {
     const rel = relative(this.dir, abs).split(sep).join('/');
     // .git however it is written where names ignore case (macOS, Windows), or end in dots
     // and spaces Windows drops, or by its short name on Windows (GIT~1).
-    // Nor the .git of a repository inside the workspace (0135): its settings name programs git runs.
+    // Nor the .git of a repository inside the workspace (0136): its settings name programs git runs.
     for (const part of rel.split('/')) {
       const name = part.toLowerCase().replace(/[. ]+$/, '');
       if (name === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(name))) throw new HttpError(400, 'Path inside .git');
@@ -637,7 +637,7 @@ export class Host {
     return bytes.toString('utf8');
   }
 
-  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (0135: `.`, `/`, `a/..`). */
+  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (0136: `.`, `/`, `a/..`). */
   relPath(path: string, o: { link?: 'self' } = {}): string {
     const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
     if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
@@ -694,7 +694,7 @@ export class Host {
   }
 
   /**
-   * Note, before a room's file is written, that it is to be committed (0135): a host that stops before the
+   * Note, before a room's file is written, that it is to be committed (0136): a host that stops before the
    * commit (killed, or the commit failing as it stops) left the file changed and nobody's to commit, until
    * someone opened it again. The next to start commits it (commitWrittenBefore). Taken away by the commit.
    */
@@ -1131,7 +1131,7 @@ export class Host {
       // Not if it was taken up again meanwhile.
       if (this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room) || this.records.get(rec.key) !== rec || rec.timers.drop) return;
       // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
-      // the room looked at again after a while (0135: it was kept for good, never counted among the rooms kept warm).
+      // the room looked at again after a while (0136: it was kept for good, never counted among the rooms kept warm).
       if (rec.dirty || rec.uncommitted) {
         try {
           await this.flushNow(rec);
@@ -1210,7 +1210,7 @@ export class Host {
       if (rec.releasing && !this.relay.clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
       else {
         if (rec.dirty) await this.saveUnsaved(rec);
-        // Let go of, and not all committed: closed once it is (0135).
+        // Let go of, and not all committed: closed once it is (0136).
         if (rec.releasing) this.dropLater(rec);
       }
     }).catch((e) => this.log(`could not leave ${rec.path}'s session: ${e}`));
@@ -1308,7 +1308,7 @@ export class Host {
       if (making) rec.madeInSpace = this.peers ? await this.peers.spaceForNew(rec.path) : null;
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
-        // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0135).
+        // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
         await this.markWritten(rec);
         await this.writeAtomic(abs, text);
         if (making) {
@@ -1673,7 +1673,7 @@ export class Host {
     // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
     // Signed with this host's person's key if it keeps one, else its device's (0034).
     if (this.peers) await commitSigned(this.git, paths, full, await this.peers.node.signingKey(), this.tmpDir);
-    // Else from the index, as a tree (0135): `git commit` would run this computer's hooks and sign with
+    // Else from the index, as a tree (0136): `git commit` would run this computer's hooks and sign with
     // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
     else await this.commitFromIndex(paths, full);
     const head = await this.git.head();
@@ -1687,7 +1687,7 @@ export class Host {
    * Commit these paths as they are in the working tree, from an index of their
    * own (as commitSigned, unsigned): no hook of this computer's runs, nothing
    * is signed with its key, and a rename in case alone, which
-   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0135).
+   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0136).
    */
   private async commitFromIndex(paths: string[], message: string): Promise<void> {
     const head = await this.git.head();
@@ -1998,7 +1998,7 @@ export class Host {
    * line. Where that conflicts: a version another program wrote is saved beside
    * the file, and the live session wins (0037); one that came in a commit (a
    * merge, a push, git outside the app) is merged as commits are (0025), both
-   * versions of what met kept in the document (0135).
+   * versions of what met kept in the document (0136).
    * Quiet: the change was made in the app (a new title), so no one is told of
    * an outside change.
    */
@@ -2326,7 +2326,7 @@ export class Host {
   /**
    * Commit the files of the working tree that are in no commit (changed in another program and never opened
    * here, or written by a host that stopped before committing them; made, and in git not at all) and that
-   * the commits `theirs` brings change too (0135). The rest are left as they are: nothing that comes touches
+   * the commits `theirs` brings change too (0136). The rest are left as they are: nothing that comes touches
    * them. An edit made outside the app is so never written over (0037): it is committed as it is, and what
    * comes is merged with it. A file with a room open is taken into its room first, as any outside change.
    */
@@ -2383,7 +2383,7 @@ export class Host {
     const theirs = await this.git.out(['rev-parse', '--verify', `${ref}^{commit}`]);
     let head = await this.git.head();
     // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
-    // merged with it as anyone's work is (0135). Git moves no branch over them, and every merge stopped there.
+    // merged with it as anyone's work is (0136). Git moves no branch over them, and every merge stopped there.
     if (head && head !== theirs) {
       await this.commitInTheWay(head, theirs);
       head = await this.git.head();
@@ -2915,7 +2915,7 @@ export class Host {
       const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
       const hit = this.factsCache.get(path);
       if (hit?.stamp === stamp) found = hit;
-      // Far larger than a document is (0135): listed, never read for its title or conflicts. Every file a type
+      // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
       // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
       else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
       else {
@@ -2946,7 +2946,7 @@ export class Host {
       }
     };
     await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
-    // What was remembered of files no longer listed goes (0135: it was kept as long as the host ran).
+    // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
     const listed = new Set(paths);
     for (const p of this.factsCache.keys()) if (!listed.has(p)) this.factsCache.delete(p);
     return out.filter((e) => e !== null);
@@ -3089,7 +3089,7 @@ export class Host {
     const key = `${branch}:${path}`;
     const rec = this.records.get(key);
     if (rec) {
-      // Written and committed until the file holds all the room does (0135): a commit is several git commands
+      // Written and committed until the file holds all the room does (0136): a commit is several git commands
       // long, and what was typed during the one before the room closed was in neither the file nor any room after.
       // Someone who goes on typing is moved on first (told, and let go of), so that it ends; what the host has of
       // theirs is then written, and what it has not their page carries to the file's new room.
@@ -3353,7 +3353,7 @@ export class Host {
   }
 
   /**
-   * New files written and committed (`commit`), or none of them left (0135): each whole or not at all
+   * New files written and committed (`commit`), or none of them left (0136): each whole or not at all
    * (writeAtomic), and none where something is already; if one cannot be written, or the commit fails
    * (another program holds git), those written are taken away again, with the folders made for them
    * and what was staged of them. A file left written and uncommitted was nobody's to commit later,
@@ -3481,7 +3481,7 @@ export class WaitingForPolicy extends Error {
 export class NotBrought extends Error {}
 
 function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
-  // Only the host's own trailers are trailers (0135): a name is one line, and no line of the message's own
+  // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
   // words (a named version's, a file's name) reads as one.
   const trailers = coAuthors
     .filter((u) => u.email)
@@ -3538,7 +3538,7 @@ export interface TreeEntry {
 
 /**
  * Whether a workspace path is one of these hidden ones, or under one (0066), however it is
- * written (0135): where names ignore case or the form of an accent (macOS, Windows),
+ * written (0136): where names ignore case or the form of an accent (macOS, Windows),
  * `PRIVATE/pay.csv` is `private/pay.csv`, and is hidden as it is. Told by the file itself: the
  * two names are the same file there, and two files where names are told apart.
  */

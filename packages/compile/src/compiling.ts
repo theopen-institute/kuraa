@@ -93,7 +93,7 @@ const textOf = async (ctx: FeatureContext, path: string): Promise<string | null>
 /**
  * A folder ('' the top level) as its book sees it: its files, all through it, but those kept beside documents, each
  * saying whether it is a document a book is made of, with its title; its folders' orders; and the texts read for
- * them, each read once (0135: every titled document of the workspace was read to compile one folder, and the
+ * them, each read once (0136: every titled document of the workspace was read to compile one folder, and the
  * folder's own a second time for their words or their text). `paths` is every file of the workspace.
  */
 async function workspace(ctx: FeatureContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {

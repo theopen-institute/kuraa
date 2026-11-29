@@ -44,7 +44,7 @@ if (command === 'part') {
   const target = `${os}-${cpu}`;
   // Linux: a copy installed from a package asks for its own kind first (the updater's <os>-<arch>-deb, -rpm), then
   // <os>-<arch>, and installs only a package of its kind: with the AppImage alone listed, it downloaded that,
-  // refused it, and started again on the old version every time (0135). Each package is listed under its kind;
+  // refused it, and started again on the old version every time (0136). Each package is listed under its kind;
   // the AppImage stays under the plain name, which an AppImage falls back to.
   const platforms = os === 'windows'
     ? { [target]: signed('nsis', /-setup\.exe$/) }

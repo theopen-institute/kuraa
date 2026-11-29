@@ -178,7 +178,7 @@ export interface PeersStatus {
   noContactSince: number | null;
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
-  /** Why the workspace's records are no longer taken here, if they are not (0135: Identity.tooLarge). */
+  /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
   tooLarge?: string;
 }
 

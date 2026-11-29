@@ -109,7 +109,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(tags).toHaveCount(1);
   await expect.poll(() => codings(path).length).toBe(1);
 
-  // A tag's menu does not outlast its document (0135): another opened, it is gone. (Opened with no press of the
+  // A tag's menu does not outlast its document (0136): another opened, it is gone. (Opened with no press of the
   // mouse, as a link or a key opens one: a press anywhere else closes the menu itself.)
   await tags.first().click();
   await expect(page.getByTestId('code-menu')).toBeVisible();
@@ -140,7 +140,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await page.keyboard.type('Later');
   await expect(editor.locator('h1', { hasText: 'Later' })).toHaveCount(1);
   await expect(tags).toHaveCount(1);
-  // A deeper heading's cue (0135): the second # closes the box, both typed as text, and no code named "# …" is made.
+  // A deeper heading's cue (0136): the second # closes the box, both typed as text, and no code named "# …" is made.
   await page.keyboard.press('Enter');
   await page.keyboard.type('#');
   await expect(box).toBeVisible();

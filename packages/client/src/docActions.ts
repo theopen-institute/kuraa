@@ -36,7 +36,7 @@ export interface MatchTarget {
 
 /** Where `query` occurs in `text`, from `from`. */
 function occurrences(text: string, query: string, caseSensitive: boolean): number[] {
-  // Case set aside with every character where it was (foldCase, 0135).
+  // Case set aside with every character where it was (foldCase, 0136).
   const hay = caseSensitive ? text : foldCase(text);
   const needle = caseSensitive ? query : foldCase(query);
   const out: number[] = [];

@@ -69,7 +69,7 @@ export function readPage(text: string | null): Item[] {
 /**
  * Whether a file's text is a page of annotations as it stands (or nothing at all). One that is
  * not (cut short, edited by hand, left with a conflict by another program) is not taken for an
- * empty one (0135): merged or written over so, every annotation in it would go, on every device.
+ * empty one (0136): merged or written over so, every annotation in it would go, on every device.
  */
 export function isPage(text: string | null): boolean {
   if (!text?.trim()) return true;

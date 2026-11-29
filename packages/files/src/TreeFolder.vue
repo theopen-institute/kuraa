@@ -39,7 +39,7 @@ const tip = (f: TreeFile, marks: FileMark[]) => {
 /** What a file row is called to a screen reader: its name, its marks, and its conflicts if it has any. */
 const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.map((m) => m.label), ...(f.conflicts ? [S.conflicts(f.conflicts)] : [])].join(', ');
 /**
- * Each row's marks, asked of the features once for the folder as it is drawn (0135: a row asked for its own for
+ * Each row's marks, asked of the features once for the folder as it is drawn (0136: a row asked for its own for
  * each place it shows them, its name, its class, its tip, the marks themselves; four times a row at every render,
  * every feature's marks each time). Asked again when what they are read from changes, as the rows were.
  */

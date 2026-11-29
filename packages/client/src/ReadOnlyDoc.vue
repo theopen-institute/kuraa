@@ -34,7 +34,7 @@ function render() {
   view = new EditorView(mount.value!, {
     state: EditorState.create({ doc, plugins: [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? []))] }),
     editable: () => false,
-    // A link clicked here is never the browser's to follow (0135): it would leave the app for the link's page, or for
+    // A link clicked here is never the browser's to follow (0136): it would leave the app for the link's page, or for
     // an address of the host's that is no page. A web address opens beside the app; any other does nothing here.
     handleDOMEvents: {
       click: (_v, e) => {

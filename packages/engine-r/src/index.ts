@@ -83,7 +83,7 @@ class RSession implements EngineSession {
       command: (view) => ({ argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/driver.R`], cwd: view.workspace, env: { R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib) } }),
       log: ctx.log,
       status: ctx.status,
-      // Stopped, or the host closing, while its image is still being built: the build is not waited out (0135).
+      // Stopped, or the host closing, while its image is still being built: the build is not waited out (0136).
       signal: ctx.signal ? AbortSignal.any([ctx.signal, this.stopping.signal]) : this.stopping.signal,
     }, ctx.environmentOptions);
     // Stopped while the environment was starting it (building an image, say): it is not wanted.
@@ -141,7 +141,7 @@ class RSession implements EngineSession {
     } else if (msg.type === 'install' || msg.type === 'remove') {
       // install.packages() / remove.packages() in a chunk: the host does it; the chunk waits.
       const names = Array.isArray(msg.refs) ? msg.refs.filter((r): r is string => typeof r === 'string') : [];
-      // The answer carries the asking's number (0135): one that comes after its chunk was interrupted
+      // The answer carries the asking's number (0136): one that comes after its chunk was interrupted
       // is then not read by the next chunk's install.packages() as its own.
       const id = typeof msg.id === 'number' && Number.isSafeInteger(msg.id) ? msg.id : null;
       void (msg.type === 'install' ? this.ctx.install(names) : this.ctx.remove(names))
@@ -216,7 +216,7 @@ class RSession implements EngineSession {
     }
     if (plots > MAX_PLOTS) outputs.push({ type: 'note', text: `${plots - MAX_PLOTS} more plots not shown.` });
     if (!this.stray.empty) outputs.push({ type: 'message', text: this.stray.toString() });
-    // Said by the process, so by people's code: only what has a package's name and a version's shape, and so many (0135).
+    // Said by the process, so by people's code: only what has a package's name and a version's shape, and so many (0136).
     const used = Array.isArray(reply.fromEnvironment) ? (reply.fromEnvironment as ({ name?: unknown; version?: unknown } | null)[]) : [];
     const fromEnvironment = used.filter(isUsed).slice(0, MAX_USED).map(({ name, version }) => ({ name, version }));
     if (fromEnvironment.length) this.ctx.usedFromEnvironment(fromEnvironment);

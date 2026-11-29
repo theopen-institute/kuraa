@@ -50,7 +50,7 @@ function choose(key: string) {
 // A file or folder dragged onto the header: to the top level.
 const DRAGGED = 'application/x-kuraa-path';
 const over = ref(false);
-// Only a drag that began in this page (0135): the path dragged is a name in the workspace it was dragged from, and
+// Only a drag that began in this page (0136): the path dragged is a name in the workspace it was dragged from, and
 // one dragged in from another window of the app would move whatever has that name in this one. A drag from
 // elsewhere never starts here (no dragstart in this document), so it is not taken.
 let begunHere = false;

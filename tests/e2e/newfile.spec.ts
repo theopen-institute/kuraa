@@ -249,7 +249,7 @@ test('dragging moves files into folders, and folders to the top level', async ({
   await expect(page.locator('.tree-file.selected')).toContainText(`drag-${stamp}.md`);
   await expect(page.getByTestId('editor')).toContainText('Dragged');
 
-  // A drag that did not begin in this page (from another window of the app, 0135) names a path of the workspace
+  // A drag that did not begin in this page (from another window of the app, 0136) names a path of the workspace
   // it came from: dropped on the workspace's name here, it moves nothing (the file stays in its folder, below).
   const taken = await page.getByTestId('workspace-name').evaluate((el, path) => {
     const data = new DataTransfer();

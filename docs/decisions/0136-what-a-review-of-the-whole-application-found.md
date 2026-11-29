@@ -1,4 +1,4 @@
-# 0136 · What a review of the whole application found, and the first of what changed
+# 0136 · What a review of the whole application found, and what changed
 
 > Changes which requests the host takes and how it calls git ([0037](0037-host-safety.md),
 > [0075](0075-review-fixes.md)), how saves are committed ([0026](0026-commit-messages-and-history.md)),
@@ -245,6 +245,38 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
 - **Constructs by name, written again and compared with Pandoc's reading**
   (`regenerated.test.ts`): the corpus compares what is read, and the fuzz inserts words; neither
   wrote a named construct again from the document. New cases go there.
+- **A figure's caption keeps its citations, math, emphasis and links** when its paragraph is
+  written again: the image keeps its description as written (`altSource`) until it is described
+  anew in the dialog.
+- **A bar in a pipe table's cell never divides the row.** Every `|` in a cell is escaped
+  (`\vert{}` in math); a table Pandoc and GFM split differently (a bar in code) stays raw.
+- **A file whose lines end CR LF** is read as LF, with every place counted in the file, and what
+  is written again ends its lines as most of the file does (`windows-line-endings.md`).
+- **A line break at a block's end, and spaces before a paragraph's first word, are not written**:
+  Markdown has no form for either (the break was written as a backslash).
+- **Lists:** a fenced div or a definition list in an item stays in it; in a tight list only a
+  nested list or code follows a paragraph on the next line, the reader counting alike
+  (`followsClosely`).
+- **A header closed with `...` is the document's header** (`front_matter`, `close`), and code,
+  chunks, math and the header keep the blank lines they end with.
+- **Written back as they were:** `\ `, a TeX command of one letter, `#.` (a list Pandoc numbers),
+  a span within a link, a grid table holding `\[1\]`, a space within super- or subscript (`\ `),
+  a heading of attributes alone (`## {#id}`); a footnote's label and an inline note typed in
+  their dialogs are made ones a file can hold (`noteLabel`, `noteText`), and a backtick fence's
+  language holds no backtick.
+- **A grid table keeps its columns when a link in it is rewritten** on a move or rename
+  (`Reference.column`; `displayWidth` is now the kernel's). Simple and multiline tables do not
+  yet.
+- **A range of prices typed is not math**: a digit typed straight after `$…$` turns it back into
+  the text typed, as Pandoc reads it (`from $5-$10`); Backspace undoes it.
+- **Blocks nested without end, and long files of rules or unclosed fences, are read and
+  written**: past 100 deep a block is kept raw (`NESTING_MOST`), and the two scans that were
+  quadratic remember what they learnt.
+- These change what some files read as, and add `image.altSource` and `front_matter.close`; they
+  are under the same Pandoc type version, 5.
+- Not done: emphasis beside punctuation (`x*(a)*b`, `**a.**b`), which Pandoc reads as emphasis
+  and micromark does not, with no way of writing it both read alike. It needs micromark's rule
+  for emphasis replaced by Pandoc's, which changes how every file is read: a decision of its own.
 
 ## The components
 
@@ -330,5 +362,7 @@ Each of these is the owner's to decide before it is built.
   Settings.
 - **Fetches from devices are not checked as git checks what it is handed** (above, under the
   network); a room's `base` message keeps a state vector of any size.
+- **Emphasis beside punctuation** (above, under the formats).
 - The rest: comment authors shown by a name they chose; what a device says in its first hello
-  before it knows who asks; math inside a list item or a quote.
+  before it knows who asks; math inside a list item or a quote; `$$\begin…` blocks that are not
+  blocks of their own, read again to the file's end each, so many of them are slow.

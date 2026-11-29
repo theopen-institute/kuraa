@@ -321,7 +321,7 @@ const LAUNCHER = `// Starts the kuraa version named in ./current (kuraa-host upd
 // minutes), goes back to the last good one, and marks the other ./failed, never to be taken again
 // (selfupdate.ts, decisions 0052 and 0099). Only a start that updates itself counts (--auto-update, as a
 // service runs it): it alone writes ./good, so a command run by hand (--version, update, server status)
-// is no start that failed, and a version put in place by hand is not gone back from for never saying so (0135).
+// is no start that failed, and a version put in place by hand is not gone back from for never saying so (0136).
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

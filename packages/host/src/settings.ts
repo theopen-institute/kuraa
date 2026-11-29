@@ -190,7 +190,7 @@ export function readSettings(file: string): Settings {
 }
 
 /**
- * Keep the settings: whole or not at all (0135). Written to a file of this write's own (two writes at
+ * Keep the settings: whole or not at all (0136). Written to a file of this write's own (two writes at
  * once, in one program or two, never share one), on the disk for sure before it takes the settings'
  * name: a computer that stops just after is left with the old settings or the new, never an empty file.
  */

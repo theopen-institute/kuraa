@@ -27,7 +27,7 @@
 //                                      and deletes every copy, to be invited again with the new one
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
+import { gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -122,6 +122,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       console.log(`kuraa ${st.version ?? '(from the repository)'}, process ${st.pid}, running since ${new Date(st.started).toISOString()} (${ago(st.started)})`);
       console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa-host update)' : st.updates === 'all' ? 'updating itself, a protocol change at once' : 'updating itself, a protocol change once devices of two of its workspaces run it (of one, if it holds one)'}`);
       console.log(`key: ${st.key}`);
+      if (st.git) console.log(`git: ${st.git}${gitProblem(st.git) ? ` (${gitProblem(st.git)})` : ''}`);
       if (!st.workspaces.length) console.log(`no workspaces yet: ${name} join <invite link>`);
       for (const w of st.workspaces) {
         const state = w.out === 'blocked' ? 'blocked by its owner: deleting its copy' : w.out === 'removed' ? 'taken out by its owner: its copy kept a while, then deleted' : w.out === 'retired' ? 'its key given up (new-key): kept until new-key finishes' : w.in ? 'in' : 'not taken in yet';
@@ -210,6 +211,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (values['public-address']) say(`reached at: ${values['public-address']}`);
   else say('no --public-address: members are not told where it is, and reach it through the DHT, as any device');
   say(`bring a workspace here: ${name} join <invite link for a server>`);
+  // Said, not refused (0151): a server that would not start for its git would, updating itself, be put back a release.
+  const problem = gitProblem();
+  if (problem) say(`warning: ${problem}`);
 
   // Save everything, then exit (for its service to start it again, after an update). A signal often comes twice
   // at once (the terminal and a supervisor): repeats are let go; a second a moment later exits at once.

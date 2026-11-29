@@ -14,7 +14,7 @@ This is the phase 0–1 prototype from the design doc. Deviations from that spec
 ## Requirements
 
 - Node 24 or later, and pnpm (`corepack enable pnpm`)
-- git
+- git 2.38 or later (it merges with `git merge-tree --write-tree`; [0151](docs/decisions/0151-the-git-a-server-runs.md))
 - pandoc, optional: the format oracle tests skip with a warning without it
 
 ```sh
@@ -365,8 +365,8 @@ a joined workspace is copied into is `shared-workspace` (or `-2`, …): only its
 ## A server that updates itself
 
 For a computer that runs kuraa all the time, each release has it on its own:
-`kuraa-server-<version>.tar.gz`, one program in two roles, needing only Node 24 and git (and Podman
-to run R): a **host** serving the app to browsers (this section), or a **server**, a headless,
+`kuraa-server-<version>.tar.gz`, one program in two roles, needing only Node 24 and git 2.38 or later
+(and Podman to run R): a **host** serving the app to browsers (this section), or a **server**, a headless,
 always-on device of shared workspaces (the next section). Installed, it updates itself
 ([decision 0052](docs/decisions/0052-the-server-updates-itself.md)):
 
@@ -412,6 +412,7 @@ that runs one unattended, install the release (as above) with a service that run
 updating itself and started again whenever it stops:
 
 ```sh
+git --version                                                           # 2.38 or later (Ubuntu 22.04's is 2.34: ppa:git-core/ppa)
 sudo ufw allow 5872/tcp && sudo ufw allow 5872/udp                      # members' connections, and its DHT node
 node kuraa-server-*/kuraa-host.mjs install --service -- server --public-address kuraa.example.org
 systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says (launchd on macOS)

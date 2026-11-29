@@ -52,8 +52,13 @@ but a copy of the folder elsewhere would not know.
 - **Logs:** `journalctl --user -u kuraa -f` on Linux. On macOS, `~/.kuraa/server/kuraa.log`, which
   nothing trims: rotate it with `newsyslog`, or remove it now and then (the server goes on writing a
   new one after a restart).
+- **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes
+  made on two devices at once (`git merge-tree` saying how it is used), while all else works; the
+  server says so as it starts, and `server status` names the git it runs
+  ([0151](decisions/0151-the-git-a-server-runs.md)). After installing a newer one,
+  `systemctl --user restart kuraa`.
 - **How it stands:** `kuraa-host server status` says the release it runs, since when, how it updates,
-  and for each workspace whether it is in, how many members' devices are online, when work last came
+  the git it runs, and for each workspace whether it is in, how many members' devices are online, when work last came
   in, and how much room it takes.
 - **Metrics:** `GET /hub/api/server/metrics` on its API, with its access code as a bearer token (in
   `server.json`), answers the same in Prometheus's text format: when it started, the room left on its

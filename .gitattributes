@@ -1,2 +1,4 @@
 fixtures/text/** -text
 fixtures/corpus/windows-line-endings.md -text
+# Signed test fixtures (0145): their bytes are what was signed, so never converted (CRLF on a Windows checkout).
+apps/tauri/src-tauri/test-keys/** -text

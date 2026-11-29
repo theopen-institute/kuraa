@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
-import { Git } from '../src/git.js';
+import { Git, gitProblem } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature } from '../src/merging.js';
 import { startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
@@ -293,5 +293,21 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     git(dir, 'commit', '-q', '-m', 'Bo');
     const out = await mergeCommits(g, base, git(dir, 'rev-parse', 'HEAD'), opts(dir, new Map([['chapter.md', null]])));
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('chapter.md');
+  });
+});
+
+describe('the git it runs (0151)', () => {
+  it('says a git too old to merge, or none, and nothing of one new enough', () => {
+    expect(gitProblem('2.34.1')).toContain('git 2.34.1 is too old to merge: kuraa needs git 2.38 or newer');
+    expect(gitProblem('1.9.5')).toContain('too old');
+    expect(gitProblem('2.38.0')).toBeNull();
+    expect(gitProblem('2.39.5-(Apple-Git-154)')).toBeNull();
+    expect(gitProblem('3.0.0')).toBeNull();
+    expect(gitProblem('unknown')).toContain('git could not be started');
+  });
+
+  it('says a folder gone is gone, not that git was not found (spawn’s ENOENT, either way)', async () => {
+    const gone = join(repo(), 'gone');
+    await expect(new Git(gone).run(['status'], { allowFail: true })).rejects.toThrow(`${gone} is gone: git cannot run there`);
   });
 });

@@ -296,6 +296,24 @@ describe('a server, run from its folder (0099)', () => {
     expect(devices.length).toBe(1);
   });
 
+  it('joins with a workspace listed whose folder is gone: that one listed with why, the join not held up by it (0151)', async () => {
+    const [a, b] = [await owner(), await owner()];
+    const data = tmp('data');
+    const s = await server(data);
+    const gone = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    rmSync(gone.path, { recursive: true, force: true });
+    await server(data);
+    const w = await joinServer(await b.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    expect(readFileSync(join(w.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
+    const list = await listServer(data);
+    expect(list.find((x) => x.id === gone.id)?.error).toContain('Its folder is gone');
+    expect(list.some((x) => x.id === w.id)).toBe(true);
+    // And the git it runs, in how it stands.
+    expect((await statusServer(data)).git).toMatch(/^\d+\.\d+/);
+  });
+
   it('makes no workspace of its own', async () => {
     const data = tmp('data');
     const s = await server(data);

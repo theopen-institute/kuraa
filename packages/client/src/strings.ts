@@ -452,6 +452,8 @@ export const S = {
     on: (person: string, device: string) => `${person} on ${device}`,
     separate: 'separate copy',
     separateTitle: 'A separate copy made from this workspace: its work does not come in on its own.',
+    sameComputer: 'on this computer',
+    sameComputerTitle: 'Another copy of this workspace on this computer. It signs with this computer’s key, so it cannot be removed from here: that would block this computer too. To stop it syncing, take it off the list where it is; if its folder is gone, it does no harm.',
     otherVersion: 'other version',
     otherVersionTitle: 'It runs another version of Kuraa, which combines work differently. Work done apart still comes together: one of the two combines it, and the other takes the result.',
     isOnline: 'online',
@@ -478,6 +480,10 @@ export const S = {
     },
     tooLarge: 'This workspace’s history of permissions has become too large to work out: someone in it made far more changes than people do. This device has stopped taking changes to who is in the workspace and what they may do, and work that depends on them. Everything here is still here, and can still be edited.',
     removed: 'This device was removed from the workspace, so it no longer syncs with the others. Everything here up to then is still here. To work with them again, ask someone there for a new invite link.',
+    startAfresh: 'Start afresh…',
+    startAfreshAbout: 'Or go on with this copy as a workspace of your own, you its owner: everything here stays, history and all, and you can invite people to it. If this computer was blocked, or no one is left there to invite you back, this is the way on.',
+    startAfreshAsk: 'Start afresh with this copy, as a workspace of your own? Everything here stays, history and all, and you become its owner, with no one else in it until you invite them. It never syncs with the workspace it was again: the devices there keep this one out.',
+    startAfreshButton: 'Start afresh',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed from the workspace while it was offline (it is not told then): someone on another device can tell you.`,
     renameAsk: 'What should this computer be called here?',
     rename: 'Rename this computer…',
@@ -487,13 +493,13 @@ export const S = {
     renameShort: 'Rename…',
   },
 
-  // A computer or server lost or stolen (0111): its key blocked, from the person's or server's own view.
+  // A computer or server blocked (0111): its key, for good, from the person's or server's own view; said by what it does (0138).
   keys: {
-    lost: 'Lost or stolen…',
-    lostTitle: 'Only if someone else may have it: its key is blocked here for good',
+    lost: 'Block…',
+    lostTitle: 'Stop this computer syncing with this workspace, for good: for one lost, stolen or no longer used',
     blockButton: 'Block it',
-    blockAsk: (who: string) => `Block ${who}? Use this only if it is lost or stolen. Its key can never sync with this workspace again, and what it signs from now on counts for nothing here. Whoever has it keeps their copy of everything up to now.`,
-    blockOwnAsk: (name: string) => `Block ${name}? Use this only if it is lost or stolen. It stops syncing with everyone here, for good, and whatever it signs from now on stops counting as yours. What it has stays on it.`,
+    blockAsk: (who: string) => `Block ${who}? It stops syncing with everyone here, for good: it can never join this workspace again, not even by a new invite link, and what it signs from now on counts for nothing here. Whoever has it keeps their copy of everything up to now. To take a person out and be able to invite them back, remove them instead.`,
+    blockOwnAsk: (name: string) => `Block ${name}? It stops syncing with everyone here, for good: it can never join this workspace again, not even by a new invite link, and whatever it signs from now on stops counting as yours. What it has stays on it. For a computer lost, stolen or no longer used.`,
     blockServerAsk: (name: string) => `Block the server ${name}’s access? Use this only if someone else may have its key. That key can never join this workspace again, by any link. The server deletes its copy of the workspace once it hears, if it is working as it should: someone who has its key may keep one. To bring the server back, it needs a new key, and to join each of its workspaces again with it. Its other workspaces are not told: their owners block it there too.`,
     blockedRevoked: (name: string) => `${name} is blocked, and its key revoked: what it signs from now on is no one’s, here and in your other workspaces as they next sync.`,
     blockedNotRevoked: (name: string) => `${name} is blocked here. Its key is not revoked in your other workspaces: your identity is not on this computer. Revoke it from a computer that has it (Settings › You › Advanced).`,

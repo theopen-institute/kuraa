@@ -145,13 +145,13 @@ test('people on two devices edit one document; a member made owner renames their
     await bo.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
     await expect(bo.getByTestId('device-self')).toContainText('bo-s-laptop');
     await bo.getByTestId('member-back').click();
-    // Then says Ada's computer is lost or stolen (an admin's: the owner's to say), from her view: its key blocked,
-    // for good; she keeps her copy, and stays in the workspace.
+    // Then blocks Ada's computer (an admin's: the owner's to say), from her view: its key blocked, for good (the
+    // question says so, 0138); she keeps her copy, and stays in the workspace.
     await bo.getByTestId('person:Ada').click();
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
     await expect(adas).toHaveCount(1);
-    await adas.getByRole('button', { name: 'Lost or stolen…' }).click();
-    await expect(bo.getByTestId('ask')).toContainText('lost or stolen');
+    await adas.getByRole('button', { name: 'Block…' }).click();
+    await expect(bo.getByTestId('ask')).toContainText('not even by a new invite link');
     await expect(bo.getByTestId('ask')).toContainText('keeps their copy');
     await bo.getByTestId('ask').getByRole('button', { name: 'Block it' }).click();
     await expect(adas).toHaveCount(0, { timeout: 20_000 });
@@ -167,6 +167,13 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('device-removed')).toContainText('removed from the workspace', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toHaveCount(0);
+    // Blocked for good, she may start afresh with her copy (0138): asked first, then a workspace of her own, hers.
+    await ada.getByTestId('start-afresh').click();
+    await expect(ada.getByTestId('ask')).toContainText('you become its owner');
+    await ada.getByTestId('ask').getByRole('button', { name: 'Start afresh' }).click();
+    await expect(ada.getByTestId('device-removed')).toHaveCount(0, { timeout: 20_000 });
+    await expect(ada.getByTestId('role:Ada')).toHaveText('owner', { timeout: 10_000 });
+    await expect(ada.getByTestId('invite-button')).toBeVisible();
     await ada.keyboard.press('Escape');
     expect(readFileSync(join(dirA, 'notes.md'), 'utf8')).toContain('Ada was here. So was Bo.');
   } finally {

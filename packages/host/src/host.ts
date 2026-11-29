@@ -2243,7 +2243,30 @@ export class Host {
     const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'));
     await peers.start();
     this.peers = peers;
+    this.peerOptions = options;
     return peers;
+  }
+
+  /** What syncing was started with: to start it again (startAfresh). */
+  private peerOptions: PeerOptions = {};
+
+  /**
+   * Start this copy afresh (0138): this device is out of its workspace with no
+   * way back in, so its copy goes on as a workspace of its own, this person its
+   * owner. Syncing stops, the copy is made one (Peers, startAfresh), and
+   * syncing starts again, as the new workspace's; its files and history stay.
+   */
+  async startAfresh(): Promise<void> {
+    const peers = this.peers;
+    if (!peers || !(await peers.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
+    this.peers = null;
+    await peers.close();
+    try {
+      await peers.startAfresh();
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
+    this.log('started afresh: this copy is a workspace of its own now, with you its owner (0138)');
   }
 
   /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it. */

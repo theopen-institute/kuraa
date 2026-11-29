@@ -120,7 +120,8 @@ export function rolesFor(i: Info, p: Someone): RoleChoice[] {
  * 0070). Never this computer: another says so of it.
  */
 export function mayBlock(i: Info, p: Someone | undefined, d: Device): boolean {
-  if (!i.canInvite || i.removed || d.server) return false;
+  // Another copy here (0138): blocking it would block this computer too.
+  if (!i.canInvite || i.removed || d.server || d.thisComputer) return false;
   if (p?.you) return true;
   return isAdmin(i) && (!p || p.role === 'member' || !!i.people?.assignsAdmins);
 }

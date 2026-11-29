@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { described } from '../src/attributes.js';
-import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+import { hasPandoc, normalise, pandocAst } from '../../../tests/format-helpers.js';
 
 /** The document's blocks, by kind. */
 const kinds = (text: string) => {
@@ -147,6 +147,33 @@ describe('constructs written again from the document', () => {
     // One indented at the top of the document is a div, as before; and a term there a term.
     expect(kinds('Text.\n\n  ::: note\n  In a div.\n  :::\n')).toEqual(['paragraph', 'fenced_div']);
     expect(kinds('Term\n:   definition\n')).toEqual(['definition_list']);
+  });
+
+  it('in a tight list, what follows a nested list, and a table, is not joined to what is before it', () => {
+    const p = (t: string) => s.node('paragraph', null, [s.text(t)]);
+    const item = (...b: PMNode[]) => s.node('list_item', null, b);
+    const bullets = (...items: PMNode[]) => s.node('bullet_list', { tight: true }, items);
+    const cell = (t: string, header = false) => s.node('table_cell', { header }, [s.text(t)]);
+    const grid = s.node('table', { align: '-', widths: '5' }, [s.node('table_row', null, [cell('x', true)]), s.node('table_row', null, [cell('y')])]);
+    const reads = (doc: PMNode, text: string) => {
+      expect(md.serialize(doc)).toBe(text);
+      expect(normalise(md.parse(text).doc)).toEqual(normalise(doc));
+      expect(md.serialize(md.parse(text).doc)).toBe(text);
+    };
+    const after = s.node('doc', null, [bullets(item(p('a'), bullets(item(p('n'))), p('b')), item(p('c')))]);
+    reads(after, '- a\n  - n\n\n  b\n- c\n');
+    // Tight still, as to Pandoc: the blank line is only what ends the nested list.
+    expect(md.parse('- a\n  - n\n\n  b\n- c\n').doc.firstChild!.attrs.tight).toBe(true);
+    reads(s.node('doc', null, [bullets(item(p('a'), bullets(item(p('n'))), grid), item(p('c')))]), '- a\n  - n\n\n  +-----+\n  | x   |\n  +=====+\n  | y   |\n  +-----+\n- c\n');
+    // A table after a paragraph needs a blank line, which makes the list a loose one.
+    const table = s.node('doc', null, [bullets(item(p('a'), grid), item(p('c')))]);
+    expect(md.serialize(table)).toBe('- a\n\n  +-----+\n  | x   |\n  +=====+\n  | y   |\n  +-----+\n- c\n');
+    expect(normalise(md.parse(md.serialize(table)).doc)).toEqual(normalise(table));
+    // A list that starts at another number than 1 cannot follow a paragraph's line either.
+    const numbered = s.node('doc', null, [bullets(item(p('a'), s.node('ordered_list', { order: 2 }, [item(p('n'))])))]);
+    expect(normalise(md.parse(md.serialize(numbered)).doc)).toEqual(normalise(numbered));
+    // What could always follow closely still does.
+    reads(s.node('doc', null, [bullets(item(p('a'), bullets(item(p('n')))), item(p('c'), s.node('code_block', null, [s.text('x')])))]), '- a\n  - n\n- c\n  ```\n  x\n  ```\n');
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

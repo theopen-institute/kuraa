@@ -15,6 +15,7 @@ import { frontmatter } from 'micromark-extension-frontmatter';
 import { frontmatterFromMarkdown } from 'mdast-util-frontmatter';
 import { CITATION_KEY } from './citations.js';
 import { readGrid } from './grid.js';
+import { followsClosely } from './serialize.js';
 
 /** A loose view of an mdast node with absolute source offsets. */
 export interface MdNode {
@@ -428,9 +429,10 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
       case 'blockquote':
         return n.blockquote!.create(null, containerContent(node.children));
       case 'list': {
-        const tight = !isLoose(node);
-        const items = (node.children ?? []).map((item) =>
-          n.list_item!.create({ checked: (item.checked as boolean | null | undefined) ?? null }, containerContent(item.children)),
+        const contents = (node.children ?? []).map((item) => containerContent(item.children));
+        const tight = !isLoose(node, contents);
+        const items = (node.children ?? []).map((item, i) =>
+          n.list_item!.create({ checked: (item.checked as boolean | null | undefined) ?? null }, contents[i]),
         );
         if (node.ordered) {
           const m = /^\s*\d+([.)])/.exec(slice(node));
@@ -464,17 +466,26 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
     }
   }
 
-  /** Pandoc's rule: a list is loose if blank lines separate items or an item's blocks. */
-  function isLoose(list: MdNode): boolean {
+  /**
+   * Pandoc's rule: a list is loose if blank lines separate items or an item's blocks. Not a blank
+   * line that had to be there whatever the list is (after a nested list, before a table: 0135),
+   * which a tight list is written with too (`followsClosely`); between two paragraphs it counts, as it did.
+   */
+  function isLoose(list: MdNode, contents: PMNode[][]): boolean {
     const gaps: [number, number][] = [];
     const items = list.children ?? [];
     items.forEach((item, i) => {
       const next = items[i + 1];
       if (next) gaps.push([end(item), start(next)]);
       const kids = item.children ?? [];
+      const made = contents[i]?.length === kids.length ? contents[i]! : null;
       kids.forEach((k, j) => {
         const after = kids[j + 1];
-        if (after) gaps.push([end(k), start(after)]);
+        if (!after) return;
+        const a = made?.[j];
+        const b = made?.[j + 1];
+        if (a && b && !followsClosely(a, b) && !(b.type === n.paragraph && a.isTextblock)) return;
+        gaps.push([end(k), start(after)]);
       });
     });
     return gaps.some(([a, b]) => /\n[ \t>]*\n/.test(source.slice(a, b)));

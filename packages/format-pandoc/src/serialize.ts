@@ -105,7 +105,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       const nonEmpty = kids.filter((b) => !(b.type.name === 'paragraph' && b.childCount === 0));
       if (nonEmpty.length) kids = nonEmpty;
       const body = kids
-        .map((b, i) => (i === 0 ? '' : tight && !(b.type.name === 'paragraph' && kids[i - 1]!.isTextblock) ? '\n' : '\n\n') + blockToMd(b))
+        .map((b, i) => (i === 0 ? '' : tight && followsClosely(kids[i - 1]!, b) ? '\n' : '\n\n') + blockToMd(b))
         .join('');
       items.push(prefixLines(task + body, marker, ' '.repeat(marker.length), ''));
     });
@@ -374,6 +374,19 @@ function children(node: PMNode): PMNode[] {
   const out: PMNode[] = [];
   node.forEach((c) => out.push(c));
   return out;
+}
+
+/**
+ * Whether a block of a list item may be written on the line after the one before it, as a tight
+ * list has them: a nested list (one that starts at 1, if numbered) or fenced code after a
+ * paragraph. Anything else needs a blank line between (0135): written without, a paragraph or a
+ * table after a nested list was the last line of that list's last item, and a table after a
+ * paragraph more of the paragraph. The parser counts a list loose by the same rule.
+ */
+export function followsClosely(before: PMNode, block: PMNode): boolean {
+  if (before.type.name !== 'paragraph') return false;
+  const name = block.type.name;
+  return name === 'bullet_list' || (name === 'ordered_list' && Number(block.attrs.order ?? 1) === 1) || (Boolean(block.type.spec.code) && 'fence' in block.attrs);
 }
 
 function withNewline(s: string): string {

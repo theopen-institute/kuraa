@@ -6,6 +6,8 @@
 // in the text); everything else here is the same for every format, and runs on
 // the host (rewriting) and in the page (resolving), without a DOM or Node.
 
+import { displayWidth } from './width.js';
+
 /** A reference in a document's text: where its target is written (`from`–`to`, the characters to replace), and what it says. */
 export interface Reference {
   kind: 'image' | 'link' | 'definition';
@@ -14,6 +16,14 @@ export interface Reference {
   to: number;
   /** The target as written, without angle brackets. */
   target: string;
+  /**
+   * Where the target is in a column of set width (a cell of a table drawn in text, each line of
+   * which must stay as wide as the others): where the column ends on each line of the table, in
+   * order (the place at which it is made wider), and what fills the column there (a space on a
+   * line of cells, a dash on a border). A target written again longer or shorter is made up for
+   * at these places (0135).
+   */
+  column?: { at: number; fill: string }[];
 }
 
 /** The folder of a document's own files (0109): `report.md` → `report.md.files`, beside it. */
@@ -88,15 +98,41 @@ function writeTarget(old: Reference, text: string, path: string): string {
  */
 export function rewriteReferences(text: string, refs: Reference[], oldDoc: string, newDoc: string, moved: (path: string) => string | null): string | null {
   const edits: { from: number; to: number; text: string }[] = [];
+  // Each column of set width that holds a target written again (by where it ends on its first line),
+  // and by how much each of its lines grows (by where the column ends on that line).
+  const columns = new Map<number, { ends: NonNullable<Reference['column']>; grown: Map<number, number> }>();
   for (const r of refs) {
     const was = workspacePath(oldDoc, r.target);
     if (!was) continue;
     const now = moved(was) ?? was;
     // Unchanged where it still names the same file from where the document now is.
     if (workspacePath(newDoc, r.target) === now) continue;
-    edits.push({ from: r.from, to: r.to, text: writeTarget(r, text, relativeTarget(newDoc, now)) });
+    const written = writeTarget(r, text, relativeTarget(newDoc, now));
+    edits.push({ from: r.from, to: r.to, text: written });
+    const own = r.column?.find((end) => end.at >= r.to);
+    if (!r.column || !own) continue;
+    const column = columns.get(r.column[0]!.at) ?? { ends: r.column, grown: new Map<number, number>() };
+    columns.set(r.column[0]!.at, column);
+    column.grown.set(own.at, (column.grown.get(own.at) ?? 0) + displayWidth(written) - displayWidth(text.slice(r.from, r.to)));
   }
   if (!edits.length) return null;
+  // A table drawn in text (a grid table) is one only while its lines are as wide as each other: with a
+  // target longer or shorter its line was not, and the table was no table when next read (0135). A line
+  // that grows takes the spaces its cell has to spare (all but one); the column is widened on every line by
+  // what the longest still lacks, and a line that grew less is filled to that.
+  for (const { ends, grown } of columns.values()) {
+    const spare = (at: number) => {
+      let spaces = 0;
+      while (text[at - 1 - spaces] === ' ') spaces++;
+      return Math.max(0, spaces - 1);
+    };
+    const wider = Math.max(0, ...[...grown].map(([at, by]) => by - spare(at)));
+    for (const end of ends) {
+      const by = wider - (grown.get(end.at) ?? 0);
+      if (by > 0) edits.push({ from: end.at, to: end.at, text: end.fill.repeat(by) });
+      else if (by < 0) edits.push({ from: end.at + by, to: end.at, text: '' });
+    }
+  }
   edits.sort((a, b) => b.from - a.from);
   let out = text;
   for (const e of edits) out = out.slice(0, e.from) + e.text + out.slice(e.to);

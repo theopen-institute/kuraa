@@ -1,1 +1,2 @@
 fixtures/text/** -text
+fixtures/corpus/windows-line-endings.md -text

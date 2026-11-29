@@ -2,11 +2,11 @@
 // written as pipe tables, citations named from the bibliography, conflicts
 // visited in turn, and paths resolved against the document.
 import { describe, expect, it } from 'vitest';
-import { EditorState, TextSelection, type Command } from 'prosemirror-state';
+import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import type { EditorContext } from '@kuraa/editor-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import {
-  addColumn, addRow, Bibliography, cellAt, citationLabel, conflictPositions, deleteColumn, deleteRow, goToCell,
+  addColumn, addRow, Bibliography, cellAt, citationLabel, conflictPositions, createPandocEditor, deleteColumn, deleteRow, goToCell,
   headerCells, insertTable, nextConflict, spanAt, versionDateLabel, wordAt, workspacePath,
 } from '../src/editor/index.js';
 
@@ -100,6 +100,49 @@ describe('tables', () => {
     expect(headerCells('| a \\| b | c |')).toEqual(['a | b', 'c']);
     expect(headerCells('| |')).toBe(null);
     expect(headerCells('a | b')).toBe(null);
+  });
+});
+
+describe('math typed', () => {
+  const ctx: EditorContext = {
+    schema: md.schema,
+    readOnly: false,
+    history: { undo: () => false, redo: () => false },
+    isRemote: () => false,
+    ui: { askText: async () => null, askConfirm: async () => false },
+  };
+  /** Text typed a character at a time, as the editor takes it: each is the rules' to handle first. */
+  function typed(text: string): EditorState {
+    const doc = md.parse('').doc;
+    let state = EditorState.create({ doc, plugins: createPandocEditor().plugins!(ctx), selection: TextSelection.create(doc, 1) });
+    const view = { get state() { return state; }, composing: false, dispatch: (tr: Transaction) => { state = state.apply(tr); } };
+    for (const ch of text) {
+      const { from, to } = state.selection;
+      const handled = state.plugins.some((p) => (p.props.handleTextInput as ((...args: unknown[]) => boolean) | undefined)?.call(p, view, from, to, ch, () => state.tr.insertText(ch, from, to)));
+      if (!handled) state = state.apply(state.tr.insertText(ch, from, to));
+    }
+    return state;
+  }
+  const mathOf = (s: EditorState) => {
+    const found: string[] = [];
+    s.doc.descendants((node) => { if (node.type.name === 'math_inline') found.push(String(node.attrs.tex)); });
+    return found;
+  };
+
+  it('between dollar signs is math', () => {
+    const s = typed('where $x^2$ is small');
+    expect(mathOf(s)).toEqual(['x^2']);
+    expect(out(s)).toBe('where $x^2$ is small\n');
+    expect(md.parse(out(s)).doc.eq(s.doc)).toBe(true);
+  });
+
+  it('a range of prices is not: a digit after the closing sign leaves the text as typed, as Pandoc reads it', () => {
+    const s = typed('from $5-$10 a day');
+    expect(mathOf(s)).toEqual([]);
+    expect(s.doc.textContent).toBe('from $5-$10 a day');
+    expect(md.parse(out(s)).doc.eq(s.doc)).toBe(true);
+    // Math stays math before anything else.
+    expect(mathOf(typed('so $x$, $y$. And $2x$ too'))).toEqual(['x', 'y', '2x']);
   });
 });
 

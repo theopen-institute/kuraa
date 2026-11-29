@@ -64,4 +64,17 @@ describe('references: rewritten when files move', () => {
     const plain = '![a](x.md.files/a.png)';
     expect(rewriteReferences(plain, refs(plain), 'x.md', 'x.md', movedBy([['x.md.files', 'y z.md.files']]))).toBe('![a](<y z.md.files/a.png>)');
   });
+
+  it('keeps a column of set width as wide on every line: room in the cell first, then the column widened', () => {
+    const text = ['+----------+', '| [a](b.md)|', '| x        |', '+==========+', ''].join('\n');
+    const at = (line: number) => line * 13 + 11;
+    const column = [{ at: at(0), fill: '-' }, { at: at(1), fill: ' ' }, { at: at(2), fill: ' ' }, { at: at(3), fill: '=' }];
+    const from = text.indexOf('b.md');
+    const ref: Reference = { kind: 'link', from, to: from + 4, target: 'b.md', column };
+    const to = (path: string) => rewriteReferences(text, [ref], 'd.md', 'd.md', movedBy([['b.md', path]]));
+    expect(to('long/b.md')).toBe(['+---------------+', '| [a](long/b.md)|', '| x             |', '+===============+', ''].join('\n'));
+    expect(to('c')).toBe(['+----------+', '| [a](c)   |', '| x        |', '+==========+', ''].join('\n'));
+    // What is wide (a character of Chinese is two columns) counts as it is shown.
+    expect(to('湾.md')).toBe(['+-----------+', '| [a](湾.md)|', '| x         |', '+===========+', ''].join('\n'));
+  });
 });

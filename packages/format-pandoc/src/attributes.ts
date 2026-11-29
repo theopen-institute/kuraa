@@ -105,6 +105,15 @@ export function withImageAlign(raw: string, align: ImageAlign): string {
   return withAttr(raw, 'fig-align', align === 'center' ? null : align);
 }
 
+/**
+ * An image's attributes with its description changed (its dialog): the words given are its
+ * description, as text, and what the file had there (`altSource`, where a caption's citations,
+ * math and emphasis are kept: 0135) goes with the old one. Unchanged, nothing changes.
+ */
+export function described(attrs: Record<string, unknown>, alt: string): Record<string, unknown> {
+  return alt === attrs.alt ? attrs : { ...attrs, alt, altSource: '' };
+}
+
 /** Whole percentages for `n` columns that add up to 100, the first ones a point wider where they must be. */
 export function evenWidths(n: number): number[] {
   const base = Math.floor(100 / n);

@@ -15,7 +15,7 @@ const docOf = (...paragraphs: string[]): Node => schema.node('doc', null, paragr
 /** A room's state for the feature, its anchors plain positions; counts each place asked for. */
 function room(entries: { [id: string]: Json }) {
   const watchers = new Set<() => void>();
-  const room = {
+  const room: { asked: number; entries: { [id: string]: Json }; change(): void; state: FeatureState } = {
     asked: 0,
     entries,
     change() {
@@ -35,7 +35,7 @@ function room(entries: { [id: string]: Json }) {
         room.asked++;
         return typeof anchor === 'number' ? anchor : null;
       },
-    } as FeatureState,
+    },
   };
   return room;
 }
@@ -107,5 +107,33 @@ describe('where annotations are in the text', () => {
     views.update!(viewOf(after), before);
     expect(editor.margin!(viewOf(after)).map((m) => m.pos)).toEqual([4]);
     expect(r.asked).toBe(6);
+  });
+});
+
+describe('what the feature draws in the text', () => {
+  it('is nothing where it fails, said once: the editor is not stopped by it (0135)', () => {
+    const r = room({ a: comment('a', 1, 4) });
+    let broken = true;
+    const positionOf = r.state.positionOf;
+    r.state.positionOf = (anchor) => {
+      if (broken) throw new Error('no such place');
+      return positionOf(anchor);
+    };
+    const { plugin, decorations } = open(r.state);
+    const state = EditorState.create({ schema, doc: docOf('First one'), plugins: [plugin] });
+    const said: unknown[][] = [];
+    const error = console.error;
+    console.error = (...a: unknown[]) => void said.push(a);
+    try {
+      expect(decorations(state).find()).toEqual([]);
+      expect(decorations(state).find()).toEqual([]);
+      expect(said).toHaveLength(1);
+      expect(String(said[0]![0])).toContain('annotations could not draw in the text');
+      // Mended (the room's state is another): drawn again.
+      broken = false;
+      expect(decorations(state).find()).toHaveLength(1);
+    } finally {
+      console.error = error;
+    }
   });
 });

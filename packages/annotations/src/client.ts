@@ -828,10 +828,22 @@ function editor(ctx: FeatureEditorContext) {
     stale(store);
     tell(store);
   };
+  // What it draws in the text never stops the editor (0135): a prop of a plugin that throws breaks the document it is
+  // in for as long as it is open, so where this one fails it draws nothing, and says so once (not at every keystroke).
+  const said = new Set<string>();
+  const safely = <T>(what: string, otherwise: T, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      if (!said.has(what)) console.error(`[kuraa] annotations could not ${what} (${ctx.path})`, e);
+      said.add(what);
+      return otherwise;
+    }
+  };
   const plugin = new Plugin({
     key,
     props: {
-      decorations: (state) => {
+      decorations: (state) => safely('draw in the text', DecorationSet.empty, () => {
         const size = state.doc.content.size;
         const shown = collect(store, state.doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
         const decos = commenting(ctx) ? shown.filter((s) => s.kind === 'comment' && !isInline(s.item)).map((s) =>
@@ -859,7 +871,7 @@ function editor(ctx: FeatureEditorContext) {
           threads.sort((a, b) => a.at - b.at || a.from - b.from || a.created.localeCompare(b.created));
           for (const t of threads) {
             kept.add(t.id);
-            decos.push(Decoration.widget(t.at, () => threadFor(store, view, t.id).element, { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
+            decos.push(Decoration.widget(t.at, () => safely('draw a thread', null, () => threadFor(store, view, t.id).element) ?? document.createElement('span'), { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
             if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'kuraa-inline-passage' }));
           }
         }
@@ -894,7 +906,7 @@ function editor(ctx: FeatureEditorContext) {
           }
         }
         return DecorationSet.create(state.doc, decos);
-      },
+      }),
       // # over a selection, or at the caret: the code box, not a #. (Not in code, and not while typing what the box gave back.)
       handleTextInput: (view, from, to, text) => text === '#' && !store.typing && coding(ctx) && !!ctx.state && !inCode(view.state.doc.resolve(from), view.state.doc.resolve(to)) && openCoding(store, view, { from, to }),
       handleDOMEvents: {
@@ -910,12 +922,14 @@ function editor(ctx: FeatureEditorContext) {
             const where = pointer;
             pointer = null;
             if (!where || view.isDestroyed || !coding(ctx)) return;
-            const at = view.posAtCoords(where);
-            const keys = new Set<string>();
-            if (at && at.inside >= 0) {
-              for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
-            }
-            hoverText(keys);
+            hoverText(safely('find what is pointed at', new Set<string>(), () => {
+              const at = view.posAtCoords(where);
+              const keys = new Set<string>();
+              if (at && at.inside >= 0) {
+                for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
+              }
+              return keys;
+            }));
           });
           return false;
         },

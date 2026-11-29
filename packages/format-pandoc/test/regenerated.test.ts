@@ -49,6 +49,7 @@ const CASES: Record<string, string> = {
   'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
   'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
+  'autolinks holding what text would have escaped': 'See <http://e.org/a*(b)*c>, <http://e.org/a_b_c>, <http://e.org/~a~b>, <http://e.org/a`b`c>, <http://e.org/$x$2> and <me_x@x.org>.\n',
   'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
   'subscript and superscript with a space': 'H~a\\ b~ and 2^c\\ d^ here.\n',
   'a heading of attributes alone': '## {#id}\n\nText.\n\n# {.unnumbered}\n',
@@ -121,6 +122,20 @@ describe('constructs written again from the document', () => {
     expect(back.child(1).childCount).toBe(2);
     expect(back.child(1).child(0).firstChild!.text).toBe('x|y');
     expect(back.child(1).child(0).lastChild!.marks[0]!.attrs.href).toBe('u|v');
+  });
+
+  it('an autolink is written as it is, and is one only while it can be (0136)', () => {
+    const text = CASES['autolinks holding what text would have escaped']!;
+    expect(md.serialize(md.parse(text).doc)).toBe(text);
+    const p = (...c: PMNode[]) => s.node('paragraph', null, c);
+    const auto = (href: string, t = href) => s.text(t, [s.mark('link', { href, auto: true })]);
+    // An address with a space, or without a scheme, is no autolink: written as a link.
+    expect(written(p(auto('a b')))).toBe('[a b](<a b>)\n');
+    expect(written(p(auto('notes.md')))).toBe('[notes.md](notes.md)\n');
+    // A bar in a table's cell is escaped, which it cannot be in an autolink.
+    const cell = (...c: PMNode[]) => s.node('table_cell', null, c);
+    expect(written(s.node('table', { align: '-' }, [s.node('table_row', null, [cell(s.text('a'))]), s.node('table_row', null, [cell(auto('http://e.org/a|b'))])])))
+      .toBe('| a |\n|---|\n| [http://e.org/a\\|b](http://e.org/a\\|b) |\n');
   });
 
   it('a pipe table with a bar in code or math, one cell to Pandoc and two by GFM’s rule, stays as it is written', () => {

@@ -871,7 +871,10 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       case 'delete': return sub(m.strike!.create());
       case 'link': {
         const src = slice(node);
-        return sub(m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') }));
+        const link = m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') });
+        // An autolink's text is its address as written: nothing in it is a subscript, a citation or a command (0136).
+        if (link.attrs.auto) return text((node.children ?? []).map((c) => String(c.value ?? '')).join(''), link.addToSet(marks));
+        return sub(link);
       }
       case 'inlineCode':
         return text(String(node.value ?? ''), m.code!.create().addToSet(marks));

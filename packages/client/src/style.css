@@ -69,6 +69,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* The page itself never scrolls, so it never bounces (macOS's elastic scroll moved the whole app). */
+html, body { overscroll-behavior: none; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
 button {
   font: inherit; color: inherit; background: transparent; border: 1px solid var(--border);

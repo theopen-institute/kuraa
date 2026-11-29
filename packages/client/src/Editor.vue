@@ -378,11 +378,19 @@ function open(carried: Carried | null = null): () => void {
       conn.destroy();
       return;
     }
-    if (carried) {
+    // Or the edits an earlier room held here when the page was closed or loaded again, which the host
+    // never had (0135: made offline, the host having let go of that room meanwhile).
+    const before = carried ?? (await conn.left(type.schema));
+    if (cancelled) {
+      conn.destroy();
+      return;
+    }
+    if (before) {
       // Before the editor shows it: the edits the room this one replaced never had, made again here.
-      const doc = carryOver(type, carried.base, carried.ours, conn.snapshot(type.schema), [{ by: user.value.name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
+      const doc = carryOver(type, before.base, before.ours, conn.snapshot(type.schema), [{ by: user.value.name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
       if (doc) conn.apply(doc);
     }
+    conn.settle();
     const history = { undo: conn.undo, redo: conn.redo };
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor

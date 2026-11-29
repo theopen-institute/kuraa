@@ -22,23 +22,32 @@ export interface Acknowledged {
  * the host has everything, the room is kept as it is (one copy, until the host
  * has everything again), so what was made since is known.
  */
-export function trackAcknowledged(ydoc: Y.Doc, unsynced: () => number): Acknowledged {
+export function trackAcknowledged(ydoc: Y.Doc, unsynced: () => number, kept?: (acked: Uint8Array) => void): Acknowledged {
   let acked: Uint8Array | null = null;
   const before = (tr: Y.Transaction) => {
-    if (tr.local && unsynced() === 0) acked = Y.encodeStateAsUpdate(ydoc);
+    if (tr.local && unsynced() === 0) {
+      acked = Y.encodeStateAsUpdate(ydoc);
+      // Kept where it outlives the page (0135), for edits the host never had when the page is next opened.
+      kept?.(acked);
+    }
   };
   ydoc.on('beforeTransaction', before);
   return {
     unsent(schema) {
       if (!acked || unsynced() === 0) return null;
-      const base = new Y.Doc();
-      Y.applyUpdate(base, acked);
-      return {
-        base: yXmlFragmentToProseMirrorRootNode(base.getXmlFragment(FRAGMENT), schema),
-        ours: yXmlFragmentToProseMirrorRootNode(ydoc.getXmlFragment(FRAGMENT), schema),
-      };
+      return unsentSince(acked, ydoc, schema);
     },
     stop: () => ydoc.off('beforeTransaction', before),
+  };
+}
+
+/** A room as the host last had all of a client's edits (`acked`, as kept then), and as it is in `ydoc`. */
+export function unsentSince(acked: Uint8Array, ydoc: Y.Doc, schema: Schema): { base: PMNode; ours: PMNode } {
+  const base = new Y.Doc();
+  Y.applyUpdate(base, acked);
+  return {
+    base: yXmlFragmentToProseMirrorRootNode(base.getXmlFragment(FRAGMENT), schema),
+    ours: yXmlFragmentToProseMirrorRootNode(ydoc.getXmlFragment(FRAGMENT), schema),
   };
 }
 

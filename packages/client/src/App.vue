@@ -347,7 +347,9 @@ const navApp: NavigationApp = {
   fileMenu: (p, at) => fileActions.value?.fileMenu(p, at),
   icon: (f) => (f.type ? hostRegistry.value.get(f.type)?.icon?.(f.path) : undefined),
   showFolder: (folder, key) => showFolder(folder, key),
-  shownFolder: () => shownFolderView.value?.folder ?? null,
+  shownFolder: () => (shownFolderView.value && !shownFolderView.value.paths ? shownFolderView.value.folder : null),
+  showFiles: (paths, key) => showFiles(paths, key),
+  shownFiles: () => shownFolderView.value?.paths ?? null,
 };
 /** What the views add to ＋. */
 const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
@@ -760,7 +762,7 @@ function select(next: string | null) {
  * the folder views components give (a corkboard, an outline), until a
  * document is opened.
  */
-const mainView = shallowRef<{ key: string; folder: string } | null>(null);
+const mainView = shallowRef<{ key: string; folder: string; paths?: string[] } | null>(null);
 watch(api, () => (mainView.value = null));
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
@@ -788,6 +790,26 @@ function showFolder(folder: string, key?: string): boolean {
   mainView.value = { key: found.key, folder };
   return true;
 }
+/** The folder view last shown for files chosen together, in this browser (0149). */
+const LAST_SELECTION_VIEW = 'kuraa:selection-view';
+/**
+ * Several files and folders chosen in navigation shown together in the main area (0149), in a folder view that offers
+ * selections: the one asked for, else the one last shown for a selection, else the first.
+ */
+function showFiles(paths: string[], key?: string): boolean {
+  const views = selectionViews();
+  let last: string | null = null;
+  try { last = localStorage.getItem(LAST_SELECTION_VIEW); } catch { /* storage unavailable */ }
+  const found = views.find((v) => v.key === key) ?? views.find((v) => v.key === last) ?? views[0];
+  if (!found || !paths.length) return false;
+  try { localStorage.setItem(LAST_SELECTION_VIEW, found.key); } catch { /* storage unavailable: for this page only */ }
+  select(null);
+  view(null);
+  mainView.value = { key: found.key, folder: '', paths: [...paths] };
+  return true;
+}
+/** The folder views offered for files chosen together (0149). */
+const selectionViews = () => fh.folderViews.value.filter((v) => v.view.selection === true);
 /** The folder views offered for a folder (0142). */
 function offeredViews(folder: string) {
   return fh.folderViews.value.filter((v) => {
@@ -808,11 +830,13 @@ const shownFolderView = computed(() => {
 const folderMount = computed(() => {
   const shown = shownFolderView.value;
   if (!shown) return null;
-  const { entry, folder, key } = shown;
+  const { entry, folder, key, paths } = shown;
   return (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
     folder,
     key,
-    views: () => offeredViews(folder).map((v) => ({ key: v.key, label: v.view.label })),
+    // Files chosen together (0149): the views that offer selections; else the folder's.
+    views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
+    selection: paths ?? null,
   }));
 });
 
@@ -1304,7 +1328,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         </div>
         <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
         <div v-else-if="!path && ready && shownFolderView && folderMount" class="folder-view-pane">
-          <FeatureMount :key="`${shownFolderView.key}|${shownFolderView.folder}`" class="folder-view" testid="folder-view" :mount="folderMount" />
+          <FeatureMount :key="`${shownFolderView.key}|${shownFolderView.folder}|${shownFolderView.paths?.join('\n') ?? ''}`" class="folder-view" testid="folder-view" :mount="folderMount" />
         </div>
         <div v-if="path && !type && file" class="empty">{{ S.app.noType(path) }}</div>
         <ErrorBanner v-if="versionMismatch" :error="S.app.versionMismatch(type!.label)" />

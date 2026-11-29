@@ -22,7 +22,7 @@ const NEW_FOLDER = { paths: ['M8.5 12.5h-7v-9h4.25l1.5 1.5h7.25v3.5', 'M12 9.5v5
 
 const props = defineProps<{ folder: Folder; depth: number }>();
 const t = inject(TREE)!;
-const { selected, collapsed, dragging, over, tabStop, beside, onto } = t;
+const { selected, collapsed, dragging, over, tabStop, beside, onto, chosen } = t;
 
 const indent = computed(() => ({ paddingLeft: `${8 + props.depth * 14}px` }));
 /** Where a drop line starts: at the row's indent. */
@@ -72,7 +72,8 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       :data-path="c.folder.path"
       :style="lineAt"
       :aria-current="c.folder.text && selected === c.folder.text.path ? 'page' : undefined"
-      :class="['tree-dir', dropSide(c.folder.path), { 'with-text': !!c.folder.text, selected: !!c.folder.text && selected === c.folder.text.path, untitled: !!c.folder.text && untitled(c.folder.text), shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
+      :aria-selected="chosen.size ? chosen.has(c.folder.path + '/') : undefined"
+      :class="['tree-dir', dropSide(c.folder.path), { chosen: chosen.has(c.folder.path + '/'), 'with-text': !!c.folder.text, selected: !!c.folder.text && selected === c.folder.text.path, untitled: !!c.folder.text && untitled(c.folder.text), shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
       @focus.self="t.focused(c.folder.path)"
       @dragover="t.dragOver($event, c.folder.path)"
       @drop="t.drop($event, c.folder.path)"
@@ -86,7 +87,7 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
         @dragover="t.dragOver($event, c.folder.path, folderRow(c.folder))"
         @drop="t.drop($event, c.folder.path, folderRow(c.folder))"
         @contextmenu="t.contextMenu($event, c.folder.path, 'folder')"
-        @click="clickFolder(c.folder)"
+        @click="t.click($event, c.folder.path, true, () => clickFolder(c.folder))"
       >
         <span class="tree-row tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline). -->
@@ -113,7 +114,8 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       :tabindex="tabStop === c.file.path ? 0 : -1"
       :data-path="c.file.path"
       :style="lineAt"
-      :class="['tree-file', dropSide(c.file.path), { selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, 'drop-onto': onto === c.file.path, muted: marksFor(c.file.path).some((m) => m.muted) }]"
+      :aria-selected="chosen.size ? chosen.has(c.file.path) : undefined"
+      :class="['tree-file', dropSide(c.file.path), { chosen: chosen.has(c.file.path), selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, 'drop-onto': onto === c.file.path, muted: marksFor(c.file.path).some((m) => m.muted) }]"
       draggable="true"
       @focus.self="t.focused(c.file.path)"
       @dragstart="t.dragStart($event, c.file.path)"
@@ -121,7 +123,7 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       @dragover="t.dragOver($event, folder.path, fileRow(c.file))"
       @drop="t.drop($event, folder.path, fileRow(c.file))"
       @contextmenu="t.contextMenu($event, c.file.path, 'file')"
-      @click="c.file.type && t.select(c.file.path)"
+      @click="t.click($event, c.file.path, false, () => c.file.type && t.select(c.file.path))"
       @mouseenter="c.file.type && t.prefetch(c.file.path)"
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"

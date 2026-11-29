@@ -31,8 +31,8 @@ test('a folder as one text: its documents as one text, each written in where it 
   await page.getByTestId('cork-view:onetext:text').click();
   const view = page.getByTestId('one-text');
   await expect(view).toBeVisible();
-  await expect(page.getByTestId('onetext-title')).toHaveText(folder);
-  await expect(page.getByTestId('onetext-summary')).toHaveText('3 documents');
+  await expect(page.getByTestId('one-text-title')).toHaveText(folder);
+  await expect(page.getByTestId('one-text-summary')).toHaveText('3 documents');
   // In the tree's order: the folder by a heading, its document after; then the folder's own, by title.
   const sections = await view.locator('[data-testid^="one-text:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('one-text:'.length)));
   expect(sections).toEqual([`${folder}/coast`, `${folder}/coast/c.md`, `${folder}/a.md`, `${folder}/b.md`]);
@@ -61,7 +61,46 @@ test('a folder as one text: its documents as one text, each written in where it 
 
   // A document opened on its own, from its section.
   await b.hover();
-  await page.getByTestId(`onetext-open:${folder}/b.md`).click();
+  await page.getByTestId(`one-text-open:${folder}/b.md`).click();
   await expect(view).toHaveCount(0);
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
+});
+
+test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard, are one text together (0149)', async ({ page }) => {
+  const folder = `chosen-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);
+  expect((await doc(`${folder}/c.md`, 'Cliffs', 'High and white.')).status).toBe(201);
+  expect((await doc(`${folder}/sub/d.md`, 'Dunes', 'Sand.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const row = (p: string) => page.getByTestId(`file:${p}`);
+  const shown = () => page.locator('[data-testid^="one-text:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('one-text:'.length)));
+  const chosenRows = () => page.locator('.tree .chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path));
+
+  // One open; ⌘-click (Ctrl elsewhere) another: both, as one text, the rows marked.
+  await row(`${folder}/a.md`).click();
+  await row(`${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+  await expect.poll(shown).toEqual([`${folder}/a.md`, `${folder}/c.md`]);
+  await expect(page.getByTestId(`one-text:${folder}/c.md`)).toContainText('High and white.');
+  await expect.poll(chosenRows).toEqual([`${folder}/a.md`, `${folder}/c.md`]);
+
+  // Shift-click: the range from the row last chosen, in the tree's order.
+  await row(`${folder}/a.md`).click({ modifiers: ['Shift'] });
+  await expect.poll(shown).toEqual([`${folder}/a.md`, `${folder}/b.md`, `${folder}/c.md`]);
+  // A folder chosen too: with all that is in it, under its heading.
+  await page.getByTestId(`folder:${folder}/sub`).click({ modifiers: ['ControlOrMeta'] });
+  await expect.poll(shown).toEqual([`${folder}/sub`, `${folder}/sub/d.md`, `${folder}/a.md`, `${folder}/b.md`, `${folder}/c.md`]);
+  await expect(page.getByTestId('one-text-title')).toHaveText('4 chosen');
+
+  // A plain click: that one alone, opened; none chosen.
+  await row(`${folder}/b.md`).click();
+  await expect(page.getByTestId('one-text')).toHaveCount(0);
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
+  await expect.poll(chosenRows).toEqual([]);
+
+  // From the keyboard: Shift+↓ takes the range on to the row below.
+  await page.locator(`[role="treeitem"][data-path="${folder}/b.md"]`).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(shown).toEqual([`${folder}/b.md`, `${folder}/c.md`]);
 });

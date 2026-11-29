@@ -4,15 +4,18 @@
 // editor for that document (`mountEditor`), made once it comes near the screen
 // (a book of a hundred documents opens a hundred rooms only as it is read
 // through); the arrow keys go on from one into the next: ↓ at the end of one to
-// the next one's title, ↑ from a title to the end of the one before.
+// the next one's title, ↑ from a title to the end of the one before. Or the
+// files and folders chosen together in the file tree (0149), in its order.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EmbeddedEditor, FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
-import { nextDocument, sections, type Section } from './sections.js';
+import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FolderViewContext }>();
 const ctx = props.ctx;
 const folder = ctx.folder();
+/** The files and folders chosen together in the file tree, where it shows those (0149); null for a folder. */
+const chosen = ctx.selection?.() ?? null;
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, the folders' orders), asked again when it says they changed.
@@ -27,13 +30,15 @@ const stopChange = ctx.onChange(() => {
 const isDocument = (p: string) => !!ctx.typeOf(p)?.prose;
 const list = computed<Section[]>(() => {
   void changes.value;
-  return sections(files.value, folder, (f) => ctx.order(f), (f, names) => ctx.folderText?.(f, names) ?? null, isDocument);
+  const orders = (f: string) => ctx.order(f);
+  const texts = (f: string, names: readonly string[]) => ctx.folderText?.(f, names) ?? null;
+  return chosen ? chosenSections(files.value, chosen, orders, texts, isDocument) : sections(files.value, folder, orders, texts, isDocument);
 });
 const documents = computed(() => list.value.filter((s) => s.kind === 'document').length);
-const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+const title = computed(() => (chosen ? S.chosen(chosen.length) : folder ? nameOf(folder) : ctx.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead. */
 const above = computed(() => {
-  const parts = folder ? folder.split('/') : [];
+  const parts = folder && !chosen ? folder.split('/') : [];
   return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
 });
 const views = computed(() => ctx.folderViews());
@@ -139,30 +144,30 @@ function onKey(e: KeyboardEvent) {
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="onetext-crumb" :data-testid="`onetext-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
+          <button type="button" class="onetext-crumb" :data-testid="`one-text-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
           <span class="onetext-crumb-sep" aria-hidden="true">›</span>
         </template>
-        <h2 data-testid="onetext-title">{{ title }}</h2>
+        <h2 data-testid="one-text-title">{{ title }}</h2>
       </nav>
-      <span class="onetext-summary" data-testid="onetext-summary">{{ S.summary(documents) }}</span>
+      <span class="onetext-summary" data-testid="one-text-summary">{{ S.summary(documents) }}</span>
       <span class="onetext-views">
         <button
           v-for="v in views"
           :key="v.key"
           type="button"
           :aria-pressed="v.key === ctx.viewKey()"
-          :data-testid="`onetext-view:${v.key}`"
-          @click="ctx.showFolder(folder, v.key)"
+          :data-testid="`one-text-view:${v.key}`"
+          @click="chosen ? ctx.showFiles?.(chosen, v.key) : ctx.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
     <p v-if="cannot" class="onetext-empty">{{ S.cannot }}</p>
-    <p v-else-if="!documents" class="onetext-empty" data-testid="onetext-empty">{{ S.empty }}</p>
+    <p v-else-if="!documents" class="onetext-empty" data-testid="one-text-empty">{{ S.empty }}</p>
     <ol v-else class="onetext-list">
       <li v-for="s in list" :key="`${s.kind}:${s.path}`" :class="['onetext-section', `onetext-${s.kind}`]" :data-testid="`one-text:${s.path}`">
         <h3 v-if="s.kind === 'folder'" class="onetext-folder" :style="{ '--depth': s.depth }">{{ s.name }}</h3>
         <template v-else>
-          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`onetext-open:${s.path}`" @click="ctx.open(s.path)">↗</button>
+          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="ctx.open(s.path)">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
           <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span class="onetext-waiting-note">{{ S.opening }}</span></div>
           <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />

@@ -7,10 +7,13 @@
 // delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
 // a folder (or the space below the files) to move it there; onto a document,
 // it is the components' that take it (`files.rows`, 0146). A folder with text
-// of its own (0147) is one row: its text's title, opening its text.
+// of its own (0147) is one row: its text's title, opening its text. Rows are
+// chosen together as file lists choose them (0149): ⌘-click (Ctrl-click
+// elsewhere) one at a time, Shift-click a range, Shift+↑/↓ from the keyboard;
+// two or more are shown together in the main area (`showFiles`), as one text.
 import { computed, nextTick, onBeforeUnmount, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { NavigationContext } from '@kuraa/feature-kit/client';
-import { buildTree, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type Folder } from './tree.js';
+import { buildTree, choose, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';
@@ -39,7 +42,61 @@ const stopChange = ctx.onChange(() => {
     selected.value = ctx.selected();
     revealFolderOf(selected.value);
   }
+  // No longer shown together (a document opened, a folder shown): none chosen.
+  if (chosen.value.size && !ctx.shownFiles?.()) chosen.value = new Set();
 });
+
+// Rows chosen together (0149), by key (a folder's ending in `/`); where a range begins.
+const chosen = shallowRef(new Set<string>());
+let anchor: string | null = null;
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const keyOf = (path: string, folder: boolean) => (folder ? `${path}/` : path);
+/** Every row of the tree, by key, top to bottom, closed folders' too: the order things are chosen in. */
+const allRows = () => visibleItems(tree.value, new Set()).map((i) => keyOf(i.path, i.folder));
+/** The row open now, by key: where choosing with ⌘ starts from. */
+const openRow = () => (selected.value ? (tree.value && folderWithText(selected.value)) ?? selected.value : shownFolder.value ? `${shownFolder.value}/` : null);
+/** The folder whose own text a file is (0147), as a row's key; null if it is none. */
+function folderWithText(path: string): string | null {
+  const dir = folderOf(path);
+  return dir && folderAt(dir)?.text?.path === path ? `${dir}/` : null;
+}
+/** What is chosen now, shown: two or more together, in the main area; one, opened as a click opens it. */
+function showChosen(open?: () => void) {
+  const list = [...chosen.value];
+  if (list.length >= 2) {
+    if (!ctx.showFiles?.(list)) chosen.value = new Set();
+    return;
+  }
+  chosen.value = new Set();
+  const only = list[0];
+  if (!only) return;
+  if (open) open();
+  else if (only.endsWith('/')) {
+    const f = folderAt(only.slice(0, -1));
+    if (f?.text?.type) ctx.open(f.text.path);
+    else if (!ctx.showFolder(only.slice(0, -1))) toggle(only.slice(0, -1));
+  } else ctx.open(only);
+}
+function chooseRow(key: string, mode: ChooseMode, open?: () => void) {
+  const next = choose(allRows(), [...chosen.value], anchor, key, mode, openRow());
+  anchor = next.anchor;
+  chosen.value = new Set(next.chosen);
+  showChosen(open);
+}
+/** A row clicked: chosen with others with ⌘ (Ctrl elsewhere) or Shift; else opened, as ever, a range beginning there. */
+function click(e: MouseEvent, path: string, folder: boolean, open: () => void) {
+  const key = keyOf(path, folder);
+  const mode: ChooseMode = e.shiftKey ? 'range' : (MAC ? e.metaKey : e.ctrlKey) ? 'toggle' : 'plain';
+  if (mode === 'plain') {
+    anchor = key;
+    if (chosen.value.size) chosen.value = new Set();
+    open();
+    return;
+  }
+  // A Shift-click selects text in a list: not here.
+  window.getSelection()?.removeAllRanges();
+  chooseRow(key, mode, open);
+}
 
 const tree = computed(() => {
   void changes.value;
@@ -323,6 +380,19 @@ function onTreeKey(e: KeyboardEvent) {
   if (el.getAttribute('role') !== 'treeitem' || e.ctrlKey || (e.metaKey && e.key !== 'Backspace')) return;
   const key = e.key === 'Backspace' && e.metaKey ? 'Delete' : e.key;
   const path = el.dataset.path!;
+  // Shift+↑ and Shift+↓: the range goes on to the row above or below (0149).
+  if (e.shiftKey && !e.altKey && (key === 'ArrowUp' || key === 'ArrowDown')) {
+    const rows = items.value;
+    const at = rows.findIndex((x) => x.path === path);
+    const to = rows[at + (key === 'ArrowUp' ? -1 : 1)];
+    e.preventDefault();
+    e.stopPropagation();
+    if (!to) return;
+    if (!anchor) anchor = keyOf(path, rows[at]!.folder);
+    chooseRow(keyOf(to.path, to.folder), 'range');
+    void focusRow(to.path);
+    return;
+  }
   const action = treeKey(items.value, path, key, e.shiftKey, e.altKey);
   if (!action) return;
   e.preventDefault();
@@ -369,6 +439,8 @@ provide(TREE, {
     return ctx.marks(path);
   },
   select: (path) => ctx.open(path),
+  chosen,
+  click,
   showConflicts: (path) => ctx.openConflicts(path),
   prefetch: (path, now) => ctx.prefetch(path, now),
   toggle,
@@ -435,6 +507,9 @@ revealFolderOf(selected.value);
 .tree-dir.with-text.selected > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
 .tree-dir.with-text > .tree-dir-row .tree-folder { color: var(--text); }
 .tree-dir.with-text.untitled > .tree-dir-row .tree-name { color: var(--muted); font-style: italic; }
+/* Rows chosen together (0149): marked as the open file is, without its weight. */
+.tree-file.chosen > .tree-row, .tree-dir.chosen > .tree-dir-row { background: var(--selected); }
+.tree-file.chosen > .tree-row .tree-name, .tree-dir.chosen > .tree-dir-row .tree-name { color: var(--text); }
 /* A document's row a component would take a drop onto (0146). */
 .tree-file.drop-onto > .tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */

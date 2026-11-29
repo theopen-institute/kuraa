@@ -246,6 +246,16 @@ export interface NavigationContext extends FeatureClientContext {
    * component gives a folder view.
    */
   showFolder(folder: string, view?: string): boolean;
+  /**
+   * Show several files and folders chosen (0149: a folder's ending in `/`) in
+   * the main area, together, in a folder view that offers selections
+   * (`FolderView.selection`; `view` as `feature:view`, else the one last shown
+   * for a selection, else the first). Whether it was: false where none does.
+   * Absent in a core from before it.
+   */
+  showFiles?(paths: string[], view?: string): boolean;
+  /** The files and folders shown together in the main area, if they are (0149), for navigation to mark them. */
+  shownFiles?(): string[] | null;
   /** The folder shown in the main area, if one is (0096), for navigation to mark it. */
   shownFolder(): string | null;
   /** A file's icon, as its type defines it (0023). */
@@ -419,6 +429,12 @@ export interface FolderView {
    */
   offers?(folder: string): boolean;
   /**
+   * Whether it is offered for several files and folders chosen in navigation
+   * too (0149: `showFiles`), shown with them as `ctx.selection()`. Absent: only
+   * for a folder.
+   */
+  selection?: boolean;
+  /**
    * Whether a folder clicked in navigation is shown in it before the view
    * last shown (0142: a set in its list): the folder is what it is for.
    */
@@ -427,8 +443,15 @@ export interface FolderView {
 
 /** What a folder view is given: navigation's, and the folder it shows. */
 export interface FolderViewContext extends NavigationContext {
-  /** The folder shown ('' the top level). */
+  /** The folder shown ('' the top level); '' too where it shows a selection. */
   folder(): string;
+  /**
+   * The files and folders it shows, where it shows those chosen in navigation
+   * rather than a folder (0149): their paths, a folder's ending in `/`, in the
+   * order the file tree shows them; null where it shows a folder. Absent in a
+   * core from before it.
+   */
+  selection?(): string[] | null;
   /** The folder views there are, to switch between (`feature:view`, and what each is called). */
   folderViews(): { key: string; label: string }[];
   /** This view's own key (`feature:view`). */

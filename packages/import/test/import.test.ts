@@ -38,6 +38,27 @@ describe('a Word document', () => {
     expect(planWord('Just words.\n', 'notes', 'chapters', []).items.map((i) => i.kind === 'document' && i.title)).toEqual(['notes']);
   });
 
+  it('gives each document the notes it marks, which pandoc writes all at the end of the file (0135)', () => {
+    const noted = [
+      '# One', '', 'First chapter text.[^1] And more.[^3]', '',
+      '# Two', '', 'Second chapter text.[^2]', '', '```', '[^9]: not a note', '```', '',
+      '# Three', '', 'No notes here.', '',
+      '[^1]: Note for chapter one.', '',
+      '[^2]: Note for chapter two,', '', '    in two paragraphs.', '',
+      '[^3]: Which itself marks another.[^4]', '',
+      '[^4]: The other.', '',
+      '[^5]: One nothing marks.', '',
+    ].join('\n');
+    const bodies = (f: PlannedFolder) => f.items.map((i) => (i.kind === 'document' ? i.body : ''));
+    expect(bodies(planWord(noted, 'notes', 'chapters', []))).toEqual([
+      'First chapter text.[^1] And more.[^3]\n\n[^1]: Note for chapter one.\n\n[^3]: Which itself marks another.[^4]\n\n[^4]: The other.',
+      'Second chapter text.[^2]\n\n```\n[^9]: not a note\n```\n\n[^2]: Note for chapter two,\n\n    in two paragraphs.',
+      'No notes here.\n\n[^5]: One nothing marks.',
+    ]);
+    // Kept whole, as pandoc wrote it.
+    expect(bodies(planWord(noted, 'notes', 'none', []))).toEqual([noted.trim()]);
+  });
+
   it('gives headings’ words without their Markdown, and moves headings up outside code', () => {
     expect(plainTitle('*The* [coast](http://x) \\# 1[^1]')).toBe('The coast # 1');
     expect(headingsUp('## A\n```\n## b\n```\n### C', 1)).toBe('# A\n```\n## b\n```\n## C');

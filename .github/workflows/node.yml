@@ -13,7 +13,8 @@
 # and a later run can build only some platforms (targets: "linux-x64 win-x64"),
 # adding them to it. To build again a Node whose release is published, give
 # rebuild a number: the release is node-v<version>-kuraa.<number>, and
-# fetch-node.mjs's SLIM.release names it.
+# fetch-node.mjs's SLIM.rebuild names it. It is a pre-release, never the latest:
+# servers and the apps ask GitHub for the latest release to update from (0136).
 name: Node
 
 on:
@@ -111,7 +112,7 @@ jobs:
               exit 1
             fi
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Node $v for the Tauri app" --notes "Node $v built by apps/tauri/scripts/build-node.mjs (decision 0135): English-only ICU, without npm, Corepack, Amaro, the inspector and SQLite. Not a release of Kuraa. Pin these checksums in fetch-node.mjs's SLIM."
+            gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Node $v for the Tauri app" --notes "Node $v built by apps/tauri/scripts/build-node.mjs (decision 0135): English-only ICU, without npm, Corepack, Amaro, the inspector and SQLite. Not a release of Kuraa. Pin these checksums in fetch-node.mjs's SLIM."
           fi
           gh release upload "$tag" "${archives[@]}" --clobber
           # SHA256SUMS: every archive in the release, this run's and earlier runs'.
@@ -126,7 +127,7 @@ jobs:
             grep -q -- "-kuraa-$t\." SHA256SUMS || missing+=("$t")
           done
           if [ ${#missing[@]} -eq 0 ]; then
-            gh release edit "$tag" --draft=false
+            gh release edit "$tag" --draft=false --prerelease --latest=false
             echo "Published $tag."
           else
             echo "$tag stays a draft until it holds ${missing[*]}."

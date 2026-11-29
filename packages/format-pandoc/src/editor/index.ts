@@ -272,7 +272,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     ...tableKeys(),
     Tab: chainCommands(tableKeys().Tab!, sinkListItem(n.list_item!)),
     'Shift-Tab': chainCommands(tableKeys()['Shift-Tab']!, liftListItem(n.list_item!)),
-    'Mod-Alt-n': nextConflict,
+    F8: nextConflict,
     ...(ext.keys?.(schema, ctx) ?? {}),
   };
 }
@@ -320,7 +320,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: EDITING, does: 'Leave a code block or table', keys: ['Mod-Enter'] },
   { group: EDITING, does: 'Next cell, previous cell', keys: ['Tab', 'Shift-Tab'], note: 'in a table' },
   { group: EDITING, does: 'Rows and columns', keys: ['Shift-F10'], note: 'in a table; or right-click; select across rows to delete them together' },
-  { group: EDITING, does: 'Next conflict', keys: ['Mod-Alt-n'] },
+  { group: EDITING, does: 'Next conflict', keys: ['F8'] },
 ];
 
 /** A Pandoc markdown editor, optionally extended (R Markdown adds its chunks). */

@@ -1,10 +1,9 @@
 // Document sets' client half (0142): a set's folder marked in the file tree and
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
-// menu; a new set, by name, from the top level's.
+// menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156).
 import { createApp } from 'vue';
 import { defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
-import { folderName } from '@kuraa/kernel';
 import SetView from './SetView.vue';
 import { forget, load, sets, setKnown } from './store.js';
 import { S } from './strings.js';
@@ -15,22 +14,15 @@ const LIST = { paths: ['M2.5 3.5h2v2h-2z', 'M2.5 7h2v2h-2z', 'M2.5 10.5h2v2h-2z'
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 /** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
-async function make(ctx: FeatureClientContext, folder: string, asNew = false): Promise<void> {
+async function make(ctx: FeatureClientContext, folder: string): Promise<void> {
   try {
-    await ctx.request('POST', 'set', { folder, ...(asNew ? { new: true } : {}) });
+    await ctx.request('POST', 'set', { folder });
     setKnown(ctx, folder, true);
     ctx.filesChanged?.();
     if (!ctx.showFolder?.(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
-}
-
-/** A new set at the top level, its name asked for: a folder of that name. */
-async function makeNew(ctx: FeatureClientContext): Promise<void> {
-  const name = await ctx.ui.askText(S.newSetAsk, '', S.newOk);
-  if (!name?.trim()) return;
-  await make(ctx, folderName(name), true);
 }
 
 export const setsClient = defineClientFeature({
@@ -58,11 +50,8 @@ export const setsClient = defineClientFeature({
     },
   }],
   fileMenu(path, ctx): FeatureMenuItem[] {
-    if (!path.endsWith('/')) return [];
     const folder = path.replace(/\/+$/, '');
-    if (!folder) {
-      return [{ label: S.newSet, testid: 'context:new-set', run: () => void makeNew(ctx) }];
-    }
+    if (!path.endsWith('/') || !folder) return [];
     if (sets.value.has(folder)) {
       return [{
         label: S.unmake,

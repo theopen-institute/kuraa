@@ -9,11 +9,8 @@ export const S = {
   mark: 'Document set',
   top: 'Workspace',
   crumbs: 'The folders above it',
-  // The folder's menu, and the top level's.
+  // A folder's menu.
   makeSet: 'Make a document set',
-  newSet: 'New document set…',
-  newSetAsk: 'What is the document set called? (A folder of that name holds its documents.)',
-  newOk: 'Make',
   unmake: 'Stop being a document set…',
   unmakeAsk: (name: string) => `Make ${name} an ordinary folder again? Its documents, and every field in their headers, stay as they are; only the set’s columns, filters and sort are forgotten.`,
   unmakeOk: 'Stop',

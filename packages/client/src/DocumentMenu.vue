@@ -87,7 +87,7 @@ const groups = computed<Item[][]>(() => {
   if (!layout.value && !props.showSource) {
     writing.push({ label: S.menu.find, keys: APP_KEYS.find, testid: 'menu-find', run: () => then(() => emit('find')) });
     if (!props.readOnly) writing.push({ label: S.menu.insertTable, keys: 'Mod-Alt-t', testid: 'menu-insert-table', run: () => then(() => emit('insertTable')) });
-    if (props.conflicts) writing.push({ label: S.menu.nextConflict, keys: 'Mod-Alt-n', testid: 'menu-next-conflict', run: () => then(() => emit('nextConflict')) });
+    if (props.conflicts) writing.push({ label: S.menu.nextConflict, keys: 'F8', testid: 'menu-next-conflict', run: () => then(() => emit('nextConflict')) });
   }
   const versions: Item[] = [{ label: S.menu.saveVersion, testid: 'menu-save-version', run: () => then(() => emit('saveVersion')) }];
   const features: Item[][] = (props.featureGroups ?? []).map((g) => g.map((i) => ('note' in i

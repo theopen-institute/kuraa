@@ -135,7 +135,7 @@ columns, and drag the gap between columns to share the line. The file keeps them
 write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
 follows them ([decision 0130](docs/decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
-`$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and ⌥⌘N goes to
+`$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
 ([decision 0040](docs/decisions/0040-writing-in-the-editor.md)). An empty document says how to start,
 and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and
@@ -164,7 +164,7 @@ where code runs): folders' names and documents' titles become headings, one leve
 down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](docs/decisions/0093-order-and-compile-over-folders.md), [0106](docs/decisions/0106-a-books-own-settings-and-epub.md)).
 
-**Import…** on a folder's menu (or the top level's: ＋, right-clicked) makes a Word document (or
+**Import…** on a folder's menu (or the top level's: ▾ beside ＋) makes a Word document (or
 OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
 of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
 section); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
@@ -222,10 +222,11 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-The sidebar shows the workspace folder, with a button for a new file (＋); right-click the space
-below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
+The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind, a new folder, or Settings; below them, the search field ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
+Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
-settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋** makes an untitled Markdown document at
+settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -251,8 +252,8 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0154](docs/decisions/0154-search-by-words.md)) is beside **+**
-at the top of the sidebar ([decision 0065](docs/decisions/0065-no-menu.md)). There is no Sync button:
+[0154](docs/decisions/0154-search-by-words.md)) is the field under the workspace's name: what it finds
+is listed in the files' place until the field is cleared (Escape, or ×: [0156](docs/decisions/0156-the-sidebars-header.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
 

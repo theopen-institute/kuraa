@@ -77,6 +77,13 @@ export interface ClientFeature {
    */
   folderViews?: FolderView[];
   /**
+   * A search of the workspace (0156): what navigation's search field finds. The
+   * layout draws the field and, while something is typed in it, shows what this
+   * finds where the files were (the sidebar: in the file tree's place). The
+   * first feature in use with one is the workspace's.
+   */
+  search?: FeatureSearch;
+  /**
    * Extension points of its own (0146), client side: tokens made with
    * extensionPoint() under its own id (`files.rows`), for other components'
    * client halves to contribute to; it reads them with `ctx.contributions(point)`.
@@ -149,9 +156,21 @@ export interface LayoutContext extends FeatureClientContext {
   newMenuOpen(): boolean;
   /** A new document, at once (0097: ＋): opened with the cursor in its title, no file until something is written in it. */
   newDocument(): void;
-  /** The workspace's panels with an icon (Search), to offer as buttons. */
+  /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
+  newDocumentKeys(): string;
+  /** The workspace's panels with an icon, to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   askPanel(feature: string, id: string): void;
+  /**
+   * The workspace's search (0156), where a feature in use has one: what its
+   * field says while empty, what it finds (a tooltip), and the keys that put
+   * the cursor in it. Null: no search to offer.
+   */
+  search(): { placeholder: string; hint?: string; keys?: string } | null;
+  /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
+  mountSearch(element: HTMLElement, field: SearchField): () => void;
+  /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
+  onSearchAsked(fn: () => void): () => void;
   /** The navigation views that are on, from every feature, each to draw where the layout chooses. */
   views(): { key: string; label: string; mount(element: HTMLElement): () => void }[];
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
@@ -877,6 +896,39 @@ export interface FeaturePanelContext extends FeatureClientContext {
   close(): void;
   /** A dialog's (0092): while held, Escape and a click outside do not close it (something it started is under way). */
   holdOpen(hold: boolean): void;
+}
+
+/**
+ * A search of the workspace (0156): the layout's field, and what it finds,
+ * drawn by the feature where the layout puts it.
+ */
+export interface FeatureSearch {
+  /** What the field says while empty ("Search"). */
+  placeholder: string;
+  /** How it finds things, for the field's tooltip. */
+  hint?: string;
+  /** Keys that put the cursor in the field, as key bindings write them; the client binds them while the feature is on. */
+  keys?: string;
+  /** What the shortcuts sheet says its keys do: the placeholder, if not said. */
+  help?: string;
+  /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
+  mount(element: HTMLElement, ctx: FeatureSearchContext): () => void;
+}
+
+/** The layout's search field, as the search sees it. */
+export interface SearchField {
+  /** What is typed in it now. */
+  query(): string;
+  /** Be told as that changes. Returns how to stop. */
+  onQuery(fn: () => void): () => void;
+  /** Put the cursor back in it (↑ from the first result). */
+  focus(): void;
+  /** Be told when ↓ is pressed in it: the results take the focus. Returns how to stop. */
+  onDown(fn: () => void): () => void;
+}
+
+export interface FeatureSearchContext extends FeatureClientContext {
+  field: SearchField;
 }
 
 /** A part of Settings the feature draws. */

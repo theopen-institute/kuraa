@@ -4,7 +4,7 @@
 // script, bundled into build/bridge.js). The launcher page uses home, openFolder
 // and join; the client reads config at start-up, uses leave from Settings, picks
 // folders with the system's dialog, asks the system's spell checker, and is told
-// when the app's menu asks for Settings, Open Folder or the Help sheet, and when
+// when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser
 // (decision 0047). The shell (src-tauri/src/bridge.rs) answers each call only from
 // the pages it is for.
@@ -96,10 +96,11 @@ if (isAppPage || config) {
           restartToUpdate: () => void invoke('restart_to_update'),
         }
       : {}),
-    // The app's menu: Settings (⌥⌘,), Open Folder (⌘O), and Help's Markdown and Shortcuts: the page shows them.
+    // The app's menu: Settings (⌥⌘,), New Document (⌘N, 0156), Open Folder (⌘O), and Help's Markdown and Shortcuts: the page does them.
     onPreferences: (show) => listen('preferences', () => show()),
     onOpenFolder: (show) => listen('open-folder', () => show()),
     onHelp: (show) => listen('help', () => show()),
+    onNewDocument: (make) => listen('new-document', () => make()),
     // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
     spellingSuggestions: (word) => invoke<string[] | null>('spelling', { word: String(word) }).catch(() => null),
     addToDictionary: (word) => void invoke('learn_word', { word: String(word) }).catch(() => undefined),

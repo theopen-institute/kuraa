@@ -16,7 +16,11 @@
 //   dot (hidden) or a hyphen (read as an option).
 // - Unique in its folder whatever the extension (notes.md and notes.Rmd would
 //   both render to notes.html): a number is added, notes-2.
-// - A title with no Latin letters or digits at all gets "untitled".
+// - Other scripts written in Latin letters first (any-ascii: Война и мир →
+//   voyna-i-mir, 東京 → dongjing; 0156), so a title in any script names its file.
+// - A title with no letters or digits at all (or only emoji) gets "untitled".
+import anyAscii from 'any-ascii';
+
 const MAX = 60;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
 const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', þ: 'th', ł: 'l', ı: 'i', ŋ: 'n', '&': ' and ' };
@@ -24,7 +28,11 @@ const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o',
 /** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study'. */
 export function slugify(title: string): string {
   let s = title.toLowerCase().replace(/[ßæœøđðþłıŋ&]/g, (c) => SPECIAL[c] ?? c);
-  s = s.normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  // Accents off Latin letters; other scripts' marks kept for any-ascii, whose letters they may be part of (й → y).
+  s = s.normalize('NFKD').replace(/(\p{Script=Latin})[̀-ͯ]+/gu, '$1');
+  // What is left of other scripts, in Latin letters (lowercased again: Chinese comes capitalised by syllable); emoji
+  // dropped, which it would name (:grinning:).
+  if (/[^\x00-\x7f]/.test(s)) s = anyAscii(s.normalize('NFC').replace(/\p{Extended_Pictographic}/gu, ' ')).toLowerCase();
   // Apostrophes join a word (don't → dont); anything else that is not a letter or digit separates.
   s = s.replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   if (s.length > MAX) {

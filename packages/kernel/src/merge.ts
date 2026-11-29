@@ -178,11 +178,29 @@ export function mergeLines(base: string, a: string, b: string, sides: [MergeSide
 export const countMarkers = (text: string): number => (text.match(/^<<<<<<< /gm) ?? []).length;
 
 /**
+ * Scripts written without spaces between words (0156): Chinese, Japanese, Yi;
+ * Thai, Lao, Khmer, Burmese and the other scripts of South-East Asia that put no
+ * space between words. (Korean, Tibetan and Ethiopic mark their words.) With
+ * Japanese's long-vowel mark, which is in no script of its own.
+ */
+const UNSPACED = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\p{Script=Yi}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tai_Le}\p{Script=New_Tai_Lue}\p{Script=Tai_Tham}\p{Script=Tai_Viet}\p{Script=Balinese}\p{Script=Javanese}ーｰ`;
+/** Burmese's, Khmer's and Tai Tham's signs that stack the next consonant under the one before. */
+const STACK = '္្᩠';
+/**
+ * A character of a script without spaces, with its marks (vowel signs, tone
+ * marks, a consonant stacked under it): never a mark parted from its letter. A
+ * word of a script with spaces, its marks in it. Or a single other character.
+ * No dictionary, so the same on every device whatever its ICU (0025).
+ */
+const TOKEN = new RegExp(String.raw`^\s+|[${UNSPACED}](?:[${STACK}]\p{L}|\p{M})*\s*|(?:(?![${UNSPACED}])[\p{L}\p{N}\p{M}_'’-])+\s*|[^\s]\s*`, 'gu');
+
+/**
  * Words and single other characters, each with the space after it: what prose
  * is merged by. Keeping the space with the word puts two insertions at the same
- * place in the same gap, so they meet as a conflict instead of interleaving.
+ * place in the same gap, so they meet as a conflict instead of interleaving. In
+ * scripts written without spaces, each character (with its marks) is one.
  */
-export const wordTokens = (text: string): string[] => text.match(/^\s+|[\p{L}\p{N}_'’-]+\s*|[^\s]\s*/gu) ?? [];
+export const wordTokens = (text: string): string[] => text.match(TOKEN) ?? [];
 
 /** Merge text word by word; null if both sides changed the same words differently. */
 export function mergeWords(base: string, a: string, b: string): string | null {

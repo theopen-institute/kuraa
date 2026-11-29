@@ -62,6 +62,21 @@ describe('the updater manifest', () => {
     expect(Object.keys(read(win, 'latest.json').platforms).sort()).toEqual([`linux-${cpu}`, `linux-${cpu}-deb`, `linux-${cpu}-rpm`, `windows-${cpu}`]);
   });
 
+  it("gathers each platform's code on its own into latest.json's code (0145)", () => {
+    const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
+    run(['part', '--bundle', dir, '--os', 'windows']);
+    const part = (key: string, shell: string) => ({ version, code: { [key]: { shell, manifest: at(`m-${key}.json`), signature: 'sig', archive: at(`a-${key}.tar.gz`) } } });
+    writeFileSync(join(dir, 'code-win-x64.json'), JSON.stringify(part('windows-x86_64', 'shell-w')));
+    writeFileSync(join(dir, 'code-mac-arm64.json'), JSON.stringify(part('darwin-aarch64', 'shell-m')));
+    run(['merge', dir]);
+    const code = (read(dir, 'latest.json') as unknown as { code: Record<string, { shell: string }> }).code;
+    expect(Object.keys(code).sort()).toEqual(['darwin-aarch64', 'windows-x86_64']);
+    expect(code['darwin-aarch64'].shell).toBe('shell-m');
+    // Code of another version: not merged.
+    writeFileSync(join(dir, 'code-mac-arm64.json'), JSON.stringify({ ...part('darwin-aarch64', 'shell-m'), version: '0.0.1' }));
+    expect(() => run(['merge', dir])).toThrow(/versions/);
+  });
+
   it("says where the release's notes are: its GitHub page, or KURAA_RELEASE_NOTES (0143)", () => {
     const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', dir, '--os', 'windows']);

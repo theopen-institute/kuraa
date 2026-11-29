@@ -15,7 +15,10 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createConnection, type AddressInfo, type Socket } from 'node:net';
+import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
@@ -345,6 +348,175 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     expect((await textOf(app, 'update-notes')).trim()).toBe('Release notes');
   } finally {
     await app.quit();
+  }
+});
+
+/** The platform as latest.json names it. */
+const UPDATER_KEY = `${{ darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform as string]}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
+const tauriCli = (...args: string[]) => execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'exec', 'tauri', ...args], { cwd: ROOT, stdio: 'pipe', shell: process.platform === 'win32' });
+
+/**
+ * A release served on this computer, as GitHub serves one: latest.json, naming the whole app (never fetched here) and
+ * this platform's code on its own, made from the code this app carries with a line of its own, signed with a key
+ * made for the test. What was asked for, by path.
+ */
+async function serveCodeRelease(version: string, o: { broken?: boolean } = {}): Promise<{ url: string; key: string; asked: string[]; close: () => void }> {
+  const { codeFiles, codeManifest } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
+    codeFiles: (dir: string) => [string, string][];
+    codeManifest: (files: [string, string][], shell: string, v: string) => object;
+  };
+  const { shellFingerprint } = (await import('../../apps/tauri/scripts/shell-fingerprint.mjs' as string)) as { shellFingerprint: () => string };
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
+  const keyFile = join(dir, 'updater.key');
+  tauriCli('signer', 'generate', '--ci', '-p', '', '-w', keyFile);
+  // The code as built, with a line saying it is the code downloaded.
+  const code = join(dir, 'code');
+  cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true, filter: (p) => !p.includes('native') });
+  // Broken: it stops at once, before it has answered the shell.
+  const body = o.broken ? 'process.exit(3);\n' : readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
+  writeFileSync(join(code, 'kuraa-desktop.mjs'), `console.error('[code-test] ${version} runs');\n${body}`);
+  const files = codeFiles(code);
+  const base = `Kuraa-${version}-code`;
+  writeFileSync(join(dir, `${base}.json`), `${JSON.stringify(codeManifest(files, shellFingerprint(), version), null, 2)}\n`);
+  tauriCli('signer', 'sign', '-f', keyFile, '-p', '', join(dir, `${base}.json`));
+  writeFileSync(join(dir, 'files.txt'), `${files.map(([rel]) => rel).join('\n')}\n`);
+  execFileSync('tar', ['-czf', join(dir, `${base}.tar.gz`), '-C', code, '-T', join(dir, 'files.txt')], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname).slice(1);
+    asked.push(path);
+    const file = join(dir, basename(path));
+    if (!path || !existsSync(file)) return void res.writeHead(404).end();
+    res.writeHead(200).end(readFileSync(file));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const latest = {
+    version,
+    pub_date: new Date().toISOString(),
+    platforms: { [UPDATER_KEY]: { signature: 'the whole app, never fetched here', url: `${url}/whole-app.tar.gz` } },
+    code: { [UPDATER_KEY]: { shell: shellFingerprint(), manifest: `${url}/${base}.json`, signature: readFileSync(join(dir, `${base}.json.sig`), 'utf8').trim(), archive: `${url}/${base}.tar.gz` } },
+  };
+  writeFileSync(join(dir, 'latest.json'), JSON.stringify(latest));
+  return { url, key: readFileSync(`${keyFile}.pub`, 'utf8').trim(), asked, close: () => server.close() };
+}
+
+test('updates: a release with code for this shell is taken as its code alone, run from the next start, and not if it changed since (0145)', async () => {
+  test.setTimeout(180_000);
+  const release = await serveCodeRelease('9.9.9');
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
+  // What the updates window says ('' while it opens).
+  const updatesSay = (app: Launched) => app.evaluate<string>(`document.getElementById('message')?.textContent ?? ''`, 'updates').catch(() => '');
+  try {
+    // Check for Updates…: the code alone is downloaded, checked, and put in place for the next start.
+    let app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+    try {
+      await openNotes(app);
+      await app.menu('updates');
+      await expect.poll(() => app.windows()).toContain('updates');
+      await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is ready.');
+      expect(existsSync(join(data, 'code/9.9.9/kuraa-desktop.mjs'))).toBe(true);
+      expect(release.asked).toContain('Kuraa-9.9.9-code.tar.gz');
+      expect(release.asked).not.toContain('whole-app.tar.gz');
+      expect(app.output()).not.toContain('[code-test] 9.9.9 runs');
+    } finally {
+      await app.quit();
+    }
+
+    // Started again: the code downloaded runs, saying its version; nothing newer to have.
+    app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+    try {
+      await openNotes(app);
+      expect(app.output()).toContain('[code-test] 9.9.9 runs');
+      await app.menu('updates');
+      await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is the latest version.');
+    } finally {
+      await app.quit();
+    }
+
+    // Changed since it was downloaded: not run, and gone; the app runs the code it carries.
+    writeFileSync(join(data, 'code/9.9.9/web/index.html'), '<!doctype html><p>changed</p>\n');
+    app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+    try {
+      await openNotes(app);
+      expect(app.output()).not.toContain('[code-test] 9.9.9 runs');
+      expect(existsSync(join(data, 'code/9.9.9'))).toBe(false);
+    } finally {
+      await app.quit();
+    }
+  } finally {
+    release.close();
+  }
+});
+
+/**
+ * The app that started again by itself (not the test's child), through the control file it says where it listens in
+ * anew. Called once the first has gone: whatever answers at the address the file names is the one started again.
+ */
+async function attach(control: string): Promise<{ ask: <T>(r: object) => Promise<T>; quit: () => Promise<void> }> {
+  const connect = () =>
+    new Promise<Socket>((done, fail) => {
+      const [port] = readFileSync(control, 'utf8').trim().split(' ');
+      const s = createConnection({ host: '127.0.0.1', port: Number(port) }, () => done(s));
+      s.once('error', fail);
+    });
+  let socket: Socket | null = null;
+  const until = Date.now() + 30_000;
+  while (!socket) {
+    socket = await connect().catch(() => null);
+    if (!socket && Date.now() > until) throw new Error('The app did not start again');
+    if (!socket) await new Promise((r) => setTimeout(r, 100));
+  }
+  const [, code] = readFileSync(control, 'utf8').trim().split(' ');
+  socket.write(`${code}\n`);
+  const replies: ((v: { ok?: unknown; error?: string }) => void)[] = [];
+  createInterface({ input: socket }).on('line', (line) => replies.shift()?.(JSON.parse(line) as { ok?: unknown; error?: string }));
+  socket.on('error', () => undefined);
+  const closed = new Promise<void>((done) => socket.once('close', () => done()));
+  const ask = <T>(r: object) =>
+    new Promise<T>((done, fail) => {
+      replies.push((v) => (v.error !== undefined ? fail(new Error(v.error)) : done(v.ok as T)));
+      socket.write(`${JSON.stringify(r)}\n`);
+    });
+  return { ask, quit: async () => (await ask({ op: 'quit' }).catch(() => undefined), await closed) };
+}
+
+test('updates: code downloaded that does not start is marked bad, the app starts again with its own, and that code is not taken again (0145)', async () => {
+  test.setTimeout(180_000);
+  const release = await serveCodeRelease('9.9.9', { broken: true });
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
+  try {
+    const app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+    try {
+      await app.menu('updates');
+      await expect.poll(() => app.evaluate<string>(`document.getElementById('message')?.textContent ?? ''`, 'updates').catch(() => ''), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is ready.');
+    } finally {
+      await app.quit();
+    }
+
+    // Started again: the code stops before it answers; marked bad, and the app starts again by itself, with its own.
+    const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
+    const first = spawn(TAURI_APP, ['--workspaces', mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'))], {
+      env: { ...process.env, ...env, KURAA_TEST_CONTROL: control, KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1', KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-person-')), 'person.json') },
+      stdio: 'ignore',
+    });
+    await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
+    const again = await attach(control);
+    try {
+      await expect.poll(() => again.ask<string>({ op: 'eval', js: 'location.href', window: 'main' }).catch(() => ''), { timeout: 30_000 }).toMatch(/127\.0\.0\.1/);
+      // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).
+      const archives = release.asked.filter((p) => p.endsWith('-code.tar.gz')).length;
+      await again.ask({ op: 'menu', id: 'updates' });
+      await expect.poll(() => release.asked.includes('whole-app.tar.gz'), { timeout: 60_000 }).toBe(true);
+      expect(release.asked.filter((p) => p.endsWith('-code.tar.gz')).length).toBe(archives);
+    } finally {
+      await again.quit();
+    }
+  } finally {
+    release.close();
   }
 });
 

@@ -802,6 +802,15 @@ folder, the https URL in `KURAA_RELEASE_NOTES` when the manifests are made. It t
 signed with the key whose public half is built in (`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
 built does not update itself.
 
+**Code-only updates** ([0145](docs/decisions/0145-code-only-updates.md)): a release whose changes are
+all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
+Mac). Each release publishes, for each platform, its code (`Kuraa-<version>-code-<target>.tar.gz`), a
+manifest of it signed with the same key, and the fingerprint of the shell it runs on: the Rust program,
+its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
+whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
+start, checking it again each time; anything else (a change to the shell, a new Node) is the whole app.
+Code that does not start is marked bad: the app starts again with its own, and takes that release whole.
+
 Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
 `latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this
 app, with its data ([0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.md)).

@@ -25,11 +25,17 @@
 // With KURAA_UPDATES the build is a release, and stops here if what signs it is
 // missing (0136; release-inputs.mjs says what, and KURAA_UNSIGNED). Without, it
 // is signed with what there is, or not at all.
+//
+// Code-only updates (0145): the shell's fingerprint (shell-fingerprint.mjs) is built into
+// it (KURAA_SHELL); and a release's code is packed and signed on its own as well
+// (code-package.mjs), for copies with this shell to take without the whole app.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { argv, env, execPath, platform, stdout } from 'node:process';
+import { codePackage } from './code-package.mjs';
 import { missingForRelease } from './release-inputs.mjs';
+import { shellFingerprint } from './shell-fingerprint.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const test = argv.includes('--test');
@@ -71,7 +77,11 @@ const args = ['exec', 'tauri', 'build', '--config', overlay, ...(bundles ? ['--b
 // before Tauri is done with it).
 const buildEnv = { ...env };
 if (platform === 'darwin') delete buildEnv.APPLE_SIGNING_IDENTITY;
+// The shell's fingerprint, built in: code downloaded on its own runs only on the shell it was made for (0145).
+buildEnv.KURAA_SHELL = shellFingerprint();
 // The test build is a release build too (as fast, and as the person's), told apart by its feature alone.
 execFileSync('pnpm', args, { cwd: APP, stdio: 'inherit', env: buildEnv, shell: platform === 'win32' });
 if (platform === 'darwin') execFileSync(execPath, [join(APP, 'scripts/package-mac.mjs'), ...(test ? ['--test'] : [])], { stdio: 'inherit' });
-stdout.write(`build: done${updates ? `, updating from ${updates}` : test ? ' (for the tests)' : ', not updating itself (no KURAA_UPDATES)'}\n`);
+// A release's code on its own, signed as its full update is (0145).
+if (updates && env.TAURI_SIGNING_PRIVATE_KEY) codePackage();
+stdout.write(`build: done${updates ? `, updating from ${updates}` : test ? ' (for the tests)' : ', not updating itself (no KURAA_UPDATES)'}, shell ${buildEnv.KURAA_SHELL.slice(0, 12)}…\n`);

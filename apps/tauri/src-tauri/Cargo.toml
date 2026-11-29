@@ -24,6 +24,14 @@ url = "2"
 getrandom = "0.3"
 tokio = { version = "1", features = ["sync", "time"] }
 tauri-plugin-single-instance = "2"
+# Code-only updates (src/code.rs, decision 0145): the same as Tauri's updater uses, so nothing more is built.
+minisign-verify = "0.3"
+sha2 = "0.10"
+semver = "1"
+flate2 = "1"
+tar = "0.4"
+# TLS as the updater has it (rustls, its crypto provider installed by the updater before anything is downloaded).
+reqwest = { version = "0.13", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

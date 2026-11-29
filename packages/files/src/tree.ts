@@ -18,19 +18,25 @@ export interface TreeItem {
   level: number;
   /** A folder showing what is in it. */
   expanded: boolean;
+  /** A folder that is one thing, never opened (0149: a document set): shown, not opened. */
+  whole?: boolean;
 }
 
-/** The rows the sidebar shows, top to bottom, each folder's in its order; nothing inside a closed folder. */
-export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, level = 1): TreeItem[] {
+/** The rows the sidebar shows, top to bottom, each folder's in its order; nothing inside a closed folder, or one that is whole. */
+export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, whole: (folder: string) => boolean = () => false, level = 1): TreeItem[] {
   const out: TreeItem[] = [];
   for (const c of root.children) {
     if (c.file) {
       out.push({ path: c.file.path, folder: false, level, expanded: false });
       continue;
     }
+    if (whole(c.folder.path)) {
+      out.push({ path: c.folder.path, folder: true, level, expanded: false, whole: true });
+      continue;
+    }
     const expanded = !collapsed.has(c.folder.path);
     out.push({ path: c.folder.path, folder: true, level, expanded });
-    if (expanded) out.push(...visibleItems(c.folder, collapsed, level + 1));
+    if (expanded) out.push(...visibleItems(c.folder, collapsed, whole, level + 1));
   }
   return out;
 }
@@ -38,12 +44,13 @@ export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, level
 /** What a key does on a row of the tree. */
 export type TreeAction =
   | { kind: 'focus'; path: string }
-  | { kind: 'expand' | 'collapse' | 'open' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
+  | { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
 
 /**
  * The tree's keys, as a tree view has them: ↑ ↓ Home End move; → opens a
  * folder, or goes into an open one; ← closes it, or goes up to the folder
- * around; Enter (or Space) opens a file or opens and closes a folder; F2
+ * around; Enter (or Space) opens a file or opens and closes a folder (shows a
+ * whole one, 0149, which → does not open); F2
  * renames; Delete deletes; Shift+F10 (or the menu key) shows its menu; Alt+↑
  * and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
  */
@@ -62,7 +69,7 @@ export function treeKey(items: readonly TreeItem[], current: string, key: string
     case 'Home': return focus(0);
     case 'End': return focus(items.length - 1);
     case 'ArrowRight':
-      if (!item.folder) return null;
+      if (!item.folder || item.whole) return null;
       if (!item.expanded) return { kind: 'expand', path: item.path };
       return items[i + 1]?.level === item.level + 1 ? focus(i + 1) : null;
     case 'ArrowLeft': {
@@ -72,6 +79,7 @@ export function treeKey(items: readonly TreeItem[], current: string, key: string
     }
     case 'Enter':
     case ' ':
+      if (item.whole) return { kind: 'show', path: item.path };
       return item.folder ? { kind: item.expanded ? 'collapse' : 'expand', path: item.path } : { kind: 'open', path: item.path };
     case 'F2': return { kind: 'rename', path: item.path };
     case 'Delete': return { kind: 'delete', path: item.path };
@@ -98,6 +106,8 @@ export interface TreeContext {
   onto: Ref<string | null>;
   /** Features' marks on a file or folder (its path ending in `/`). */
   marksOf(path: string): FileMark[];
+  /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
+  wholeFolderOf(path: string | null): string | null;
   select(path: string): void;
   /** Open a file at its first conflict. */
   showConflicts(path: string): void;

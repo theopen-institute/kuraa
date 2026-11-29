@@ -57,6 +57,18 @@ describe('the file tree for the keyboard', () => {
     expect(treeKey(all, 'a.md', 'x')).toBeNull();
   });
 
+  it('never opens a folder that is one thing (0149: a document set): shown with Enter, → does nothing', () => {
+    const whole = visibleItems(buildTree(files), new Set(), (f) => f === 'notes');
+    expect(whole.map((x) => x.path)).toEqual(['notes', 'a.md', 'b.md', 'data.bin']);
+    expect(whole[0]).toMatchObject({ folder: true, expanded: false, whole: true });
+    expect(treeKey(whole, 'notes', 'Enter')).toEqual({ kind: 'show', path: 'notes' });
+    expect(treeKey(whole, 'notes', ' ')).toEqual({ kind: 'show', path: 'notes' });
+    expect(treeKey(whole, 'notes', 'ArrowRight')).toBeNull();
+    expect(treeKey(whole, 'notes', 'ArrowLeft')).toBeNull();
+    // Inside an open folder, only the whole one is shut.
+    expect(visibleItems(buildTree(files), new Set(), (f) => f === 'notes/deep').map((x) => x.path)).toEqual(['notes', 'notes/deep', 'notes/x.md', 'a.md', 'b.md', 'data.bin']);
+  });
+
   it('lands on the first row when the row with focus has gone', () => {
     expect(treeKey(items(), 'gone.md', 'ArrowDown')).toEqual({ kind: 'focus', path: 'notes' });
   });

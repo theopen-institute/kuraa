@@ -14,7 +14,7 @@
 **Status: built, in part.** The owner asked for a review of the whole application (bugs, risks,
 areas for improvement), then to start fixing what it found. Seven reviews, one to an area (the
 host, the network of devices, running code, the client, the formats, the components, the shells
-and releases), found some eighty things. These are the first fourteen fixed, the worst first; each
+and releases), found some eighty things. These are the first fifteen fixed, the worst first; each
 has a test, and what is not done yet is at the end.
 
 ## The host
@@ -66,6 +66,26 @@ has a test, and what is not done yet is at the end.
   refused now follows the history: a change takes a refused one up only made on top of it; at a
   merge it stands unless the merge has the file as it is on a side where nothing is refused.
   Devices judge alike only on the same rule, so `PROTOCOL` is 14.
+
+- **A history of permissions far larger than people make no longer holds or stops the program.**
+  Anyone in a workspace may make `admit` operations, as many as they like; every device keeps
+  them and passes them on. Working the policy out kept, for each operation, the whole policy
+  before it and the names of all in its past: 1.1 GB for 4,000 made one after another, and out of
+  memory at 8,000, on every device, at every start. Now a past is bits by place in the order
+  (`Past`), what is kept of the policy before each is the little later asked of it (`Before`),
+  and the line is applied in place: 39 MB for the 4,000, and 8,000 in under three seconds.
+  That leaves operations made side by side, each judged by its own past put together afresh:
+  the cube of their number (36 seconds for 1,000 in two lines), which someone can make by design.
+  So the working out counts what it does (`WORK_MOST`, the same count on every device for the
+  same operations) and stops past it, as it does past `OPERATIONS_MOST` operations, saying so
+  (`PolicyTooLarge`); and records that would make it so are not kept (`Identity.takeRecords`
+  sets the records back as they were, and remembers those refused, so they are not worked out
+  again each time a device passes them on). The device goes on with the policy it had, says why
+  in its log and under **This device** (`tooLarge`), and takes what people do make as ever.
+  Not a rule of the policy: nothing changes in what counts, and `PROTOCOL` is not changed for it.
+  What it does not do: a device that took such records before this, or made them itself, cannot
+  work its policy out, and says so instead of syncing; and the devices that refuse them wait for
+  ever for work that names them. A workspace so filled has no way back yet (see below).
 
 ## The client
 
@@ -129,9 +149,12 @@ Each of these is the owner's to decide before it is built.
   signature** (0051 says trust is the signature; that holds on macOS and signed Windows), and a
   `.deb` or `.rpm` installs as root. It needs a key and a signing step in the release workflow,
   as the server has, or no self-update of packages until the Tauri app ships.
-- **Nothing bounds the policy operations one device adds**, and working the policy out grows
-  faster than their number: some thousands, from one member, stall or stop every device, and
-  stay. A cap is a rule every device must apply alike: a change to the policy itself.
+- **Nothing in the policy bounds the operations one person adds.** A device now refuses a history
+  it cannot work out (above), which keeps it running; the workspace is still spoilt for those who
+  took it. A cap in the rules themselves (so many operations a person, an `admit` already made
+  counting for nothing, neither to be named as a parent) is a change to the policy every device
+  must apply alike, by the owner's `rules` (0121); and a workspace so filled needs a way to be
+  founded again, which only workspaces from before 0066 have.
 - **What a session may not see is fixed when it starts; R's package cache is written by any
   workspace's installs; `.kuraa/run.json` builds images where installs are off; sessions are
   not capped.** The running-code review, findings 3 to 6.

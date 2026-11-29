@@ -1811,7 +1811,10 @@ export class PeerNode {
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on. */
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     const before = new Set((await this.identity.members()).map((m) => m.key));
+    const stood = this.identity.tooLarge;
     const taken = await this.identity.takeRecords(records);
+    // Said once (0135): the records offered were not kept.
+    if (this.identity.tooLarge && !stood) this.o.log(`peers: ${this.identity.tooLarge}`);
     if (!taken.length) return;
     // Out (0072): dropped, its key revoked, or its person taken out.
     const removed = new Set(await this.identity.removed());

@@ -26,7 +26,7 @@ import type { Git } from '../git.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, grantMessage, isGroupName, linkGrantMessage, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, grantMessage, isGroupName, linkGrantMessage, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { evaluateLegacy, frozenPolicy, mayRefound, type LegacySnapshot } from './legacy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person } from './person.js';
@@ -1438,16 +1438,54 @@ export class Identity {
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
     return this.serial(async () => {
       // Kept all at once, written down once (not the whole file again for each).
-      const taken = await this.batch(() => this.takeNow(list));
+      const taken = await this.batch(async () => {
+        const was = await this.records();
+        try {
+          const kept = await this.takeNow(list);
+          // What they make of the policy can be worked out, or none of them is kept (0135).
+          if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.policy();
+          return kept;
+        } catch (e) {
+          if (!(e instanceof PolicyTooLarge)) throw e;
+          await this.setBack(was, e);
+          return [];
+        }
+      });
       // A workspace from before 0066: pinned to the genesis that founds it again, once that is here (0078).
       if (taken.some((r) => r.kind === 'policy' && r.op?.t === 'genesis') && !(await this.pin()) && (await this.adoptRefounding())) await this.syncRemotesOrLater();
       return taken;
     });
   }
 
+  /**
+   * Why this workspace's records are no longer taken here, if they are not (0135): with those last
+   * offered, its history of permissions was more than is worked out (PolicyTooLarge). Someone in
+   * the workspace made far more operations than people do, by design; every device they reach
+   * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
+   * and takes none of them, nor (as each device passes them on with the rest) what comes with them.
+   */
+  tooLarge: string | null = null;
+  /** Records offered and not kept for that, by signature: not worked out again each time they are passed on. */
+  private readonly refused = new Set<string>();
+
+  /** The records as they were before some were taken that made the policy too large to work out; those, remembered as refused. */
+  private async setBack(was: MemberRecord[], why: PolicyTooLarge): Promise<void> {
+    const had = new Set(was.map((r) => r.sig));
+    // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
+    if (this.refused.size > 100_000) this.refused.clear();
+    for (const r of await this.records()) if (!had.has(r.sig)) this.refused.add(r.sig);
+    if (this.pending) this.pending = { list: was, changed: true };
+    else await this.writeRecords(was);
+    this.policyMemo = null;
+    this.tooLarge = why.message;
+    // What taking them did to git's settings (remotes, the secret), as the records kept say.
+    this.unapplied = true;
+    await this.reconcileNow().catch(() => undefined);
+  }
+
   private async takeNow(list: unknown[]): Promise<MemberRecord[]> {
     if (this.unapplied) await this.reconcileNow();
-    const known = new Set((await this.records()).map((r) => r.sig));
+    const known = new Set([...(await this.records()).map((r) => r.sig), ...this.refused]);
     let waiting = list.map(readRecord).filter((r): r is MemberRecord => !!r && !known.has(r.sig));
     const taken: MemberRecord[] = [];
     if (!waiting.length) return taken;

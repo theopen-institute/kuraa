@@ -121,10 +121,21 @@ local({
 
   # install.packages() and remove.packages() ask the host: the library is
   # read-only here and there is no network. The chunk waits for the answer.
+  # Each asking has a number, which its answer carries: the answer to an asking
+  # whose chunk was interrupted comes when the host has done with it, and is
+  # not the answer to the next chunk's asking.
+  asked <- 0L
   ask_host <- function(type, pkgs) {
     pkgs <- as.character(unlist(pkgs))
-    send(list(type = type, refs = I(pkgs)))
-    answer <- jsonlite::fromJSON(readLines(con, n = 1L), simplifyVector = FALSE)
+    asked <<- asked + 1L
+    id <- asked
+    send(list(type = type, id = id, refs = I(pkgs)))
+    repeat {
+      line <- readLines(con, n = 1L, warn = FALSE)
+      if (!length(line)) stop("The host went away before it answered.", call. = FALSE)
+      answer <- tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
+      if (is.list(answer) && identical(answer$type, "done") && isTRUE(answer$id == id)) break
+    }
     if (!isTRUE(answer$ok)) stop(answer$message, call. = FALSE)
     message(answer$message)
     invisible(NULL)

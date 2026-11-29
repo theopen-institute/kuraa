@@ -137,9 +137,12 @@ class RSession implements EngineSession {
     } else if (msg.type === 'install' || msg.type === 'remove') {
       // install.packages() / remove.packages() in a chunk: the host does it; the chunk waits.
       const names = Array.isArray(msg.refs) ? msg.refs.filter((r): r is string => typeof r === 'string') : [];
+      // The answer carries the asking's number (0135): one that comes after its chunk was interrupted
+      // is then not read by the next chunk's install.packages() as its own.
+      const id = typeof msg.id === 'number' && Number.isSafeInteger(msg.id) ? msg.id : null;
       void (msg.type === 'install' ? this.ctx.install(names) : this.ctx.remove(names))
         .catch((e: Error) => ({ ok: false, message: e.message }))
-        .then((r) => this.send(proc, { type: 'done', ok: r.ok, message: r.message }));
+        .then((r) => this.send(proc, { type: 'done', id, ok: r.ok, message: r.message }));
     } else if (msg.type === 'result' && this.waiting && this.waiting.id === msg.id) {
       const w = this.waiting;
       this.waiting = null;

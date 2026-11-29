@@ -150,6 +150,25 @@ describe('the R session', () => {
     expect(refs).toEqual([['dplyr']]);
   });
 
+  it('answers install.packages() with the number of its asking (0135)', async () => {
+    const answers: Record<string, unknown>[] = [];
+    const { environment } = standIn((d) => void (async () => {
+      d.say({ type: 'ready', r: 'R' });
+      d.say({ type: 'install', id: 7, refs: ['dplyr'] });
+      d.say({ type: 'remove', id: 'seven', refs: ['dplyr'] });
+      answers.push((await d.requests.next()).value as Record<string, unknown>, (await d.requests.next()).value as Record<string, unknown>);
+    })());
+    const session = rEngine.open(context(environment));
+    await session.ready;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(answers).toEqual([
+      { type: 'done', id: 7, ok: true, message: 'Installed.' },
+      // A number is all an asking has: anything else is none.
+      { type: 'done', id: null, ok: true, message: 'Removed.' },
+    ]);
+    await session.stop();
+  });
+
   it('passes on as used from the environment only names and versions of their shape, and so many (0135)', async () => {
     const { environment } = standIn((d) => void (async () => {
       d.say({ type: 'ready', r: 'R' });

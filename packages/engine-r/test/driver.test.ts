@@ -124,4 +124,22 @@ describe.skipIf(!READY)('the R driver', () => {
     d.run('d', 'x');
     expect(await d.next()).toMatchObject({ type: 'result', id: 'd', outputs: [{ type: 'text', text: '[1] 41\n' }] });
   }, 30_000);
+
+  it('install.packages() takes only the answer to its own asking (0135)', async () => {
+    const d = driver();
+    expect(await d.next()).toMatchObject({ type: 'ready' });
+    d.run('a', 'install.packages("one")');
+    const first = await d.next();
+    expect(first).toMatchObject({ type: 'install', refs: ['one'] });
+    d.send({ type: 'done', id: first.id, ok: true, message: 'Installed one.' });
+    expect(await d.next()).toMatchObject({ type: 'result', id: 'a', outputs: [{ type: 'message', text: 'Installed one.\n' }] });
+    d.run('b', 'install.packages("two"); cat("after")');
+    const second = await d.next();
+    expect(second).toMatchObject({ type: 'install', refs: ['two'] });
+    expect(second.id).not.toBe(first.id);
+    // The answer to an asking before it, come late (its chunk was interrupted, and the host went on installing).
+    d.send({ type: 'done', id: first.id, ok: false, message: 'One could not be installed.' });
+    d.send({ type: 'done', id: second.id, ok: true, message: 'Installed two.' });
+    expect(await d.next()).toMatchObject({ type: 'result', id: 'b', outputs: [{ type: 'message', text: 'Installed two.\n' }, { type: 'text', text: 'after' }] });
+  }, 30_000);
 });

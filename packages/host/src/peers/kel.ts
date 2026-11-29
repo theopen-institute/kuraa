@@ -18,10 +18,6 @@
 // it"). Two different events at the same place in one identity's log (only a
 // leaked recovery key could make that so) leave the identity in dispute, and
 // nothing its keys sign counts.
-//
-// Trustees are gone (0078): a rotation made before may still name some, which
-// its signature covers, and says nothing; a trustee rotation (`trot`) is not an
-// event any more, refused as any other that is not one.
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
@@ -54,8 +50,6 @@ export interface Rotation {
   next: string;
   /** The signing keys that are still the person's: what earlier keys vouched for counts only if listed here. Sorted. */
   keep: string[];
-  /** Trustees it named, made before 0078: covered by its signature, and saying nothing now. */
-  trustees?: { threshold: number; ids: string[] };
   at: number;
   /** `key`'s signature over the rest, hex. */
   sig: string;
@@ -71,9 +65,7 @@ type Unsigned = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
 
 function body(e: Unsigned): string {
   if (e.t === 'icp') return ['kuraa-identity', e.v, e.t, e.key, e.next, e.at].join('\0');
-  // Trustees where a rotation from before 0078 named them: signed as it was.
-  const trustees = e.trustees ? ['trustees', e.trustees.threshold, e.trustees.ids.join(',')] : [];
-  return ['kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, e.keep.join(','), ...trustees, e.at].join('\0');
+  return ['kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, e.keep.join(','), e.at].join('\0');
 }
 
 /** The hash a key is committed to by, before it is revealed. */
@@ -120,7 +112,6 @@ export function readEvent(v: unknown): KeyEvent | null {
     || typeof e.at !== 'number' || !Number.isSafeInteger(e.at) || e.at < 0 || typeof e.sig !== 'string' || !hexSig.test(e.sig)) return null;
   let ev: KeyEvent;
   if (e.t === 'icp') ev = { v: 1, t: 'icp', key: e.key, next: e.next, at: e.at, sig: e.sig };
-  // A trustee rotation (`trot`, before 0078) is not one any more.
   else if (e.t === 'rot') {
     if (typeof e.id !== 'string' || !hexKey.test(e.id) || typeof e.seq !== 'number' || !Number.isSafeInteger(e.seq) || e.seq < 1
       || typeof e.prior !== 'string' || !hexKey.test(e.prior) || !Array.isArray(e.keep) || e.keep.length > 1000) return null;
@@ -128,15 +119,7 @@ export function readEvent(v: unknown): KeyEvent | null {
     if (!keep.every((k) => typeof k === 'string' && hexKey.test(k))) return null;
     const sorted = [...new Set(keep as string[])].sort();
     if (sorted.join() !== (keep as string[]).join()) return null;
-    let trustees: { threshold: number; ids: string[] } | undefined;
-    if (e.trustees !== undefined) {
-      const t = e.trustees as { threshold?: unknown; ids?: unknown };
-      if (!t || typeof t.threshold !== 'number' || !Array.isArray(t.ids) || t.ids.length > 50 || !t.ids.every((x) => typeof x === 'string' && hexKey.test(x))) return null;
-      const ids = [...new Set(t.ids as string[])].sort();
-      if (ids.join() !== (t.ids as string[]).join() || !Number.isInteger(t.threshold) || t.threshold < 1 || t.threshold > ids.length) return null;
-      trustees = { threshold: t.threshold, ids };
-    }
-    ev = { v: 1, t: 'rot', id: e.id, seq: e.seq, prior: e.prior, key: e.key, next: e.next, keep: sorted, ...(trustees ? { trustees } : {}), at: e.at, sig: e.sig };
+    ev = { v: 1, t: 'rot', id: e.id, seq: e.seq, prior: e.prior, key: e.key, next: e.next, keep: sorted, at: e.at, sig: e.sig };
   } else return null;
   const { sig, ...rest } = ev;
   return crypto.verify(Buffer.from(body(rest)), Buffer.from(sig, 'hex'), Buffer.from(ev.key, 'hex')) ? ev : null;

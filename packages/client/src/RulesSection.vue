@@ -65,14 +65,6 @@ const everythingWords = computed(() => {
   return own?.write ? S.rules.says(null, own.write.map(nameOf)) : S.rules.anyone;
 });
 
-const refounded = ref(false);
-function refound() {
-  void act(async () => {
-    await props.api.refound();
-    refounded.value = true;
-  });
-}
-
 const newGroup = ref('');
 const groupPerson = ref<Record<string, string>>({ '': '' });
 function addToGroup(group: string, who: string, role: 'admin' | 'member') {
@@ -85,20 +77,6 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 </script>
 
 <template>
-  <!-- A workspace from before 0066 (0078): founded again by its owner (or, with none, an admin). -->
-  <section v-if="rules?.refound || refounded" class="menu-section" data-testid="refound">
-    <h3>{{ S.rules.refound }}</h3>
-    <p v-if="refounded" class="menu-facts" role="status">{{ S.rules.refoundDone }}</p>
-    <template v-else-if="rules?.refound">
-      <p class="menu-facts warn">{{ S.rules.refoundAbout(rules.refound.owner) }}</p>
-      <template v-if="rules.refound.may">
-        <p class="menu-facts">{{ S.rules.refoundYou }}</p>
-        <div class="menu-actions">
-          <button type="button" :disabled="busy" data-testid="refound-button" @click="refound">{{ S.rules.refound }}</button>
-        </div>
-      </template>
-    </template>
-  </section>
   <section v-if="rules && people?.founded" class="menu-section" data-testid="rules">
     <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
     <p v-if="!rules.groups.length" class="menu-facts">{{ S.rules.noGroups }}</p>

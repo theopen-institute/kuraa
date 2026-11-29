@@ -513,9 +513,7 @@ document, and nothing of a space goes to a personal backup.
 
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
-owner. A workspace from before 0066 keeps its people and permissions as they were, unchanging, until
-its owner (or, where it has none, an admin) founds it again (Workspace settings, or `pnpm host
-refound`): every device then takes that ([0078](docs/decisions/0078-restrictive-wins.md)). An invite link puts whoever joins
+owner. An invite link puts whoever joins
 by it in as a member, or as an admin (`--admin`, or the checkbox in the app); it is for one person
 (the first device it lets in uses it up) or for anyone who has it, and lasts a day, a week
 (`--hours`) or forever (`--forever`), unless revoked (`pnpm host revoke-invite <id>`; `pnpm host

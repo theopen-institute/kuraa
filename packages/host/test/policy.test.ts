@@ -1,7 +1,7 @@
 // A workspace's policy: groups of admins and members, the same on every device (policy.ts, decision 0066).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { evaluate, grantMessage, hashedPath, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { admittedGrantMessage, evaluate, hashedPath, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -29,8 +29,9 @@ function history(pin = true) {
 }
 
 const grant = (who: { id: string }, role: Role, group = 'workspace'): PolicyOp => ({ t: 'grant', group, who: who.id, role });
+const ISSUER = 'ee'.repeat(32);
 const sign = (by: { key: Key }, genesis: string | null, link: string, group: string, role: Role, once: boolean) =>
-  crypto.sign(grantMessage(WS, genesis, link, group, role, once), by.key.secretKey).toString('hex');
+  crypto.sign(admittedGrantMessage(WS, genesis, link, group, role, once, 0, ISSUER), by.key.secretKey).toString('hex');
 
 describe('a workspace’s policy', () => {
   it('lets admins, and only admins, change who is in it; keeps one admin', () => {
@@ -85,8 +86,12 @@ describe('a workspace’s policy', () => {
     const h = history();
     const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
     const link = '0123456789abcdef';
-    const join = (who: { key: Key }, by: { key: Key }, role: Role, once: boolean, genesis: string | null = g.id) =>
-      h.add({ t: 'join', group: 'workspace', role, link, once, granter: by.key.publicKey.toString('hex'), grant: sign(by, genesis, link, 'workspace', role, once) }, who);
+    /** `who` joins by a link with a grant `by` signed (as `signedAs` says, if not what the join says), let in by Ada's device first. */
+    const join = (who: { key: Key }, by: { key: Key }, role: Role, once: boolean, o: { genesis?: string; link?: string; signedAs?: Role } = {}) => {
+      const l = o.link ?? link;
+      h.add({ t: 'admit', link: l, key: who.key.publicKey.toString('hex') }, ada);
+      return h.add({ t: 'join', group: 'workspace', role, link: l, once, granter: by.key.publicKey.toString('hex'), grant: sign(by, o.genesis ?? g.id, l, 'workspace', o.signedAs ?? role, once), expires: 0, issuer: ISSUER }, who);
+    };
     join(bo, ada, 'member', true);
     expect(h.now().role(bo.id)).toBe('member');
     // Used: no one else comes in by it.
@@ -94,13 +99,20 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(cy.id)).toBeNull();
     // A member's grant lets no one in; nor one for another history of the workspace.
     const other = '1123456789abcdef';
-    h.add({ t: 'join', group: 'workspace', role: 'admin', link: other, once: false, granter: bo.key.publicKey.toString('hex'), grant: sign(bo, g.id, other, 'workspace', 'admin', false) }, cy);
+    join(cy, bo, 'admin', false, { link: other });
     expect(h.now().role(cy.id)).toBeNull();
-    h.add({ t: 'join', group: 'workspace', role: 'member', link: other, once: false, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, 'cd'.repeat(32), other, 'workspace', 'member', false) }, cy);
+    join(cy, ada, 'member', false, { link: other, genesis: 'cd'.repeat(32) });
     expect(h.now().role(cy.id)).toBeNull();
     // A grant changed after it was signed (member to admin) counts for nothing.
-    h.add({ t: 'join', group: 'workspace', role: 'admin', link: other, once: false, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, g.id, other, 'workspace', 'member', false) }, dee);
+    join(dee, ada, 'admin', false, { link: other, signedAs: 'member' });
     expect(h.now().role(dee.id)).toBeNull();
+    // Nor one no device in the workspace let its holder in by (0075), however signed.
+    const third = '2123456789abcdef';
+    h.add({ t: 'join', group: 'workspace', role: 'member', link: third, once: false, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, g.id, third, 'workspace', 'member', false), expires: 0, issuer: ISSUER }, dee);
+    expect(h.now().role(dee.id)).toBeNull();
+    // Let in, it counts.
+    join(dee, ada, 'member', false, { link: third });
+    expect(h.now().role(dee.id)).toBe('member');
   });
 
   it('is the same from its operations in any order, and counts only those from the genesis it is pinned to', () => {
@@ -123,27 +135,18 @@ describe('a workspace’s policy', () => {
     expect(evaluate(h.entries.filter((_, i) => i !== 1), h.ctx()).role(cy.id)).toBeNull();
   });
 
-  it('counts no legacy genesis, seal, verifier, witness or email entry (0078): a workspace from before is founded again first', () => {
-    // Unpinned: nothing counts.
-    const old = history(false);
-    old.add({ t: 'genesis', admins: [ada.id, bo.id], legacy: true }, ada);
-    expect(old.now().founded).toBe(false);
-    expect(old.now().role(ada.id)).toBeNull();
-    // Pinned: operations of kinds retired with 0078 keep the history whole, and count for nothing.
-    const h = history();
-    h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
-    h.add({ t: 'seal', geneses: [h.entries[0]!.id] }, ada);
-    h.add({ t: 'verifier', key: 'ab'.repeat(32), url: 'https://verify.example.org' }, ada);
-    h.add({ t: 'witness', who: bo.id, on: true }, ada);
-    h.add({ t: 'grant', group: 'workspace', who: 'email:bo@uni.edu', role: 'member' }, ada);
-    h.add({ t: 'rule', path: '', by: ['email:bo@uni.edu'] }, ada);
-    // What comes after them still counts.
-    h.add(grant(cy, 'member'), ada);
-    const p = h.now();
-    expect(p.applied).toHaveLength(2);
-    expect(p.role(cy.id)).toBe('member');
-    expect(p.groups.get('workspace')!.has('email:bo@uni.edu')).toBe(false);
-    expect(p.rules.size).toBe(0);
+  it('reads no legacy genesis, seal, verifier, witness, email entry or join from before links were let in by (0161)', () => {
+    const admins = [ada.id];
+    expect(readOp({ t: 'genesis', admins, legacy: false })).toEqual({ t: 'genesis', admins, legacy: false });
+    expect(readOp({ t: 'genesis', admins, legacy: true })).toBeNull();
+    expect(readOp({ t: 'seal', geneses: [ada.id] })).toBeNull();
+    expect(readOp({ t: 'verifier', key: 'ab'.repeat(32), url: 'https://verify.example.org' })).toBeNull();
+    expect(readOp({ t: 'witness', who: bo.id, on: true })).toBeNull();
+    expect(readOp({ t: 'grant', group: 'workspace', who: 'email:bo@uni.edu', role: 'member' })).toBeNull();
+    expect(readOp({ t: 'rule', path: '', by: ['email:bo@uni.edu'] })).toBeNull();
+    const join = { t: 'join', group: 'workspace', role: 'member', link: '0123456789abcdef', once: true, granter: ada.id, grant: 'ab'.repeat(64) };
+    expect(readOp(join)).toBeNull();
+    expect(readOp({ ...join, expires: 0, issuer: bo.id })).toEqual({ ...join, expires: 0, issuer: bo.id });
   });
 
   it('says who may change what: the most specific rule for a file, people, groups or admins; anyone where none', () => {

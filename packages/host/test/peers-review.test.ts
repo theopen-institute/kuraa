@@ -1,7 +1,5 @@
-// What a second review of the network found, and how it is held to now: a
-// workspace from before policies worked out, the one last time (legacy.ts,
-// 0078), kept to its own geneses and seal; invite links unlinked, and joins
-// counted only where a device in let their holder in; only what shows a device
+// What a second review of the network found, and how it is held to now: invite
+// links unlinked, and joins counted only where a device in let their holder in; only what shows a device
 // to be in kept of what it sends before it is; edits passed on judged by whose they are;
 // a stream's window held to; links and look-alike paths refused at the gate;
 // what a device says on the local network tied to where it says it from.
@@ -17,10 +15,9 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { Git } from '../src/git.js';
 import { BLOCKED_HERE, Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
-import { WORKSPACE, admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { evaluateLegacy, type LegacyContext, type LegacySnapshot } from '../src/peers/legacy.js';
 import { PeerLink } from '../src/peers/link.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
@@ -57,94 +54,9 @@ function people() {
   return { person, another, personOf: (k: string) => keys.get(k) ?? null };
 }
 
-/** A person's place in a legacy snapshot's workspace. */
-const roleIn = (s: LegacySnapshot, id: string) => s.groups.workspace?.[id] ?? null;
-
-describe('a workspace from before policies, worked out the one last time (its legacy geneses: legacy.ts)', () => {
-  /** Ada's device wrote a legacy genesis naming Ada and Bo; Ada sealed it, then made a rule. As legacy.ts in the review. */
-  function sealed() {
-    const p = people();
-    const [ada, bo, eve] = [p.person(), p.person(), p.person()];
-    const entries: PolicyEntry[] = [];
-    const add = (op: PolicyOp, key: Key, parents: string[]) => {
-      const e = makeOp(WS, op, parents, key);
-      entries.push(e);
-      return e;
-    };
-    const g = add({ t: 'genesis', admins: [ada.id, bo.id].sort(), legacy: true }, ada.key, []);
-    const seal = add({ t: 'seal', geneses: [g.id] }, ada.key, [g.id]);
-    add({ t: 'rule', path: 'secret/', by: ['admins'] }, ada.key, [seal.id]);
-    return { ...p, ada, bo, eve, entries, g, seal, add };
-  }
-
-  it('takes no legacy genesis a stranger brings, nor a seal of it, however its hash falls (the takeover the review showed)', () => {
-    const w = sealed();
-    // Ada's device: its own genesis, the seal it keeps to.
-    const kept: LegacyContext = { workspace: WS, personOf: w.personOf, legacy: [w.g.id], seal: w.seal.id };
-    // One that has not kept to the seal yet (it has its own geneses only).
-    const unsealed: LegacyContext = { ...kept, seal: null };
-    // Eve, never in: a legacy genesis naming her and a seal naming it alone, signed by many keys (some hashing below Ada's seal).
-    for (let i = 0; i < 24; i++) {
-      const key = w.another(w.eve);
-      const g = makeOp(WS, { t: 'genesis', admins: [w.eve.id], legacy: true }, [], key);
-      const s = makeOp(WS, { t: 'seal', geneses: [g.id] }, [g.id], key);
-      for (const ctx of [kept, unsealed]) {
-        const p = evaluateLegacy([...w.entries, g, s], ctx);
-        expect(p.owner).toBe(w.ada.id);
-        expect(roleIn(p, w.eve.id)).toBeNull();
-        expect(roleIn(p, w.ada.id)).toBe('admin');
-        expect(roleIn(p, w.bo.id)).toBe('admin');
-        expect(p.perms['secret/']?.write).toEqual(['admins']);
-      }
-    }
-  });
-
-  it('keeps to its seal: one an admin from before makes later, beside it, counts for nothing', () => {
-    const w = sealed();
-    // Bo, an admin there, seals the same geneses again, as if he had not seen Ada's seal (to be the owner).
-    const late = makeOp(WS, { t: 'seal', geneses: [w.g.id] }, [w.g.id], w.bo.key);
-    const p = evaluateLegacy([...w.entries, late], { workspace: WS, personOf: w.personOf, legacy: [w.g.id], seal: w.seal.id });
-    expect(p.owner).toBe(w.ada.id);
-  });
-
-  it('of seals made at the same time, counts the one taking the fewest out, wherever it is worked out', () => {
-    const p = people();
-    const [ada, bo, cy] = [p.person(), p.person(), p.person()];
-    const g1 = makeOp(WS, { t: 'genesis', admins: [ada.id, bo.id].sort(), legacy: true }, [], ada.key);
-    const g2 = makeOp(WS, { t: 'genesis', admins: [bo.id, cy.id].sort(), legacy: true }, [], bo.key);
-    // Bo seals his own alone (Ada out); Ada, at the same time, both.
-    const narrow = makeOp(WS, { t: 'seal', geneses: [g2.id] }, [g1.id, g2.id], bo.key);
-    const wide = makeOp(WS, { t: 'seal', geneses: [g1.id, g2.id].sort() }, [g1.id, g2.id], ada.key);
-    const ctx: LegacyContext = { workspace: WS, personOf: p.personOf, legacy: [g1.id, g2.id] };
-    for (const order of [[g1, g2, narrow, wide], [wide, narrow, g2, g1]]) {
-      const policy = evaluateLegacy(order, ctx);
-      expect(policy.owner).toBe(ada.id);
-      expect(roleIn(policy, ada.id)).toBe('admin');
-    }
-  });
-
-  it('counts a genesis a device of the workspace wrote and had not passed on, signed by someone the others name', () => {
-    const p = people();
-    const [ada, cy, dee, eve] = [p.person(), p.person(), p.person(), p.person()];
-    const g1 = makeOp(WS, { t: 'genesis', admins: [ada.id, cy.id].sort(), legacy: true }, [], ada.key);
-    // Cy's device, offline when the others wrote theirs: its own, naming Dee too.
-    const g3 = makeOp(WS, { t: 'genesis', admins: [cy.id, dee.id].sort(), legacy: true }, [], cy.key);
-    const ge = makeOp(WS, { t: 'genesis', admins: [eve.id], legacy: true }, [], eve.key);
-    const all = [g1, g3, ge];
-    // Ada's device (g1 its own) and Cy's (g3) come to the same: Eve, whom no one there names, is not in.
-    const onAda = evaluateLegacy(all, { workspace: WS, personOf: p.personOf, legacy: [g1.id] });
-    const onCy = evaluateLegacy(all, { workspace: WS, personOf: p.personOf, legacy: [g3.id, g1.id] });
-    for (const policy of [onAda, onCy]) {
-      expect(policy.geneses.sort()).toEqual([g1.id, g3.id].sort());
-      expect(roleIn(policy, dee.id)).toBe('admin');
-      expect(roleIn(policy, eve.id)).toBeNull();
-    }
-  });
-});
-
 describe('invite links in the policy', () => {
-  /** Ada's pinned workspace; a link for anyone, its grant signed long ago (expired), with Mal let in by it. As join.ts in the review. */
-  function workspace(grantOf: typeof linkGrantMessage = linkGrantMessage) {
+  /** Ada's pinned workspace; a link for anyone, its grant signed long ago (expired). As join.ts in the review. */
+  function workspace() {
     const p = people();
     const [ada, bo, mal, mal2] = [p.person(), p.person(), p.person(), p.person()];
     const entries: PolicyEntry[] = [];
@@ -160,20 +72,22 @@ describe('invite links in the policy', () => {
     const link = '0123456789abcdef';
     const expires = Date.now() - 30 * 86_400_000;
     const issuer = 'cd'.repeat(32);
-    const grant = crypto.sign(grantOf(WS, g.id, link, 'workspace', 'member', false, expires, issuer), ada.key.secretKey).toString('hex');
+    const grant = crypto.sign(admittedGrantMessage(WS, g.id, link, 'workspace', 'member', false, expires, issuer), ada.key.secretKey).toString('hex');
     const join: PolicyOp = { t: 'join', group: 'workspace', role: 'member', link, once: false, granter: hex(ada.key), grant, expires, issuer };
     return { ada, bo, mal, mal2, entries, now, add, g, link, join };
   }
 
   it('lets no one in by a link unlinked: not someone taken out coming back as another, nor anyone at the same time', () => {
     const w = workspace();
+    w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.ada);
     w.add(w.join, w.mal);
     expect(w.now().role(w.mal.id)).toBe('member');
     w.add({ t: 'revoke', group: 'workspace', who: w.mal.id }, w.ada);
     w.add({ t: 'unlink', link: w.link, group: 'workspace' }, w.ada);
     expect(w.now().unlinked.has(w.link)).toBe(true);
-    // Mal, as someone new, the same grant, after the genesis (all the link says): at the same time as the unlink, so not in.
-    w.add(w.join, w.mal2, [w.g.id]);
+    // Mal, as someone new, the same grant, let in after the genesis (all the link says): at the same time as the unlink, so not in.
+    const admitted = w.add({ t: 'admit', link: w.link, key: hex(w.mal2.key) }, w.ada, [w.g.id]);
+    w.add(w.join, w.mal2, [admitted.id]);
     expect(w.now().role(w.mal2.id)).toBeNull();
     // Nor after it.
     w.add(w.join, w.mal2);
@@ -182,6 +96,7 @@ describe('invite links in the policy', () => {
 
   it('keeps those who came in by a link before it was unlinked; an unlink is an admin’s of its group', () => {
     const w = workspace();
+    w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.ada);
     w.add(w.join, w.mal);
     // Bo, a member, may not unlink it.
     w.add({ t: 'unlink', link: w.link, group: 'workspace' }, w.bo);
@@ -191,7 +106,7 @@ describe('invite links in the policy', () => {
   });
 
   it('counts a join by a grant made since only for whom a device in let in by its link (it checked the link had not expired)', () => {
-    const w = workspace(admittedGrantMessage);
+    const w = workspace();
     // The expired link's grant, alone: no one is let in by it.
     w.add(w.join, w.mal2, [w.g.id]);
     expect(w.now().role(w.mal2.id)).toBeNull();
@@ -234,8 +149,8 @@ function deviceOf(ws: string, person: TestIdentity, name: string) {
 
 const policyRecord = (ws: string, e: PolicyEntry, by: Key) => signRecord({ kind: 'policy', workspace: ws, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, by);
 
-/** A workspace on a device of Ada's: pinned (made now), or one from before (her legacy genesis, naming her, written as it was then). */
-async function workspace(fresh = true) {
+/** A workspace on a device of Ada's, pinned to her genesis. */
+async function workspace() {
   const dir = tmp('review');
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
   const id = new Identity(new Git(dir), join(dir, '.git', 'kuraa'));
@@ -244,24 +159,18 @@ async function workspace(fresh = true) {
   const adaKey = crypto.keyPair();
   await id.signsWith(adaKey);
   await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, adaKey);
-  if (fresh) await id.ensureGenesis(ada.id, adaKey, true);
-  else {
-    const g = makeOp(ws.id, { t: 'genesis', admins: [ada.id], legacy: true }, [], adaKey);
-    await id.decide('policy', g.id, { op: g.op, parents: g.parents, signer: g.signer, proof: g.proof });
-    // As if written by a kuraa from before: this one works the legacy policy out first now, from what it holds.
-    rmSync(join(dir, '.git', 'kuraa', 'legacy-last.json'), { force: true });
-  }
+  await id.ensureGenesis(ada.id, adaKey, true);
   return { id, ws, ada, adaKey, dir };
 }
 
 describe('what a device not known to be in sends', () => {
-  it('a stranger’s legacy genesis and seal, in its hello’s proof: nothing kept, the workspace still Ada’s', async () => {
-    const { id, ws, ada, dir } = await workspace(false);
+  it('a stranger’s genesis, and what she made after it, in its hello’s proof: nothing kept, the workspace still Ada’s', async () => {
+    const { id, ws, ada, dir } = await workspace();
     expect((await id.policy()).isAdmin(ada.id)).toBe(true);
     const eve = deviceOf(ws.id, identity(), 'Eve');
     const eveId = (eve.records.find((r) => r.kind === 'vouch')!).person!;
-    const g = makeOp(ws.id, { t: 'genesis', admins: [eveId], legacy: true }, [], eve.signing);
-    const s = makeOp(ws.id, { t: 'seal', geneses: [g.id] }, [g.id], eve.signing);
+    const g = makeOp(ws.id, { t: 'genesis', admins: [eveId], legacy: false }, [], eve.signing);
+    const s = makeOp(ws.id, { t: 'rule', path: '', by: [eveId] }, [g.id], eve.signing);
     const proof = [...eve.records, policyRecord(ws.id, g, eve.device), policyRecord(ws.id, s, eve.device)];
     const before = readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8');
     expect(await id.proven(hex(eve.device), proof)).toEqual([]);

@@ -46,7 +46,7 @@ function history() {
 
 describe('servers in the policy (0099)', () => {
   it('reads a server’s join only for the workspace', () => {
-    const base = { t: 'join', role: 'server', link: '0123456789abcdef', once: true, granter: 'aa'.repeat(32), grant: 'bb'.repeat(64) };
+    const base = { t: 'join', role: 'server', link: '0123456789abcdef', once: true, granter: 'aa'.repeat(32), grant: 'bb'.repeat(64), expires: 0, issuer: 'cc'.repeat(32) };
     expect(readOp({ ...base, group: 'workspace' })).not.toBeNull();
     expect(readOp({ ...base, group: 'editors' })).toBeNull();
   });

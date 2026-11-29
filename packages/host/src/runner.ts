@@ -819,6 +819,8 @@ export class Runner {
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);
     const hide = (await this.o.hidden?.(path)) ?? [];
+    // Restarted, left idle or closed while that was asked (0135): opened now, its process would be nobody's to stop.
+    if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
       ...ctx,
       policy: { ...ctx.policy, hide: [...ctx.policy.hide, ...hide] },

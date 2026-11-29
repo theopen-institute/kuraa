@@ -1,4 +1,4 @@
-# 0141 · An update's release notes
+# 0143 · An update's release notes
 
 > Follows [0051](0051-the-app-updates-itself.md) (the app updates itself) and
 > [0127](0127-a-tauri-shell.md) (the Tauri app's updater).

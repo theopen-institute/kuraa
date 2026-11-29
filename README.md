@@ -192,6 +192,19 @@ and it goes into the document's header, open or not; drag a card or a row to arr
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](docs/decisions/0096-corkboard-and-outline.md)).
 
+A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
+document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
+for each of its documents, with its title, its text below, and the set's columns, each a field of the
+documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
+without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
+whose default is unchecked). A default is shown faint and never written; a value is written into the document's
+header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
+names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
+the documents have that the set does not show are offered to add), **Filter** shows only the documents
+every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
+`.kuraa-set.yml`, plain YAML for everyone in the workspace
+([0142](docs/decisions/0142-document-sets.md)).
+
 The sidebar shows the workspace folder, with a button for a new file (＋); right-click the space
 below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
@@ -779,7 +792,7 @@ The app updates itself ([decisions 0051](docs/decisions/0051-the-app-updates-its
 every four hours (and from **Check for Updates…** in its menu, which stays open and shows the download's
 progress, then offers **Restart Now**), downloads it in the background, and puts it in place when it
 quits; the page offers **Restart now**. Both offer the release's notes, in the browser
-([0141](docs/decisions/0141-an-updates-release-notes.md)). It also looks at once when a device of a
+([0143](docs/decisions/0143-an-updates-release-notes.md)). It also looks at once when a device of a
 workspace runs a newer kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub

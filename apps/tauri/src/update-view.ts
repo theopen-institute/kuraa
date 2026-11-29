@@ -15,7 +15,7 @@ export interface UpdateProgress {
 export type UpdateStatus =
   | { kind: 'checking' }
   | { kind: 'none' }
-  /** notes: where the release's notes are (an https address), if it says (0141). */
+  /** notes: where the release's notes are (an https address), if it says (0143). */
   | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null }
   | { kind: 'ready'; version: string; notes?: string | null }
   | { kind: 'failed'; message: string }

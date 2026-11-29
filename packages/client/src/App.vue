@@ -157,6 +157,8 @@ const fh = useFeatureHost({
     const open = path.value;
     await refreshTree(open === from ? to : open?.startsWith(`${from}/`) ? to + open.slice(from.length) : undefined);
   },
+  showFolder: (folder, view) => showFolder(folder, view),
+  filesChanged: () => void refreshTree(),
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
@@ -713,7 +715,7 @@ onMounted(() => {
   });
   props.shell.onOpenFolder?.(() => void openFolder());
   // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
-  // is in its release notes, which open in the browser (0141).
+  // is in its release notes, which open in the browser (0143).
   props.shell.onUpdateReady?.((version, notes) => {
     const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
     if (notes && /^https:\/\//i.test(notes)) actions.push({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
@@ -749,16 +751,38 @@ watch(api, () => (mainView.value = null));
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 function showFolder(folder: string, key?: string): boolean {
-  const views = fh.folderViews.value;
+  folder = folder.replace(/\/+$/, '');
+  // Those offered for this folder (0142: a set's list only for a set), the one asked for, else one that is first for
+  // it (a set in its list), else the one last shown, else the first.
+  const views = offeredViews(folder);
   let last: string | null = null;
   try { last = localStorage.getItem(LAST_FOLDER_VIEW); } catch { /* storage unavailable */ }
-  const found = views.find((v) => v.key === key) ?? views.find((v) => v.key === last) ?? views[0];
+  const asked = views.find((v) => v.key === key);
+  const first = asked ? undefined : views.find((v) => {
+    try {
+      return v.view.first?.(folder) === true;
+    } catch {
+      return false;
+    }
+  });
+  const found = asked ?? first ?? views.find((v) => v.key === last) ?? views[0];
   if (!found) return false;
-  try { localStorage.setItem(LAST_FOLDER_VIEW, found.key); } catch { /* storage unavailable: for this page only */ }
+  // What was chosen is remembered, not what the folder chose for itself: a set's list is no folder's view but a set's.
+  if (!first) try { localStorage.setItem(LAST_FOLDER_VIEW, found.key); } catch { /* storage unavailable: for this page only */ }
   select(null);
   view(null);
-  mainView.value = { key: found.key, folder: folder.replace(/\/+$/, '') };
+  mainView.value = { key: found.key, folder };
   return true;
+}
+/** The folder views offered for a folder (0142). */
+function offeredViews(folder: string) {
+  return fh.folderViews.value.filter((v) => {
+    try {
+      return v.view.offers?.(folder) ?? true;
+    } catch {
+      return false;
+    }
+  });
 }
 /** The folder view shown, while it is one of a feature in use. */
 const shownFolderView = computed(() => {
@@ -774,7 +798,7 @@ const folderMount = computed(() => {
   return (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
     folder,
     key,
-    views: () => fh.folderViews.value.map((v) => ({ key: v.key, label: v.view.label })),
+    views: () => offeredViews(folder).map((v) => ({ key: v.key, label: v.view.label })),
   }));
 });
 

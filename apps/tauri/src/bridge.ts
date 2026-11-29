@@ -84,7 +84,7 @@ if (isAppPage || config) {
     ...(own
       ? {
           chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
-          // An update downloaded: its version, and where its release notes are (0141), or null.
+          // An update downloaded: its version, and where its release notes are (0143), or null.
           onUpdateReady: (show: (version: string, notes: string | null) => void) => {
             const said = (u: unknown) => {
               const { version, notes } = (u ?? {}) as { version?: unknown; notes?: unknown };

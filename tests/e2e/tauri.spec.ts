@@ -330,7 +330,7 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(`document.getElementById('message')?.textContent === 'This copy of Kuraa does not update itself (built without a place to look for updates (KURAA_UPDATES)).'`, { window: 'updates' });
     expect(await app.evaluate(`document.getElementById('bar').hidden`, 'updates')).toBe(true);
     expect(await app.evaluate(`document.getElementById('notes').hidden`, 'updates')).toBe(true);
-    // A release that says where its notes are, ready (as updates.rs tells the window): Release Notes beside its buttons (0141).
+    // A release that says where its notes are, ready (as updates.rs tells the window): Release Notes beside its buttons (0143).
     await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes' }), true`, 'updates');
     await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
     await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
@@ -338,7 +338,7 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     // Pressed a moment later: the window it closes would not answer.
     await app.evaluate(`setTimeout(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'OK').click(), 50), true`, 'updates');
     await expect.poll(() => app.windows()).toEqual(['main']);
-    // An update downloaded (as updates.rs tells the page): the page says so, with Restart now and its release notes (0141).
+    // An update downloaded (as updates.rs tells the page): the page says so, with Restart now and its release notes (0143).
     await app.emit('update-ready', { version: '9.9.9', notes: 'https://example.com/notes' });
     await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.9 is ready');`));
     expect((await textOf(app, 'update-restart')).trim()).toBe('Restart now');

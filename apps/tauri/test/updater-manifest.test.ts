@@ -62,7 +62,7 @@ describe('the updater manifest', () => {
     expect(Object.keys(read(win, 'latest.json').platforms).sort()).toEqual([`linux-${cpu}`, `linux-${cpu}-deb`, `linux-${cpu}-rpm`, `windows-${cpu}`]);
   });
 
-  it("says where the release's notes are: its GitHub page, or KURAA_RELEASE_NOTES (0141)", () => {
+  it("says where the release's notes are: its GitHub page, or KURAA_RELEASE_NOTES (0143)", () => {
     const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', dir, '--os', 'windows']);
     run(['merge', dir]);

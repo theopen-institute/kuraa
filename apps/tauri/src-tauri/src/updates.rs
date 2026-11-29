@@ -10,7 +10,7 @@
 // (shell.rs) hears how updating stands as it changes: looking, downloading and how
 // far, ready, failed; in the shape the updates window's page draws (the Electron
 // app's update-view.ts: UpdateStatus). Downloading and ready carry where the
-// release's notes are (latest.json's notesUrl, an https address; decision 0141),
+// release's notes are (latest.json's notesUrl, an https address; decision 0143),
 // which the window's Release Notes and the page's notice open in the browser.
 //
 // On Linux, an AppImage replaces itself; a .deb or .rpm package is installed
@@ -42,7 +42,7 @@ pub struct Updates {
     checking: Mutex<bool>,
     /// Being put in place (a package's password asked for meanwhile): not begun twice.
     installing: Mutex<bool>,
-    /// Where the notes of the release found are (0141).
+    /// Where the notes of the release found are (0143).
     notes: Mutex<Option<String>>,
 }
 

@@ -26,7 +26,7 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'off', why: 'run from the repository' }, '0.1.6').message).toBe('This copy of Kuraa does not update itself (run from the repository).');
   });
 
-  it('offers Release Notes while downloading and once ready, when the release says where its notes are (0141)', () => {
+  it('offers Release Notes while downloading and once ready, when the release says where its notes are (0143)', () => {
     const notes = 'https://github.com/someone/kuraa/releases/tag/v0.1.7';
     expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, notes }, '0.1.6').notes).toBe('Release Notes');
     expect(updateView({ kind: 'ready', version: '0.1.7', notes }, '0.1.6')).toMatchObject({ notes: 'Release Notes', buttons: [{ choice: 'restart' }, { choice: 'later' }] });

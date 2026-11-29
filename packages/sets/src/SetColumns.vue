@@ -1,0 +1,129 @@
+<script setup lang="ts">
+// A set's columns (0142): its properties, each a field of the documents'
+// headers, named, of a kind, with a default a document without it is taken to
+// have (never written into it). Renamed, re-kinded, arranged, taken away
+// (every document's field left as it is) and added: by name, or from the
+// fields the documents' headers have that the set does not show.
+import { computed, ref } from 'vue';
+import { KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type Property, type PropertyType } from './set.js';
+import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ set: DocumentSet; items: readonly SetItem[] }>();
+const emit = defineEmits<{ update: [patch: { properties?: Property[]; body?: boolean }] }>();
+
+const properties = computed(() => props.set.properties);
+const put = (next: Property[]) => emit('update', { properties: next });
+function change(at: number, patch: Partial<Property>) {
+  put(properties.value.map((p, i) => (i === at ? { ...p, ...patch } : p)));
+}
+function changeType(at: number, type: PropertyType) {
+  const p = properties.value[at]!;
+  // Its default read as the new kind takes it (a text "yes" a checked box), else none.
+  change(at, { type, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
+}
+function move(at: number, by: -1 | 1) {
+  const to = at + by;
+  if (to < 0 || to >= properties.value.length) return;
+  const next = [...properties.value];
+  [next[at], next[to]] = [next[to]!, next[at]!];
+  put(next);
+}
+function remove(at: number) {
+  put(properties.value.filter((_, i) => i !== at));
+}
+
+// A column added by name: its field's key made from it.
+const newName = ref('');
+const newType = ref<PropertyType>('text');
+const problem = ref('');
+function addNamed() {
+  const name = newName.value.trim();
+  const key = keyFor(name);
+  if (!key || !KEY.test(key)) return void (problem.value = S.badName);
+  if ((OWN_KEYS as readonly string[]).includes(key)) return void (problem.value = S.keyOwn(key));
+  if (properties.value.some((p) => p.key === key)) return void (problem.value = S.keyTaken(key));
+  problem.value = '';
+  put([...properties.value, { key, name, type: newType.value, default: null, options: [] }]);
+  newName.value = '';
+}
+
+/** Fields the documents have that the set does not show: to add as columns, their kind guessed from their values. */
+const found = computed(() => {
+  const by = new Map<string, unknown[]>();
+  for (const i of props.items) {
+    for (const [k, v] of Object.entries(i.fields)) {
+      if ((OWN_KEYS as readonly string[]).includes(k) || !KEY.test(k) || properties.value.some((p) => p.key === k)) continue;
+      by.set(k, [...(by.get(k) ?? []), v]);
+    }
+  }
+  return [...by].map(([key, values]) => ({ key, count: values.length, type: guessType(values) })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+});
+function addFound(key: string, type: PropertyType) {
+  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [] }]);
+}
+
+/** A default as its field shows it, and as typed. */
+const defaultText = (p: Property) => shown(p.default);
+function setDefault(at: number, text: string) {
+  const p = properties.value[at]!;
+  change(at, { default: p.type === 'checkbox' ? (text === 'true' ? true : text === 'false' ? false : null) : parseInput(text, p.type) });
+}
+const optionsText = (p: Property) => p.options.join(', ');
+function setOptions(at: number, text: string) {
+  change(at, { options: [...new Set(text.split(',').map((s) => s.trim()).filter(Boolean))] });
+}
+</script>
+
+<template>
+  <div class="set-columns" data-testid="set-columns">
+    <p class="set-help">{{ S.columnsHelp }}</p>
+    <div v-for="(p, i) in properties" :key="p.key" class="set-column" :data-testid="`set-column:${p.key}`">
+      <input class="set-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(i, { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
+      <select :value="p.type" :aria-label="S.columnType" :data-testid="`set-column-type:${p.key}`" @change="changeType(i, ($event.target as HTMLSelectElement).value as PropertyType)">
+        <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
+      </select>
+      <label class="set-column-default">
+        <span>{{ S.columnDefault }}</span>
+        <select v-if="p.type === 'checkbox'" :value="p.default === null ? '' : String(p.default)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(i, ($event.target as HTMLSelectElement).value)">
+          <option value="">{{ S.noDefault }}</option>
+          <option value="true">{{ S.checked }}</option>
+          <option value="false">{{ S.unchecked }}</option>
+        </select>
+        <input v-else-if="p.type === 'date'" type="date" :value="defaultText(p)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(i, ($event.target as HTMLInputElement).value)" />
+        <input
+          v-else
+          :value="defaultText(p)"
+          :inputmode="p.type === 'number' ? 'decimal' : undefined"
+          :list="p.type === 'select' ? `set-column-options-${p.key}` : undefined"
+          :placeholder="S.noDefault"
+          :data-testid="`set-column-default:${p.key}`"
+          @change="setDefault(i, ($event.target as HTMLInputElement).value)"
+        />
+        <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
+      </label>
+      <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(i, ($event.target as HTMLInputElement).value)" />
+      <span class="set-column-tools">
+        <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" @click="move(i, -1)">↑</button>
+        <button type="button" class="set-x" :disabled="i === properties.length - 1" :title="S.moveDown" :aria-label="S.moveDown" @click="move(i, 1)">↓</button>
+        <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
+      </span>
+    </div>
+    <form class="set-column set-column-new" @submit.prevent="addNamed">
+      <input v-model="newName" :placeholder="S.columnName" :aria-label="S.columnName" data-testid="set-column-new-name" @input="problem = ''" />
+      <select v-model="newType" :aria-label="S.columnType" data-testid="set-column-new-type">
+        <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
+      </select>
+      <button type="submit" data-testid="set-column-add">{{ S.addColumn }}</button>
+      <span v-if="problem" class="set-problem" role="alert">{{ problem }}</span>
+    </form>
+    <div v-if="found.length" class="set-found">
+      <span class="set-found-head">{{ S.found }}</span>
+      <button v-for="f in found" :key="f.key" type="button" class="set-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
+    </div>
+    <label class="set-body-toggle">
+      <input type="checkbox" :checked="set.list.body" data-testid="set-show-body" @change="emit('update', { body: ($event.target as HTMLInputElement).checked })" />
+      {{ S.showBody }}
+    </label>
+  </div>
+</template>

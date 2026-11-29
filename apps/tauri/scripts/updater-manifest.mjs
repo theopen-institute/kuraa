@@ -3,7 +3,7 @@
 //
 //   latest.json      read by the Tauri app's updater: each platform's update, its address
 //                    and its signature; and notesUrl, where the release's notes are, which
-//                    the app's update notice and updates window open (decision 0141)
+//                    the app's update notice and updates window open (decision 0143)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
 //                    read by the Electron app's updater (electron-updater), which copies of
 //                    Kuraa from before 0.14 still are: the same builds, by their sha512, so

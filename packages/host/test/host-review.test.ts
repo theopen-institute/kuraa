@@ -337,6 +337,85 @@ describe('what the review of the host found', () => {
     expect(existsSync(join(dir, 'other.md'))).toBe(false);
   });
 
+  /** Work from elsewhere: a clone of the workspace as committed, changed there, and fetched here (as a device's or an online copy's is). */
+  const elsewhere = (change: (clone: string) => void, message = 'From elsewhere'): string => {
+    const clone = mkdtempSync(join(tmpdir(), 'kuraa-review-else-'));
+    dirs.push(clone);
+    git(clone, 'clone', '-q', dir, '.');
+    git(clone, 'config', 'user.name', 'Bo');
+    git(clone, 'config', 'user.email', 'bo@example.org');
+    change(clone);
+    git(clone, 'add', '-A');
+    git(clone, 'commit', '-q', '-m', message);
+    git(dir, 'fetch', '-q', clone, '+HEAD:refs/remotes/elsewhere/main');
+    return 'refs/remotes/elsewhere/main';
+  };
+  const bring = (ref: string) => running.host.serial(() => running.host.bringBranch('main', ref));
+
+  it('work from elsewhere comes in though a file it changes was changed on the disk, in no room and no commit', async () => {
+    await start();
+    const ref = elsewhere((clone) => {
+      writeFileSync(join(clone, 'notes.md'), NOTES.replace('Light rain all morning.', 'Light rain all morning, then sun.'));
+      writeFileSync(join(clone, 'other.md'), '# Other\n\nA paragraph from elsewhere.\n');
+      writeFileSync(join(clone, 'new.md'), '# New\n\nMade elsewhere.\n');
+      writeFileSync(join(clone, 'untouched-here.md'), '# Only elsewhere\n');
+    });
+    // In another program, nobody having the files open here: one changed, one made (under a name that is coming).
+    writeFileSync(join(dir, 'notes.md'), NOTES.replace('The tide was', 'By then the tide was'));
+    writeFileSync(join(dir, 'new.md'), '# New\n\nMade here, in another program.\n');
+    // And one nothing that comes touches: left alone, as it is.
+    writeFileSync(join(dir, 'aside.txt'), 'Nobody’s yet.\n');
+    await bring(ref);
+    // Neither side's change is lost, and nothing written over.
+    expect(file()).toContain('By then the tide was');
+    expect(file()).toContain('Light rain all morning, then sun.');
+    expect(file('other.md')).toContain('A paragraph from elsewhere.');
+    expect(file('new.md')).toContain('Made here, in another program.');
+    expect(file('new.md')).toContain('Made elsewhere.');
+    expect(existsSync(join(dir, 'untouched-here.md'))).toBe(true);
+    expect(git(dir, 'merge-base', '--is-ancestor', ref, 'HEAD')).toBe('');
+    expect(git(dir, 'status', '--porcelain')).toBe('?? aside.txt');
+    // And the next comes in too.
+    const next = elsewhere((clone) => writeFileSync(join(clone, 'other.md'), '# Other\n\nA paragraph from elsewhere, and more.\n'), 'More');
+    await bring(next);
+    expect(file('other.md')).toContain('and more.');
+  });
+
+  it('work from elsewhere comes in though an open file was changed on the disk a moment before, its room not yet told', async () => {
+    await start();
+    const c = await connect('notes.md');
+    const ref = elsewhere((clone) => writeFileSync(join(clone, 'notes.md'), NOTES.replace('Light rain all morning.', 'Light rain all morning, then sun.')));
+    writeFileSync(join(dir, 'notes.md'), NOTES.replace('The tide was', 'By then the tide was'));
+    await bring(ref);
+    expect(file()).toContain('By then the tide was');
+    expect(file()).toContain('Light rain all morning, then sun.');
+    await until(() => c.read().textContent.includes('By then the tide was') && c.read().textContent.includes('then sun.'), 5000, 'the room to hold both');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(readdirSync(dir).filter((f) => f.includes('.outside-'))).toEqual([]);
+  });
+
+  it('a file written from its room and not committed when the host stopped is committed when it next starts', async () => {
+    await start({ ...FAST, idleCommitMs: 60_000, maxCommitMs: 60_000 });
+    const c = await connect('notes.md');
+    c.write(insertAt(c.read(), 'Light rain', 'No more than '));
+    await until(() => file().includes('No more than Light rain'), 5000, 'the edit to be written');
+    // Stopped before its commit (killed, or the commit failing as it stops: another program holding git).
+    writeFileSync(join(dir, '.git', 'index.lock'), '');
+    c.destroy();
+    clients.length = 0;
+    await until(() => logged.some((m) => /saving notes\.md failed/.test(m)), 10_000, 'the commit on leaving the file to fail');
+    await running.close();
+    rmSync(join(dir, '.git', 'index.lock'), { force: true });
+    await sleep(300);
+    expect(git(dir, 'status', '--porcelain')).toBe('M notes.md');
+    // A file changed in another program meanwhile is not the host's to commit at start.
+    writeFileSync(join(dir, 'other.md'), '# Other\n\nIn another program.\n');
+    await start();
+    await until(() => git(dir, 'status', '--porcelain') === 'M other.md', 10_000, 'the file to be committed');
+    expect(git(dir, 'show', 'HEAD:notes.md')).toContain('No more than Light rain');
+    expect(git(dir, 'log', '-1', '--format=%B')).toContain('Kuraa-Kind: autosave');
+  });
+
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();
     const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;

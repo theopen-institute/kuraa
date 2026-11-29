@@ -13,6 +13,8 @@ import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
+/** A column whose default is unchecked: what a document without the field is taken to have. */
+const DONE = { key: 'done', name: 'Done', type: 'checkbox', default: false };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
 describe('document sets', () => {
@@ -43,9 +45,9 @@ describe('document sets', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('makes a folder a to-do list, and gives its documents: fields and text, nothing written to them', async () => {
+  it('makes a folder a set, with a column, and gives its documents: fields and text, nothing written to them', async () => {
     expect(await (await api('/api/features/sets/set?folder=todo')).json()).toEqual({ set: null, items: [] });
-    const made = await post('set', { folder: 'todo', template: 'todos' });
+    const made = await post('set', { folder: 'todo', properties: [DONE] });
     expect(made.status).toBe(200);
     expect(read('todo/.kuraa-set.yml')).toContain('  - key: done\n    name: Done\n    type: checkbox\n    default: false\n');
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/^Make todo a document set[\s\S]*Co-authored-by: Ana Lima/);
@@ -63,7 +65,7 @@ describe('document sets', () => {
   });
 
   it('keeps a set’s columns and list, and refuses a new set where a folder is', async () => {
-    await post('set', { folder: 'todo', template: 'todos' });
+    await post('set', { folder: 'todo', properties: [DONE] });
     const r = await post('set', {
       folder: 'todo',
       properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false }, { key: 'priority', type: 'select', options: ['low', 'high'] }, { key: 'title' }],
@@ -77,12 +79,12 @@ describe('document sets', () => {
     expect((await post('set', { folder: 'todo', new: true })).status).toBe(409);
     expect((await post('set', { folder: '../out' })).status).toBe(400);
     // A new one by name: its folder made with it.
-    expect((await post('set', { folder: 'Groceries', template: 'todos', new: true })).status).toBe(200);
+    expect((await post('set', { folder: 'Groceries', new: true })).status).toBe(200);
     expect(existsSync(join(dir, 'Groceries/.kuraa-set.yml'))).toBe(true);
   });
 
   it('adds a document by its title, its header the title alone; sets a field only when asked', async () => {
-    await post('set', { folder: 'todo', template: 'todos' });
+    await post('set', { folder: 'todo', properties: [DONE] });
     const r = await post('item', { folder: 'todo', title: 'Call Ana: about Tuesday' });
     expect(r.status).toBe(200);
     const { path } = (await r.json()) as { path: string };
@@ -104,7 +106,7 @@ describe('document sets', () => {
   });
 
   it('makes a set an ordinary folder again, its documents’ fields as they were', async () => {
-    await post('set', { folder: 'todo', template: 'todos' });
+    await post('set', { folder: 'todo', properties: [DONE] });
     const before = read('todo/milk.md');
     const r = await api('/api/features/sets/set?folder=todo', { method: 'DELETE' });
     expect(r.status).toBe(200);

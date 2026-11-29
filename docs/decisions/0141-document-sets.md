@@ -8,7 +8,9 @@ The owner: *"A document set is just a folder of documents that kuraa knows to vi
 rather than as a bunch of individual files. Eventually, I would like to have a number of different
 views, but to start I want to view them as a list. Each document set would impute a set of metadata
 properties (YAML headers), with a default value (only write the value to the header when it is set
-deliberately)."* The first use: a to-do list, each to-do a title, a body and a checkbox. Sets are to be
+deliberately)."* The use given as an example: a to-do list, each to-do a title, a body and a checkbox,
+which is a set with one column, not a kind of set Kuraa knows (*revised*: at first it was a template,
+**Make a to-do list**; the owner: *"Don't hardcode 'Make a todo list'. That was just an example."*). Sets are to be
 filtered, and their columns added and removed, *"don't change metadata unless explicitly done by the
 user. rely on defaults instead and leave deleted columns intact."* Not called databases: SQLite may
 back a set later.
@@ -59,9 +61,10 @@ taken away comes back with one click and shows the values again. A column's key 
 read, never the values. A column taken away takes its filters and its sort with it, since they could
 then do nothing and their heading, to undo them from, is gone.
 
-**The list.** A row for each document, checkboxes first (as a to-do's box), then the title, then
-the other columns, then ↗ to open it; its text on a second line (click: opened). A checked first box
-strikes its title through. Every value is edited in place: a checkbox at once, a field on Enter or on
+**The list.** A row for each document: its title, then its columns in the set's order (as
+**Columns** arranges them), then ↗ to open it; its text on a second line (click: opened). Nothing in
+how it is drawn takes any column to mean something (a checkbox does not strike its title through, nor
+come first): what a set is for is its own. Every value is edited in place: a checkbox at once, a field on Enter or on
 leaving it, Escape putting back what it was. A new document is added at the foot by its title: a file
 named from it as a new document's is (`pathForTitle`), with the extension most of the set's documents
 have (else `.md`), its header the title alone. Right-click a row for the file's own menu (Rename…,
@@ -78,10 +81,11 @@ the other way, and a third time back to the folder's order (as does × on the so
 without a value come last either way. Filters and sort are the set's, in its file, for everyone in
 the workspace, as the set's columns are: a set is one thing for everyone, as a folder's order is.
 
-**Where it is made.** A folder's menu: **Make a to-do list** (a Done checkbox, unchecked by default)
-or **Make a document set** (no columns); a set's own: **Stop being a document set…**, which removes
-only its file once the person says so. The top level's menu: **New to-do list…** and **New document
-set…**, asking a name, the folder made with the file. Made, it is shown at once.
+**Where it is made.** A folder's menu: **Make a document set**; a set's own: **Stop being a document
+set…**, which removes only its file once the person says so. The top level's menu: **New document
+set…**, asking a name, the folder made with the file. A set starts with no columns; made, it is shown
+at once with **Columns** open, to choose them (as whenever a set with none is shown). There are no
+templates: a to-do list is a set with a checkbox column whose default is unchecked.
 
 **Shown when clicked.** A set's folder is marked in the file tree (a list's icon) and, clicked, shows
 as its list, whichever view was shown last for other folders; the corkboard and the outline are
@@ -103,7 +107,7 @@ These are additions, so no version changes: `FEATURE_API_VERSION` stays 2.
 
 The host half's routes: `GET sets` (the folders that are sets), `GET set?folder=` (a set and its
 documents: each one's path, title, every header field as YAML has it, and the start of its text),
-`POST set` (a set made from a template, or its columns and list changed; `new` refuses a folder that is
+`POST set` (a set made, with no columns or those the body names, or its columns and list changed; `new` refuses a folder that is
 there already), `DELETE set?folder=`, and `POST item` (a document added by its title, through
 `create`). Its values, filters and sorts are plain functions over records (`./values.ts`), the same on
 the host and in the page, knowing nothing of folders: what a set backed by SQLite would reuse.

@@ -11,7 +11,7 @@
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { pathForTitle } from '@kuraa/kernel';
-import { readFilter, readProperty, readSet, SET_FILE, setFileOf, setFolder, TEMPLATES, writeSet, type DocumentSet, type Filter, type Property, type Template } from './set.js';
+import { emptySet, readFilter, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import type { SetItem } from './values.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
@@ -118,7 +118,7 @@ function extensionFor(items: SetItem[]): string {
 export const setsFeature = defineFeature({
   id: 'sets',
   label: 'Document sets',
-  description: 'A folder’s documents seen as one: a list of them with properties from their headers (a checkbox, a date, a choice…), filtered and sorted. A to-do list is one.',
+  description: 'A folder’s documents seen as one: a list of them with properties from their headers (a checkbox, a date, a choice…), filtered and sorted.',
   onByDefault: true,
   names: [SET_FILE],
   describe: ({ path, before, after }) => {
@@ -165,7 +165,7 @@ export const setsFeature = defineFeature({
           }),
         },
         {
-          // A set made (from a template, where the folder is not one yet: it is made if it is not there), or its
+          // A set made, with no columns (where the folder is not one yet: the folder made if it is not there), or its
           // properties and list changed (what the body names).
           method: 'POST',
           path: 'set',
@@ -177,10 +177,9 @@ export const setsFeature = defineFeature({
             if (files.some((p) => p === folder)) throw new Refused(400, `${folder} is a file, not a folder`);
             // A new set asked for by name (`new`): never a folder that is there already.
             if (body.new === true && (text !== null || files.some((p) => p.startsWith(`${folder}/`)))) throw new Refused(409, `There is a folder called ${folder} already`);
-            const template = typeof body.template === 'string' && body.template in TEMPLATES ? (body.template as Template) : 'empty';
-            const was = text === null ? TEMPLATES[template](folder) : readSet(folder, text);
+            const was = text === null ? emptySet(folder) : readSet(folder, text);
             const next = setFromBody(folder, body, was);
-            // A new set's file made as new files are (its folder too, where there is none yet: a new to-do list).
+            // A new set's file made as new files are (its folder too, where there is none yet: a new set by name).
             if (text === null) await ctx.create([{ path: setFileOf(folder), text: writeSet(next) }], { message: `Make ${folder || 'the top level'} a document set`, by: req.person });
             else await save(next, req.person);
             ctx.tell({ changed: true });

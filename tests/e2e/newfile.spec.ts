@@ -158,7 +158,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const menu = page.getByTestId('context-menu');
   await plus.click({ button: 'right' });
   // With what features add for the top level (0116): Compile… of the whole workspace, Import…, a new document set (0141).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New to-do list…', 'New document set…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New document set…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);
@@ -168,7 +168,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const space = page.getByTestId('tree-space');
   await space.scrollIntoViewIfNeeded();
   await space.click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New to-do list…', 'New document set…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New document set…']);
   await page.keyboard.press('Escape');
   await plus.click({ button: 'right' });
   await page.getByTestId('context:new-folder').click();

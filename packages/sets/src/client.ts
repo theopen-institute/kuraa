@@ -1,12 +1,11 @@
 // Document sets' client half (0141): a set's folder marked in the file tree and
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
-// menu; a new set (a to-do list) from the top level's.
+// menu; a new set, by name, from the top level's.
 import { createApp } from 'vue';
 import { defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
 import { folderName } from '@kuraa/kernel';
 import SetView from './SetView.vue';
-import type { Template } from './set.js';
 import { forget, load, sets, setKnown } from './store.js';
 import { S } from './strings.js';
 
@@ -15,10 +14,10 @@ const LIST = { paths: ['M2.5 3.5h2v2h-2z', 'M2.5 7h2v2h-2z', 'M2.5 10.5h2v2h-2z'
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/** A folder made a set (from a template): shown in its list at once. */
-async function make(ctx: FeatureClientContext, folder: string, template: Template, asNew = false): Promise<void> {
+/** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
+async function make(ctx: FeatureClientContext, folder: string, asNew = false): Promise<void> {
   try {
-    await ctx.request('POST', 'set', { folder, template, ...(asNew ? { new: true } : {}) });
+    await ctx.request('POST', 'set', { folder, ...(asNew ? { new: true } : {}) });
     setKnown(ctx, folder, true);
     ctx.filesChanged?.();
     if (!ctx.showFolder?.(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
@@ -28,10 +27,10 @@ async function make(ctx: FeatureClientContext, folder: string, template: Templat
 }
 
 /** A new set at the top level, its name asked for: a folder of that name. */
-async function makeNew(ctx: FeatureClientContext, template: Template): Promise<void> {
-  const name = await ctx.ui.askText(template === 'todos' ? S.newTodosAsk : S.newSetAsk, '', S.newOk);
+async function makeNew(ctx: FeatureClientContext): Promise<void> {
+  const name = await ctx.ui.askText(S.newSetAsk, '', S.newOk);
   if (!name?.trim()) return;
-  await make(ctx, folderName(name), template, true);
+  await make(ctx, folderName(name), true);
 }
 
 export const setsClient = defineClientFeature({
@@ -62,10 +61,7 @@ export const setsClient = defineClientFeature({
     if (!path.endsWith('/')) return [];
     const folder = path.replace(/\/+$/, '');
     if (!folder) {
-      return [
-        { label: S.newTodos, testid: 'context:new-todos', run: () => void makeNew(ctx, 'todos') },
-        { label: S.newSet, testid: 'context:new-set', run: () => void makeNew(ctx, 'empty') },
-      ];
+      return [{ label: S.newSet, testid: 'context:new-set', run: () => void makeNew(ctx) }];
     }
     if (sets.value.has(folder)) {
       return [{
@@ -83,10 +79,7 @@ export const setsClient = defineClientFeature({
         })(),
       }];
     }
-    return [
-      { label: S.makeTodos, testid: 'context:make-todos', run: () => void make(ctx, folder, 'todos') },
-      { label: S.makeSet, testid: 'context:make-set', run: () => void make(ctx, folder, 'empty') },
-    ];
+    return [{ label: S.makeSet, testid: 'context:make-set', run: () => void make(ctx, folder) }];
   },
   marks(path): FileMark | null {
     if (!path.endsWith('/')) return null;

@@ -1,7 +1,8 @@
-// Document sets (docs/decisions/0141-document-sets.md): a folder made a to-do
-// list from its menu and shown at once as a list, the set's default (unchecked)
-// shown but not written; a box checked, into the document's header alone; a
-// to-do added by its title; a column added from the fields the documents have;
+// Document sets (docs/decisions/0141-document-sets.md): a folder made a set from
+// its menu and shown at once as a list, its columns open to choose them; a
+// checkbox column added, its default (unchecked) shown but not written; a box
+// checked, into the document's header alone; a document added by its title; a
+// column added from the fields the documents have;
 // a filter and a sort, kept in the set's file; a column taken away, the
 // documents' fields left as they were; the folder clicked again, the list.
 import { expect, test, type Page } from '@playwright/test';
@@ -23,20 +24,29 @@ const doc = (path: string, content: string) => api('/api/files', { method: 'POST
 const rowsIn = (page: Page) => async () =>
   (await page.locator('[data-testid^="set-row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 
-test('a folder as a to-do list: boxes checked, to-dos added, columns, a filter and a sort', async ({ page }) => {
+test('a folder as a document set: columns chosen, boxes checked, documents added, a filter and a sort', async ({ page }) => {
   const folder = `todo-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\ndue: 2026-12-02\n---\n\nSemi-skimmed, **two** litres.\n')).status).toBe(201);
   expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\ndone: true\ndue: 2026-12-01\n---\n\nThe quarterly one.\n')).status).toBe(201);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
-  await page.getByTestId('context:make-todos').click();
+  await page.getByTestId('context:make-set').click();
 
-  // Shown at once as a list, marked in the tree; each to-do's box, title and text.
+  // Shown at once as a list, marked in the tree, each document's title and text; no columns yet, so its columns
+  // are open to choose them.
   await expect(page.getByTestId('set-title')).toHaveText(folder);
   await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
   await expect(page.getByTestId(`set-body:${folder}/milk.md`)).toHaveText('Semi-skimmed, two litres.');
+  await expect(page.getByTestId('set-columns')).toBeVisible();
+
+  // A checkbox column, Done, unchecked for a document that does not say.
+  await page.getByTestId('set-column-new-name').fill('Done');
+  await page.getByTestId('set-column-new-type').selectOption('checkbox');
+  await page.getByTestId('set-column-add').click();
+  await page.getByTestId('set-column-default:done').selectOption('false');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: done\n    name: Done\n    type: checkbox\n    default: false\n');
   await expect(page.getByTestId(`set-check:${folder}/report.md:done`)).toBeChecked();
   // Milk has no `done`: the set's default, unchecked, taken and not written.
   await expect(page.getByTestId(`set-check:${folder}/milk.md:done`)).not.toBeChecked();
@@ -46,7 +56,7 @@ test('a folder as a to-do list: boxes checked, to-dos added, columns, a filter a
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
 
-  // A to-do added by its title: a document with its title alone, in the list and the file tree.
+  // A document added by its title: its title alone in its header, in the list and the file tree.
   await page.getByTestId('set-new').fill('Call the plumber');
   await page.getByTestId('set-new').press('Enter');
   await expect(page.getByTestId(`set-row:${folder}/call-the-plumber.md`)).toBeVisible();
@@ -55,7 +65,6 @@ test('a folder as a to-do list: boxes checked, to-dos added, columns, a filter a
   await expect(page.getByTestId('set-new')).toHaveValue('');
 
   // A column added from the fields the documents have: Due, a date, its values shown.
-  await page.getByTestId('set-columns-toggle').click();
   await page.getByTestId('set-found:due').click();
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveValue('2026-12-02');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: due\n    name: Due\n    type: date\n');
@@ -77,7 +86,7 @@ test('a folder as a to-do list: boxes checked, to-dos added, columns, a filter a
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('key: due');
   expect(readIn(`${folder}/milk.md`)).toContain('due: 2026-12-02');
 
-  // A to-do opened from its row; the folder clicked again shows its list, not the corkboard.
+  // A document opened from its row; the folder clicked again shows its list, not the corkboard.
   await page.getByTestId(`set-open:${folder}/milk.md`).click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   await page.getByTestId(`folder:${folder}`).click();

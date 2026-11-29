@@ -1,7 +1,7 @@
 // A document set's file (0141): read forgivingly, written with only what
 // changed changed, comments and unknown keys kept.
 import { describe, expect, it } from 'vitest';
-import { keyFor, readSet, setFolder, TEMPLATES, writeSet, type DocumentSet } from '../src/set.js';
+import { emptySet, keyFor, nameFor, readSet, setFolder, writeSet, type DocumentSet } from '../src/set.js';
 
 describe('a set’s file', () => {
   it('is found by its name, in a folder or at the top', () => {
@@ -11,8 +11,9 @@ describe('a set’s file', () => {
     expect(setFolder('todo/x.kuraa-set.yml')).toBeNull();
   });
 
-  it('writes a to-do list’s, and reads it back as it was', () => {
-    const s = TEMPLATES.todos('todo');
+  it('writes a set with nothing yet, and one with a checkbox, and reads each back as it was', () => {
+    expect(readSet('x', writeSet(emptySet('x')))).toEqual(emptySet('x'));
+    const s: DocumentSet = { ...emptySet('todo'), properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false, options: [] }] };
     const text = writeSet(s);
     expect(text).toContain('properties:\n  - key: done\n    name: Done\n    type: checkbox\n    default: false\n');
     expect(text).toContain('views:\n  - type: list\n');
@@ -95,5 +96,6 @@ describe('a set’s file', () => {
     expect(keyFor('Due date')).toBe('due-date');
     expect(keyFor('Priorité!')).toBe('priorite');
     expect(keyFor('  ')).toBe('');
+    expect(nameFor('due-date')).toBe('Due date');
   });
 });

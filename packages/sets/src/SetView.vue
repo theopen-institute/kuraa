@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A document set as a list (0141): a row for each of its documents, in the
-// folder's order (or a sort's), those every filter holds for: its checkboxes
-// first, its title, its other properties, and its text below. Each value is
+// folder's order (or a sort's), those every filter holds for: its title, its
+// properties in the set's order, and its text below. Each value is
 // the document's own field, else the set's default, drawn faint (taken, not
 // written); a value set here is written into the document's header, open or
 // not, and only then. A row's title opens the document; a new one is added at
@@ -35,6 +35,7 @@ const stopChange = ctx.onChange(() => {
 const set = shallowRef<DocumentSet | null | undefined>(undefined);
 const items = shallowRef<SetItem[]>([]);
 let asked = 0;
+let first = true;
 async function load() {
   const n = ++asked;
   try {
@@ -43,6 +44,9 @@ async function load() {
     // While the set's own changes are on their way, what is shown is what was asked for.
     if (!saving) set.value = r.set;
     items.value = r.items;
+    // A set with no columns yet (one just made): its columns, to choose them.
+    if (first && r.set && !r.set.properties.length) showColumns.value = true;
+    first = false;
   } catch (e) {
     if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
   }
@@ -109,11 +113,9 @@ const rows = computed(() => {
   return sorted(filtered(ordered.value, s.list.filters, s.properties, titleOf), s.list.sort, s.properties, titleOf);
 });
 const properties = computed(() => set.value?.properties ?? []);
-/** Checkboxes before the title, as a to-do's box is; the rest after it. */
-const lead = computed(() => properties.value.filter((p) => p.type === 'checkbox'));
-const rest = computed(() => properties.value.filter((p) => p.type !== 'checkbox'));
-const grid = computed(() => ({ gridTemplateColumns: `${lead.value.map(() => 'max-content').join(' ')} minmax(12em, 3fr) ${rest.value.map((p) => (p.type === 'checkbox' || p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)')).join(' ')} 26px`.replace(/\s+/g, ' ') }));
-const leadCount = computed(() => lead.value.length);
+/** The title, then each column in the set's order: a checkbox's narrow, a number's a little wider, the rest wider. */
+const width = (p: Property) => (p.type === 'checkbox' ? 'minmax(max-content, 0.5fr)' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
+const grid = computed(() => ({ gridTemplateColumns: ['minmax(12em, 3fr)', ...properties.value.map(width), '26px'].join(' ') }));
 
 const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
 const above = computed(() => {
@@ -232,7 +234,7 @@ async function addItem() {
 
 async function makeAgain() {
   try {
-    await ctx.request('POST', 'set', { folder, template: 'empty' });
+    await ctx.request('POST', 'set', { folder });
     setKnown(ctx, folder, true);
     await load();
   } catch (e) {
@@ -329,13 +331,10 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
 
       <div class="set-rows" role="table" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint" @dragover.prevent @drop="drop">
         <div class="set-row set-rows-head" role="row" :style="grid">
-          <span v-for="p in lead" :key="p.key" role="columnheader" :aria-sort="ariaSort(p.key)">
-            <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
-          </span>
           <span role="columnheader" :aria-sort="ariaSort('title')">
             <button type="button" :title="S.sortHeader(S.title)" data-testid="set-head:title" @click="sortBy('title')">{{ S.title }}{{ sortMark('title') }}</button>
           </span>
-          <span v-for="p in rest" :key="p.key" role="columnheader" :class="{ num: p.type === 'number' }" :aria-sort="ariaSort(p.key)">
+          <span v-for="p in properties" :key="p.key" role="columnheader" :class="{ num: p.type === 'number', check: p.type === 'checkbox' }" :aria-sort="ariaSort(p.key)">
             <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
           </span>
           <span role="columnheader" />
@@ -356,20 +355,10 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           @dragover="dragOver($event, i)"
           @contextmenu.prevent="ctx.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
-          <span v-for="p in lead" :key="p.key" role="cell" :class="['set-cell', 'set-check', { 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed ? S.imputed(p.name) : p.name">
-            <input
-              type="checkbox"
-              :checked="cell(i, p).value === true"
-              :aria-label="`${p.name}: ${titleOf(i)}`"
-              :data-testid="`set-check:${i.path}:${p.key}`"
-              @change="setField(i, p.key, ($event.target as HTMLInputElement).checked)"
-            />
-          </span>
           <span role="cell" class="set-cell set-item-title">
             <input
               :value="titleText(i)"
               :aria-label="S.title"
-              :class="{ done: lead.length && cell(i, lead[0]!).value === true }"
               :data-testid="`set-item-title:${i.path}`"
               @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
               @change="saveTitle(i, ($event.target as HTMLInputElement).value)"
@@ -377,8 +366,17 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
               @keydown.esc="revert($event, i, 'title')"
             />
           </span>
-          <span v-for="p in rest" :key="p.key" role="cell" :class="['set-cell', { num: p.type === 'number', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
+          <span v-for="p in properties" :key="p.key" role="cell" :class="['set-cell', { num: p.type === 'number', 'set-check': p.type === 'checkbox', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
             <input
+              v-if="p.type === 'checkbox'"
+              type="checkbox"
+              :checked="cell(i, p).value === true"
+              :aria-label="`${p.name}: ${titleOf(i)}`"
+              :data-testid="`set-check:${i.path}:${p.key}`"
+              @change="setField(i, p.key, ($event.target as HTMLInputElement).checked)"
+            />
+            <input
+              v-else
               :type="p.type === 'date' ? 'date' : 'text'"
               :value="fieldText(i, p)"
               :inputmode="p.type === 'number' ? 'decimal' : undefined"
@@ -407,7 +405,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
             v-if="set.list.body"
             type="button"
             class="set-body"
-            :style="{ gridColumn: `${leadCount + 1} / -1` }"
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
             @click="ctx.open(i.path)"
@@ -418,7 +415,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ S.noneShown }}</p>
 
         <form class="set-row set-new" :style="grid" @submit.prevent="addItem">
-          <span v-for="p in lead" :key="p.key" class="set-check"><input type="checkbox" disabled tabindex="-1" aria-hidden="true" /></span>
           <input v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" />
         </form>
       </div>
@@ -472,6 +468,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-rows-head button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .set-rows-head button:hover { color: var(--text); }
 .set-rows-head .num { text-align: right; }
+.set-rows-head .check { text-align: center; }
 .set-row[draggable='true'] { cursor: grab; }
 .set-row.dragging { opacity: 0.45; }
 .set-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
@@ -482,7 +479,6 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: 2px 4px; color: var(--text); }
 .set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
 .set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
-.set-item-title input.done { color: var(--muted); text-decoration: line-through; }
 /* A default, taken and not written: faint, until set. */
 .set-imputed input:not([type='checkbox']) { color: var(--muted); font-style: italic; }
 .set-imputed input[type='checkbox'] { opacity: 0.55; }
@@ -490,10 +486,9 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-cell:hover .set-clear, .set-cell:focus-within .set-clear { visibility: visible; }
 .set-open { border: 0; background: none; padding: 0 4px; font: inherit; color: var(--muted); cursor: pointer; }
 .set-open:hover { color: var(--accent); }
-.set-body { grid-row: 2; border: 0; background: none; padding: 0 4px 3px; margin: 0; text-align: left; font: inherit; font-size: 12px; line-height: 1.4; color: var(--muted); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.set-body { grid-row: 2; grid-column: 1 / -1; border: 0; background: none; padding: 0 4px 3px; margin: 0; text-align: left; font: inherit; font-size: 12px; line-height: 1.4; color: var(--muted); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .set-body:hover { color: var(--text); }
 .set-empty { padding: 10px 6px; margin: 0; }
 .set-new { border-bottom: 0; }
 .set-new > input { grid-column: auto / span 1; border: 1px dashed var(--border); border-radius: 4px; background: none; font: inherit; padding: 3px 6px; }
-.set-new .set-check input { opacity: 0.3; }
 </style>

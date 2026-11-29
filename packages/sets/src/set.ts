@@ -112,17 +112,6 @@ export function nameFor(key: string): string {
 export const emptyList = (): ListView => ({ body: true, filters: [], sort: null });
 export const emptySet = (folder: string): DocumentSet => ({ folder, properties: [], list: emptyList() });
 
-/** What a new set starts with (0141): nothing, or a to-do list's checkbox. */
-export const TEMPLATES = {
-  empty: (folder: string): DocumentSet => emptySet(folder),
-  todos: (folder: string): DocumentSet => ({
-    folder,
-    properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false, options: [] }],
-    list: emptyList(),
-  }),
-} as const;
-export type Template = keyof typeof TEMPLATES;
-
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /** The folder a set's file makes a set ('' the top), or null if the path is not one. */

@@ -192,11 +192,12 @@ and it goes into the document's header, open or not; drag a card or a row to arr
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](docs/decisions/0096-corkboard-and-outline.md)).
 
-A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a to-do
-list** or **Make a document set** (the top level's menu makes a new one, by name). Clicked, it shows as a
-**List**: a row for each of its documents, with its title, its text below, and the set's columns, each a
-field of the documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a
-document without it. A default is shown faint and never written; a value is written into the document's
+A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
+document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
+for each of its documents, with its title, its text below, and the set's columns, each a field of the
+documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
+without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
+whose default is unchecked). A default is shown faint and never written; a value is written into the document's
 header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
 names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
 the documents have that the set does not show are offered to add), **Filter** shows only the documents

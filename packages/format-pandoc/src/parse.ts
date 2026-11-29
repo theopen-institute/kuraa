@@ -57,8 +57,42 @@ const withHeader = { extensions: [...micromarkExts, frontmatter(['yaml'])], mdas
 /** Parse a fragment of the source, shifting every offset by `offset`. */
 export function parseFragment(text: string, offset: number, withFrontMatter = false): MdNode {
   const root = fromMarkdown(text, withFrontMatter ? withHeader : body) as unknown as MdNode;
+  unfenceMath(root, text);
   if (offset) shift(root, offset);
   return root;
+}
+
+/** As `body`, without display math as a block of its own: `$$` is read within paragraphs, as Pandoc reads it. */
+const mathInText = { extensions: [...micromarkExts, { disable: { null: ['mathFlow'] } }], mdastExtensions: mdastExts };
+/** A display math block as the editor writes one, and as it holds one: `$$` alone on its first and its last line. */
+const MATH_FENCED = /^ {0,3}\${2,}[ \t]*\n(?:[\s\S]*\n)? {0,3}\${2,}[ \t]*$/;
+
+/**
+ * micromark takes any line starting `$$` for the start of a block of math, which ends only at a
+ * line of `$$` alone: `$$\begin{aligned}`, closed by `\end{aligned}$$`, or a block closed by
+ * `$$ {#eq:one}`, took in the rest of the file (0135). To Pandoc these are math within a
+ * paragraph, which a blank line ends. What is not fenced as a block is read again that way, in
+ * its place (at the top level of the fragment, where the source has no container's prefixes).
+ */
+function unfenceMath(root: MdNode, text: string): void {
+  const children = root.children ?? [];
+  const at = children.findIndex((c) => {
+    const from = c.position?.start.offset;
+    const to = c.position?.end.offset;
+    return c.type === 'math' && from !== undefined && to !== undefined && (from === 0 || text[from - 1] === '\n') && !MATH_FENCED.test(text.slice(from, to));
+  });
+  if (at < 0) return;
+  // Its paragraph (to the first blank line, which ends math for Pandoc) with `$$` read in the text.
+  // Everything after is read afresh: from here on micromark paired each `$$` with the wrong one.
+  const from = children[at]!.position!.start.offset!;
+  const blank = /\n[ \t]*\n/.exec(text.slice(from));
+  const head = fromMarkdown(blank ? text.slice(from, from + blank.index) : text.slice(from), mathInText) as unknown as MdNode;
+  shift(head, from);
+  const rest = blank ? from + blank.index + blank[0].length : text.length;
+  const tail = rest < text.length ? parseFragment(text.slice(rest), rest).children ?? [] : [];
+  root.children = [...children.slice(0, at), ...(head.children ?? []), ...tail];
+  const last = root.children[root.children.length - 1]?.position?.end.offset;
+  if (root.position && last !== undefined) root.position.end.offset = Math.max(root.position.end.offset ?? 0, last);
 }
 
 function shift(node: MdNode, by: number): void {
@@ -622,7 +656,8 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
         const display = src.startsWith('$$');
         const d = display ? 2 : 1;
         const after = source[end(node)] ?? '';
-        const valid = src.length > 2 * d && !/\s/.test(src[d] ?? '') && !/\s/.test(src[src.length - d - 1] ?? '') && !/\d/.test(after);
+        // Pandoc's rules for `$…$` (no space inside its ends, no digit after): `$$ x $$` is math as it stands (0135).
+        const valid = src.length > 2 * d && (display || (!/\s/.test(src[d] ?? '') && !/\s/.test(src[src.length - d - 1] ?? '') && !/\d/.test(after)));
         if (!valid) return text(src, marks);
         return [n.math_inline!.create({ tex: String(node.value ?? ''), display }, null, marks)];
       }

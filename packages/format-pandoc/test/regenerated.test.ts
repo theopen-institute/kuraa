@@ -1,0 +1,45 @@
+// What the corpus does not hold (0135): constructs by name, each read, written again from the
+// document (as a block is once it is edited), and compared with what Pandoc reads in the file as
+// it was. Untouched, every one is written back as it stood.
+import { describe, expect, it } from 'vitest';
+import { pandocMarkdown as md } from '../src/index.js';
+import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
+
+/** The document's blocks, by kind. */
+const kinds = (text: string) => {
+  const out: string[] = [];
+  md.parse(text).doc.forEach((b) => out.push(b.type.name));
+  return out;
+};
+
+const CASES: Record<string, string> = {
+  'display math opened and closed on lines of LaTeX': 'Intro text.\n\n$$\\begin{aligned}\na &= b\n\\end{aligned}$$\n\nAfter.\n\n## Heading\n\nMore.\n',
+  'display math with a label after its closing fence': '$$\nx = 1\n$$ {#eq:one}\n\nAfter one.\n',
+  'display math so written, then a block of math as the editor writes one': '$$\\begin{aligned}\na\n\\end{aligned}$$\n\n$$\nz\n$$\n\nEnd.\n',
+  'a block of math as the editor writes one': 'a\n\n$$\nx = 1\n$$\n\nb\n',
+  'display math within a line, with spaces inside': 'The energy is $$ E = mc^2 $$ as known.\n',
+  'display math within a line': 'So $$x^2$$ it is.\n',
+  'prices beside math': 'It costs $5 and $10, where $x$ is small.\n',
+  'a fence of math never closed': '$$\nunclosed\n\nmore\n',
+};
+
+describe('constructs written again from the document', () => {
+  for (const [name, text] of Object.entries(CASES)) {
+    it(name, () => {
+      const parsed = md.parse(text);
+      // Untouched: as it stood.
+      expect(md.serialize(parsed.doc, parsed)).toBe(text);
+      // Written again: what it reads as is what it was, and stays so.
+      const again = md.serialize(parsed.doc);
+      expect(md.serialize(md.parse(again).doc)).toBe(again);
+      if (hasPandoc) expect(pandocAst(again)).toEqual(pandocAst(text));
+    });
+  }
+
+  it('math that is not a block of its own does not take in what follows it', () => {
+    expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
+    expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);
+    expect(kinds(CASES['display math so written, then a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
+    expect(kinds(CASES['a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
+  });
+});

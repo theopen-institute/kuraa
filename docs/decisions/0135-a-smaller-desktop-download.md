@@ -43,6 +43,15 @@ each platform the app ships on and publishes the archives, with their checksums,
 (`node-v<version>-kuraa`, which is not a version of Kuraa). `fetch-node.mjs` takes ours for every target
 whose checksum is pinned in its `SLIM`, and nodejs.org's otherwise (or with `KURAA_NODE=official`).
 
+Two things Node's build needed: GCC 12 on Linux (Ubuntu 22.04, whose glibc the app's Linux builds need
+already, has 11), and, on Windows, genccode's `-c <cpu>` in Node's small-icu rule, which ClangCL needs and
+only its full-icu rule passes (`build-node.mjs` adds it, and stops if the rule has changed).
+
+**What it saved** (Node 24.20.0): on a Mac, `node` 58 MB unpacked where nodejs.org's is 116 MB; on Windows
+55 MB. The Mac app's zip went from 55 MB to 38 MB (88 MB before pandoc and Typst were fetched when needed).
+Sorting by the hub falls to ICU's root collation, the same for every language, and dates it writes for
+another language come out in English, as the app's words do.
+
 ## Not done
 
 - **git** (14 MB) still comes with the app: it is what makes every device run the same git, and no one

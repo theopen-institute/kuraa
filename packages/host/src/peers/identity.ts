@@ -1222,6 +1222,28 @@ export class Identity {
   }
 
   /**
+   * Whether a device has said it holds this device's join by a link (0135): the policy it last acknowledged (0072)
+   * comes after the join `signer` made by link `link`. Until it has, it may not know this device is in.
+   */
+  async holdsJoin(device: string, link: string, signer: string): Promise<boolean> {
+    const records = await this.records();
+    const heads = this.latest('ack', device, records)?.policyHeads ?? [];
+    if (!heads.length) return false;
+    const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
+    const joins = new Set([...entries].filter(([, e]) => e.op.t === 'join' && e.op.link === link && e.signer === signer).map(([id]) => id));
+    if (!joins.size) return false;
+    const seen = new Set<string>();
+    for (const todo = [...heads]; todo.length;) {
+      const id = todo.pop()!;
+      if (joins.has(id)) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      todo.push(...(entries.get(id)?.parents ?? []));
+    }
+    return false;
+  }
+
+  /**
    * The removals that count (0072: people taken out of the workspace, computers
    * dropped), the latest first, with who confirmed each: the people, but
    * whoever made it and whoever it took out, whose devices' acknowledgements

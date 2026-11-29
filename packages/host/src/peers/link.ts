@@ -177,7 +177,10 @@ export type ControlMessage =
        * (its join).
        */
       proof?: unknown[];
-      /** A device joining by a link: the signing key its join will be signed with (the device letting it in says so: policy.ts, admit). */
+      /**
+       * A device joining by a link: the signing key its join will be signed with (the device letting it in says so:
+       * policy.ts, admit). And one that joined by it (0135), to a member that has not said it holds its join.
+       */
       signer?: string;
       /**
        * And (0121) the link's own key's word that this signing key is its holder's

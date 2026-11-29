@@ -1428,8 +1428,32 @@ export class PeerNode {
       // To a device that may not know this one is in (0072): what shows it is.
       ...(!paired && !this.o.joining ? { proof: await this.identity.proof() } : {}),
       // Joining: the key its join will be signed with, for the device letting it in to say so in the policy (admit).
-      ...(this.o.joining && this.o.ticket ? await this.joiningProof(this.o.ticket) : {}),
+      // Joined, to a member that may not have heard (0135): the same, as it holds the link still, so that member lets
+      // it in as the one it joined through did.
+      ...(this.o.joining && this.o.ticket ? await this.joiningProof(this.o.ticket) : shown && paired && !link.accepted ? await this.joinedProof(shown, link.key) : {}),
     };
+  }
+
+  /**
+   * Having joined by a link, for a member that has not said it holds this device's join (0135): what a device joining
+   * shows, the key it signs with and the link's key's word for it. Since 0121 a link is shown without its key's secret
+   * half and let in only with that word, which was sent only while joining: a member that had not heard of this
+   * device from the one that let it in (gone offline first) turned it away. Not once the member has acknowledged the
+   * join (a device shown both, already in, is sent the whole of the records again: hello); nothing for a link from
+   * before, which has no key.
+   */
+  private async joinedProof(shown: string, device: string): Promise<{ signer?: string; linkProof?: string }> {
+    let l: ReturnType<typeof decodeLink>;
+    try {
+      l = decodeLink(shown);
+    } catch {
+      return {};
+    }
+    if (!l.linkSecret || !l.grant?.linkKey) return {};
+    const signer = (await this.signingKeyNow()).publicKey.toString('hex');
+    if (await this.identity.holdsJoin(device, l.id, signer)) return {};
+    const proof = linkProofFor(l, signer);
+    return proof ? { signer, linkProof: proof } : {};
   }
 
   /** This device's branches: name → commit. */

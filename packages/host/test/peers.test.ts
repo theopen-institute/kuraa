@@ -907,6 +907,44 @@ describe('equal members, and forks', () => {
     await expect(a.host.peers!.removeDevice(adaKey)).rejects.toThrow('This is this device');
   });
 
+  // 0135: since 0121 a link is shown without its key's secret half, and its holder proves it holds it; a device that had
+  // joined showed the link and no longer the proof, so only the device that let it in, and those that heard, knew it.
+  it('let in a device that joined through another, gone offline before the rest heard of it', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    // Bo's device is off while Ada invites Joe and lets him in; then hers is off too.
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'joe', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
+    // Joe and Bo meet: Bo's device, which has not heard of Joe, lets him in by the link he holds, as Ada's did.
+    const said: string[] = [];
+    const again = await startHost({ features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
+    hosts.push(again);
+    const c = await start(dirC);
+    const joeKey = (await c.host.peers!.status()).device.key;
+    await until(async () => (await again.host.peers!.status()).devices.some((d) => d.key === joeKey && d.online), 30_000, `Joe’s device online on Bo’s (${said.filter((m) => m.startsWith('peers:')).join(' | ')})`);
+    await until(async () => (await c.host.peers!.status()).devices.some((d) => d.online), 15_000, 'Bo’s device online on Joe’s');
+    // In the workspace there as a person, and work goes both ways.
+    await until(async () => (await again.host.peers!.people()).people.some((p) => p.name === 'joe' || p.name === 'Joe'), 15_000, 'Joe a person of the workspace on Bo’s device');
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-joe.md', content: '# From Joe\n' }) });
+    await until(() => existsSync(join(dirB, 'from-joe.md')), 20_000, 'Joe’s file on Bo’s device');
+    await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
+    await until(() => existsSync(join(dirC, 'from-bo.md')), 20_000, 'Bo’s file on Joe’s device');
+    // Once Bo's device has said it holds Joe's join, Joe's shows it the proof no longer (it would be welcomed again each time).
+    const joined = decodeLink((await c.host.peers!.node.identity.joinedLink())!);
+    const boKey = (await again.host.peers!.status()).device.key;
+    await until(() => c.host.peers!.node.identity.holdsJoin(boKey, joined.id, signingKeyFor(dirC).publicKey.toString('hex')), 20_000, 'Bo’s device said to hold Joe’s join');
+    // Ada's device back: one workspace, all three in it.
+    const back = await start(dirA);
+    await until(() => existsSync(join(dirA, 'from-joe.md')) && existsSync(join(dirA, 'from-bo.md')), 30_000, 'both files on Ada’s device');
+    await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
+  }, 120_000);
+
   it('let a fork and its origin fetch from each other, but never merge on their own', async () => {
     const { a, b, dirA, dirB } = await pair();
     await b.close();

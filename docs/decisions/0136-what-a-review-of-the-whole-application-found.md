@@ -187,10 +187,14 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   so a device whose way in went offline first was turned away by the rest. Joined, it shows a
   member that word with the link (`signer`, `linkProof`) until that member has acknowledged its
   join (`Identity.holdsJoin`). One join may then have two `admit`s.
-- Not taken: fetching from devices with git's object checks (`fetch.fsckObjects`). It refuses a
-  tree with an entry named `.git`, but a workspace whose history holds an object git's checks
-  object to would stop syncing to updated devices. It is on its own branch
-  (`worktree-agent-a91e6398a96c90196`, `f3296a2`) for the owner to take or leave.
+- **What a fetch from a device brings is checked as git checks what it is handed**
+  (`fetch.fsckObjects`, `transfer.fsckObjects`; `FSCK`, `fetchWithin`). A tree with an entry
+  named `.git`, a `.gitmodules` naming a command, an object that is not what it says were kept as
+  sent; now none of such a fetch is kept, and the log says which object and why. What old
+  histories made by other programs hold, and hosting sites take, still passes: file modes written
+  with a leading zero, and time zones and dates written oddly. The owner chose it knowing that a
+  workspace whose history holds anything else git's checks object to stops syncing to updated
+  devices (older ones still fetch it); and a first copy of a large workspace is somewhat slower.
 
 ## The client
 
@@ -349,20 +353,14 @@ Each of these is the owner's to decide before it is built.
   signature** (0051 says trust is the signature; that holds on macOS and signed Windows), and a
   `.deb` or `.rpm` installs as root. Left for the Tauri app, whose updater checks a signature on
   every platform; the hand-over to it is the last download so checked.
-- **Nothing in the policy bounds the operations one person adds.** A device now refuses a history
-  it cannot work out (above), which keeps it running; the workspace is still spoilt for those who
-  took it. A cap in the rules themselves (so many operations a person, an `admit` already made
-  counting for nothing, neither to be named as a parent) is a change to the policy every device
-  must apply alike, by the owner's `rules` (0121); and a workspace so filled needs a way to be
-  founded again, which only workspaces from before 0066 have.
-- **R's package cache is written by any workspace's installs**, shared by all; keeping one a
-  workspace needs a different way of caching packages.
-- **Podman's mounts hide by name** (above, under the host).
-- **A run has no longest time**, and `--max-sessions` and a build's time limit are not in
-  Settings.
-- **Fetches from devices are not checked as git checks what it is handed** (above, under the
-  network); a room's `base` message keeps a state vector of any size.
-- **Emphasis beside punctuation** (above, under the formats).
-- The rest: comment authors shown by a name they chose; what a device says in its first hello
-  before it knows who asks; math inside a list item or a quote; `$$\begin…` blocks that are not
-  blocks of their own, read again to the file's end each, so many of them are slow.
+- **To be decided before a public release** ([0137](0137-before-a-public-release.md)): nothing
+  in the policy bounds the operations one person adds; R's package cache is one for every
+  workspace; a run has no longest time.
+- **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice.
+- `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
+  state vector of any size; where every secret on record is by devices now out, what counts
+  depends on what arrived first.
+- Being worked on: Podman's mounts hiding by name, the images and pak named without a digest,
+  what a device says in its first hello before it knows who asks, comment authors shown by a name
+  they chose, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
+  blocks, simple and multiline tables on a move, autolinks holding `*`).

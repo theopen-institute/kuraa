@@ -46,14 +46,16 @@ const OFFICIAL = {
   'win-arm64': '31c6799744de8a54601643098040c68c3697e56c94e407d61d0e5fa5f34191d7',
 };
 /**
- * Ours (build-node.mjs), where the Node workflow has published them: the release
- * they are in, and each archive's sha256 (its .sha256, as the workflow printed it).
- * A target not here gets nodejs.org's.
+ * Ours (build-node.mjs), where the Node workflow has published them: the Node
+ * version they were built from, and each archive's sha256 (its .sha256, as the
+ * workflow printed it). A target not here, or NODE_VERSION moved on before the
+ * workflow ran for it, gets nodejs.org's.
  */
 const SLIM = {
-  release: `https://github.com/theopen-institute/kuraa/releases/download/node-v${NODE_VERSION}-kuraa/`,
+  version: '24.20.0',
   sha256: {},
 };
+const SLIM_RELEASE = `https://github.com/theopen-institute/kuraa/releases/download/node-v${SLIM.version}-kuraa/`;
 const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 const BINARIES = resolve(import.meta.dirname, '../src-tauri/binaries');
 
@@ -62,10 +64,10 @@ function source(target) {
   const [name] = TARGETS[target];
   const win = target.startsWith('win-');
   const ext = win ? 'zip' : 'tar.xz';
-  const ours = env.KURAA_NODE !== 'official' && SLIM.sha256[target];
+  const ours = env.KURAA_NODE !== 'official' && SLIM.version === NODE_VERSION && SLIM.sha256[target];
   if (ours) {
     const folder = `node-v${NODE_VERSION}-kuraa-${name}`;
-    return { url: `${SLIM.release}${folder}.${ext}`, sha256: ours, folder, kind: 'ours' };
+    return { url: `${SLIM_RELEASE}${folder}.${ext}`, sha256: ours, folder, kind: 'ours' };
   }
   const folder = `node-v${NODE_VERSION}-${name}`;
   return { url: `https://nodejs.org/dist/v${NODE_VERSION}/${folder}.${ext}`, sha256: OFFICIAL[target], folder, kind: 'nodejs.org' };

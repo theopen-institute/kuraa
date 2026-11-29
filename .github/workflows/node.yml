@@ -4,7 +4,8 @@
 # (node-v<version>-kuraa, not a version of Kuraa: release.yml looks only at v* tags),
 # with each archive's checksum. Run by hand (Actions › Node › Run workflow) when
 # fetch-node.mjs's NODE_VERSION changes; then pin the checksums the release lists
-# in fetch-node.mjs's SLIM, and the app carries these.
+# in fetch-node.mjs's SLIM (with SLIM.version), and the app carries these;
+# until then it carries nodejs.org's.
 name: Node
 
 on:

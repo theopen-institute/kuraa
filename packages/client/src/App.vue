@@ -1038,6 +1038,8 @@ function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string
     featureCommands: fh.editorCommands.value,
     featureItems: fh.menuItems,
     spelling: props.shell.spelling,
+    // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
+    writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
     onGone: (to: string | null) => o?.onGone?.(to),
     onOpenLink: openLink,
   });

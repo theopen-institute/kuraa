@@ -42,7 +42,8 @@ test('a folder as one text: its documents as one text, each written in where it 
   await expect(a).toContainText('We came by sea.');
   await expect(b).toContainText('Little ones in the harbour.');
 
-  // Written in where it stands: saved to its own file.
+  // Written in where it stands: saved to its own file (once it may be typed in).
+  await expect(b.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
   await b.getByText('Little ones in the harbour.').click();
   await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Blue and red.');
@@ -50,6 +51,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   expect(readIn(`${folder}/a.md`)).not.toContain('Blue and red.');
 
   // ↓ at the end of one: into the next one's title. ↑ from a title: to the end of the one before.
+  await expect(a.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
   await a.getByText('We came by sea.').click();
   await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.press('ArrowDown');

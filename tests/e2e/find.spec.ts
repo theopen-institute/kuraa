@@ -80,6 +80,38 @@ test('find and replace in the document, seen by everyone', async ({ browser }) =
   expect(readFileSync(file, 'utf8')).toContain('# seas\n');
 });
 
+test('replacing changes the words found, after a letter whose lower case is longer; nothing stays marked once the bar is gone (0136)', async ({ page }) => {
+  const path = `find-fold-${Date.now().toString(36)}.md`;
+  await create(path, 'İstanbul’da İyi: the Tide came in.\n\nNo tide today.\n');
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await editor.locator('p').first().click();
+  await page.keyboard.press(`${MOD}+f`);
+  await page.getByTestId('find-input').fill('tide');
+  await expect(editor.locator('.find-match')).toHaveText(['Tide', 'tide']);
+
+  // Source shown with the bar open (the bar is over the menu's button here: by the keyboard): the bar goes, and what it marked with it.
+  await page.getByTestId('document-menu-button').focus();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('toggle-source').click();
+  await expect(page.getByTestId('find-bar')).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('.find-match')).toHaveCount(0);
+
+  await page.keyboard.press(`${MOD}+f`);
+  await page.getByTestId('find-input').fill('tide');
+  await page.getByTestId('find-toggle-replace').click();
+  await page.getByTestId('replace-input').fill('sea');
+  await page.getByTestId('replace-all').click();
+  await expect(editor.locator('p').first()).toHaveText('İstanbul’da İyi: the sea came in.');
+  await expect(editor.locator('p').nth(1)).toHaveText('No sea today.');
+});
+
 test('the outline lists the headings, follows the document and goes to them', async ({ page }) => {
   const path = `outline-${Date.now().toString(36)}.md`;
   await create(path, `# Introduction\n\n${'Words. '.repeat(400)}\n\n## Methods\n\n${'More words. '.repeat(400)}\n\n## Results\n\nSome.\n`);

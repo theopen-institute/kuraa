@@ -95,6 +95,21 @@ describe('Compile', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('writes into a folder’s file as it is: keys it does not know, and comments, are kept (0136)', async () => {
+    const HAND = '# Ask Ana before changing.\ntitle: The Coast\npublisher: Lighthouse Press # ours\n';
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'novel/.kuraa-compile.yml', content: HAND }) })).status).toBe(201);
+    expect((await post('settings', { folder: 'novel', format: 'pdf' })).status).toBe(200);
+    expect((await post('include', { path: 'novel/notes.md', include: false })).status).toBe(200);
+    expect((await post('target', { folder: 'novel', target: 80000 })).status).toBe(200);
+    expect(read('novel/.kuraa-compile.yml')).toBe(`${HAND}format: pdf\nexclude:\n  - notes.md\ntarget-words: 80000\n`);
+    // All that Compile keeps taken away again: the file as it was written by hand, not gone.
+    await post('settings', { folder: 'novel', format: null, title: null });
+    await post('include', { path: 'novel/notes.md', include: true });
+    await post('target', { folder: 'novel', target: null });
+    expect(read('novel/.kuraa-compile.yml')).toBe('# Ask Ana before changing.\npublisher: Lighthouse Press # ours\n');
+    expect(await folders()).toEqual([emptyCompile('novel')]);
+  });
+
   it('keeps what is left out left out when it is renamed or moved, and forgets it when it is deleted', async () => {
     await post('include', { path: 'novel/notes.md', include: false });
     await post('include', { path: 'novel/research', include: false });

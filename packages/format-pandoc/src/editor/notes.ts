@@ -223,6 +223,46 @@ function noteRules(schema: Schema): InputRule[] {
 }
 
 // ---------------------------------------------------------------------------
+// What the dialogs take (0136): a label or a note's text is written into the file as it is given,
+// so one the file cannot hold (a label with a space, a note with a stray `]` or a blank line) was
+// read back as text, or ended the note where it stood.
+
+/** A label as typed, as a file can hold one: a hyphen for its spaces, no brackets or carets. Empty if nothing is left. */
+export function noteLabel(typed: string): string {
+  return typed.trim().replace(/\s+/g, '-').replace(/[[\]^]/g, '');
+}
+
+/**
+ * An inline note's text as typed, as a file can hold it: one paragraph (a blank line would end the
+ * paragraph the note is in), and each bracket that has no other escaped (a `]` alone would end the
+ * note). Brackets that pair (a link, a citation) and those in code stay as they are.
+ */
+export function noteText(typed: string): string {
+  const text = typed.replace(/\n(?:[ \t]*\n)+/g, '\n').replace(/^\n+|\n+$/g, '');
+  const open: number[] = [];
+  const stray: number[] = [];
+  let slashes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\') {
+      i++;
+      // A backslash at the very end would escape the bracket that closes the note.
+      if (i === text.length) slashes = 1;
+    } else if (ch === '`') {
+      let run = 1;
+      while (text[i + run] === '`') run++;
+      const close = text.indexOf('`'.repeat(run), i + run);
+      i = close < 0 ? i + run - 1 : close + run - 1;
+    } else if (ch === '[') open.push(i);
+    else if (ch === ']' && open.pop() === undefined) stray.push(i);
+  }
+  const escape = new Set([...open, ...stray]);
+  let out = '';
+  for (let i = 0; i < text.length; i++) out += escape.has(i) ? `\\${text[i]}` : text[i];
+  return out + '\\'.repeat(slashes);
+}
+
+// ---------------------------------------------------------------------------
 // Views
 
 function findNode(doc: PMNode, type: string, label: unknown): { node: PMNode; pos: number } | null {
@@ -261,10 +301,11 @@ class RefView implements NodeView {
     this.dom.addEventListener('dblclick', (e) => {
       e.preventDefault();
       if (ctx.readOnly) return;
-      void ctx.ui.askText('Footnote label', String(this.node.attrs.label), 'Save').then((label) => {
+      void ctx.ui.askText('Footnote label', String(this.node.attrs.label), 'Save').then((typed) => {
         const pos = getPos();
-        if (!label?.trim() || pos === undefined || view.isDestroyed) return;
-        view.dispatch(view.state.tr.setNodeAttribute(pos, 'label', label.trim()));
+        const label = noteLabel(typed ?? '');
+        if (!label || pos === undefined || view.isDestroyed) return;
+        view.dispatch(view.state.tr.setNodeAttribute(pos, 'label', label));
       });
     });
   }
@@ -294,7 +335,7 @@ class InlineNoteView implements NodeView {
       void ctx.ui.askText('Note', String(this.node.attrs.text), 'Save').then((text) => {
         const pos = getPos();
         if (text === null || pos === undefined || view.isDestroyed) return;
-        view.dispatch(view.state.tr.setNodeAttribute(pos, 'text', text));
+        view.dispatch(view.state.tr.setNodeAttribute(pos, 'text', noteText(text)));
       });
     });
   }
@@ -370,7 +411,7 @@ class NoteView implements NodeView {
 
   private async rename() {
     if (this.ctx.readOnly) return;
-    const next = (await this.ctx.ui.askText('Rename note', this.value, 'Rename'))?.trim();
+    const next = noteLabel((await this.ctx.ui.askText('Rename note', this.value, 'Rename')) ?? '');
     const pos = this.getPos();
     if (!next || next === this.value || pos === undefined || this.view.isDestroyed) return;
     const tr = this.view.state.tr.setNodeAttribute(pos, 'label', next);

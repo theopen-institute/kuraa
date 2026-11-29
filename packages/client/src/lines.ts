@@ -6,6 +6,7 @@ import type { LayoutHint } from '@kuraa/kernel';
 import type { Node as PMNode, NodeType, Schema, Slice } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Mapping, StepMap } from 'prosemirror-transform';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { TreeFragment, type Tree } from '@lezer/common';
@@ -52,6 +53,14 @@ interface Highlight {
   language: string | undefined;
   fragments: readonly TreeFragment[];
   decorations: DecorationSet;
+  /**
+   * Each line as it is shown: its length, and its marks by where they are in it. After a change, the
+   * lines that read the same at the start and at the end keep the decorations they have (0136).
+   */
+  lines: string[];
+  /** Where each line started in the document these are for, and that document's size. */
+  docStarts: number[];
+  size: number;
 }
 
 /** The language a lines document is highlighted as: fixed by the type, or from the file's path and first line. */
@@ -61,31 +70,77 @@ export function languageFor(hint: Lines, path: string, doc: PMNode): string | un
 
 const highlightKey = new PluginKey<Highlight>('lines-highlight');
 
-/** Syntax highlighting for a lines document, re-parsing incrementally after each change. */
+/**
+ * Syntax highlighting for a lines document, re-parsing incrementally after each change.
+ *
+ * The decorations too are changed only where they differ (0136). Making the whole set again on every
+ * keystroke cost a quarter of a second in a file of 5,000 lines and eight seconds in one of 20,000:
+ * ProseMirror places each decoration by looking through all of them for every line. Now the marks
+ * are worked out for every line (which is quick), compared with what each line had, and only the
+ * lines between the first and the last that differ are given new decorations; the rest are moved
+ * with the text. A change that makes text far from it read differently (a string or a comment
+ * opened) differs to the end, and is all made again there, as before.
+ */
 export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
   const compute = (doc: PMNode, previous: Highlight | null): Highlight => {
     const { text, textStarts, docStarts } = textOf(doc);
+    const size = doc.content.size;
     const language = languageFor(hint, path, doc);
     const lang = languageNamed(language);
-    if (!lang || text.length > MAX_HIGHLIGHT) return { text, language, fragments: [], decorations: DecorationSet.empty };
+    if (!lang || text.length > MAX_HIGHLIGHT) return { text, language, fragments: [], decorations: DecorationSet.empty, lines: [], docStarts, size };
     // Earlier parse trees are reusable only for the same language (a #! line may have changed it).
-    let fragments = previous && previous.language === language ? previous.fragments : [];
-    if (previous && fragments.length) fragments = TreeFragment.applyChanges(fragments, [changedRange(previous.text, text)]);
+    const same = previous && previous.language === language ? previous : null;
+    let fragments = same ? same.fragments : [];
+    if (same && fragments.length) fragments = TreeFragment.applyChanges(fragments, [changedRange(same.text, text)]);
     const tree: Tree = lang.parser.parse(text, fragments);
-    // Map text offsets to document positions; highlightTree reports ranges in order.
+    // Each line's marks, by where they are in the line; highlightTree reports ranges in order. A mark over
+    // several lines (a string, a comment) is each line's part of it.
+    const count = textStarts.length;
+    const endOf = (l: number) => (l + 1 < count ? textStarts[l + 1]! - 1 : text.length);
+    const marks: ([number, number, string][] | undefined)[] = new Array<[number, number, string][] | undefined>(count);
     let line = 0;
-    const pos = (offset: number) => {
-      while (line + 1 < textStarts.length && textStarts[line + 1]! <= offset) line++;
-      while (line > 0 && textStarts[line]! > offset) line--;
-      return docStarts[line]! + (offset - textStarts[line]!);
-    };
-    const decorations: Decoration[] = [];
     highlightTree(tree, highlighter, (from, to, classes) => {
-      const a = pos(from);
-      const b = pos(to);
-      if (b > a) decorations.push(Decoration.inline(a, b, { class: classes }));
+      while (line + 1 < count && textStarts[line + 1]! <= from) line++;
+      while (line > 0 && textStarts[line]! > from) line--;
+      let a = from;
+      for (let l = line; l < count && a < to; l++) {
+        const start = textStarts[l]!;
+        if (a < start) a = start;
+        const b = Math.min(to, endOf(l));
+        if (b > a) (marks[l] ??= []).push([a - start, b - start, classes]);
+      }
     });
-    return { text, language, fragments: TreeFragment.addTree(tree, fragments), decorations: DecorationSet.create(doc, decorations) };
+    const lines = new Array<string>(count);
+    for (let l = 0; l < count; l++) {
+      const length = endOf(l) - textStarts[l]!;
+      const m = marks[l];
+      lines[l] = m ? `${length}:${m.map((x) => `${x[0]} ${x[1]} ${x[2]}`).join(',')}` : String(length);
+    }
+    const decorate = (fromLine: number, toLine: number): Decoration[] => {
+      const out: Decoration[] = [];
+      for (let l = fromLine; l < toLine; l++) {
+        for (const [a, b, classes] of marks[l] ?? []) out.push(Decoration.inline(docStarts[l]! + a, docStarts[l]! + b, { class: classes }));
+      }
+      return out;
+    };
+    const made = (decorations: DecorationSet): Highlight => ({ text, language, fragments: TreeFragment.addTree(tree, fragments), decorations, lines, docStarts, size });
+    if (!same || same.lines.length === 0) return made(DecorationSet.create(doc, decorate(0, count)));
+
+    // The lines that read as they did, from the start and from the end: theirs are kept.
+    const was = same.lines;
+    const most = Math.min(was.length, count);
+    let head = 0;
+    while (head < most && was[head] === lines[head]) head++;
+    let tail = 0;
+    while (tail < most - head && was[was.length - 1 - tail] === lines[count - 1 - tail]) tail++;
+    // What is between them, in the document as it was and as it is. Up to it nothing has moved.
+    const start = head < was.length ? same.docStarts[head]! - 1 : same.size;
+    const wasEnd = tail > 0 ? same.docStarts[was.length - tail]! - 1 : same.size;
+    const end = tail > 0 ? docStarts[count - tail]! - 1 : size;
+    if (wasEnd === start && end === start) return made(same.decorations);
+    // The lines kept move with the text; those between are dropped (their place is replaced), and made again.
+    const moved = same.decorations.map(new Mapping([new StepMap([start, wasEnd - start, end - start])]), doc);
+    return made(moved.add(doc, decorate(head, count - tail)));
   };
   return new Plugin<Highlight>({
     key: highlightKey,

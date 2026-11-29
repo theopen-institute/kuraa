@@ -70,3 +70,45 @@ describe('a book’s own settings (0106)', () => {
     expect(afterDelete(byFolder, 'elsewhere.md')).toEqual([]);
   });
 });
+
+describe('Compile’s file written into as it is (0136)', () => {
+  const HAND = [
+    '# The house style: ask Ana before changing.',
+    'title: "The Coast"  # the working title',
+    'publisher: Lighthouse Press',
+    'exclude:',
+    '  - notes.md',
+    '# Not a setting of Kuraa’s:',
+    'isbn: 978-0-00-000000-0',
+    '',
+  ].join('\n');
+
+  it('keeps the keys it does not know, and the comments, changing only what changed', () => {
+    const was = readCompile('novel', HAND);
+    // Nothing changed: the file as it was, to the letter.
+    expect(writeCompile(was, HAND)).toBe(HAND);
+    // A format, a target, one more left out: those lines alone.
+    const now = writeCompile({ ...withIncluded(was, 'research', false), format: 'pdf', target: 80000 }, HAND)!;
+    expect(now).toContain('# The house style: ask Ana before changing.\n');
+    expect(now).toContain('title: "The Coast" # the working title\n');
+    expect(now).toContain('publisher: Lighthouse Press\n');
+    expect(now).toContain('# Not a setting of Kuraa’s:\nisbn: 978-0-00-000000-0\n');
+    expect(now).toContain('exclude:\n  - notes.md\n  - research\n');
+    expect(readCompile('novel', now)).toEqual(folder('novel', { title: 'The Coast', format: 'pdf', target: 80000, exclude: ['notes.md', 'research'] }));
+    // A title changed where it is, its comment kept; one taken away, its line gone and no other.
+    expect(writeCompile({ ...was, title: 'The Shore' }, HAND)).toContain('title: "The Shore" # the working title\n');
+    const untitled = writeCompile({ ...was, title: null, exclude: [] }, HAND)!;
+    expect(untitled).not.toMatch(/^title:|^exclude:/m);
+    expect(untitled).toContain('publisher: Lighthouse Press\n');
+    expect(untitled).toContain('isbn: 978-0-00-000000-0\n');
+  });
+
+  it('is no file once nothing is said in it at all; and a file that is no mapping is written afresh', () => {
+    const mine = writeCompile(folder('novel', { title: 'T' }))!;
+    expect(writeCompile(folder('novel'), mine)).toBeNull();
+    expect(writeCompile(folder('novel'), 'publisher: Lighthouse Press\ntitle: T\n')).toBe('publisher: Lighthouse Press\n');
+    expect(writeCompile(folder('novel', { title: 'T' }), '- a list\n')).toBe(mine);
+    expect(writeCompile(folder('novel', { title: 'T' }), 'title: [unclosed\n')).toBe(mine);
+    expect(writeCompile(folder('novel', { title: 'T' }), null)).toBe(mine);
+  });
+});

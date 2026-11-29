@@ -80,8 +80,74 @@ pub fn app_url(path: &str) -> Url {
     Url::parse(base).and_then(|b| b.join(path)).expect("an app page's address")
 }
 
+/// Whether an address is one of the app's own pages: the whole origin theirs (scheme, host and port). By the host
+/// alone, `http://tauri.localhost:9999/` (any program listening on this computer) was the app, shown in the window
+/// and answered as its own page (0136).
 pub fn is_app_url(url: &Url) -> bool {
-    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+    same_origin(url, &app_url(""))
+}
+
+/// Scheme, host and port alike (`tauri:` is no scheme the `url` crate gives an origin to compare).
+fn same_origin(url: &Url, with: &Url) -> bool {
+    url.scheme() == with.scheme() && url.host_str() == with.host_str() && url.port_or_known_default() == with.port_or_known_default()
+}
+
+/// The app's identifier as built (tauri.conf.json's): with data of its own the app runs under another (main.rs).
+static IDENTIFIER: OnceLock<String> = OnceLock::new();
+
+pub fn keep_identifier(identifier: String) {
+    let _ = IDENTIFIER.set(identifier);
+}
+
+/// Where a window's webview keeps its own data, where Tauri would not put it already: on Windows it goes by the
+/// app's identifier, so an app running under another (data of its own: the tests) would leave a new WebView2
+/// folder behind at every launch. It stays where the identifier as built puts it.
+pub fn webview_data(app: &AppHandle) -> Option<PathBuf> {
+    let built = IDENTIFIER.get()?;
+    if !cfg!(windows) || *built == app.config().identifier {
+        return None;
+    }
+    app.path().local_data_dir().ok().map(|dir| dir.join(built))
+}
+
+/// The app started again on the same data (0136; main.rs): this one's window comes forward, and the folder the
+/// other was to open (--open) opens here. Its other flags are not taken: they are for an app as it starts.
+pub fn second_launch(app: &AppHandle, args: Vec<String>, cwd: String) {
+    let shell = app.state::<Shared>().inner().clone();
+    if shell.quitting.load(Ordering::SeqCst) {
+        return;
+    }
+    log(app, "[tauri] started again: this one comes forward");
+    if !shell.hidden {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }
+    let Some(folder) = folder_to_open(&args, &cwd) else { return };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = shell.open_folder(&app, folder).await {
+            error_box(&app, S::folder::COULD_NOT_OPEN, &e).await;
+        }
+    });
+}
+
+/// The folder a launch was to open (`--open <folder>` or `--open=<folder>` among its arguments, the program
+/// first), as a full path from the folder it was started in.
+fn folder_to_open(args: &[String], cwd: &str) -> Option<String> {
+    let mut rest = args.iter().skip(1);
+    let mut folder = None;
+    while let Some(arg) = rest.next() {
+        if arg == "--open" {
+            folder = rest.next().cloned();
+        } else if let Some(given) = arg.strip_prefix("--open=") {
+            folder = Some(given.to_string());
+        }
+    }
+    let folder = folder.filter(|f| !f.is_empty())?;
+    Some(std::path::Path::new(cwd).join(folder).to_string_lossy().to_string())
 }
 
 /// Whether a web address opens in the default browser (anything else goes nowhere).
@@ -360,6 +426,21 @@ impl Shell {
         let shell = self.clone();
         let app = app.clone();
         std::thread::spawn(move || {
+            if crate::updates::asks_password() {
+                // A package: installed first, the app running as ever (the password asked for meanwhile), so one
+                // refused or failed stops nothing, and is said; once in place, the app quits as it always does
+                // (saving every workspace first) and starts again (0051, 0136).
+                log(&app, "[updates] installing the package: the system asks for an administrator's password");
+                match shell.updates.install(&app) {
+                    Ok(true) => {
+                        shell.close_down(&app, true);
+                        app.restart();
+                    }
+                    Ok(false) => {}
+                    Err(e) => tauri::async_runtime::block_on(error_box(&app, S::updates::TITLE, &S::updates::not_installed(&e))),
+                }
+                return;
+            }
             shell.close_down(&app, true);
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));
@@ -451,6 +532,9 @@ pub async fn show_updates(app: &AppHandle) {
             .visible(!shell.hidden)
             .initialization_script(UPDATES_JS)
             .on_navigation(|url| is_app_url(url));
+        if let Some(dir) = webview_data(app) {
+            builder = builder.data_directory(dir);
+        }
         if let Some(main) = app.get_webview_window("main") {
             builder = match builder.parent(&main) {
                 Ok(b) => b,
@@ -512,4 +596,66 @@ pub async fn error_box(app: &AppHandle, title: &str, message: &str) {
         dialog = dialog.parent(&w);
     }
     let _ = tauri::async_runtime::spawn_blocking(move || dialog.blocking_show()).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(s: &str) -> Url {
+        Url::parse(s).expect("an address")
+    }
+
+    #[test]
+    fn the_apps_pages_are_its_whole_origin() {
+        // As the webview addresses them on Windows, and elsewhere.
+        let windows = url("http://tauri.localhost/");
+        assert!(same_origin(&url("http://tauri.localhost/launcher.html"), &windows));
+        assert!(same_origin(&url("http://tauri.localhost:80/closing.html?restart=1"), &windows));
+        assert!(!same_origin(&url("http://tauri.localhost:9999/"), &windows));
+        assert!(!same_origin(&url("https://tauri.localhost/"), &windows));
+        assert!(!same_origin(&url("http://tauri.localhost.example.com/"), &windows));
+        assert!(!same_origin(&url("tauri://localhost/"), &windows));
+        let others = url("tauri://localhost/");
+        assert!(same_origin(&url("tauri://localhost/launcher.html"), &others));
+        assert!(!same_origin(&url("tauri://elsewhere/launcher.html"), &others));
+        assert!(!same_origin(&url("tauri://localhost:9999/"), &others));
+        assert!(!same_origin(&url("http://tauri.localhost/"), &others));
+        assert!(!same_origin(&url("http://localhost/"), &others));
+    }
+
+    #[test]
+    fn a_second_launch_says_which_folder_it_was_to_open() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let at = |folder: &str| Some(std::path::Path::new("/home/ada").join(folder).to_string_lossy().to_string());
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open", "notes"]), "/home/ada"), at("notes"));
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--engine", "none", "--open=notes"]), "/home/ada"), at("notes"));
+        // A full path stays as given.
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open", "/srv/notes"]), "/home/ada"), Some("/srv/notes".into()));
+        assert_eq!(folder_to_open(&args(&["Kuraa"]), "/home/ada"), None);
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open"]), "/home/ada"), None);
+        // The program's own name is no flag.
+        assert_eq!(folder_to_open(&args(&["--open", "notes"]), "/home/ada"), None);
+    }
+
+    #[test]
+    fn a_page_is_the_apps_the_hubs_the_joined_hosts_or_none_of_them() {
+        let shell = Shell::new(true);
+        assert_eq!(shell.page_of(&app_url("launcher.html")), Page::App);
+        // Another program on this computer, at the name the app's pages have on Windows: never the app.
+        assert_eq!(shell.page_of(&url("http://tauri.localhost:9999/")), Page::Other);
+        assert!(!shell.may_show(&url("http://tauri.localhost:9999/")));
+        assert!(!shell.may_show(&url("blob:http://tauri.localhost:9999/1b9d6bcd")));
+        assert!(shell.may_show(&app_url("starting.html")));
+        assert!(shell.may_show(&url("about:blank")));
+
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4321/")), Page::Other);
+        shell.state.lock().unwrap().own = Some(url("http://127.0.0.1:4321/").origin());
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4321/w/one")), Page::Hub);
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4322/")), Page::Other);
+        assert!(shell.may_show(&url("blob:http://127.0.0.1:4321/1b9d6bcd")));
+        shell.state.lock().unwrap().joined = Some(url("https://host.example/").origin());
+        assert_eq!(shell.page_of(&url("https://host.example/w/one")), Page::Joined);
+        assert_eq!(shell.page_of(&url("http://host.example/")), Page::Other);
+    }
 }

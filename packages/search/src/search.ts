@@ -45,10 +45,26 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+/**
+ * A text in lower case with every character in its place (0136): one whose lower case is another length (İ, whose
+ * lower case is two characters) is left as it is, so a column in what is folded is the same column in the text.
+ * (Lower-cased whole, every match after such a character was shown, and found again, a column further on.)
+ */
+export function fold(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === text.length) return lower;
+  let out = '';
+  for (const ch of text) {
+    const l = ch.toLowerCase();
+    out += l.length === ch.length ? l : ch;
+  }
+  return out;
+}
+
 /** The matches of `query` in a line, as columns: at most `max`. */
 function columnsIn(line: string, query: string, caseSensitive: boolean, max: number): number[] {
-  const hay = caseSensitive ? line : line.toLowerCase();
-  const needle = caseSensitive ? query : query.toLowerCase();
+  const hay = caseSensitive ? line : fold(line);
+  const needle = caseSensitive ? query : fold(query);
   const out: number[] = [];
   for (let i = hay.indexOf(needle); i >= 0 && out.length < max; i = hay.indexOf(needle, i + Math.max(needle.length, 1))) out.push(i);
   return out;
@@ -67,7 +83,7 @@ function shown(line: string, at: number, length: number): { text: string; column
 export function searchText(text: string, query: string, caseSensitive: boolean): { matches: SearchMatch[]; more: boolean } {
   const matches: SearchMatch[] = [];
   // Most files hold no match: said at once, without going through their lines.
-  if (!(caseSensitive ? text.includes(query) : text.toLowerCase().includes(query.toLowerCase()))) return { matches, more: false };
+  if (!(caseSensitive ? text.includes(query) : fold(text).includes(fold(query)))) return { matches, more: false };
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.replace(/\r$/, '');

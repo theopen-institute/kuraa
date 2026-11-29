@@ -10,8 +10,8 @@
 // is gone (kept, never dropped).
 import { createTextType } from '@kuraa/format-text';
 import { mergeLines } from '@kuraa/kernel';
-import { OWN_NAME, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, aboutOf, codeOf, creatorOf, describePages, findPassage, isPoint, kindOf, mergePages, readPage, selectorsFor, textOf, writePage, type Item } from './format.js';
+import { OWN_NAME, defineFeature, ownerOf, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { EXTENSION, SUFFIX, aboutOf, codeOf, creatorOf, describePages, findPassage, isPage, isPoint, kindOf, mergePages, ownedBy, readPage, selectorsFor, textOf, writePage, type Item } from './format.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 import type { FeatureContext, FeatureSettings } from '@kuraa/feature-kit/host';
 
@@ -42,7 +42,9 @@ export interface RoomAnnotation {
 const pageType = {
   ...createTextType({ id: 'annotations', label: 'Annotations', description: 'A person’s annotations on a document, kept beside it', files: [{ extensions: [EXTENSION], language: 'json' }], priority: 5 }),
   match: (path: string) => OWN_NAME.test(path.slice(path.lastIndexOf('/') + 1)) && path.slice(0, path.lastIndexOf('/')).endsWith(SUFFIX) && path.endsWith(EXTENSION),
-  merge: (base: string, a: string, b: string) => ({ text: mergePages(base, a, b), conflicts: 0 }),
+  // By id; a side that is no page as it stands (0136) is merged as any text, by line, so nothing of it goes unseen.
+  merge: (base: string, a: string, b: string, sides: Parameters<typeof mergeLines>[3]) =>
+    isPage(a) && isPage(b) ? { text: mergePages(isPage(base) ? base : '', a, b), conflicts: 0 } : mergeLines(base, a, b, sides),
   conflicts: () => 0,
 };
 
@@ -110,12 +112,15 @@ export const annotationsFeature = defineFeature({
     },
     // The file as it is, with what its person changed here; each passage named as the text has it now.
     write({ path, person, entries, removed, companion, text, sourceMap, positionOf }) {
+      // A file that is no page as it stands is left as it is (0136), not written over with what was changed here alone.
+      if (!isPage(companion)) return companion;
       const items = new Map(readPage(companion).map((i) => [String(i.id), i]));
       for (const id of removed) items.delete(id);
       for (const [id, v] of Object.entries(entries)) {
         const e = v as unknown as RoomAnnotation;
         if (!e || typeof e !== 'object' || !e.item || typeof e.item !== 'object') continue;
-        let item: Item = { ...e.item, id };
+        // Its creator the person whose file this is (0136), as every annotation this app writes names its writer.
+        let item: Item = ownedBy({ ...e.item, id }, person);
         if (e.from !== undefined && e.to !== undefined && !e.lost) {
           const from = positionOf(e.from);
           const to = positionOf(e.to);
@@ -303,10 +308,13 @@ export const annotationsFeature = defineFeature({
           path: 'recent',
           async handle({ query }): Promise<FeatureResponse> {
             const limit = Math.min(Number(query.get('limit')) || 50, 200);
-            const out: { path: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
+            // Each with whose own file it is in (`person`), which says who wrote it (0136); `by` is the name written
+            // inside, which proves nothing: for the client to show only where it knows nobody by that ID.
+            const out: { path: string; person: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
             for (const p of await ctx.list()) {
               const doc = ctx.documentOf(p);
-              if (!doc) continue;
+              const person = ownerOf(p);
+              if (!doc || !person) continue;
               const items = readPage(await ctx.read(p));
               if (!items.length) continue;
               const docText = await ctx.read(doc);
@@ -315,7 +323,7 @@ export const annotationsFeature = defineFeature({
                 if (kind !== 'comment' && kind !== 'reply') continue;
                 const about = aboutOf(item);
                 const found = about?.kind === 'passage' && docText !== null ? findPassage(docText, about) : null;
-                out.push({ path: doc, id: String(item.id), kind, text: textOf(item), by: creatorOf(item), created: String(item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at: found });
+                out.push({ path: doc, person, id: String(item.id), kind, text: textOf(item), by: creatorOf(item), created: String(item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at: found });
               }
             }
             out.sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0));

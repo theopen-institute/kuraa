@@ -233,6 +233,80 @@ test('offline: a banner says what is kept and not yet sent, and Try again reconn
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Typed while offline.');
 });
 
+test('offline: what was typed is sent when the page is loaded again, though the host has let go of the room meanwhile', async ({ page }) => {
+  const path = `runs/offline-reload-${Date.now().toString(36)}.md`;
+  await create(path, '# Offline\n\nBefore the outage.\n\nAnother paragraph.\n');
+  let offline = false;
+  const sockets = new Set<{ close(): Promise<void> }>();
+  await page.routeWebSocket(/\/collab/, (ws) => {
+    if (offline) {
+      void ws.close();
+      return;
+    }
+    ws.connectToServer();
+    sockets.add(ws);
+  });
+  await openApp(page);
+  await openFile(page, path);
+  const room = async () => ((await (await page.request.get(`${E2E.url}/api/rooms?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${E2E.token}` } })).json()) as { room: string }).room;
+  const first = await room();
+
+  offline = true;
+  for (const ws of sockets) await ws.close();
+  sockets.clear();
+  await expect(page.getByTestId('offline-banner')).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId('editor').locator('p', { hasText: 'Before the outage.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Typed while offline.');
+  await expect(page.getByTestId('offline-unsent')).toContainText(/not yet sent/);
+  // Nobody in it, the host lets go of the room (the tests' host after a second): the next is another, from the file.
+  // (Not asked meanwhile: asking for a room keeps it.)
+  await page.waitForTimeout(3000);
+  expect(await room()).not.toBe(first);
+  expect(readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('Typed while offline.');
+
+  // The connection back, and the page loaded again (or closed, and opened the next day).
+  offline = false;
+  await page.reload();
+  await expect(page.getByTestId('editor')).toContainText('Typed while offline.', { timeout: 15_000 });
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Before the outage. Typed while offline.');
+});
+
+test('a file renamed under someone typing: what the host did not yet have of theirs goes with them to its new name', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const from = `runs/renamed-under-${stamp}.md`;
+  const to = `runs/renamed-over-${stamp}.md`;
+  await create(from, '# Renamed\n\nBefore the rename.\n\nAnother paragraph.\n');
+  // What the page sends the host, held back at will: typed, and not yet with the host (a slow line, a moment's gap).
+  let held = false;
+  await page.routeWebSocket(/\/collab/, (ws) => {
+    const server = ws.connectToServer();
+    // Only of the rooms open when the holding starts: the room the page moves to is heard at once.
+    const later = held;
+    ws.onMessage((m) => {
+      if (later || !held) server.send(m);
+    });
+  });
+  await openApp(page);
+  await openFile(page, from);
+  await page.getByTestId('editor').locator('p', { hasText: 'Before the rename.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' The host has this.');
+  await expect.poll(() => readFileSync(join(E2E.dir, from), 'utf8'), { timeout: 10_000 }).toContain('The host has this.');
+  held = true;
+  await page.keyboard.type(' Typed as it was renamed.');
+  // Renamed elsewhere (another window, another person): the room closes, and the page is told where the file went.
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from, to }),
+  });
+  expect(res.status).toBe(200);
+  expect(readFileSync(join(E2E.dir, to), 'utf8')).not.toContain('Typed as it was renamed.');
+  await expect(page.getByTestId('editor')).toContainText('The host has this. Typed as it was renamed.', { timeout: 15_000 });
+  await expect.poll(() => readFileSync(join(E2E.dir, to), 'utf8'), { timeout: 10_000 }).toContain('Before the rename. The host has this. Typed as it was renamed.');
+});
+
 test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10', async ({ page }) => {
   const dir = `kb-${Date.now().toString(36)}`;
   await create(`${dir}/a.md`, '---\ntitle: Alpha\n---\n\nAlpha body.\n');

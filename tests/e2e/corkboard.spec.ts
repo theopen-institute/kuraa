@@ -73,9 +73,31 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await expect.poll(orderOf(folder)).toBe('coast b.md a.md');
   await expect.poll(cardsIn(page)).toBe('coast b.md a.md');
 
-  // The outline: a status changed in its row.
+  // Arranged from the keyboard too (0136), as in the file tree: Alt+↓ on a card puts it a place later, Alt+↑ a place
+  // earlier; the focus stays with it; at the folder's end, nothing.
+  await page.getByTestId(`card-open:${folder}/b.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('coast a.md b.md');
+  await expect.poll(cardsIn(page)).toBe('coast a.md b.md');
+  await expect(page.getByTestId(`card-open:${folder}/b.md`)).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(orderOf(folder)).toBe('coast b.md a.md');
+  await expect.poll(cardsIn(page)).toBe('coast b.md a.md');
+  await expect(page.getByTestId(`card-open:${folder}/b.md`)).toBeFocused();
+
+  // The outline: its rows arranged by the same keys (not while typing in a row's field); a status changed in its row.
   await page.getByTestId('cork-view:corkboard:outline').click();
   await expect(page.getByTestId(`row:${folder}/a.md`)).toBeVisible();
+  await page.getByTestId(`row-open:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(orderOf(folder)).toBe('coast a.md b.md');
+  await expect(page.getByTestId(`row-open:${folder}/a.md`)).toBeFocused();
+  await page.getByTestId(`row-synopsis:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.getByTestId(`row-open:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('coast b.md a.md');
   await page.getByTestId(`row-status:${folder}/a.md`).fill('Revised draft');
   await page.getByTestId(`row-status:${folder}/a.md`).press('Enter');
   await expect.poll(() => readIn(`${folder}/a.md`)).toContain('status: Revised draft\n');

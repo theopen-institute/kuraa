@@ -32,6 +32,8 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   const path = `coding-${Date.now().toString(36)}.md`;
   const TEXT = '# Interview\n\nAfter the flood, I never trusted the council.\n\nNobody came for us.\n';
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: TEXT }) })).status).toBe(201);
+  const other = `coding-other-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: other, content: 'Another.\n' }) })).status).toBe(201);
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await page.getByTestId(`file:${path}`).click();
@@ -107,6 +109,16 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(tags).toHaveCount(1);
   await expect.poll(() => codings(path).length).toBe(1);
 
+  // A tag's menu does not outlast its document (0136): another opened, it is gone. (Opened with no press of the
+  // mouse, as a link or a key opens one: a press anywhere else closes the menu itself.)
+  await tags.first().click();
+  await expect(page.getByTestId('code-menu')).toBeVisible();
+  await page.getByTestId(`file:${other}`).dispatchEvent('click');
+  await expect(editor.locator('p', { hasText: 'Another.' })).toBeVisible();
+  await expect(page.getByTestId('code-menu')).toHaveCount(0);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(tags).toHaveCount(1);
+
   // The passage's tag: every passage with its code.
   await tags.first().click();
   await page.getByTestId('code-retrieve').click();
@@ -128,6 +140,17 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await page.keyboard.type('Later');
   await expect(editor.locator('h1', { hasText: 'Later' })).toHaveCount(1);
   await expect(tags).toHaveCount(1);
+  // A deeper heading's cue (0136): the second # closes the box, both typed as text, and no code named "# …" is made.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('#');
+  await expect(box).toBeVisible();
+  await page.keyboard.type('#');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.type('# Much later');
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('h3', { hasText: 'Much later' })).toHaveCount(1);
+  await expect(tags).toHaveCount(1);
+  expect(codebook().map((c) => c.prefLabel)).toEqual(['Distrust of institutions']);
 
   // Coding off, then annotations: nothing of them shown; the codebook kept.
   await openComponents(page);
@@ -137,4 +160,5 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(tags).toHaveCount(0);
   expect(existsSync(join(E2E.dir, '.kuraa/codebook.jsonld'))).toBe(true);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+  await api(`/api/files?path=${encodeURIComponent(other)}`, { method: 'DELETE' });
 });

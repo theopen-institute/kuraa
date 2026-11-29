@@ -17,12 +17,12 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { Git } from '../src/git.js';
 import { BLOCKED_HERE, Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
-import { admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { WORKSPACE, admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { evaluateLegacy, type LegacyContext, type LegacySnapshot } from '../src/peers/legacy.js';
 import { PeerLink } from '../src/peers/link.js';
-import { Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
+import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 
@@ -294,6 +294,25 @@ describe('what a device not known to be in sends', () => {
     expect((await id.members()).map((m) => m.key)).toContain(hex(dee.device));
   });
 
+  // 0136: a device's proof carried every policy operation its key signed: an admin's grants, revokes and rules, with
+  // the people and paths they name.
+  it('of this device, shows only what puts it in: its key, vouched for, its person, its joins', async () => {
+    const { id, ws, adaKey } = await workspace();
+    const dee = deviceOf(ws.id, identity(), 'Dee');
+    const deeId = dee.records.find((r) => r.kind === 'vouch')!.person!;
+    await id.takeRecords(dee.records);
+    const grant = makeOp(ws.id, { t: 'grant', group: WORKSPACE, who: deeId, role: 'member' }, (await id.policy()).heads, adaKey);
+    await id.decide('policy', grant.id, { op: grant.op, parents: grant.parents, signer: grant.signer, proof: grant.proof });
+    const rule = makeOp(ws.id, { t: 'perm', path: 'plans/secret.md', read: [deeId] }, [grant.id], adaKey);
+    await id.decide('policy', rule.id, { op: rule.op, parents: rule.parents, signer: rule.signer, proof: rule.proof });
+    expect((await id.policy()).role(deeId)).toBe('member');
+    const proof = await id.proof();
+    expect(proof.filter((r) => r.kind === 'policy')).toEqual([]);
+    expect(new Set(proof.map((r) => r.kind))).toEqual(new Set(['signs', 'vouch', 'key-event']));
+    expect(JSON.stringify(proof)).not.toContain(deeId);
+    expect(JSON.stringify(proof)).not.toContain('plans/secret.md');
+  });
+
   it('revoking a link unlinks it in the policy, so its grant lets no one in, wherever it is checked', async () => {
     const { id, adaKey } = await workspace();
     const l = decodeLink(await id.createLink(null, false, { relays: [], tcp: [] }, { key: adaKey }));
@@ -374,10 +393,42 @@ describe('edits passed on in a room', () => {
   });
 });
 
+// 0136: a device let in could say it opened rooms without end, each kept here while it stayed connected.
+describe('the rooms a device says it has open', () => {
+  it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
+    const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
+    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true };
+    const r = new Rooms(host as never, node as never);
+    const opened: string[] = [];
+    r.onOpened = (_link, path) => opened.push(path);
+    const key = (i: number) => `main\0made-up/${i}.md\0pandoc@1`;
+    for (let i = 0; i < ROOMS_MOST + 50; i++) r.message(link, { type: 'room', op: 'open', key: key(i), session: 's', sv: new Uint8Array() });
+    expect(opened).toHaveLength(ROOMS_MOST);
+    expect(r.devicesWith('made-up/0.md')).toEqual([link]);
+    expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([]);
+    // One it has open already is still heard of (another session of it).
+    r.message(link, { type: 'room', op: 'open', key: key(0), session: 't', sv: new Uint8Array() });
+    expect(r.devicesWith('made-up/0.md')).toEqual([link]);
+    // And one closed, the next opened is counted.
+    r.message(link, { type: 'room', op: 'close', key: key(1) });
+    r.message(link, { type: 'room', op: 'open', key: key(ROOMS_MOST + 49), session: 's', sv: new Uint8Array() });
+    expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([link]);
+    // A key or a session's id longer than any made: not kept.
+    r.message(link, { type: 'room', op: 'close', key: key(2) });
+    r.message(link, { type: 'room', op: 'open', key: `main\0${'x'.repeat(20_000)}.md\0pandoc@1`, session: 's', sv: new Uint8Array() });
+    r.message(link, { type: 'room', op: 'open', key: key(2), session: 's'.repeat(1000), sv: new Uint8Array() });
+    expect(r.devicesWith(`${'x'.repeat(20_000)}.md`)).toEqual([]);
+    expect(r.devicesWith('made-up/2.md')).toEqual([]);
+  }, 20_000);
+});
+
 describe('a stream between devices', () => {
   it('is closed when the other end sends past its window, not piled up here', async () => {
     const [x, y] = duplexPair();
     const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
+    // Let in (node.ts, at its hello): a stream is opened for no other (0136).
+    a.accepted = true;
     let served: Duplex | null = null;
     a.onGit((_service, _protocol, stream) => (served = stream));
     // The other end, by hand: it asks for a stream, then sends 4 MiB without waiting for what it is told was taken.
@@ -480,7 +531,7 @@ describe('a device on the local network', () => {
   });
 });
 
-describe('a computer blocked in its own workspace (0136)', () => {
+describe('a computer blocked in its own workspace (0138)', () => {
   // As on a computer with two copies of a workspace, one removed from the other: both sign with the computer's key,
   // so the owner's own key is dropped, in a workspace still judged by the rules of before (12).
   async function blocked() {

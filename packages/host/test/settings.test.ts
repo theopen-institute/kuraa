@@ -2,13 +2,13 @@
 // browser, kept by the hub, applied by reopening its workspaces (decision 0047).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless } from '@kuraa/session/testing';
-import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, type RunningHub } from '../src/index.js';
+import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from '../src/index.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 120_000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -344,6 +344,16 @@ describe('pnpm host', () => {
       child.kill('SIGTERM');
       await new Promise((r) => child.once('exit', r));
     }
+  });
+
+  it('writes settings whole, each write through a file of its own, on the disk before it takes the name (0136)', async () => {
+    const dir = temp('kuraa-settings-');
+    const file = join(dir, 'settings.json');
+    // Written at once (two windows of one program): a temporary name by the process alone was one file for both,
+    // and the second rename found it gone.
+    await Promise.all(Array.from({ length: 12 }, (_, i) => writeSettings(file, { ...DEFAULT_SETTINGS, saveSeconds: i + 1 })));
+    expect(JSON.parse(readFileSync(file, 'utf8')).saveSeconds).toBeGreaterThan(0);
+    expect(readdirSync(dir)).toEqual(['settings.json']);
   });
 
   it('refuses the flags that are gone, saying why', () => {

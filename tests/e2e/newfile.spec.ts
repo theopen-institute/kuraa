@@ -249,6 +249,18 @@ test('dragging moves files into folders, and folders to the top level', async ({
   await expect(page.locator('.tree-file.selected')).toContainText(`drag-${stamp}.md`);
   await expect(page.getByTestId('editor')).toContainText('Dragged');
 
+  // A drag that did not begin in this page (from another window of the app, 0136) names a path of the workspace
+  // it came from: dropped on the workspace's name here, it moves nothing (the file stays in its folder, below).
+  const taken = await page.getByTestId('workspace-name').evaluate((el, path) => {
+    const data = new DataTransfer();
+    data.setData('application/x-kuraa-path', path);
+    const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data });
+    el.dispatchEvent(over);
+    el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    return over.defaultPrevented;
+  }, moved);
+  expect(taken).toBe(false);
+
   // The folder, onto the workspace name: to the top level, with what is in it.
   await page.getByTestId(`folder:${folder}`).dragTo(page.getByTestId('workspace-name'));
   const top = `drag-${stamp}-dir/drag-${stamp}.md`;

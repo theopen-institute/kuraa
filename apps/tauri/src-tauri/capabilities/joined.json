@@ -8,7 +8,6 @@
     "allow-leave",
     "allow-home",
     "allow-spelling",
-    "allow-learn-word",
-    "allow-test-result"
+    "allow-learn-word"
   ]
 }

@@ -146,7 +146,7 @@ test('people on two devices edit one document; a member made owner renames their
     await expect(bo.getByTestId('device-self')).toContainText('bo-s-laptop');
     await bo.getByTestId('member-back').click();
     // Then blocks Ada's computer (an admin's: the owner's to say), from her view: its key blocked, for good (the
-    // question says so, 0136); she keeps her copy, and stays in the workspace.
+    // question says so, 0138); she keeps her copy, and stays in the workspace.
     await bo.getByTestId('person:Ada').click();
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
     await expect(adas).toHaveCount(1);
@@ -167,7 +167,7 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('device-removed')).toContainText('removed from the workspace', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toHaveCount(0);
-    // Blocked for good, she may start afresh with her copy (0136): asked first, then a workspace of her own, hers.
+    // Blocked for good, she may start afresh with her copy (0138): asked first, then a workspace of her own, hers.
     await ada.getByTestId('start-afresh').click();
     await expect(ada.getByTestId('ask')).toContainText('you become its owner');
     await ada.getByTestId('ask').getByRole('button', { name: 'Start afresh' }).click();

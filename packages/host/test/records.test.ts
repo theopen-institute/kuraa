@@ -2,7 +2,7 @@
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -634,6 +634,105 @@ describe('a device and its records', () => {
     await id.takeRecords([later, older]);
     expect((await git.out(['config', 'kuraa.secret']))).toBe('cd'.repeat(32));
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
+  });
+
+  // 0136: the latest secret on record counted whoever made it, so one a device made while in, dated after the one made
+  // as it was removed, kept the devices that held it on a secret the removed one made, apart from the rest.
+  describe('a secret made by a device since removed', () => {
+    /** Ada's device (the owner's), Bo a member; and devices that only take records (as another member's would). */
+    async function shared() {
+      const a = repo();
+      const { ws, myKey } = await founded(a.id);
+      const b = inRecords(ws.id, bo, 'Bo');
+      await a.id.takeRecords(b.records);
+      await a.id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
+      const another = async () => {
+        const c = repo();
+        await c.id.adopt(ws);
+        await c.id.setPin((await a.id.pin())!);
+        await c.id.takeRecords(await a.id.records());
+        return c.id;
+      };
+      const secretOf = async (id: Identity) => (await id.workspace())!.secret;
+      /** Ada takes Bo out, and makes the secret anew, as removing does (Peers.removePerson). */
+      const remove = async () => {
+        await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
+        expect(await a.id.removed()).toContain(hex(bo));
+        return a.id.newSecret();
+      };
+      return { a, ws, another, secretOf, remove };
+    }
+
+    it('does not count, in whichever order it and the removal come: dated after the remover’s, and never shown to the remover', async () => {
+      const { a, ws, another, secretOf, remove } = await shared();
+      // Bo's, dated as far ahead as a clock may be, given to some devices only.
+      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo);
+      const [first, second, third] = [await another(), await another(), await another()];
+      expect(await first.takeRecords([bos])).toHaveLength(1);
+      expect(await secretOf(first)).toBe('bb'.repeat(32));
+      expect(await third.takeRecords([bos])).toHaveLength(1);
+      const before = await a.id.records();
+      const made = await remove();
+      const after = await a.id.records();
+      // It first, then the removal with the new secret.
+      await first.takeRecords(after);
+      expect(await secretOf(first)).toBe(made);
+      // The removal first: Bo's is not taken at all.
+      await second.takeRecords(after);
+      expect(await second.takeRecords([bos])).toEqual([]);
+      expect(await secretOf(second)).toBe(made);
+      // It, then the new secret alone (Bo still in, as far as this device knows: his is the later), then the removal.
+      const had = new Set(before.map((r) => r.sig));
+      await third.takeRecords(after.filter((r) => !had.has(r.sig) && r.kind === 'secret'));
+      expect(await secretOf(third)).toBe('bb'.repeat(32));
+      await third.takeRecords(after);
+      expect(await secretOf(third)).toBe(made);
+    });
+
+    it('made while in and held by all is replaced by the remover’s, as ever, in either order', async () => {
+      const { a, ws, another, secretOf, remove } = await shared();
+      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() - 60_000 }, bo);
+      const [first, second] = [await another(), await another()];
+      for (const id of [a.id, first]) expect(await id.takeRecords([bos])).toHaveLength(1);
+      expect(await secretOf(a.id)).toBe('bb'.repeat(32));
+      const made = await remove();
+      expect(await secretOf(a.id)).toBe(made);
+      await first.takeRecords(await a.id.records());
+      expect(await secretOf(first)).toBe(made);
+      // The removal and the new secret before Bo's (one record at a time, the newest first).
+      for (const r of (await a.id.records()).reverse()) await second.takeRecords([r]);
+      await second.takeRecords(await a.id.records());
+      expect(await secretOf(second)).toBe(made);
+    });
+  });
+
+  // 0136: the secret is in the repository's config, which git makes readable by everyone on the computer.
+  it.skipIf(process.platform === 'win32')('keeps the config that holds its secret from other users of the computer: made, at its start, its secret made anew, forked', async () => {
+    const { dir, git, id } = repo();
+    const config = join(dir, '.git', 'config');
+    const open = () => statSync(config).mode & 0o077;
+    expect(open()).not.toBe(0);
+    const { ws } = await founded(id);
+    expect(open()).toBe(0);
+    // A workspace from before, its config as git made it: closed when the device starts (reconcile).
+    chmodSync(config, 0o644);
+    await id.reconcile();
+    expect(open()).toBe(0);
+    // Written again by git (a setting, a remote, the secret made anew): still closed.
+    await id.setDeviceName('laptop');
+    await id.newSecret();
+    expect((await id.workspace())!.secret).not.toBe(ws.secret);
+    expect(open()).toBe(0);
+    // Forked: the secret of the one it came from is kept there too.
+    chmodSync(config, 0o644);
+    await git.run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
+    await id.fork(await git.out(['rev-parse', 'HEAD']));
+    expect(await id.originSecret()).toMatch(/^[0-9a-f]{64}$/);
+    expect(open()).toBe(0);
+    // A device joining: closed before the secret is written.
+    const other = repo();
+    await other.id.adopt({ id: WS, secret: 'cd'.repeat(32), forkedFrom: null });
+    expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
   });
 
   it('puts the links it makes on record, with their topic, announced while they let people in', async () => {

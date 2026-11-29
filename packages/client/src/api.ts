@@ -83,13 +83,15 @@ export type PeersInfo =
       /** What this computer's network is like for connecting (0053). */
       network?: { kind: 'starting' | 'open' | 'router' | 'hard' | 'unreachable'; tcp: string | null; lan: boolean };
       workspace: { id: string; forkedFrom: string | null };
-      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0136): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null }[];
+      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0138): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null }[];
       /** This device was removed from the workspace, and no longer syncs. */
       removed?: boolean;
-      /** Removed, with no way back in (0136): this copy may start afresh, a workspace of its own. */
+      /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */
       mayStartAfresh?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
+      /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
+      tooLarge?: string;
       /** The workspace's people, as its policy says (0066). */
       people?: PeopleInfo;
     };
@@ -302,7 +304,7 @@ export class HostApi {
   deleteFile(path: string) { return this.json(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
   version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
   history(path: string) { return this.json<{ commits: CommitInfo[] }>(`/api/history?path=${encodeURIComponent(path)}`).then((r) => r.commits); }
-  async textAt(commit: string, path: string) { return (await this.req(`/api/history/${commit}?path=${encodeURIComponent(path)}`)).text(); }
+  async textAt(commit: string, path: string) { return (await this.req(`/api/history/${encodeURIComponent(commit)}?path=${encodeURIComponent(path)}`)).text(); }
   components() { return this.json<ComponentsInfo>('/api/components'); }
   /** Tools, and how each stands on the host's computer. */
   tools() { return this.json<ToolsInfo>('/api/tools'); }
@@ -316,7 +318,7 @@ export class HostApi {
   access(path: string) { return this.json<FileAccess>(`/api/access?path=${encodeURIComponent(path)}`); }
   rules() { return this.json<RulesInfo>('/api/rules'); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
-  redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${op}/redo`, { method: 'POST' }); }
+  redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
   refound() { return this.json<RulesInfo>('/api/peers/refound', { method: 'POST' }); }
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
@@ -324,22 +326,22 @@ export class HostApi {
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
   setRule(path: string, by: string[]) { return this.json<RulesInfo>('/api/rules', { method: 'POST', body: JSON.stringify({ path, by }) }); }
   /** Put someone in a group as admin or member, or take them out (null). */
-  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${group}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }
+  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${encodeURIComponent(group)}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
-  setRole(id: string, role: 'admin' | 'member') { return this.json<PeopleInfo>(`/api/peers/people/${id}`, { method: 'POST', body: JSON.stringify({ role }) }); }
+  setRole(id: string, role: 'admin' | 'member') { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
-  makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${id}`, { method: 'POST' }); }
+  makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
-  removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${id}`, { method: 'DELETE' }); }
+  removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
-  revokeLink(id: string) { return this.json(`/api/peers/links/${id}`, { method: 'DELETE' }); }
+  revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
-  removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${key}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
-  removeDevice(key: string) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${key}`, { method: 'DELETE' }); }
+  removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${encodeURIComponent(key)}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
+  removeDevice(key: string) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE' }); }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
-  /** Out of the workspace with no way back in (0136): this copy goes on as a workspace of its own, you its owner. */
+  /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
   /** The syncs the host's components bring (the online copy), their targets, and whether people here may add and remove them. */
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
@@ -377,11 +379,11 @@ export class HostApi {
   }
   /** A document's latest output in a format. */
   async renderOutput(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/file?path=${encodeURIComponent(path)}&format=${format}`)).blob();
+    return (await this.req(`/api/renders/file?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
   }
   /** The files a document's latest output in a format was made from, as they were, in a zip (0081). */
   async renderMadeFrom(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${format}`)).blob();
+    return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
   }
   /** Search the workspace's text files, and open documents as they are now. */
   /** Features (0082): how each the host has stands for this workspace. */
@@ -392,7 +394,7 @@ export class HostApi {
   }
   /** Everyone's own files beside a document by a companion suffix (0082), as they are or at a commit. */
   companions(path: string, suffix: string, commit?: string) {
-    return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${commit}` : ''}`).then((r) => r.companions);
+    return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
   }
   /** One of a feature's own routes (/api/features/<id>/<path>), as the person asking. */
   featureRequest(id: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body: Json | undefined, by: { name: string; email: string; color: string }) {

@@ -29,7 +29,7 @@ import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
 
-/** Removing a device that signs with this computer's key: another copy of the workspace here (0136). */
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). */
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** How soon this device tells the others its outputs changed, in ms: sooner than branches, which come in bursts. */
@@ -140,7 +140,7 @@ export interface DeviceInfo {
   /** A fork of this workspace, or the workspace this one was forked from: fetched from, never merged on its own. */
   related: boolean;
   /**
-   * Another copy of the workspace on this computer (0136): it signs with this
+   * Another copy of the workspace on this computer (0138): it signs with this
    * computer's key, so it is not removed from here (that would block this
    * computer too).
    */
@@ -179,7 +179,7 @@ export interface PeersStatus {
    */
   removed: boolean;
   /**
-   * Removed, with no way back in (0136): this copy may start afresh, a
+   * Removed, with no way back in (0138): this copy may start afresh, a
    * workspace of its own with this person its owner (startAfresh).
    */
   mayStartAfresh: boolean;
@@ -192,6 +192,8 @@ export interface PeersStatus {
   noContactSince: number | null;
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
+  /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
+  tooLarge?: string;
 }
 
 /** Who may change a file (0066). */
@@ -1030,7 +1032,7 @@ export class Peers {
     // An admin, or the same person: one's own lost or retired computer (0068).
     if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
     const target = await this.node.identity.signingKeyOf(key);
-    // Another copy of the workspace on this computer (0136): it signs with this computer's key, so removing it would
+    // Another copy of the workspace on this computer (0138): it signs with this computer's key, so removing it would
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
@@ -1553,14 +1555,14 @@ export class Peers {
     await this.node.membersChanged();
   }
 
-  /** Whether this copy may start afresh (0136): out of the workspace, as the person this computer's key is still said to be. */
+  /** Whether this copy may start afresh (0138): out of the workspace, as the person this computer's key is still said to be. */
   async mayStartAfresh(): Promise<boolean> {
     const person = await this.node.person();
     return !!person && (await this.node.identity.mayStartAfresh(person.id, await this.node.signingKeyNow()));
   }
 
   /**
-   * Start this copy afresh (0136): a workspace of its own, this person its
+   * Start this copy afresh (0138): a workspace of its own, this person its
    * owner (identity.ts, startAfresh). This device's syncing stops first; the
    * host starts it again after, as a new workspace's (Host, startAfresh).
    */
@@ -1603,6 +1605,7 @@ export class Peers {
       mayStartAfresh: removed && (await this.mayStartAfresh()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
+      ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
     };
   }
 

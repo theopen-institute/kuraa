@@ -5,12 +5,12 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type ParsedDocument } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, mergeLines, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
-import { Git, NON_INTERACTIVE } from './git.js';
+import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -22,7 +22,7 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { conflictsIn, isAncestor, mergeCommits, mergeSignature, type MergeOutcome } from './merging.js';
-import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
+import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
 import { Spaces, spaceRef } from './spaces.js';
@@ -145,6 +145,15 @@ export interface HostOptions {
 /** How many files the file list reads at once. */
 const TREE_READS = 16;
 
+/** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
+const TREE_READ_MOST = 8 * 1024 * 1024;
+
+/** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
+const CLOSING_TRIES = 3;
+
+/** What ends the name of a note, in the room cache, that a room's file was written and is not yet committed (Host.markWritten). */
+const WRITTEN_MARK = '.written';
+
 /** Rooms kept warm with nobody in them, at most (Host.scheduleDrop). */
 const MAX_IDLE_ROOMS = 24;
 
@@ -219,6 +228,10 @@ interface RoomRecord {
   draft?: boolean;
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
   madeInSpace?: string | null;
+  /** Closed for good, its file renamed or deleted (closeGone): never written or committed again. */
+  gone?: boolean;
+  /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
+  marked?: boolean;
   /** What this host's person did in the room's session (features.ts, Mine): their file is written with this alone. */
   mine: import('./features.js').Mine;
   timers: { flush?: NodeJS.Timeout; commit?: NodeJS.Timeout; max?: NodeJS.Timeout; drop?: NodeJS.Timeout; retry?: NodeJS.Timeout; lead?: NodeJS.Timeout; own?: NodeJS.Timeout };
@@ -453,10 +466,11 @@ export class Host {
     this.relay = new Relay({
       authenticate: (token, params) => {
         if (!sameToken(token, this.token)) throw new Error('Invalid token');
+        // Each one line (0136): the name is said in the messages of commits made here.
         return {
-          name: params.get('name') || 'Anonymous',
-          email: params.get('email') || '',
-          color: params.get('color') || '#888888',
+          name: oneLine(params.get('name') ?? '') || 'Anonymous',
+          email: oneLine(params.get('email') ?? ''),
+          color: oneLine(params.get('color') ?? '') || '#888888',
         };
       },
       load: (room) => this.loadRoom(room),
@@ -492,6 +506,8 @@ export class Host {
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
+    // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
+    await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
   }
@@ -572,8 +588,11 @@ export class Host {
     const rel = relative(this.dir, abs).split(sep).join('/');
     // .git however it is written where names ignore case (macOS, Windows), or end in dots
     // and spaces Windows drops, or by its short name on Windows (GIT~1).
-    const top = rel.split('/')[0]!.toLowerCase().replace(/[. ]+$/, '');
-    if (top === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(top))) throw new HttpError(400, 'Path inside .git');
+    // Nor the .git of a repository inside the workspace (0136): its settings name programs git runs.
+    for (const part of rel.split('/')) {
+      const name = part.toLowerCase().replace(/[. ]+$/, '');
+      if (name === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(name))) throw new HttpError(400, 'Path inside .git');
+    }
     this.refuseLinks(abs, rel, o.link === 'self');
     return abs;
   }
@@ -618,8 +637,11 @@ export class Host {
     return bytes.toString('utf8');
   }
 
+  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (0136: `.`, `/`, `a/..`). */
   relPath(path: string, o: { link?: 'self' } = {}): string {
-    return relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
+    const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
+    if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
+    return rel;
   }
 
   typeFor(path: string): DocumentType | undefined {
@@ -664,6 +686,75 @@ export class Host {
   /** Where a file's edits not yet written are kept while the host is stopped (Unsaved). */
   private unsavedFile(key: string): string {
     return join(this.cacheDir, createHash('sha1').update(key).digest('hex') + '.json');
+  }
+
+  /** Where it is noted that a room's file was written and is not yet committed (markWritten). */
+  private writtenFile(key: string): string {
+    return join(this.cacheDir, createHash('sha1').update(key).digest('hex') + WRITTEN_MARK);
+  }
+
+  /**
+   * Note, before a room's file is written, that it is to be committed (0136): a host that stops before the
+   * commit (killed, or the commit failing as it stops) left the file changed and nobody's to commit, until
+   * someone opened it again. The next to start commits it (commitWrittenBefore). Taken away by the commit.
+   */
+  private async markWritten(rec: RoomRecord): Promise<void> {
+    if (rec.marked) return;
+    rec.marked = true;
+    // Not worth failing a save for: without it the file waits, as before, for whoever opens it or for work that changes it.
+    await writeFileAsync(this.writtenFile(rec.key), JSON.stringify({ path: rec.path, branch: rec.branch })).catch(() => undefined);
+  }
+
+  private async unmarkWritten(rec: RoomRecord): Promise<void> {
+    if (!rec.marked) return;
+    rec.marked = false;
+    await rm(this.writtenFile(rec.key), { force: true }).catch(() => undefined);
+  }
+
+  /**
+   * Commit the files a host before this one wrote from their rooms and did not commit (markWritten), as
+   * its rooms' saves are committed. Only on the branch they were written on, and only what is there now
+   * as text; a file since deleted is left to whoever deleted it. Call inside serial().
+   */
+  private async commitWrittenBefore(): Promise<void> {
+    const marks = (await readdir(this.cacheDir).catch(() => [] as string[])).filter((f) => f.endsWith(WRITTEN_MARK));
+    if (!marks.length) return;
+    const st = await this.readGitState();
+    // Not in the middle of a git operation: at the next start.
+    if (pausedBecause(st)) return;
+    for (const name of marks) {
+      const mark = join(this.cacheDir, name);
+      let path: string;
+      try {
+        const raw = JSON.parse(await readFile(mark, 'utf8')) as { path?: unknown; branch?: unknown };
+        if (typeof raw.path !== 'string' || typeof raw.branch !== 'string') throw new Error('not a note of a file written');
+        // Another branch's: its file is not here to commit. Kept for a start on that branch.
+        if (raw.branch !== st.branch) continue;
+        path = this.relPath(raw.path);
+        // Open again already: its room commits it.
+        if (this.records.has(`${raw.branch}:${path}`)) continue;
+        const abs = this.resolvePath(path);
+        const bytes = existsSync(abs) && lstatSync(abs).isFile() ? await readNoFollow(abs) : null;
+        if (bytes && isUtf8(bytes)) {
+          const text = bytes.toString('utf8');
+          const before = await this.git.run(['show', `${this.refFor(path)}:${path}`], { allowFail: true });
+          const was = before.code === 0 ? before.stdout : null;
+          if (was !== text) {
+            const message = describeEdit(this.typeFor(path), path, was, text, []);
+            // A file made and never committed, in a folder fewer read: into its space, as its room would have (0069).
+            const space = was === null && this.peers ? await this.peers.spaceForNew(path) : null;
+            const commit = space ? await this.commitIntoSpace(space, [path], withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.commitPaths([path], message, [], [AUTOSAVE_TRAILER]);
+            if (commit) this.log(`${path} was written and not committed when the host last stopped: committed now`);
+          }
+        }
+      } catch (e) {
+        // Kept, to try at the next start, unless it is no note at all.
+        if (e instanceof SyntaxError || /not a note/.test((e as Error).message)) await rm(mark, { force: true }).catch(() => undefined);
+        else this.log(`could not commit a file written before the host last stopped: ${(e as Error).message.split('\n')[0]}`);
+        continue;
+      }
+      await rm(mark, { force: true }).catch(() => undefined);
+    }
   }
 
   /**
@@ -1037,11 +1128,36 @@ export class Host {
       return;
     }
     this.serial(async () => {
-      // Not if it was taken up again meanwhile, or still has edits to save (they are tried again).
+      // Not if it was taken up again meanwhile.
       if (this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room) || this.records.get(rec.key) !== rec || rec.timers.drop) return;
-      if (rec.dirty || rec.uncommitted) return this.saveUnsaved(rec);
+      // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
+      // the room looked at again after a while (0136: it was kept for good, never counted among the rooms kept warm).
+      if (rec.dirty || rec.uncommitted) {
+        try {
+          await this.flushNow(rec);
+          await this.commitNow(rec);
+        } catch {
+          // Said, and tried again (saveFailed).
+        }
+        if (rec.dirty || rec.uncommitted || this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room)) {
+          await this.saveUnsaved(rec);
+          return this.dropLater(rec);
+        }
+      }
       await this.forget(rec);
     }).catch((e) => this.log(`could not close ${rec.path}'s room: ${e}`));
+  }
+
+  /**
+   * A room nobody is in that could not be closed yet (its edits are not all committed): closed after a
+   * while, when they may be. Not through scheduleDrop: past the most kept warm, that closes the one used
+   * longest ago at once, which this one would be again and again.
+   */
+  private dropLater(rec: RoomRecord): void {
+    if (this.closed || this.records.get(rec.key) !== rec || this.relay.clients(rec.room) > 0) return;
+    if (rec.timers.drop) clearTimeout(rec.timers.drop);
+    rec.usedAt = Date.now();
+    rec.timers.drop = setTimeout(() => this.drop(rec), this.timings.dropMs);
   }
 
   /** A room closed for good here: no record of it, nor of edits to keep. */
@@ -1092,7 +1208,11 @@ export class Host {
       if (!rec.dirty) rec.state = null;
       this.peers?.rooms.left(key, rec.baseCommit);
       if (rec.releasing && !this.relay.clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
-      else if (rec.dirty) await this.saveUnsaved(rec);
+      else {
+        if (rec.dirty) await this.saveUnsaved(rec);
+        // Let go of, and not all committed: closed once it is (0136).
+        if (rec.releasing) this.dropLater(rec);
+      }
     }).catch((e) => this.log(`could not leave ${rec.path}'s session: ${e}`));
   }
 
@@ -1151,7 +1271,7 @@ export class Host {
   async flushNow(rec: RoomRecord): Promise<void> {
     if (rec.timers.flush) clearTimeout(rec.timers.flush);
     rec.timers.flush = undefined;
-    if (!rec.dirty || !this.leads(rec)) return;
+    if (!rec.dirty || !this.leads(rec) || rec.gone) return;
     const st = await this.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
@@ -1188,6 +1308,8 @@ export class Host {
       if (making) rec.madeInSpace = this.peers ? await this.peers.spaceForNew(rec.path) : null;
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
+        // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
+        await this.markWritten(rec);
         await this.writeAtomic(abs, text);
         if (making) {
           rec.draft = false;
@@ -1262,7 +1384,7 @@ export class Host {
    */
   async commitNow(rec: RoomRecord, message?: string): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
-    if (!this.leads(rec)) return null;
+    if (!this.leads(rec) || rec.gone) return null;
     const st = await this.readGitState();
     if (pausedBecause(st)) return null;
     const t = rec.timers;
@@ -1312,7 +1434,7 @@ export class Host {
           const abs = this.resolvePath(c);
           const own = existsSync(abs) ? await readFile(abs, 'utf8') : null;
           if (own !== null) committed = (await this.commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.policyTrailer())]))) ?? committed;
-          if ((await this.git.run(['cat-file', '-e', `HEAD:${c}`], { allowFail: true })).code === 0) await this.git.run(['checkout', 'HEAD', '--', c], { allowFail: true });
+          if ((await this.git.run(['cat-file', '-e', `HEAD:${c}`], { allowFail: true })).code === 0) await this.git.run(['checkout', 'HEAD', '--', c], { allowFail: true, env: LITERAL_PATHS });
           else await this.features.removeOwn(c);
           rec.companions.delete(c);
         }
@@ -1323,6 +1445,7 @@ export class Host {
     }
     this.saveRecovered(rec);
     rec.uncommitted = false;
+    await this.unmarkWritten(rec);
     // On the branch checked out, the file is now as committed (a commit, or nothing to commit).
     if (st.branch === rec.branch) rec.committedHash = rec.lastHash;
     if (!committed) {
@@ -1432,8 +1555,7 @@ export class Host {
       return null;
     }
     const rel = relative(this.dir, abs).split(sep).join('/');
-    const hidden = (await this.hiddenFrom(path)).map((h) => h.replace(/\/+$/, ''));
-    if (!rel || hidden.some((h) => rel === h || rel.startsWith(`${h}/`))) return null;
+    if (!rel || isHiddenPath(this.dir, rel, await this.hiddenFrom(path))) return null;
     const st = await lstat(abs).catch(() => null);
     if (!st?.isFile() || st.size > 256 * 1024 * 1024) return null;
     return readFile(abs).catch(() => null);
@@ -1537,7 +1659,7 @@ export class Host {
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
     const here = (p: string) => existsSync(this.resolvePath(p, { link: 'self' }));
     const gone = paths.filter((p) => !here(p));
-    const listed = async (args: string[]) => new Set(gone.length ? (await this.git.run([...args, '--', ...gone], { allowFail: true })).stdout.split('\0').filter(Boolean) : []);
+    const listed = async (args: string[]) => new Set(gone.length ? (await this.git.run([...args, '--', ...gone], { allowFail: true, env: LITERAL_PATHS })).stdout.split('\0').filter(Boolean) : []);
     // A folder (a folder moved) is known by the files in it.
     const known = (p: string, set: Set<string>) => set.has(p) || [...set].some((x) => x.startsWith(`${p}/`));
     const inHead = await listed(['ls-tree', '-r', '--name-only', '-z', 'HEAD']);
@@ -1545,18 +1667,15 @@ export class Host {
     paths = paths.filter((p) => here(p) || known(p, inIndex) || known(p, inHead));
     if (!paths.length) return spaced.commit;
     await this.git.stage(paths);
-    const diff = await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true });
+    const diff = await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS });
     if (diff.code === 0) return spaced.commit;
     const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
     // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
     // Signed with this host's person's key if it keeps one, else its device's (0034).
     if (this.peers) await commitSigned(this.git, paths, full, await this.peers.node.signingKey(), this.tmpDir);
-    else if (caseRename(paths)) await this.commitFromIndex(paths, full);
-    else {
-      // `git commit -- <paths>` refuses a path git knows nothing of (gone, and now in neither the index nor HEAD).
-      const staged = await listed(['ls-files', '-z']);
-      await this.git.run(['commit', '-q', '-F', '-', '--', ...paths.filter((p) => here(p) || known(p, staged) || known(p, inHead))], { input: full });
-    }
+    // Else from the index, as a tree (0136): `git commit` would run this computer's hooks and sign with
+    // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
+    else await this.commitFromIndex(paths, full);
     const head = await this.git.head();
     this.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
@@ -1566,8 +1685,9 @@ export class Host {
 
   /**
    * Commit these paths as they are in the working tree, from an index of their
-   * own (as commitSigned, unsigned). For a rename in case alone, which
-   * `git commit -- <paths>` cannot make on a file system that ignores case.
+   * own (as commitSigned, unsigned): no hook of this computer's runs, nothing
+   * is signed with its key, and a rename in case alone, which
+   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0136).
    */
   private async commitFromIndex(paths: string[], message: string): Promise<void> {
     const head = await this.git.head();
@@ -1874,8 +1994,11 @@ export class Host {
 
   /**
    * Merge an outside version of the file into the room. With no unflushed
-   * edits, apply it as a minimal difference. Otherwise merge three ways; on
-   * conflict the live session wins and the outside version is saved beside it.
+   * edits, apply it as a minimal difference. Otherwise merge three ways, by
+   * line. Where that conflicts: a version another program wrote is saved beside
+   * the file, and the live session wins (0037); one that came in a commit (a
+   * merge, a push, git outside the app) is merged as commits are (0025), both
+   * versions of what met kept in the document (0136).
    * Quiet: the change was made in the app (a new title), so no one is told of
    * an outside change.
    */
@@ -1903,11 +2026,36 @@ export class Host {
       if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
       this.log(`outside change merged into ${rec.path}`);
     } else {
-      await this.saveBeside(rec, text);
+      const from = await this.committedBy(rec.path, text);
+      if (from) {
+        // The file as committed: set aside, the room's next commit would take out of the file everything that
+        // commit changed in it, with nobody having chosen to. Merged as two commits are, what met kept to choose from.
+        const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
+        const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, from];
+        const kept = rec.type.merge ? rec.type.merge(base, ours, text, sides) : mergeLines(base, ours, text, sides);
+        this.applyDoc(rec, rec.type.parse(kept.text).doc, kept.text);
+        if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
+        this.log(`change to ${rec.path} from ${from.commit!.slice(0, 7)} merged into what is being written${kept.conflicts ? ` (${kept.conflicts} conflict${kept.conflicts === 1 ? '' : 's'} kept in it)` : ''}`);
+      } else await this.saveBeside(rec, text);
     }
     // The room now differs from the file: write it back soon.
     rec.dirty = true;
     await this.flushNow(rec);
+  }
+
+  /**
+   * Whether a file's text is what is committed for it on the branch checked out (it came in a commit, not
+   * from another program's save): then who last changed the file there, and in which commit; else null.
+   */
+  private async committedBy(path: string, text: string): Promise<MergeSide | null> {
+    const ref = this.refFor(path);
+    const blob = await this.git.run(['rev-parse', '-q', '--verify', `${ref}:${path}`], { allowFail: true });
+    if (blob.code !== 0 || blob.stdout.trim() !== blobId(text)) return null;
+    const last = await this.git.run(['log', '-1', '--format=%H%x00%an', ref, '--', path], { allowFail: true, env: LITERAL_PATHS });
+    const [commit, by] = last.stdout.trim().split('\0');
+    if (last.code === 0 && commit) return { by: oneLine(by ?? '') || 'A commit', commit };
+    const head = await this.git.run(['rev-parse', '-q', '--verify', `${ref}^{commit}`], { allowFail: true });
+    return head.code === 0 ? { by: 'A commit', commit: head.stdout.trim() } : null;
   }
 
   /**
@@ -2103,7 +2251,7 @@ export class Host {
   private peerOptions: PeerOptions = {};
 
   /**
-   * Start this copy afresh (0136): this device is out of its workspace with no
+   * Start this copy afresh (0138): this device is out of its workspace with no
    * way back in, so its copy goes on as a workspace of its own, this person its
    * owner. Syncing stops, the copy is made one (Peers, startAfresh), and
    * syncing starts again, as the new workspace's; its files and history stay.
@@ -2118,7 +2266,7 @@ export class Host {
     } finally {
       await this.startPeers(this.peerOptions);
     }
-    this.log('started afresh: this copy is a workspace of its own now, with you its owner (0136)');
+    this.log('started afresh: this copy is a workspace of its own now, with you its owner (0138)');
   }
 
   /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it. */
@@ -2188,7 +2336,7 @@ export class Host {
    */
   private async takenByCommit(path: string): Promise<string | null | undefined> {
     if ((await this.git.run(['cat-file', '-e', `HEAD:${path}`], { allowFail: true })).code === 0) return undefined;
-    const commit = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=D', 'HEAD', '--', path], { allowFail: true })).stdout.trim();
+    const commit = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=D', 'HEAD', '--', path], { allowFail: true, env: LITERAL_PATHS })).stdout.trim();
     if (!commit) return undefined;
     const out = await this.git.run(['diff', '--name-status', '-z', '-M', '--diff-filter=R', `${commit}^`, commit], { allowFail: true });
     const parts = out.code === 0 ? out.stdout.split('\0') : [];
@@ -2196,6 +2344,52 @@ export class Host {
       if (parts[i + 1] === path) return parts[i + 2] ?? null;
     }
     return null;
+  }
+
+  /**
+   * Commit the files of the working tree that are in no commit (changed in another program and never opened
+   * here, or written by a host that stopped before committing them; made, and in git not at all) and that
+   * the commits `theirs` brings change too (0136). The rest are left as they are: nothing that comes touches
+   * them. An edit made outside the app is so never written over (0037): it is committed as it is, and what
+   * comes is merged with it. A file with a room open is taken into its room first, as any outside change.
+   */
+  private async commitInTheWay(head: string, theirs: string): Promise<void> {
+    // What comes changes, since the two last met; where they never did, wherever they differ.
+    let coming = await this.git.run(['diff', '--name-only', '-z', '--no-renames', `${head}...${theirs}`], { allowFail: true });
+    if (coming.code !== 0) coming = await this.git.run(['diff', '--name-only', '-z', '--no-renames', head, theirs], { allowFail: true });
+    const touched = new Set(coming.stdout.split('\0').filter(Boolean));
+    if (coming.code !== 0 || !touched.size) return;
+    const status = await this.git.run(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'], { allowFail: true });
+    if (status.code !== 0) return;
+    const inTheWay: string[] = [];
+    for (const entry of status.stdout.split('\0')) {
+      const path = entry.slice(3);
+      if (!path || !touched.has(path)) continue;
+      try {
+        // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
+        if (lstatSync(this.resolvePath(path)).isFile()) inTheWay.push(path);
+      } catch { /* gone, or not to be read: left to git */ }
+    }
+    const branch = await this.git.branch();
+    for (const path of inTheWay) {
+      const rec = this.records.get(`${branch}:${path}`);
+      if (rec) {
+        // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
+        await this.checkOutside(rec);
+        if (this.leads(rec)) {
+          await this.flushNow(rec);
+          await this.commitNow(rec);
+        }
+      }
+      const abs = this.resolvePath(path);
+      // Read for what to call the commit, where it is text of a size to read.
+      const bytes = existsSync(abs) && lstatSync(abs).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
+      const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
+      const before = await this.git.run(['show', `${this.refFor(path)}:${path}`], { allowFail: true });
+      const was = before.code === 0 ? before.stdout : null;
+      const message = text !== null ? describeEdit(this.typeFor(path), path, was, text, []) : `${was === null ? 'Create' : 'Edit'} ${path.slice(path.lastIndexOf('/') + 1)}`;
+      if (await this.commitPaths([path], message)) this.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
+    }
   }
 
   /**
@@ -2210,7 +2404,13 @@ export class Host {
     await this.requireWritable();
     await this.commitAll();
     const theirs = await this.git.out(['rev-parse', '--verify', `${ref}^{commit}`]);
-    const head = await this.git.head();
+    let head = await this.git.head();
+    // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
+    // merged with it as anyone's work is (0136). Git moves no branch over them, and every merge stopped there.
+    if (head && head !== theirs) {
+      await this.commitInTheWay(head, theirs);
+      head = await this.git.head();
+    }
     const outcome = head ? await this.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit !== head) {
       const branch = await this.git.branch();
@@ -2314,7 +2514,11 @@ export class Host {
   addContributors(name: string, users: PresenceUser[]): void {
     const rec = this.byRoom.get(name);
     if (!rec) return;
-    for (const u of users) if (u && typeof u.name === 'string') rec.contributors.set(u.email || u.name, { name: u.name, email: String(u.email ?? ''), color: String(u.color ?? '') });
+    for (const u of users) {
+      if (!u || typeof u.name !== 'string') continue;
+      const email = oneLine(String(u.email ?? ''));
+      rec.contributors.set(email || oneLine(u.name), { name: oneLine(u.name), email, color: oneLine(String(u.color ?? '')) });
+    }
   }
 
   /** Commit a room after a wait (the usual one, or `ms`). */
@@ -2651,7 +2855,7 @@ export class Host {
     const raw = (await this.git.run(['cat-file', 'commit', unsigned])).bytes;
     const commit = await this.git.out(['hash-object', '-t', 'commit', '-w', '--stdin'], { input: await this.signRaw(raw) });
     await this.git.run(['update-ref', '-m', `commit: ${message.split('\n')[0]}`, 'HEAD', commit, head]);
-    await this.git.run(['rm', '--cached', '-q', '--ignore-unmatch', '--', path], { allowFail: true });
+    await this.git.run(['rm', '--cached', '-q', '--ignore-unmatch', '--', path], { allowFail: true, env: LITERAL_PATHS });
     this.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]}`);
   }
 
@@ -2734,15 +2938,17 @@ export class Host {
       const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
       const hit = this.factsCache.get(path);
       if (hit?.stamp === stamp) found = hit;
+      // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
+      // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
+      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
       else {
-        let bytes: Buffer;
         try {
-          bytes = await readFile(abs);
+          const bytes = await readFile(abs);
+          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
         } catch {
-          // Not read this time (gone meanwhile, or held by another program): shown plainly, and read again next time.
+          // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
           return entry;
         }
-        found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
         this.factsCache.set(path, { stamp, ...found });
       }
     }
@@ -2752,7 +2958,7 @@ export class Host {
     return entry;
   }
 
-  /** The file list's entries for these paths, a few files read at a time (TREE_READS). */
+  /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */
   async treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
     const out: (TreeEntry | null)[] = new Array(paths.length).fill(null);
     let next = 0;
@@ -2763,6 +2969,9 @@ export class Host {
       }
     };
     await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
+    // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
+    const listed = new Set(paths);
+    for (const p of this.factsCache.keys()) if (!listed.has(p)) this.factsCache.delete(p);
     return out.filter((e) => e !== null);
   }
 
@@ -2903,12 +3112,41 @@ export class Host {
     const key = `${branch}:${path}`;
     const rec = this.records.get(key);
     if (rec) {
-      await this.flushNow(rec);
-      await this.commitNow(rec);
-      this.closeGone(rec, to);
+      // Written and committed until the file holds all the room does (0136): a commit is several git commands
+      // long, and what was typed during the one before the room closed was in neither the file nor any room after.
+      // Someone who goes on typing is moved on first (told, and let go of), so that it ends; what the host has of
+      // theirs is then written, and what it has not their page carries to the file's new room.
+      let told = false;
+      for (let tries = 1; ; tries++) {
+        await this.flushNow(rec);
+        await this.commitNow(rec);
+        // Nothing is waited for between this look and the room's closing.
+        if (told || !this.holdsUnwritten(rec)) break;
+        if (tries >= CLOSING_TRIES) {
+          this.tellGone(rec, to);
+          told = true;
+          rec.dirty = true;
+        }
+      }
+      this.closeGone(rec, to, told);
     }
     this.unsaved.add(key);
     await this.removeUnsaved(key);
+  }
+
+  /**
+   * Whether a room this device writes holds something its file does not: edits said to the host (`dirty`),
+   * or in the room's document a moment before they are said (the relay says so after it has taken them).
+   */
+  private holdsUnwritten(rec: RoomRecord): boolean {
+    if (!this.leads(rec)) return false;
+    return rec.dirty || rec.type.serialize(this.current(rec), rec.previous) !== rec.previous.text;
+  }
+
+  /** Tell a room's people its file is gone (renamed to `to`, or deleted), and let go of them: nothing more comes from them. */
+  private tellGone(rec: RoomRecord, to: string | null): void {
+    this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
+    this.relay.closeRoom(rec.room);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
@@ -2924,12 +3162,14 @@ export class Host {
    * not come back from it: a room left open would write the old path again on
    * its next save, and a new file given the old name would join its session.
    */
-  private closeGone(rec: RoomRecord, to: string | null): void {
-    this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
+  private closeGone(rec: RoomRecord, to: string | null, told = false): void {
+    if (!told) this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
     this.clearTimers(rec);
     // Its session left here: the other devices are told.
     if (rec.session) this.peers?.rooms.left(this.roomKey(rec), rec.baseCommit);
-    this.relay.closeRoom(rec.room);
+    if (!told) this.relay.closeRoom(rec.room);
+    // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
+    rec.gone = true;
     this.records.delete(rec.key);
     this.byRoom.delete(rec.room);
     this.relay.release(rec.room);
@@ -3122,25 +3362,54 @@ export class Host {
     const by = o.by && o.by.email ? [o.by] : [];
     await this.serial(async () => {
       await this.requireWritable();
-      const written: string[] = [];
-      try {
-        for (const f of ready) {
-          await mkdir(dirname(f.abs), { recursive: true });
-          await writeFileAsync(f.abs, f.data, { flag: 'wx' });
-          written.push(f.abs);
+      await this.makeFiles(ready, async (committed) => {
+        for (const [space, paths] of bySpace) {
+          if (space) await this.commitIntoSpace(space, paths, o.message, by);
+          else await this.commitPaths(paths, o.message, by);
+          committed(paths);
         }
-      } catch (e) {
-        for (const abs of written) await rm(abs, { force: true }).catch(() => undefined);
-        throw e;
-      }
-      for (const [space, paths] of bySpace) {
-        if (space) await this.commitIntoSpace(space, paths, o.message, by);
-        else await this.commitPaths(paths, o.message, by);
-      }
+      });
     });
     const at = new Date().toISOString();
     for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
     return { created: ready.map((f) => f.path), skipped };
+  }
+
+  /**
+   * New files written and committed (`commit`), or none of them left (0136): each whole or not at all
+   * (writeAtomic), and none where something is already; if one cannot be written, or the commit fails
+   * (another program holds git), those written are taken away again, with the folders made for them
+   * and what was staged of them. A file left written and uncommitted was nobody's to commit later,
+   * and its name was taken ("File exists") when it was asked for again. Call inside serial().
+   */
+  async makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+    let written: string[] = [];
+    const folders: string[] = [];
+    // Where they go into several commits (a space's each), those in one already made stay.
+    const committed = (paths: string[]) => {
+      const done = new Set(paths.map((p) => this.resolvePath(p)));
+      written = written.filter((abs) => !done.has(abs));
+    };
+    try {
+      for (const f of files) {
+        // Asked again here, in the queue: two asked for at once are not both made.
+        if (present(f.abs)) throw new HttpError(409, `${f.path} is there already`);
+        // The folders made for it: the first of them new (as mkdir says), and those under it.
+        const first = await mkdir(dirname(f.abs), { recursive: true });
+        for (let d = dirname(f.abs); first && d.length >= first.length && !folders.includes(d); d = dirname(d)) folders.push(d);
+        await this.writeAtomic(f.abs, typeof f.data === 'string' ? f.data : Buffer.from(f.data));
+        written.push(f.abs);
+      }
+      return await commit(committed);
+    } catch (e) {
+      for (const abs of written) await rm(abs, { force: true }).catch(() => undefined);
+      // The deepest first; one that something else is in by now stays.
+      for (const d of folders.sort((a, b) => b.length - a.length)) await rmdir(d).catch(() => undefined);
+      // The index as it was, where the commit had staged them.
+      const gone = files.filter((f) => written.includes(f.abs)).map((f) => f.path);
+      if (gone.length) await this.git.stage(gone).catch(() => undefined);
+      throw e;
+    }
   }
 
   /** What features (features.ts) are given of the host: as little as they need. */
@@ -3235,11 +3504,14 @@ export class WaitingForPolicy extends Error {
 export class NotBrought extends Error {}
 
 function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
+  // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
+  // words (a named version's, a file's name) reads as one.
   const trailers = coAuthors
     .filter((u) => u.email)
-    .map((u) => `Co-authored-by: ${u.name.replace(/[<>\n]/g, '')} <${u.email.replace(/[<>\n\s]/g, '')}>`);
+    .map((u) => `Co-authored-by: ${oneLine(u.name.replace(/[<>]/g, ''))} <${u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '')}>`);
   const unique = [...new Set([...trailers, ...extra])];
-  return unique.length ? `${message}\n\n${unique.join('\n')}` : message;
+  const words = ownWords(message);
+  return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
 }
 
 /** Whether a string is a blob id, as blobId makes. */
@@ -3287,14 +3559,29 @@ export interface TreeEntry {
   of?: string;
 }
 
-/** Two of these paths differ in case alone: a rename in case (drama to Drama). */
-function caseRename(paths: string[]): boolean {
-  const seen = new Set<string>();
-  for (const p of new Set(paths)) {
-    if (seen.has(p.toLowerCase())) return true;
-    seen.add(p.toLowerCase());
-  }
-  return false;
+/**
+ * Whether a workspace path is one of these hidden ones, or under one (0066), however it is
+ * written (0136): where names ignore case or the form of an accent (macOS, Windows),
+ * `PRIVATE/pay.csv` is `private/pay.csv`, and is hidden as it is. Told by the file itself: the
+ * two names are the same file there, and two files where names are told apart.
+ */
+export function isHiddenPath(dir: string, rel: string, hidden: string[]): boolean {
+  const fold = (p: string) => p.normalize('NFC').toLowerCase();
+  const sameFile = (a: string, b: string) => {
+    try {
+      const x = lstatSync(a, { bigint: true });
+      const y = lstatSync(b, { bigint: true });
+      return x.dev === y.dev && x.ino === y.ino;
+    } catch {
+      return false;
+    }
+  };
+  return hidden.some((entry) => {
+    const h = entry.replace(/\/+$/, '');
+    if (rel === h || rel.startsWith(`${h}/`)) return true;
+    if (fold(rel) !== fold(h) && !fold(rel).startsWith(`${fold(h)}/`)) return false;
+    return sameFile(resolve(dir, h), resolve(dir, rel.split('/').slice(0, h.split('/').length).join('/')));
+  });
 }
 
 /** Whether something is at a path, not following a link there (a link to nothing is something). */

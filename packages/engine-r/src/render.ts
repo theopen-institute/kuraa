@@ -78,7 +78,8 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
       name: 'render',
       workspace: ctx.workspace, scratch: ctx.scratch, files: ctx.files, policy: ctx.policy,
       mounts,
-      image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options),
+      image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options, ctx.allowInstalls === true),
+      signal: ctx.signal,
       command: (view) => ({
         // Folders where what it refers to is found, besides its own (a compiled folder's documents': 0093), as pandoc's resource path.
         argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(req.input), req.format, view.scratch, (req.resources ?? []).map((r) => view.inside(r)).join(':')],

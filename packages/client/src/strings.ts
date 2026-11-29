@@ -478,6 +478,7 @@ export const S = {
       hard: 'This computer’s network makes direct connections slow (a phone hotspot, or an office or campus network): connecting may take a minute, or go through another device.',
       unreachable: 'This computer cannot reach other computers over the internet now (no network, or one that blocks how Kuraa connects). Devices on the same network, and servers that take connections at an address, still sync.',
     },
+    tooLarge: 'This workspace’s history of permissions has become too large to work out: someone in it made far more changes than people do. This device has stopped taking changes to who is in the workspace and what they may do, and work that depends on them. Everything here is still here, and can still be edited.',
     removed: 'This device was removed from the workspace, so it no longer syncs with the others. Everything here up to then is still here. To work with them again, ask someone there for a new invite link.',
     startAfresh: 'Start afresh…',
     startAfreshAbout: 'Or go on with this copy as a workspace of your own, you its owner: everything here stays, history and all, and you can invite people to it. If this computer was blocked, or no one is left there to invite you back, this is the way on.',
@@ -492,7 +493,7 @@ export const S = {
     renameShort: 'Rename…',
   },
 
-  // A computer or server blocked (0111): its key, for good, from the person's or server's own view; said by what it does (0136).
+  // A computer or server blocked (0111): its key, for good, from the person's or server's own view; said by what it does (0138).
   keys: {
     lost: 'Block…',
     lostTitle: 'Stop this computer syncing with this workspace, for good: for one lost, stolen or no longer used',
@@ -816,6 +817,8 @@ export const S = {
   },
 
   code: {
+    /** What runs the code, where no engine's own name is known. */
+    engine: 'Code',
     run: '▶ Run',
     runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',

@@ -7,8 +7,8 @@
 // Enter applies the code named exactly, or makes a new one of that name and
 // applies it; ↑↓ choose one of the codes found, Tab completes the name to it.
 // Esc, Backspace in an empty box, or a click elsewhere close it; at the caret,
-// Esc or a space in an empty box type what was typed as text (`#`, `# `), so
-// # is still typed as it always was, a heading's say.
+// Esc, a space or another # in an empty box type what was typed as text (`#`,
+// `# `, `##`), so # is still typed as it always was, a heading's say.
 import type { Code } from './codebook.js';
 
 /** Where on screen, as a range's or an element's box. */
@@ -167,6 +167,10 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
     } else if (e.key === ' ' && o.point && !input.value) {
       e.preventDefault();
       cancel('# ');
+    } else if (e.key === '#' && o.point && !input.value) {
+      // A second # at the caret is a heading's cue being typed (`## `), not a code named "#…" (0136): both typed as text.
+      e.preventDefault();
+      cancel('##');
     } else if (e.key === 'Backspace' && !input.value) {
       e.preventDefault();
       cancel('');

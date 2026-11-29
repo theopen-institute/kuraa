@@ -80,3 +80,21 @@ test('a past version is compared with now, and restored as an edit everyone sees
   await expect(ada.getByTestId('editor')).toContainText('Clearer by noon.');
   await expect(bo.getByTestId('editor')).toContainText('Clearer by noon.');
 });
+
+test('a link clicked in a past version does not take the page away from the app', async ({ browser }) => {
+  const path = `runs/versions-link-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Linked\n\nSee the [minutes](minutes.md) of the day.\n' }) })).status).toBe(201);
+  const ada = await open(browser, 'Ada', path);
+  await ada.getByTestId('document-menu-button').click();
+  await ada.getByTestId('document-menu').getByRole('menuitemcheckbox', { name: 'History' }).click();
+  await ada.getByTestId('history').locator('li').first().click();
+  const past = ada.getByTestId('past-version');
+  await expect(past).toContainText('of the day.');
+  const before = ada.url();
+  await past.locator('a', { hasText: 'minutes' }).click();
+  // Still the app, at the same address, the version still shown: the browser did not follow the link.
+  await ada.waitForTimeout(500);
+  expect(ada.url()).toBe(before);
+  await expect(past).toContainText('of the day.');
+  await expect(ada.getByTestId('status')).toContainText('Connected');
+});

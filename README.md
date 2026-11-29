@@ -86,6 +86,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--memory` | `4g` | The most memory a code session's container may use | Settings: Running code › Advanced |
 | `--cpus` | `2` | How many CPUs a code session's container may use (fractions allowed: `0.5`) | Settings: Running code › Advanced |
 | `--disk` | `2g` | The most a code session may write (its scratch folder and `/tmp`); past it, the session is stopped | Settings: Running code › Advanced |
+| `--max-sessions` | `8` | The most code sessions at once (one for each document that runs code). Past it, the one unused longest is stopped for the next; when all are busy, a run for another document is refused, saying so | Command line only, for now |
 | `--r-image` | the default | Further base images a workspace may name for R in `.kuraa/run.json` (repeatable) | Settings: Running code › Advanced |
 | `--format` | all | The document formats that are on: `--format pandoc-markdown --format text` | Settings: Kinds of documents |
 | `--feature` | all | The features that are on here ([decision 0082](docs/decisions/0082-annotations.md)); each workspace turns on those it uses, in Settings › Components (its Workspace column) | Settings: Features |
@@ -190,8 +191,8 @@ Click a folder's name for its **Corkboard** or its **Outline** (whichever was sh
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
-and it goes into the document's header, open or not; drag a card or a row to arrange the folder (the
-file tree follows). A folder's card opens that folder; a document's title opens the document
+and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](docs/decisions/0096-corkboard-and-outline.md)).
 
 The sidebar shows the workspace folder, with a button for a new file (＋); right-click the space
@@ -459,7 +460,7 @@ change past the rules. How every device works the policy out is in [docs/policy.
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and
 **Block…**, beside a computer in its person's view, drops that computer's key for good (its own person,
-or an admin; [0136](docs/decisions/0136-a-blocked-computer-starts-afresh.md)). Workspace settings list recent removals and who has confirmed each so far.
+or an admin; [0138](docs/decisions/0138-a-blocked-computer-starts-afresh.md)). Workspace settings list recent removals and who has confirmed each so far.
 
 **Permissions** are on files and folders ([0069](docs/decisions/0069-permissions-on-files-and-folders.md)):
 a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can
@@ -525,7 +526,7 @@ one is told). Another copy of the workspace on this computer is shown *on this c
 blocked from here, as it signs with the same key. A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were
-([0136](docs/decisions/0136-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
+([0138](docs/decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
 devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
@@ -581,6 +582,12 @@ the ones that ship are R and **Podman**: a container with no network, the worksp
 `.git` hidden, nothing else of the computer visible. Install Podman once: `brew install podman`,
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
 minutes. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+The images the app builds from are pinned by digest, their tags kept to be read
+(`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
+and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of
+its own: `node scripts/pin-images.mjs` says what the tags point to now and which pak CRAN has,
+`--write` pins them to that (the pins are in each package's `pins.json`; [decision 0136](docs/decisions/0136-what-a-review-of-the-whole-application-found.md)).
+`--r-image` and `r.image` take a name with a digest or without, as given.
 
 **Nothing in a document runs on the computer itself** ([decision 0018](docs/decisions/0018-untrusted-users.md)):
 code runs only where the environment keeps it from your files and network. No environment
@@ -608,7 +615,10 @@ file whose format is off opens as a Text file
 ```
 
 Write access and the network are granted only where Settings (or `--allow-write`,
-`--allow-network`) allow them.
+`--allow-network`) allow them. What `r.packages`, `r.system` and `r.renv` ask for is installed as
+the image is built, with the network, so only where installs are allowed: elsewhere code does not
+run for a workspace that asks, saying why. `renv.lock` is restored only from CRAN, Bioconductor and
+GitHub, from the image's own repositories whatever the lockfile names.
 
 **Packages.** The environment starts with the tidyverse. Install more with `install.packages()` in
 a chunk, or **Packages…** in the menu (CRAN names, `name@version`, `bioc::name`, or
@@ -805,19 +815,24 @@ Every push to `main`, and every pull request, runs the same checks (`.github/wor
   | `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` | The account's name, and its public-trust certificate profile's |
   | `WIN_PUBLISHER_NAME` | The publisher exactly as the certificate names it (its CN): the installed app takes only updates signed by it |
 
-  Without the Azure ones, the Windows build is made unsigned.
+  A release is signed, or not built: a build whose signing secrets are missing fails, and the
+  release stays a draft. To release a platform unsigned all the same (Windows, before Microsoft has
+  verified its publisher), say so in the environment's variable `RELEASE_UNSIGNED`: `win` (or
+  `mac`, or `mac,win`).
 - **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
   delete, so no one else can start a release.
 - **Windows signing**: an Azure subscription, a *Trusted Signing* account (Basic plan) with a
   public-trust certificate profile, after Microsoft has verified who you are (an organisation, or
   an individual where Microsoft offers that). electron-builder signs with it from the Windows
-  runner. Until then, Windows SmartScreen warns before the app's first run, and its updates are
-  checked only against the checksums the release lists.
+  runner. Until then (`RELEASE_UNSIGNED` set to `win`), Windows SmartScreen warns before the app's
+  first run, and its updates are checked only against the checksums the release lists.
 
 On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
 put in place; the first update after installing from the DMG is downloaded whole. To release from
 a computer instead, set `KURAA_UPDATES` and `GH_TOKEN`, and run `pnpm --filter @kuraa/desktop
-release:mac` (or `:win`, `:linux`) after the tag is pushed and its draft release made.
+release:mac` (or `:win`, `:linux`) after the tag is pushed and its draft release made. With
+`KURAA_UPDATES` the build is a release, and stops if what signs it is missing (`KURAA_UNSIGNED=win`,
+`mac` or `mac,win` builds it unsigned all the same); so does the Tauri app's build.
 
 The packaged app turns off what it does not need (Electron's fuses): Node's inspector and
 `NODE_OPTIONS`, so nothing can attach to it, and loading code from outside its signed archive. It

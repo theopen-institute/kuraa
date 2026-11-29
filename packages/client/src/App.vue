@@ -15,7 +15,7 @@ import { dialogOpen } from './focus.js';
 import { APP_KEYS, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
-import Editor from './Editor.vue';
+import Editor, { type CarriedEdits } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -384,13 +384,19 @@ function openDocMenu(e: MouseEvent) {
  * 0066). Asked when a workspace opens, and after inviting people or closing Settings.
  */
 const sharedWithDevices = ref(false);
+/** Whether that has been answered for the open workspace (until then it may be shared, and have rules). */
+const sharedKnown = ref(false);
 async function checkShared() {
   const asked = api.value;
   try {
     const peers = await asked.peers();
-    if (asked === api.value) sharedWithDevices.value = peers.enabled;
+    if (asked !== api.value) return;
+    sharedWithDevices.value = peers.enabled;
+    sharedKnown.value = true;
   } catch {
+    if (asked !== api.value) return;
     sharedWithDevices.value = false;
+    sharedKnown.value = true;
   }
 }
 
@@ -402,22 +408,48 @@ async function openMatch(p: string, target: MatchTarget) {
   editor.value?.reveal(target);
 }
 
-/** Ask again who may change the open file. The last asked wins, for the file still open. */
+/**
+ * Ask again who may change the open file. The last asked wins, for the file still open. What was
+ * known of another file is let go of at once (0136): the next document opened read-only, with
+ * the bar saying why, where the one before it was, and one that may not be changed could be
+ * typed in until the answer came where the one before could.
+ */
 let accessAsked = 0;
+let accessOf: { path: string | null; api: unknown } = { path: null, api: null };
+/** Whether the host has said who may change the open file (or could not be asked). */
+const accessKnown = ref(false);
 async function loadAccess() {
   const n = ++accessAsked;
   const p = path.value;
-  if (!p) {
+  const asked = api.value;
+  if (accessOf.path !== p || accessOf.api !== asked) {
+    accessOf = { path: p, api: asked };
     access.value = null;
-    return;
+    accessKnown.value = false;
   }
+  if (!p) return;
   try {
-    const a = await api.value.access(p);
-    if (n === accessAsked && p === path.value) access.value = a;
+    const a = await asked.access(p);
+    if (n !== accessAsked || p !== path.value || asked !== api.value) return;
+    access.value = a;
+    accessKnown.value = true;
   } catch {
-    if (n === accessAsked) access.value = null;
+    // Not answered (offline, say): what was known of this file stands, and one nothing is known of
+    // may be typed in. The host keeps only what this person may change, whatever is offered here.
+    if (n === accessAsked && p === path.value && asked === api.value) accessKnown.value = true;
   }
 }
+/**
+ * Whether the open document is shown, not edited (0066). Until the host has said who may change
+ * it, it is not to be typed in (0136: edits that would not be kept), unless nothing could say
+ * otherwise: a document just made here, or a workspace not shared, which has no rules.
+ */
+const readOnly = computed(() => {
+  if (access.value) return access.value.canWrite === false;
+  const p = path.value;
+  if (!p || accessKnown.value || drafts.value.has(p) || madeHere.value.has(p)) return false;
+  return !(sharedKnown.value && !sharedWithDevices.value);
+});
 watch([path, historyKey, api], () => void loadAccess(), { immediate: true });
 // Rules come from other devices too: asked again now and then.
 const accessTimer = setInterval(() => void loadAccess(), 10_000);
@@ -430,7 +462,7 @@ async function restoreVersion() {
   const date = v.commit ? S.versions.date(v.commit.date) : null;
   const paused = editor.value?.savePaused();
   if (paused) {
-    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused) };
+    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
     return;
   }
   const ok = date
@@ -438,11 +470,11 @@ async function restoreVersion() {
     : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
   if (!ok || viewing.value !== v) return;
   if (!editor.value?.replaceText(v.text)) {
-    notice.value = { kind: 'warn', text: S.versions.cannotRestore };
+    notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
     return;
   }
   void view(null);
-  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside };
+  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
 }
 
 /** The live editor: its find bar, outline and format commands, for the menu. */
@@ -453,6 +485,12 @@ const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileAction
 const conflictJump = ref<string | null>(null);
 /** A new document, to open with the cursor in its title. */
 const titleFocus = ref<string | null>(null);
+/** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
+const madeHere = ref(new Set<string>());
+function created(p: string) {
+  madeHere.value = new Set([...madeHere.value, p]);
+  titleFocus.value = p;
+}
 function showConflicts(next: string) {
   select(next);
   view(null);
@@ -685,11 +723,15 @@ function select(next: string | null) {
   // A document opened: in place of a folder's view (0096).
   if (next !== null) mainView.value = null;
   if (next === path.value) return;
+  // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
+  if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
   liveTitle.value = null;
   liveConflicts.value = null;
   view(null);
   status.value = null;
-  notice.value = null;
+  // A note about the document being left goes with it; one about anything else (an update ready
+  // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
+  if (notice.value?.document) notice.value = null;
   showSource.value = false;
   path.value = next;
 }
@@ -814,6 +856,8 @@ function openDocumentSettings(next: string) {
 // still open.
 let treeAsked = 0;
 let treeShown = 0;
+/** The file opened as this tab remembered it, until the file list has said whether it is still there. */
+let remembered: string | null = null;
 async function refreshTree(selectPath?: string | null) {
   const asked = api.value;
   const from = path.value;
@@ -828,6 +872,14 @@ async function refreshTree(selectPath?: string | null) {
       folderMarks.value = tree.folders ?? [];
       orders.value = tree.orders ?? {};
       error.value = null;
+      // The file this tab had open when last here may be gone since (deleted, renamed, on another
+      // device or while the tab was away): then nothing is open, which is a blank page (0097),
+      // not a main pane with nothing in it (0136).
+      if (remembered !== null) {
+        const was = remembered;
+        remembered = null;
+        if (path.value === was && !drafts.value.has(was) && !shownFiles.value.some((f) => f.path === was)) select(null);
+      }
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
     }
@@ -880,6 +932,8 @@ async function followGone(to: string | null) {
   }
   select(to && files.value.some((f) => f.path === to) ? to : null);
 }
+/** Edits typed in a file's room before it was renamed or moved, which the host never had: for the editor of the file at its new path. */
+const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(null);
 
 /**
  * A link ⌘-clicked in the document: a web address (or an email's) where the
@@ -895,7 +949,7 @@ function openLink(href: string) {
   if (href.startsWith('#')) return;
   const target = path.value ? workspacePath(path.value, href) : null;
   if (target && files.value.some((f) => f.path === target)) select(target);
-  else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href) };
+  else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
 /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
@@ -923,6 +977,7 @@ watch([link, syncing], () => redrawWorkspaceMenu());
 // Whether it syncs with other devices: asked of each workspace as it opens.
 watch([api, ready], () => {
   sharedWithDevices.value = false;
+  sharedKnown.value = false;
   if (ready.value) void checkShared();
 }, { immediate: true });
 
@@ -935,6 +990,7 @@ watch(() => workspace.value?.name, (now, was) => {
 const openKey = () => `${OPEN_KEY}:${api.value.baseUrl}`;
 watch(api, () => {
   try { path.value = sessionStorage.getItem(openKey()); } catch { path.value = null; }
+  remembered = path.value;
 }, { immediate: true });
 // A draft is not (0097): reloaded, a blank one again; once it has its file, it is.
 watch([path, drafts], ([p]) => {
@@ -966,7 +1022,27 @@ const hostRegistry = computed(() => {
   for (const t of registry.value.all()) if (on.includes(t.id)) r.register(t);
   return markRaw(r);
 });
-const shownNotice = computed(() => notice.value ?? status.value?.notice ?? null);
+// One note is shown at a time: the app's or the open document's own (an outside edit merged, saving
+// going again), whichever was said last. A note kept from before this document was opened (0136)
+// is thus not in the way of what the document says, and is shown again once that fades.
+const documentNoticeGone = shallowRef<Notice | null>(null);
+const documentNotice = computed(() => {
+  const n = status.value?.notice ?? null;
+  return n && n !== documentNoticeGone.value ? n : null;
+});
+const documentSaidLast = ref(false);
+watch(notice, (n) => {
+  if (n) documentSaidLast.value = false;
+});
+watch(() => status.value?.notice, (n) => {
+  if (n) documentSaidLast.value = true;
+});
+const shownNotice = computed(() => (documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
+/** A note dismissed, or faded: the app's is let go of; the document's is not shown again. */
+function dismissNotice(n: Notice) {
+  if (n === notice.value) notice.value = null;
+  else documentNoticeGone.value = n;
+}
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openDocument = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
@@ -980,6 +1056,8 @@ watch(() => status.value?.connection, (c) => {
 });
 onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
+// How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
+watch(() => status.value?.unsynced ?? 0, (n) => props.shell.unsent?.(n));
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();
@@ -1029,6 +1107,7 @@ function outsideConflict(savedAs: string) {
   notice.value = {
     kind: 'warn',
     text: S.editor.outsideConflict(name),
+    document: true,
     actions: [
       { label: S.common.open, run: () => void viewOutside(savedAs, false), testid: 'outside-open' },
       { label: S.common.compare, run: () => void viewOutside(savedAs, true), testid: 'outside-compare' },
@@ -1043,7 +1122,7 @@ async function saveVersion() {
   if (!message) return;
   try {
     await api.value.version(p, message);
-    notice.value = { kind: 'info', text: S.versions.saved(message) };
+    notice.value = { kind: 'info', text: S.versions.saved(message), document: true };
     historyKey.value++;
   } catch (e) {
     fail(e);
@@ -1154,7 +1233,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               :show-source="showSource"
               :run="workspace?.run ?? null"
               :format-editor="editorFor(type.id)"
-              :read-only="access?.canWrite === false"
+              :read-only="readOnly"
               :features="features"
               :feature-commands="fh.editorCommands.value"
               :feature-items="fh.menuItems"
@@ -1163,12 +1242,15 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               @jumped="conflictJump = null"
               :focus-title="titleFocus === path"
               :draft="drafts.has(path)"
+              :carried="carriedEdits?.path === path ? carriedEdits.edits : null"
               @title-focused="titleFocus = null"
               @status="(s) => (status = s)"
               @title="(t) => (liveTitle = { path: path!, title: t })"
               @conflicts="(n) => (liveConflicts = { path: path!, count: n })"
               @files-changed="refreshTree()"
               @gone="followGone"
+              @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
+              @carry-taken="carriedEdits = null"
               @open-link="openLink"
               @tools-changed="toolsKey++"
               @committed="historyKey++"
@@ -1221,7 +1303,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             :path="viewing.commit?.path || path"
             :format-editor="editorFor(type.id)"
             :now="() => editor?.text() ?? null"
-            :can-restore="access?.canWrite !== false"
+            :can-restore="!readOnly"
             :extend="pastFeatures"
             @back="view(null)"
             @restore="restoreVersion"
@@ -1253,7 +1335,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       />
     </div>
 
-    <NoticeToast :notice="shownNotice" @dismiss="notice = null" />
+    <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
 
     <FileActions
       v-if="ready"
@@ -1267,7 +1349,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :new-items="viewItems"
       :orders="orders"
       @document-settings="openDocumentSettings"
-      @created="(p) => (titleFocus = p)"
+      @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
       @changed="refreshTree"
@@ -1282,6 +1364,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       v-if="docMenu && path && type && !viewing"
       :at="docMenu"
       :shared="sharedWithDevices"
+      :read-only="readOnly"
       :name="fileName"
       :type="type"
       :status="status"

@@ -3,7 +3,7 @@
 // devices editing one document live, and every member with the same say (0038).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +28,9 @@ import { hashText } from '@kuraa/kernel';
 import { Git } from '../src/git.js';
 import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
 import type { PeerNode } from '../src/peers/node.js';
+import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { dialTcp } from '../src/peers/tcp.js';
+import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
@@ -147,7 +150,7 @@ async function start(dir: string, extra: { types?: DocumentType[]; person?: Pers
   return h;
 }
 
-/** A host's device's swarm: none while it looks for no one (out of its workspace, 0136). */
+/** A host's device's swarm: none while it looks for no one (out of its workspace, 0138). */
 const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { swarm: unknown }).swarm;
 
 /** An invite link for one person, made on a host's device. */
@@ -804,7 +807,7 @@ describe('equal members, and forks', () => {
     await until(async () => (await desk.host.peers!.status()).removed, 20_000, 'the desk knows');
   });
 
-  it('never let one copy on a computer block the other; a copy blocked so starts afresh, a workspace of its own (0136)', async () => {
+  it('never let one copy on a computer block the other; a copy blocked so starts afresh, a workspace of its own (0138)', async () => {
     // Ada's workspace, and a second copy of it on the same computer: her person, the computer's one signing key.
     const dirA = repo();
     const a = await start(dirA);
@@ -956,6 +959,68 @@ describe('equal members, and forks', () => {
     await expect(a.host.peers!.removeDevice('0'.repeat(64))).rejects.toThrow('No such device');
     await expect(a.host.peers!.removeDevice(adaKey)).rejects.toThrow('This is this device');
   });
+
+  // 0136: since 0121 a link is shown without its key's secret half, and its holder proves it holds it; a device that had
+  // joined showed the link and no longer the proof, so only the device that let it in, and those that heard, knew it.
+  it('let in a device that joined through another, gone offline before the rest heard of it', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    // Bo's device is off while Ada invites Joe and lets him in; then hers is off too.
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'joe', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
+    // Joe and Bo meet: Bo's device, which has not heard of Joe, lets him in by the link he holds, as Ada's did.
+    const said: string[] = [];
+    const again = await startHost({ features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
+    hosts.push(again);
+    const c = await start(dirC);
+    const joeKey = (await c.host.peers!.status()).device.key;
+    await until(async () => (await again.host.peers!.status()).devices.some((d) => d.key === joeKey && d.online), 30_000, `Joe’s device online on Bo’s (${said.filter((m) => m.startsWith('peers:')).join(' | ')})`);
+    await until(async () => (await c.host.peers!.status()).devices.some((d) => d.online), 15_000, 'Bo’s device online on Joe’s');
+    // In the workspace there as a person, and work goes both ways.
+    await until(async () => (await again.host.peers!.people()).people.some((p) => p.name === 'joe' || p.name === 'Joe'), 15_000, 'Joe a person of the workspace on Bo’s device');
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-joe.md', content: '# From Joe\n' }) });
+    await until(() => existsSync(join(dirB, 'from-joe.md')), 20_000, 'Joe’s file on Bo’s device');
+    await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
+    await until(() => existsSync(join(dirC, 'from-bo.md')), 20_000, 'Bo’s file on Joe’s device');
+    // Once Bo's device has said it holds Joe's join, Joe's shows it the proof no longer (it would be welcomed again each time).
+    const joined = decodeLink((await c.host.peers!.node.identity.joinedLink())!);
+    const boKey = (await again.host.peers!.status()).device.key;
+    await until(() => c.host.peers!.node.identity.holdsJoin(boKey, joined.id, signingKeyFor(dirC).publicKey.toString('hex')), 20_000, 'Bo’s device said to hold Joe’s join');
+    // Ada's device back: one workspace, all three in it.
+    const back = await start(dirA);
+    await until(() => existsSync(join(dirA, 'from-joe.md')) && existsSync(join(dirA, 'from-bo.md')), 30_000, 'both files on Ada’s device');
+    await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
+  }, 120_000);
+
+  // 0136: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
+  it('keep nothing of a fetch that brings an object git would not make (a folder named .git in a tree), and go on with what is sound', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const remote = git(dirB, 'remote');
+    // On Ada's device, by hand: a tree holding an entry named .git, in a commit on a branch of its own.
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dirA, input: 'x\n', encoding: 'utf8' }).trim();
+    const tree = execFileSync('git', ['hash-object', '-t', 'tree', '-w', '--stdin', '--literally'], { cwd: dirA, input: Buffer.concat([Buffer.from('100644 .git\0'), Buffer.from(blob, 'hex')]) }).toString().trim();
+    const commit = git(dirA, 'commit-tree', tree, '-m', 'odd');
+    git(dirA, 'update-ref', 'refs/heads/odd', commit);
+    expect(await b.host.peers!.node.fetch(remote)).toBe(false);
+    expect(() => git(dirB, 'cat-file', '-e', tree)).toThrow();
+    expect(git(dirB, 'for-each-ref', `refs/remotes/${remote}/odd`)).toBe('');
+    // The branch gone, work comes as before.
+    git(dirA, 'update-ref', '-d', 'refs/heads/odd');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'sound.md', content: '# Sound\n' }) });
+    await until(() => existsSync(join(dirB, 'sound.md')), 20_000, 'Ada’s file on Bo’s device');
+    // What old histories made by other programs hold (a time zone written oddly) is taken as it was.
+    const who = 'Ada <ada@example.org> 1100000000 +051800';
+    const old = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin', '--literally'], { cwd: dirA, input: `tree ${git(dirA, 'rev-parse', 'HEAD^{tree}')}\nauthor ${who}\ncommitter ${who}\n\nold\n`, encoding: 'utf8' }).trim();
+    git(dirA, 'update-ref', 'refs/heads/old', old);
+    expect(await b.host.peers!.node.fetch(remote)).toBe(true);
+    expect(git(dirB, 'rev-parse', `refs/remotes/${remote}/old`)).toBe(old);
+  }, 60_000);
 
   it('let a fork and its origin fetch from each other, but never merge on their own', async () => {
     const { a, b, dirA, dirB } = await pair();
@@ -1133,6 +1198,68 @@ describe('invite links', () => {
     const fromBo = await b.host.peers!.inviteLink({ hours: 24, once: false });
     expect(file(await joinBy(fromBo, 'welcome'))).toBe(NOTES);
   });
+});
+
+// 0136: a device's first hello, sent before it hears anything, gave whoever connected its name, and to one it did not
+// know its person's name and identity and every policy operation its key signed. Anyone who knows a device's key can
+// connect: it is in clear on the local network, seen by DHT nodes, known to whoever was a member once.
+describe('what a device says to whoever connects', () => {
+  const freePort = () => new Promise<number>((resolve) => {
+    const srv = createServer().listen(0, () => {
+      const { port } = srv.address() as { port: number };
+      srv.close(() => resolve(port));
+    });
+  });
+
+  it('tells one that knows only its key nothing of who it is, nor more for a code made up to show it knows the secret', async () => {
+    const port = await freePort();
+    const dirA = repo();
+    const a = await start(dirA, { net: { peerPort: port, publicAddress: '127.0.0.1' } });
+    const ada = await personFor(dirA);
+    const { device } = await a.host.peers!.status();
+    const ws = (await a.host.peers!.node.identity.workspace())!.id;
+    // A stranger dials Ada's device by its key, as anyone who has seen it can.
+    const said: ControlMessage[] = [];
+    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
+    link.onMessage((m) => said.push(m));
+    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
+    const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
+    expect(hello.workspace).toBe(ws);
+    expect(hello.digest).toBe('');
+    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'outputs', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    // A code it made up, and no proof: turned away, told nothing more.
+    link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
+    await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
+    expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
+    const all = JSON.stringify(said);
+    for (const s of [ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
+    link.close();
+  });
+
+  it('lets in a device of someone given a place, whose records it has not had, by what that one shows once it has shown it knows the secret', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    // Ada gives Bo a place; Bo's device has the workspace as Ada's had it (copied, secret and all), and a key of its own.
+    const bo = await personFor(dirB, 'Bo');
+    await a.host.peers!.setRole(bo.id, 'member');
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    cpSync(dirA, dirB, { recursive: true });
+    rmSync(join(dirB, '.git', 'kuraa', 'device.json'));
+    git(dirB, 'config', 'kuraa.devicename', 'bee');
+    const again = await start(dirA);
+    const b = await start(dirB);
+    const boKey = (await b.host.peers!.status()).device.key;
+    // Bo's device knows Ada's, which does not know it: Ada's says so, with a code from the secret; Bo's answers with
+    // what shows it is in, and is let in by it.
+    await until(async () => (await again.host.peers!.status()).devices.some((d) => d.key === boKey && d.online), 30_000, 'Bo’s device online on Ada’s');
+    await until(async () => (await again.host.peers!.people()).people.some((p) => p.name === 'Bo'), 15_000, 'Bo a person of the workspace on Ada’s device');
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
+    await until(() => existsSync(join(dirA, 'from-bo.md')), 20_000, 'Bo’s file on Ada’s device');
+  }, 90_000);
 });
 
 describe('finding each other, and what it costs (0050)', () => {

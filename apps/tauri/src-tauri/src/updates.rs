@@ -11,11 +11,18 @@
 // far, ready, failed; in the shape the updates window's page draws (the Electron
 // app's update-view.ts: UpdateStatus).
 //
+// On Linux, an AppImage replaces itself; a .deb or .rpm package is installed
+// with dpkg or rpm, as root, so the system asks for an administrator's password
+// (pkexec): only when the person says so (Restart now), never on quitting, and
+// before anything is stopped, so saying no leaves the app as it was, with what
+// it downloaded (0051, 0136).
+//
 // Not in a build without a place to look (no KURAA_UPDATES), nor run from the
 // repository (`tauri dev`).
 use serde_json::{json, Value};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -28,9 +35,21 @@ const AT_MOST: Duration = Duration::from_secs(10 * 60);
 pub struct Updates {
     status: Mutex<Option<Value>>,
     /// The update downloaded, ready to put in place.
-    ready: Mutex<Option<(Update, Vec<u8>)>>,
+    ready: Mutex<Option<Arc<(Update, Vec<u8>)>>>,
     last: Mutex<Option<Instant>>,
     checking: Mutex<bool>,
+    /// Being put in place (a package's password asked for meanwhile): not begun twice.
+    installing: Mutex<bool>,
+}
+
+/// Whether a build of this kind is a package (.deb, .rpm), which only an administrator installs.
+fn is_package(kind: Option<BundleType>) -> bool {
+    matches!(kind, Some(BundleType::Deb | BundleType::Rpm))
+}
+
+/// Whether putting an update in place asks for an administrator's password: this copy was installed from a package.
+pub fn asks_password() -> bool {
+    is_package(tauri::utils::platform::bundle_type())
 }
 
 /// Whether this build can update itself, and if not, why.
@@ -51,7 +70,7 @@ impl Updates {
 
     /// The version downloaded and ready to put in place, if any.
     pub fn ready(&self) -> Option<String> {
-        self.ready.lock().unwrap().as_ref().map(|(u, _)| u.version.clone())
+        self.ready.lock().unwrap().as_ref().map(|r| r.0.version.clone())
     }
 
     fn set(&self, app: &AppHandle, status: Value) {
@@ -83,7 +102,8 @@ impl Updates {
         match result {
             Ok(None) => self.set(app, json!({ "kind": "none" })),
             Ok(Some(version)) => {
-                crate::shell::log(app, format!("[updates] {version} downloaded: put in place when Kuraa quits, or at once with Restart now"));
+                let when = if asks_password() { "put in place with Restart now (a package: the system asks for an administrator's password)" } else { "put in place when Kuraa quits, or at once with Restart now" };
+                crate::shell::log(app, format!("[updates] {version} downloaded: {when}"));
                 self.set(app, json!({ "kind": "ready", "version": version }));
             }
             Err(e) => {
@@ -126,16 +146,33 @@ impl Updates {
             )
             .await
             .map_err(|e| e.to_string())?;
-        *self.ready.lock().unwrap() = Some((update, bytes));
+        *self.ready.lock().unwrap() = Some(Arc::new((update, bytes)));
         Ok(Some(version))
     }
 
-    /// Put the update downloaded in place (the app stopped first): true if there was one.
+    /// Put the update downloaded in place: true if there was one. One that could not be (a package's password not
+    /// given) stays ready, to try again, not downloaded again (0136).
     pub fn install(&self, app: &AppHandle) -> Result<bool, String> {
-        let Some((update, bytes)) = self.ready.lock().unwrap().take() else { return Ok(false) };
-        crate::shell::log(app, format!("[updates] putting {} in place", update.version));
-        update.install(bytes).map_err(|e| e.to_string())?;
+        let Some(ready) = self.ready.lock().unwrap().clone() else { return Ok(false) };
+        if std::mem::replace(&mut *self.installing.lock().unwrap(), true) {
+            return Ok(false);
+        }
+        crate::shell::log(app, format!("[updates] putting {} in place", ready.0.version));
+        let done = ready.0.install(&ready.1).map_err(|e| e.to_string());
+        *self.installing.lock().unwrap() = false;
+        done?;
+        *self.ready.lock().unwrap() = None;
         Ok(true)
+    }
+
+    /// As the app quits: a downloaded update put in place for the next start. Not a package, whose install asks for
+    /// a password: that is for Restart now alone, as the Electron app has it (0051). Asked on every quit, after the
+    /// hub had stopped, saying no only had it downloaded and asked again the next time (0136).
+    pub fn install_on_exit(&self, app: &AppHandle) -> Result<bool, String> {
+        if asks_password() {
+            return Ok(false);
+        }
+        self.install(app)
     }
 }
 
@@ -154,4 +191,19 @@ pub fn start(app: &AppHandle) {
             tokio::time::sleep(EVERY).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_package_asks_for_a_password() {
+        assert!(is_package(Some(BundleType::Deb)));
+        assert!(is_package(Some(BundleType::Rpm)));
+        for kind in [BundleType::AppImage, BundleType::Nsis, BundleType::Msi, BundleType::App, BundleType::Dmg] {
+            assert!(!is_package(Some(kind)));
+        }
+        assert!(!is_package(None));
+    }
 }

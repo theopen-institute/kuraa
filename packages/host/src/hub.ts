@@ -44,7 +44,7 @@ import { HttpError } from './errors.js';
 import { Git } from './git.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, readBody, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { localUrl, readBody, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -851,7 +851,8 @@ export class Hub {
   // HTTP ----------------------------------------------------------------------
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    const url = requestUrl(req);
+    if (!url) return send(res, 400, { error: 'Bad request' });
     const w = /^\/w\/([a-z0-9-]+)(\/.*)?$/.exec(url.pathname);
     if (!hostAllowed(req, this.gate)) return refuseHost(res);
     try {
@@ -1222,7 +1223,8 @@ export class Hub {
 
   /** WebSockets (a workspace's rooms): the upgrade request, rewritten, then the bytes both ways. */
   private upgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    const url = requestUrl(req);
+    if (!url) return void socket.destroy();
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.hosts.get(w[1]!);
     // Still opening (0103): let in once it has opened.

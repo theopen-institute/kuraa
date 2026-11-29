@@ -100,6 +100,7 @@ export async function initWorkspace(dir: string, workspaceName?: string): Promis
   // The branch git is set to start with, else main (not git's own old default).
   const branch = (await git.run(['config', '--get', 'init.defaultBranch'], { allowFail: true })).stdout.trim() || 'main';
   await git.run(['init', '-q', `--initial-branch=${branch}`]);
-  await git.run(['add', '-A']);
+  // Not a repository inside it (0136, Git.stage).
+  await git.stage(['.']);
   await git.run(['commit', '-q', '--allow-empty', '-m', 'Initialise workspace']);
 }

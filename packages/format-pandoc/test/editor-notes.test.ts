@@ -8,6 +8,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorContext } from '@kuraa/editor-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { arrangeNotes, createPandocEditor, pandocKeys } from '../src/editor/index.js';
+import { noteLabel, noteText } from '../src/editor/notes.js';
 import { combineStates, decodeDoc, encodeDoc, patchState } from '../../session/src/server.js';
 
 const ctx: EditorContext = {
@@ -160,5 +161,35 @@ describe('notes as people edit', () => {
     const boState = patchState(seed, boTr.doc);
     const both = md.serialize(decodeDoc(combineStates(seed, adaState, boState), md.schema));
     expect(both).toBe('[^b]A[^a] B[^b]\n\n[^a]: Note A. Bo was here.\n\n[^b]: Note B. And here.\n');
+  });
+});
+
+describe('what a note’s dialogs take', () => {
+  const p = (...c: PMNode[]) => md.schema.node('doc', null, [md.schema.node('paragraph', null, c)]);
+
+  it('a label is one the file can hold: no spaces, brackets or carets', () => {
+    expect(noteLabel(' my  note ')).toBe('my-note');
+    expect(noteLabel('a]b[c^d')).toBe('abcd');
+    expect(noteLabel('fn:1')).toBe('fn:1');
+    expect(noteLabel(' ] ')).toBe('');
+    const label = noteLabel('my note');
+    const doc = md.schema.node('doc', null, [
+      md.schema.node('paragraph', null, [md.schema.text('x'), md.schema.node('footnote_ref', { label })]),
+      md.schema.node('footnote_def', { label }, [md.schema.node('paragraph', null, [md.schema.text('A note.')])]),
+    ]);
+    expect(md.parse(md.serialize(doc)).doc.eq(doc)).toBe(true);
+  });
+
+  it('an inline note’s text is one paragraph with its brackets closed', () => {
+    expect(noteText('see [this](u) and [@k]')).toBe('see [this](u) and [@k]');
+    expect(noteText('a ] b')).toBe('a \\] b');
+    expect(noteText('a [ b')).toBe('a \\[ b');
+    expect(noteText('a \\] `]` b')).toBe('a \\] `]` b');
+    expect(noteText('one\n\n  \ntwo\n')).toBe('one\ntwo');
+    expect(noteText('ends \\')).toBe('ends \\\\');
+    for (const typed of ['a ] b', 'a [ b ] ] c', 'one\n\ntwo', 'ends \\', '[[x]']) {
+      const doc = p(md.schema.text('x'), md.schema.node('inline_note', { text: noteText(typed) }), md.schema.text(' after'));
+      expect(md.parse(md.serialize(doc)).doc.eq(doc)).toBe(true);
+    }
   });
 });

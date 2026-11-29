@@ -1,4 +1,4 @@
-# 0136 · A blocked computer starts afresh
+# 0138 · A blocked computer starts afresh
 
 > Follows [0072](0072-ranks-devices-and-changes-not-kept.md) (a computer's key dropped, for good),
 > [0111](0111-people-first.md) (**Lost or stolen…** beside each computer) and

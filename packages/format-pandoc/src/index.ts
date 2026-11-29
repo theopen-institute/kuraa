@@ -53,8 +53,10 @@ export const DOCUMENT_ICON: FileIcon = {
  * citation) go through rooms, so a room made before, without them, is not resumed.
  * 4: a grid table the editor can hold is a table (its cells' lines, its
  * columns' widths), not raw text, so merges of one differ (0102).
+ * 5: display math that is not a block of its own (`$$\begin{aligned}`, `$$ x $$`)
+ * is math within its paragraph, and no longer takes in the rest of the file (0136).
  */
-export const PANDOC_VERSION = 4;
+export const PANDOC_VERSION = 5;
 
 export const pandocNodeViews: Record<string, NodeViewHint> = {
   code_block: { kind: 'code', languageAttr: 'info' },

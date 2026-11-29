@@ -74,7 +74,7 @@ async function blockFormer(f: { key: string; name: string }) {
   if (await askConfirm(S.keys.blockServerAsk(f.name), S.servers.blockButton, true)) await act(() => props.api.removeServer(f.key, true));
 }
 
-/** Out of the workspace with no way back in (0136): this copy goes on as a workspace of its own, asked first. */
+/** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, asked first. */
 async function startAfresh() {
   if (await askConfirm(S.devices.startAfreshAsk, S.devices.startAfreshButton, true)) await act(() => props.api.startAfresh());
 }
@@ -113,6 +113,7 @@ const noContact = (i: Info) =>
       <p class="menu-facts" data-testid="afresh-about">{{ S.devices.startAfreshAbout }}</p>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="start-afresh" @click="startAfresh">{{ S.devices.startAfresh }}</button></div>
     </template>
+    <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 

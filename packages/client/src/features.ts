@@ -132,6 +132,13 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
   return {
     status,
     person: () => app.person(),
+    // The policy's people, by the names their identities give (0136): what a person's own files are shown as.
+    people: async () => {
+      const p = await app.api().peers();
+      const out: { [id: string]: string } = {};
+      if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.name.trim();
+      return out;
+    },
     request: (method, path, body) => app.api().featureRequest(feature.id, method, path, body, app.person()),
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());

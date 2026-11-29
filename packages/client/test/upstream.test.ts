@@ -185,3 +185,36 @@ describe('outputs from another device (0058)', () => {
     expect(describeRun({ ...run, device: undefined }, new Date(run.finishedAt!))).not.toContain(' on ');
   });
 });
+
+describe('which run is which chunk’s', () => {
+  const info: RunInfo = { enabled: true, engines: [{ id: 'r', label: 'R', handles: ['r'], packages: false }], allowInstalls: false, environment: null } as RunInfo;
+  const done = (id: string, c: Chunk, queuedAt: string): RunRecord => ({
+    id, path: 'doc.Rmd', chunk: { label: c.label, index: c.index, codeHash: c.codeHash }, engine: 'r', state: 'done', outputs: [],
+    by: { name: 'Ada', color: '#d33' }, queuedAt, finishedAt: queuedAt, ms: 1,
+  });
+  const runnerOf = (chunks: Chunk[]) => {
+    const runner = new ChunkRunner({} as HostApi, 'doc.Rmd', info, () => ({ name: 'Ada', email: '', color: '#d33' }));
+    runner.setChunks(chunks);
+    return runner;
+  };
+
+  it('of two unlabelled chunks with the same code, each has its own run (0136)', () => {
+    const first = chunk(0, 'summary(df)');
+    const second = chunk(1, 'summary(df)');
+    const runner = runnerOf([first, second]);
+    runner.receive({ type: 'run', run: done('second', second, '2026-11-20T10:00:00.000Z') });
+    expect(runner.state(first.pos).last).toBeNull();
+    expect(runner.state(second.pos).last?.id).toBe('second');
+    runner.receive({ type: 'run', run: done('first', first, '2026-11-20T11:00:00.000Z') });
+    expect(runner.state(first.pos).last?.id).toBe('first');
+    expect(runner.state(second.pos).last?.id).toBe('second');
+  });
+
+  it('an unlabelled chunk moved by one inserted above it keeps its output, by its code', () => {
+    const moved = chunk(1, 'summary(df)');
+    const runner = runnerOf([chunk(0, 'library(dplyr)'), moved]);
+    runner.receive({ type: 'run', run: done('before', { ...moved, index: 0 }, '2026-11-20T10:00:00.000Z') });
+    expect(runner.state(moved.pos).last?.id).toBe('before');
+    expect(runner.state(0).last).toBeNull();
+  });
+});

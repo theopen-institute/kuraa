@@ -43,9 +43,11 @@ const CONTROL = 'kuraa/control/1';
  * the owner changes its readers: an older device would count an admin's change,
  * and send it the space); 13: 0121 (links of their own key, joins proving it;
  * spaces made with a nonce; the owner's `rules`, by which a workspace's history
- * is judged: an older device reads none of them).
+ * is judged: an older device reads none of them); 14: 0136 (a refused change
+ * stays refused merged beside an allowed change to the same file: an older
+ * device judged it by the order of the merge's parents, and took it).
  */
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -134,13 +136,22 @@ export type ControlMessage =
       /** The workspace, and the one it was forked from. */
       workspace: string;
       forkedFrom: string | null;
-      name: string;
+      /**
+       * Its name. Like its version, only to a device it is paired with, or that has shown it knows the workspace's
+       * secret (`belongs`), and from a device joining (0136): anyone who knows a device's key can connect to it.
+       */
+      name?: string;
       /** The version of what it says (PROTOCOL); none: 1. */
       protocol?: number;
       /** The oldest protocol it still syncs in (0121): none, its own alone. */
       minProtocol?: number;
       /** The version of kuraa it runs, as released (`0.10.0`); none from a build that is not one (pnpm dev). */
       version?: string;
+      /**
+       * That it knows the workspace's secret, as only a device in it does (0136): a code from the secret for this
+       * device to the one it says it to (identity.ts, belongsFor). Not from a device joining, which has none yet.
+       */
+      belongs?: string;
       /** An invite link, from a device that joined (or is joining) by one. */
       link?: string;
       /** How it merges (merging.ts, mergeSignature). */
@@ -149,7 +160,8 @@ export type ControlMessage =
        * Which signed membership records it holds (records.ts: who is in, who was
        * removed, links revoked or used, people), as one hash (node.ts, digestOf):
        * a device that holds others asks for what it lacks (want). Only to a device
-       * it is paired with: empty to one it does not know yet.
+       * it is paired with: empty to one it does not know yet, which, if it has
+       * shown it knows the secret, then sends what shows it is in (proof, 0136).
        */
       digest: string;
       /** Its branches: name → commit (a device fetches only when it lacks one). */
@@ -171,11 +183,17 @@ export type ControlMessage =
       /**
        * To a device that may not know it is in (0072): the records that show it
        * is, each signed in itself: its person's key events, the key it signs
-       * with, that key vouched for, and the policy operations that key signed
-       * (its join).
+       * with, that key vouched for, and of the policy operations that key
+       * signed, its joins alone (0136). Only in a hello of its own, sent once to
+       * a device whose hello showed it knows the secret and said it did not know
+       * this one (an empty digest): never in the first, which goes before
+       * anything is heard.
        */
       proof?: unknown[];
-      /** A device joining by a link: the signing key its join will be signed with (the device letting it in says so: policy.ts, admit). */
+      /**
+       * A device joining by a link: the signing key its join will be signed with (the device letting it in says so:
+       * policy.ts, admit). And one that joined by it (0136), to a member that has not said it holds its join.
+       */
       signer?: string;
       /**
        * And (0121) the link's own key's word that this signing key is its holder's
@@ -254,6 +272,10 @@ export class PeerLink {
   /** The name it goes by here: its remote's name. */
   remote: string | null = null;
   hello: Extract<ControlMessage, { type: 'hello' }> | null = null;
+  /** Its hello showed it knows the workspace's secret (0136): it may be told who this device is. */
+  belongs = false;
+  /** This device has sent it the hello with its proof (0136): once on a link. */
+  proved = false;
   /** The devices of the workspace the other end says it is connected to. */
   present = new Set<string>();
   /** This device's hello to it, sent (node.ts): what this device says on the link comes after it. */
@@ -297,9 +319,12 @@ export class PeerLink {
       },
     });
     this.outputsChannel.open();
+    // Streams only from a device let in (0136): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
+    // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
+    // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
     this.mux.pair({ protocol: GIT }, (id) => this.acceptGit(id));
     this.mux.pair({ protocol: TUNNEL }, (id) => {
-      if (id && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
+      if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
     });
     conn.on('error', () => this.close());
     conn.on('close', () => this.close());
@@ -372,7 +397,7 @@ export class PeerLink {
   }
 
   private acceptGit(id: Buffer | null): void {
-    if (!id || this.streams >= MAX_STREAMS) return;
+    if (!id || !this.accepted || this.streams >= MAX_STREAMS) return;
     this.byteChannel(GIT, id, null, true);
   }
 

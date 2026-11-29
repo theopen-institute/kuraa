@@ -27,7 +27,8 @@ local({
   out <- if (file.exists("/dev/stdout")) file("/dev/stdout", open = "w") else stdout()
   send <- function(x) {
     json <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA, force = TRUE)
-    cat(PREFIX, json, "\n", sep = "", file = out)
+    # In one piece: an interrupt does not come between the parts of a line.
+    cat(paste0(PREFIX, json, "\n"), file = out)
     flush(out)
   }
 
@@ -120,10 +121,21 @@ local({
 
   # install.packages() and remove.packages() ask the host: the library is
   # read-only here and there is no network. The chunk waits for the answer.
+  # Each asking has a number, which its answer carries: the answer to an asking
+  # whose chunk was interrupted comes when the host has done with it, and is
+  # not the answer to the next chunk's asking.
+  asked <- 0L
   ask_host <- function(type, pkgs) {
     pkgs <- as.character(unlist(pkgs))
-    send(list(type = type, refs = I(pkgs)))
-    answer <- jsonlite::fromJSON(readLines(con, n = 1L), simplifyVector = FALSE)
+    asked <<- asked + 1L
+    id <- asked
+    send(list(type = type, id = id, refs = I(pkgs)))
+    repeat {
+      line <- readLines(con, n = 1L, warn = FALSE)
+      if (!length(line)) stop("The host went away before it answered.", call. = FALSE)
+      answer <- tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
+      if (is.list(answer) && identical(answer$type, "done") && isTRUE(answer$id == id)) break
+    }
     if (!isTRUE(answer$ok)) stop(answer$message, call. = FALSE)
     message(answer$message)
     invisible(NULL)
@@ -162,21 +174,57 @@ local({
     used
   }
 
-  send(list(type = "ready", r = R.version.string))
-  repeat {
-    line <- tryCatch(readLines(con, n = 1L, warn = FALSE), interrupt = function(e) NA_character_)
-    if (!length(line)) break
-    if (is.na(line) || !nzchar(line)) next
+  # A line from the host, read as a request to run code: NULL for anything else
+  # (an answer to install.packages() that came after its chunk was interrupted).
+  request <- function(line) {
     req <- tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
-    # An answer to install.packages() that came after its chunk was interrupted.
-    if (!is.list(req) || identical(req$type, "done")) next
+    if (!is.list(req) || identical(req$type, "done")) NULL else req
+  }
+
+  # Run a request and send its answer.
+  answer <- function(req) {
     reply <- tryCatch(run(req),
-      interrupt = function(e) list(interrupted = TRUE, outputs = list()),
       error = function(e) list(outputs = list(list(type = "error", text = paste("The runner failed:", conditionMessage(e))))))
     reply$type <- "result"
     reply$id <- req$id
     reply$fromEnvironment <- tryCatch(used_from_environment(), error = function(e) list())
     send(reply)
+  }
+
+  send(list(type = "ready", r = R.version.string))
+  repeat {
+    line <- NULL
+    tryCatch(line <- readLines(con, n = 1L, warn = FALSE), interrupt = function(e) NULL)
+    if (is.null(line)) next
+    if (!length(line)) break
+    if (is.na(line) || !nzchar(line)) next
+    # An interrupt R has yet to act on came too late for the request before
+    # (Stop pressed as its chunk finished): it is not this request's.
+    tryCatch(Sys.sleep(0), interrupt = function(e) NULL)
+    # All of a request is under the interrupt handler, to the sending of its
+    # answer: an interrupt nothing catches ends R, and with it the session
+    # (Stop arrives while the answer is put together, too). Interrupted, it
+    # still answers, so the host is not left waiting.
+    req <- NULL
+    begun <- FALSE
+    repeat {
+      answered <- tryCatch({
+        if (!begun) {
+          begun <- TRUE
+          req <- request(line)
+          if (!is.null(req)) answer(req)
+        } else {
+          if (is.null(req)) req <- request(line)
+          if (!is.null(req)) {
+            # On a line of its own, whatever of the answer was written before.
+            cat("\n", file = out)
+            send(list(type = "result", id = req$id, interrupted = TRUE, outputs = list(), fromEnvironment = list()))
+          }
+        }
+        TRUE
+      }, interrupt = function(e) FALSE)
+      if (answered) break
+    }
   }
 })
 `;

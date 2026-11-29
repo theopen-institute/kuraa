@@ -237,6 +237,12 @@ export interface FeatureClientContext {
   status(): FeatureStatus;
   /** You, as the app knows you. */
   person(): Person;
+  /**
+   * The workspace's people, by identity ID, each by the name the workspace knows them by (0136): as its policy and
+   * their identities say, for one synced with devices; none for one that is not (you are `status().me`, named as
+   * `person()` says). Asked of the host each time: keep what it says a while. Not given by a core from before it.
+   */
+  people?(): Promise<{ [id: string]: string }>;
   /** Its own routes on the host (/api/features/<id>/<path>). Rejects with the host's message. */
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */

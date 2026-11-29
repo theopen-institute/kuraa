@@ -2,14 +2,14 @@
 // A folder in the main area (0096), as index cards (the corkboard) or as rows
 // (the outline): what is in it, in the file tree's order (its .kuraa-order, then
 // by name), each document with its synopsis, label, status and words; each
-// folder with its documents and words. Drag a card or a row to arrange them
-// (the folder's order, the file tree's too). A document's title opens it; a
+// folder with its documents and words. Drag a card or a row to arrange them,
+// or Alt+↑/↓ on one (the folder's order, the file tree's too). A document's title opens it; a
 // folder's, that folder here. A synopsis (on a card, and in the outline), a
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
-import { buildTree, shownName, type Folder } from '@kuraa/files/tree';
+import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/tree';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/details';
 import type { DocumentCard, FolderCard } from './index.js';
@@ -164,6 +164,39 @@ function drop(e: DragEvent) {
   const at2 = before === null ? rest.length : rest.indexOf(before);
   void ctx.place(from, folder, [...rest.slice(0, at2), name, ...rest.slice(at2)]);
 }
+
+/**
+ * Alt+↑ or Alt+↓ on a card or a row (0136: as in the file tree, where arranging here was by dragging alone): a place
+ * earlier or later in the folder's order, which the folder keeps from then on. Not while typing in one of its
+ * fields, where the keys are the field's. The focus stays with what was moved.
+ */
+const root = useTemplateRef<HTMLElement>('root');
+function nudge(e: KeyboardEvent, i: Item) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+  e.preventDefault();
+  const names = nudgeName(items.value.map((x) => x.name), i.name, e.key === 'ArrowUp' ? -1 : 1);
+  if (!names) return;
+  // (Moved in the page, what has the focus loses it: given back once the cards are in their new order, whenever
+  // that is drawn, before or after the host has answered.)
+  nudged = i.path;
+  clearTimeout(nudgedFor);
+  void ctx.place(i.path, folder, names).then(async () => {
+    await nextTick();
+    refocus();
+    nudgedFor = setTimeout(() => (nudged = null), 1000);
+  });
+}
+let nudged: string | null = null;
+let nudgedFor: ReturnType<typeof setTimeout> | undefined;
+function refocus() {
+  if (!nudged) return;
+  const moved = [...(root.value?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find((el) => el.dataset.path === nudged);
+  // Only where the focus is nowhere (lost in the move): never taken from where the person has since gone.
+  if (moved && (!document.activeElement || document.activeElement === document.body)) moved.querySelector<HTMLElement>('button')?.focus();
+}
+watch(() => items.value.map((x) => x.path).join('\n'), refocus, { flush: 'post' });
+onBeforeUnmount(() => clearTimeout(nudgedFor));
 const dropClass = (i: Item) => (dropAt.value?.path === i.path ? `drop-${dropAt.value.side}` : '');
 
 watch(() => props.mode, () => (editing.value = null));
@@ -172,7 +205,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 </script>
 
 <template>
-  <div :class="['cork', `cork-mode-${mode}`]" data-testid="corkboard">
+  <div ref="root" :class="['cork', `cork-mode-${mode}`]" data-testid="corkboard">
     <header class="cork-head">
       <nav class="cork-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
@@ -204,6 +237,8 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :style="docCard(i)?.label ? { '--label': labelColour(docCard(i)!.label!) } : undefined"
         draggable="true"
         :data-testid="`card:${i.path}`"
+        :data-path="i.path"
+        @keydown="nudge($event, i)"
         @dragstart="dragStart($event, i)"
         @dragend="dragEnd"
         @dragover="dragOver($event, i)"
@@ -249,6 +284,8 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         role="row"
         draggable="true"
         :data-testid="`row:${i.path}`"
+        :data-path="i.path"
+        @keydown="nudge($event, i)"
         @dragstart="dragStart($event, i)"
         @dragend="dragEnd"
         @dragover="dragOver($event, i)"

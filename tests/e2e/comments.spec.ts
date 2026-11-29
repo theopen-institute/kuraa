@@ -4,7 +4,7 @@
 // thread opened from its 💬, replied to and edited there; the panel; a comment on the whole document;
 // the workspace's newest; comments turned off and on again on their own; taken away again.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 import { openComponents } from './settings.js';
@@ -151,5 +151,116 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   expect(annotations(path)).toHaveLength(2);
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
+// A reply begun in the panel does not take what is typed in the text afterwards (0136): the panel was drawn
+// again, its box taking the focus, at whatever the document's annotations told of (a thread opened and closed
+// at the text, a passage pointed at, anyone's comment), so someone back in the text typed into the reply.
+test('comments: a reply box open in the panel leaves the focus where the person has gone', async ({ page }) => {
+  const path = `comments-focus-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'After the flood, I never trusted the council.\n\nNobody came for us.\n' }) })).status).toBe(201);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await annotationsOn(page, true);
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  const editor = page.getByTestId('editor');
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+  await editor.locator('p', { hasText: 'council' }).selectText();
+  await page.getByTestId('annotations-comment').click();
+  await page.keyboard.type('Which council?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+
+  // A reply begun in the panel: its box has the focus, as it is opened.
+  await page.keyboard.press(`${mod}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  await panel.getByTestId('annotations-reply-button').click();
+  const reply = panel.getByTestId('annotations-text-reply');
+  await expect(reply).toBeFocused();
+  await page.keyboard.type('Half a ');
+
+  // Back in the text, by way of the comment's thread at its passage (opened, then Esc, which the panel is told
+  // of): what is typed next is the text's, not the reply's.
+  await page.getByTestId('feature-mark').click();
+  await expect(page.getByTestId('comment-thread')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('comment-thread')).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('Well. ');
+  await expect(editor).toContainText('Well. ');
+  await expect(reply).toHaveValue('Half a ');
+  // The reply, gone back to, is as it was left, and keeps the focus while the panel is drawn again around it.
+  await reply.click();
+  await page.keyboard.type('thought');
+  await expect(reply).toHaveValue('Half a thought');
+  await expect(reply).toBeFocused();
+  await panel.getByTestId('annotations-save').click();
+  await expect(panel.getByTestId('annotations-reply')).toContainText('Half a thought');
+
+  await annotationsOn(page, false);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
+// Who a comment is by is whose own file it is in (0136): the name written inside it is the writer's app's to fill,
+// and is shown only where nobody by the file's ID is known (here, a workspace not synced: Ben).
+test('comments: shown as by whose own file they are in, not by the name they give', async ({ page }) => {
+  const path = `comments-who-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'After the flood, I never trusted the council.\n\nNobody came for us.\n' }) })).status).toBe(201);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await annotationsOn(page, true);
+  // You: this host's person, whose own files are @<your ID>.
+  let me = '';
+  await expect.poll(async () => {
+    const r = (await (await api('/api/features')).json()) as { features: { id: string; me: string | null }[] };
+    me = r.features.find((f) => f.id === 'annotations')?.me ?? '';
+    return me;
+  }).toMatch(/^[0-9a-f]{64}$/);
+  const BEN = 'b'.repeat(64);
+  const folder = join(E2E.dir, `${path}.annotations`);
+  mkdirSync(folder, { recursive: true });
+  /** A person's own file, of one comment on a passage, naming its writer as it likes. */
+  const fileOf = (person: string, name: string, value: string, exact: string) => `${JSON.stringify({ '@context': 'http://www.w3.org/ns/anno.jsonld', id: `@${person}.jsonld`, type: 'AnnotationPage', items: [
+    { id: `urn:uuid:${person.slice(0, 8)}-0000-4000-8000-000000000001`, type: 'Annotation', motivation: 'commenting', created: '2026-11-01T10:00:00.000Z', modified: '2026-11-01T10:00:00.000Z', creator: { id: `urn:kuraa:person:${person}`, type: 'Person', name }, body: { type: 'TextualBody', value, format: 'text/markdown', purpose: 'commenting' }, target: { source: `../${path}`, selector: [{ type: 'TextQuoteSelector', exact }] } },
+  ] }, null, 2)}\n`;
+  // In your own file, a comment that says it is Mallory's; in Ben's, one that says it is his.
+  writeFileSync(join(folder, `@${me}.jsonld`), fileOf(me, 'Mallory', 'Which council?', 'the council'));
+  writeFileSync(join(folder, `@${BEN}.jsonld`), fileOf(BEN, 'Ben', 'Nobody at all?', 'Nobody came'));
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  const editor = page.getByTestId('editor');
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+  // Its bubble names you, by your name here; Ben's, Ben (nobody by his ID is known: his name as he gave it).
+  await expect(page.getByTestId('feature-mark')).toHaveCount(2);
+  expect((await page.getByTestId('feature-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('title')))).sort()).toEqual(['Ada: Which council?', 'Ben: Nobody at all?']);
+
+  // In the panel, and in the thread at the text: yours by you, never Mallory; Ben's as he gave it.
+  await editor.locator('p', { hasText: 'council' }).click();
+  await page.keyboard.press(`${mod}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const rows = panel.getByTestId('annotations-comment-row');
+  await expect(rows).toHaveCount(2);
+  const yours = rows.filter({ hasText: 'Which council?' }).locator('.kuraa-meta');
+  await expect(yours).toHaveText(/^Ada · /);
+  await expect(rows.filter({ hasText: 'Nobody at all?' }).locator('.kuraa-meta')).toHaveText(/^Ben · /);
+  await page.getByTestId('feature-mark').and(page.locator('[title^="Ada"]')).click();
+  await expect(page.getByTestId('comment-thread').getByTestId('thread-comment')).toContainText('You ·');
+  await expect(page.getByTestId('comment-thread')).not.toContainText('Mallory');
+  await page.keyboard.press('Escape');
+
+  // The workspace's newest, from the host: the same.
+  await panel.getByTestId('annotations-to-recent').click();
+  const recent = page.getByTestId('annotations-recent-row').filter({ hasText: path });
+  await expect(recent).toHaveCount(2);
+  await expect(recent.filter({ hasText: 'Which council?' })).toContainText(`${path} · Ada ·`);
+  await expect(recent.filter({ hasText: 'Nobody at all?' })).toContainText(`${path} · Ben ·`);
+
+  await annotationsOn(page, false);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });

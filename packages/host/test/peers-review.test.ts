@@ -16,7 +16,7 @@ import Protomux from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { Git } from '../src/git.js';
-import { Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
+import { BLOCKED_HERE, Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
 import { admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
@@ -477,5 +477,63 @@ describe('a device on the local network', () => {
     const unaddressed = new Set([lanTag(key, device, 4000, '')]);
     expect(saidBy(unaddressed, key, device, 4000, '127.0.0.1')).toBe(true);
     expect(saidBy(unaddressed, key, device, 4000, '192.168.1.66')).toBe(false);
+  });
+});
+
+describe('a computer blocked in its own workspace (0136)', () => {
+  // As on a computer with two copies of a workspace, one removed from the other: both sign with the computer's key,
+  // so the owner's own key is dropped, in a workspace still judged by the rules of before (12).
+  async function blocked() {
+    const w = await workspace();
+    const space = await w.id.newSpace([w.ada.id], w.adaKey);
+    await w.id.makePolicy({ t: 'perm', path: 'diary/', read: [w.ada.id], write: [w.ada.id], space }, w.adaKey);
+    await w.id.dropKey(hex(w.adaKey), [], w.adaKey);
+    const self = hex(await w.id.deviceKey());
+    expect(await w.id.removed()).toContain(self);
+    return { ...w, space, self };
+  }
+
+  it('makes nothing it signs, which would count for nothing: no rules said again and again, no unlinks', async () => {
+    const { id, adaKey } = await blocked();
+    const before = (await id.records()).length;
+    expect((await id.policy()).rulesVersion).toBe(12);
+    for (let i = 0; i < 3; i++) {
+      expect(await id.adoptRules(adaKey)).toBe(false);
+      await id.unlinkStale(adaKey);
+    }
+    expect((await id.records()).length).toBe(before);
+    await expect(id.makePolicy({ t: 'rules', v: 13 }, adaKey)).rejects.toThrow(BLOCKED_HERE);
+  });
+
+  it('starts afresh: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
+    const { id, ws, ada, adaKey, space, self } = await blocked();
+    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(true);
+    // Not as anyone else, nor with another key.
+    expect(await id.mayStartAfresh(identity().id, adaKey)).toBe(false);
+    expect(await id.mayStartAfresh(ada.id, crypto.keyPair())).toBe(false);
+    await id.startAfresh(ada.id, adaKey);
+    const now = (await id.workspace())!;
+    expect(now.id).toBe(ws.id);
+    expect(now.secret).not.toBe(ws.secret);
+    expect(await id.removed()).not.toContain(self);
+    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
+    const p = await id.policy();
+    expect(p.isOwner(ada.id)).toBe(true);
+    expect(p.dropped.size).toBe(0);
+    expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
+    expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
+    // The old policy let go of: every policy record left counts under the new genesis.
+    const policies = (await id.records()).filter((r) => r.kind === 'policy');
+    expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
+    // And its owner says it is judged by today's rules, once.
+    expect(await id.adoptRules(adaKey)).toBe(true);
+    expect(await id.adoptRules(adaKey)).toBe(false);
+    expect((await id.policy()).rulesVersion).toBe(13);
+  });
+
+  it('a device still in starts nothing afresh', async () => {
+    const { id, ada, adaKey } = await workspace();
+    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
+    await expect(id.startAfresh(ada.id, adaKey)).rejects.toThrow('Only a device out of its workspace');
   });
 });

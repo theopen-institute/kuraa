@@ -74,6 +74,11 @@ async function blockFormer(f: { key: string; name: string }) {
   if (await askConfirm(S.keys.blockServerAsk(f.name), S.servers.blockButton, true)) await act(() => props.api.removeServer(f.key, true));
 }
 
+/** Out of the workspace with no way back in (0136): this copy goes on as a workspace of its own, asked first. */
+async function startAfresh() {
+  if (await askConfirm(S.devices.startAfreshAsk, S.devices.startAfreshButton, true)) await act(() => props.api.startAfresh());
+}
+
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
   const name = (await askText(S.devices.renameAsk, current, S.common.rename))?.trim();
@@ -104,6 +109,10 @@ const noContact = (i: Info) =>
   <section v-if="info?.enabled" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
     <p v-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
+    <template v-if="info.removed && info.mayStartAfresh">
+      <p class="menu-facts" data-testid="afresh-about">{{ S.devices.startAfreshAbout }}</p>
+      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="start-afresh" @click="startAfresh">{{ S.devices.startAfresh }}</button></div>
+    </template>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 

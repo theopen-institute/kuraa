@@ -419,6 +419,13 @@ export class PeerNode {
     await this.identity.reconcile();
     for (const r of await this.identity.records()) this.told.add(r.sig);
     await this.refresh();
+    // Out of the workspace already (removed, or its person taken out): it no longer syncs, so it looks for no one,
+    // as when it takes the record of it (takeRecords). Every device would turn it away, for as long as it ran (0136).
+    if (!joinAs && !this.o.joining && (await this.identity.removed()).includes(this.myKey)) {
+      this.o.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
+      await this.close();
+      return;
+    }
     await this.bridge.start();
     this.hints = await this.readHints();
     if (this.closing) return;

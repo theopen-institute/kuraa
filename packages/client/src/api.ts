@@ -83,9 +83,11 @@ export type PeersInfo =
       /** What this computer's network is like for connecting (0053). */
       network?: { kind: 'starting' | 'open' | 'router' | 'hard' | 'unreachable'; tcp: string | null; lan: boolean };
       workspace: { id: string; forkedFrom: string | null };
-      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null }[];
+      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0136): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null }[];
       /** This device was removed from the workspace, and no longer syncs. */
       removed?: boolean;
+      /** Removed, with no way back in (0136): this copy may start afresh, a workspace of its own. */
+      mayStartAfresh?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** The workspace's people, as its policy says (0066). */
@@ -337,6 +339,8 @@ export class HostApi {
   removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${key}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
   removeDevice(key: string) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${key}`, { method: 'DELETE' }); }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
+  /** Out of the workspace with no way back in (0136): this copy goes on as a workspace of its own, you its owner. */
+  startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
   /** The syncs the host's components bring (the online copy), their targets, and whether people here may add and remove them. */
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }

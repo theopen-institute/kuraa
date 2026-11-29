@@ -26,8 +26,11 @@ import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person } from './person.js';
 import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
 import type { ClashInfo } from './clashes.js';
-import { NotAllowed } from '../errors.js';
+import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
+
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0136). */
+export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** How soon this device tells the others its outputs changed, in ms: sooner than branches, which come in bursts. */
 const OUTPUTS_ANNOUNCE_MS = 20;
@@ -137,6 +140,12 @@ export interface DeviceInfo {
   /** A fork of this workspace, or the workspace this one was forked from: fetched from, never merged on its own. */
   related: boolean;
   /**
+   * Another copy of the workspace on this computer (0136): it signs with this
+   * computer's key, so it is not removed from here (that would block this
+   * computer too).
+   */
+  thisComputer: boolean;
+  /**
    * It runs a kuraa that speaks another protocol (link.ts, PROTOCOL): newer (this
    * one is to be updated) or older (it is). The two do not sync until then.
    */
@@ -169,6 +178,11 @@ export interface PeersStatus {
    * no longer let it reach them): see noContactSince.
    */
   removed: boolean;
+  /**
+   * Removed, with no way back in (0136): this copy may start afresh, a
+   * workspace of its own with this person its owner (startAfresh).
+   */
+  mayStartAfresh: boolean;
   /**
    * Since when (ms since 1970) no other device has been connected here: the last
    * time one was, or when syncing started here if later. Null while one is
@@ -1015,9 +1029,12 @@ export class Peers {
     if (await this.node.identity.isServerDevice(key)) throw new NotAllowed('This is a server’s device: remove the server from its view under People instead');
     // An admin, or the same person: one's own lost or retired computer (0068).
     if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
+    const target = await this.node.identity.signingKeyOf(key);
+    // Another copy of the workspace on this computer (0136): it signs with this computer's key, so removing it would
+    // block this computer itself, for good.
+    if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
     const revoked = await this.revokeOwn(key);
-    const target = await this.node.identity.signingKeyOf(key);
     if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
     await this.node.newSecret();
     // Told first, with the others (it stops syncing once it takes the record); then let go of, in any case.
@@ -1536,9 +1553,27 @@ export class Peers {
     await this.node.membersChanged();
   }
 
+  /** Whether this copy may start afresh (0136): out of the workspace, as the person this computer's key is still said to be. */
+  async mayStartAfresh(): Promise<boolean> {
+    const person = await this.node.person();
+    return !!person && (await this.node.identity.mayStartAfresh(person.id, await this.node.signingKeyNow()));
+  }
+
+  /**
+   * Start this copy afresh (0136): a workspace of its own, this person its
+   * owner (identity.ts, startAfresh). This device's syncing stops first; the
+   * host starts it again after, as a new workspace's (Host, startAfresh).
+   */
+  async startAfresh(): Promise<void> {
+    if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
+    const person = (await this.node.person())!;
+    await this.node.identity.startAfresh(person.id, await this.node.signingKeyNow());
+  }
+
   async status(): Promise<PeersStatus> {
     const id = this.node.identity;
     const devices: DeviceInfo[] = [];
+    const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
     for (const m of await id.devicesToMeet()) {
       const link = this.node.links.get(m.key);
       devices.push({
@@ -1550,6 +1585,7 @@ export class Peers {
         through: this.node.through(m.key).map((l) => l.key),
         otherVersion: this.node.mergesDiffer(m.key),
         related: !!link?.hello && link.hello.workspace !== this.node.ws.id,
+        thisComputer: (await id.signingKeyOf(m.key)) === mine,
         kuraa: versionOf(this.node.versions.get(m.key)),
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
@@ -1557,12 +1593,14 @@ export class Peers {
       });
     }
     const connected = devices.some((d) => d.online);
+    const removed = (await id.removed()).includes(this.node.myKey);
     return {
       device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null },
       network: this.node.network(),
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
       devices,
-      removed: (await id.removed()).includes(this.node.myKey),
+      removed,
+      mayStartAfresh: removed && (await this.mayStartAfresh()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
     };

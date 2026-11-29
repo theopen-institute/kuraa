@@ -103,6 +103,9 @@ export function remoteName(name: string): string {
 /** The legacy geneses among records (a workspace from before policies: legacy.ts). */
 const legacyGeneses = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy' && r.op?.t === 'genesis' && r.op.legacy).map((r) => r.subject);
 
+/** This computer's key dropped here (0072): nothing it signs counts in this workspace (0136). */
+export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
+
 /** Said where a workspace from before 0066 is asked to change its policy before it is founded again (0078). */
 export const REFOUND_FIRST = 'This workspace is from before policies were pinned to a genesis: its owner (or, where it has none, an admin) must found it again first';
 
@@ -931,6 +934,56 @@ export class Identity {
   }
 
   /**
+   * Whether this copy may start afresh (0136): this device is out of the
+   * workspace (its key dropped, or its person taken out), and its key is still
+   * this person's (not revoked: a computer taken from them starts nothing).
+   */
+  async mayStartAfresh(person: string, key: KeyPair): Promise<boolean> {
+    if (!(await this.workspace()) || !(await this.pin())) return false;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    if (!(await this.removed()).includes(self)) return false;
+    return this.who(await this.records()).personOf.get(key.publicKey.toString('hex'))?.key === person;
+  }
+
+  /**
+   * Start this copy afresh (0136): a device out of its workspace, with no way
+   * back in (its key blocked for good, or no one left to let it in), goes on
+   * as a workspace of its own, this person its owner. The same workspace id
+   * (what private paths are hashed with, and spaces' ids made from), a new
+   * secret, and a new genesis pinned here, under which the permissions and
+   * spaces go on as they were; no one else is in it, and its old policy, links
+   * and secrets are let go of. Who signs with which key (signs, vouches, key
+   * events) stays on record. The devices of the old workspace never take it:
+   * they hold this device out. Its genesis.
+   */
+  async startAfresh(person: string, key: KeyPair): Promise<string> {
+    if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device out of its workspace starts it afresh, as the person whose key it still signs with');
+    const old = await this.policy();
+    const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link'];
+    await this.serial(async () => {
+      if (this.unapplied) await this.reconcileNow();
+      await this.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
+      await this.write(['config', '--unset-all', 'kuraa.revokedlinks'], { allowFail: true });
+      await this.write(['config', '--unset', 'kuraa.genesis'], { allowFail: true });
+      await rm(this.linksFile, { force: true });
+    });
+    await this.newSecret();
+    await this.applySecret();
+    const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);
+    await this.setPin(genesis);
+    const make = (op: PolicyOp) => this.makePolicy(op, key);
+    for (const [path, perm] of perms) await make({ t: 'perm', path, ...perm });
+    for (const [id, s] of spaces) {
+      // A space is made by someone it holds: made for this person first where it does not, then given its audience (as refound).
+      if (!s.audience.includes(person) && !s.audience.includes('admins')) await make({ t: 'space', id, audience: [person] });
+      await make({ t: 'space', id, audience: s.audience });
+    }
+    return genesis;
+  }
+
+  /**
    * A workspace from before 0066 (no pin): pinned to a genesis that founds it
    * again, once one is here signed by whom this device's last legacy policy
    * lets (its owner; with none, an admin), naming that person; the lowest, if
@@ -1109,7 +1162,10 @@ export class Identity {
   async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
     const ws = await this.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
-    const parents = op.t === 'genesis' ? [] : (await this.policy()).heads;
+    const policy = op.t === 'genesis' ? null : await this.policy();
+    // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0136).
+    if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
+    const parents = policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;
@@ -1625,7 +1681,10 @@ export class Identity {
     const policy = await this.policy();
     if (!policy.founded || !(await this.pin()) || policy.unlinked.has(id)) return;
     const records = await this.records();
-    const me = this.who(records).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    const signer = key.publicKey.toString('hex');
+    // This computer blocked here (0072): its unlink would count for nothing, and be made again at each turn (0136).
+    if (policy.dropped.has(signer)) return;
+    const me = this.who(records).personOf.get(signer)?.key ?? null;
     // Its group: as this device made it, or as the joins by it say; else the workspace.
     const mine = (await this.links()).find((l) => l.id === id);
     const joined = records.find((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === id)?.op;
@@ -1665,16 +1724,20 @@ export class Identity {
   /**
    * The owner's device says the workspace is judged by the rules this build
    * knows (0121), where it is not yet: every device that knows them judges its
-   * whole history by them from then on. Whether it said so now.
+   * whole history by them from then on. Whether it said so now: only if what it
+   * said counts. Signed by a key dropped here (this computer blocked, 0072), it
+   * would count for nothing, and is not said: said, it would be said again at
+   * each turn, for good (0136).
    */
   async adoptRules(key: KeyPair): Promise<boolean> {
     if (!(await this.workspace()) || !(await this.pin())) return false;
     const records = await this.records();
     const policy = await this.policy(records);
-    const me = this.who(records).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.founded || !policy.isOwner(me) || policy.rulesVersion >= KNOWN_RULES) return false;
+    const signer = key.publicKey.toString('hex');
+    const me = this.who(records).personOf.get(signer)?.key ?? null;
+    if (!policy.founded || !policy.isOwner(me) || policy.dropped.has(signer) || policy.rulesVersion >= KNOWN_RULES) return false;
     await this.makePolicy({ t: 'rules', v: KNOWN_RULES }, key);
-    return true;
+    return (await this.policy()).rulesVersion >= KNOWN_RULES;
   }
 
   /**

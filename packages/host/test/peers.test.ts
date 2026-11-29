@@ -20,7 +20,7 @@ import { commitSigner } from '../src/signing.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
-import type { PeerOptions } from '../src/peers/peers.js';
+import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
 import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa/session/model';
@@ -146,6 +146,9 @@ async function start(dir: string, extra: { types?: DocumentType[]; person?: Pers
   hosts.push(h);
   return h;
 }
+
+/** A host's device's swarm: none while it looks for no one (out of its workspace, 0136). */
+const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { swarm: unknown }).swarm;
 
 /** An invite link for one person, made on a host's device. */
 const inviteFrom = (h: RunningHost) => h.host.peers!.inviteLink({ hours: 24, once: true });
@@ -799,6 +802,53 @@ describe('equal members, and forks', () => {
     await laptop.host.peers!.removeDevice(deskKey);
     await until(async () => (await a.host.peers!.node.identity.removed()).includes(deskKey), 20_000, 'Ada’s device took the removal');
     await until(async () => (await desk.host.peers!.status()).removed, 20_000, 'the desk knows');
+  });
+
+  it('never let one copy on a computer block the other; a copy blocked so starts afresh, a workspace of its own (0136)', async () => {
+    // Ada's workspace, and a second copy of it on the same computer: her person, the computer's one signing key.
+    const dirA = repo();
+    const a = await start(dirA);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, signingKeyFor(dirA));
+    people.set(dirB, await personFor(dirA));
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'second-copy', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    const b = await start(dirB);
+    const aKey = a.host.peers!.node.myKey;
+    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.key === aKey && d.online), 15_000, 'the copies meet');
+    // Said to be another copy here, and never removed from the other: that would block this computer too.
+    expect((await b.host.peers!.status()).devices.find((d) => d.key === aKey)?.thisComputer).toBe(true);
+    await expect(b.host.peers!.removeDevice(aKey)).rejects.toMatchObject({ status: 409, message: ANOTHER_COPY_HERE });
+    expect((await a.host.peers!.status()).removed).toBe(false);
+
+    // As a kuraa from before let it: the computer's key dropped from one copy. Both are out, for good.
+    const key = signingKeyFor(dirA);
+    await b.host.peers!.node.identity.dropKey(key.publicKey.toString('hex'), [], key);
+    await b.host.peers!.node.membersChanged();
+    await until(async () => (await a.host.peers!.status()).removed, 20_000, 'the first copy takes its removal');
+    expect((await b.host.peers!.status()).removed).toBe(true);
+    // Started again, it does not look for anyone; it may start afresh.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    const again = await start(dirA);
+    const status = await again.host.peers!.status();
+    expect(status).toMatchObject({ removed: true, mayStartAfresh: true });
+    expect(swarmOf(again)).toBeFalsy();
+
+    // Started afresh: a workspace of its own, Ada its owner, syncing again; its files and history as they were.
+    const commit = head(dirA);
+    expect((await api(again, '/api/peers/afresh', { method: 'POST' })).status).toBe(200);
+    const fresh = await again.host.peers!.status();
+    expect(fresh).toMatchObject({ removed: false, mayStartAfresh: false });
+    expect(fresh.people.people).toEqual([expect.objectContaining({ id: (await personFor(dirA)).id, role: 'owner', you: true })]);
+    expect(swarmOf(again)).toBeTruthy();
+    expect(head(dirA)).toBe(commit);
+    expect(file(dirA)).toBe(NOTES);
+    expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'afresh.md', content: '# Afresh\n' }) })).status).toBe(201);
+    // The other copy, still out, is never let in.
+    expect(fresh.devices.some((d) => d.online)).toBe(false);
+    expect((await api(again, '/api/peers/afresh', { method: 'POST' })).status).toBe(409);
   });
 
   it('keep permissions on files and folders: a private folder’s new files in its space, never public; rules go with renames (0069)', async () => {

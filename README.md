@@ -458,8 +458,8 @@ change past the rules. How every device works the policy out is in [docs/policy.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and
-**Lost or stolen…**, beside a computer in its person's view, drops that computer's key (its own person,
-or an admin). Workspace settings list recent removals and who has confirmed each so far.
+**Block…**, beside a computer in its person's view, drops that computer's key for good (its own person,
+or an admin; [0136](docs/decisions/0136-a-blocked-computer-starts-afresh.md)). Workspace settings list recent removals and who has confirmed each so far.
 
 **Permissions** are on files and folders ([0069](docs/decisions/0069-permissions-on-files-and-folders.md)):
 a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can
@@ -515,13 +515,17 @@ In the app, Workspace settings' **People** lists everyone, by kind (owner, admin
 online or not ([0068](docs/decisions/0068-people-and-their-computers.md),
 [0111](docs/decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
-connected and **Lost or stolen…** (blocking its key, for good: your own, whether or not you are an
+connected and **Block…** (blocking its key, for good: your own, whether or not you are an
 admin, its key revoked too where your identity is on this computer; anyone's, for admins), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
 lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
 settings, **Leave this workspace…** takes you out (everyone is told; the owner hands the role on first),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
-one is told). From the command line, `pnpm host
+one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
+blocked from here, as it signs with the same key. A computer removed from its workspace with no way
+back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
+of its own, you its owner, its files, history, permissions and private folders as they were
+([0136](docs/decisions/0136-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
 devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.

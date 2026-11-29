@@ -44,7 +44,8 @@ its own):
   the owner put it), so its blocking is named for what it does, and set beside removing it.
 - **Lost or stolen…** blocks that computer's signing key here, for good (a `drop`, 0072), as **Block
   this server's access…** does the server's key: each question says to use it only if someone else may
-  have the key, and what follows.
+  have the key, and what follows. *(Since [0136](0136-a-blocked-computer-starts-afresh.md): **Block…**,
+  its question saying what blocking does; never beside another copy of the workspace on this computer.)*
 - With no policy yet, there are no people to list: the computers are, with **Rename this computer…**.
 - **Groups**, no longer *Workspace groups*.
 - **The two ways out**, at the end of Workspace settings, each with what it does beneath it:

@@ -750,10 +750,18 @@ const peerRoutes: Route[] = [
     try {
       ({ revoked } = await peers.removeDevice(params[0]!));
     } catch (e) {
+      // Another copy on this computer (0136): said as it is.
+      if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message);
     }
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
     send(res, 200, { ok: true, revoked });
+  }),
+
+  // This copy started afresh (0136): out of its workspace with no way back in, a workspace of its own, you its owner.
+  route('POST', '/api/peers/afresh', async ({ host, res }) => {
+    await host.startAfresh();
+    send(res, 200, { ok: true });
   }),
 
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key

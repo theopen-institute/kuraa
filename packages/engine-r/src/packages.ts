@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile, type Mount, type PackageContext, type PackageInfo, type PackageManager, type PackageResult } from '@kuraa/run-kit';
+import { emptiedDir, readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile, type Mount, type PackageContext, type PackageInfo, type PackageManager, type PackageResult } from '@kuraa/run-kit';
 import { R_INSTALLER } from './install-script.js';
 import { imageRecipe } from './recipe.js';
 import { REPLY_PREFIX } from './driver.js';
-import { emptyDir, splitLines, writeIfChanged } from './lines.js';
+import { splitLines, writeIfChanged } from './lines.js';
 
 export const MANIFEST = '.kuraa/r-packages.json';
 
@@ -134,10 +134,10 @@ const MAX_LOG = 200_000;
 /** Run the installer: the network, no workspace, the library and cache writable. */
 async function runInstaller(ctx: PackageContext, request: { refs: string[]; environment?: { name: string; version: string }[] }): Promise<{ result: InstallerResult; log: string }> {
   const where = layout(ctx);
-  // Its own scratch, per workspace (installs for one workspace run one at a time), emptied first.
-  const scratch = join(ctx.dataDir, 'tmp', ctx.workspaceKey);
-  await Promise.all([where.lib, where.cache, where.downloads, ctx.files, scratch].map((d) => mkdir(d, { recursive: true })));
-  await emptyDir(scratch);
+  // Its own scratch, per workspace (installs for one workspace run one at a time), emptied first:
+  // another beside it if what a package's build left there cannot be removed (0135).
+  const scratch = await emptiedDir(join(ctx.dataDir, 'tmp', ctx.workspaceKey));
+  await Promise.all([where.lib, where.cache, where.downloads, ctx.files].map((d) => mkdir(d, { recursive: true })));
   await writeIfChanged(join(ctx.files, 'install.R'), R_INSTALLER);
   const proc = await ctx.environment.start({
     name: 'r-install',

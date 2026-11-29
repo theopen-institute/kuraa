@@ -23,10 +23,10 @@
 // it loads). One that needs a tool this computer does not have says so, with
 // what to offer people (`needs`).
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, posix, resolve } from 'node:path';
-import type { Renderer, RenderFormat, RenderResult } from '@kuraa/run-kit';
+import { emptiedDir, emptyDir, type Renderer, type RenderFormat, type RenderResult } from '@kuraa/run-kit';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import type { Runner } from './runner.js';
@@ -273,10 +273,9 @@ export class Renders {
       this.o.log(`could not say what ${path} was rendered from: ${e.message}`);
       return undefined;
     });
-    const scratch = join(this.o.stateDir, 'run', 'render', createHash('sha1').update(path).digest('hex').slice(0, 12));
     // Emptied, not made again: Podman on a Mac can take a folder removed and made again for one missing.
-    await mkdir(scratch, { recursive: true });
-    await emptyDir(scratch);
+    // Another folder if what a render left there cannot be removed (0135): it never stops the next one.
+    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'render', createHash('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
@@ -391,10 +390,4 @@ export async function readOutput(scratch: string, relative: string): Promise<Buf
   } catch {
     return null;
   }
-}
-
-/** Remove what is in a folder, keeping the folder. */
-async function emptyDir(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  await Promise.all(names.map((n) => rm(join(dir, n), { recursive: true, force: true })));
 }

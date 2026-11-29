@@ -2,7 +2,7 @@
 // see, how many there are, what code leaves behind, and which output is which
 // chunk's. With an engine and an environment that start no process.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord } from '@kuraa/session/model';
@@ -70,6 +70,24 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 3000): Promise
   }
   throw new Error('Timed out waiting');
 }
+
+describe('scratch', () => {
+  // Windows has no such modes, and root reads everything.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('that code left closed to everyone is still emptied for the next session (0135)', async () => {
+    const t = setup();
+    expect((await t.finished(t.run('a'))).state).toBe('done');
+    const scratch = t.opened[0]!.ctx.scratch;
+    // dir.create("/scratch/a/b"); Sys.chmod("/scratch/a", "000")
+    mkdirSync(join(scratch, 'a', 'b'), { recursive: true });
+    chmodSync(join(scratch, 'a'), 0o000);
+    await t.runner.restart('doc.Rmd');
+    const again = await t.finished(t.run('b'));
+    // For the test's own clearing up, had it stayed.
+    if (existsSync(join(scratch, 'a'))) chmodSync(join(scratch, 'a'), 0o700);
+    expect(again).toMatchObject({ state: 'done', outputs: [{ type: 'text', text: 'b' }] });
+    expect(readdirSync(t.opened[1]!.ctx.scratch)).toEqual([]);
+  });
+});
 
 describe('the latest run of each chunk', () => {
   it('is kept for each of two chunks with the same code (0135)', async () => {

@@ -34,6 +34,7 @@ import type { ChunkOutput } from '@kuraa/session/model';
 
 export type { ChunkOutput };
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
+export { emptiedDir, emptyDir } from './scratch.js';
 
 /** Bumped whenever this contract changes incompatibly. */
 export const RUN_API_VERSION = 1;

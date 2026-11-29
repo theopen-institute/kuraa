@@ -22,7 +22,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
-  DEFAULT_POLICY, parseSize, readWorkspaceFile, writeWorkspaceFile,
+  DEFAULT_POLICY, emptiedDir, parseSize, readWorkspaceFile, writeWorkspaceFile,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent,
   type Tool, type ToolUse,
@@ -812,9 +812,8 @@ export class Runner {
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const byNow = () => this.active.get(path)?.record.by ? { ...this.active.get(path)!.record.by, email: '' } : null;
     // Scratch of its own, emptied: what an earlier session left (all it was allowed to write, say) is not this one's.
-    const scratch = join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`);
-    await mkdir(scratch, { recursive: true });
-    await emptyDir(scratch);
+    // Another folder if that one cannot be emptied (0135): what code left never stops the document's next session.
+    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);
@@ -1017,10 +1016,4 @@ function tidy(outputs: ChunkOutput[]): ChunkOutput[] {
   }
   if (out.length > MAX_OUTPUTS) out.splice(MAX_OUTPUTS, Infinity, { type: 'note', text: `${out.length - MAX_OUTPUTS} more outputs not shown.` });
   return out;
-}
-
-/** Remove what is in a folder, keeping the folder (Podman on a Mac can see one removed and made again as missing). */
-async function emptyDir(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  await Promise.all(names.map((n) => rm(join(dir, n), { recursive: true, force: true })));
 }

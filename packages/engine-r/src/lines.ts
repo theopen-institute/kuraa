@@ -1,8 +1,7 @@
 // Reading what an R process writes, a line at a time, and writing the scripts
 // it runs. The process runs code people wrote, so what it writes is not
 // trusted to be small or well formed.
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
 
 /** The longest line kept, in characters: a reply bigger than this is refused rather than held. */
 export const MAX_LINE = 64 * 1024 * 1024;
@@ -63,13 +62,4 @@ export class Capped {
  */
 export async function writeIfChanged(file: string, content: string): Promise<void> {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
-}
-
-/**
- * Remove what is in a folder, keeping the folder: Podman on a Mac can see a
- * folder removed and made again moments later as missing.
- */
-export async function emptyDir(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  await Promise.all(names.map((n) => rm(join(dir, n), { recursive: true, force: true })));
 }

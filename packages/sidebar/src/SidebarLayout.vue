@@ -8,7 +8,8 @@
 // you in this browser, by workspace. While something is typed in the search
 // field, what the search finds is there instead. A file dragged onto the header
 // goes to the top level.
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import type { LayoutContext, SearchField } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
@@ -103,45 +104,33 @@ function clear() {
   input.value?.focus();
 }
 
-// A file or folder dragged onto the header: to the top level.
-const DRAGGED = 'application/x-kuraa-path';
+// A file or folder dragged onto the header: to the top level. A drag of the file tree's (0161: Pragmatic drag and
+// drop's) carries `{ kind: 'kuraa-path', path }`, kept in this page: a drag from another window of the app, whose path
+// would name a file of the workspace it came from (0136), is not one, and is not taken.
+const DRAGGED = 'kuraa-path';
+const header = useTemplateRef<HTMLElement>('header');
 const over = ref(false);
-// Only a drag that began in this page (0136): the path dragged is a name in the workspace it was dragged from, and
-// one dragged in from another window of the app would move whatever has that name in this one. A drag from
-// elsewhere never starts here (no dragstart in this document), so it is not taken.
-let begunHere = false;
-const began = () => {
-  begunHere = true;
-};
-const ended = () => {
-  begunHere = false;
-};
-document.addEventListener('dragstart', began, true);
-document.addEventListener('dragend', ended, true);
-onBeforeUnmount(() => {
-  document.removeEventListener('dragstart', began, true);
-  document.removeEventListener('dragend', ended, true);
+const draggedPath = (data: Record<string | symbol, unknown>) => (data.kind === DRAGGED && typeof data.path === 'string' ? data.path : null);
+let stopDrop = () => {};
+onMounted(() => {
+  stopDrop = dropTargetForElements({
+    element: header.value!,
+    canDrop: ({ source }) => draggedPath(source.data) !== null,
+    onDragEnter: () => (over.value = true),
+    onDragLeave: () => (over.value = false),
+    onDrop: ({ source }) => {
+      over.value = false;
+      const path = draggedPath(source.data);
+      if (path) ctx.move(path, '');
+    },
+  });
 });
-function dragOver(e: DragEvent) {
-  if (!begunHere || !e.dataTransfer?.types.includes(DRAGGED)) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  over.value = true;
-}
-function drop(e: DragEvent) {
-  const path = begunHere ? e.dataTransfer?.getData(DRAGGED) : '';
-  over.value = false;
-  // (Its source may be gone from the page by the time it would be told the drag ended.)
-  begunHere = false;
-  if (!path) return;
-  e.preventDefault();
-  ctx.move(path, '');
-}
+onBeforeUnmount(() => stopDrop());
 </script>
 
 <template>
   <nav class="pane pane-left" :aria-label="workspace.open ? S.label : S.workspaces">
-    <div :class="['pane-header', 'sidebar-header', { 'drop-target': over }]" @dragover="dragOver" @dragleave="over = false" @drop="drop">
+    <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row. -->
       <div class="sidebar-title">
         <ConnectionLight v-if="workspace.open" :info="connection" />

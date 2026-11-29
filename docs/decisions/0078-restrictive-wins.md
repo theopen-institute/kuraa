@@ -8,6 +8,9 @@
 > [docs/policy.md](../policy.md) says it all exactly. `PROTOCOL` is now 7: devices running an older
 > kuraa work the policy out differently, so they do not sync with these until updated.
 
+> Superseded in part by [0163](0163-legacy-gone-and-libraries.md): workspaces from before 0066 are
+> no longer founded again, and the operations retired here are no longer read.
+
 The owner was shown a simplification of the policy: the one that gives less counts, always, and
 every time that decides something it is shown, not settled silently. Their answer:
 

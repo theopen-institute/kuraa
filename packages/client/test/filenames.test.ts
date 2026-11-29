@@ -21,8 +21,21 @@ describe('filenames from titles', () => {
   it('never makes a name Windows reserves, or an empty one', () => {
     expect(slugify('CON')).toBe('con-doc');
     expect(slugify('Com1')).toBe('com1-doc');
-    expect(slugify('東京の潮')).toBe('untitled');
     expect(slugify('!!!')).toBe('untitled');
+    expect(slugify('😀 🌊')).toBe('untitled');
+  });
+
+  it('writes a title in another script in Latin letters (0158)', () => {
+    expect(slugify('Война и мир')).toBe('voyna-i-mir');
+    expect(slugify('Ελληνική ιστορία')).toBe('elliniki-istoria');
+    expect(slugify('中文标题')).toBe('zhongwenbiaoti');
+    expect(slugify('東京の潮')).toBe('dongjingnochao');
+    expect(slugify('ภาษาไทย')).toBe('phasaaithy');
+    expect(slugify('हिन्दी भाषा')).toBe('hindi-bhasa');
+    expect(slugify('한국어 제목')).toBe('hangugeo-jemog');
+    expect(slugify('Tiếng Việt')).toBe('tieng-viet');
+    expect(slugify('İstanbul’da 😀 notlar')).toBe('istanbulda-notlar');
+    expect(pathForTitle('Война и мир', '.md', '', ['voyna-i-mir.md'])).toBe('voyna-i-mir-2.md');
   });
 
   it('numbers a name already used in the folder, whatever its extension or case', () => {

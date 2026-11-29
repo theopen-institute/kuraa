@@ -131,20 +131,25 @@ export const pandocNodes: Record<string, NodeSpec> = {
   dl_term: { content: 'inline*', defining: true, parseDOM: [{ tag: 'dt' }], toDOM: () => ['dt', 0] },
   dl_def: { attrs: { loose: { default: false } }, content: 'block+', defining: true, parseDOM: [{ tag: 'dd' }], toDOM: () => ['dd', 0] },
 
+  // tableRole: what each is to prosemirror-tables, which edits them (0159).
   table: {
     // widths: a grid table's columns' widths as written (their dashes), kept for writing it again (0102); '' for a pipe table.
     attrs: { align: { default: '' }, caption: { default: '' }, captionBefore: { default: false }, widths: { default: '' } },
     content: 'table_row+',
     group: 'block',
     isolating: true,
+    tableRole: 'table',
     parseDOM: [{ tag: 'table' }],
     toDOM: () => ['table', ['tbody', 0]],
   },
-  table_row: { content: 'table_cell+', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+  table_row: { content: 'table_cell+', tableRole: 'row', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
   table_cell: {
-    attrs: { header: { default: false } },
+    // header: whether it is in the first row, which is the header (kept so by the editor). colspan and rowspan are
+    // prosemirror-tables' and always 1: Pandoc's pipe tables, and the grid tables the editor holds, have no spans.
+    attrs: { header: { default: false }, colspan: { default: 1 }, rowspan: { default: 1 } },
     content: 'inline*',
     isolating: true,
+    tableRole: 'cell',
     parseDOM: [{ tag: 'td' }, { tag: 'th', attrs: { header: true } }],
     toDOM: (node) => [node.attrs.header ? 'th' : 'td', 0],
   },

@@ -3,7 +3,7 @@
 // origin's main has moved on, and says how to take back what a refused push
 // leaves (0136).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execPath } from 'node:process';
@@ -24,6 +24,9 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'apps/tauri'), { recursive: true });
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
+  // What it imports (semver), from this repository's packages, not committed.
+  symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
+  writeFileSync(join(dir, '.gitignore'), 'node_modules\n');
   writeFileSync(join(dir, 'apps/tauri/package.json'), `${JSON.stringify({ name: 'app', version: '0.1.0' }, null, 2)}\n`);
   writeFileSync(join(dir, 'packages/host/src/peers/link.ts'), 'export const PROTOCOL = 1;\n');
   git(dir, 'add', '-A');

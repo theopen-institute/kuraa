@@ -4,7 +4,6 @@
 import type { DocumentType } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
-import { foldCase } from './find.js';
 
 /**
  * A transaction that makes the document read as `text`, changing only what
@@ -32,6 +31,23 @@ export interface MatchTarget {
   at: number;
   query: string;
   caseSensitive: boolean;
+}
+
+/**
+ * Text with case set aside, each character where it was: a character whose lower case is longer
+ * (İ, a Turkish capital, becomes i and a combining dot) is kept as it is, so a place found in the
+ * folded text is the same place in the text itself. With toLowerCase alone, every match after
+ * such a character was a character late (0136).
+ */
+export function foldCase(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === text.length) return lower;
+  let out = '';
+  for (const c of text) {
+    const l = c.toLowerCase();
+    out += l.length === c.length ? l : c;
+  }
+  return out;
 }
 
 /** Where `query` occurs in `text`, from `from`. */

@@ -6,15 +6,18 @@
 // own: Preview's, the comments', the code session's: 0082, 0092), and the way to
 // its permissions, its settings (Settings › Document) and the Markdown
 // and shortcuts sheet; below them, when it was last saved. Each item says its
-// keys, if it has any. Arrow keys, Home and End move between the items; Escape,
-// a click outside, or choosing one closes it.
-import { computed, useTemplateRef } from 'vue';
+// keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
+// keys, Home and End move between the items, as does typing their first
+// letters; Escape, Tab, a press outside, or choosing one closes it, and focus
+// goes back where it was. Keys for the page wait while it is open.
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
 import type { DocumentType } from '@kuraa/kernel';
 import type { EditorStatus } from './types.js';
 import { time } from './labels.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
+import { focusBack, focusPlace, holdKeys } from './focus.js';
 import type { MenuLine } from './commands.js';
 
 const props = defineProps<{
@@ -26,8 +29,8 @@ const props = defineProps<{
   historyOpen: boolean;
   /** How many conflicts the open document keeps. */
   conflicts?: number;
-  /** Where it opens: under the ⋯ button, its right edge with the button's (px from the window's top and right). */
-  at: { top: number; right: number };
+  /** What it opens under (the ⋯ button), its right edge with the button's. */
+  anchor: HTMLElement;
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
   shared?: boolean;
   /** This person may not change the document (0066): what would change it is not offered (0136). */
@@ -52,8 +55,30 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const root = useTemplateRef<HTMLElement>('root');
-useDialog(root, () => emit('close'));
+const root = useTemplateRef<InstanceType<typeof DropdownMenuContent>>('root');
+const close = () => emit('close');
+// Where focus was (and the caret), to go back to as it closes, unless focus has gone on
+// meanwhile (what was chosen opened something: the find bar, a question).
+const previous = focusPlace();
+let release = () => {};
+onMounted(() => {
+  release = holdKeys();
+});
+onBeforeUnmount(() => {
+  release();
+  const now = document.activeElement;
+  const inside = !!now && !!(root.value?.$el as HTMLElement | undefined)?.contains(now);
+  if ((inside || !now || now === document.body) && previous.el?.isConnected) focusBack(previous);
+});
+/** A press on the ⋯ button closes it by the button's own click. */
+function outside(e: CustomEvent<{ originalEvent: PointerEvent }>) {
+  if (props.anchor.contains(e.detail.originalEvent.target as Node)) e.preventDefault();
+}
+/** Opened with its first item focused, ready for Enter. */
+function focusFirst(e: Event) {
+  e.preventDefault();
+  (e.target as HTMLElement | null)?.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')?.focus({ preventScroll: true });
+}
 
 /** Close the menu, then do something (the menu is out of the way first). */
 function then(fn: () => void) {
@@ -102,55 +127,65 @@ const own = computed<Item[]>(() => [
   { label: S.menu.help, keys: APP_KEYS.help, title: S.menu.helpTitle(keyLabel(APP_KEYS.help)), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);
 
-/** Arrow keys, Home and End: from item to item (those not disabled), round and round. */
-function onKey(e: KeyboardEvent) {
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-  const items = [...(root.value?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
-  if (!items.length) return;
-  e.preventDefault();
-  const at = items.indexOf(document.activeElement as HTMLButtonElement);
-  const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-  items[next]?.focus();
-}
 </script>
 
 <template>
-  <div class="popover-backdrop" @mousedown.self="emit('close')">
-    <div ref="root" class="document-menu" role="menu" :aria-label="name ? `${S.docMenu.label}: ${name}` : S.docMenu.label" :style="{ top: `${at.top}px`, right: `${at.right}px` }" data-testid="document-menu" @keydown="onKey">
+  <DropdownMenuRoot :open="true" :modal="false" @update:open="(open) => open || close()">
+    <DropdownMenuContent
+      ref="root"
+      class="document-menu"
+      :aria-label="name ? `${S.docMenu.label}: ${name}` : S.docMenu.label"
+      :reference="anchor"
+      side="bottom"
+      align="end"
+      :side-offset="4"
+      :collision-padding="8"
+      data-testid="document-menu"
+      @open-auto-focus="focusFirst"
+      @close-auto-focus.prevent
+      @pointer-down-outside="outside"
+      @focus-outside.prevent
+      @keydown.tab.prevent="close"
+    >
       <template v-for="(group, g) in groups" :key="g">
-        <div v-if="g" class="menu-divider" role="separator" />
+        <DropdownMenuSeparator v-if="g" class="menu-divider" />
         <template v-for="item in group" :key="item.label">
-        <p v-if="item.note !== undefined" class="menu-note" role="none"><span :class="item.className" :title="item.title" :data-testid="item.testid">{{ item.note }}</span></p>
-        <button
-          v-else
-          type="button"
-          :role="item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
-          :aria-checked="item.checked === undefined ? undefined : item.checked"
-          class="menu-item"
-          :title="item.title"
-          :disabled="item.disabled"
-          :data-testid="item.testid"
-          @click="item.run()"
-        >
-          <span class="menu-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>
-          <span class="menu-label">{{ item.label }}</span>
-          <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
-        </button>
+          <p v-if="item.note !== undefined" class="menu-note" role="none"><span :class="item.className" :title="item.title" :data-testid="item.testid">{{ item.note }}</span></p>
+          <DropdownMenuCheckboxItem
+            v-else-if="item.checked !== undefined"
+            as="button"
+            type="button"
+            :model-value="item.checked"
+            class="menu-item"
+            :title="item.title"
+            :disabled="item.disabled"
+            :data-testid="item.testid"
+            @select.prevent="item.run()"
+          >
+            <span class="menu-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>
+            <span class="menu-label">{{ item.label }}</span>
+            <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuItem v-else as="button" type="button" class="menu-item" :title="item.title" :disabled="item.disabled" :data-testid="item.testid" @select.prevent="item.run()">
+            <span class="menu-check" aria-hidden="true" />
+            <span class="menu-label">{{ item.label }}</span>
+            <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          </DropdownMenuItem>
         </template>
       </template>
 
-      <div class="menu-divider" role="separator" />
-      <button v-for="item in own" :key="item.label" type="button" role="menuitem" class="menu-item" :title="item.title" :data-testid="item.testid" @click="item.run()">
+      <DropdownMenuSeparator class="menu-divider" />
+      <DropdownMenuItem v-for="item in own" :key="item.label" as="button" type="button" class="menu-item" :title="item.title" :data-testid="item.testid" @select.prevent="item.run()">
         <span class="menu-check" aria-hidden="true" />
         <span class="menu-label">{{ item.label }}</span>
         <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
-      </button>
+      </DropdownMenuItem>
 
       <!-- The foot, under one rule: what features add (the word count), then whether it is saved. -->
       <div v-if="status || featureFooter?.length" class="menu-footer" role="none">
         <template v-for="line in featureFooter ?? []" :key="line.text">
           <!-- A line that does something is chosen as an item is (click, Enter; the arrows reach it). -->
-          <button v-if="line.run" type="button" role="menuitem" class="menu-footer-line menu-footer-action" :title="line.title" :data-testid="line.testid" @click="then(() => line.run!())">{{ line.text }}</button>
+          <DropdownMenuItem v-if="line.run" as="button" type="button" class="menu-footer-line menu-footer-action" :title="line.title" :data-testid="line.testid" @select.prevent="then(() => line.run!())">{{ line.text }}</DropdownMenuItem>
           <p v-else class="menu-footer-line" role="none" :title="line.title" :data-testid="line.testid">{{ line.text }}</p>
         </template>
         <p v-if="status" class="menu-footer-line" role="none" :title="status.lastCommit ? S.menu.versionDetails(status.lastCommit.slice(0, 7)) : undefined">
@@ -159,6 +194,6 @@ function onKey(e: KeyboardEvent) {
           <template v-if="status.lastCommitAt"> · <span data-testid="last-commit">{{ S.menu.lastVersion(time(status.lastCommitAt)) }}</span></template>
         </p>
       </div>
-    </div>
-  </div>
+    </DropdownMenuContent>
+  </DropdownMenuRoot>
 </template>

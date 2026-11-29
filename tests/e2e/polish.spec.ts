@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
+import { openComponents } from './settings.js';
 
 const MAC = process.platform === 'darwin';
 const MOD = MAC ? 'Meta' : 'Control';
@@ -377,7 +378,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).
-  await expect(page.getByTestId('settings-window')).toHaveAccessibleName('Settings');
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByTestId('settings-window')).toBeVisible();
   await expect(page.getByTestId('settings-tab-document')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('header').getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Beta');
   await page.keyboard.press('Escape');
@@ -443,7 +444,8 @@ test('dialogs keep focus while open, close on Escape, and give focus back; the m
   await page.keyboard.press(`${MOD}+Comma`);
   const menu = page.getByRole('dialog', { name: 'Settings' });
   await expect(menu).toBeVisible();
-  await expect(menu).toHaveAttribute('aria-modal', 'true');
+  // A native modal dialog (0160): in the top layer, the page behind it inert.
+  expect(await menu.evaluate((el) => el.matches('dialog:modal'))).toBe(true);
   expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.type('zzz');
   await expect(editor).not.toContainText('zzz');
@@ -481,4 +483,34 @@ test('dialogs keep focus while open, close on Escape, and give focus back; the m
   await expect(ask).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
+});
+
+test('a (?) in Settings shows its text on pointing, keeps it on a click, and Escape closes it alone (0152, 0160)', async ({ page }) => {
+  await openApp(page);
+  await openComponents(page);
+  const settings = page.getByTestId('settings-window');
+  const tip = settings.getByTestId('help-tip').first();
+  const text = page.getByTestId('help-tip-text');
+  // Pointing shows it, beside the (?), within the window; pointing away hides it.
+  await tip.hover();
+  await expect(text).toBeVisible();
+  const [box, view] = [await text.boundingBox(), page.viewportSize()];
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(view!.width);
+  await page.mouse.move(2, 2);
+  await expect(text).toBeHidden();
+  // A click keeps it, with the pointer away; Escape closes it, and Settings stays open.
+  await tip.click();
+  await page.mouse.move(2, 2);
+  await expect(text).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(text).toBeHidden();
+  await expect(settings).toBeVisible();
+  // A second click on it closes it too.
+  await tip.click();
+  await expect(text).toBeVisible();
+  await tip.click();
+  await expect(text).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
 });

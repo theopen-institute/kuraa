@@ -632,10 +632,6 @@ export const S = {
     clashesAboutAdmin: 'Two changes made at the same time, before either had heard of the other, that could not both count: the one that gives less counted. Make the other again to have it count after both.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now, as yours: it comes after both.',
-    refound: 'Found this workspace again',
-    refoundAbout: (owner: string | null) => `This workspace is from before permissions were pinned to where it began. Until ${owner ?? 'an admin'} founds it again, its people and permissions stay as they were, and nothing about them can change; files still sync.`,
-    refoundYou: 'You can found it again: you become its owner, and everyone and every permission is put back as this computer has them. The others take it as their devices hear of it.',
-    refoundDone: 'Founded again: you are its owner.',
   },
 
   people: {

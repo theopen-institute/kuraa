@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { chmod, link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
+import writeFileAtomic from 'write-file-atomic';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
@@ -21,6 +22,13 @@ export function keyFromSecret(secret: unknown): KeyPair | null {
 /** The key's file as kept: both halves, hex. */
 export const keyJson = (k: KeyPair, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ ...extra, publicKey: k.publicKey.toString('hex'), secretKey: k.secretKey.toString('hex') });
+
+/**
+ * Write `content` to `file` whole, readable only by its owner (write-file-atomic: to a file beside it, flushed, then
+ * put in its place), so whoever reads it meanwhile (this process too) finds it as it was, or as it is now, never half
+ * written. Writes to one file from this process go in the order made.
+ */
+export const writePrivate = (file: string, content: string): Promise<void> => writeFileAtomic(file, content, { mode: 0o600 });
 
 /** Write `content` to `file` only if there is no such file yet, whole: false if there is one. Readable only by its owner. */
 export async function createOnly(file: string, content: string): Promise<boolean> {

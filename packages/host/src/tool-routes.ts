@@ -10,7 +10,9 @@
 //   POST /api/tools/parts      { id, names, by }: adds parts (LaTeX packages),
 //                              recorded in the workspace, crediting `by`
 import type { Context, Route } from './http.js';
-import { personOf, readBody, send } from './http.js';
+import { z } from 'zod';
+import { readChecked, send } from './http.js';
+import { body, opaque, passOver, personOf } from './input.js';
 import { HttpError } from './errors.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -27,12 +29,14 @@ function allowed(c: Context, id: string): void {
   if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is turned off in this host’s Settings (Let documents install packages and download tools).');
 }
 
+/** A tool asked for by id; for parts, their names (each under 100 characters; others passed over) and who asked. */
+const ToolIn = body({ id: opaque, names: passOver(z.string().min(1).max(99)), by: opaque });
+
 export const toolRoutes: Route[] = [
   route('GET', '/api/tools', async (c) => send(c.res, 200, await c.host.runner.listTools())),
 
   route('POST', '/api/tools/download', async (c) => {
-    const body = await readBody(c.req);
-    const id = idOf(c, body.id);
+    const id = idOf(c, (await readChecked(c.req, ToolIn)).id);
     allowed(c, id);
     const started = await c.host.runner.downloadTool(id);
     if (!started.ok) throw new HttpError(422, started.message);
@@ -40,8 +44,7 @@ export const toolRoutes: Route[] = [
   }),
 
   route('POST', '/api/tools/remove', async (c) => {
-    const body = await readBody(c.req);
-    const id = idOf(c, body.id);
+    const id = idOf(c, (await readChecked(c.req, ToolIn)).id);
     allowed(c, id);
     const started = await c.host.runner.removeTool(id);
     if (!started.ok) throw new HttpError(422, started.message);
@@ -49,11 +52,10 @@ export const toolRoutes: Route[] = [
   }),
 
   route('POST', '/api/tools/parts', async (c) => {
-    const body = await readBody(c.req);
-    const id = idOf(c, body.id);
+    const b = await readChecked(c.req, ToolIn);
+    const id = idOf(c, b.id);
     allowed(c, id);
-    const names = (Array.isArray(body.names) ? body.names : []).filter((n): n is string => typeof n === 'string' && n.length > 0 && n.length < 100);
-    const result = await c.host.runner.addToolParts(id, names, personOf(body.by));
+    const result = await c.host.runner.addToolParts(id, b.names, personOf(b.by));
     send(c.res, result.ok ? 200 : 422, result);
   }),
 ];

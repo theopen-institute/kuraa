@@ -57,7 +57,7 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await expect.poll(rowsIn(page, folder)).toBe('c.md b.md a.md');
 
   // From another folder, onto the lower half of Coast: moved there, after it.
-  await row(`${folder}-loose/tide.md`).dragTo(row(`${folder}/c.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.75) } });
+  await row(`${folder}-loose/tide.md`).dragTo(row(`${folder}/c.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.85) } });
   await expect.poll(orderOf(folder)).toBe('c.md tide.md b.md a.md');
   await expect(row(`${folder}/tide.md`)).toBeVisible();
 
@@ -269,6 +269,26 @@ test('a single document rendered to EPUB too, Markdown and R Markdown (0106)', a
   }
 });
 
+test('the last row in a folder, dragged left of its indent, lands after the folder (0161)', async ({ page }) => {
+  const folder = `out-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/inner/x.md`, 'Ex')).status).toBe(201);
+  expect((await doc(`${folder}/inner/y.md`, 'Why')).status).toBe(201);
+  expect((await doc(`${folder}/z.md`, 'Zed')).status).toBe(201);
+  expect((await doc(`${folder}-loose/tide.md`, 'Tide')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const row = (path: string) => page.getByTestId(`file:${path}`);
+  await expect.poll(rowsIn(page, folder)).toBe('inner x.md y.md z.md');
+  // Why is the last row in inner, two levels in: its lower half, a level left of where its text starts (one indent
+  // in), is after inner, in the folder above.
+  const box = (await row(`${folder}/inner/y.md`).boundingBox())!;
+  await row(`${folder}-loose/tide.md`).dragTo(row(`${folder}/inner/y.md`), { targetPosition: { x: 18, y: Math.round(box.height * 0.85) } });
+  await expect.poll(orderOf(folder)).toBe('inner tide.md z.md');
+  await expect(row(`${folder}/tide.md`)).toBeVisible();
+  // Over its text, it is below Why, in inner.
+  await row(`${folder}/z.md`).dragTo(row(`${folder}/inner/y.md`), { targetPosition: { x: 60, y: Math.round(box.height * 0.85) } });
+  await expect.poll(orderOf(`${folder}/inner`)).toBe('x.md y.md z.md');
+});
+
 test('a move is shown at once, before the host has made it; one the host refuses goes back', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `at-once-${id}`;
@@ -286,13 +306,13 @@ test('a move is shown at once, before the host has made it; one the host refuses
   });
   const row = (path: string) => page.getByTestId(`file:${path}`);
   const box = (await row(`${folder}/a.md`).boundingBox())!;
-  await row(`${folder}-from/tide.md`).dragTo(row(`${folder}/a.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.75) } });
+  await row(`${folder}-from/tide.md`).dragTo(row(`${folder}/a.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.85) } });
   await expect.poll(rowsIn(page, folder), { timeout: 1000 }).toBe('a.md tide.md b.md');
   await expect.poll(() => readIn(`${folder}/tide.md`), { timeout: 10_000 }).toContain('Tide');
   await expect.poll(orderOf(folder), { timeout: 10_000 }).toBe('a.md tide.md b.md');
 
   // Onto a name the folder has already: shown there at once, then back where it was, saying why.
-  await row(`${folder}-from/a.md`).dragTo(row(`${folder}/b.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.75) } });
+  await row(`${folder}-from/a.md`).dragTo(row(`${folder}/b.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.85) } });
   await expect(row(`${folder}-from/a.md`)).toHaveCount(0, { timeout: 1000 });
   await expect(row(`${folder}-from/a.md`)).toBeVisible({ timeout: 10_000 });
   await expect.poll(rowsIn(page, folder)).toBe('a.md tide.md b.md');

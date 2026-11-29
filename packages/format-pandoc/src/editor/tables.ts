@@ -7,19 +7,26 @@
 // Shift+Tab move between cells (Tab in the last makes a row), Enter moves down
 // (making a row at the bottom), and ⌘Enter leaves the table. Right-click a cell
 // (or Shift+F10) for rows and columns: add above, below, left or right, or delete;
-// with a selection over several rows (dragged, Shift+click, Shift+arrows) the
-// menu keeps it and deletes them all ("Delete 3 rows"), and over several cells
-// of one row, those columns;
+// with cells selected (dragged, Shift+click, Shift+arrows) the menu keeps them
+// and deletes their rows ("Delete 3 rows") or their columns;
 // right-clicking a misspelled word, its spelling suggestions first, where the
 // page can ask the spell checker (the desktop app), as the menu it takes the
 // place of would have had them. ⌥⌘T (or Insert table) makes an empty table.
 //
-// Every change rebuilds the table, so the first row is always the header and the
-// alignment keeps one letter per column; each is an ordinary edit.
+// The editing is prosemirror-tables' (0159): selecting cells, the arrows between
+// them, clearing selected cells, pasting cells, and adding and deleting rows and
+// columns as steps on the rows and cells they touch, so a collaborator typing in
+// another cell keeps what they type. What is Pandoc's is ours: the first row is
+// always the header, the alignment keeps one letter per column, and a grid
+// table's widths one per column.
 import type { EditorContext, Spelling } from '@kuraa/editor-kit';
-import type { Fragment, Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
-import { Plugin, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import type { Fragment, Node as PMNode, NodeType, Schema } from 'prosemirror-model';
+import { Plugin, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import {
+  CellSelection, TableMap, addRowAfter, addRowBefore, addColumnAfter, addColumnBefore, cellAround, deleteColumn as removeColumns,
+  deleteRow as removeRows, deleteTable as removeTable, goToNextCell, selectedRect, tableEditing,
+} from 'prosemirror-tables';
 
 interface CellAt {
   table: PMNode;
@@ -29,25 +36,13 @@ interface CellAt {
   col: number;
 }
 
-/** The table cell the cursor is in, if any. */
+/** The table cell the selection starts in (the cell a cell selection was begun from), if any. */
 export function cellAt(state: EditorState): CellAt | null {
-  const { $from } = state.selection;
-  for (let d = $from.depth; d > 1; d--) {
-    if ($from.node(d).type.name === 'table_cell' && $from.node(d - 2).type.name === 'table') {
-      return { table: $from.node(d - 2), pos: $from.before(d - 2), row: $from.index(d - 2), col: $from.index(d - 1) };
-    }
-  }
-  return null;
-}
-
-/** Where a place is in the table at `tablePos`: its row and column; null if not in a cell of that table. */
-function cellIn($pos: ResolvedPos, tablePos: number): { row: number; col: number } | null {
-  for (let d = $pos.depth; d > 1; d--) {
-    if ($pos.node(d).type.name === 'table_cell' && $pos.node(d - 2).type.name === 'table' && $pos.before(d - 2) === tablePos) {
-      return { row: $pos.index(d - 2), col: $pos.index(d - 1) };
-    }
-  }
-  return null;
+  const sel = state.selection;
+  const $cell = sel instanceof CellSelection ? sel.$anchorCell : cellAround(sel.$from);
+  if (!$cell) return null;
+  // No cell spans rows or columns, so a cell's place in the rows is its place in the table.
+  return { table: $cell.node(-1), pos: $cell.before(-1), row: $cell.index(-1), col: $cell.index() };
 }
 
 /** The cell the cursor is in, with the rows and the columns the selection spans (first and last of each). */
@@ -57,34 +52,36 @@ export interface Span extends CellAt {
 }
 
 /**
- * The rows the selection spans in its table, and the columns: those between its
- * ends where both are in one row, else the column it starts in. Null unless
- * it starts in a table; one row and column where it ends outside that table.
+ * A text selection from one cell into another of the same table, as the cells
+ * between them; any other selection as it is. (In the editor prosemirror-tables
+ * makes such a selection a cell selection as it is made.)
+ */
+function asCells(state: EditorState): EditorState {
+  const sel = state.selection;
+  if (sel instanceof CellSelection) return state;
+  const $a = cellAround(sel.$anchor);
+  const $h = cellAround(sel.$head);
+  if (!$a || !$h || $a.pos === $h.pos || $a.before(-1) !== $h.before(-1)) return state;
+  return state.apply(state.tr.setSelection(new CellSelection($a, $h)));
+}
+
+/**
+ * The rows and columns of the cells the selection spans in its table: a
+ * rectangle of them. Null unless it starts in a table.
  */
 export function spanAt(state: EditorState): Span | null {
   const at = cellAt(state);
   if (!at) return null;
-  const end = cellIn(state.selection.$to, at.pos);
-  if (!end) return { ...at, rows: [at.row, at.row], cols: [at.col, at.col] };
-  const cols: [number, number] = end.row === at.row ? [Math.min(at.col, end.col), Math.max(at.col, end.col)] : [at.col, at.col];
-  return { ...at, rows: [at.row, end.row], cols };
+  const cells = asCells(state);
+  if (!(cells.selection instanceof CellSelection)) return { ...at, rows: [at.row, at.row], cols: [at.col, at.col] };
+  const r = selectedRect(cells);
+  return { ...at, rows: [r.top, r.bottom - 1], cols: [r.left, r.right - 1] };
 }
 
 const count = ([a, b]: [number, number]) => b - a + 1;
 
-type Grid = Fragment[][];
 /** Rows of cell contents; null for an empty cell. */
 type Cells = (Fragment | PMNode | null)[][];
-
-function gridOf(table: PMNode): Grid {
-  const rows: Grid = [];
-  table.forEach((row) => {
-    const cells: Fragment[] = [];
-    row.forEach((cell) => cells.push(cell.content));
-    rows.push(cells);
-  });
-  return rows;
-}
 
 /** A table from rows of cell contents: the first row the header, every row as wide as the widest. */
 export function buildTable(schema: Schema, grid: Cells, attrs: Record<string, unknown> = {}): PMNode {
@@ -97,33 +94,58 @@ export function buildTable(schema: Schema, grid: Cells, attrs: Record<string, un
   return n.table!.create({ ...attrs, align: Array.from({ length: cols }, (_, c) => align[c] || '-').join('') }, rows);
 }
 
-/** Replace the table and put the cursor in a cell of the new one (its end, or its start). */
-function replaceTable(state: EditorState, at: CellAt, table: PMNode, row: number, col: number, end = true) {
-  const tr = state.tr.replaceWith(at.pos, at.pos + at.table.nodeSize, table);
-  return tr.setSelection(cellSelection(tr.doc, at.pos, row, col, end)).scrollIntoView();
-}
-
-function cellSelection(doc: PMNode, tablePos: number, row: number, col: number, end = true): Selection {
+/** The cursor in a cell of the table at `tablePos` (at the end of its text, or its start). */
+function cursorIn(doc: PMNode, tablePos: number, row: number, col: number, end = true): Selection {
   const table = doc.nodeAt(tablePos)!;
-  let pos = tablePos + 1;
-  for (let r = 0; r < row; r++) pos += table.child(r).nodeSize;
-  const rowNode = table.child(row);
-  pos += 1;
-  for (let c = 0; c < col; c++) pos += rowNode.child(c).nodeSize;
-  const cell = rowNode.child(col);
-  return TextSelection.create(doc, pos + 1 + (end ? cell.content.size : 0));
+  const map = TableMap.get(table);
+  const r = Math.max(0, Math.min(row, map.height - 1));
+  const c = Math.max(0, Math.min(col, map.width - 1));
+  const inTable = map.positionAt(r, c, table);
+  return TextSelection.create(doc, tablePos + 1 + inTable + 1 + (end ? table.nodeAt(inTable)!.content.size : 0));
 }
 
-const withTable = (fn: (state: EditorState, at: CellAt) => ReturnType<typeof replaceTable> | null): Command => (state, dispatch) => {
-  const at = cellAt(state);
+/**
+ * Pandoc's rules for the table at `pos`, after a change: the first row is the
+ * header (its cells `header`), the alignment has a letter per column and a grid
+ * table's widths a width per column (a column added at the end '-' and 3 wide).
+ */
+function tidyTable(tr: Transaction, pos: number): Transaction {
+  const table = tr.doc.nodeAt(pos);
+  if (!table || table.type.spec.tableRole !== 'table') return tr;
+  const width = TableMap.get(table).width;
+  let rowPos = pos + 1;
+  table.forEach((row, _o, r) => {
+    let cellPos = rowPos + 1;
+    row.forEach((cell) => {
+      if (cell.attrs.header !== (r === 0)) tr.setNodeMarkup(cellPos, null, { ...cell.attrs, header: r === 0 });
+      cellPos += cell.nodeSize;
+    });
+    rowPos += row.nodeSize;
+  });
+  const align = String(table.attrs.align ?? '');
+  const widths = String(table.attrs.widths ?? '').split(' ').filter(Boolean);
+  const fit = (list: string[], add: string) => [...list.slice(0, width), ...Array<string>(Math.max(0, width - list.length)).fill(add)];
+  const attrs = { ...table.attrs, align: fit([...align], '-').join(''), widths: widths.length ? fit(widths, '3').join(' ') : '' };
+  if (attrs.align !== align || attrs.widths !== table.attrs.widths) tr.setNodeMarkup(pos, null, attrs);
+  return tr;
+}
+
+/** Commands on the table the selection is in: `fn` given the state (a text selection over cells made a cell selection), the cell it starts in and the cells it spans. */
+const withTable = (fn: (state: EditorState, at: Span) => Transaction | null): Command => (state, dispatch) => {
+  const at = spanAt(state);
   if (!at) return false;
-  const tr = fn(state, at);
+  const tr = fn(asCells(state), at);
   if (!tr) return false;
-  dispatch?.(tr);
+  dispatch?.(tr.scrollIntoView());
   return true;
 };
 
-const alignOf = (t: PMNode) => String(t.attrs.align ?? '');
+/** A prosemirror-tables command's transaction on `state`; null if it does nothing. */
+function step(command: Command, state: EditorState): Transaction | null {
+  let tr: Transaction | null = null;
+  command(state, (t) => (tr = t));
+  return tr;
+}
 
 /** A grid table's columns' widths (0102) with a column put in at `add` (its width to be found from its text), or columns `from`–`to` taken out; '' kept. */
 function widthsWith(t: PMNode, change: { add: number } | { from: number; to: number }): string {
@@ -134,80 +156,88 @@ function widthsWith(t: PMNode, change: { add: number } | { from: number; to: num
   return widths.join(' ');
 }
 
-export const addRow = (below: boolean): Command => withTable((state, at) => {
-  const grid: Cells = gridOf(at.table);
-  const r = below ? at.row + 1 : at.row;
-  grid.splice(r, 0, []);
-  return replaceTable(state, at, buildTable(state.schema, grid, at.table.attrs), r, at.col);
+/** The table's alignment with a letter put in at `add` ('-': none), or the letters of columns `from`–`to` taken out. */
+function alignWith(t: PMNode, change: { add: number } | { from: number; to: number }): string {
+  const align = [...String(t.attrs.align ?? '').padEnd(TableMap.get(t).width, '-')];
+  if ('add' in change) align.splice(change.add, 0, '-');
+  else align.splice(change.from, change.to - change.from + 1);
+  return align.join('');
+}
+
+/** A row above the cells selected or below them, the cursor in it (in the column it was in, or `col`). */
+const addRowAt = (below: boolean, col?: number): Command => withTable((state, at) => {
+  const tr = step(below ? addRowAfter : addRowBefore, state);
+  if (!tr) return null;
+  const row = below ? at.rows[1] + 1 : at.rows[0];
+  tidyTable(tr, at.pos);
+  return tr.setSelection(cursorIn(tr.doc, at.pos, row, col ?? at.col));
 });
 
+export const addRow = (below: boolean): Command => addRowAt(below);
+
+/** A column to the left of the cells selected or to their right, its alignment none and its width found from its text. */
 export const addColumn = (right: boolean): Command => withTable((state, at) => {
-  const c = right ? at.col + 1 : at.col;
-  const grid: Cells = gridOf(at.table).map((cells) => [...cells.slice(0, c), null, ...cells.slice(c)]);
-  const align = alignOf(at.table).padEnd(at.table.firstChild!.childCount, '-');
-  return replaceTable(state, at, buildTable(state.schema, grid, { ...at.table.attrs, align: align.slice(0, c) + '-' + align.slice(c), widths: widthsWith(at.table, { add: c }) }), at.row, c);
+  const tr = step(right ? addColumnAfter : addColumnBefore, state);
+  if (!tr) return null;
+  const c = right ? at.cols[1] + 1 : at.cols[0];
+  tr.setNodeMarkup(at.pos, null, { ...at.table.attrs, align: alignWith(at.table, { add: c }), widths: widthsWith(at.table, { add: c }) });
+  tidyTable(tr, at.pos);
+  return tr.setSelection(cursorIn(tr.doc, at.pos, at.row, c));
 });
 
-export const deleteTable: Command = withTable((state, at) => {
-  const tr = state.tr.delete(at.pos, at.pos + at.table.nodeSize);
-  return tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at.pos, tr.doc.content.size)))).scrollIntoView();
-});
-
-/** The row the cursor is in, or every row the selection spans; all of them, the table. */
-export const deleteRow: Command = (state, dispatch, view) => {
-  const at = spanAt(state);
-  if (!at) return false;
-  const [first, last] = at.rows;
-  if (count(at.rows) >= at.table.childCount) return deleteTable(state, dispatch, view);
-  const grid = gridOf(at.table);
-  grid.splice(first, last - first + 1);
-  dispatch?.(replaceTable(state, at, buildTable(state.schema, grid, at.table.attrs), Math.min(first, grid.length - 1), at.col));
+export const deleteTable: Command = (state, dispatch) => {
+  const at = cellAt(state);
+  const tr = at && step(removeTable, state);
+  if (!at || !tr) return false;
+  dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at.pos, tr.doc.content.size)))).scrollIntoView());
   return true;
 };
 
-/** The column the cursor is in, or the columns the selection spans in one row; all of them, the table. */
+/** The row the cursor is in, or every row of the cells selected; all of them, the table. The cursor goes to the row after them. */
+export const deleteRow: Command = (state, dispatch, view) => {
+  const at = spanAt(state);
+  if (!at) return false;
+  if (count(at.rows) >= at.table.childCount) return deleteTable(state, dispatch, view);
+  return withTable((cells) => {
+    const tr = step(removeRows, cells);
+    if (!tr) return null;
+    tidyTable(tr, at.pos);
+    return tr.setSelection(cursorIn(tr.doc, at.pos, at.rows[0], at.col));
+  })(state, dispatch, view);
+};
+
+/** The column the cursor is in, or every column of the cells selected, their alignments and widths with them; all of them, the table. */
 export const deleteColumn: Command = (state, dispatch, view) => {
   const at = spanAt(state);
   if (!at) return false;
   const [first, last] = at.cols;
-  if (count(at.cols) >= at.table.firstChild!.childCount) return deleteTable(state, dispatch, view);
-  const kept = (_: unknown, c: number) => c < first || c > last;
-  const grid = gridOf(at.table).map((cells) => cells.filter(kept));
-  const align = [...alignOf(at.table)].filter(kept).join('');
-  const table = buildTable(state.schema, grid, { ...at.table.attrs, align, widths: widthsWith(at.table, { from: first, to: last }) });
-  dispatch?.(replaceTable(state, at, table, Math.min(at.row, grid.length - 1), Math.min(first, table.firstChild!.childCount - 1)));
-  return true;
+  if (count(at.cols) >= TableMap.get(at.table).width) return deleteTable(state, dispatch, view);
+  return withTable((cells) => {
+    const tr = step(removeColumns, cells);
+    if (!tr) return null;
+    const gone = { from: first, to: last };
+    tr.setNodeMarkup(at.pos, null, { ...at.table.attrs, align: alignWith(at.table, gone), widths: widthsWith(at.table, gone) });
+    tidyTable(tr, at.pos);
+    return tr.setSelection(cursorIn(tr.doc, at.pos, at.row, first));
+  })(state, dispatch, view);
 };
 
-/** Tab: the next cell, or a new row after the last; Shift+Tab: the previous cell. */
-export const goToCell = (dir: 1 | -1): Command => (state, dispatch) => {
-  const at = cellAt(state);
-  if (!at) return false;
-  const cols = at.table.child(at.row).childCount;
-  let row = at.row;
-  let col = at.col + dir;
-  if (col >= cols) {
-    row++;
-    col = 0;
-  } else if (col < 0) {
-    row--;
-    col = at.table.child(Math.max(0, row)).childCount - 1;
-  }
-  if (row < 0) return true; // the first cell: stay
-  if (row >= at.table.childCount) return addRow(true)(state, (tr) => dispatch?.(tr.setSelection(cellSelection(tr.doc, at.pos, row, 0)))) || true;
-  dispatch?.(state.tr.setSelection(cellSelection(state.doc, at.pos, row, col)).scrollIntoView());
-  return true;
+/** Tab: the next cell, or a new row after the last; Shift+Tab: the previous cell. The cursor at the end of its text. */
+export const goToCell = (dir: 1 | -1): Command => (state, dispatch, view) => {
+  if (!cellAt(state)) return false;
+  // prosemirror-tables selects the cell's text: here the cursor goes after it, as typing goes on from there.
+  const moved = goToNextCell(dir)(state, dispatch && ((tr) => dispatch(tr.setSelection(TextSelection.create(tr.doc, tr.selection.to)))));
+  if (moved || dir < 0) return true; // the first cell: stay
+  return addRowAt(true, 0)(state, dispatch, view);
 };
 
 /** Enter: the cell below, making a row at the bottom. */
-const cellBelow: Command = (state, dispatch) => {
+const cellBelow: Command = (state, dispatch, view) => {
   const at = cellAt(state);
   if (!at) return false;
-  if (at.row + 1 < at.table.childCount) {
-    dispatch?.(state.tr.setSelection(cellSelection(state.doc, at.pos, at.row + 1, Math.min(at.col, at.table.child(at.row + 1).childCount - 1))).scrollIntoView());
-    return true;
-  }
-  return addRow(true)(state, dispatch);
+  if (at.row + 1 >= at.table.childCount) return addRow(true)(state, dispatch, view);
+  dispatch?.(state.tr.setSelection(cursorIn(state.doc, at.pos, at.row + 1, at.col)).scrollIntoView());
+  return true;
 };
 
 /** ⌘Enter: out of the table, into a paragraph after it. */
@@ -268,7 +298,7 @@ function placeTable(headings: string[] | undefined, replace: boolean): Command {
     const inPlace = replace || (block.isTextblock && block.content.size === 0);
     const from = inPlace ? $from.before(d) : $from.after(d);
     const tr = state.tr.replaceWith(from, inPlace ? $from.after(d) : from, table);
-    dispatch(tr.setSelection(cellSelection(tr.doc, from, headings ? 1 : 0, 0, false)).scrollIntoView());
+    dispatch(tr.setSelection(cursorIn(tr.doc, from, headings ? 1 : 0, 0, false)).scrollIntoView());
     return true;
   };
 }
@@ -439,29 +469,88 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
   window.addEventListener('blur', close);
 }
 
-/** Whether the selection spans more than one cell of a table, every end in it. */
-function spansCells(state: EditorState): boolean {
-  const at = cellAt(state);
-  const end = at && cellIn(state.selection.$to, at.pos);
-  return !!end && (end.row !== at!.row || end.col !== at!.col);
+/** Whether the selection is of several cells (or a text selection from one cell into another), `pos` in one of them. */
+function inSelectedCells(state: EditorState, pos: number): boolean {
+  const sel = asCells(state).selection;
+  return sel instanceof CellSelection && sel.ranges.length > 1 && sel.ranges.some((r) => r.$from.pos - 1 <= pos && pos <= r.$to.pos + 1);
 }
 
 /**
- * Right-click in a table: put the cursor there and offer its rows and columns (a
- * misspelled word's suggestions first); right-clicked inside a selection over
- * several cells, the selection kept, the menu for its rows and columns.
+ * The tables of `doc` not in `old` as they were (new, or changed), by where
+ * they start: the children that are not the same nodes looked into, as
+ * prosemirror-tables' `fixTables` does.
+ */
+function changedTables(old: PMNode, doc: PMNode, f: (pos: number) => void, offset = 0): void {
+  const visit = (node: PMNode, pos: number) => {
+    if (node.type.spec.tableRole === 'table') f(pos);
+    return node.type.spec.tableRole !== 'table' && !node.isTextblock;
+  };
+  let j = 0;
+  outer: for (let i = 0; i < doc.childCount; i++) {
+    const child = doc.child(i);
+    for (let scan = j, e = Math.min(old.childCount, i + 3); scan < e; scan++) {
+      if (old.child(scan) === child) {
+        j = scan + 1;
+        offset += child.nodeSize;
+        continue outer;
+      }
+    }
+    if (visit(child, offset)) {
+      if (j < old.childCount && old.child(j).sameMarkup(child)) changedTables(old.child(j), child, f, offset + 1);
+      else child.nodesBetween(0, child.content.size, visit, offset + 1);
+    }
+    offset += child.nodeSize;
+  }
+}
+
+/**
+ * prosemirror-tables' editing, its own tidying (a row made as wide as the
+ * others, the selection made whole cells) after this device's changes alone:
+ * two devices each widening the same row, for one change of a collaborator's,
+ * would make it too wide for the rest, and they again, and so on.
+ */
+function cellEditing(isRemote: (tr: Transaction) => boolean): Plugin {
+  const base = tableEditing();
+  const append = base.spec.appendTransaction!;
+  return new Plugin({
+    ...base.spec,
+    appendTransaction: (trs, old, state) => (trs.some(isRemote) ? null : append.call(base, trs, old, state)),
+  });
+}
+
+/**
+ * Tables in the editor: prosemirror-tables' editing; after each change of this
+ * device's, the tables it changed kept to Pandoc's rules (`tidyTable`); and
+ * right-click in a table: put the cursor there and offer its rows and columns
+ * (a misspelled word's suggestions first); right-clicked inside cells
+ * selected, the selection kept, the menu for their rows and columns.
  */
 export function tablePlugins(ctx?: EditorContext): Plugin[] {
+  const isRemote = (tr: Transaction) => ctx?.isRemote(tr) ?? false;
   return [
+    cellEditing(isRemote),
     new Plugin({
+      appendTransaction(trs, old, state) {
+        if (!trs.some((t) => t.docChanged && !isRemote(t))) return null;
+        const tr = state.tr;
+        changedTables(old.doc, state.doc, (pos) => tidyTable(tr, pos));
+        return tr.docChanged ? tr : null;
+      },
       props: {
         handleDOMEvents: {
+          // A right-click inside cells selected keeps them: the browser would otherwise put the caret where it landed.
+          mousedown(view, e) {
+            if (e.button !== 2 || !view.editable) return false;
+            const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (!hit || !inSelectedCells(view.state, hit.pos)) return false;
+            e.preventDefault();
+            return true;
+          },
           contextmenu(view, e) {
             if (!view.editable || !(e.target as HTMLElement).closest?.('td, th')) return false;
             const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
             if (!hit) return false;
-            const { from, to } = view.state.selection;
-            if (spansCells(view.state) && from <= hit.pos && hit.pos <= to) {
+            if (inSelectedCells(view.state, hit.pos)) {
               e.preventDefault();
               openTableMenu(view, e.clientX, e.clientY);
               return true;
@@ -481,4 +570,3 @@ export function tablePlugins(ctx?: EditorContext): Plugin[] {
     }),
   ];
 }
-

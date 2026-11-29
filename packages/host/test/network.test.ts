@@ -13,7 +13,7 @@ import { digestOf, uploadPackArgs, uploadPackEnv } from '../src/peers/node.js';
 import { readHeads } from '../src/peers/link.js';
 import { FUTURE_MS, judge, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { grantMessage, makeOp } from '../src/peers/policy.js';
+import { makeOp } from '../src/peers/policy.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -144,13 +144,13 @@ describe('invites and pairing, under a policy', () => {
     // Made never to expire, or by another device: the grant no longer holds.
     expect(await id.refuseGrant({ ...l, expires: 0 })).toBe('the link is not signed by the person it names');
     expect(await id.refuseGrant({ ...l, issuer: { key: 'cd'.repeat(32), name: 'x' } })).toBe('the link is not signed by the person it names');
-    // A grant from before, which signed neither: ask for a new link.
+    // A grant from before 0071, which signed neither, is no longer read (0163); a link with none, made by an older kuraa: ask for a new one.
     const g = l.grant!;
-    // (A link from before had no key of its own either: 0121.)
     const { linkKey: _key, ...before } = g;
     void _key;
-    const old = { ...l, grant: { ...before, signature: crypto.sign(grantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once), adaKey.secretKey).toString('hex') } };
-    expect(await id.refuseGrant(old)).toMatch(/older kuraa/);
+    const old = ['kuraa-grant', l.workspace.id, g.genesis ?? '', l.id, g.group, g.role, l.once ? 'once' : 'anyone'].join('\0');
+    expect(await id.refuseGrant({ ...l, grant: { ...before, signature: crypto.sign(Buffer.from(old), adaKey.secretKey).toString('hex') } })).toBe('the link is not signed by the person it names');
+    expect(await id.refuseGrant({ ...l, grant: undefined })).toMatch(/older kuraa/);
   });
 
   it('a device is in once its person came in by an admin’s grant; a member’s pairing record says nothing (0072)', async () => {

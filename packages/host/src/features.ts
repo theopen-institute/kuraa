@@ -27,6 +27,7 @@ import {
 } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
+import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
 
 /** What the host gives this module: as little of itself as it needs. */
@@ -72,6 +73,44 @@ export function nameMatches(pattern: string, name: string): boolean {
   return re.test(name);
 }
 
+/** A function, as the contract has one: what it is said in `error` if not. */
+const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
+
+/**
+ * One feature's own shape, as the contract says it (0162): each message what follows the feature's name, said as
+ * `the feature "marks"` (or `a feature`, without a good id). What depends on other features (an id or a suffix
+ * taken, what requires what) is checked by checkFeatures.
+ */
+const notFeature = { error: ' is not a Kuraa feature: it should be made with defineFeature().' };
+const idIs = { error: ' needs an id of lower-case letters, digits and dashes, starting with a letter.' };
+const namesAre = { error: ': the names of files it writes are plain file names (no folders, not @ files).' };
+const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
+const roomNeeds = ': its room needs seed() and write().';
+const extensionIs = { error: ': its room\'s files need an extension (".json").' };
+const requiresIs = { error: ": what it requires is a list of other features' ids." };
+export const FeatureShape = z.looseObject({
+  apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
+    error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${FEATURE_API_VERSION}.`,
+  }),
+  id: z.string(idIs).regex(FEATURE_ID, idIs),
+  names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
+  label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }),
+  companions: z.array(z.string(suffixIs).regex(COMPANION_SUFFIX, suffixIs), suffixIs).optional(),
+  room: z.looseObject({
+    companion: z.unknown().optional(),
+    extension: z.string(extensionIs).regex(/^\.[A-Za-z0-9][A-Za-z0-9._-]{0,20}$/, extensionIs),
+    seed: fn(roomNeeds),
+    write: fn(roomNeeds),
+  }, { error: roomNeeds }).optional(),
+  requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
+}, notFeature).superRefine((f, ctx) => {
+  if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
+  if (f.requires?.includes(f.id)) ctx.addIssue({ code: 'custom', message: requiresIs.error });
+  // Extension points (0146): its own under its id, contributions to points.
+  const problem = extendingProblem(f as unknown as HostFeature);
+  if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
+});
+
 /** Check features handed to the host against the contract: refused, saying why, as run components are. */
 export function checkFeatures(list: unknown[]): HostFeature[] {
   const seen = new Set<string>();
@@ -79,29 +118,17 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
   const checked = list.map((entry) => {
     const f = entry as Partial<HostFeature> | null;
     const from = typeof f?.id === 'string' ? `the feature "${f.id}"` : 'a feature';
-    if (!f || typeof f !== 'object' || typeof f.apiVersion !== 'number') throw new Error(`${from} is not a Kuraa feature: it should be made with defineFeature().`);
-    if (f.apiVersion !== FEATURE_API_VERSION) throw new Error(`${from} was written for version ${f.apiVersion} of the feature API; this host speaks version ${FEATURE_API_VERSION}.`);
-    if (typeof f.id !== 'string' || !FEATURE_ID.test(f.id)) throw new Error(`${from} needs an id of lower-case letters, digits and dashes, starting with a letter.`);
-    if (f.names !== undefined && (!Array.isArray(f.names) || f.names.some((n) => typeof n !== 'string' || !n || n.includes('/') || n.startsWith('@') || n === '.' || n === '..'))) throw new Error(`${from}: the names of files it writes are plain file names (no folders, not @ files).`);
-    if (seen.has(f.id)) throw new Error(`Two features are called "${f.id}".`);
-    seen.add(f.id);
-    if (typeof f.label !== 'string' || !f.label) throw new Error(`${from} needs a label.`);
-    for (const s of f.companions ?? []) {
-      if (typeof s !== 'string' || !COMPANION_SUFFIX.test(s)) throw new Error(`${from}: "${s}" is not a companion suffix (a dot, then letters, digits, dots and dashes).`);
+    const r = FeatureShape.safeParse(entry);
+    if (!r.success) throw new Error(`${from}${r.error.issues[0]?.message ?? notFeature.error}`);
+    const { id, companions = [] } = r.data;
+    if (seen.has(id)) throw new Error(`Two features are called "${id}".`);
+    seen.add(id);
+    for (const s of companions as string[]) {
       const other = suffixes.get(s);
       if (other) throw new Error(`${from}: the companion suffix "${s}" is the feature "${other}"'s already.`);
-      suffixes.set(s, f.id);
+      suffixes.set(s, id);
     }
-    if (f.room) {
-      if (!(f.companions ?? []).includes(f.room.companion)) throw new Error(`${from}: its room is kept in "${f.room.companion}", which is not one of its companions.`);
-      if (typeof f.room.extension !== 'string' || !/^\.[A-Za-z0-9][A-Za-z0-9._-]{0,20}$/.test(f.room.extension)) throw new Error(`${from}: its room's files need an extension (".json").`);
-      if (typeof f.room.seed !== 'function' || typeof f.room.write !== 'function') throw new Error(`${from}: its room needs seed() and write().`);
-    }
-    // Extension points (0146): its own under its id, contributions to points, and what it requires.
-    const problem = extendingProblem(f as HostFeature);
-    if (problem) throw new Error(`${from}: ${problem}.`);
-    if (f.requires !== undefined && (!Array.isArray(f.requires) || f.requires.some((r) => typeof r !== 'string' || !FEATURE_ID.test(r) || r === f.id))) throw new Error(`${from}: what it requires is a list of other features' ids.`);
-    return f as HostFeature;
+    return entry as HostFeature;
   });
   const loop = requiresLoop(checked);
   if (loop) throw new Error(`Features that require each other can never be on: ${loop.join(' requires ')}.`);

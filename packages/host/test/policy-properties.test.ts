@@ -18,7 +18,11 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluate, linkGrantMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { admittedGrantMessage, evaluate, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+
+/** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
+const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
+  Buffer.from(['kuraa-grant/2', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
 
 const WS = 'cd'.repeat(16);
 const ISSUER = 'ee'.repeat(32);
@@ -174,8 +178,8 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, server?: number): Po
       const g = spec.role === 'server' ? WORKSPACE : GROUPS[spec.group]!;
       // A server's link: of its own (shared with admit-server's); a person's join by a link for a server, one of the people's.
       const link = server !== undefined ? SERVER_LINKS[spec.link]! : LINKS[spec.link % LINKS.length]!;
-      // A grant from before links were let in by (counting by itself), or one since (counting only for whom a device in let in).
-      const message = spec.admitted ? admittedGrantMessage : linkGrantMessage;
+      // A grant since links are let in by (counting only for whom a device in let in), or one from before (no longer read: 0163).
+      const message = spec.admitted ? admittedGrantMessage : grantBefore;
       const grant = crypto.sign(message(WS, ctx.pin, link, g, spec.role, spec.once, 0, ISSUER), people[spec.granter]!.key.secretKey).toString('hex');
       return { t: 'join', group: g, role: spec.role, link, once: spec.once, granter: people[spec.granter]!.key.publicKey.toString('hex'), grant, expires: 0, issuer: ISSUER };
     }
@@ -391,8 +395,9 @@ function broken(p: Policy, entries: PolicyEntry[], forged: Set<string>): string[
     const op = j.op;
     if (op.t !== 'join') continue;
     for (const u of applied) if (u.op.t === 'unlink' && u.op.link === op.link && u.op.group === op.group && !past.get(u.id)!.has(j.id)) out.push('a join counted that was not before its link was unlinked');
-    const admitted = crypto.verify(admittedGrantMessage(WS, p.geneses[0]!, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer ?? ''), Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
-    if (admitted && !applied.some((a) => a.op.t === 'admit' && a.op.link === op.link && a.op.key === j.signer && past.get(j.id)!.has(a.id))) out.push('a join by a grant since counted with no one letting its maker in');
+    const admitted = crypto.verify(admittedGrantMessage(WS, p.geneses[0]!, op.link, op.group, op.role, op.once, op.expires, op.issuer), Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
+    if (!admitted) out.push('a join counted by a grant from before links were let in by');
+    else if (!applied.some((a) => a.op.t === 'admit' && a.op.link === op.link && a.op.key === j.signer && past.get(j.id)!.has(a.id))) out.push('a join by a grant since counted with no one letting its maker in');
   }
   // A server taken out (0099) is back only by a join of its own after (not before, nor at the same time as) every
   // taking out of it that counts; taken out by the owner alone.

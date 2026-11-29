@@ -15,8 +15,6 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
-// - A workspace from before policies, until it is founded again (legacy.ts,
-//   0078): the last working out of its legacy policy here, .git/kuraa/legacy-last.json.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
@@ -26,11 +24,10 @@ import type { Git } from '../git.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, grantMessage, isGroupName, linkGrantMessage, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { evaluateLegacy, frozenPolicy, mayRefound, type LegacySnapshot } from './legacy.js';
+import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person } from './person.js';
-import { keptKey, type KeyPair } from '../keys.js';
+import { keptKey, writePrivate, type KeyPair } from '../keys.js';
 
 export interface Member {
   /** The remote's name: `laptop`. */
@@ -122,14 +119,11 @@ export function remoteName(name: string): string {
   return !ok ? 'device' : reservedName(ok) ? `${ok}-device` : ok;
 }
 
-/** The legacy geneses among records (a workspace from before policies: legacy.ts). */
-const legacyGeneses = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy' && r.op?.t === 'genesis' && r.op.legacy).map((r) => r.subject);
-
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
 
-/** Said where a workspace from before 0066 is asked to change its policy before it is founded again (0078). */
-export const REFOUND_FIRST = 'This workspace is from before policies were pinned to a genesis: its owner (or, where it has none, an admin) must found it again first';
+/** Said where a workspace with no genesis pinned is asked to change its policy. */
+const NO_POLICY = 'This workspace has no policy yet';
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
 const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove']);
@@ -184,7 +178,7 @@ export class Identity {
   /**
    * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
    * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
-   * beside it never were (writeWhole). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
+   * beside it never were (writePrivate). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
    */
   private async closeConfig(): Promise<void> {
     if (process.platform === 'win32') return;
@@ -334,7 +328,7 @@ export class Identity {
     const ws = await this.workspace();
     const before = await this.getAll('kuraa.removed');
     // Worked out once for the same records: asked for at every hello.
-    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${await this.stamp(this.legacyFile)}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
+    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '', new Set(before));
     this.devicesMemo = { key, value };
@@ -588,7 +582,7 @@ export class Identity {
   private async writeRecords(list: MemberRecord[]): Promise<void> {
     await mkdir(this.stateDir, { recursive: true });
     // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
-    await writeWhole(this.recordsFile, JSON.stringify(list, null, 1));
+    await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
     // As written: not read again (each record's signatures checked) until another process changes the file.
     const stamp = await this.stamp(this.recordsFile);
     this.recordsCache = stamp ? { stamp, value: list } : null;
@@ -892,100 +886,6 @@ export class Identity {
     await this.write(['config', 'kuraa.genesis', genesis]);
   }
 
-  /** Where a workspace from before 0066 keeps the last working out of its legacy policy (legacy.ts). */
-  private get legacyFile(): string {
-    return join(this.stateDir, 'legacy-last.json');
-  }
-
-  private legacyCache: { stamp: string; value: LegacySnapshot } | null = null;
-
-  /**
-   * A workspace from before 0066 (no pin), until it is founded again (0078):
-   * the last working out of its legacy policy on this device. Made once, the
-   * first time it is asked, from the records held then and the legacy geneses
-   * and seal this device kept to (legacy.json, then removed), and kept. Null
-   * for a workspace pinned to its genesis.
-   */
-  async legacySnapshot(): Promise<LegacySnapshot | null> {
-    if (await this.pin()) return null;
-    const ws = await this.workspace();
-    if (!ws) return null;
-    const stamp = await this.stamp(this.legacyFile);
-    if (stamp && this.legacyCache?.stamp === stamp) return this.legacyCache.value;
-    try {
-      const value = JSON.parse(await readFile(this.legacyFile, 'utf8')) as LegacySnapshot;
-      if (value && typeof value === 'object' && Array.isArray(value.geneses) && value.groups && typeof value.groups === 'object') {
-        this.legacyCache = { stamp, value };
-        return value;
-      }
-    } catch { /* not made yet */ }
-    const records = (this.pending?.list ?? (await this.records())).filter((r) => r.workspace === ws.id);
-    const isHex = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
-    let held = null as { geneses?: unknown; seal?: unknown } | null;
-    try {
-      held = JSON.parse(await readFile(join(this.stateDir, 'legacy.json'), 'utf8')) as typeof held;
-    } catch { /* never worked out so: those it holds now are its own, as they were then */ }
-    const w = this.who(records);
-    const value = evaluateLegacy(records.filter((r) => r.kind === 'policy').map(policyEntry), {
-      workspace: ws.id,
-      legacy: Array.isArray(held?.geneses) ? held.geneses.filter(isHex) : legacyGeneses(records),
-      seal: isHex(held?.seal) ? held.seal : null,
-      personOf: (key: string) => (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null,
-      cutKey: (key: string) => (w.personOf.has(key) ? undefined : w.cut.get(key)),
-    });
-    await mkdir(this.stateDir, { recursive: true });
-    await writeWhole(this.legacyFile, JSON.stringify(value));
-    await rm(join(this.stateDir, 'legacy.json'), { force: true });
-    this.legacyCache = { stamp: await this.stamp(this.legacyFile), value };
-    return value;
-  }
-
-  /** Whether a person may found this workspace again (0078): one from before, as this device's last legacy policy has it (legacy.ts, mayRefound). */
-  async mayRefound(person: string | null): Promise<boolean> {
-    const snap = await this.legacySnapshot();
-    return !!snap && mayRefound(snap, person);
-  }
-
-  /**
-   * Found a workspace from before 0066 again (0078), as its owner (or, where it
-   * has none, one of its admins; with no policy at all, anyone in it): a new
-   * genesis naming this person, its owner, pinned here; then everyone as this
-   * device's last legacy policy had them (admins, members, groups), its
-   * permissions and spaces, its computers dropped and people taken out (with
-   * their cutoffs), each an operation of this person's. The others take the
-   * genesis as they hold it, if their own last legacy policy lets this person.
-   */
-  async refound(person: string, key: KeyPair): Promise<string> {
-    const ws = await this.workspace();
-    if (!ws) throw new Error('This repository is not a workspace shared between devices');
-    if (await this.pin()) throw new Error('This workspace is founded already');
-    const snap = await this.legacySnapshot();
-    if (!snap || !mayRefound(snap, person)) throw new Error(snap?.owner ? 'Only the workspace’s owner can found it again' : 'Only an admin of this workspace can found it again');
-    // Who this signing key is must be said here first.
-    if (this.who(await this.records()).personOf.get(key.publicKey.toString('hex'))?.key !== person) throw new Error('This computer’s key is not yet said to be yours here');
-    const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);
-    await this.setPin(genesis);
-    const make = (op: PolicyOp) => this.makePolicy(op, key);
-    const groups = Object.entries(snap.groups);
-    for (const [g, entries] of [...groups.filter(([name]) => name === WORKSPACE), ...groups.filter(([name]) => name !== WORKSPACE)]) {
-      for (const [who, role] of Object.entries(entries).sort()) if (who !== person || g !== WORKSPACE) await make({ t: 'grant', group: g, who, role });
-    }
-    for (const [path, perm] of Object.entries(snap.perms).sort()) await make({ t: 'perm', path, ...perm });
-    for (const [id, s] of Object.entries(snap.spaces).sort()) {
-      // A space is made by someone it holds: made for this person first where it does not, then given its audience.
-      if (!s.audience.includes(person) && !s.audience.includes('admins')) await make({ t: 'space', id, audience: [person] });
-      await make({ t: 'space', id, audience: s.audience });
-    }
-    for (const [dropped, cutoff] of Object.entries(snap.dropped).sort()) await make({ t: 'drop', key: dropped, cutoff: [...cutoff].sort() });
-    // People taken out stay out, with what they had made that still counts.
-    for (const [who, cutoff] of Object.entries(snap.cutoffs).sort()) {
-      if (who === person) continue;
-      await make({ t: 'grant', group: WORKSPACE, who, role: 'member' });
-      await make({ t: 'revoke', group: WORKSPACE, who, cutoff: [...cutoff].sort() });
-    }
-    return genesis;
-  }
-
   /**
    * Whether this copy may start afresh (0138): this device is out of the
    * workspace (its key dropped, or its person taken out), and its key is still
@@ -1029,33 +929,11 @@ export class Identity {
     const make = (op: PolicyOp) => this.makePolicy(op, key);
     for (const [path, perm] of perms) await make({ t: 'perm', path, ...perm });
     for (const [id, s] of spaces) {
-      // A space is made by someone it holds: made for this person first where it does not, then given its audience (as refound).
+      // A space is made by someone it holds: made for this person first where it does not, then given its audience.
       if (!s.audience.includes(person) && !s.audience.includes('admins')) await make({ t: 'space', id, audience: [person] });
       await make({ t: 'space', id, audience: s.audience });
     }
     return genesis;
-  }
-
-  /**
-   * A workspace from before 0066 (no pin): pinned to a genesis that founds it
-   * again, once one is here signed by whom this device's last legacy policy
-   * lets (its owner; with none, an admin), naming that person; the lowest, if
-   * more than one. Whether it was.
-   */
-  private async adoptRefounding(): Promise<boolean> {
-    const snap = await this.legacySnapshot();
-    const ws = await this.workspace();
-    if (!snap || !ws) return false;
-    const records = await this.records();
-    const w = this.who(records);
-    const found = records.filter((r) => {
-      if (r.kind !== 'policy' || r.workspace !== ws.id || r.op?.t !== 'genesis' || r.op.legacy) return false;
-      const by = w.personOf.get(r.signer!)?.key ?? null;
-      return r.op.admins.length === 1 && r.op.admins[0] === by && mayRefound(snap, by);
-    }).map((r) => r.subject).sort();
-    if (!found.length) return false;
-    await this.setPin(found[0]!);
-    return true;
   }
 
   /** The workspace's policy, as the operations on record make it. */
@@ -1067,7 +945,7 @@ export class Identity {
     // Nothing in it depends on this computer's clock.
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
-    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${pin ? '' : await this.stamp(this.legacyFile)}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
     const policy = this.evaluatePolicy(records, ws?.id ?? '', pin);
     this.policyMemo = { key, policy };
@@ -1079,16 +957,9 @@ export class Identity {
 
   private policyMemo: { key: string; policy: Promise<Policy> } | null = null;
 
-  /**
-   * The policy records make under a genesis. A workspace from before 0066 (none
-   * pinned): the policy its last legacy working out here made, as it was,
-   * nothing new counting, until it is founded again (legacy.ts).
-   */
+  /** The policy records make under a genesis; none pinned, no policy yet. */
   private async evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Promise<Policy> {
-    if (!pin) {
-      const snap = workspace && workspace === (await this.workspace())?.id ? await this.legacySnapshot() : null;
-      return snap ? frozenPolicy(snap, workspace) : evaluate([], { workspace, pin: null, personOf: () => null });
-    }
+    if (!pin) return evaluate([], { workspace, pin: null, personOf: () => null });
     const w = this.who(records);
     const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
     // A key its person revoked (or left behind recovering) is still theirs for what it signed before (0072).
@@ -1227,13 +1098,11 @@ export class Identity {
   /**
    * A change to the policy that only an admin may make (`group`'s, or the
    * workspace's): refused here first if this person may not, and checked after.
-   * A workspace from before 0066 is founded again first (0078).
    */
   async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>, key: KeyPair): Promise<void> {
     const policy = await this.policy();
     const me = this.who(await this.records()).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.founded) throw new Error('This workspace has no policy yet');
-    if (!(await this.pin())) throw new Error(REFOUND_FIRST);
+    if (!policy.founded) throw new Error(NO_POLICY);
     // The owner's (0070): giving the role; making, unmaking or taking out admins; the owner is never made a member or taken out.
     if (op.t === 'owner' && !policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
     if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
@@ -1262,7 +1131,7 @@ export class Identity {
    * Refused if this person may not make it now; checked after.
    */
   async redo(op: string, key: KeyPair, tips: string[]): Promise<void> {
-    if (!(await this.pin())) throw new Error(REFOUND_FIRST);
+    if (!(await this.pin())) throw new Error(NO_POLICY);
     const records = await this.records();
     const r = records.find((x) => x.kind === 'policy' && x.subject === op);
     const was = r?.op;
@@ -1381,7 +1250,7 @@ export class Identity {
   }
 
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
-    if (!(await this.pin())) throw new Error(REFOUND_FIRST);
+    if (!(await this.pin())) throw new Error(NO_POLICY);
     const op: PolicyOp = { t: 'space', id, audience: [...new Set(audience)].sort(), ...(nonce ? { nonce } : {}) };
     const made = await this.makePolicy(op, key);
     if (!(await this.policy()).applied.includes(made)) throw new Error('That audience is not one you may make');
@@ -1389,8 +1258,7 @@ export class Identity {
 
   /**
    * Write the policy down for a workspace just made (`fresh`): its genesis,
-   * naming this person its owner, pinned. One from before 0066 is founded again
-   * by whoever may (refound), never on its own: each device would found its own.
+   * naming this person its owner, pinned.
    */
   async ensureGenesis(person: string, key: KeyPair, fresh: boolean): Promise<void> {
     if (!fresh || !(await this.workspace()) || (await this.pin())) return;
@@ -1416,7 +1284,7 @@ export class Identity {
    * person's to do, or an admin's (the owner's, for an admin's computer).
    */
   async dropKey(target: string, cutoff: string[], key: KeyPair): Promise<void> {
-    if (!(await this.pin())) throw new Error(REFOUND_FIRST);
+    if (!(await this.pin())) throw new Error(NO_POLICY);
     const made = await this.makePolicy({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }, key);
     if (!(await this.policy()).applied.includes(made)) throw new Error('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
   }
@@ -1581,8 +1449,6 @@ export class Identity {
           return [];
         }
       });
-      // A workspace from before 0066: pinned to the genesis that founds it again, once that is here (0078).
-      if (taken.some((r) => r.kind === 'policy' && r.op?.t === 'genesis') && !(await this.pin()) && (await this.adoptRefounding())) await this.syncRemotesOrLater();
       return taken;
     });
   }
@@ -1693,7 +1559,7 @@ export class Identity {
     let granted: LinkGrant | undefined;
     let linkKeys: KeyPair | undefined;
     if (policy.founded) {
-      if (!(await this.pin())) throw new Error(REFOUND_FIRST);
+      if (!(await this.pin())) throw new Error(NO_POLICY);
       if (!grant) throw new Error('Only a person can invite to this workspace: this computer has no identity');
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
@@ -1728,7 +1594,7 @@ export class Identity {
     const list = await this.links();
     list.push({ id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) });
     await mkdir(this.stateDir, { recursive: true });
-    await writeWhole(this.linksFile, JSON.stringify(list));
+    await writePrivate(this.linksFile, JSON.stringify(list));
     await this.decide('link', id, { topic, expires });
     return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
   }
@@ -1742,17 +1608,14 @@ export class Identity {
   async refuseGrant(l: InviteLink): Promise<string | null> {
     const policy = await this.policy();
     if (!policy.founded) return null;
-    if (!(await this.pin())) return 'the workspace must be founded again first (it is from before policies were pinned)';
     const g = l.grant;
     if (!g) return 'the link was made by an older kuraa: ask for a new one';
     if (g.genesis !== (await this.pin())) return 'the link is for another history of this workspace';
-    // Signed with the link's expiry and maker (0071): a grant from before is not, and could be put in a link that never expires.
+    // Signed with the link's expiry and maker (0071), and let in by (0075); a link of its own key (0121): its grant names the key.
     const signed = (m: Buffer) => crypto.verify(m, Buffer.from(g.signature, 'hex'), Buffer.from(g.granter, 'hex'));
-    // A link of its own key (0121): its grant names the key.
-    if (g.linkKey ? !signed(boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : '')) : !signed(admittedGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key)) && !signed(linkGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key))) {
-      if (g.linkKey) return 'the link is not signed by the person it names';
-      return signed(grantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once)) ? 'the link was made by an older kuraa: ask for a new one' : 'the link is not signed by the person it names';
-    }
+    if (!signed(g.linkKey
+      ? boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : '')
+      : admittedGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
     const who = this.who(await this.records()).personOf.get(g.granter)?.key ?? null;
@@ -1975,7 +1838,7 @@ export interface InviteLink {
   secretHash?: string;
 }
 
-/** What an invite link lets its holder be (0066): signed (grantMessage) by an admin's signing key. */
+/** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
 export interface LinkGrant {
   group: string;
   /** As what (0099: or as a server). */
@@ -2102,16 +1965,4 @@ export function checkLink(l: InviteLink, o: { workspace: string; members: string
 /** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
 export function linkSigned(l: InviteLink): boolean {
   return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
-}
-
-/**
- * Write a file whole, readable only by this computer's user: to a file beside it,
- * then put in its place, so whoever reads it meanwhile (this process too, as it
- * takes records from several devices at once) finds it as it was, or as it is
- * now, never half written.
- */
-async function writeWhole(file: string, text: string): Promise<void> {
-  const part = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.part`;
-  await writeFile(part, text, { mode: 0o600 });
-  await rename(part, file);
 }

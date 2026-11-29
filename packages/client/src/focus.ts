@@ -1,7 +1,10 @@
-// Modal dialogs and focus, in plain DOM so the Vue dialogs (useDialog in vue.ts)
-// and the plain-DOM questions (ask.ts) share one stack: only the dialog on top
-// takes Tab and Escape. A dialog keeps Tab inside itself, closes on Escape, and
-// gives focus back to where it was when it closes.
+// Modal dialogs and focus. Every modal dialog, the Vue ones (useDialog in vue.ts)
+// and the plain-DOM questions (ask.ts), is a native <dialog> opened with
+// showModal() (0160): the browser puts it in the top layer, makes the page
+// behind it inert (for the pointer, the keyboard and a screen reader alike) and
+// sends Escape to the one on top. What is ours: Tab goes round inside it (the
+// browser would go on to its own address bar), focus goes into it and back
+// where it was afterwards, with the caret, and Escape is the dialog's to answer.
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])', 'select:not([disabled])',
@@ -38,77 +41,99 @@ export function focusBack(place: FocusPlace): void {
   sel?.addRange(caret);
 }
 
-interface Entry { root: HTMLElement; onEscape?: () => void }
-const stack: Entry[] = [];
+/** What is open over the page, the last on top: modal dialogs, and the document's menu (keys for the page wait). */
+const open: object[] = [];
 
-const top = () => stack[stack.length - 1];
+/** Whether a modal dialog (or the document's menu) is open: keys meant for the page behind it wait. */
+export const dialogOpen = (): boolean => open.length > 0;
 
-function onKey(e: KeyboardEvent) {
-  const t = top();
-  if (!t) return;
-  if (e.key === 'Escape' && t.onEscape) {
-    // Something inside answered it already (a menu open in the dialog, a field's own Escape).
-    if (e.defaultPrevented) return;
-    e.preventDefault();
-    e.stopPropagation();
-    t.onEscape();
-  } else if (e.key === 'Tab') {
-    const items = focusables(t.root);
-    if (!items.length) {
-      e.preventDefault();
-      t.root.focus();
-      return;
-    }
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    const active = document.activeElement as HTMLElement | null;
-    const inside = !!active && t.root.contains(active);
-    if (e.shiftKey && (!inside || active === first || active === t.root)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (!inside || active === last)) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
-}
-
-/**
- * Make `root` a modal dialog until the returned function is called: Tab stays
- * inside it, Escape calls `onEscape` (if given), focus moves into it (to
- * `initial`, or what already has it inside, or the first thing that takes it),
- * and goes back where it was afterwards (`previous`, if focus has moved already),
- * with the caret where it was (focusBack).
- */
-export function trapFocus(root: HTMLElement, options: { onEscape?: () => void; initial?: HTMLElement | null; previous?: FocusPlace } = {}): () => void {
-  const place = options.previous ?? focusPlace();
-  const previous = place.el;
-  const entry: Entry = { root, onEscape: options.onEscape };
-  if (!stack.length) {
-    window.addEventListener('keydown', onKey);
-  }
-  stack.push(entry);
-  if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1');
-  if (options.initial) options.initial.focus();
-  else if (!root.contains(document.activeElement)) (focusables(root)[0] ?? root).focus();
-  // A selection left in the text behind: WebKit types into it even with a button in here focused.
-  // (The caret is in `place`, to put back.)
-  const sel = window.getSelection();
-  if (sel?.rangeCount && !root.contains(sel.anchorNode)) sel.removeAllRanges();
+/** Keys for the page wait until the returned function is called (the document's menu, while it is open). */
+export function holdKeys(): () => void {
+  const entry = {};
+  open.push(entry);
   return () => {
-    const i = stack.indexOf(entry);
-    if (i < 0) return;
-    stack.splice(i, 1);
-    if (!stack.length) {
-      window.removeEventListener('keydown', onKey);
-    }
-    // Back where it was, unless that is gone, or focus has moved on into another dialog meanwhile.
-    const now = document.activeElement;
-    const elsewhere = now && now !== document.body && !root.contains(now);
-    if (previous?.isConnected && !elsewhere) focusBack(place);
-    else if (!previous?.isConnected && stack.length) (focusables(top()!.root)[0] ?? top()!.root).focus();
+    const i = open.indexOf(entry);
+    if (i >= 0) open.splice(i, 1);
   };
 }
 
-/** Whether a modal dialog is open (keys meant for the page behind it wait). */
-export const dialogOpen = (): boolean => stack.length > 0;
+/**
+ * Show `dialog` as a modal dialog until the returned function is called: Escape
+ * calls `onEscape` (if given), Tab goes round inside it, focus moves into it (to
+ * `initial`, or what has `autofocus`, or the first thing that takes it), and
+ * goes back where it was afterwards (`previous`, if focus has moved already),
+ * with the caret where it was (focusBack).
+ */
+export function openModal(dialog: HTMLDialogElement, options: { onEscape?: () => void; initial?: HTMLElement | null; previous?: FocusPlace } = {}): () => void {
+  const place = options.previous ?? focusPlace();
+  const previous = place.el;
+  const { onEscape } = options;
+  const mine = (e: Event) => (e.target as Element | null)?.closest('dialog') === dialog;
+  const onKey = (e: KeyboardEvent) => {
+    if (!mine(e)) return;
+    if (e.key === 'Escape') {
+      // Something inside answered it already (a menu open in the dialog, a field's own Escape).
+      if (e.defaultPrevented) return;
+      // Prevented, the browser does not close the dialog: Vue closes it, by `onEscape`.
+      e.preventDefault();
+      e.stopPropagation();
+      onEscape?.();
+    } else if (e.key === 'Tab') {
+      const items = focusables(dialog);
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!first || !last) {
+        e.preventDefault();
+      } else if (e.shiftKey && (active === first || active === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  // Escape with focus outside every dialog (on the page itself, as a clicked button keeps none in WebKit).
+  const onCancel = (e: Event) => {
+    e.preventDefault();
+    onEscape?.();
+  };
+  // Closed by the browser all the same (a second Escape with nothing done between, in Chromium):
+  // shown again, as only Vue closes it, and taken as Escape.
+  const onClose = () => {
+    dialog.showModal();
+    onEscape?.();
+  };
+  dialog.addEventListener('keydown', onKey);
+  dialog.addEventListener('cancel', onCancel);
+  dialog.addEventListener('close', onClose);
+  dialog.showModal();
+  const entry = {};
+  open.push(entry);
+  const initial = options.initial ?? dialog.querySelector<HTMLElement>('[autofocus]') ?? focusables(dialog)[0] ?? dialog;
+  if (initial === dialog && !dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+  initial.focus();
+  // A selection left in the text behind: WebKit types into it even with a button in here focused.
+  // (The caret is in `place`, to put back.)
+  const sel = window.getSelection();
+  if (sel?.rangeCount && !dialog.contains(sel.anchorNode)) sel.removeAllRanges();
+  return () => {
+    const i = open.indexOf(entry);
+    if (i < 0) return;
+    open.splice(i, 1);
+    dialog.removeEventListener('keydown', onKey);
+    dialog.removeEventListener('cancel', onCancel);
+    dialog.removeEventListener('close', onClose);
+    // Back where it was, unless that is gone, or focus has moved on into another dialog meanwhile.
+    const now = document.activeElement;
+    const elsewhere = !!now && now !== document.body && !dialog.contains(now);
+    // Out of the top layer first: the page behind is inert until then.
+    if (dialog.open) dialog.close();
+    if (previous?.isConnected && !elsewhere) focusBack(place);
+    else if (!previous?.isConnected) {
+      const top = [...document.querySelectorAll<HTMLDialogElement>('dialog:modal')].pop();
+      if (top) (focusables(top)[0] ?? top).focus();
+    }
+  };
+}

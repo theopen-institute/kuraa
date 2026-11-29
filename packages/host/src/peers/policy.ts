@@ -12,17 +12,16 @@
 //
 // - genesis: the first, naming the workspace's first admin, its owner. A
 //   workspace is pinned to its genesis (`kuraa.genesis`, and every invite link
-//   carries it): no other counts. Workspaces from before 0066 had none pinned;
-//   they are founded again, once (0078: legacy.ts).
+//   carries it): no other counts.
 // - grant, revoke: a person put in a group (as admin or member) or taken out.
 //   An admin of the group, or of the workspace, may. Taking someone out of the
 //   workspace takes them out of every group. Anyone may leave a group.
 // - join: whoever was let in by an invite link puts themselves in the group the
 //   link names, as it says, signed by an admin of it (the link's grant). A link
-//   for one person puts one in. A grant signed since links are let in by
-//   (`kuraa-grant/3`) counts only for whom a device in the workspace let in by
-//   the link (`admit`, in the join's past): that device checked, by its clock,
-//   that the link had not expired, so the policy needs none.
+//   for one person puts one in. A join counts only for whom a device in the
+//   workspace let in by the link (`admit`, in the join's past): that device
+//   checked, by its clock, that the link had not expired, so the policy needs
+//   none.
 // - unlink: an invite link lets no one in any more: no join by it counts but
 //   those in the unlink's past. An admin of the link's group's to make.
 //
@@ -76,7 +75,10 @@
 // members, other groups (`group:<name>`).
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
+import TinyQueue from 'tinyqueue';
+import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
+import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { ownerOf } from '@kuraa/feature-kit';
 import { documentOfFiles, filesFolderOf } from '@kuraa/kernel';
 
@@ -86,13 +88,14 @@ export type Role = 'admin' | 'member';
 export type JoinRole = Role | 'server';
 
 export type PolicyOp =
-  | { t: 'genesis'; admins: string[]; legacy: boolean }
+  /** `legacy`: always false, as every genesis has said since 0066 (0163: workspaces from before are no longer read). */
+  | { t: 'genesis'; admins: string[]; legacy: false }
   | { t: 'grant'; group: string; who: string; role: Role }
   | { t: 'revoke'; group: string; who: string; cutoff?: string[] }
   | {
       t: 'join'; group: string; role: JoinRole; link: string; once: boolean; granter: string; grant: string;
-      /** The link's expiry and maker (0071: signed in the grant, linkGrantMessage); none in a join from before. */
-      expires?: number; issuer?: string;
+      /** The link's expiry and maker (0071: signed in the grant). */
+      expires: number; issuer: string;
       /**
        * The link's own key (0121), signed in its grant (boundGrantMessage), and its
        * signature of the signing key the join is made with (linkProofMessage): only
@@ -115,13 +118,7 @@ export type PolicyOp =
   | { t: 'owner'; who: string }
   | { t: 'drop'; key: string; cutoff?: string[] }
   | { t: 'unlink'; link: string; group: string }
-  | { t: 'admit'; link: string; key: string }
-  // Made before 0078, and read only so a history that has them stays whole (what came after names them as
-  // parents): a seal of a workspace's legacy geneses, a verifier of email checks, a witness of removals
-  // (0072, gone since: it decided nothing). They count for nothing.
-  | { t: 'witness'; who: string; on: boolean }
-  | { t: 'seal'; geneses: string[] }
-  | { t: 'verifier'; key: string; url: string };
+  | { t: 'admit'; link: string; key: string };
 
 /**
  * A file's or folder's permission (0069): who may change it, and (a folder's)
@@ -166,8 +163,6 @@ export interface Clash {
 }
 
 export const WORKSPACE = 'workspace';
-const hexKey = /^[0-9a-f]{64}$/;
-const hexSig = /^[0-9a-f]{128}$/;
 const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -176,19 +171,16 @@ export const isGroupName = (name: string) => groupName.test(name);
 
 function encodeOp(op: PolicyOp): string {
   switch (op.t) {
-    case 'genesis': return ['genesis', op.admins.join(','), op.legacy ? 'legacy' : ''].join('\0');
+    case 'genesis': return ['genesis', op.admins.join(','), ''].join('\0');
     case 'grant': return ['grant', op.group, op.who, op.role].join('\0');
     case 'revoke': return ['revoke', op.group, op.who, ...(op.cutoff ? [op.cutoff.join(',')] : [])].join('\0');
-    case 'join': return ['join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, ...(op.issuer !== undefined ? [String(op.expires ?? 0), op.issuer] : []), ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : [])].join('\0');
-    case 'seal': return ['seal', op.geneses.join(',')].join('\0');
+    case 'join': return ['join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : [])].join('\0');
     case 'rule': return ['rule', op.path, op.by.join(',')].join('\0');
     case 'space': return ['space', op.id, op.audience.join(','), ...(op.nonce ? [`n:${op.nonce}`] : [])].join('\0');
     case 'rules': return ['rules', String(op.v)].join('\0');
-    case 'verifier': return ['verifier', op.key, op.url].join('\0');
     case 'perm': return ['perm', op.path, op.write ? op.write.join(',') : '-', op.read ? op.read.join(',') : '-', ...(op.space ? [op.space] : [])].join('\0');
     case 'owner': return ['owner', op.who].join('\0');
     case 'drop': return ['drop', op.key, ...(op.cutoff ? [op.cutoff.join(',')] : [])].join('\0');
-    case 'witness': return ['witness', op.who, op.on ? 'on' : 'off'].join('\0');
     case 'unlink': return ['unlink', op.link, op.group].join('\0');
     case 'admit': return ['admit', op.link, op.key].join('\0');
   }
@@ -201,23 +193,15 @@ export const policyMessage = (workspace: string, op: PolicyOp, parents: string[]
 /** An operation's hash. */
 export const opHash = (workspace: string, op: PolicyOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
 
-/** What an admin's signing key signed, before 0071, to let an invite link's holder into a group (the link's grant): not its expiry, nor its maker. */
-export const grantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean) =>
-  Buffer.from(['kuraa-grant', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone'].join('\0'));
-
 /**
- * What an admin's signing key signs to let an invite link's holder into a group
- * (0071): with when the link stops letting people in and the device that made
- * it, so no member can sign the same grant into a link that never expires.
- */
-export const linkGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
-  Buffer.from(['kuraa-grant/2', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
-
-/**
- * What an admin's signing key signs, since links are let in by (`admit`), to let
- * an invite link's holder into a group: as linkGrantMessage, and saying that a
- * join by it counts only for whom a device in the workspace let in by the link.
- * Whether the link had expired is that device's to say, as it lets them in.
+ * What an admin's signing key signed, from links let in by (`admit`, 0075) until
+ * links had keys of their own (0121), to let an invite link's holder into a group:
+ * with when the link stops letting people in and the device that made it (0071),
+ * so no member can sign the same grant into a link that never expires, and
+ * saying that a join by it counts only for whom a device in the workspace let in
+ * by the link. Whether the link had expired is that device's to say, as it lets
+ * them in. (The two grants before it, `kuraa-grant` and `kuraa-grant/2`, are no
+ * longer read: 0163.)
  */
 export const admittedGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
   Buffer.from(['kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
@@ -256,35 +240,11 @@ export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: 
   return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: crypto.sign(policyMessage(workspace, op, sorted, signer), key.secretKey).toString('hex') };
 }
 
-const sortedUnique = (list: unknown, test: RegExp): string[] | null => {
-  if (!Array.isArray(list) || list.length > 1000 || !list.every((x) => typeof x === 'string' && test.test(x))) return null;
-  const s = [...new Set(list as string[])].sort();
-  return s.join() === (list as string[]).join() ? s : null;
-};
-
-// An email entry (`email:<address>`) was a way to name someone before 0078: read, so a history that has one
-// stays whole, but an operation naming one counts for nothing (retired).
-const emailEntry = 'email:[^\\s@,]{1,64}@[^\\s@,]{1,190}\\.[^\\s@,.A-Z]{2,63}';
-const whoTest = new RegExp(`^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|${emailEntry})$`);
-const writerTest = new RegExp(`^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins|${emailEntry})$`);
-const entryTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins)$/;
+const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
+const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins)$/;
 
 /** Whether a string names someone in a group, rule or audience: an identity, a group, or the admins. */
-export const isWriter = (w: string) => entryTest.test(w);
-
-/** Whether an operation is one made before that counts for nothing now: a seal, a verifier, a witness, a legacy genesis, or one naming someone by email. */
-export function retired(op: PolicyOp): boolean {
-  const email = (list: string[] | undefined) => !!list?.some((w) => w.startsWith('email:'));
-  switch (op.t) {
-    case 'seal': case 'verifier': case 'witness': return true;
-    case 'genesis': return op.legacy;
-    case 'grant': case 'revoke': return op.who.startsWith('email:');
-    case 'rule': return email(op.by);
-    case 'space': return email(op.audience);
-    case 'perm': return email(op.write) || email(op.read);
-    default: return false;
-  }
-}
+export const isWriter = (w: string) => writerTest.test(w);
 
 /** Whether a path is in a folder named as one beside a document is (`<document>.<suffix>/`): its last part has a dot past its start. */
 export function companionShaped(path: string): boolean {
@@ -337,90 +297,48 @@ export function isRulePath(path: string): boolean {
   return parts.every((p) => p !== '' && p !== '.' && p !== '..');
 }
 
+const group = z.string().regex(groupName);
+const role = z.enum(['admin', 'member']);
+const linkId = z.string().regex(/^[0-9a-f]{16}$/);
+const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
+const cutoff = sortedUnique(commit).optional();
+const who = z.string().regex(whoTest);
+const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
+
+/** A policy operation as it travels (0163), checked for shape (not for who may make it). */
+export const policyOp = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
+  z.object({ t: z.literal('grant'), group, who, role }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff }),
+  z.object({
+    t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
+    expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
+  })
+    // A link's key and its proof (0121): both, or neither. A server's join (0099): for the workspace alone; what it reads, only a server's.
+    .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
+    .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
+    .refine((o) => o.reads === undefined || o.role === 'server'),
+  z.object({ t: z.literal('rules'), v: z.int().min(13).max(10_000) }),
+  z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
+  z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
+  z.object({ t: z.literal('owner'), who: hexKey }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff }),
+  z.object({ t: z.literal('unlink'), link: linkId, group }),
+  z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
+  z.object({
+    t: z.literal('perm'), path: z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)),
+    write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional(),
+  })
+    // A folder's own space (0072): only with who reads it.
+    .refine((o) => o.space === undefined || o.read !== undefined),
+]);
+
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
-export function readOp(v: unknown): PolicyOp | null {
-  if (!v || typeof v !== 'object') return null;
-  const o = v as Record<string, unknown>;
-  const role = (r: unknown): r is Role => r === 'admin' || r === 'member';
-  switch (o.t) {
-    case 'genesis': {
-      const admins = sortedUnique(o.admins, hexKey);
-      return admins && typeof o.legacy === 'boolean' ? { t: 'genesis', admins, legacy: o.legacy } : null;
-    }
-    case 'grant':
-      return typeof o.group === 'string' && groupName.test(o.group) && typeof o.who === 'string' && whoTest.test(o.who) && role(o.role)
-        ? { t: 'grant', group: o.group, who: o.who, role: o.role } : null;
-    case 'revoke': {
-      if (typeof o.group !== 'string' || !groupName.test(o.group) || typeof o.who !== 'string' || !whoTest.test(o.who)) return null;
-      if (o.cutoff === undefined) return { t: 'revoke', group: o.group, who: o.who };
-      const cutoff = sortedUnique(o.cutoff, /^[0-9a-f]{40,64}$/);
-      return cutoff ? { t: 'revoke', group: o.group, who: o.who, cutoff } : null;
-    }
-    case 'join': {
-      // A server's join (0099): for the workspace alone. A link's key and its proof (0121): both, or neither; and only
-      // with the link's maker and expiry. What a server reads: only for a server's.
-      const bound = o.linkKey !== undefined || o.linkProof !== undefined;
-      if (bound && !(typeof o.linkKey === 'string' && hexKey.test(o.linkKey) && typeof o.linkProof === 'string' && hexSig.test(o.linkProof) && typeof o.issuer === 'string')) return null;
-      if (o.reads !== undefined && !(o.reads === 'all' && o.role === 'server')) return null;
-      return typeof o.group === 'string' && groupName.test(o.group) && (role(o.role) || (o.role === 'server' && o.group === WORKSPACE)) && typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link)
-        && typeof o.once === 'boolean' && typeof o.granter === 'string' && hexKey.test(o.granter) && typeof o.grant === 'string' && hexSig.test(o.grant)
-        && (o.issuer === undefined || (typeof o.issuer === 'string' && hexKey.test(o.issuer) && typeof o.expires === 'number' && Number.isSafeInteger(o.expires) && o.expires >= 0))
-        ? {
-          t: 'join', group: o.group, role: o.role as JoinRole, link: o.link, once: o.once, granter: o.granter, grant: o.grant,
-          ...(typeof o.issuer === 'string' ? { expires: o.expires as number, issuer: o.issuer } : {}),
-          ...(bound ? { linkKey: o.linkKey as string, linkProof: o.linkProof as string } : {}),
-          ...(o.reads === 'all' ? { reads: 'all' as const } : {}),
-        } : null;
-    }
-    case 'rules':
-      return typeof o.v === 'number' && Number.isInteger(o.v) && o.v >= 13 && o.v <= 10_000 ? { t: 'rules', v: o.v } : null;
-    case 'seal': {
-      const geneses = sortedUnique(o.geneses, hexKey);
-      return geneses && geneses.length ? { t: 'seal', geneses } : null;
-    }
-    case 'rule': {
-      const by = sortedUnique(o.by, writerTest);
-      return typeof o.path === 'string' && isRulePath(o.path) && by ? { t: 'rule', path: o.path, by } : null;
-    }
-    case 'space': {
-      const audience = sortedUnique(o.audience, writerTest);
-      if (o.nonce !== undefined && !(typeof o.nonce === 'string' && /^[0-9a-f]{32}$/.test(o.nonce))) return null;
-      return typeof o.id === 'string' && /^[0-9a-f]{32}$/.test(o.id) && audience && audience.length ? { t: 'space', id: o.id, audience, ...(typeof o.nonce === 'string' ? { nonce: o.nonce } : {}) } : null;
-    }
-    case 'verifier':
-      return typeof o.key === 'string' && hexKey.test(o.key) && typeof o.url === 'string' && o.url.length <= 500 && (o.url === '' || /^https?:\/\/\S+$/.test(o.url))
-        ? { t: 'verifier', key: o.key, url: o.url } : null;
-    case 'owner':
-      return typeof o.who === 'string' && hexKey.test(o.who) ? { t: 'owner', who: o.who } : null;
-    case 'witness':
-      return typeof o.who === 'string' && hexKey.test(o.who) && typeof o.on === 'boolean' ? { t: 'witness', who: o.who, on: o.on } : null;
-    case 'drop': {
-      if (typeof o.key !== 'string' || !hexKey.test(o.key)) return null;
-      if (o.cutoff === undefined) return { t: 'drop', key: o.key };
-      const cutoff = sortedUnique(o.cutoff, /^[0-9a-f]{40,64}$/);
-      return cutoff ? { t: 'drop', key: o.key, cutoff } : null;
-    }
-    case 'unlink':
-      return typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link) && typeof o.group === 'string' && groupName.test(o.group) ? { t: 'unlink', link: o.link, group: o.group } : null;
-    case 'admit':
-      return typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link) && typeof o.key === 'string' && hexKey.test(o.key) ? { t: 'admit', link: o.link, key: o.key } : null;
-    case 'perm': {
-      if (typeof o.path !== 'string' || !(isRulePath(o.path) || /^h:[0-9a-f]{64}$/.test(o.path))) return null;
-      const write = o.write === undefined ? undefined : sortedUnique(o.write, writerTest);
-      const read = o.read === undefined ? undefined : sortedUnique(o.read, writerTest);
-      if (write === null || read === null || (write && !write.length) || (read && !read.length)) return null;
-      // A folder's own space (0072): only with who reads it.
-      if (o.space !== undefined && (typeof o.space !== 'string' || !/^[0-9a-f]{32}$/.test(o.space) || !read)) return null;
-      return { t: 'perm', path: o.path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(typeof o.space === 'string' ? { space: o.space } : {}) };
-    }
-    default:
-      return null;
-  }
-}
+export const readOp = (v: unknown): PolicyOp | null => parsed(policyOp, v);
 
 /** Whether an entry is as its signer made it, for this workspace: shape, hash and signature. */
 export function entrySigned(workspace: string, e: PolicyEntry): boolean {
-  if (!hexKey.test(e.signer) || !hexSig.test(e.proof) || !e.parents.every((p) => hexKey.test(p))) return false;
+  if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
   if (e.id !== opHash(workspace, e.op, e.parents, e.signer)) return false;
   return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));
@@ -447,7 +365,7 @@ function together(lists: string[][]): string[] {
 
 export interface PolicyContext {
   workspace: string;
-  /** The genesis this workspace is pinned to; null: none (a workspace from before 0066, until founded again: legacy.ts). */
+  /** The genesis this workspace is pinned to; null: none (no policy yet). */
   pin: string | null;
   /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
   personOf(signingKey: string): string | null;
@@ -723,7 +641,7 @@ export function evaluate(entries: PolicyEntry[], ctx: PolicyContext): Policy {
   const byId = new Map<string, PolicyEntry>();
   for (const e of entries) if (!byId.has(e.id)) byId.set(e.id, e);
   const order = linearize(byId);
-  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis' && !e.op.legacy) : undefined;
+  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
   if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
   const first = apply(order, genesis, ctx);
   // The owner said the workspace is judged by later rules (0121): its whole history judged again by them, as far as
@@ -740,7 +658,9 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
   // How many of each one's parents are not in the order yet, and which name each as a parent.
   const missing = new Map<PolicyEntry, number>();
   const children = new Map<string, PolicyEntry[]>();
-  const ready = new Heap<PolicyEntry>((a, b) => a.id < b.id);
+  // The least ID on top: so the one order takes time growing with its length, not its square. IDs are each one's
+  // own (byId), so which is least never depends on how the queue holds them.
+  const ready = new TinyQueue<PolicyEntry>([], (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const e of byId.values()) {
     if ((e.op.t === 'genesis') !== (e.parents.length === 0)) continue;
     const parents = [...new Set(e.parents)];
@@ -763,41 +683,6 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
     }
   }
   return out;
-}
-
-/** A binary heap, the least on top: so the one order takes time growing with its length, not its square. */
-class Heap<T> {
-  private readonly items: T[] = [];
-  constructor(private readonly less: (a: T, b: T) => boolean) {}
-
-  push(x: T): void {
-    const a = this.items;
-    a.push(x);
-    for (let i = a.length - 1; i > 0;) {
-      const up = (i - 1) >> 1;
-      if (!this.less(a[i]!, a[up]!)) break;
-      [a[i], a[up]] = [a[up]!, a[i]!];
-      i = up;
-    }
-  }
-
-  pop(): T | undefined {
-    const a = this.items;
-    const top = a[0];
-    const last = a.pop();
-    if (!a.length || last === undefined) return top;
-    a[0] = last;
-    for (let i = 0; ;) {
-      const l = 2 * i + 1;
-      let m = i;
-      if (l < a.length && this.less(a[l]!, a[m]!)) m = l;
-      if (l + 1 < a.length && this.less(a[l + 1]!, a[m]!)) m = l + 1;
-      if (m === i) break;
-      [a[i], a[m]] = [a[m]!, a[i]!];
-      i = m;
-    }
-    return top;
-  }
 }
 
 /** What a policy is made of, as operations are applied to it. */
@@ -927,8 +812,8 @@ interface Env {
   /** Removals (0078): whom each takes out of a group (or unmakes an admin of it), and where. */
   removal: Map<string, { person: string; group: string; kind: 'out' | 'demote' }>;
   ctx: PolicyContext;
-  /** Grants in joins, checked once each: whether by a link let in by (`/3`), and whether signed at all. */
-  grants: Map<string, { admitted: boolean; ok: boolean }>;
+  /** Grants in joins, checked once each: whether signed. */
+  grants: Map<string, boolean>;
   /** The rules judged by (0121): 12, or the owner's `rules` once one counts (evaluate: a second pass). */
   rules: number;
   /** Everyone ever made an admin, or the owner, anywhere in the history (0121): only the owner overrides what they are. */
@@ -940,29 +825,21 @@ interface Env {
 /** What allowed() needs of the environment. */
 type Judging = Pick<Env, 'grants' | 'ctx' | 'rules' | 'everAdmins' | 'nonceSpaces'>;
 
-/** A join's grant, checked once. */
-function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): { admitted: boolean; ok: boolean } {
+/** Whether a join's grant is signed, checked once: as a link of its own key (0121), or one from before it (`/3`). */
+function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
   const had = env.grants.get(e.id);
-  if (had) return had;
+  if (had !== undefined) return had;
   const op = e.op;
-  if (op.t !== 'join') return { admitted: false, ok: false };
+  if (op.t !== 'join') return false;
   const ctx = env.ctx;
   const signed = (m: Buffer) => crypto.verify(m, Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
   // A link of its own key (0121): its grant names the key, and the key signed this join's signing key; else nothing.
-  if (op.linkKey) {
-    const bound = op.issuer !== undefined && signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer, op.linkKey, op.reads ?? ''))
-      && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'));
-    const out = { admitted: bound, ok: bound };
-    env.grants.set(e.id, out);
-    return out;
-  }
-  const admitted = op.issuer !== undefined && signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer));
-  const ok = admitted || signed(op.issuer !== undefined
-    ? linkGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer)
-    : grantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once));
-  const out = { admitted, ok };
-  env.grants.set(e.id, out);
-  return out;
+  const ok = op.linkKey
+    ? signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
+      && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'))
+    : signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer));
+  env.grants.set(e.id, ok);
+  return ok;
 }
 
 /** Whether `by` may make operation `e`, with the policy as `s` (its past) has it. */
@@ -973,8 +850,8 @@ function allowed(e: PolicyEntry, by: string, s: State, env: Judging): boolean {
   // By the rules of 0121: what anyone ever made an admin, or the owner, is, only the owner undoes (or they themselves):
   // judged by who they ever were, not who they were in the operation's past, which its maker chooses (its parents).
   const guarded = (who: string | null) => env.rules >= 13 && !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
-  // Signed by a key dropped in its past: no one's word (0072). Made before 0078, of a kind that counts for nothing now.
-  if (s.dropped.has(e.signer) || retired(op)) return false;
+  // Signed by a key dropped in its past: no one's word (0072).
+  if (s.dropped.has(e.signer)) return false;
   switch (op.t) {
     case 'grant': {
       const nested = op.who.startsWith('group:');
@@ -1003,17 +880,17 @@ function allowed(e: PolicyEntry, by: string, s: State, env: Judging): boolean {
     case 'join': {
       // Not by a link unlinked in its past.
       if (s.unlinked.has(`${op.link} ${op.group}`)) return false;
-      const grant = grantOf(e, env);
-      // A grant since links are let in by: only for whom a device in the workspace let in by it, in its past.
-      if (grant.admitted && !s.admitted.has(`${op.link} ${e.signer}`)) return false;
+      if (!grantOf(e, env)) return false;
+      // Only for whom a device in the workspace let in by the link, in its past.
+      if (!s.admitted.has(`${op.link} ${e.signer}`)) return false;
       // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
       // as its admit would otherwise let anyone in by any such link's grant, which every join by it carries, expired or not.
-      if (grant.admitted && !op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return false;
-      const granter = grant.ok ? env.ctx.personOf(op.granter) : null;
+      if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return false;
+      const granter = env.ctx.personOf(op.granter);
       // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
       // one's (made by the key itself: by), not one already.
       if (op.role === 'server') {
-        return grant.admitted && op.group === WORKSPACE && op.once && by === e.signer && now.isOwner(granter) && !s.servers.has(e.signer) && !s.usedLinks.has(op.link) && (op.reads ?? 'all') === 'all';
+        return op.group === WORKSPACE && op.once && by === e.signer && now.isOwner(granter) && !s.servers.has(e.signer) && !s.usedLinks.has(op.link) && (op.reads ?? 'all') === 'all';
       }
       // A link that makes admins of the workspace, only the owner's (0070).
       if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return false;
@@ -1059,9 +936,6 @@ function allowed(e: PolicyEntry, by: string, s: State, env: Judging): boolean {
       // The owner's to say (0121).
       return now.isOwner(by);
     case 'genesis':
-    case 'seal':
-    case 'verifier':
-    case 'witness':
       return false;
   }
 }
@@ -1179,9 +1053,6 @@ function effect(e: PolicyEntry, by: string, s: State, env: Env): boolean {
       s.rules = Math.max(s.rules, op.v);
       return true;
     case 'genesis':
-    case 'seal':
-    case 'verifier':
-    case 'witness':
       return false;
   }
 }

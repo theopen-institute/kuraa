@@ -253,8 +253,6 @@ export interface RulesInfo {
    * may make the one that lost again (an admin, as the change needs).
    */
   clashes: ClashInfo[];
-  /** A workspace from before 0066, to be founded again (0078): its owner's name (null: none, any admin may), and whether this person may. Null: founded. */
-  refound: { owner: string | null; may: boolean } | null;
 }
 
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
@@ -1513,15 +1511,7 @@ export class Peers {
       })),
       // Everyone sees them (every device holds the operations anyway); admins may make the one that lost again (0078).
       clashes: await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown),
-      refound: await this.refoundInfo(me, names),
     };
-  }
-
-  /** A workspace from before 0066 (0078): who may found it again, as this device's last legacy policy says; null once it is founded. */
-  private async refoundInfo(me: string | null, names: Map<string, string>): Promise<RulesInfo['refound']> {
-    const snap = await this.node.identity.legacySnapshot();
-    if (!snap) return null;
-    return { owner: snap.owner ? names.get(snap.owner) ?? `${snap.owner.slice(0, 8)}…` : null, may: await this.node.identity.mayRefound(me) };
   }
 
   /** Make a clash's losing change again, on purpose, after both (0078): as this person's, if they may. */
@@ -1529,18 +1519,6 @@ export class Peers {
     if (!(await this.node.person())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.redo(op, await this.node.signingKeyNow(), await this.node.branchTips());
-    } catch (e) {
-      throw new NotAllowed((e as Error).message);
-    }
-    await this.node.membersChanged();
-  }
-
-  /** Found a workspace from before 0066 again (0078): this person its owner, everyone as they were here. */
-  async refound(): Promise<void> {
-    const person = await this.node.person();
-    if (!person) throw new NotAllowed('This computer has no identity');
-    try {
-      await this.node.identity.refound(person.id, await this.node.signingKeyNow());
     } catch (e) {
       throw new NotAllowed((e as Error).message);
     }

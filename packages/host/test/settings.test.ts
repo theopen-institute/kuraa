@@ -84,6 +84,40 @@ describe('settings', () => {
     expect(() => settingsFrom({ dataDir: 'data' }, true)).toThrow(/whole path/);
   });
 
+  // Each field's schema (0162): strictly, what is wrong said in its own words; leniently, the default.
+  const wrong: [Record<string, unknown>, string, Partial<typeof DEFAULT_SETTINGS>][] = [
+    [{ memory: '4 apples' }, 'The memory limit should be a size such as 4g or 512m, not “4 apples”.', { memory: null }],
+    [{ disk: '-1g' }, 'The disk limit should be a size such as 2g or 500m, not “-1g”.', { disk: null }],
+    [{ cpus: '0.05' }, 'The number of CPUs should be at least 0.1.', { cpus: null }],
+    [{ saveSeconds: 0.1 }, 'Writing edits to the file should be between 0.2 and 3600 seconds.', { saveSeconds: null }],
+    [{ versionSeconds: 3601 }, 'Saving a version should be between 1 and 3600 seconds.', { versionSeconds: null }],
+    [{ dataDir: 'here' }, "The folder for packages and tools should be a whole path, starting from the top of the computer's folders, not “here”.", { dataDir: null }],
+    [{ workspaces: './w' }, "The folder for new workspaces should be a whole path, starting from the top of the computer's folders, not “./w”.", { workspaces: null }],
+    [{ bootstrap: ['a.b:1', 'a.b:99999'] }, '“a.b:99999” is not an address; write it as host:port, such as node.example.org:49737.', { bootstrap: ['a.b:1'] }],
+    [{ relays: ['f'.repeat(63)] }, `“${'f'.repeat(63)}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`, { relays: [] }],
+    [{ formats: ['', ' '] }, 'Turn on at least one kind of document.', { formats: null }],
+  ];
+  it.each(wrong)('%j: refused saying so when saved, the default when read', (given, message, lenient) => {
+    expect(() => settingsFrom(given, true)).toThrow(message);
+    expect(settingsFrom(given)).toEqual({ ...DEFAULT_SETTINGS, ...lenient });
+  });
+
+  // What is not of the right kind at all is as if not said, strictly too (as before 0162).
+  it.each([
+    [{ runCode: 'no' }, { runCode: true }],
+    [{ allowInstalls: 0 }, { allowInstalls: true }],
+    [{ environment: 3 }, { environment: null }],
+    [{ rImages: 'x' }, { rImages: [] }],
+    [{ features: [] }, { features: [] }],
+    [{ features: 'search' }, { features: null }],
+    [{ cpus: 'many' }, { cpus: null }],
+    [{ memory: ['4g'] }, { memory: null }],
+    [{ relays: ['AB'.repeat(32), 'ab'.repeat(32)] }, { relays: ['ab'.repeat(32)] }],
+  ] as [Record<string, unknown>, Partial<typeof DEFAULT_SETTINGS>][])('%j: as if not said, saved or read', (given, expected) => {
+    expect(settingsFrom(given, true)).toEqual({ ...DEFAULT_SETTINGS, ...expected });
+    expect(settingsFrom(given)).toEqual({ ...DEFAULT_SETTINGS, ...expected });
+  });
+
   it('pass over, when read from disk, what is wrong', () => {
     expect(settingsFrom({ memory: 'lots', cpus: -1, bootstrap: ['nope', 'a.b:1'], relays: ['nope', 'AB'.repeat(32)], formats: [], workspaces: 'relative' })).toMatchObject({
       memory: null, cpus: null, bootstrap: ['a.b:1'], relays: ['ab'.repeat(32)], formats: null, workspaces: null,

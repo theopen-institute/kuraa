@@ -524,3 +524,36 @@ describe('what a feature keeps on this device (0125)', () => {
     }
   });
 });
+
+// The contract's shape as a zod schema (0162): each way a feature can be wrong, in the words it is refused with.
+describe('the feature contract, checked', () => {
+  const room = marksFeature.room!;
+  const wrong: [string, unknown, string][] = [
+    ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
+    ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
+    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.`],
+    ['an id with capitals', { ...marksFeature, id: 'Marks' }, 'the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter.'],
+    ['no id', { ...marksFeature, id: undefined }, 'a feature needs an id of lower-case letters, digits and dashes, starting with a letter.'],
+    ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
+    ['an @ name', { ...marksFeature, names: ['@x'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
+    ['the name ..', { ...marksFeature, names: ['..'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
+    ['no label', { ...marksFeature, label: '' }, 'the feature "marks" needs a label.'],
+    ['a suffix with no dot', { ...marksFeature, companions: ['marks'] }, 'the feature "marks": "marks" is not a companion suffix (a dot, then letters, digits, dots and dashes).'],
+    ['a room in no companion', { ...marksFeature, room: { ...room, companion: '.other' } }, 'the feature "marks": its room is kept in ".other", which is not one of its companions.'],
+    ['a room with no extension', { ...marksFeature, room: { ...room, extension: 'json' } }, 'the feature "marks": its room\'s files need an extension (".json").'],
+    ['a room with no write()', { ...marksFeature, room: { ...room, write: 'yes' } }, 'the feature "marks": its room needs seed() and write().'],
+    ['requiring itself', { ...marksFeature, requires: ['marks'] }, 'the feature "marks": what it requires is a list of other features\' ids.'],
+    ['requiring no id', { ...marksFeature, requires: ['Not An Id'] }, 'the feature "marks": what it requires is a list of other features\' ids.'],
+    ['a point not its own', { ...markLengthsFeature, provides: [MARK_NOTES] }, 'the feature "mark-lengths": it provides marks.notes, which is not under its own id (mark-lengths.…).'],
+  ];
+  it.each(wrong)('%s', (_why, feature, message) => {
+    expect(() => checkFeatures([feature])).toThrow(message);
+  });
+
+  it('takes features that keep to it, as they are', () => {
+    const checked = checkFeatures([marksFeature, markLengthsFeature, searchFeature]);
+    expect(checked[0]).toBe(marksFeature);
+    expect(checked.map((f) => f.id)).toEqual(['marks', 'mark-lengths', 'search']);
+    expect(() => checkFeatures([marksFeature, { ...markLengthsFeature, companions: marksFeature.companions }])).toThrow(/the companion suffix ".*" is the feature "marks"'s already/);
+  });
+});

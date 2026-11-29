@@ -21,7 +21,7 @@ person's, whatever vouches for it).
 | `genesis` | the workspace's first admin, its owner | no one: it is the root (below) |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
-| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked in its past. A grant signed since links are let in by (`kuraa-grant/3`): only with an `admit` of its signing key by that link in its past. A grant signed since links have keys of their own (`kuraa-grant/4`, [0121](decisions/0121-server-review.md)): with that too, and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
+| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked in its past. Only with an `admit` of its signing key by that link in its past, and a grant signed with the link's expiry and maker (`kuraa-grant/3`). A grant signed since links have keys of their own (`kuraa-grant/4`, [0121](decisions/0121-server-review.md)): with that too, and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
 | `unlink` | an invite link lets no one into its group any more | an admin of the group |
 | `owner` | someone in the workspace is the owner now | the owner |
@@ -30,10 +30,11 @@ person's, whatever vouches for it).
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `rules` | the version of these rules the workspace is judged by (13; none: 12) | the owner ([0121](decisions/0121-server-review.md)) |
 
-Made before [0078](decisions/0078-restrictive-wins.md) and read only so a history that has them stays
-whole (what came after names them as parents), counting for nothing: `seal`, `verifier`, `witness`
-(retired after 0078: it decided nothing), a legacy genesis, and any operation naming someone by email (`email:`). Records that are not operations of
-the policy and are no longer taken: attestations (`attest`) and trustee rotations (`trot`).
+Operations made before [0078](decisions/0078-restrictive-wins.md) are no longer read
+([0163](decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
+genesis, an operation naming someone by email (`email:`), and a join by a grant from before links
+were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`), trustee rotations
+(`trot`), or rotations naming trustees. Each is refused as a record of no known kind.
 
 ## Working it out
 
@@ -240,16 +241,12 @@ Nothing here reads a device's clock: devices that read theirs differently would 
 policies. An invite link's expiry is checked by the device that lets its holder in, by its clock,
 when it does (`admit`), and a link revoked is unlinked.
 
-## A workspace from before 0066
+## No genesis pinned
 
-One with no genesis pinned counts no operation here. Each device works out its legacy policy the one
-last time, as it did before (`legacy.ts`, with its `legacy.json`), and keeps it (`legacy-last.json`):
-until the workspace is founded again, that is its policy, as it was, nothing new counting. Its owner
-(where it has none, one of its admins; with no policy at all, anyone in it) founds it again: a new
-genesis naming them, then everyone, every permission and space, every computer dropped and every
-person taken out (with their cutoffs) put back as their device had them. Each device pins to such a
-genesis once it holds one signed by whoever its own last legacy policy lets, naming its signer (the
-lowest, if more than one); never to any other ([0078](decisions/0078-restrictive-wins.md)).
+A workspace with no genesis pinned has no policy: it counts no operation, and none can be made in
+it. Workspaces from before 0066 were such, and were founded again by their owners (0078); since
+[0163](decisions/0163-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
+not founded again.
 
 ## What it does not decide
 

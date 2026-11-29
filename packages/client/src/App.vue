@@ -115,7 +115,8 @@ let viewAsked = 0;
 const historyOpen = ref(false);
 const showSource = ref(false);
 /** The document's ⋯ menu, if open: where it opens (under its button). */
-const docMenu = shallowRef<{ top: number; right: number } | null>(null);
+/** The ⋯ menu, open under its button. */
+const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
@@ -220,7 +221,7 @@ function onFullscreen() {
 function onPageAloneKey(e: KeyboardEvent) {
   if (!pageAlone.value || e.key !== 'Escape') return;
   // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
-  if (document.querySelector('[role="dialog"], [role="menu"], .modal-backdrop')) return;
+  if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return;
   e.preventDefault();
   e.stopPropagation();
   fh.setPageAlone(false);
@@ -402,9 +403,9 @@ const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value
 const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, openDoc()) : []);
 /** What features show on a past version, with what was kept beside the document then. */
 const pastFeatures = computed(() => (viewing.value?.commit && path.value && type.value ? fh.pastEditors(path.value, type.value, viewing.value.commit) : undefined));
+/** The ⋯ button opens its menu, and closes it when open. */
 function openDocMenu(e: MouseEvent) {
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  docMenu.value = { top: r.bottom + 4, right: window.innerWidth - r.right };
+  docMenu.value = docMenu.value ? null : { anchor: e.currentTarget as HTMLElement };
 }
 
 /**
@@ -1365,7 +1366,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             class="document-menu-button"
             :title="S.docMenu.title"
             :aria-label="S.docMenu.label"
-            aria-haspopup="dialog"
+            aria-haspopup="menu"
             :aria-expanded="!!docMenu"
             data-testid="document-menu-button"
             @click="openDocMenu"
@@ -1512,7 +1513,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
 
     <DocumentMenu
       v-if="docMenu && path && type && !viewing"
-      :at="docMenu"
+      :anchor="docMenu.anchor"
       :shared="sharedWithDevices"
       :read-only="readOnly"
       :name="fileName"

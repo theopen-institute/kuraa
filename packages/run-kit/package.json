@@ -7,6 +7,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/session": "workspace:*"
+    "@kuraa/session": "workspace:*",
+    "which": "7.0.0"
+  },
+  "devDependencies": {
+    "@types/which": "3.0.4"
   }
 }

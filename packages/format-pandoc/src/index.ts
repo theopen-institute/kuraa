@@ -55,8 +55,10 @@ export const DOCUMENT_ICON: FileIcon = {
  * columns' widths), not raw text, so merges of one differ (0102).
  * 5: display math that is not a block of its own (`$$\begin{aligned}`, `$$ x $$`)
  * is math within its paragraph, and no longer takes in the rest of the file (0136).
+ * 6: a table's cells have prosemirror-tables' spans (always 1), and a pipe table's
+ * short rows are read as wide as the rest (0159).
  */
-export const PANDOC_VERSION = 5;
+export const PANDOC_VERSION = 6;
 
 export const pandocNodeViews: Record<string, NodeViewHint> = {
   code_block: { kind: 'code', languageAttr: 'info' },

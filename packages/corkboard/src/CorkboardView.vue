@@ -7,7 +7,11 @@
 // folder's, that folder here. A synopsis (on a card, and in the outline), a
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
+import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
+import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
+import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/contract';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -133,31 +137,70 @@ const statuses = computed(() => [...new Set([...DEFAULT_STATUSES, ...Object.valu
 const labels = computed(() => [...new Set(Object.values(cards.value.documents).map((c) => c.label).filter((s): s is string => !!s))]);
 
 // Arranging: dragged between cards (before or after one, by the side the pointer is on) or rows (above or below).
+// The drag is Pragmatic drag and drop's (0161): what is dragged is kept in the page, by this board, so only this
+// board's cards and rows are taken; the one last pointed at stays where it lands while the pointer is between two
+// (sticky), as long as it is on the board (a drop target itself, for that).
+const board = Symbol('board');
 const dragging = ref<string | null>(null);
 const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
-function dragStart(e: DragEvent, i: Item) {
-  dragging.value = i.path;
-  e.dataTransfer?.setData('text/plain', i.path);
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+const ours = (data: Record<string | symbol, unknown>) => data.board === board && typeof data.path === 'string';
+const pathOf = new WeakMap<HTMLElement, string>();
+const stops = new WeakMap<HTMLElement, () => void>();
+/** A card or a row, attached to the drag as it is drawn, let go of as it goes. */
+const vArrange: Directive<HTMLElement, string> = {
+  mounted(el, { value }) {
+    pathOf.set(el, value);
+    stops.set(el, combine(
+      draggable({ element: el, getInitialData: () => ({ board, path: pathOf.get(el) }) }),
+      dropTargetForElements({
+        element: el,
+        canDrop: ({ source }) => ours(source.data) && source.data.path !== pathOf.get(el),
+        getIsSticky: () => true,
+        getData: ({ input, element }) => attachClosestEdge({ path: pathOf.get(el) }, { input, element, allowedEdges: props.mode === 'cards' ? ['left', 'right'] : ['top', 'bottom'] }),
+      }),
+    ));
+  },
+  updated(el, { value }) {
+    pathOf.set(el, value);
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
+/** The cards or the rows together: a drop between two lands by the one last pointed at; off them, nowhere. */
+const vBoard: Directive<HTMLElement> = {
+  mounted(el) {
+    stops.set(el, dropTargetForElements({ element: el, canDrop: ({ source }) => ours(source.data) }));
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
+/** Where the drag would land now: beside the card or row it is over (or was last). */
+function landing(targets: { data: Record<string | symbol, unknown> }[]): { path: string; side: 'before' | 'after' } | null {
+  const target = targets.find((t) => t.data.path !== undefined)?.data;
+  const edge = target && extractClosestEdge(target);
+  return target && edge ? { path: target.path as string, side: edge === 'left' || edge === 'top' ? 'before' : 'after' } : null;
 }
-function dragOver(e: DragEvent, i: Item) {
-  if (!dragging.value || dragging.value === i.path) return;
-  e.preventDefault();
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  const before = props.mode === 'cards' ? e.clientX < box.left + box.width / 2 : e.clientY < box.top + box.height / 2;
-  dropAt.value = { path: i.path, side: before ? 'before' : 'after' };
+function shown(at: { path: string; side: 'before' | 'after' } | null) {
+  if (at?.path !== dropAt.value?.path || at?.side !== dropAt.value?.side) dropAt.value = at;
 }
-function dragEnd() {
-  dragging.value = null;
-  dropAt.value = null;
-}
-function drop(e: DragEvent) {
-  const from = dragging.value;
-  const at = dropAt.value;
-  dragEnd();
-  if (!from || !at) return;
-  e.preventDefault();
+const stopDrag = monitorForElements({
+  canMonitor: ({ source }) => ours(source.data),
+  onDragStart: ({ source }) => {
+    dragging.value = source.data.path as string;
+  },
+  onDrag: ({ location }) => shown(landing(location.current.dropTargets)),
+  onDropTargetChange: ({ location }) => shown(landing(location.current.dropTargets)),
+  onDrop: ({ source, location }) => {
+    const at = landing(location.current.dropTargets);
+    dragging.value = null;
+    dropAt.value = null;
+    if (at) arrange(source.data.path as string, at);
+  },
+});
+onBeforeUnmount(stopDrag);
+function arrange(from: string, at: { path: string; side: 'before' | 'after' }) {
   const name = nameOf(from);
   const rest = items.value.map((i) => i.name).filter((n) => n !== name);
   const by = nameOf(at.path);
@@ -230,19 +273,16 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
     <p v-if="!items.length" class="cork-empty">{{ S.empty }}</p>
 
     <!-- The corkboard: a card for each, in the folder's order. -->
-    <ul v-else-if="mode === 'cards'" class="cork-cards" :title="S.dragHint" @dragover.prevent @drop="drop">
+    <ul v-else-if="mode === 'cards'" v-board class="cork-cards" :title="S.dragHint">
       <li
         v-for="i in items"
         :key="i.path"
+        v-arrange="i.path"
         :class="['cork-card', `cork-${i.kind}`, dropClass(i), { dragging: dragging === i.path }]"
         :style="docCard(i)?.label ? { '--label': labelColour(docCard(i)!.label!) } : undefined"
-        draggable="true"
         :data-testid="`card:${i.path}`"
         :data-path="i.path"
         @keydown="nudge($event, i)"
-        @dragstart="dragStart($event, i)"
-        @dragend="dragEnd"
-        @dragover="dragOver($event, i)"
       >
         <button type="button" class="cork-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i)"><FileIcon class="cork-icon" :icon="i.icon" />{{ i.title }}</button>
         <template v-if="i.kind === 'document'">
@@ -278,22 +318,19 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
     </ul>
 
     <!-- The outline: two lines for each: its title and its details in columns; below, its synopsis, indented. Edited in place. -->
-    <div v-else class="cork-rows" role="table" @dragover.prevent @drop="drop">
+    <div v-else v-board class="cork-rows" role="table">
       <div class="cork-rows-head" role="row">
         <span role="columnheader">{{ S.columns.title }}</span><span role="columnheader">{{ S.columns.label }}</span><span role="columnheader">{{ S.columns.status }}</span><span role="columnheader" class="num">{{ S.columns.words }}</span><span role="columnheader" class="num">{{ S.columns.target }}</span>
       </div>
       <div
         v-for="i in items"
         :key="i.path"
+        v-arrange="i.path"
         :class="['cork-row', `cork-${i.kind}`, dropClass(i), { dragging: dragging === i.path }]"
         role="row"
-        draggable="true"
         :data-testid="`row:${i.path}`"
         :data-path="i.path"
         @keydown="nudge($event, i)"
-        @dragstart="dragStart($event, i)"
-        @dragend="dragEnd"
-        @dragover="dragOver($event, i)"
       >
         <span class="cork-row-title" role="cell">
           <span v-if="docCard(i)?.label" class="cork-dot" :style="{ background: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />

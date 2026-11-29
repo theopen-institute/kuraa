@@ -22,7 +22,7 @@ import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
 import { standardRunComponents } from '@kuraa/run-components';
-import { keptKey, startHub, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
+import { keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -146,9 +146,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Readable only by whoever runs it: it holds the access code. Written whole (a command reading it meanwhile finds
   // the old or the new), and as soon as the API listens. Not written (a full disk): the server goes on, and says so.
   try {
-    const tmp = `${file}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(address, null, 1), { mode: 0o600 });
-    await rename(tmp, file);
+    await writePrivate(file, JSON.stringify(address, null, 1));
   } catch (e) {
     o.log?.(`could not write ${file} (${(e as Error).message}): kuraa-host server join and list cannot find this server until it can`);
   }

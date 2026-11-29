@@ -20,7 +20,7 @@ import {
 } from '@kuraa/run-kit';
 import { R_DRIVER, REPLY_PREFIX } from './driver.js';
 import { imageRecipe } from './recipe.js';
-import { layout, rPackages } from './packages.js';
+import { isUsed, layout, rPackages } from './packages.js';
 import { Capped, splitLines, writeIfChanged } from './lines.js';
 import { rRenderer } from './render.js';
 
@@ -35,6 +35,8 @@ const MAX_STRAY = 200_000;
 /** Plots read from one run, and the largest read. */
 const MAX_PLOTS = 100;
 const MAX_PLOT_BYTES = 50 * 1024 * 1024;
+/** The most packages one run may name as loaded from the environment (the tidyverse loads some hundred). */
+const MAX_USED = 1000;
 /** A plot the driver wrote: its name only, in scratch itself. */
 const PLOT = /^[A-Za-z0-9._-]+\.png$/;
 
@@ -207,8 +209,9 @@ class RSession implements EngineSession {
     }
     if (plots > MAX_PLOTS) outputs.push({ type: 'note', text: `${plots - MAX_PLOTS} more plots not shown.` });
     if (!this.stray.empty) outputs.push({ type: 'message', text: this.stray.toString() });
-    const used = Array.isArray(reply.fromEnvironment) ? (reply.fromEnvironment as { name?: unknown; version?: unknown }[]) : [];
-    const fromEnvironment = used.filter((p) => typeof p?.name === 'string' && typeof p.version === 'string') as { name: string; version: string }[];
+    // Said by the process, so by people's code: only what has a package's name and a version's shape, and so many (0135).
+    const used = Array.isArray(reply.fromEnvironment) ? (reply.fromEnvironment as ({ name?: unknown; version?: unknown } | null)[]) : [];
+    const fromEnvironment = used.filter(isUsed).slice(0, MAX_USED).map(({ name, version }) => ({ name, version }));
     if (fromEnvironment.length) this.ctx.usedFromEnvironment(fromEnvironment);
     return { outputs, interrupted: reply.interrupted === true };
   }

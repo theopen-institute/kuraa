@@ -119,6 +119,8 @@ const extensionOf = (path: string): string => {
 const MAX_OUTPUTS = 1000;
 /** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
 export const DEFAULT_MAX_SESSIONS = 8;
+/** The most packages remembered as already passed on to be recorded as used from the environment (0135). */
+const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
 
@@ -875,6 +877,11 @@ export class Runner {
         const fresh = used.filter((p) => !this.recorded.has(`${engine.id}:${p.name}@${p.version}`));
         if (!fresh.length || !engine.packages) return;
         for (const p of fresh) this.recorded.add(`${engine.id}:${p.name}@${p.version}`);
+        // A process can name packages without end: the oldest are forgotten (and, named again, asked again: recording twice changes nothing).
+        for (const key of this.recorded) {
+          if (this.recorded.size <= MAX_RECORDED) break;
+          this.recorded.delete(key);
+        }
         const by = byNow();
         void this.queueInstall(async () => engine.packages!.recordUsed(await this.packageContext(engine, by), fresh))
           .catch((e: Error) => this.o.log(`could not record packages: ${e.message}`));

@@ -80,6 +80,10 @@ const isRef = (r: string) => REF.some((re) => re.test(r));
 const NAME = /^[A-Za-z][A-Za-z0-9.]*$/;
 const VERSION = /^[0-9][0-9.-]*$/;
 
+/** A package a session says it loaded from the environment, if it has a package's name and a version's shape. */
+export const isUsed = (p: { name?: unknown; version?: unknown } | null | undefined): p is { name: string; version: string } =>
+  typeof p?.name === 'string' && NAME.test(p.name) && typeof p.version === 'string' && VERSION.test(p.version);
+
 export function checkRefs(refs: string[]): string | null {
   if (!refs.length) return 'Name at least one package.';
   const bad = refs.filter((r) => !isRef(r));
@@ -290,7 +294,9 @@ export const rPackages: PackageManager = {
   async recordUsed(ctx, packages) {
     const m = readManifest(ctx.workspace);
     const lib = libraryNow(layout(ctx).lib);
-    const fresh = packages.filter((p) => !lib[p.name] && m.environment[p.name] !== p.version);
+    // What a process said it loaded, and its code can say anything: only names and versions of
+    // their shape go into a file that is committed, and into the commit's message (0135).
+    const fresh = packages.filter(isUsed).filter((p) => !lib[p.name] && m.environment[p.name] !== p.version);
     if (!fresh.length) return;
     for (const p of fresh) m.environment[p.name] = p.version;
     await saveManifest(ctx, m, `R packages: record ${fresh.map((p) => p.name).join(', ')} from the environment`);

@@ -150,6 +150,25 @@ describe('the R session', () => {
     expect(refs).toEqual([['dplyr']]);
   });
 
+  it('passes on as used from the environment only names and versions of their shape, and so many (0135)', async () => {
+    const { environment } = standIn((d) => void (async () => {
+      d.say({ type: 'ready', r: 'R' });
+      const req = (await d.requests.next()).value as { id: string };
+      d.say({
+        type: 'result', id: req.id, outputs: [], fromEnvironment: [
+          { name: 'ggplot2', version: '3.5.1' }, { name: 'evil\nname', version: '1' }, { name: 'dplyr', version: 'one' }, { name: 7, version: '1' }, null,
+          ...Array.from({ length: 2000 }, (_, i) => ({ name: `p${i}`, version: '1.0' })),
+        ],
+      });
+    })());
+    const used: { name: string; version: string }[] = [];
+    const ctx = context(environment, { usedFromEnvironment: (p) => void used.push(...p) });
+    const session = rEngine.open(ctx);
+    await session.run({ id: 'run-1', code: 'library(ggplot2)', header: 'r', dir: ctx.workspace });
+    expect(used).toHaveLength(1000);
+    expect(used.slice(0, 2)).toEqual([{ name: 'ggplot2', version: '3.5.1' }, { name: 'p0', version: '1.0' }]);
+  });
+
   it('reads long replies a chunk at a time, and refuses one too long to hold', () => {
     const lines: string[] = [];
     const overflows: number[] = [];
@@ -178,5 +197,23 @@ describe('R packages', () => {
     const result = await rEngine.packages!.remove(ctx, ['../../elsewhere']);
     expect(result).toMatchObject({ ok: false, message: 'Not a package name: ../../elsewhere.' });
     expect(existsSync(outside)).toBe(true);
+  });
+
+  it('records as used from the environment only what has a package’s name and a version’s shape (0135)', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'kuraa-manifest-'));
+    const commits: string[] = [];
+    const ctx = { ...context(standIn(() => undefined).environment), workspace: ws, commit: async (_paths: string[], message: string) => void commits.push(message) } as PackageContext;
+    // What a process says it loaded: its code can say anything.
+    await rEngine.packages!.recordUsed(ctx, [
+      { name: 'ggplot2', version: '3.5.1' },
+      { name: 'x\nKuraa-Refused: abc notes.md', version: '1.0' },
+      { name: '../../etc', version: '1' },
+      { name: 'dplyr', version: '1.0; rm -rf /' },
+      { name: '__proto__', version: '1' },
+    ]);
+    expect(readManifest(ws).environment).toEqual({ ggplot2: '3.5.1' });
+    expect(commits).toEqual(['R packages: record ggplot2 from the environment']);
+    await rEngine.packages!.recordUsed(ctx, [{ name: 'bad name', version: '1' }]);
+    expect(commits).toHaveLength(1);
   });
 });

@@ -164,6 +164,29 @@ describe('a session', () => {
   });
 });
 
+describe('packages used from the environment', () => {
+  it('are passed on to be recorded once each, however many a process names (0135)', async () => {
+    const recorded: string[] = [];
+    const t = setup();
+    t.engine.packages = {
+      list: async () => [], install: async () => ({ ok: true, message: '', log: '', restart: false }),
+      remove: async () => ({ ok: true, message: '', log: '', restart: false }), restore: async () => null,
+      recordUsed: async (_ctx, packages) => void recorded.push(...packages.map((p) => p.name)),
+    };
+    await t.finished(t.run('a'));
+    const say = (names: string[]) => t.opened[0]!.ctx.usedFromEnvironment(names.map((name) => ({ name, version: '1.0' })));
+    say(['ggplot2', 'dplyr']);
+    say(['ggplot2']);
+    await until(() => recorded.length === 2);
+    // A process naming packages without end: what is remembered of them has an end, and the first are asked again.
+    for (let i = 0; i < 12; i++) say(Array.from({ length: 1000 }, (_, j) => `p${i}x${j}`));
+    await until(() => recorded.length === 12_002);
+    say(['ggplot2', 'p11x999']);
+    await until(() => recorded.length === 12_003);
+    expect(recorded.at(-1)).toBe('ggplot2');
+  });
+});
+
 describe('sessions at once', () => {
   it('are at most so many: the one longest unused makes room, and when all are busy the run says so (0135)', async () => {
     let release!: () => void;

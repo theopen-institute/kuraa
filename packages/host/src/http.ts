@@ -12,7 +12,7 @@ import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import type { ChunkRef, PresenceUser } from '@kuraa/session/server';
 import type { Host } from './host.js';
-import { LITERAL_PATHS } from './git.js';
+import { killGroup, LITERAL_PATHS } from './git.js';
 import { oneLine } from './messages.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
@@ -1046,6 +1046,10 @@ async function pushHooks(host: Host): Promise<string> {
   return dir;
 }
 
+/** How long a git request may go with nothing passing either way, and how long at all (a first clone of a large workspace over a slow line). */
+const GIT_HTTP_QUIET_MS = 5 * 60_000;
+const GIT_HTTP_MOST_MS = 2 * 60 * 60_000;
+
 /** The repository over git's smart HTTP protocol, through `git http-backend`. */
 async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
@@ -1067,10 +1071,33 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     REMOTE_ADDR: req.socket.remoteAddress ?? '',
     GIT_HTTP_MAX_REQUEST_BUFFER: '100M',
   });
+  // Stopped (git, and what it started) when whoever asked has gone, when nothing has passed either way
+  // for a while, or after a long time whatever it is doing (0135): a clone left in the middle had its
+  // backend waiting for good to write to nobody, and this request never done.
+  let over = false;
+  const stop = () => {
+    if (!over) killGroup(child);
+  };
+  const limit = setTimeout(stop, GIT_HTTP_MOST_MS);
+  let quiet: NodeJS.Timeout | undefined;
+  const stillGoing = () => {
+    clearTimeout(quiet);
+    quiet = setTimeout(stop, GIT_HTTP_QUIET_MS);
+  };
+  stillGoing();
+  res.on('close', stop);
+  req.on('aborted', stop);
+  req.on('error', stop);
+  req.on('data', stillGoing);
+  res.on('drain', stillGoing);
+  // A backend that answers and leaves before it has read all it was sent (a path it does not serve) closes
+  // its input under what is still being written to it: its answer is the answer, not an error nobody catches.
+  child.stdin.on('error', () => req.unpipe(child.stdin));
   req.pipe(child.stdin);
   let headerDone = false;
   let buf = Buffer.alloc(0);
   child.stdout.on('data', (chunk: Buffer) => {
+    stillGoing();
     if (headerDone) {
       // Wait for the client when it reads slower than git writes (a large clone).
       if (!res.write(chunk)) {
@@ -1102,15 +1129,25 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   let stderr = '';
   child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
   await new Promise<void>((resolveDone) => {
-    child.on('close', (code) => {
-      if (!headerDone) send(res, 500, { error: `git http-backend failed (${code}): ${stderr}` });
+    const done = (why: string) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      clearTimeout(quiet);
+      if (res.destroyed) return resolveDone();
+      if (!headerDone) send(res, 500, { error: `git http-backend failed (${why}): ${stderr}` });
       else res.end();
       resolveDone();
-    });
+    };
+    // Not started at all (no git to run): said, as any failure of it.
+    child.on('error', (e) => done(e.message));
+    child.on('close', (code, signal) => done(String(signal ?? code)));
   });
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
     await host.serial(() => host.checkAll());
+    // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0135).
+    host.refsChanged();
   }
 }
 

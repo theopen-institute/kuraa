@@ -190,7 +190,7 @@ export const NON_INTERACTIVE: Record<string, string> = {
 };
 
 /** Stop a git process and what it started (it has its own process group, where it can). */
-function killGroup(child: ChildProcessWithoutNullStreams): void {
+export function killGroup(child: ChildProcessWithoutNullStreams): void {
   try {
     if (OWN_GROUP && child.pid) process.kill(-child.pid, 'SIGTERM');
     else child.kill('SIGTERM');

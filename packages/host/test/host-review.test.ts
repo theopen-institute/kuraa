@@ -3,7 +3,10 @@
 // a conflict that set the other side's file aside, keystrokes lost to a rename, and what a request
 // or a name could do that it should not.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { request } from 'node:http';
+import { promisify } from 'node:util';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,6 +34,8 @@ const FAST: Partial<HostTimings> = { flushMs: 150, idleCommitMs: 600, maxCommitM
 const schema = pandocMarkdown.schema;
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+/** Git commands that talk to the in-process host must not block its event loop. */
+const gitAsync = async (cwd: string, ...args: string[]) => (await promisify(execFile)('git', args, { cwd })).stdout.trim();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function makeRepo(): string {
@@ -217,6 +222,68 @@ describe('what the review of the host found', () => {
     // A request with nothing in it need not say what it is.
     expect((await ask('/api/versions', { authorization: bearer }, { method: 'POST' })).status).toBe(200);
   });
+
+  it('git over HTTP: a backend or a client that leaves early stops nothing and leaves nothing running; a push is told of at once', async () => {
+    // Enough that git cannot hand it all to the system before the client reads it.
+    writeFileSync(join(dir, 'large.bin'), randomBytes(40 * 1024 * 1024));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Something large');
+    git(dir, 'repack', '-a', '-d', '-q');
+    const pack = readdirSync(join(dir, '.git', 'objects', 'pack')).find((f) => f.endsWith('.pack'))!;
+    await start();
+    const uncaught: unknown[] = [];
+    const caught = (e: unknown) => uncaught.push(e);
+    process.on('uncaughtException', caught);
+    try {
+      const bearer = { authorization: `Bearer ${running.token}` };
+      // A backend that answers and leaves before it has read what it was sent: its answer, and no error nobody caught.
+      const early = await fetch(`${running.url}/git/no/such/place/git-receive-pack`, { method: 'POST', headers: { ...bearer, 'content-type': 'application/x-git-receive-pack-request' }, body: Buffer.alloc(8 * 1024 * 1024) }).then((r) => r.status, () => 0);
+      expect(early === 0 || early >= 400).toBe(true);
+      await sleep(300);
+      expect(uncaught).toEqual([]);
+      expect((await api('/api/workspace')).status).toBe(200);
+
+      // A client that goes away in the middle of a download: the backend is stopped, not left writing to nobody.
+      const started: ChildProcess[] = [];
+      const spawn = running.host.git.spawn.bind(running.host.git);
+      running.host.git.spawn = (...a: Parameters<typeof spawn>) => {
+        const child = spawn(...a);
+        started.push(child);
+        return child;
+      };
+      await new Promise<void>((done, fail) => {
+        const req = request(`${running.url}/git/objects/pack/${pack}`, { headers: bearer }, (res) => {
+          expect(res.statusCode).toBe(200);
+          res.once('data', () => {
+            req.destroy();
+            done();
+          });
+        });
+        req.on('error', (e) => (started.length ? undefined : fail(e)));
+        req.end();
+      });
+      expect(started).toHaveLength(1);
+      await until(() => started[0]!.exitCode !== null || started[0]!.signalCode !== null, 8000, 'the backend to be stopped');
+      running.host.git.spawn = spawn;
+      expect(uncaught).toEqual([]);
+
+      // A push: the other devices and the online copies hear of its commits at once.
+      const clone = mkdtempSync(join(tmpdir(), 'kuraa-review-clone-'));
+      dirs.push(clone);
+      const remote = running.url.replace('://', `://kuraa:${running.token}@`) + '/git';
+      await gitAsync(tmpdir(), 'clone', '-q', remote, clone);
+      writeFileSync(join(clone, 'pushed.md'), '# Pushed\n');
+      await gitAsync(clone, 'add', '-A');
+      await gitAsync(clone, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '-m', 'Pushed');
+      let told = 0;
+      running.host.onRefsChanged(() => told++);
+      await gitAsync(clone, 'push', '-q', 'origin', 'main');
+      expect(file('pushed.md')).toBe('# Pushed\n');
+      await until(() => told > 0, 3000, 'the push to be told of');
+    } finally {
+      process.off('uncaughtException', caught);
+    }
+  }, 60_000);
 
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();

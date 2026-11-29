@@ -11,7 +11,7 @@
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { pathForTitle } from '@kuraa/kernel';
-import { emptySet, readFilter, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
+import { emptySet, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import type { SetItem } from './values.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
@@ -96,6 +96,7 @@ function setFromBody(folder: string, body: Record<string, unknown>, was: Documen
   }
   const list = (body.list ?? {}) as Record<string, unknown>;
   if (typeof list.body === 'boolean') next.list.body = list.body;
+  if ('titleAt' in list) next.list.titleAt = titleAtOf(list.titleAt);
   if ('filters' in list) next.list.filters = Array.isArray(list.filters) ? list.filters.map(readFilter).filter((f): f is Filter => !!f) : [];
   if ('sort' in list) {
     const s = list.sort as { key?: unknown; descending?: unknown } | null;

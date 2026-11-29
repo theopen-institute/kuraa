@@ -69,6 +69,19 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveValue('2026-12-02');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: due\n    name: Due\n    type: date\n');
 
+  // Done moved before the title (0144): the headings and every row in that order, kept in the set's file.
+  await page.getByTestId('set-column-up:done').click();
+  await expect.poll(() => page.locator('[data-testid="set-head"] [data-testid^="set-head:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice(9)).join(' '))).toBe('done title due');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
+  // One grid: each column's cells start where its heading does, row after row.
+  const lefts = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.closest('[role="columnheader"], [role="cell"]')!.getBoundingClientRect().left)));
+  for (const [head, cells] of [['done', 'set-check:'], ['title', 'set-item-title:'], ['due', 'set-field:']] as const) {
+    const [at] = await lefts(`[data-testid="set-head:${head}"]`);
+    const all = await lefts(`[data-testid^="${cells}${folder}/"]${head === 'due' ? '[data-testid$=":due"]' : ''}`);
+    expect(all.length).toBe(3);
+    expect(new Set([at, ...all]).size, `${head} lined up`).toBe(1);
+  }
+
   // Only what is not done, soonest first: kept in the set's file.
   await page.getByTestId('set-filter-toggle').click();
   await page.getByTestId('set-filter-add').click();
@@ -85,6 +98,8 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveCount(0);
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('key: due');
   expect(readIn(`${folder}/milk.md`)).toContain('due: 2026-12-02');
+  // Done still before the title.
+  expect(readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
 
   // A document opened from its row; the folder clicked again shows its list, not the corkboard.
   await page.getByTestId(`set-open:${folder}/milk.md`).click();

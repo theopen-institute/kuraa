@@ -828,9 +828,22 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     const out: PMNode[] = [];
     // The last: `\ `, Pandoc's space that does not break, kept as written (0136: as text, its backslash was escaped).
     // Superscript and subscript hold no space but one escaped (`H~a\ b~`, as Pandoc has it and as one with a space is written: 0136).
-    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
+    // Strikeout micromark does not take, beside punctuation (`x~~(a)~~b`), as Pandoc does: its `~~` were read as a
+    // subscript's `~` and text (0136).
+    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )|(?<!~)~~(?![\s~])([^~]+?)~~(?!~)`, 'gu');
     let last = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
+      if (m[5] !== undefined) {
+        const end = m.index + m[0].length;
+        if ([m.index, m.index + 1, end - 2, end - 1].some((i) => escaped(base + i))) {
+          re.lastIndex = m.index + 1;
+          continue;
+        }
+        if (m.index > last) out.push(...text(value.slice(last, m.index), marks));
+        out.push(...patterns(m[5], base + m.index + 2, escaped, schema.marks.strike!.create().addToSet(marks)));
+        last = end;
+        continue;
+      }
       const at = m.index + (m[1]?.startsWith('-') ? 1 : 0);
       // A TeX command's backslash must itself be literal source, not an escape.
       if (m[4] && escaped(base + m.index)) continue;

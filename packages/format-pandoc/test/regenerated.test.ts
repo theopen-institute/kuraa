@@ -50,6 +50,7 @@ const CASES: Record<string, string> = {
   'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
   'autolinks holding what text would have escaped': 'See <http://e.org/a*(b)*c>, <http://e.org/a_b_c>, <http://e.org/~a~b>, <http://e.org/a`b`c>, <http://e.org/$x$2> and <me_x@x.org>.\n',
+  'strikeout beside punctuation': 'x~~(a)~~b, (~~a~~) and H~2~O.\n\nx~~(a) b (c)~~d.\n\nx~~(@doe)~~.\n\nx\\~~(a)~~b.\n',
   'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
   'subscript and superscript with a space': 'H~a\\ b~ and 2^c\\ d^ here.\n',
   'a heading of attributes alone': '## {#id}\n\nText.\n\n# {.unnumbered}\n',
@@ -122,6 +123,20 @@ describe('constructs written again from the document', () => {
     expect(back.child(1).childCount).toBe(2);
     expect(back.child(1).child(0).firstChild!.text).toBe('x|y');
     expect(back.child(1).child(0).lastChild!.marks[0]!.attrs.href).toBe('u|v');
+  });
+
+  it('strikeout beside punctuation is strikeout, as to Pandoc (0136)', () => {
+    const marked = (text: string) => {
+      const out: string[] = [];
+      md.parse(text).doc.descendants((node) => { if (node.isInline) out.push(`${node.marks.map((m) => m.type.name).join('+')}:${node.isText ? node.text : node.type.name}`); });
+      return out;
+    };
+    expect(marked('x~~(a)~~b\n')).toEqual([':x', 'strike:(a)', ':b']);
+    expect(marked('x~~(@doe)~~\n')).toEqual([':x', 'strike:(', 'strike:citation', 'strike:)']);
+    // A tilde escaped is none, as before: a subscript in the text.
+    expect(marked('x\\~~(a)~~b\n')).toEqual([':x~', 'subscript:(a)', ':~b']);
+    const p = s.node('paragraph', null, [s.text('x'), s.text('(a)', [s.mark('strike')]), s.text('b')]);
+    expect(written(p)).toBe('x~~(a)~~b\n');
   });
 
   it('an autolink is written as it is, and is one only while it can be (0136)', () => {

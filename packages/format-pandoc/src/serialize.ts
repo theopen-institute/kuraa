@@ -130,7 +130,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     const rows: string[][] = [];
     node.forEach((row) => {
       const cells: string[] = [];
-      row.forEach((cell) => cells.push(inlinesToMd(cell, true).replace(/\n/g, ' ').trim()));
+      row.forEach((cell) => cells.push(escapeBars(inlinesToMd(cell, true).replace(/\n/g, ' ').trim())));
       rows.push(cells);
     });
     const cols = Math.max(...rows.map((r) => r.length), 1);
@@ -263,8 +263,11 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       case 'raw_inline':
       case 'citation':
         return String(a.text);
-      case 'math_inline':
-        return a.display ? `$$${a.tex}$$` : `$${a.tex}$`;
+      case 'math_inline': {
+        // In a pipe table a bar is `\vert{}`, the same sign: `\|`, as a bar is escaped there, is another in TeX (0135).
+        const tex = inTable === true ? String(a.tex).replace(/\\[\s\S]|\|/g, (x) => (x === '|' ? '\\vert{}' : x)) : String(a.tex);
+        return a.display ? `$$${tex}$$` : `$${tex}$`;
+      }
       case 'footnote_ref':
         return `[^${a.label}]`;
       case 'inline_note':
@@ -442,6 +445,15 @@ export function escapeText(text: string, inTable: InTable): string {
   if (inTable) s = s.replace(/\|/g, '\\|');
   if (inTable === true) s = s.replace(/\n/g, ' ');
   return s;
+}
+
+/**
+ * A pipe table's cell with every bar escaped (0135): text's are already, but one in code, an
+ * address, a citation, a note or raw text was written as it is, and divided the row when the file
+ * was next read. A bar after a backslash that escapes it is left.
+ */
+function escapeBars(cell: string): string {
+  return cell.replace(/(\\*)\|/g, (all, slashes: string) => (slashes.length % 2 ? all : `${slashes}\\|`));
 }
 
 /** Escape what would start a different block at the beginning of a line. */

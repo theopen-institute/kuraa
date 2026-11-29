@@ -385,7 +385,8 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
           containerContent(node.children),
         );
       case 'table':
-        return table(node);
+        // One Pandoc reads with other columns than micromark does stays as it is written (0135).
+        return barWithinSpan(slice(node)) ? raw(node) : table(node);
       default:
         // html, definition (reference links) and anything unknown: tier 3.
         return raw(node);
@@ -918,6 +919,36 @@ function firstEndingAfter(specials: readonly { to: number }[], pos: number): num
 function containing<S extends { from: number; to: number }>(specials: readonly S[], from: number, to: number): S | undefined {
   const sp = specials[firstEndingAfter(specials, to - 1)];
   return sp && from >= sp.from && to <= sp.to ? sp : undefined;
+}
+
+/**
+ * Whether a line of a pipe table has a bar inside code or math. To Pandoc it is part of the code;
+ * by GFM's rule, which micromark follows, it ends the cell: the row was read with a column too
+ * many, and written so once the table was edited (0135). A bar escaped (`\|`) is no such bar.
+ */
+function barWithinSpan(src: string): boolean {
+  const bar = /(?:^|[^\\])(?:\\\\)*\|/;
+  for (const line of src.split('\n')) {
+    if (!/[`$]/.test(line)) continue;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '\\') i++;
+      else if (ch === '`') {
+        let run = 1;
+        while (line[i + run] === '`') run++;
+        const close = line.indexOf('`'.repeat(run), i + run);
+        if (close < 0) i += run - 1;
+        else if (bar.test(line.slice(i + run, close))) return true;
+        else i = close + run - 1;
+      } else if (ch === '$') {
+        // Math as Pandoc finds it: no space inside its ends, no digit after.
+        const m = /^\$(?!\s)((?:[^$\\]|\\.)+?)(?<!\s)\$(?!\d)/.exec(line.slice(i));
+        if (m && bar.test(m[1]!)) return true;
+        if (m) i += m[0].length - 1;
+      }
+    }
+  }
+  return false;
 }
 
 function withRange(node: MdNode, value: string, from: number, to: number): MdNode {

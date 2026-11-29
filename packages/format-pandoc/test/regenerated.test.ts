@@ -32,6 +32,7 @@ const CASES: Record<string, string> = {
   'prices beside math': 'It costs $5 and $10, where $x$ is small.\n',
   'a fence of math never closed': '$$\nunclosed\n\nmore\n',
   'a figure whose caption holds a citation, math and emphasis': '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a} trailing text\n',
+  'a pipe table with bars escaped in code, an address, a citation and a note': '| Cmd | Does |\n|---|---|\n| `a \\| b` | pipe [l](a\\|b) ^[n \\| m] [@k, p. 1\\|2] $x \\| y$ |\n',
   'a figure whose caption holds a link and brackets': 'Before ![See [the site](https://example.org) and [@doe, p. 3]](a b.png "T") after.\n',
 };
 
@@ -86,6 +87,27 @@ describe('constructs written again from the document', () => {
     expect(written(s.node('definition_list', null, [s.node('dl_term', null, [s.text('t'), br]), s.node('dl_def', null, [p('d', br)])]))).toBe('t\n:   d\n');
     // A break within a term, which is one line, is a space (not `\ `, a space that does not break).
     expect(written(s.node('definition_list', null, [s.node('dl_term', null, [s.text('t'), br, s.text('u')]), s.node('dl_def', null, [p('d')])]))).toBe('t u\n:   d\n');
+  });
+
+  it('a bar in a pipe table’s cell never divides it, in code, math, an address, a citation or a note', () => {
+    const cell = (...c: PMNode[]) => s.node('table_cell', null, c);
+    const table = (...cells: PMNode[]) => s.node('table', { align: '--' }, [s.node('table_row', null, [cell(s.text('a')), cell(s.text('b'))]), s.node('table_row', null, cells)]);
+    const text = written(table(
+      cell(s.text('x|y', [s.mark('code')]), s.text(' '), s.node('math_inline', { tex: 'a|b \\| c' }), s.text(' '), s.text('l', [s.mark('link', { href: 'u|v' })])),
+      cell(s.node('image', { src: 'i|j.png', alt: 'k' }), s.node('citation', { text: '[@k, p. 1|2]' }), s.node('inline_note', { text: 'n | m' }), s.node('raw_inline', { text: '<b title="|">' })),
+    ));
+    expect(text).toBe('| a | b |\n|---|---|\n| `x\\|y` $a\\vert{}b \\| c$ [l](u\\|v) | ![k](i\\|j.png)[@k, p. 1\\|2]^[n \\| m]<b title="\\|"> |\n');
+    const back = md.parse(text).doc.firstChild!;
+    expect(back.type.name).toBe('table');
+    expect(back.child(1).childCount).toBe(2);
+    expect(back.child(1).child(0).firstChild!.text).toBe('x|y');
+    expect(back.child(1).child(0).lastChild!.marks[0]!.attrs.href).toBe('u|v');
+  });
+
+  it('a pipe table with a bar in code or math, one cell to Pandoc and two by GFM’s rule, stays as it is written', () => {
+    expect(kinds('| a | b |\n|---|---|\n| `x|y` | 2 |\n')).toEqual(['raw_block']);
+    expect(kinds('| a | b |\n|---|---|\n| $x|y$ | 2 |\n')).toEqual(['raw_block']);
+    expect(kinds('| a | b |\n|---|---|\n| `x\\|y` $5 | $6 |\n')).toEqual(['table']);
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

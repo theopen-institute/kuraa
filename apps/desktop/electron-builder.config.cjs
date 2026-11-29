@@ -22,13 +22,38 @@
 // an Entra app allowed to sign (AZURE_TENANT_ID, AZURE_CLIENT_ID,
 // AZURE_CLIENT_SECRET). The installed app then takes only updates signed by the
 // same publisher. Without them, the build is not signed.
+//
+// A release is signed, or not built (0135): with KURAA_UPDATES (a build installed
+// copies update to; the Release workflow sets it), a Mac build without a Developer
+// ID or Apple's credentials, or a Windows build without the Azure account, stops
+// here, where it used to go on and be published unsigned, nothing failing.
+// KURAA_UNSIGNED says outright which may be built unsigned all the same (`win`,
+// `mac`, or both, with a comma): a Windows release before Microsoft has verified
+// its publisher, say. A build that does not update itself (no KURAA_UPDATES) is
+// signed if it can be, as ever.
 /* global module, process */
 const notarize = !!(process.env.APPLE_KEYCHAIN_PROFILE || process.env.APPLE_ID || (process.env.APPLE_API_KEY && process.env.APPLE_API_KEY_ID));
+
+const TARGETS = { mac: ['--mac', 'darwin'], win: ['--win', 'win32'], linux: ['--linux', 'linux'] };
+/** Whether this run builds for a platform: the one asked for (--mac, --win, --linux), or this computer's. */
+const building = (os) => (Object.values(TARGETS).some(([flag]) => process.argv.includes(flag)) ? process.argv.includes(TARGETS[os][0]) : process.platform === TARGETS[os][1]);
+const unsigned = (process.env.KURAA_UNSIGNED || '').split(/[\s,]+/).filter(Boolean);
+/** Whether this build must be signed for a platform: a release of it, not said to be unsigned. */
+const mustSign = (os) => !!(process.env.KURAA_UPDATES || '').trim() && building(os) && !unsigned.includes(os);
+const refuse = (os, what) => {
+  throw new Error(`A release (KURAA_UPDATES) for ${os === 'mac' ? 'macOS' : 'Windows'} is signed: ${what}. (KURAA_UNSIGNED=${os} builds it unsigned all the same.)`);
+};
+// A Mac release: notarized (Apple's credentials), and signed with a Developer ID (forceCodeSigning, below: the
+// build fails if electron-builder finds none in CSC_LINK or the keychain).
+if (mustSign('mac') && !notarize) refuse('mac', "Apple's credentials to notarize it are missing (APPLE_API_KEY with APPLE_API_KEY_ID and APPLE_API_ISSUER, or APPLE_KEYCHAIN_PROFILE, or APPLE_ID)");
 
 /** Azure Trusted Signing, when its account is in the environment; null: not signed. */
 function windowsSigning() {
   const e = process.env;
-  if (!e.AZURE_SIGNING_ENDPOINT) return null;
+  if (!e.AZURE_SIGNING_ENDPOINT) {
+    if (mustSign('win')) refuse('win', 'the Azure Trusted Signing account is missing (AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE, WIN_PUBLISHER_NAME)');
+    return null;
+  }
   for (const k of ['AZURE_SIGNING_ACCOUNT', 'AZURE_SIGNING_PROFILE', 'WIN_PUBLISHER_NAME']) {
     if (!e[k]) throw new Error(`Signing for Windows needs ${k} too`);
   }
@@ -86,6 +111,7 @@ module.exports = {
     target: [{ target: 'dmg', arch: ['arm64', 'x64'] }, { target: 'zip', arch: ['arm64', 'x64'] }],
     category: 'public.app-category.productivity',
     hardenedRuntime: true,
+    forceCodeSigning: mustSign('mac'),
     entitlements: 'build-resources/entitlements.mac.plist',
     entitlementsInherit: 'build-resources/entitlements.mac.plist',
     notarize,
@@ -96,7 +122,7 @@ module.exports = {
   dmg: { artifactName: '${productName}-${version}-mac-${arch}.${ext}', writeUpdateInfo: false },
   // An installer for this user alone (no administrator), which updates are put in place with.
   // (A portable .exe cannot update itself.)
-  win: { target: [{ target: 'nsis', arch: ['x64'] }], files: ['build/native/win32-${arch}/**'], azureSignOptions: windowsSigning() },
+  win: { target: [{ target: 'nsis', arch: ['x64'] }], files: ['build/native/win32-${arch}/**'], azureSignOptions: windowsSigning(), forceCodeSigning: mustSign('win') },
   nsis: { oneClick: true, perMachine: false, artifactName: '${productName}-${version}-windows-${arch}-setup.${ext}' },
   // Linux: an AppImage, which runs on most distributions as it is, and packages for the two
   // families most use, which install through the system's own tool (no FUSE needed), put kuraa in

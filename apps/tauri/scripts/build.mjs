@@ -21,10 +21,15 @@
 // or APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID; or APPLE_API_KEY,
 // APPLE_API_KEY_ID and APPLE_API_ISSUER). On Windows, Tauri signs with what its
 // configuration names (bundle.windows.signCommand), given in KURAA_WINDOWS_SIGN_COMMAND.
+//
+// With KURAA_UPDATES the build is a release, and stops here if what signs it is
+// missing (0135; release-inputs.mjs says what, and KURAA_UNSIGNED). Without, it
+// is signed with what there is, or not at all.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { argv, env, execPath, platform, stdout } from 'node:process';
+import { missingForRelease } from './release-inputs.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const test = argv.includes('--test');
@@ -45,6 +50,9 @@ const config = {};
 const updates = endpoint();
 if (updates) {
   if (!env.TAURI_UPDATER_PUBKEY) throw new Error('KURAA_UPDATES names where the app updates from, so TAURI_UPDATER_PUBKEY must name the key its updates are signed with');
+  // A release is signed, or not built (0135; release-inputs.mjs).
+  const missing = test ? [] : missingForRelease(env, platform, loopback(updates));
+  if (missing.length) throw new Error(`KURAA_UPDATES makes this a build installed copies update to, which is signed. Missing:\n  ${missing.join('\n  ')}`);
   config.plugins = { updater: { pubkey: env.TAURI_UPDATER_PUBKEY, endpoints: [updates], windows: { installMode: 'passive' }, ...(loopback(updates) ? { dangerousInsecureTransportProtocol: true } : {}) } };
   // Windows and Linux: Tauri makes the update files itself (signed with TAURI_SIGNING_PRIVATE_KEY). A Mac's are made
   // by package-mac.mjs, after it signs the app.

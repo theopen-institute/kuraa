@@ -102,6 +102,9 @@ jobs:
     env:
       # Where the app built looks for updates, and where electron-builder adds the builds.
       KURAA_UPDATES: github:${{ github.repository }}
+      # A release is signed, or its build fails (electron-builder.config.cjs, 0135). A platform to release unsigned
+      # all the same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
+      KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.tag.outputs.tag }}
     steps:

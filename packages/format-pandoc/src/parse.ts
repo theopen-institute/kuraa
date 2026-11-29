@@ -148,7 +148,8 @@ const indented = (l: Line) => /^( {4}|\t)/.test(l.text);
 function definitionListEnd(lines: Line[], i: number): number {
   const isTermAt = (k: number) => {
     const l = lines[k];
-    if (!l || blank(l) || indented(l) || DEF_MARKER.test(l.text) || /^ {0,3}(:{3,}|`{3,}|~{3,}|[-*+] |\d+[.)] |#|>)/.test(l.text)) return false;
+    // A term starts its line: one indented may be a list item's, which is not this scan's to take out of its list (0135).
+    if (!l || blank(l) || /^[ \t]/.test(l.text) || DEF_MARKER.test(l.text) || /^ {0,3}(:{3,}|`{3,}|~{3,}|[-*+] |\d+[.)] |#|>)/.test(l.text)) return false;
     if (k > 0 && !blank(lines[k - 1])) return false;
     let j = k + 1;
     if (blank(lines[j])) j++;
@@ -205,11 +206,36 @@ function simpleTableEnd(lines: Line[], i: number): number {
   return end;
 }
 
+/** A fence of display math: `$$` alone on its line. */
+const MATH_FENCE = /^ {0,3}\${2,}[ \t]*$/;
+/** A line that starts a list item, as Pandoc counts them (`-`, `1.`, `(a)`, `#.`). */
+const LIST_ITEM = /^ {0,3}(?:[-*+](?:[ \t]|$)|(?:\(?(?:\d{1,9}|[A-Za-z]|[ivxlcdm]{2,6}|[IVXLCDM]{2,6})[.)]|#\.|\(@[\w-]*\))[ \t])/;
+
+/**
+ * Whether the indented line i may be within a list item: the line with text before it is
+ * indented too, or starts an item. A fenced div there is the item's (0135): taken for a block of
+ * the document, it divided the list in two, and its item lost it.
+ */
+function withinItem(lines: Line[], i: number): boolean {
+  let k = i - 1;
+  while (k >= 0 && blank(lines[k])) k--;
+  return k >= 0 && (/^[ \t]/.test(lines[k]!.text) || LIST_ITEM.test(lines[k]!.text));
+}
+
 function scanRegions(text: string, from: number, to: number): Region[] {
   const regions: Region[] = [];
   const lines = splitLines(text, from, to);
   let mdStart = from;
   let codeFence: string | null = null;
+  // The line that closes the block of math a line opens: within one, a line of colons is math (0135).
+  // Once no line is left to close one, none is looked for again.
+  let mathOpen = true;
+  const mathEnd = (i: number): number => {
+    if (!mathOpen || !MATH_FENCE.test(lines[i]!.text)) return -1;
+    for (let k = i + 1; k < lines.length; k++) if (MATH_FENCE.test(lines[k]!.text)) return k;
+    mathOpen = false;
+    return -1;
+  };
   // The file's YAML header (`---` … `---` or `...`), left to the markdown: its
   // opening `---` is not a multiline table's first rule.
   let first = 0;
@@ -225,7 +251,10 @@ function scanRegions(text: string, from: number, to: number): Region[] {
       continue;
     }
     if (fence?.[1]) { codeFence = fence[1]; continue; }
-    const open = DIV_OPEN.exec(line.text);
+    const math = mathEnd(i);
+    if (math >= 0) { i = math; continue; }
+    // A div indented within a list item is left to the markdown, with its item.
+    const open = line.text[0] === ' ' && withinItem(lines, i) ? null : DIV_OPEN.exec(line.text);
     if (open) {
       let depth = 1;
       let inner: string | null = null;
@@ -238,6 +267,8 @@ function scanRegions(text: string, from: number, to: number): Region[] {
           continue;
         }
         if (f?.[1]) { inner = f[1]; continue; }
+        const m = mathEnd(k);
+        if (m >= 0) { k = m; continue; }
         if (DIV_OPEN.test(t)) depth++;
         else if (DIV_CLOSE.test(t) && --depth === 0) break;
       }
@@ -379,7 +410,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
         // A grid table the editor can hold is a table (0102); any other, raw.
         if (GRID_START.test(src)) return gridTable(dedented(node)) ?? raw(node);
         if (/^\|( |$)/.test(src) || TABLE_LIKE.test(src) || /^\\begin\{/.test(src)) return raw(node);
-        return definitionList(node) ?? n.paragraph!.create(null, convertInlines(node, []));
+        const list = definitionList(node);
+        if (list) return list;
+        // Within a list item or a quote, a fenced div's fences and a definition's marker are lines of a paragraph
+        // here (the scan for them is of whole lines, at the top). Kept as written, they are still what they
+        // are to Pandoc once the item is written again; as text, their colons would be escaped (0135).
+        const nested = ((node.position?.start as { column?: number } | undefined)?.column ?? 1) > 1;
+        if (nested && /(?:^|\n)[ \t>]*(?::{3,}|[:~](?:[ \t]|$))/.test(src)) return raw(node);
+        return n.paragraph!.create(null, convertInlines(node, []));
       }
       case 'heading': {
         const { children, attrs } = headingAttrs(node);

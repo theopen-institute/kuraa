@@ -33,6 +33,11 @@ const CASES: Record<string, string> = {
   'a fence of math never closed': '$$\nunclosed\n\nmore\n',
   'a figure whose caption holds a citation, math and emphasis': '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a} trailing text\n',
   'a pipe table with bars escaped in code, an address, a citation and a note': '| Cmd | Does |\n|---|---|\n| `a \\| b` | pipe [l](a\\|b) ^[n \\| m] [@k, p. 1\\|2] $x \\| y$ |\n',
+  'a fenced div within a list item': '1. step\n\n   ::: {.note}\n   careful\n   :::\n\n2. next\n',
+  'a fenced div of several blocks within a list item': '- step\n\n  ::: {.note}\n  careful\n\n  and *slow*\n  :::\n\n- next\n',
+  'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
+  'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
+  'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
   'a figure whose caption holds a link and brackets': 'Before ![See [the site](https://example.org) and [@doe, p. 3]](a b.png "T") after.\n',
 };
 
@@ -128,6 +133,20 @@ describe('constructs written again from the document', () => {
     // Where only some lines end so, those written again end as most do; the rest are as they were.
     const mixed = 'One.\r\n\r\nTwo.\n\nThree.\r\n\r\nFour.\r\n';
     expect(md.serialize(md.parse('One.\n\nTwo.\n\nThree, changed.\n\nFour.\n').doc, md.parse(mixed))).toBe('One.\r\n\r\nTwo.\n\nThree, changed.\r\n\r\nFour.\r\n');
+  });
+
+  it('a fenced div or a definition list within a list item stays in it', () => {
+    expect(kinds(CASES['a fenced div within a list item']!)).toEqual(['ordered_list']);
+    expect(kinds(CASES['a fenced div of several blocks within a list item']!)).toEqual(['bullet_list']);
+    expect(kinds(CASES['a definition list within a list item']!)).toEqual(['bullet_list']);
+    expect(kinds(CASES['lines of colons within a block of math']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
+    // Its lines are kept as written, and so are still a div once the item is written again.
+    const list = md.parse(CASES['a fenced div of several blocks within a list item']!).doc.firstChild!;
+    expect(list.firstChild!.child(1).type.name).toBe('raw_block');
+    expect(list.firstChild!.child(1).textContent).toBe('::: {.note}\ncareful');
+    // One indented at the top of the document is a div, as before; and a term there a term.
+    expect(kinds('Text.\n\n  ::: note\n  In a div.\n  :::\n')).toEqual(['paragraph', 'fenced_div']);
+    expect(kinds('Term\n:   definition\n')).toEqual(['definition_list']);
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

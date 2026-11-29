@@ -817,6 +817,10 @@ push runs the **Check** workflow (lint, typecheck and the unit tests) once, on `
 a commit with a version tag, the **Release** workflow (`.github/workflows/release.yml`) builds it. If
 Check fails (a flaky test, say), re-running it starts the release once it passes.
 
+It releases only a commit GitHub has tested: it asks first that **Check**, **Tauri** and **Browsers**
+passed on it (push it and wait for them; `--untested` releases all the same). The release commit
+changes only the version, so Tauri and Browsers skip it rather than test the same code again.
+
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with notes from the commits since the last (a pre-release for
    a tag with a `-`: installed apps never update to one).

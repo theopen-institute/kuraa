@@ -25,7 +25,9 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await openApp(page);
 
   // ＋, no menu: an untitled Markdown document, open, with the cursor in its title; no file yet (0097).
+  // Counted once the sidebar has its files: before then it has none, and untitled files other tests left would come after.
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');
+  await expect(page.getByTestId(`file:${other}`)).toBeVisible();
   const before = await untitledRows.count();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const current = page.locator('[role="treeitem"][aria-current="page"]');
@@ -330,6 +332,8 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   const stamp = Date.now().toString(36);
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');
   await openApp(page);
+  // Counted once the sidebar has its files (it has none before them).
+  await expect(page.locator('[role="treeitem"]').first()).toBeVisible();
   const before = await untitledRows.count();
   const title = page.getByTestId('editor').locator('h1.doc-title');
   const current = page.locator('[role="treeitem"][aria-current="page"]');

@@ -9,9 +9,12 @@
 //   pnpm release 0.2.0           a release
 //   pnpm release 0.3.0-beta.1    a pre-release: installed apps do not update to it
 //   pnpm release 0.2.0 --dry-run say what would be done, and do nothing
+//   pnpm release 0.2.0 --untested  even if a workflow did not pass on the commit
 //
 // From main, with nothing uncommitted, all of origin's main in it (it asks
-// origin), and the version above the last one.
+// origin), the version above the last one, and the commit tested on GitHub
+// (Check, Tauri and Browsers passed on it: the release commit, a change of the
+// version alone, is not tested again but by Check).
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import process from 'node:process';
@@ -69,6 +72,34 @@ try {
   fail("origin's main has commits this one does not: bring them in first (git pull --rebase origin main), then release");
 }
 if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a tag on origin already`);
+
+// The commit released was tested on GitHub: Check, the desktop app's tests and the browser tests passed on it. The
+// release commit itself changes only the version, so the Tauri and Browsers workflows skip it (they would test the
+// same code again); Check runs on it, and starts the release. Asked of GitHub's API, for a repository there;
+// --untested releases all the same (a flaky browser test, say).
+const WORKFLOWS = ['Check', 'Tauri', 'Browsers'];
+const github = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?$/.exec(git('remote', 'get-url', 'origin'));
+if (github && !args.includes('--untested')) {
+  const sha = git('rev-parse', 'HEAD');
+  const short = sha.slice(0, 7);
+  let runs;
+  try {
+    const res = await globalThis.fetch(`https://api.github.com/repos/${github[1]}/${github[2]}/actions/runs?head_sha=${sha}&event=push&per_page=50`, { headers: { accept: 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+    runs = (await res.json()).workflow_runs;
+  } catch (e) {
+    fail(`could not ask GitHub how ${short} was tested (${e.message}): try again, or release with --untested`);
+  }
+  const problems = [];
+  for (const name of WORKFLOWS) {
+    // The latest run of each (a re-run is a later attempt of the same run).
+    const run = runs.filter((r) => r.name === name).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    if (!run) problems.push(`${name} has not run on it (push it, and wait for its workflows)`);
+    else if (run.status !== 'completed') problems.push(`${name} is still running on it (${run.html_url})`);
+    else if (run.conclusion !== 'success') problems.push(`${name} ${run.conclusion === 'failure' ? 'failed' : `ended ${run.conclusion}`} on it (${run.html_url}): fix it, or re-run it if it was flaky`);
+  }
+  if (problems.length) fail([`${short}, the commit to release, has not passed every workflow:`, ...problems.map((p) => `  - ${p}`), '  (--untested releases all the same)'].join('\n'));
+}
 const text = readFileSync(APP, 'utf8');
 const current = JSON.parse(text).version;
 if (compare(version, current) <= 0) fail(`${version} is not above the app's version now, ${current}: installed apps update only to a higher one`);

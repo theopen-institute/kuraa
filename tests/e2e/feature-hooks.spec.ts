@@ -168,6 +168,12 @@ test('a feature turned on while someone is writing leaves them where they were (
     await expect(title).toHaveText(`Whereabouts ${id}`);
   } finally {
     await turn(false);
+    // Bo leaves the last document made, so it is named after its title: no untitled file left for other tests to count.
+    // Left once the sidebar has its title (it is named from the title the sidebar last saw).
+    await expect(bo.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', /^untitled-/);
+    await expect(bo.locator('[role="treeitem"][aria-current="page"]')).toContainText(`Elsewhere ${id}`);
+    await bo.getByTestId(`file:${path}`).click();
+    await expect(bo.locator('[role="treeitem"][data-path^="untitled-"]', { hasText: `Elsewhere ${id}` })).toHaveCount(0);
   }
 });
 

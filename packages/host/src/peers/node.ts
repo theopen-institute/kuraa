@@ -1883,6 +1883,8 @@ export class PeerNode {
     await this.refresh();
     // How much of the policy this device holds, if that changed (0072): its person confirms the removals in it.
     await this.identity.acknowledge().catch((e: Error) => this.o.log(`peers: could not acknowledge the policy: ${e.message}`));
+    // The secret that counts may be another's now, its maker out (0135).
+    await this.secretChanged();
     // Links made, revoked or used: announced, or no longer.
     await this.retopic();
     const all = await this.identity.records();

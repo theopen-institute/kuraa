@@ -636,6 +636,76 @@ describe('a device and its records', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
   });
 
+  // 0135: the latest secret on record counted whoever made it, so one a device made while in, dated after the one made
+  // as it was removed, kept the devices that held it on a secret the removed one made, apart from the rest.
+  describe('a secret made by a device since removed', () => {
+    /** Ada's device (the owner's), Bo a member; and devices that only take records (as another member's would). */
+    async function shared() {
+      const a = repo();
+      const { ws, myKey } = await founded(a.id);
+      const b = inRecords(ws.id, bo, 'Bo');
+      await a.id.takeRecords(b.records);
+      await a.id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
+      const another = async () => {
+        const c = repo();
+        await c.id.adopt(ws);
+        await c.id.setPin((await a.id.pin())!);
+        await c.id.takeRecords(await a.id.records());
+        return c.id;
+      };
+      const secretOf = async (id: Identity) => (await id.workspace())!.secret;
+      /** Ada takes Bo out, and makes the secret anew, as removing does (Peers.removePerson). */
+      const remove = async () => {
+        await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
+        expect(await a.id.removed()).toContain(hex(bo));
+        return a.id.newSecret();
+      };
+      return { a, ws, another, secretOf, remove };
+    }
+
+    it('does not count, in whichever order it and the removal come: dated after the remover’s, and never shown to the remover', async () => {
+      const { a, ws, another, secretOf, remove } = await shared();
+      // Bo's, dated as far ahead as a clock may be, given to some devices only.
+      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo);
+      const [first, second, third] = [await another(), await another(), await another()];
+      expect(await first.takeRecords([bos])).toHaveLength(1);
+      expect(await secretOf(first)).toBe('bb'.repeat(32));
+      expect(await third.takeRecords([bos])).toHaveLength(1);
+      const before = await a.id.records();
+      const made = await remove();
+      const after = await a.id.records();
+      // It first, then the removal with the new secret.
+      await first.takeRecords(after);
+      expect(await secretOf(first)).toBe(made);
+      // The removal first: Bo's is not taken at all.
+      await second.takeRecords(after);
+      expect(await second.takeRecords([bos])).toEqual([]);
+      expect(await secretOf(second)).toBe(made);
+      // It, then the new secret alone (Bo still in, as far as this device knows: his is the later), then the removal.
+      const had = new Set(before.map((r) => r.sig));
+      await third.takeRecords(after.filter((r) => !had.has(r.sig) && r.kind === 'secret'));
+      expect(await secretOf(third)).toBe('bb'.repeat(32));
+      await third.takeRecords(after);
+      expect(await secretOf(third)).toBe(made);
+    });
+
+    it('made while in and held by all is replaced by the remover’s, as ever, in either order', async () => {
+      const { a, ws, another, secretOf, remove } = await shared();
+      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() - 60_000 }, bo);
+      const [first, second] = [await another(), await another()];
+      for (const id of [a.id, first]) expect(await id.takeRecords([bos])).toHaveLength(1);
+      expect(await secretOf(a.id)).toBe('bb'.repeat(32));
+      const made = await remove();
+      expect(await secretOf(a.id)).toBe(made);
+      await first.takeRecords(await a.id.records());
+      expect(await secretOf(first)).toBe(made);
+      // The removal and the new secret before Bo's (one record at a time, the newest first).
+      for (const r of (await a.id.records()).reverse()) await second.takeRecords([r]);
+      await second.takeRecords(await a.id.records());
+      expect(await secretOf(second)).toBe(made);
+    });
+  });
+
   // 0135: the secret is in the repository's config, which git makes readable by everyone on the computer.
   it.skipIf(process.platform === 'win32')('keeps the config that holds its secret from other users of the computer: made, at its start, its secret made anew, forked', async () => {
     const { dir, git, id } = repo();

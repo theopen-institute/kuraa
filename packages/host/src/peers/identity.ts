@@ -113,6 +113,9 @@ const legacyGeneses = (list: MemberRecord[]) => list.filter((r) => r.kind === 'p
 /** Said where a workspace from before 0066 is asked to change its policy before it is founded again (0078). */
 export const REFOUND_FIRST = 'This workspace is from before policies were pinned to a genesis: its owner (or, where it has none, an admin) must found it again first';
 
+/** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
+const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove']);
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -1359,12 +1362,22 @@ export class Identity {
     this.unapplied = false;
   }
 
-  /** The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null if none says. */
+  /**
+   * The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null
+   * if none says. Not a record made by a device now out (0135): a device does not take one from a device out (judge),
+   * but one taken while its maker was in stayed the latest where it was dated after the remover's, so a device that
+   * held it went on being found by a secret the removed one made, apart from those that never took it. Whoever
+   * removes a device makes the secret anew, so there is a later one of someone in; worked out again whenever who is
+   * out may have changed (takeNow, apply).
+   */
   private async applySecret(): Promise<void> {
     const ws = await this.workspace();
     if (!ws) return;
+    const records = await this.records();
+    if (!records.some((r) => r.kind === 'secret' && r.workspace === ws.id)) return;
+    const { out } = await this.devices();
     let latest: MemberRecord | undefined;
-    for (const r of await this.records()) if (r.kind === 'secret' && r.workspace === ws.id && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
+    for (const r of records) if (r.kind === 'secret' && r.workspace === ws.id && !out.has(r.by) && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
     if (latest && latest.subject !== ws.secret) {
       await this.closeConfig();
       await this.write(['config', 'kuraa.secret', latest.subject]);
@@ -1413,9 +1426,9 @@ export class Identity {
   }
 
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
-  private async applyOrLater(r: MemberRecord, o: { rethrow: boolean }): Promise<void> {
+  private async applyOrLater(r: MemberRecord, o: { rethrow: boolean; secretLater?: boolean }): Promise<void> {
     try {
-      await this.apply(r);
+      await this.apply(r, o);
     } catch (e) {
       this.unapplied = true;
       if (o.rethrow) throw e;
@@ -1423,11 +1436,12 @@ export class Identity {
   }
 
   /** Apply a record taken. */
-  private async apply(r: MemberRecord): Promise<void> {
+  private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write(['config', '--add', 'kuraa.revokedlinks', r.subject]);
-    else if (r.kind === 'secret') await this.applySecret();
+    // The secret, or who is out, and so whose secret counts (0135); `secretLater`: once for all the records being taken.
+    if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 
@@ -1507,6 +1521,7 @@ export class Identity {
     let waiting = list.map(readRecord).filter((r): r is MemberRecord => !!r && !known.has(r.sig));
     const taken: MemberRecord[] = [];
     if (!waiting.length) return taken;
+    let secret = false;
     // What this device knows, read once and kept up to date as records are taken.
     const standing = await this.standing();
     for (let progress = true; progress && waiting.length;) {
@@ -1520,15 +1535,24 @@ export class Identity {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.keepRecord(r))) continue;
-          await this.applyOrLater(r, { rethrow: false });
+          // The secret, and who is out (whose secret counts, 0135): applied once all are taken, not worked out for each.
+          if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
+          await this.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
-          if (['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove'].includes(r.kind)) stale = true;
+          if (CHANGES_WHO.has(r.kind)) stale = true;
           taken.push(r);
           progress = true;
         } else if (verdict === 'wait') next.push(r);
       }
       if (stale) Object.assign(standing, await this.standing());
       waiting = next;
+    }
+    if (secret) {
+      await this.applySecret().catch((e: Error) => {
+        // A policy too large to work out is the caller's to undo (takeRecords); anything else, tried again later.
+        if (e instanceof PolicyTooLarge) throw e;
+        this.unapplied = true;
+      });
     }
     // One could not be applied: try again now, and if that fails too, before the next change.
     if (this.unapplied) await this.reconcileNow().catch(() => undefined);

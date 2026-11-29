@@ -2,7 +2,7 @@
 // a shared host. The M5 checks run against the folder while other programs
 // (plain file writes, git pull) change it.
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -332,6 +332,13 @@ test('flags set what runs and which formats are on; the window shows only the ap
     expect(page.url()).toBe(home);
     expect(await page.evaluate(() => window.open('file:///etc/hosts') === null)).toBe(true);
     expect(app.windows()).toHaveLength(1);
+
+    // A page is given only what the app uses (0136): copying to the clipboard; not the camera, the microphone,
+    // where the computer is, notifications or reading the clipboard, which Electron grants unless told otherwise.
+    const state = (name: string) => page.evaluate(async (n) => (await navigator.permissions.query({ name: n as PermissionName })).state, name);
+    expect(await state('clipboard-write')).toBe('granted');
+    for (const name of ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read']) expect(await state(name), name).toBe('denied');
+    expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied');
   } finally {
     await app.close();
   }
@@ -380,6 +387,45 @@ async function openPreferences(app: ElectronApplication, page: Page): Promise<Lo
   expect(app.windows()).toHaveLength(1);
   return prefs;
 }
+
+test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0136)', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-desktop-data-'));
+  const [first, second] = [makeRepo(), makeRepo()];
+  const timings = { flushMs: 300, idleCommitMs: 1000, maxCommitMs: 10_000, dropMs: 1000 };
+  const { app, page } = await launch(['--open', first], timings, { KURAA_USER_DATA: data });
+  try {
+    await openNotes(page);
+    await expect(page.getByTestId('workspace-name')).toHaveText(basename(first));
+    // Started again, on the same data: no second hub on the same workspaces. It goes by itself, and its folder opens in the first.
+    const again = spawn(PACKAGED ?? ELECTRON, [...(PACKAGED ? [] : [MAIN]), '--open', second], {
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'ELECTRON_RUN_AS_NODE')), KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1' },
+      stdio: 'ignore',
+    });
+    const code = await new Promise<number | string | null>((done) => {
+      const late = setTimeout(() => {
+        again.kill('SIGKILL');
+        done('still running');
+      }, 20_000);
+      again.once('exit', (c) => {
+        clearTimeout(late);
+        done(c);
+      });
+    });
+    expect(code).toBe(0);
+    await expect(page.getByTestId('workspace-name')).toHaveText(basename(second), { timeout: 20_000 });
+    await openNotes(page);
+    // With data of its own it is another app, running beside this one.
+    const other = await launch(['--open', makeRepo()], timings);
+    try {
+      await openNotes(other.page);
+      await openNotes(page);
+    } finally {
+      await other.app.close();
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 test('preferences set what runs, apply at once, and are kept; a shared workspace syncs', async () => {
   const dir = makeRepo(true);

@@ -105,6 +105,19 @@ describe('run components', () => {
     expect(await echo()).toEqual({ status: 503, text: 'down is switched off' });
   });
 
+  it('runs code only for a document that is there: a name alone starts no session (0136)', async () => {
+    await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] });
+    mkdirSync(join(dir, 'folder'));
+    const post = async (path: string) => {
+      const res = await api('/api/runs', { method: 'POST', body: JSON.stringify({ path, engine: 'echo', code: 'hello', chunk: { label: null, index: 0, codeHash: 'hello' } }) });
+      return { status: res.status, text: res.status === 202 ? '' : ((await res.json()) as { error: string }).error };
+    };
+    expect(await post('nowhere.Rmd')).toEqual({ status: 404, text: 'There is no document nowhere.Rmd to run code for.' });
+    expect(await post('folder')).toEqual({ status: 404, text: 'There is no document folder to run code for.' });
+    expect(running!.host.runner.session('nowhere.Rmd').state).toBe('none');
+    expect((await post('doc.Rmd')).status).toBe(202);
+  });
+
   it('is off without engines, refuses chunks no engine runs, and loads no components of its own', async () => {
     await host(undefined);
     expect(((await (await api('/api/workspace')).json()) as { run: { enabled: boolean } }).run.enabled).toBe(false);

@@ -152,7 +152,7 @@ export class ChunkRunner {
   get engineLabel(): string {
     const byId = this.info.engines.find((e) => e.id === this.session.engine);
     const used = this.info.engines.find((e) => this.chunks.some((c) => e.handles.includes(c.engine)));
-    return (byId ?? used)?.label ?? 'Code';
+    return (byId ?? used)?.label ?? S.code.engine;
   }
 
   get hasRunnableChunks(): boolean {
@@ -230,6 +230,8 @@ export class ChunkRunner {
       }
     };
     pass((c, r) => c.label !== null && r.chunk.label === c.label);
+    // By code: first the run made at the chunk's own place, so that of two chunks that read the same each has its own (0136).
+    pass((c, r) => r.chunk.codeHash === c.codeHash && c.label === null && r.chunk.label === null && r.chunk.index === c.index);
     pass((c, r) => r.chunk.codeHash === c.codeHash && (c.label === null || r.chunk.label === null));
     pass((c, r) => c.label === null && r.chunk.label === null && r.chunk.index === c.index);
     this.states = new Map();

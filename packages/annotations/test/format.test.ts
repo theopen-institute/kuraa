@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_CLASS, aboutOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPoint, mergePages, readPage, selectorsFor, toCodePoints, writePage, type Item } from '../src/format.js';
+import { INLINE_CLASS, aboutOf, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, toCodePoints, writePage, type Item } from '../src/format.js';
+import { annotationsFeature } from '../src/index.js';
 
 const ME = 'a'.repeat(64);
 const comment = (id: string, value: string, modified = '2026-11-25T10:00:00Z', target: Item['target'] = '../p01.md'): Item => ({
@@ -48,6 +49,75 @@ describe('an annotation page', () => {
       ['urn:uuid:c', 'new here'],
     ]);
     expect(mergePages(base, x, y)).toBe(mergePages(base, y, x));
+  });
+});
+
+describe('an annotation file that is no page as it stands', () => {
+  const type = annotationsFeature.types!.find((t) => t.id === 'annotations')!;
+  const SIDES: [{ by: string }, { by: string }] = [{ by: 'Here' }, { by: 'There' }];
+  const page = writePage([comment('urn:uuid:a', 'one'), comment('urn:uuid:b', 'two')], ME)!;
+
+  it('is never merged as an empty one: nothing of the other side goes with it', () => {
+    for (const broken of [page.slice(0, page.length - 40), `<<<<<<< ours\n${page}=======\n>>>>>>> theirs\n`, 'not json']) {
+      expect(isPage(broken)).toBe(false);
+      for (const merged of [type.merge!(page, broken, page, SIDES), type.merge!(page, page, broken, SIDES)]) {
+        expect(merged.text).not.toBe('');
+        // One side as it was: the file is that side's (broken as it is, or whole), for a person to see.
+        expect([page, broken]).toContain(merged.text);
+      }
+    }
+    // A page with nothing in it, and no file at all, are pages.
+    expect(isPage('')).toBe(true);
+    expect(isPage(null)).toBe(true);
+    expect(isPage(page)).toBe(true);
+    expect(readPage(type.merge!(page, page, '', SIDES).text)).toEqual([]);
+  });
+
+  it('is left as it is when its room is saved, not written over with what was changed there', () => {
+    const broken = page.slice(0, page.length - 40);
+    const write = annotationsFeature.room!.write;
+    const input = { path: 'p01.md', person: ME, entries: { 'urn:uuid:c': { item: comment('urn:uuid:c', 'new') } }, removed: [], text: '', sourceMap: { toText: () => 0 }, positionOf: () => null };
+    expect(write({ ...input, companion: broken } as unknown as Parameters<typeof write>[0])).toBe(broken);
+    expect(readPage(write({ ...input, companion: page } as unknown as Parameters<typeof write>[0])).map((i) => i.id)).toEqual(['urn:uuid:a', 'urn:uuid:b', 'urn:uuid:c']);
+  });
+});
+
+describe('who made an annotation (0136)', () => {
+  const BO = 'b'.repeat(64);
+  const known = (names: { [id: string]: string }) => (id: string) => names[id] ?? null;
+
+  it('is whose own file it is in, by the name the workspace knows them by, whatever it names', () => {
+    // Bo writes, in his own file, a comment that says it is Ada's.
+    const forged = { ...comment('urn:uuid:f', 'I agree'), creator: { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Ada' } };
+    expect(authorOf(forged, BO, known({ [ME]: 'Ada', [BO]: 'Bo' }))).toEqual({ name: 'Bo', named: 'Ada' });
+    // As it names: nothing to say.
+    expect(authorOf({ ...forged, creator: { name: 'Bo' } }, BO, known({ [BO]: 'Bo' }))).toEqual({ name: 'Bo', named: null });
+    // Naming nobody: the owner, nothing to say.
+    expect(authorOf({ id: 'x', type: 'Annotation' }, BO, known({ [BO]: 'Bo' }))).toEqual({ name: 'Bo', named: null });
+  });
+
+  it('is the name written inside only where nobody by the owner’s ID is known, and nobody where that names none', () => {
+    const a = comment('urn:uuid:a', 'hm');
+    expect(authorOf(a, BO, known({}))).toEqual({ name: 'Ana', named: null });
+    expect(authorOf(a, null, known({ [ME]: 'Ana Lee' }))).toEqual({ name: 'Ana', named: null });
+    // A name known as nothing but space is no name.
+    expect(authorOf(a, BO, known({ [BO]: '  ' }))).toEqual({ name: 'Ana', named: null });
+    expect(authorOf({ id: 'x' }, BO, known({}))).toEqual({ name: '', named: null });
+  });
+
+  it('is written as the person whose file it is: a Kuraa creator naming another is made theirs, another tool’s left as it was', () => {
+    const forged = { ...comment('urn:uuid:f', 'I agree'), creator: { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Ada', color: '#aa3355' } };
+    expect(ownedBy(forged, BO).creator).toEqual({ id: `urn:kuraa:person:${BO}`, type: 'Person', name: 'Ada', color: '#aa3355' });
+    const mine = comment('urn:uuid:m', 'mine');
+    expect(ownedBy(mine, ME)).toBe(mine);
+    const other = { ...mine, creator: 'https://example.org/people/ana' };
+    expect(ownedBy(other, BO)).toBe(other);
+    const none = { id: 'urn:uuid:n', type: 'Annotation' };
+    expect(ownedBy(none, BO)).toBe(none);
+    // As the room writes a person's file: theirs.
+    const write = annotationsFeature.room!.write;
+    const out = write({ path: 'p01.md', person: BO, entries: { 'urn:uuid:f': { item: forged } }, removed: [], companion: null, text: '', sourceMap: { toText: () => 0 }, positionOf: () => null } as unknown as Parameters<typeof write>[0]);
+    expect(readPage(out)[0]!.creator).toMatchObject({ id: `urn:kuraa:person:${BO}`, name: 'Ada' });
   });
 });
 

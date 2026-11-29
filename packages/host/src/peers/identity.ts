@@ -17,8 +17,8 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 // - A workspace from before policies, until it is founded again (legacy.ts,
 //   0078): the last working out of its legacy policy here, .git/kuraa/legacy-last.json.
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -26,7 +26,7 @@ import type { Git } from '../git.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, grantMessage, isGroupName, linkGrantMessage, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, grantMessage, isGroupName, linkGrantMessage, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { evaluateLegacy, frozenPolicy, mayRefound, type LegacySnapshot } from './legacy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person } from './person.js';
@@ -93,11 +93,33 @@ export function lanKeyFor(secret: string): Buffer {
   return createHash('sha256').update(`kuraa local network\0${secret}`).digest();
 }
 
+/**
+ * What a device says in its hello to show it knows the workspace's secret (0136), as only devices in it do: from
+ * the secret, for this device to that one, so it shows nothing said to any other. Until a device has shown it, it
+ * learns nothing of who this one's person is.
+ */
+export function belongsFor(secret: string, from: string, to: string): string {
+  return createHmac('sha256', secret).update(`kuraa belongs\0${from}\0${to}`).digest('hex');
+}
+
+/** Whether a device's hello shows it knows the workspace's secret (belongsFor). */
+export function belongs(secret: string, from: string, to: string, said: unknown): boolean {
+  if (!secret || typeof said !== 'string' || !/^[0-9a-f]{64}$/.test(said)) return false;
+  return timingSafeEqual(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
+}
+
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
 export function remoteName(name: string): string {
   const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
+  // long. A device says its own name to every other, each of which makes a remote of it.
+  let ok = clean.replace(/\.{2,}/g, '.').slice(0, 64);
+  for (let was = ''; was !== ok; ) {
+    was = ok;
+    ok = ok.replace(/^[-.]+|[-.]+$/g, '').replace(/\.lock$/, '');
+  }
   // Remotes are folders under .git/refs/remotes: none Windows could not make (con, nul, …).
-  return !clean ? 'device' : reservedName(clean) ? `${clean}-device` : clean;
+  return !ok ? 'device' : reservedName(ok) ? `${ok}-device` : ok;
 }
 
 /** The legacy geneses among records (a workspace from before policies: legacy.ts). */
@@ -105,6 +127,9 @@ const legacyGeneses = (list: MemberRecord[]) => list.filter((r) => r.kind === 'p
 
 /** Said where a workspace from before 0066 is asked to change its policy before it is founded again (0078). */
 export const REFOUND_FIRST = 'This workspace is from before policies were pinned to a genesis: its owner (or, where it has none, an admin) must found it again first';
+
+/** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
+const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove']);
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -153,6 +178,16 @@ export class Identity {
     }
   }
 
+  /**
+   * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
+   * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
+   * beside it never were (writeWhole). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
+   */
+  private async closeConfig(): Promise<void> {
+    if (process.platform === 'win32') return;
+    await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
+  }
+
   /** The workspace's identity, or null if this repository is not yet a peer workspace. */
   async workspace(): Promise<WorkspaceIdentity | null> {
     const id = await this.get('kuraa.workspace');
@@ -179,6 +214,7 @@ export class Identity {
     const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
     await this.adopt(ws);
     await this.write(['config', 'kuraa.originsecret', old.secret]);
+    await this.closeConfig();
     return ws;
   }
 
@@ -191,6 +227,8 @@ export class Identity {
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
     await this.write(['config', 'kuraa.workspace', ws.id]);
+    // For this user alone before the secret is in it (0136).
+    await this.closeConfig();
     await this.write(['config', 'kuraa.secret', ws.secret]);
     if (ws.forkedFrom) await this.write(['config', 'kuraa.forkedfrom', ws.forkedFrom]);
     else await this.write(['config', '--unset', 'kuraa.forkedfrom'], { allowFail: true });
@@ -356,9 +394,14 @@ export class Identity {
     return [signs, ...vouches, ...events, ...ops];
   }
 
-  /** The records that show this device to be in (0072), for a device that may not know yet. */
+  /**
+   * The records that show this device to be in (0072), for a device that may not know yet: of the policy
+   * operations its key signed, only its joins (0136). The rest (an admin's grants and revokes, naming others, rules
+   * with their paths) show nothing of whether it is in, and reach that device as every member's records do.
+   */
   async proof(): Promise<MemberRecord[]> {
-    return this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records()).slice(0, MAX_PROOF);
+    const mine = this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records());
+    return mine.filter((r) => r.kind !== 'policy' || r.op?.t === 'join').slice(0, MAX_PROOF);
   }
 
   /**
@@ -463,7 +506,17 @@ export class Identity {
     const remotes = await this.remotes();
     for (const r of remotes) if (out.has(r.key)) await this.write(['remote', 'remove', r.name]);
     const have = new Set(remotes.map((r) => r.key));
-    for (const [key, d] of inside) if (key !== self && !have.has(key)) await this.addRemoteNow(key, d.name || 'device');
+    for (const [key, d] of inside) {
+      if (key === self || have.has(key)) continue;
+      // One device's name never stands in the way of the rest (0136): a name git will not have as a
+      // remote's gives way to a plain one. Git's settings held by another writer: later, as ever.
+      try {
+        await this.addRemoteNow(key, d.name || 'device');
+      } catch (e) {
+        if (/could not lock config file/.test((e as Error).message)) throw e;
+        await this.addRemoteNow(key, 'device');
+      }
+    }
   }
 
   /** The remotes made what the records say; if they cannot be now (git config held by another writer), before the next change (reconcile). */
@@ -1189,6 +1242,28 @@ export class Identity {
   }
 
   /**
+   * Whether a device has said it holds this device's join by a link (0136): the policy it last acknowledged (0072)
+   * comes after the join `signer` made by link `link`. Until it has, it may not know this device is in.
+   */
+  async holdsJoin(device: string, link: string, signer: string): Promise<boolean> {
+    const records = await this.records();
+    const heads = this.latest('ack', device, records)?.policyHeads ?? [];
+    if (!heads.length) return false;
+    const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
+    const joins = new Set([...entries].filter(([, e]) => e.op.t === 'join' && e.op.link === link && e.signer === signer).map(([id]) => id));
+    if (!joins.size) return false;
+    const seen = new Set<string>();
+    for (const todo = [...heads]; todo.length;) {
+      const id = todo.pop()!;
+      if (joins.has(id)) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      todo.push(...(entries.get(id)?.parents ?? []));
+    }
+    return false;
+  }
+
+  /**
    * The removals that count (0072: people taken out of the workspace, computers
    * dropped), the latest first, with who confirmed each: the people, but
    * whoever made it and whoever it took out, whose devices' acknowledgements
@@ -1309,6 +1384,8 @@ export class Identity {
     const list = await this.records();
     const ws = await this.workspace();
     if (!ws) return;
+    // A workspace from before 0136: its config, which holds the secret, was readable by everyone on the computer.
+    await this.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
     // Removals from before (0072: none made now).
     const removed = new Set(await this.getAll('kuraa.removed'));
@@ -1327,13 +1404,26 @@ export class Identity {
     this.unapplied = false;
   }
 
-  /** The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null if none says. */
+  /**
+   * The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null
+   * if none says. Not a record made by a device now out (0136): a device does not take one from a device out (judge),
+   * but one taken while its maker was in stayed the latest where it was dated after the remover's, so a device that
+   * held it went on being found by a secret the removed one made, apart from those that never took it. Whoever
+   * removes a device makes the secret anew, so there is a later one of someone in; worked out again whenever who is
+   * out may have changed (takeNow, apply).
+   */
   private async applySecret(): Promise<void> {
     const ws = await this.workspace();
     if (!ws) return;
+    const records = await this.records();
+    if (!records.some((r) => r.kind === 'secret' && r.workspace === ws.id)) return;
+    const { out } = await this.devices();
     let latest: MemberRecord | undefined;
-    for (const r of await this.records()) if (r.kind === 'secret' && r.workspace === ws.id && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
-    if (latest && latest.subject !== ws.secret) await this.write(['config', 'kuraa.secret', latest.subject]);
+    for (const r of records) if (r.kind === 'secret' && r.workspace === ws.id && !out.has(r.by) && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
+    if (latest && latest.subject !== ws.secret) {
+      await this.closeConfig();
+      await this.write(['config', 'kuraa.secret', latest.subject]);
+    }
   }
 
   /**
@@ -1378,9 +1468,9 @@ export class Identity {
   }
 
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
-  private async applyOrLater(r: MemberRecord, o: { rethrow: boolean }): Promise<void> {
+  private async applyOrLater(r: MemberRecord, o: { rethrow: boolean; secretLater?: boolean }): Promise<void> {
     try {
-      await this.apply(r);
+      await this.apply(r, o);
     } catch (e) {
       this.unapplied = true;
       if (o.rethrow) throw e;
@@ -1388,11 +1478,12 @@ export class Identity {
   }
 
   /** Apply a record taken. */
-  private async apply(r: MemberRecord): Promise<void> {
+  private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write(['config', '--add', 'kuraa.revokedlinks', r.subject]);
-    else if (r.kind === 'secret') await this.applySecret();
+    // The secret, or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
+    if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 
@@ -1421,19 +1512,58 @@ export class Identity {
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
     return this.serial(async () => {
       // Kept all at once, written down once (not the whole file again for each).
-      const taken = await this.batch(() => this.takeNow(list));
+      const taken = await this.batch(async () => {
+        const was = await this.records();
+        try {
+          const kept = await this.takeNow(list);
+          // What they make of the policy can be worked out, or none of them is kept (0136).
+          if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.policy();
+          return kept;
+        } catch (e) {
+          if (!(e instanceof PolicyTooLarge)) throw e;
+          await this.setBack(was, e);
+          return [];
+        }
+      });
       // A workspace from before 0066: pinned to the genesis that founds it again, once that is here (0078).
       if (taken.some((r) => r.kind === 'policy' && r.op?.t === 'genesis') && !(await this.pin()) && (await this.adoptRefounding())) await this.syncRemotesOrLater();
       return taken;
     });
   }
 
+  /**
+   * Why this workspace's records are no longer taken here, if they are not (0136): with those last
+   * offered, its history of permissions was more than is worked out (PolicyTooLarge). Someone in
+   * the workspace made far more operations than people do, by design; every device they reach
+   * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
+   * and takes none of them, nor (as each device passes them on with the rest) what comes with them.
+   */
+  tooLarge: string | null = null;
+  /** Records offered and not kept for that, by signature: not worked out again each time they are passed on. */
+  private readonly refused = new Set<string>();
+
+  /** The records as they were before some were taken that made the policy too large to work out; those, remembered as refused. */
+  private async setBack(was: MemberRecord[], why: PolicyTooLarge): Promise<void> {
+    const had = new Set(was.map((r) => r.sig));
+    // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
+    if (this.refused.size > 100_000) this.refused.clear();
+    for (const r of await this.records()) if (!had.has(r.sig)) this.refused.add(r.sig);
+    if (this.pending) this.pending = { list: was, changed: true };
+    else await this.writeRecords(was);
+    this.policyMemo = null;
+    this.tooLarge = why.message;
+    // What taking them did to git's settings (remotes, the secret), as the records kept say.
+    this.unapplied = true;
+    await this.reconcileNow().catch(() => undefined);
+  }
+
   private async takeNow(list: unknown[]): Promise<MemberRecord[]> {
     if (this.unapplied) await this.reconcileNow();
-    const known = new Set((await this.records()).map((r) => r.sig));
+    const known = new Set([...(await this.records()).map((r) => r.sig), ...this.refused]);
     let waiting = list.map(readRecord).filter((r): r is MemberRecord => !!r && !known.has(r.sig));
     const taken: MemberRecord[] = [];
     if (!waiting.length) return taken;
+    let secret = false;
     // What this device knows, read once and kept up to date as records are taken.
     const standing = await this.standing();
     for (let progress = true; progress && waiting.length;) {
@@ -1447,15 +1577,24 @@ export class Identity {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.keepRecord(r))) continue;
-          await this.applyOrLater(r, { rethrow: false });
+          // The secret, and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
+          if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
+          await this.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
-          if (['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove'].includes(r.kind)) stale = true;
+          if (CHANGES_WHO.has(r.kind)) stale = true;
           taken.push(r);
           progress = true;
         } else if (verdict === 'wait') next.push(r);
       }
       if (stale) Object.assign(standing, await this.standing());
       waiting = next;
+    }
+    if (secret) {
+      await this.applySecret().catch((e: Error) => {
+        // A policy too large to work out is the caller's to undo (takeRecords); anything else, tried again later.
+        if (e instanceof PolicyTooLarge) throw e;
+        this.unapplied = true;
+      });
     }
     // One could not be applied: try again now, and if that fails too, before the next change.
     if (this.unapplied) await this.reconcileNow().catch(() => undefined);

@@ -91,6 +91,8 @@ describe('run outputs as they happen (0062)', () => {
 describe('git streams between devices', () => {
   it('make a fast writer wait for a slow reader, rather than pile up what it sent', async () => {
     const [a, b] = linked();
+    // Let in, as node.ts does at its hello: streams are opened for no other (0136).
+    b.accepted = true;
     let served: import('node:stream').Duplex | null = null;
     b.onGit((_service, _protocol, stream) => (served = stream));
     const reading = a.openGit('git-upload-pack', '');
@@ -119,5 +121,45 @@ describe('git streams between devices', () => {
     expect(got).toBe(8 * 1024 * 1024);
     a.close();
     b.close();
+  });
+
+  // 0136: a channel was opened for whoever asked, and took up to 2 MiB of what it was sent before any request came to be
+  // refused: 32 of them, 64 MB held for a stranger for as long as it was given to say hello.
+  it('are not opened for a device not let in: nothing it sends on one is taken, and the stream is closed for it', async () => {
+    for (const protocol of ['kuraa/git/1', 'kuraa/tunnel/1']) {
+      const [x, y] = duplexPair();
+      const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
+      let served = 0;
+      a.onGit(() => served++);
+      a.onTunnel(() => served++);
+      // The other end, by hand: it opens streams and sends on them, asking for nothing.
+      const mux = Protomux.from(y);
+      mux.createChannel({ protocol: 'kuraa/control/1' })!.open();
+      const open = (n: number) => {
+        const state = { closed: false, acked: 0 };
+        const channel = mux.createChannel({ protocol, id: Buffer.alloc(16, n), onclose: () => (state.closed = true) })!;
+        const request = channel.addMessage({ encoding: c.json, onmessage: () => undefined });
+        const data = channel.addMessage({ encoding: c.buffer, onmessage: () => undefined });
+        channel.addMessage({ encoding: c.buffer, onmessage: () => undefined });
+        channel.addMessage({ encoding: c.uint, onmessage: (taken: number) => (state.acked += taken) });
+        channel.open();
+        return { state, channel, request, data };
+      };
+      const streams = [1, 2, 3].map(open);
+      for (const s of streams) for (let i = 0; i < 8; i++) if (!s.channel.closed) s.data.send(Buffer.alloc(64 * 1024, 7));
+      for (let i = 0; i < 200 && !streams.every((s) => s.state.closed); i++) await new Promise((r) => setTimeout(r, 10));
+      expect(streams.map((s) => s.state.closed)).toEqual([true, true, true]);
+      expect(streams.map((s) => s.state.acked)).toEqual([0, 0, 0]);
+      expect(served).toBe(0);
+      // Let in, a stream is opened and its request served.
+      a.accepted = true;
+      const later = open(4);
+      later.request.send(protocol === 'kuraa/git/1' ? { service: 'git-upload-pack', protocol: '' } : { to: 'a'.repeat(64), from: 'b'.repeat(64) });
+      for (let i = 0; i < 200 && !served; i++) await new Promise((r) => setTimeout(r, 10));
+      expect(served).toBe(1);
+      expect(later.state.closed).toBe(false);
+      a.close();
+      y.destroy();
+    }
   });
 });

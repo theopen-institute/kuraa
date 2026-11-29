@@ -8,7 +8,7 @@ import { redo, undo, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yX
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
-import { applyDocument, trackAcknowledged } from './acked.js';
+import { applyDocument, trackAcknowledged, unsentSince } from './acked.js';
 import { anchorIn, entriesIn, observeFeature, onSeeded, peopleIn, positionIn, seededIn, updateIn } from './features.js';
 
 
@@ -96,6 +96,14 @@ export interface RoomConnection {
    * had all of this client's edits, and as it is here. Null when the host has them all.
    */
   unsent(schema: Schema): { base: PMNode; ours: PMNode } | null;
+  /**
+   * Edits an earlier room of this file held here that the host never had (0136: made offline, the
+   * page then closed or loaded again after the host had let go of that room), as `unsent`. Null if none.
+   * Once they are in this room, `settle`.
+   */
+  left(schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null>;
+  /** This room is the file's here from now on: the earlier room's cache goes. */
+  settle(): void;
   /** Wait until the host has every edit made here (true), or `ms` pass (false). */
   settled(ms: number): Promise<boolean>;
   /** Make a document the room's, as a minimal difference: an edit of this client's (before the editor is made). */
@@ -111,8 +119,24 @@ export interface RoomConnection {
 
 const CACHE_INDEX = 'kuraa:room-cache';
 
-/** Remove cached rooms for older generations of the same file. */
-function pruneCache(cacheKey: string, room: string): void {
+/** Where a cached room keeps the room as the host last had all of this client's edits, while it holds edits not yet sent (0136). */
+const ACKED = 'acked';
+/** How long after the host and a room agree what is kept of edits not yet sent is let go of: what was on its way has arrived. */
+const ACKED_SETTLE_MS = 5000;
+
+/** The cached room of an older generation of the same file, if this browser has one: not this room. */
+function previousRoom(cacheKey: string, room: string): string | null {
+  try {
+    const previous = (JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '{}') as Record<string, string>)[cacheKey];
+    return previous && previous !== room ? previous : null;
+  } catch {
+    // Storage may be unavailable (private windows); the cache is only a convenience.
+    return null;
+  }
+}
+
+/** This room is the file's from now on: an older generation's cache goes (what it held that the host had not, taken first: `left`). */
+function settleCache(cacheKey: string, room: string): void {
   try {
     const index = JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '{}') as Record<string, string>;
     const previous = index[cacheKey];
@@ -120,14 +144,39 @@ function pruneCache(cacheKey: string, room: string): void {
     index[cacheKey] = room;
     localStorage.setItem(CACHE_INDEX, JSON.stringify(index));
   } catch {
-    // Storage may be unavailable (private windows); the cache is only a convenience.
+    // As above.
+  }
+}
+
+/**
+ * What a cached room of an older generation holds that the host never had (0136): edits made
+ * offline, the page then closed or loaded again after the host had let go of that room. Null
+ * if it holds none, or cannot be read.
+ */
+async function leftIn(previous: string, schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null> {
+  const old = new Y.Doc();
+  let cache: IndexeddbPersistence | null = null;
+  try {
+    cache = new IndexeddbPersistence(previous, old);
+    await cache.whenSynced;
+    const acked = (await cache.get(ACKED)) as unknown;
+    // Kept as its bytes (an ArrayBuffer, as the cache takes one).
+    const bytes = acked instanceof ArrayBuffer ? new Uint8Array(acked) : acked instanceof Uint8Array ? acked : null;
+    return bytes ? unsentSince(bytes, old, schema) : null;
+  } catch {
+    return null;
+  } finally {
+    await cache?.destroy().catch(() => undefined);
+    old.destroy();
   }
 }
 
 export function connectRoom(options: RoomOptions): RoomConnection {
   const ydoc = new Y.Doc();
   const fragment = ydoc.getXmlFragment(FRAGMENT);
-  pruneCache(options.cacheKey, options.room);
+  // An older generation's cache is kept until what it holds that the host never had is taken (left).
+  const previous = previousRoom(options.cacheKey, options.room);
+  if (!previous) settleCache(options.cacheKey, options.room);
   let cache: IndexeddbPersistence | null = null;
   try {
     cache = new IndexeddbPersistence(options.room, ydoc);
@@ -145,7 +194,22 @@ export function connectRoom(options: RoomOptions): RoomConnection {
 
   let unsynced = 0;
   const waiting = new Set<(arrived: boolean) => void>();
-  const acked = trackAcknowledged(ydoc, () => unsynced);
+  // While edits made here are on their way, the room as the host last had them all is kept with the
+  // cache (0136): they are known for what they are when the page is next opened, whatever became of the room.
+  // One kept by an earlier page stays as it is: edits that page made are still not the host's.
+  let held = false;
+  cache?.once('synced', () => void cache?.get(ACKED).then((was) => (held ||= was !== undefined), () => undefined));
+  const acked = trackAcknowledged(ydoc, () => unsynced, (state) => {
+    if (held) return;
+    held = true;
+    void cache?.set(ACKED, state.slice().buffer as ArrayBuffer).catch(() => undefined);
+  });
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  const arrived = () => {
+    clearTimeout(settle);
+    held = false;
+    void cache?.del(ACKED).catch(() => undefined);
+  };
 
   // The host records name and email for co-author credit; they travel with the connection.
   const params = new URLSearchParams({ name: options.user.name, email: options.user.email, color: options.user.color });
@@ -160,6 +224,9 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     onAuthenticationFailed: () => options.onStatus?.('unauthorized'),
     onSynced: ({ state }) => {
       if (state) resolveReady();
+      // A page opened again in the same room sends what its cache held as it joins: arrived, a little after.
+      clearTimeout(settle);
+      if (state) settle = setTimeout(() => (unsynced ? undefined : arrived()), ACKED_SETTLE_MS);
     },
     onStateless: ({ payload }) => {
       try {
@@ -170,6 +237,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     },
     onUnsyncedChanges: ({ number }) => {
       unsynced = number;
+      if (!number) arrived();
       if (!number) for (const fn of [...waiting]) fn(true);
       options.onUnsynced?.(number);
     },
@@ -194,6 +262,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
+    clearTimeout(settle);
     awareness.off('change', emitPeers);
     acked.stop();
     for (const fn of [...waiting]) fn(false);
@@ -212,6 +281,8 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     reconnect: () => void provider.configuration.websocketProvider.connect(),
     snapshot: (schema) => yXmlFragmentToProseMirrorRootNode(fragment, schema),
     unsent: (schema) => acked.unsent(schema),
+    left: async (schema) => (previous ? leftIn(previous, schema) : null),
+    settle: () => settleCache(options.cacheKey, options.room),
     settled: (ms) => new Promise<boolean>((resolve) => {
       if (!unsynced) return resolve(true);
       const done = (arrived: boolean) => {

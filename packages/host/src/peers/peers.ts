@@ -178,6 +178,8 @@ export interface PeersStatus {
   noContactSince: number | null;
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
+  /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
+  tooLarge?: string;
 }
 
 /** Who may change a file (0066). */
@@ -1565,6 +1567,7 @@ export class Peers {
       removed: (await id.removed()).includes(this.node.myKey),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
+      ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
     };
   }
 

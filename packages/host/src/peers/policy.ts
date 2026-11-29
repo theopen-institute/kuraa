@@ -868,14 +868,62 @@ function freshState(genesis: PolicyEntry): State {
   };
 }
 
+/**
+ * Which operations are in one's past: a bit for each, by its place in the order (0136). A set of
+ * their names for each grew as the square of their number: gigabytes, for some thousands.
+ */
+class Past {
+  constructor(private readonly place: Map<string, number>, readonly bits: Uint32Array) {}
+  has(id: string): boolean {
+    const i = this.place.get(id);
+    return i !== undefined && ((this.bits[i >>> 5] ?? 0) & (1 << (i & 31))) !== 0;
+  }
+  /** Whether every place set in `these` is in it. */
+  hasAll(these: Uint32Array): boolean {
+    for (let w = 0; w < these.length; w++) if ((these[w]! & ~(this.bits[w] ?? 0)) !== 0) return false;
+    return true;
+  }
+}
+
+/**
+ * What is asked later of the policy an operation was judged by (0136: the whole of it was kept
+ * for each, the square of their number again): who the owner was, and, for a rule, what the path's
+ * permission said, and for a space, whether there was one.
+ */
+interface Before { owner: string; perm?: Perm; space?: boolean }
+
+/**
+ * The most working out a workspace's operations may take (0136): every operation looked at, each
+ * time the policy is put together from some of them. Operations each made after all before it (as
+ * people make them) cost one look each; operations made side by side, as many as the cube of
+ * their number, which someone in the workspace can make by design. Past this the working out
+ * stops, saying so (PolicyTooLarge), where it would have held the program for minutes or ended it:
+ * a count every device comes to alike, for the same operations, whatever its speed.
+ */
+export const WORK_MOST = 40_000_000;
+/** The most operations a workspace's policy is worked out from (0136): far more than people make. */
+export const OPERATIONS_MOST = 10_000;
+/** How much working out the last policy took (tests, and whoever measures). */
+export const worked = { last: 0 };
+
+/** A workspace's permission history is more than is worked out (0136): OPERATIONS_MOST, WORK_MOST. */
+export class PolicyTooLarge extends Error {
+  constructor(readonly operations: number) {
+    super(`This workspace's history of permissions is too large to work out (${operations} operations): someone in it made far more than people do. Changes to who is in it and what they may do are no longer taken on this device.`);
+    this.name = 'PolicyTooLarge';
+  }
+}
+
 /** What judging operations needs: their order, their pasts, who made each, the policy each was made under. */
 interface Env {
   genesis: PolicyEntry;
   order: PolicyEntry[];
-  anc: Map<string, Set<string>>;
+  anc: Map<string, Past>;
   by: Map<string, string>;
-  /** The policy as each operation's past made it (what it was judged by). */
-  before: Map<string, State>;
+  /** What is asked of the policy as each operation's past made it (what it was judged by): see Before. */
+  before: Map<string, Before>;
+  /** How much working out has been done (see WORK_MOST). */
+  work: { done: number };
   /** Removals (0078): whom each takes out of a group (or unmakes an admin of it), and where. */
   removal: Map<string, { person: string; group: string; kind: 'out' | 'demote' }>;
   ctx: PolicyContext;
@@ -1091,7 +1139,7 @@ function effect(e: PolicyEntry, by: string, s: State, env: Env): boolean {
     case 'rule':
     case 'perm': {
       // As a rule: its writers, and what the path's permission said of reading in its own past.
-      const had = op.t === 'rule' ? env.before.get(e.id)?.perms.get(op.path) : undefined;
+      const had = op.t === 'rule' ? env.before.get(e.id)?.perm : undefined;
       const perm: Perm = op.t === 'perm'
         ? { ...(op.write ? { write: op.write } : {}), ...(op.read ? { read: op.read } : {}), ...(op.space ? { space: op.space } : {}) }
         : { ...(op.by.length ? { write: op.by } : {}), ...(had?.read ? { read: had.read } : {}), ...(had?.space ? { space: had.space } : {}) };
@@ -1107,7 +1155,7 @@ function effect(e: PolicyEntry, by: string, s: State, env: Env): boolean {
       const made = s.spaceMade.get(op.id);
       // Made by two at once (only by someone's design, IDs being random): by no one, its audience the owner's to change (0110).
       if (!made) s.spaceMade.set(op.id, { by, op: e.id });
-      else if (made.by !== by && !past.has(made.op) && !env.before.get(e.id)?.spaces.has(op.id)) s.spaceMade.set(op.id, { by: '', op: made.op });
+      else if (made.by !== by && !past.has(made.op) && !env.before.get(e.id)?.space) s.spaceMade.set(op.id, { by: '', op: made.op });
       const front = [...(s.spaceFront.get(op.id) ?? []).filter((f) => !past.has(f.id)), { id: e.id, audience: op.audience }];
       s.spaceFront.set(op.id, front);
       // Readers said at the same time count together: those all name (0078). Where they name none in common, no one but
@@ -1331,6 +1379,8 @@ function rings(nodes: Set<string>, beats: Map<string, Set<string>>): string[][] 
 
 /** The policy the operations that count make, applied in the one order. */
 function build(counting: Set<string>, env: Env): State {
+  env.work.done += env.order.length;
+  if (env.work.done > WORK_MOST) throw new PolicyTooLarge(env.order.length);
   const s = freshState(env.genesis);
   for (const e of env.order) {
     if (!counting.has(e.id)) continue;
@@ -1386,19 +1436,28 @@ function fold(ops: PolicyEntry[], env: Env): Folded {
 function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, rules = 12): Policy {
   // Operations that descend from the genesis; each one's past (all it descends from).
   const rooted = new Set([genesis.id]);
-  const anc = new Map<string, Set<string>>([[genesis.id, new Set()]]);
+  // Each one's place in the order (the genesis first), and its past as bits by place: its parents', and its parents.
+  const place = new Map<string, number>([[genesis.id, 0]]);
+  const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
   const ops: PolicyEntry[] = [];
   for (const e of order) {
     if (e.op.t === 'genesis' || !e.parents.some((p) => rooted.has(p))) continue;
     rooted.add(e.id);
-    const past = new Set<string>();
+    const at = ops.length + 1;
+    const bits = new Uint32Array((at >>> 5) + 1);
     for (const p of e.parents) {
-      past.add(p);
-      for (const x of anc.get(p) ?? []) past.add(x);
+      // A parent not of this history (its own parents never came, or another genesis's) is in no one's past here.
+      const theirs = anc.get(p);
+      const i = place.get(p);
+      if (!theirs || i === undefined) continue;
+      bits[i >>> 5]! |= 1 << (i & 31);
+      for (let w = 0; w < theirs.bits.length; w++) bits[w]! |= theirs.bits[w]!;
     }
-    anc.set(e.id, past);
+    place.set(e.id, at);
+    anc.set(e.id, new Past(place, bits));
     ops.push(e);
   }
+  if (ops.length > OPERATIONS_MOST) throw new PolicyTooLarge(ops.length);
   // Everyone ever made an admin, or the owner, anywhere in it; spaces made with a nonce (0121).
   const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : []);
   const nonceSpaces = new Set<string>();
@@ -1411,7 +1470,7 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
       if (p) everAdmins.add(p);
     } else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
   }
-  const env: Env = { genesis, order: [genesis, ...ops], anc, by: new Map(), before: new Map(), removal: new Map(), ctx, grants: new Map(), rules, everAdmins, nonceSpaces };
+  const env: Env = { genesis, order: [genesis, ...ops], anc, by: new Map(), before: new Map(), work: { done: 0 }, removal: new Map(), ctx, grants: new Map(), rules, everAdmins, nonceSpaces };
   // Each operation, judged by the policy its own past makes (the same wherever it is judged); operations with the same past, by one fold.
   const ok: PolicyEntry[] = [];
   const folds = new Map<string, Folded>();
@@ -1423,6 +1482,12 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
   // along it since. A line begun after operations at once starts from what settling them made.
   let lineFrom: Folded = { state: freshState(genesis), counted: new Set(), clashes: [] };
   let lineIds: string[] = [];
+  // Whether the line's policy is this loop's own to change (0136): one that settling made is kept as it is (it is
+  // where the line began, and is asked for again by the same past), so the first applied to it is applied to a copy.
+  let own = true;
+  // Those taken so far, as bits by place: whether an operation comes after them all is asked of each (0136: by
+  // looking each of them up in its past, the square of their number).
+  const taken = new Uint32Array((ops.length >>> 5) + 1);
   for (const e of ops) {
     // A key that is no one's: its word counts for nothing, but a server's own join, made by the key itself, and a
     // server's word that it let someone in by a link (0099: allowed() asks that it is one).
@@ -1433,11 +1498,11 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
     const cut = ctx.cutKey?.(e.signer);
     if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
     const past = anc.get(e.id)!;
-    const mine = ok.filter((x) => past.has(x.id));
-    const after = mine.length === ok.length;
+    const after = past.hasAll(taken);
     let before: State | undefined;
     if (after && line) before = line;
     else {
+      const mine = after ? ok : ok.filter((x) => past.has(x.id));
       const key = mine.map((x) => x.id).join();
       let folded = folds.get(key);
       if (!folded) folds.set(key, (folded = fold(mine, env)));
@@ -1447,18 +1512,22 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
         line = before;
         lineFrom = folded;
         lineIds = [];
+        own = false;
       }
     }
     if (!allowed(e, who, before, env)) continue;
     env.by.set(e.id, who);
-    env.before.set(e.id, before);
     const op = e.op;
+    env.before.set(e.id, { owner: before.owner, ...(op.t === 'rule' ? { perm: before.perms.get(op.path) } : {}), ...(op.t === 'space' ? { space: before.spaces.has(op.id) } : {}) });
     if (op.t === 'revoke') env.removal.set(e.id, { person: op.who, group: op.group, kind: 'out' });
     else if (op.t === 'grant' && op.role === 'member' && before.groups.get(op.group)?.get(op.who) === 'admin') env.removal.set(e.id, { person: op.who, group: op.group, kind: 'demote' });
     ok.push(e);
+    const at = place.get(e.id)!;
+    taken[at >>> 5]! |= 1 << (at & 31);
     // On the line: the next one's past is this one's, with it applied (as build applies it). Else, off it.
     if (after && line && !ctx.whole) {
-      const next = cloneState(line);
+      const next: State = own ? line : cloneState(line);
+      own = true;
       if (effect(e, who, next, env)) next.applied.push(e.id);
       line = next;
       lineIds.push(e.id);
@@ -1473,6 +1542,7 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
       clashes: [...lineFrom.clashes, ...line.once.slice(lineFrom.state.once.length)].sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0)),
     }
     : fold(ok, env);
+  worked.last = env.work.done;
   const parents = new Set(order.flatMap((e) => e.parents));
   const heads = order.filter((e) => rooted.has(e.id) && !parents.has(e.id)).map((e) => e.id).sort();
   // Who is out of the workspace, and the content they had seen when taken out (their cutoff: gate.ts).

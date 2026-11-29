@@ -27,7 +27,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { Annotation, EditorState } from '@codemirror/state';
+import { Annotation, Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
@@ -93,6 +93,8 @@ export class SourceEditor {
   /** The last text parsed, and its parse: each keystroke parses the source before and after, and the next one's before is this one's after. */
   private parsed: { text: string; result: ParsedDocument } | null = null;
 
+  private readonly readOnly = new Compartment();
+
   /** `readOnly`: this person may not change the document (0066): the source is shown, not editable. */
   constructor(parent: HTMLElement, private readonly view: PMView, private readonly type: DocumentType, initial: string, readOnly = false) {
     this.base = initial;
@@ -110,8 +112,7 @@ export class SourceEditor {
           markdown(),
           syntaxHighlighting(highlighter),
           EditorView.lineWrapping,
-          EditorState.readOnly.of(readOnly),
-          EditorView.editable.of(!readOnly),
+          this.readOnly.of(SourceEditor.editableAs(readOnly)),
           EditorView.contentAttributes.of({ 'data-testid': 'source-editor', spellcheck: 'true' }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged || u.transactions.every((t) => t.annotation(fromDocument))) return;
@@ -121,6 +122,15 @@ export class SourceEditor {
         ],
       }),
     });
+  }
+
+  private static editableAs(readOnly: boolean) {
+    return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+  }
+
+  /** Who may change the document became known, or changed, with the source shown (0136). */
+  setReadOnly(readOnly: boolean): void {
+    this.cm.dispatch({ effects: this.readOnly.reconfigure(SourceEditor.editableAs(readOnly)), annotations: fromDocument.of(true) });
   }
 
   private parse(text: string): ParsedDocument {

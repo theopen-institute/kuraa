@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The find bar (⌘F): find in the document, the next and previous match, how
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { EditorView } from 'prosemirror-view';
 import { findState, replaceAll, replaceOne, setQuery, step } from './find.js';
 import { keyLabel } from './keys.js';
@@ -36,6 +36,13 @@ onMounted(() => {
   setQuery(props.view, query.value, caseSensitive.value);
   input.value?.select();
 });
+// The bar gone however it went (Source shown, not only Escape or ×): nothing is looked for, so
+// nothing stays highlighted with no bar to clear it (0136). A view opened again under the bar
+// (the workspace's features changed) is asked for what the bar still says.
+onBeforeUnmount(() => {
+  if (!props.view.isDestroyed && findState(props.view)?.query) setQuery(props.view, '', caseSensitive.value);
+});
+watch(() => props.view, (v) => setQuery(v, query.value, caseSensitive.value));
 watch(() => props.focusKey, () => {
   if (props.initial) query.value = props.initial;
   void nextTick(() => input.value?.select());

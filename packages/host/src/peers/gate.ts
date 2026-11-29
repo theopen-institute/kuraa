@@ -208,8 +208,35 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
   const list = (await git.run(['rev-list', '--topo-order', '--reverse', '--parents', ...range], { allowFail: true })).stdout.split('\n').filter(Boolean).map((l) => l.split(' '));
   if (!list.length) return none;
   const cutKeys = ctx.cutKeys ?? new Map<string, { person: string; heads: string[] }>();
-  // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text.
-  const tainted = new Map<string, { commit: string; by: string | null } | null>();
+  // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text:
+  // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole.
+  let tainted = new Map<string, { commit: string; by: string | null } | null>();
+  const states = new Map<string, typeof tainted>();
+  const blobAt = async (commit: string, path: string) => (await git.run(['rev-parse', '-q', '--verify', `${commit}:${path}`], { allowFail: true })).stdout.trim();
+  /**
+   * What stands refused as a commit begins: what did at its parent. A change by someone who may takes up a refused one
+   * only where it was made on top of it, not beside it (0136: judged in the order the commits are listed, a refused
+   * change merged with an allowed one to the same file passed whenever the allowed one was listed last, which the
+   * merge's maker chooses by the order of its parents). At a merge, what was refused on one side still is, unless the
+   * merge has the file as it is on a side where nothing of it is refused: then the refused change is not in it.
+   */
+  const inherited = async (c: string, parents: string[]): Promise<typeof tainted> => {
+    // A parent before these commits: nothing refused there.
+    const sides = parents.map((p) => states.get(p));
+    if (parents.length < 2) return new Map(sides[0] ?? []);
+    const state: typeof tainted = new Map();
+    for (const path of new Set(sides.flatMap((side) => (side ? [...side.keys()] : [])))) {
+      const refusedOn = sides.map((side) => side?.get(path) ?? null);
+      const t = refusedOn.find((r) => r) ?? null;
+      let stands = !!t;
+      if (t) {
+        const here = await blobAt(c, path);
+        for (let i = 0; i < parents.length && stands; i++) if (!refusedOn[i] && (await blobAt(parents[i]!, path)) === here) stands = false;
+      }
+      state.set(path, stands ? t : null);
+    }
+    return state;
+  };
   // Write rules, or cutoffs, to judge by; else only what no one brings in this way (unsafePaths).
   // From a server or a device no one in (0099), every commit is looked at: one no one known signed is refused.
   const judging = ctx.policy.rules.size > 0 || cutKeys.size > 0 || ctx.policy.cutoffs.size > 0 || !!ctx.servers?.size || ctx.from === null;
@@ -221,6 +248,8 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
   for (const [c, ...parents] of list as [string, ...string[]][]) {
     const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
+    tainted = await inherited(c, parents);
+    states.set(c, tainted);
     if (known) {
       for (const [path, t] of known) tainted.set(path, t);
       continue;

@@ -64,4 +64,24 @@ describe('a folder compiled through the contract (0126)', () => {
       { kind: 'document', path: 'novel/coast/cliffs.md', title: 'Cliffs', depth: 2, words: 1 },
     ]);
   });
+
+  it('reads the folder’s own documents, each once, and none of the rest of the workspace (0136)', async () => {
+    const all = { ...files, 'essays/one.md': '---\ntitle: One\n---\n\nAn essay.\n', 'essays/.kuraa-order': 'one.md\n', 'readme.md': 'About.\n', 'novella/x.md': 'Not in novel/.\n' };
+    const read: string[] = [];
+    const counting = (): FeatureContext => {
+      const ctx = fakeContext(all);
+      return { ...ctx, live: async (p: string) => (read.push(p), null) } as unknown as FeatureContext;
+    };
+    const book = await compileFolder(counting(), 'novel', {}, 'html');
+    if (typeof book === 'string') throw new Error(book);
+    expect(read.sort()).toEqual(['novel/a.md', 'novel/b.md', 'novel/coast/cliffs.md']);
+    expect(book.text).not.toContain('An essay');
+    read.length = 0;
+    expect(await bookContents(counting(), 'novel')).toHaveLength(4);
+    expect(read.sort()).toEqual(['novel/a.md', 'novel/b.md', 'novel/coast/cliffs.md']);
+    // The top level: the whole workspace is its book.
+    read.length = 0;
+    expect((await bookContents(counting(), '')).filter((c) => c.kind === 'document')).toHaveLength(6);
+    expect(read).toHaveLength(6);
+  });
 });

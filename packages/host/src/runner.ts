@@ -18,11 +18,11 @@
 // access (writing the workspace, the network); it gets more access only where
 // the operator allows it. If the environment is unavailable, nothing runs.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
-  DEFAULT_POLICY, parseSize, readWorkspaceFile, writeWorkspaceFile,
+  DEFAULT_POLICY, emptiedDir, parseSize, readWorkspaceFile, writeWorkspaceFile,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent,
   type RendererDownload, type Tool, type ToolUse,
@@ -66,6 +66,8 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
+  /** The most sessions at once, each a document's with an engine (default: DEFAULT_MAX_SESSIONS). */
+  maxSessions?: number;
   /**
    * Render documents a renderer with no environment renders (Markdown, by the
    * built-in pandoc: 0107) where code runs instead, wherever an engine there
@@ -116,6 +118,10 @@ const extensionOf = (path: string): string => {
 };
 /** The most outputs a run keeps (a loop that draws ten thousand plots, say). */
 const MAX_OUTPUTS = 1000;
+/** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
+export const DEFAULT_MAX_SESSIONS = 8;
+/** The most packages remembered as already passed on to be recorded as used from the environment (0136). */
+const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
 
@@ -149,6 +155,10 @@ interface Session {
   opened: Promise<EngineSession>;
   /** Restarted, stopped or ended: no longer the document's session, and not to be opened. */
   dropped: boolean;
+  /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
+  hide: string[] | null;
+  /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
+  usedAt: number;
   info: RunSessionInfo;
   ready: boolean;
   history: RunStep[];
@@ -176,6 +186,8 @@ export class Runner {
   private readonly idle = new Map<string, NodeJS.Timeout>();
   private readonly checked = new Map<string, { at: number; status: EnvironmentStatus }>();
   private closed = false;
+  /** Aborted as the host closes: given to engines and environments with what they start. */
+  private readonly closing = new AbortController();
   /** The engines that are on. */
   private readonly on: string[];
 
@@ -200,6 +212,8 @@ export class Runner {
     this.on = [...(o.options?.engines ?? [])];
     this.env = this.chooseEnvironment();
     if (o.options?.disk !== undefined && parseSize(o.options.disk) === null) throw new Error(`--disk takes a size such as 2g, not "${o.options.disk}".`);
+    const most = o.options?.maxSessions;
+    if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
     this.dataDir = o.options?.dataDir ?? defaultDataDir();
     this.workspaceKey = createHash('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
     this.tools = ToolStore.at(this.dataDir);
@@ -345,6 +359,8 @@ export class Runner {
       policy: this.policy(config),
       requirements: config[engine.id],
       options: this.o.options?.options?.[engine.id],
+      allowInstalls: !!this.o.options?.allowInstalls,
+      signal: this.closing.signal,
       log: (m) => this.o.log(`${engine.id}: ${m}`),
       status: (m) => this.o.broadcastAll({ type: 'packages', engine: engine.id, message: m }),
     };
@@ -397,7 +413,7 @@ export class Runner {
   async renderContext(engine: Engine, scratch: string, signal: AbortSignal, status: (m: string) => void, tools?: RenderTools, path?: string): Promise<RenderContext> {
     await this.available();
     const ctx = this.context(engine, await this.config());
-    const hide = path ? (await this.o.hidden?.(path)) ?? [] : [];
+    const hide = path ? await this.hiddenNow(path) : [];
     return {
       ...ctx,
       policy: { ...ctx.policy, workspace: 'read-only', network: false, hide: [...ctx.policy.hide, ...hide] },
@@ -802,20 +818,54 @@ export class Runner {
     return s.session ? s.session.stop().catch((e: Error) => this.o.log(`could not stop ${s.engine.id} (${s.path}): ${e.message}`)) : Promise.resolve();
   }
 
+  /** Counts the runs, to tell which session was used longest ago. */
+  private uses = 0;
+
+  /**
+   * Room for one more session (0136): each is a process with the memory the
+   * policy allows it, and a session lives until it has been idle a good while,
+   * so without an end to them, opening document after document fills the
+   * computer. Past the most this host runs at once, the session unused longest
+   * whose document runs nothing now is stopped; if every one is busy, the run
+   * that asked is refused, saying so.
+   */
+  private makeRoom(path: string): void {
+    const most = this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
+    while (this.sessions.size >= most) {
+      const idle = [...this.sessions.values()]
+        .filter((s) => s.path !== path && !this.active.has(s.path) && !this.queues.get(s.path)?.length)
+        .sort((a, b) => a.usedAt - b.usedAt)[0];
+      if (!idle) throw new Error(`This host runs code for ${most} documents at once, and all are busy now. Run this again when one of them has finished.`);
+      this.forget(idle, 'stopped', `Stopped to make room: this host runs code for ${most} documents at once, and another needed it. The next run starts afresh.`);
+      void this.stopSession(idle).then(() => this.o.log(`stopped the ${idle.engine.id} session for ${idle.path} to make room for ${path}`));
+    }
+  }
+
   /** The document's session for an engine, opening it if needed. */
   private sessionFor(path: string, engine: Engine): Session {
     const key = `${path}\0${engine.id}`;
     const existing = this.sessions.get(key);
     if (existing) return existing;
+    this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
     s.opened = this.open(s);
     s.opened.catch((e: Error) => this.forget(s, 'failed', e.message));
     return s;
+  }
+
+  /**
+   * What code run for a document must not see now (0066), as an environment is
+   * to hide it (hiddenOnDisk). Asked as each session opens and before each run:
+   * spaces and their readers change while a session lives.
+   */
+  private async hiddenNow(path: string): Promise<string[]> {
+    const hide = (await this.o.hidden?.(path)) ?? [];
+    return hide.length ? hiddenOnDisk(this.o.root, hide) : [];
   }
 
   private async open(s: Session): Promise<EngineSession> {
@@ -835,13 +885,15 @@ export class Runner {
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const byNow = () => this.active.get(path)?.record.by ? { ...this.active.get(path)!.record.by, email: '' } : null;
     // Scratch of its own, emptied: what an earlier session left (all it was allowed to write, say) is not this one's.
-    const scratch = join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`);
-    await mkdir(scratch, { recursive: true });
-    await emptyDir(scratch);
+    // Another folder if that one cannot be emptied (0136): what code left never stops the document's next session.
+    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);
-    const hide = (await this.o.hidden?.(path)) ?? [];
+    const hide = await this.hiddenNow(path);
+    s.hide = hide;
+    // Restarted, left idle or closed while that was asked (0136): opened now, its process would be nobody's to stop.
+    if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
       ...ctx,
       policy: { ...ctx.policy, hide: [...ctx.policy.hide, ...hide] },
@@ -852,6 +904,11 @@ export class Runner {
         const fresh = used.filter((p) => !this.recorded.has(`${engine.id}:${p.name}@${p.version}`));
         if (!fresh.length || !engine.packages) return;
         for (const p of fresh) this.recorded.add(`${engine.id}:${p.name}@${p.version}`);
+        // A process can name packages without end: the oldest are forgotten (and, named again, asked again: recording twice changes nothing).
+        for (const key of this.recorded) {
+          if (this.recorded.size <= MAX_RECORDED) break;
+          this.recorded.delete(key);
+        }
         const by = byNow();
         void this.queueInstall(async () => engine.packages!.recordUsed(await this.packageContext(engine, by), fresh))
           .catch((e: Error) => this.o.log(`could not record packages: ${e.message}`));
@@ -904,7 +961,22 @@ export class Runner {
 
   private async execute(path: string, job: Job): Promise<void> {
     const { record } = job;
-    const s = this.sessionFor(path, job.engine);
+    let s = this.sessionFor(path, job.engine);
+    // A session opened for an earlier run was shown the workspace as it might be read then. If what
+    // this document's code may not see has changed since (a file put in a space fewer people read,
+    // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0136).
+    let afresh = false;
+    if (s.hide) {
+      const hide = await this.unlessCancelled(job, this.hiddenNow(path));
+      if (this.sessions.get(s.key) === s && (hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]))) {
+        this.forget(s, 'stopped', 'Stopped: which files this document’s code may read has changed.');
+        await this.stopSession(s);
+        this.o.log(`stopped the ${s.engine.id} session for ${path}: what it may not see has changed`);
+        afresh = true;
+      }
+      s = this.sessionFor(path, job.engine);
+    }
+    s.usedAt = ++this.uses;
     const session = await this.unlessCancelled(job, s.opened);
     const version = await this.unlessCancelled(job, session.ready);
     if (!s.ready) {
@@ -922,6 +994,7 @@ export class Runner {
     try {
       const result = await session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) });
       record.outputs = tidy(result.outputs);
+      if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
       record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
       if (result.interrupted) record.outputs.push({ type: 'note', text: 'Interrupted.' });
     } finally {
@@ -931,14 +1004,19 @@ export class Runner {
     }
   }
 
-  /** Keep the latest run of each chunk: same label, or same position among unlabelled chunks, or same code. */
+  /**
+   * Keep the latest run of each chunk: the same label, or without labels the
+   * same position. By its code only where neither says (one has a label, the
+   * other none: a chunk given a label where it stands, or one that lost it),
+   * and then only at the same position: two chunks that read the same are two
+   * chunks, each with its output (0136).
+   */
   private async remember(record: RunRecord): Promise<void> {
     if (record.state === 'cancelled') return;
     const c = record.chunk;
     const same = (r: RunRecord) =>
-      (c.label !== null && r.chunk.label === c.label) ||
-      (c.label === null && r.chunk.label === null && r.chunk.index === c.index) ||
-      r.chunk.codeHash === c.codeHash;
+      c.label !== null && r.chunk.label !== null ? r.chunk.label === c.label
+        : r.chunk.index === c.index && (c.label === r.chunk.label || r.chunk.codeHash === c.codeHash);
     await this.changeCache(record.path, (runs) => [...runs.filter((r) => !same(r)), record]);
   }
 
@@ -1006,6 +1084,8 @@ export class Runner {
 
   async close(): Promise<void> {
     this.closed = true;
+    // What is being started for this host (an image being built, an installer) is not wanted now (0136).
+    this.closing.abort();
     this.unsubscribeTools();
     for (const t of this.idle.values()) clearTimeout(t);
     this.idle.clear();
@@ -1014,6 +1094,62 @@ export class Runner {
     this.sessions.clear();
     await Promise.all(sessions.map((s) => this.stopSession(s)));
   }
+}
+
+/** The most folders looked into to find those hidden whole: past it, each file is hidden by its own name. */
+const MAX_FOLDERS_READ = 2000;
+
+/**
+ * Workspace files to hide from code, as an environment is given them (0136):
+ * only those on this device's disk (a file of a space this device does not hold
+ * is not there to be seen, and nothing can be put over a name that is not
+ * there), and a folder in place of its files where everything in it is hidden
+ * (an environment may need an option for each name, and a command line has an
+ * end: Windows' at a few hundred of them). Sorted, so two askings can be compared.
+ */
+export async function hiddenOnDisk(root: string, hidden: string[]): Promise<string[]> {
+  const here = new Set<string>();
+  for (const p of hidden) {
+    const rel = p.replace(/^\/+|\/+$/g, '');
+    if (rel && (await lstat(join(root, rel)).then(() => true, () => false))) here.add(rel);
+  }
+  // Whether everything in a folder is hidden: each folder read once, and only so many in all.
+  let read = 0;
+  const whole = new Map<string, Promise<boolean>>();
+  const hiddenWhole = (dir: string): Promise<boolean> => {
+    let known = whole.get(dir);
+    if (!known) {
+      known = (async () => {
+        if (++read > MAX_FOLDERS_READ) return false;
+        const found = await readdir(join(root, dir), { withFileTypes: true }).catch(() => null);
+        if (!found) return false;
+        for (const e of found) {
+          const rel = `${dir}/${e.name}`;
+          if (here.has(rel)) continue;
+          // A link, or anything else that is no folder, is something not hidden.
+          if (!e.isDirectory() || !(await hiddenWhole(rel))) return false;
+        }
+        return true;
+      })();
+      whole.set(dir, known);
+    }
+    return known;
+  };
+  const out = new Set<string>();
+  for (const rel of here) {
+    const parts = rel.split('/');
+    let as = rel;
+    // The outermost folder hidden whole stands for it.
+    for (let i = 1; i < parts.length; i++) {
+      const dir = parts.slice(0, i).join('/');
+      if (await hiddenWhole(dir)) {
+        as = dir;
+        break;
+      }
+    }
+    out.add(as);
+  }
+  return [...out].sort();
 }
 
 function refused(message: string): { ok: false; message: string; done: Promise<ToolResult> } {
@@ -1033,10 +1169,4 @@ function tidy(outputs: ChunkOutput[]): ChunkOutput[] {
   }
   if (out.length > MAX_OUTPUTS) out.splice(MAX_OUTPUTS, Infinity, { type: 'note', text: `${out.length - MAX_OUTPUTS} more outputs not shown.` });
   return out;
-}
-
-/** Remove what is in a folder, keeping the folder (Podman on a Mac can see one removed and made again as missing). */
-async function emptyDir(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  await Promise.all(names.map((n) => rm(join(dir, n), { recursive: true, force: true })));
 }

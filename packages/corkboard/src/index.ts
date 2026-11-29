@@ -31,8 +31,9 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
   for (const p of await ctx.list()) {
-    // Documents of prose (0123): those whose type says what a reader reads.
-    const type = p.startsWith(prefix) && ctx.documentOf(p) === null ? ctx.typeOf(p) : undefined;
+    // Documents of prose (0123): those whose type says what a reader reads. Not a file kept beside a document (0124:
+    // any feature's companion, a document's own files; belongsTo, 0136: documentOf knows only this feature's, and it has none).
+    const type = p.startsWith(prefix) && ctx.belongsTo(p) === null ? ctx.typeOf(p) : undefined;
     if (!type?.prose) continue;
     const rest = p.slice(prefix.length);
     const slash = rest.indexOf('/');

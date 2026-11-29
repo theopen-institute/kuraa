@@ -22,15 +22,42 @@ const keywords = ref('');
 /** What the header said when last read: a field is read again only if it changed there, not while it is being typed in. */
 let shown: Details | null = null;
 
+/** What is typed here and not yet in the header (a field is saved as it is left, and may not have been): by field, or null. */
+function typed(): { [key: string]: unknown } | null {
+  if (!shown) return null;
+  const now: Details = { synopsis: synopsis.value.trim() || null, label: label.value.trim() || null, status: status.value.trim() || null, keywords: keywordsOf(keywords.value) };
+  const fields: { [key: string]: unknown } = {};
+  for (const k of ['synopsis', 'label', 'status', 'keywords'] as const) if (JSON.stringify(now[k]) !== JSON.stringify(shown[k])) fields[k] = now[k];
+  return Object.keys(fields).length ? fields : null;
+}
+
+/**
+ * The panel closing (Esc), or another document opened, with something typed in a field not yet left (0136): kept, as
+ * leaving the field would have kept it. Into the open document where it is still the one; else through the host,
+ * by its path.
+ */
+function keepTyped() {
+  const was = path.value;
+  const fields = typed();
+  if (!was || !fields) return;
+  shown = null;
+  const header = ctx.path() === was ? ctx.header() : null;
+  if (header) header.set(fields);
+  else void ctx.host.documents.setHeader(was, fields).catch(() => ctx.notify(S.notKept(was), 'warn'));
+}
+
 function read() {
-  const header = ctx.header();
   const p = ctx.path();
+  if (p !== path.value) keepTyped();
+  const header = ctx.header();
   hasHeader.value = !!header;
   const d = header ? detailsOf((k) => header.get(k)) : null;
   const other = p !== path.value;
   path.value = p;
   if (!d) {
-    shown = null;
+    // (The same document with no header to read just now, its editor going or not yet ready: what it last said is
+    // still what the fields are compared with, so what is typed in them can be kept as another document opens.)
+    if (other) shown = null;
     return;
   }
   // Another document, or a field changed in the header (by someone else, or undone): shown as it is.
@@ -46,6 +73,7 @@ read();
 onBeforeUnmount(() => {
   stop();
   clearTimeout(first);
+  keepTyped();
 });
 
 /** One field to the header, if it changed. */

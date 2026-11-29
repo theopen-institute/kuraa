@@ -4,6 +4,7 @@
 import type { DocumentType } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
+import { foldCase } from './find.js';
 
 /**
  * A transaction that makes the document read as `text`, changing only what
@@ -35,8 +36,9 @@ export interface MatchTarget {
 
 /** Where `query` occurs in `text`, from `from`. */
 function occurrences(text: string, query: string, caseSensitive: boolean): number[] {
-  const hay = caseSensitive ? text : text.toLowerCase();
-  const needle = caseSensitive ? query : query.toLowerCase();
+  // Case set aside with every character where it was (foldCase, 0136).
+  const hay = caseSensitive ? text : foldCase(text);
+  const needle = caseSensitive ? query : foldCase(query);
   const out: number[] = [];
   if (!needle) return out;
   for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) out.push(i);

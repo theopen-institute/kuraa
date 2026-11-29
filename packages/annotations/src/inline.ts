@@ -16,8 +16,10 @@ export interface Message {
   person: string;
   /** Their colour (their cursor's, 0129), as #rrggbb: yours as it is now, others' as their annotation kept it; null where none was kept. */
   color: string | null;
-  /** Their name ('You' for yours). */
+  /** Their name ('You' for yours): whose own file it is in, by the name the workspace knows them by (0136). */
   who: string;
+  /** Said quietly (a title on the name) where the message names another writer than whose file it is in (0136). */
+  named?: string | null;
   mine: boolean;
   /** When, as shown. */
   when: string;
@@ -103,6 +105,23 @@ export function huesFor(people: string[]): Map<string, number> {
   return out;
 }
 
+/**
+ * Each person's colour in a thread, where they kept one in what they wrote: the first of theirs that kept one (those
+ * with none take a hue, huesFor). A colour is anyone's to write in their annotations, another's among them, so one that
+ * someone earlier in the thread has is not taken again (0136): two people in one thread never look alike, whatever
+ * their annotations say.
+ */
+export function ownColours(messages: Pick<Message, 'person' | 'color'>[]): Map<string, string> {
+  const own = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const m of messages) {
+    if (!m.color || own.has(m.person) || taken.has(m.color.toLowerCase())) continue;
+    own.set(m.person, m.color);
+    taken.add(m.color.toLowerCase());
+  }
+  return own;
+}
+
 /** What reads on a colour: dark on a light one (#rrggbb), else white. */
 function inkOn(hex: string | undefined): string {
   if (!hex) return '#fff';
@@ -172,9 +191,7 @@ export function threadView(o: ThreadOptions): ThreadView {
     if (!t) return;
     const folded = o.id !== 'new' && loadFolded().has(o.id);
     const people = [...new Map(t.messages.map((m) => [m.person, m])).values()];
-    // Each person's colour: their own (the first of their messages that kept one), else a hue from their identity.
-    const own = new Map<string, string>();
-    for (const m of t.messages) if (m.color && !own.has(m.person)) own.set(m.person, m.color);
+    const own = ownColours(t.messages);
     const hues = huesFor(t.messages.map((m) => m.person).filter((p) => !own.has(p)));
     const colour = (person: string) => own.get(person) ?? `hsl(${hues.get(person) ?? 160} 45% 42%)`;
     const paint = (e: HTMLElement, person: string) => {
@@ -222,7 +239,9 @@ export function threadView(o: ThreadOptions): ThreadView {
       face.setAttribute('aria-hidden', 'true');
       const body = make('div', 'kuraa-inline-body');
       const meta = make('div', 'kuraa-inline-meta');
-      meta.append(make('span', 'kuraa-inline-name', m.who), make('span', 'kuraa-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
+      const name = make('span', 'kuraa-inline-name', m.who);
+      if (m.named) name.title = m.named;
+      meta.append(name, make('span', 'kuraa-meta', ` · ${m.when}${m.edited ? ' · edited' : ''}`));
       body.append(meta);
       // Yours to edit or delete: beside who and when, shown as the message is pointed at.
       if (m.mine && t.canWrite && editing !== m.id) {

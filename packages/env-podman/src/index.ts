@@ -27,7 +27,11 @@
 // first time this environment is used in a process, it removes those whose
 // process is gone, on this computer, never another live host's.
 //
-// Operator options: { "podman": "/path/to/podman" }.
+// A build has the network (it installs what its recipe says), so it is held
+// to the memory and CPUs of the process it is for, has a time limit, and is
+// ended when nobody waits for it any more, or with the host's process (0136).
+//
+// Operator options: { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 }.
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { statSync, type Dirent } from 'node:fs';
@@ -52,7 +56,11 @@ const MAX_FILES = 100_000;
 const MEASURE_MS = 1000;
 const GiB = 1024 ** 3;
 
-interface Options { podman?: string }
+interface Options {
+  podman?: string;
+  /** The longest building an image may take, in ms (default: an hour). */
+  buildTimeoutMs?: number;
+}
 
 /** Whether Podman is installed and answering (for tests and tools that must skip without it). Blocks up to 15 s. */
 export function podmanWorks(options?: unknown): boolean {
@@ -200,25 +208,64 @@ export async function removeOrphans(podman: string, log: (m: string) => void = (
 /** Orphans are looked for once per process, the first time a process starts. */
 let cleaned: Promise<unknown> | null = null;
 
-/** Builds under way, by tag: sessions that start together wait for one build, not one each. */
-const builds = new Map<string, { done: Promise<string>; waiting: StartRequest[]; building: boolean }>();
-const BUILDING = 'Building the environment. The first time takes a few minutes.';
-
-function ensureImage(podman: string, recipe: ImageRecipe, req: StartRequest): Promise<string> {
-  const tag = imageTag(recipe);
-  const under = builds.get(tag);
-  if (under) {
-    under.waiting.push(req);
-    if (under.building) req.status(BUILDING);
-    return under.done;
-  }
-  const entry = { waiting: [req], building: false, done: Promise.resolve(tag) };
-  entry.done = ensureImageNow(podman, tag, recipe, entry).finally(() => builds.delete(tag));
-  builds.set(tag, entry);
-  return entry.done;
+/** A build under way: who waits for it, and how to end it. */
+interface Build {
+  done: Promise<string>;
+  waiting: StartRequest[];
+  building: boolean;
+  /** End the build, if it has begun, saying why. */
+  stop: ((why: string) => void) | null;
 }
 
-async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, entry: { waiting: StartRequest[]; building: boolean }): Promise<string> {
+/** Builds under way, by tag: sessions that start together wait for one build, not one each. */
+const builds = new Map<string, Build>();
+const BUILDING = 'Building the environment. The first time takes a few minutes.';
+/**
+ * The longest a build may take, unless the operator's options say (`buildTimeoutMs`).
+ * A first build pulls the base image and installs packages, minutes on a good
+ * connection; one that restores a large renv.lock from source can take much longer.
+ */
+const BUILD_MS = 60 * 60_000;
+/** How long a build has to end once asked to, before it is killed. */
+const BUILD_STOP_MS = 5000;
+
+/** `podman build` processes running now: ended with the host's process, if it ends before they do. */
+const building = new Set<() => void>();
+let endsWithProcess = false;
+
+/**
+ * Limits for a build, from the policy of the process it is for: a build runs
+ * what its recipe says (installing packages, which compiles them) with the
+ * network, so it gets no more memory or CPU than the process itself will (0136).
+ * `podman build` has no --cpus: the same as a quota of a period.
+ */
+export function buildLimits(policy: Policy): string[] {
+  return [`--memory=${policy.memory}`, '--cpu-period=100000', `--cpu-quota=${Math.max(1000, Math.round(policy.cpus * 100_000))}`];
+}
+
+function ensureImage(podman: string, recipe: ImageRecipe, req: StartRequest, timeoutMs: number): Promise<string> {
+  const tag = imageTag(recipe);
+  let entry = builds.get(tag);
+  if (entry) {
+    entry.waiting.push(req);
+    if (entry.building) req.status(BUILDING);
+  } else {
+    const made: Build = { waiting: [req], building: false, done: Promise.resolve(tag), stop: null };
+    made.done = ensureImageNow(podman, tag, recipe, made, timeoutMs).finally(() => builds.delete(tag));
+    builds.set(tag, made);
+    entry = made;
+  }
+  // No longer wanted by anyone who waits for it (their sessions stopped, their hosts closing): the build is ended.
+  const waited = entry;
+  const unwanted = () => {
+    if (waited.waiting.every((r) => r.signal?.aborted)) waited.stop?.('Building the environment was stopped: what it was for is no longer wanted.');
+  };
+  req.signal?.addEventListener('abort', unwanted, { once: true });
+  void waited.done.catch(() => undefined).then(() => req.signal?.removeEventListener('abort', unwanted));
+  return waited.done;
+}
+
+async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, entry: Build, timeoutMs: number): Promise<string> {
   const exists = await run(podman, ['image', 'exists', tag]).then(() => true, () => false);
   if (exists) return tag;
   entry.building = true;
@@ -231,16 +278,56 @@ async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, 
     for (const [name, content] of Object.entries(recipe.context ?? {})) await writeFile(join(dir, name), content);
     let tail = '';
     await new Promise<void>((resolve, reject) => {
-      const build = spawn(podman, ['build', '--tag', tag, '--file', join(dir, 'Containerfile'), dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+      // In a group of its own (as a session's process is), so that ending it ends what it started.
+      const build = spawn(podman, ['build', '--tag', tag, '--file', join(dir, 'Containerfile'), ...buildLimits(req.policy), dir], { detached: OWN_GROUP, stdio: ['ignore', 'pipe', 'pipe'] });
+      const signal = (s: NodeJS.Signals) => {
+        try {
+          if (OWN_GROUP && build.pid) process.kill(-build.pid, s);
+          else build.kill(s);
+        } catch { /* gone already */ }
+      };
+      let stopped: string | null = null;
+      let killing: ReturnType<typeof setTimeout> | undefined;
+      const stop = (why: string) => {
+        if (stopped !== null) return;
+        stopped = why;
+        req.log(`build: ${why}`);
+        signal('SIGTERM');
+        killing = setTimeout(() => signal('SIGKILL'), BUILD_STOP_MS);
+      };
+      const atExit = () => signal('SIGKILL');
+      building.add(atExit);
+      if (!endsWithProcess) {
+        endsWithProcess = true;
+        process.once('exit', () => {
+          for (const end of building) end();
+        });
+      }
+      const minutes = Math.max(1, Math.round(timeoutMs / 60_000));
+      const timer = setTimeout(() => stop(`Building the environment took longer than ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, the most this host allows, and was stopped.`), timeoutMs);
+      entry.stop = stop;
+      // Wanted by nobody already (stopped while the image was looked for).
+      if (entry.waiting.every((r) => r.signal?.aborted)) stop('Building the environment was stopped: what it was for is no longer wanted.');
       const keep = (d: Buffer) => {
         const text = d.toString();
         tail = (tail + text).slice(-4000);
         for (const line of text.split('\n')) if (line.trim()) req.log(`build: ${line.trim()}`);
       };
+      const ended = (settle: () => void) => {
+        clearTimeout(timer);
+        clearTimeout(killing);
+        building.delete(atExit);
+        entry.stop = null;
+        settle();
+      };
       build.stdout.on('data', keep);
       build.stderr.on('data', keep);
-      build.once('error', reject);
-      build.once('exit', (code) => (code === 0 ? resolve() : reject(new Error(`Building the environment failed:\n${tail.trim().split('\n').slice(-12).join('\n')}`))));
+      build.once('error', (e) => ended(() => reject(e)));
+      build.once('exit', (code) => ended(() => {
+        if (stopped !== null) reject(new Error(stopped));
+        else if (code === 0) resolve();
+        else reject(new Error(`Building the environment failed:\n${tail.trim().split('\n').slice(-12).join('\n')}`));
+      }));
     });
     return tag;
   } finally {
@@ -274,7 +361,10 @@ export const podmanEnvironment: Environment = {
     const podman = findPodman(options);
     if (!podman) throw new Error('Podman is not installed.');
     if (!req.image) throw new Error('This engine has no container recipe, so it cannot run in Podman.');
-    const tag = await ensureImage(podman, req.image, req);
+    const limitMs = (options as Options | undefined)?.buildTimeoutMs;
+    const tag = await ensureImage(podman, req.image, req, typeof limitMs === 'number' && limitMs > 0 ? limitMs : BUILD_MS);
+    // No longer wanted, though the image is there (others waited for it too): nothing is started.
+    if (req.signal?.aborted) throw new Error('Stopped before it started.');
     const view = mappedView(req, INSIDE, req.mounts);
     const { argv, cwd, env } = req.command(view);
     // Container names allow letters, digits and _.- only; the engine's name is not checked elsewhere.

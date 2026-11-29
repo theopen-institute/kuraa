@@ -30,6 +30,8 @@ const props = defineProps<{
   at: { top: number; right: number };
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
   shared?: boolean;
+  /** This person may not change the document (0066): what would change it is not offered (0136). */
+  readOnly?: boolean;
   /** What features add (0082, 0092): groups of their own, after the versions; an item or a line of words each. */
   featureGroups?: MenuLine[][];
   /** Lines features add to the foot, above whether it is saved (0094: its word count). */
@@ -83,10 +85,8 @@ const groups = computed<Item[][]>(() => {
   view.push({ label: S.menu.history, checked: props.historyOpen, testid: 'menu-history', run: () => then(() => emit('toggleHistory')) });
   const writing: Item[] = [];
   if (!layout.value && !props.showSource) {
-    writing.push(
-      { label: S.menu.find, keys: APP_KEYS.find, testid: 'menu-find', run: () => then(() => emit('find')) },
-      { label: S.menu.insertTable, keys: 'Mod-Alt-t', testid: 'menu-insert-table', run: () => then(() => emit('insertTable')) },
-    );
+    writing.push({ label: S.menu.find, keys: APP_KEYS.find, testid: 'menu-find', run: () => then(() => emit('find')) });
+    if (!props.readOnly) writing.push({ label: S.menu.insertTable, keys: 'Mod-Alt-t', testid: 'menu-insert-table', run: () => then(() => emit('insertTable')) });
     if (props.conflicts) writing.push({ label: S.menu.nextConflict, keys: 'Mod-Alt-n', testid: 'menu-next-conflict', run: () => then(() => emit('nextConflict')) });
   }
   const versions: Item[] = [{ label: S.menu.saveVersion, testid: 'menu-save-version', run: () => then(() => emit('saveVersion')) }];

@@ -22,7 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, type Dirent } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa/run-kit';
+import { emptiedDir, TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa/run-kit';
 import { renameOver } from './files.js';
 
 /** What tool.json records. */
@@ -362,11 +362,10 @@ export class ToolStore {
   /** Run a tool's installer, with its folder at `target` writable. Its reply, its output, and why it was stopped, if it was. */
   private async runInstaller(tool: Tool, env: ToolEnv, target: string, command: (view: PathView) => ToolCommand, progress: (m: string) => void): Promise<{ reply: Record<string, unknown> | null; log: string; why?: string }> {
     const work = join(this.root, '.work', tool.id);
-    const scratch = join(work, 'scratch');
     const files = join(work, 'files');
-    await mkdir(scratch, { recursive: true });
+    // Emptied, or another beside it if what an installer left cannot be removed (0136).
+    const scratch = await emptiedDir(join(work, 'scratch'));
     await mkdir(files, { recursive: true });
-    await emptyDir(scratch);
     for (const [name, content] of Object.entries(tool.installer.files)) {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new Error(`The tool ${tool.id} names a file "${name}" its installer cannot have.`);
       await writeFile(join(files, name), content);
@@ -469,9 +468,4 @@ export async function sizeOf(dir: string): Promise<number> {
     }
   }
   return bytes;
-}
-
-async function emptyDir(dir: string): Promise<void> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  await Promise.all(names.map((n) => rm(join(dir, n), { recursive: true, force: true })));
 }

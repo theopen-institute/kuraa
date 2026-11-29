@@ -50,15 +50,33 @@ function choose(key: string) {
 // A file or folder dragged onto the header: to the top level.
 const DRAGGED = 'application/x-kuraa-path';
 const over = ref(false);
+// Only a drag that began in this page (0136): the path dragged is a name in the workspace it was dragged from, and
+// one dragged in from another window of the app would move whatever has that name in this one. A drag from
+// elsewhere never starts here (no dragstart in this document), so it is not taken.
+let begunHere = false;
+const began = () => {
+  begunHere = true;
+};
+const ended = () => {
+  begunHere = false;
+};
+document.addEventListener('dragstart', began, true);
+document.addEventListener('dragend', ended, true);
+onBeforeUnmount(() => {
+  document.removeEventListener('dragstart', began, true);
+  document.removeEventListener('dragend', ended, true);
+});
 function dragOver(e: DragEvent) {
-  if (!e.dataTransfer?.types.includes(DRAGGED)) return;
+  if (!begunHere || !e.dataTransfer?.types.includes(DRAGGED)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
   over.value = true;
 }
 function drop(e: DragEvent) {
-  const path = e.dataTransfer?.getData(DRAGGED);
+  const path = begunHere ? e.dataTransfer?.getData(DRAGGED) : '';
   over.value = false;
+  // (Its source may be gone from the page by the time it would be told the drag ended.)
+  begunHere = false;
   if (!path) return;
   e.preventDefault();
   ctx.move(path, '');

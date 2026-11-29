@@ -114,6 +114,46 @@ const EMPTY_TREE: Record<string, string> = {
 /** No settings from the system's or this person's git files, nor any passed down by a git that started this process. */
 const NO_SETTINGS: Record<string, string> = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: NOTHING, GIT_CONFIG_PARAMETERS: '', GIT_CONFIG_COUNT: '0' };
 
+/**
+ * A repository inside the workspace is never looked into (0136): its own settings name programs
+ * git would run (core.fsmonitor, filters), with this person's rights. Status and diff pass
+ * over every one; what is staged leaves them out (nestedRepos).
+ */
+const NO_NESTED = ['-c', 'diff.ignoreSubmodules=all'];
+
+/**
+ * The folders at or under these workspace paths that are repositories of their own (they hold a
+ * `.git`), by workspace path. Not followed through links, nor looked into further.
+ */
+export function nestedRepos(dir: string, paths: string[]): string[] {
+  const found: string[] = [];
+  const walk = (rel: string): void => {
+    const abs = rel ? resolve(dir, rel) : dir;
+    let entries;
+    try {
+      if (!lstatSync(abs).isDirectory()) return;
+      entries = readdirSync(abs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    if (rel && entries.some((e) => e.name.toLowerCase() === '.git')) {
+      found.push(rel);
+      return;
+    }
+    for (const e of entries) if (e.isDirectory() && e.name.toLowerCase() !== '.git') walk(rel ? `${rel}/${e.name}` : e.name);
+  };
+  for (const p of paths) walk(p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, ''));
+  return [...new Set(found)];
+}
+
+/**
+ * For a git command given files by name (0136): each names that file (or folder) alone. Git otherwise
+ * reads `[`, `*` and `?` in a name as a pattern, so `notes[1].md` named `notes1.md` too, which was
+ * staged and committed with it. Not for a command that means a pattern, or leaves paths out
+ * (`:(exclude)`), which this would read as names.
+ */
+export const LITERAL_PATHS: Record<string, string> = { GIT_LITERAL_PATHSPECS: '1' };
+
 const versions = new Map<string, string>();
 
 /**
@@ -150,7 +190,7 @@ export const NON_INTERACTIVE: Record<string, string> = {
 };
 
 /** Stop a git process and what it started (it has its own process group, where it can). */
-function killGroup(child: ChildProcessWithoutNullStreams): void {
+export function killGroup(child: ChildProcessWithoutNullStreams): void {
   try {
     if (OWN_GROUP && child.pid) process.kill(-child.pid, 'SIGTERM');
     else child.kill('SIGTERM');
@@ -178,8 +218,13 @@ export class Git {
     const gone = paths.filter((p) => !present.includes(p));
     // Taken out first: after a rename in case alone (drama to Drama), git, ignoring case as the file
     // system does, would take the new name's entries out with the old one's.
-    if (gone.length) await this.run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone], opts);
-    if (present.length) await this.run(['add', '-A', '--', ...present], opts);
+    if (gone.length) await this.run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone], { ...opts, env: { ...opts.env, ...LITERAL_PATHS } });
+    // A repository inside the workspace is left out (0136): staged, it would be a link to a commit
+    // nobody else has, and from then on git would run what that repository's settings name.
+    const nested = nestedRepos(this.dir, present);
+    const mine = present.filter((p) => !nested.includes(p.replace(/\/+$/, '')));
+    // Each by its name alone (0136; said on each, as the ones left out need a word of their own).
+    if (mine.length) await this.run(['add', '-A', '--', ...mine.map((p) => `:(literal)${p}`), ...nested.map((n) => `:(exclude,literal)${n}`)], opts);
   }
 
   /**
@@ -204,7 +249,7 @@ export class Git {
 
   private runOnce(args: string[], opts: GitRunOptions): Promise<GitResult & { signal: NodeJS.Signals | null }> {
     return new Promise((resolve, reject) => {
-      const child = spawnGit([...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env, opts.env) });
+      const child = spawnGit([...NO_NESTED, ...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env, opts.env) });
       const out: Buffer[] = [];
       const err: Buffer[] = [];
       // Past its time, or quiet for too long, the whole group goes (git, and the ssh or helper it started).

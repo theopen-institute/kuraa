@@ -296,17 +296,23 @@ describe('a released server', () => {
     writeFileSync(join(bad, 'kuraa-host.mjs'), "throw new Error('broken');\n");
     execFileSync('cp', ['-R', bad, join(root, 'versions', '0.2.0')]);
     writeFileSync(join(root, 'current'), '0.2.0\n');
-    const start = () => {
+    const start = (...args: string[]) => {
       try {
-        return { ok: true, out: execFileSync(process.execPath, [join(root, 'kuraa-host.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
+        return { ok: true, out: execFileSync(process.execPath, [join(root, 'kuraa-host.mjs'), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
       } catch {
         return { ok: false, out: '' };
       }
     };
-    for (let i = 0; i < 3; i++) expect(start().ok).toBe(false);
+    // A command run by hand is no start that failed (0136): however many, the version is not gone back from for them.
+    for (let i = 0; i < 6; i++) expect(start(i % 2 ? '--version' : 'server', 'status').ok).toBe(false);
+    expect(currentVersion(root)).toBe('0.2.0');
+    expect(existsSync(join(root, 'failed'))).toBe(false);
+    // As its service starts it, updating itself: counted.
+    const serve = () => start('--auto-update', 'server');
+    for (let i = 0; i < 3; i++) expect(serve().ok).toBe(false);
     expect(currentVersion(root)).toBe('0.2.0');
     // The fourth start: back to 0.1.0, which runs; 0.2.0 marked failed.
-    expect(start()).toEqual({ ok: true, out: '0.1.0' });
+    expect(serve()).toEqual({ ok: true, out: '0.1.0' });
     expect(currentVersion(root)).toBe('0.1.0');
     expect(readFileSync(join(root, 'failed'), 'utf8').trim()).toBe('0.2.0');
     // An update offering 0.2.0 again is passed over; a later one is taken.

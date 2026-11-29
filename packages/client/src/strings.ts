@@ -476,6 +476,7 @@ export const S = {
       hard: 'This computer’s network makes direct connections slow (a phone hotspot, or an office or campus network): connecting may take a minute, or go through another device.',
       unreachable: 'This computer cannot reach other computers over the internet now (no network, or one that blocks how Kuraa connects). Devices on the same network, and servers that take connections at an address, still sync.',
     },
+    tooLarge: 'This workspace’s history of permissions has become too large to work out: someone in it made far more changes than people do. This device has stopped taking changes to who is in the workspace and what they may do, and work that depends on them. Everything here is still here, and can still be edited.',
     removed: 'This device was removed from the workspace, so it no longer syncs with the others. Everything here up to then is still here. To work with them again, ask someone there for a new invite link.',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed from the workspace while it was offline (it is not told then): someone on another device can tell you.`,
     renameAsk: 'What should this computer be called here?',
@@ -810,6 +811,8 @@ export const S = {
   },
 
   code: {
+    /** What runs the code, where no engine's own name is known. */
+    engine: 'Code',
     run: '▶ Run',
     runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',

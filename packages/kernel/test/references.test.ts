@@ -64,4 +64,30 @@ describe('references: rewritten when files move', () => {
     const plain = '![a](x.md.files/a.png)';
     expect(rewriteReferences(plain, refs(plain), 'x.md', 'x.md', movedBy([['x.md.files', 'y z.md.files']]))).toBe('![a](<y z.md.files/a.png>)');
   });
+
+  it('keeps a column of set width as wide on every line: room in the cell first, then the column widened', () => {
+    const text = ['+----------+', '| [a](b.md)|', '| x        |', '+==========+', ''].join('\n');
+    const at = (line: number) => line * 13 + 11;
+    const column = [{ at: at(0), fill: '-' }, { at: at(1), fill: ' ' }, { at: at(2), fill: ' ' }, { at: at(3), fill: '=' }];
+    const from = text.indexOf('b.md');
+    const ref: Reference = { kind: 'link', from, to: from + 4, target: 'b.md', column };
+    const to = (path: string) => rewriteReferences(text, [ref], 'd.md', 'd.md', movedBy([['b.md', path]]));
+    expect(to('long/b.md')).toBe(['+---------------+', '| [a](long/b.md)|', '| x             |', '+===============+', ''].join('\n'));
+    expect(to('c')).toBe(['+----------+', '| [a](c)   |', '| x        |', '+==========+', ''].join('\n'));
+    // What is wide (a character of Chinese is two columns) counts as it is shown.
+    expect(to('湾.md')).toBe(['+-----------+', '| [a](湾.md)|', '| x         |', '+===========+', ''].join('\n'));
+  });
+
+  it('leaves a line that ends before the column’s end as it is, the target growing into the room it has (0136)', () => {
+    // A simple table: the next column starts at 14, where the target's line ends.
+    const text = ['a    b        c', '---  -------  ---', '1    [a](b.md)', '2    x        z', ''].join('\n');
+    const line = (k: number) => text.split('\n').slice(0, k).join('\n').length + (k ? 1 : 0);
+    const column = [{ at: line(0) + 14, fill: ' ' }, { at: line(1) + 14, fill: ' ' }, { at: line(2) + 14, fill: ' ', room: 0 }, { at: line(3) + 14, fill: ' ' }];
+    const from = text.indexOf('b.md');
+    const to = (path: string) => rewriteReferences(text, [{ kind: 'link', from, to: from + 4, target: 'b.md', column }], 'd.md', 'd.md', movedBy([['b.md', path]]));
+    expect(to('long/b.md')).toBe(['a    b             c', '---  -------       ---', '1    [a](long/b.md)', '2    x             z', ''].join('\n'));
+    expect(to('c')).toBe(text.replace('b.md', 'c'));
+    column[2]!.room = 5;
+    expect(to('long/b.md')).toBe(text.replace('b.md', 'long/b.md'));
+  });
 });

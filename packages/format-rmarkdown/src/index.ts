@@ -71,7 +71,8 @@ export const rmarkdown: DocumentType = createPandocType({
       const text = node.textContent;
       let fence = String(node.attrs.fence || '```');
       while (text.includes(fence)) fence += '`';
-      return `${fence}{${node.attrs.header}}\n${text}${text && !text.endsWith('\n') ? '\n' : ''}${fence}`;
+      // Each line ended, an empty last line too: it is a line of the chunk (0136).
+      return `${fence}{${node.attrs.header}}\n${text}${text ? '\n' : ''}${fence}`;
     },
     code(text: string, mark: Mark) {
       if (!mark.attrs.engine) return undefined;

@@ -127,6 +127,45 @@ describe('the R session', () => {
     await expect(session.ready).rejects.toThrow('Stopped before R started.');
   });
 
+  it('starts nothing for a workspace that asks for installs where they are off, saying why (0136)', async () => {
+    const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }));
+    const session = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] } }));
+    await expect(session.ready).rejects.toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs, and installing packages is turned off');
+    expect(stand.started()).toBe(false);
+    // Where they are on, it starts.
+    const allowed = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] }, allowInstalls: true }));
+    expect(await allowed.ready).toBe('R');
+    await allowed.stop();
+  });
+
+  it('tells the environment still starting it that it is not wanted: stopped, or the host closing (0136)', async () => {
+    const waiting = (): { environment: Environment; signal: () => AbortSignal | undefined } => {
+      let signal: AbortSignal | undefined;
+      const environment: Environment = {
+        id: 'stand-in', label: 'here', sandboxed: true,
+        check: async () => ({ available: true, message: '' }),
+        // As one building an image: until told it is not wanted.
+        start: (req) => new Promise<SandboxProcess>((_, reject) => {
+          signal = req.signal;
+          req.signal?.addEventListener('abort', () => reject(new Error('Building was stopped.')), { once: true });
+        }),
+      };
+      return { environment, signal: () => signal };
+    };
+    const one = waiting();
+    const stopped = rEngine.open(context(one.environment));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(one.signal()?.aborted).toBe(false);
+    await stopped.stop();
+    expect(await stopped.ended).toBe('Building was stopped.');
+    const two = waiting();
+    const host = new AbortController();
+    const closed = rEngine.open(context(two.environment, { signal: host.signal }));
+    await new Promise((r) => setTimeout(r, 20));
+    host.abort();
+    expect(await closed.ended).toBe('Building was stopped.');
+  });
+
   it('does not answer install.packages() once R has been stopped', async () => {
     let finish!: () => void;
     const installing = new Promise<void>((r) => (finish = r));
@@ -148,6 +187,44 @@ describe('the R session', () => {
     finish();
     await new Promise((r) => setTimeout(r, 20));
     expect(refs).toEqual([['dplyr']]);
+  });
+
+  it('answers install.packages() with the number of its asking (0136)', async () => {
+    const answers: Record<string, unknown>[] = [];
+    const { environment } = standIn((d) => void (async () => {
+      d.say({ type: 'ready', r: 'R' });
+      d.say({ type: 'install', id: 7, refs: ['dplyr'] });
+      d.say({ type: 'remove', id: 'seven', refs: ['dplyr'] });
+      answers.push((await d.requests.next()).value as Record<string, unknown>, (await d.requests.next()).value as Record<string, unknown>);
+    })());
+    const session = rEngine.open(context(environment));
+    await session.ready;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(answers).toEqual([
+      { type: 'done', id: 7, ok: true, message: 'Installed.' },
+      // A number is all an asking has: anything else is none.
+      { type: 'done', id: null, ok: true, message: 'Removed.' },
+    ]);
+    await session.stop();
+  });
+
+  it('passes on as used from the environment only names and versions of their shape, and so many (0136)', async () => {
+    const { environment } = standIn((d) => void (async () => {
+      d.say({ type: 'ready', r: 'R' });
+      const req = (await d.requests.next()).value as { id: string };
+      d.say({
+        type: 'result', id: req.id, outputs: [], fromEnvironment: [
+          { name: 'ggplot2', version: '3.5.1' }, { name: 'evil\nname', version: '1' }, { name: 'dplyr', version: 'one' }, { name: 7, version: '1' }, null,
+          ...Array.from({ length: 2000 }, (_, i) => ({ name: `p${i}`, version: '1.0' })),
+        ],
+      });
+    })());
+    const used: { name: string; version: string }[] = [];
+    const ctx = context(environment, { usedFromEnvironment: (p) => void used.push(...p) });
+    const session = rEngine.open(ctx);
+    await session.run({ id: 'run-1', code: 'library(ggplot2)', header: 'r', dir: ctx.workspace });
+    expect(used).toHaveLength(1000);
+    expect(used.slice(0, 2)).toEqual([{ name: 'ggplot2', version: '3.5.1' }, { name: 'p0', version: '1.0' }]);
   });
 
   it('reads long replies a chunk at a time, and refuses one too long to hold', () => {
@@ -178,5 +255,23 @@ describe('R packages', () => {
     const result = await rEngine.packages!.remove(ctx, ['../../elsewhere']);
     expect(result).toMatchObject({ ok: false, message: 'Not a package name: ../../elsewhere.' });
     expect(existsSync(outside)).toBe(true);
+  });
+
+  it('records as used from the environment only what has a package’s name and a version’s shape (0136)', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'kuraa-manifest-'));
+    const commits: string[] = [];
+    const ctx = { ...context(standIn(() => undefined).environment), workspace: ws, commit: async (_paths: string[], message: string) => void commits.push(message) } as PackageContext;
+    // What a process says it loaded: its code can say anything.
+    await rEngine.packages!.recordUsed(ctx, [
+      { name: 'ggplot2', version: '3.5.1' },
+      { name: 'x\nKuraa-Refused: abc notes.md', version: '1.0' },
+      { name: '../../etc', version: '1' },
+      { name: 'dplyr', version: '1.0; rm -rf /' },
+      { name: '__proto__', version: '1' },
+    ]);
+    expect(readManifest(ws).environment).toEqual({ ggplot2: '3.5.1' });
+    expect(commits).toEqual(['R packages: record ggplot2 from the environment']);
+    await rEngine.packages!.recordUsed(ctx, [{ name: 'bad name', version: '1' }]);
+    expect(commits).toHaveLength(1);
   });
 });

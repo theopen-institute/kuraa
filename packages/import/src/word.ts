@@ -78,23 +78,81 @@ export function headingsUp(text: string, by: number): string {
 const trimmed = (lines: string[]) => lines.join('\n').replace(/^\s+|\s+$/g, '');
 
 /**
+ * The text's footnotes (`[^1]: …`, with the indented lines that are still theirs), by label, and the
+ * text without them. Pandoc writes every one at the end of the file: split, they would all be the
+ * last document's, each chapter left with marks for notes it does not hold (0136).
+ */
+function takeNotes(body: string): { text: string; notes: Map<string, string> } {
+  const notes = new Map<string, string>();
+  const kept: string[] = [];
+  let fence: string | null = null;
+  let note: { label: string; lines: string[] } | null = null;
+  const done = () => {
+    if (note) notes.set(note.label, note.lines.join('\n').replace(/\s+$/, ''));
+    note = null;
+  };
+  for (const line of body.split('\n')) {
+    if (note && (line.trim() === '' || /^( {4}|\t)/.test(line))) {
+      note.lines.push(line);
+      continue;
+    }
+    done();
+    const f = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (f && (!fence || (f[0] === fence[0] && f.length >= fence.length))) fence = fence ? null : f;
+    const def = fence || f ? null : /^\[\^([^\]\s]+)\]:/.exec(line);
+    if (def) note = { label: def[1]!, lines: [line] };
+    else kept.push(line);
+  }
+  done();
+  return { text: kept.join('\n'), notes };
+}
+
+/** Each document given the notes it marks, where it first marks them; any that none marks, the last one's. */
+function giveNotes(documents: PlannedDocument[], notes: Map<string, string>): void {
+  const left = new Map(notes);
+  const add = (d: PlannedDocument, labels: string[]) => {
+    const mine = labels.filter((l) => left.has(l)).map((l) => left.get(l)!);
+    for (const l of labels) left.delete(l);
+    if (mine.length) d.body = `${d.body.replace(/\s+$/, '')}\n\n${mine.join('\n\n')}`;
+  };
+  for (const d of documents) {
+    // Those a note of its own marks in turn go with it.
+    for (let labels = marked(d.body); labels.some((l) => left.has(l)); labels = marked(d.body)) add(d, labels);
+  }
+  const last = documents.at(-1);
+  if (last) add(last, [...left.keys()]);
+}
+
+/** The notes a text marks (`[^1]`), in order, each once. */
+function marked(text: string): string[] {
+  return [...new Set([...text.matchAll(/\[\^([^\]\s]+)\](?!:)/g)].map((m) => m[1]!))];
+}
+
+/**
  * The folder an imported file makes: named by its title (its own, or `name`),
  * its title and author kept for Compile; its documents as `split` says.
  */
 export function planWord(markdown: string, name: string, split: Split, media: { name: string; bytes: Uint8Array }[]): PlannedFolder {
-  const { meta, body } = splitHeader(markdown);
+  const { meta, body: whole } = splitHeader(markdown);
   const title = metaText(meta.title) ?? name;
   const author = metaText(meta.author);
   const folder: PlannedFolder = { kind: 'folder', title, items: [], compile: { title, ...(author ? { author } : {}) } };
-  const doc = (t: string | null, text: string, fallback?: string): PlannedDocument => ({ kind: 'document', title: t, ...(fallback ? { name: fallback } : {}), body: text, media });
+  const documents: PlannedDocument[] = [];
+  const doc = (t: string | null, text: string, fallback?: string): PlannedDocument => {
+    const d: PlannedDocument = { kind: 'document', title: t, ...(fallback ? { name: fallback } : {}), body: text, media };
+    documents.push(d);
+    return d;
+  };
   if (split === 'none') {
-    folder.items.push(doc(title, body.trim()));
+    folder.items.push(doc(title, whole.trim()));
     return folder;
   }
+  // Its notes apart, each to go with the document that marks it (giveNotes).
+  const { text: body, notes } = takeNotes(whole);
   const { before, parts: found } = parts(body, split === 'chapters' ? 1 : 2);
   // No headings to split at: one document.
   if (!found.length) {
-    folder.items.push(doc(title, trimmed(before)));
+    folder.items.push(doc(title, whole.trim()));
     return folder;
   }
   // What comes before the first heading: a document of its own, untitled where the book's title stands for it.
@@ -111,5 +169,6 @@ export function planWord(markdown: string, name: string, split: Split, media: { 
     const d = doc(p.title, headingsUp(trimmed(p.lines), p.level));
     (chapter ?? folder).items.push(d);
   }
+  giveNotes(documents, notes);
   return folder;
 }

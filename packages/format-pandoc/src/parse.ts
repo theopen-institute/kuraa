@@ -120,7 +120,9 @@ const GRID_START = /^\+[-=:]+\+/;
 /**
  * What a grid table's cell, read alone, could not read as it is read in the
  * document: a footnote's reference, a link to a reference given elsewhere
- * (`[text][ref]`, `[ref]`). Such a table stays raw.
+ * (`[text][ref]`, `[ref]`). Such a table stays raw. Looked for in the cell
+ * without what a backslash escapes (0135): brackets so written are text, and are
+ * how the editor writes a bracket, so its own table came back raw.
  */
 const NEEDS_DOCUMENT = /\[\^|\]\[|\[(?![@-])[^\]]*\](?![(\{])/;
 
@@ -521,7 +523,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
   /** A grid table's cell, read as a document of its own: its paragraph's content; null if it is more than a paragraph. */
   function cellContent(text: string): PMNode[] | null {
     if (!text.trim()) return [];
-    if (NEEDS_DOCUMENT.test(text)) return null;
+    if (NEEDS_DOCUMENT.test(text.replace(/\\[\s\S]/g, ''))) return null;
     const doc = parseUnsafe(schema, hooks, text).doc;
     const para = doc.firstChild;
     if (doc.childCount !== 1 || !para || para.type !== n.paragraph) return null;

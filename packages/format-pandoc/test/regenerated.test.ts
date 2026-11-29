@@ -44,6 +44,7 @@ const CASES: Record<string, string> = {
   'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
   'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
+  'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
   'a figure whose caption holds a link and brackets': 'Before ![See [the site](https://example.org) and [@doe, p. 3]](a b.png "T") after.\n',
 };
 
@@ -214,6 +215,18 @@ describe('constructs written again from the document', () => {
     const math = s.node('math_display', null, [s.text('a\n')]);
     expect(written(code, math)).toBe('```\nx\n\n```\n\n$$\na\n\n$$\n');
     expect(md.parse(written(code, math)).doc.eq(s.node('doc', null, [code, math]))).toBe(true);
+  });
+
+  it('a grid table whose cell holds escaped brackets is a table, and one that refers elsewhere stays as written', () => {
+    const text = CASES['a grid table with escaped brackets in a cell']!;
+    expect(kinds(text)).toEqual(['table']);
+    expect(md.parse(text).doc.firstChild!.child(1).firstChild!.textContent).toBe('see [1] ok');
+    // What the document alone can read (a reference given elsewhere, a footnote) keeps the table raw, as it did.
+    expect(kinds(text.replace('\\[1\\] ok', '[one] it'))).toEqual(['raw_block']);
+    expect(kinds(text.replace('see \\[1\\] ok', '\\[1\\] [two] '))).toEqual(['raw_block']);
+    expect(kinds(text.replace('\\[1\\] ok', 'it[^n]   '))).toEqual(['raw_block']);
+    // A backslash written as one escapes nothing.
+    expect(kinds(text.replace('see \\[1\\] ok', 'a \\\\[one] it'))).toEqual(['raw_block']);
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

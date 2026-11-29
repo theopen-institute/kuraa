@@ -194,6 +194,30 @@ describe('what the review of the host found', () => {
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
   });
 
+  it('takes the token as a password only from git, and a body only when it says it is JSON', async () => {
+    await start();
+    const basic = `Basic ${Buffer.from(`kuraa:${running.token}`).toString('base64')}`;
+    const bearer = `Bearer ${running.token}`;
+    const ask = (path: string, headers: Record<string, string>, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers });
+    // What a browser keeps and sends by itself (a name and password) opens git's routes, which git's clients need, and no other.
+    expect((await ask('/git/info/refs?service=git-upload-pack', { authorization: basic })).status).toBe(200);
+    expect((await ask('/api/workspace', { authorization: basic })).status).toBe(401);
+    expect((await ask('/api/files', { authorization: basic, 'content-type': 'application/json' }, { method: 'POST', body: JSON.stringify({ path: 'by-password.md' }) })).status).toBe(401);
+    expect((await ask('/api/workspace', { authorization: bearer })).status).toBe(200);
+    expect((await ask('/git/info/refs?service=git-upload-pack', { authorization: bearer })).status).toBe(200);
+    // A body a page can send from anywhere without asking first (a form's, as text) is not read as JSON.
+    const body = JSON.stringify({ path: 'as-text.md', content: 'x' });
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'application/jsonp']) {
+      const res = await ask('/api/files', { authorization: bearer, 'content-type': type }, { method: 'POST', body });
+      expect([type, res.status]).toEqual([type, 415]);
+    }
+    expect(existsSync(join(dir, 'as-text.md'))).toBe(false);
+    expect(existsSync(join(dir, 'by-password.md'))).toBe(false);
+    expect((await ask('/api/files', { authorization: bearer, 'content-type': 'application/json; charset=utf-8' }, { method: 'POST', body })).status).toBe(201);
+    // A request with nothing in it need not say what it is.
+    expect((await ask('/api/versions', { authorization: bearer }, { method: 'POST' })).status).toBe(200);
+  });
+
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();
     const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;

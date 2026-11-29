@@ -38,7 +38,17 @@ export function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+/**
+ * A request's body, as JSON. Only one that says it is JSON (0135): a page anywhere can send a body as
+ * a form's or as plain text without the browser asking this host first, and one that is JSON only
+ * when it says so is never such a request. A request with no body need not say what it is.
+ */
 export async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
+    const none = req.headers['transfer-encoding'] === undefined && (req.headers['content-length'] === undefined || Number(req.headers['content-length']) === 0);
+    if (none) return {};
+    throw new HttpError(415, 'A request with a body says it is JSON (content-type: application/json)');
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -61,10 +71,15 @@ export function localUrl(addr: AddressInfo): string {
   return `http://${hostname === '0.0.0.0' ? '127.0.0.1' : hostname}:${addr.port}`;
 }
 
-export function tokenOf(req: IncomingMessage): string | null {
+/**
+ * The token a request gives. As a password (`git`: HTTP basic auth) only where git's clients ask,
+ * under /git (0135): a browser keeps a name and password once given and sends them by itself, with
+ * requests a page elsewhere makes too, so the API takes the token only as a header a page must set.
+ */
+export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string | null {
   const auth = req.headers.authorization ?? '';
   if (auth.startsWith('Bearer ')) return auth.slice(7);
-  if (auth.startsWith('Basic ')) {
+  if (o.git && auth.startsWith('Basic ')) {
     // git sends the token as the password of HTTP basic auth.
     const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
     return decoded.slice(decoded.indexOf(':') + 1);
@@ -974,7 +989,7 @@ export function createRequestHandler(host: Host) {
     }
     if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, path, res);
 
-    if (!sameToken(tokenOf(req), host.token)) {
+    if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
       if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
       send(res, 401, { error: 'Unauthorized' });
       return true;

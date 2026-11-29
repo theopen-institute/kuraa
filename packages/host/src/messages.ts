@@ -9,6 +9,30 @@ export const AUTOSAVE_TRAILER = 'Kuraa-Kind: autosave';
 
 const MAX_PARTS = 3;
 
+/**
+ * What someone gave as a name (their own, as their page says it; an email, a colour), as one line
+ * (0135): a name goes into the messages of commits the host makes and signs, where a line break
+ * in it began a line of its own, read as a trailer (`Kuraa-Refused`, `Kuraa-Policy`, `Kuraa-Kind`).
+ */
+export function oneLine(s: string): string {
+  return s.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+}
+
+/**
+ * A commit message's own words (a named version's, as someone typed it; one made from names of files
+ * and titles), on as many lines as it has, none of which reads as a trailer of the host's (0135):
+ * such a line is set in by a space, so it is the words it was and no more. Trailers are read from any
+ * line, so every line is looked at, not only the last.
+ */
+export function ownWords(message: string): string {
+  return message
+    .replace(/\r\n?|[\p{Zl}\p{Zp}]/gu, '\n')
+    .replace(/[^\P{Cc}\n\t]/gu, '')
+    .split('\n')
+    .map((line) => (/^kuraa-[a-z0-9-]*\s*:/i.test(line) ? ` ${line}` : line))
+    .join('\n');
+}
+
 /** The headings over the blocks that differ between two versions, in order, each once. */
 export function changedParts(type: DocumentType, before: string, after: string): string[] {
   const read = (text: string) => {
@@ -41,8 +65,9 @@ export function changedParts(type: DocumentType, before: string, after: string):
 /** A commit message for an edit to one file. */
 export function describeEdit(type: DocumentType | undefined, path: string, before: string | null, after: string, people: string[], beside: string[] = []): string {
   const file = path.slice(path.lastIndexOf('/') + 1);
-  const name = type?.title?.read(after)?.trim() || file;
-  const who = [...new Set(people.filter(Boolean))];
+  // A title may hold a line break (a quoted one in a header), a name whatever was typed: each one line here (0135).
+  const name = oneLine(type?.title?.read(after) ?? '') || file;
+  const who = [...new Set(people.map(oneLine).filter(Boolean))];
   const by = who.length ? ` (${who.join(', ')})` : '';
   // Only what features keep beside it changed (0082): what they say of it, for the document.
   if (beside.length && before === after) return `${name}: ${beside.join(', ')}${by}`;

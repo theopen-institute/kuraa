@@ -13,6 +13,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import type { ChunkRef, PresenceUser } from '@kuraa/session/server';
 import type { Host } from './host.js';
 import { LITERAL_PATHS } from './git.js';
+import { oneLine } from './messages.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
@@ -102,9 +103,10 @@ function str(v: unknown, name: string): string {
 /** Who asked, as the client says: a name, an email (for credit) and a colour. Null without a name, unless `anonymous` stands in. */
 export function personOf(v: unknown, anonymous?: string): PresenceUser | null {
   const by = (v && typeof v === 'object' ? v : {}) as { name?: unknown; email?: unknown; color?: unknown };
-  const name = typeof by.name === 'string' ? by.name : anonymous;
+  // Each one line (0135): a name is said in the messages of commits made for them.
+  const name = typeof by.name === 'string' ? oneLine(by.name) : anonymous;
   if (name === undefined) return null;
-  return { name, email: typeof by.email === 'string' ? by.email : '', color: typeof by.color === 'string' ? by.color : '#888888' };
+  return { name, email: typeof by.email === 'string' ? oneLine(by.email) : '', color: typeof by.color === 'string' ? oneLine(by.color) : '#888888' };
 }
 
 /** A chunk a request names, to clear its outputs; absent (or null) for every chunk. Anything else is refused. */

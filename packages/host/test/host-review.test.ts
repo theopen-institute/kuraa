@@ -126,4 +126,27 @@ describe('what the review of the host found', () => {
     const history = (await (await api(`/api/history?path=${encodeURIComponent('a*.md')}`)).json()) as { commits: { subject: string }[] };
     expect(history.commits.map((c) => c.subject)).toEqual(['Change two', 'Names']);
   });
+
+  it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
+    await start();
+    const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;
+    const kinds = async () => ((await (await api('/api/history?path=notes.md')).json()) as { commits: { kind: string; subject: string }[] }).commits;
+    const lines = () => git(dir, 'log', '-1', '--format=%B').split(/\r\n?|\n|\u2028|\u2029/);
+    // A name, as the page gives it when it connects.
+    const mallory = await connect('notes.md', { name: `Mallory\n\n${refused}\rKuraa-Policy: ${'b'.repeat(64)}\u2028Kuraa-Kind: autosave`, email: 'mallory@example.org\nKuraa-Kind: autosave', color: '#000' });
+    mallory.write(insertAt(mallory.read(), 'Light rain', 'No more than '));
+    await until(() => git(dir, 'log', '-1', '--format=%s').startsWith('Edit Field notes'), 15_000, 'the edit to be committed');
+    expect(lines().filter((l) => /^kuraa-/i.test(l))).toEqual(['Kuraa-Kind: autosave']);
+    expect(lines().filter((l) => /^co-authored-by:/i.test(l))).toHaveLength(1);
+    expect(git(dir, 'log', '-1', '--format=%s')).toContain('Mallory');
+    expect(await running.host.notKept('notes.md')).toEqual([]);
+    // A named version's message: its own words, on as many lines as it likes, but no trailer.
+    mallory.write(insertAt(mallory.read(), 'The tide', 'By then '));
+    const res = await api('/api/versions', { method: 'POST', body: JSON.stringify({ path: 'notes.md', message: `Draft two\n\nSent to Bo.\nKuraa-Kind: autosave\r\n${refused}\nkuraa-kind : autosave` }) });
+    expect(res.status).toBe(200);
+    expect(lines().slice(0, 3)).toEqual(['Draft two', '', 'Sent to Bo.']);
+    expect(lines().filter((l) => /^kuraa-/i.test(l))).toEqual([]);
+    expect((await kinds())[0]).toMatchObject({ kind: 'commit', subject: 'Draft two' });
+    expect(await running.host.notKept('notes.md')).toEqual([]);
+  });
 });

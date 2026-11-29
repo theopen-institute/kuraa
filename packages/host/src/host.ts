@@ -22,7 +22,7 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { conflictsIn, isAncestor, mergeCommits, mergeSignature, type MergeOutcome } from './merging.js';
-import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
+import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
 import { Spaces, spaceRef } from './spaces.js';
@@ -453,10 +453,11 @@ export class Host {
     this.relay = new Relay({
       authenticate: (token, params) => {
         if (!sameToken(token, this.token)) throw new Error('Invalid token');
+        // Each one line (0135): the name is said in the messages of commits made here.
         return {
-          name: params.get('name') || 'Anonymous',
-          email: params.get('email') || '',
-          color: params.get('color') || '#888888',
+          name: oneLine(params.get('name') ?? '') || 'Anonymous',
+          email: oneLine(params.get('email') ?? ''),
+          color: oneLine(params.get('color') ?? '') || '#888888',
         };
       },
       load: (room) => this.loadRoom(room),
@@ -2294,7 +2295,11 @@ export class Host {
   addContributors(name: string, users: PresenceUser[]): void {
     const rec = this.byRoom.get(name);
     if (!rec) return;
-    for (const u of users) if (u && typeof u.name === 'string') rec.contributors.set(u.email || u.name, { name: u.name, email: String(u.email ?? ''), color: String(u.color ?? '') });
+    for (const u of users) {
+      if (!u || typeof u.name !== 'string') continue;
+      const email = oneLine(String(u.email ?? ''));
+      rec.contributors.set(email || oneLine(u.name), { name: oneLine(u.name), email, color: oneLine(String(u.color ?? '')) });
+    }
   }
 
   /** Commit a room after a wait (the usual one, or `ms`). */
@@ -3215,11 +3220,14 @@ export class WaitingForPolicy extends Error {
 export class NotBrought extends Error {}
 
 function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
+  // Only the host's own trailers are trailers (0135): a name is one line, and no line of the message's own
+  // words (a named version's, a file's name) reads as one.
   const trailers = coAuthors
     .filter((u) => u.email)
-    .map((u) => `Co-authored-by: ${u.name.replace(/[<>\n]/g, '')} <${u.email.replace(/[<>\n\s]/g, '')}>`);
+    .map((u) => `Co-authored-by: ${oneLine(u.name.replace(/[<>]/g, ''))} <${u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '')}>`);
   const unique = [...new Set([...trailers, ...extra])];
-  return unique.length ? `${message}\n\n${unique.join('\n')}` : message;
+  const words = ownWords(message);
+  return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
 }
 
 /** Whether a string is a blob id, as blobId makes. */

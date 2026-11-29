@@ -14,7 +14,7 @@
 #           environment, which holds the signing secrets; started once (the job
 #           fails if its hub does not come up), then added to the draft
 #   manifests  what the release tells installed copies: latest.json (the app's
-#           updater) and the .yml files copies of the Electron app read, which
+#           updater, with where the release's notes are: its page here) and the .yml files copies of the Electron app read, which
 #           name the same builds, so they update to this app
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft

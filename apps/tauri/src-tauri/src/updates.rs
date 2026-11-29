@@ -9,7 +9,9 @@
 // workspace runs a newer kuraa than this one (the host says so). Whoever listens
 // (shell.rs) hears how updating stands as it changes: looking, downloading and how
 // far, ready, failed; in the shape the updates window's page draws (the Electron
-// app's update-view.ts: UpdateStatus).
+// app's update-view.ts: UpdateStatus). Downloading and ready carry where the
+// release's notes are (latest.json's notesUrl, an https address; decision 0143),
+// which the window's Release Notes and the page's notice open in the browser.
 //
 // On Linux, an AppImage replaces itself; a .deb or .rpm package is installed
 // with dpkg or rpm, as root, so the system asks for an administrator's password
@@ -40,6 +42,14 @@ pub struct Updates {
     checking: Mutex<bool>,
     /// Being put in place (a package's password asked for meanwhile): not begun twice.
     installing: Mutex<bool>,
+    /// Where the notes of the release found are (0143).
+    notes: Mutex<Option<String>>,
+}
+
+/// Where a release's notes are, as its latest.json says (notesUrl): an https address, or none.
+fn notes_of(manifest: &Value) -> Option<String> {
+    let url = url::Url::parse(manifest.get("notesUrl")?.as_str()?).ok()?;
+    (url.scheme() == "https").then(|| url.to_string())
 }
 
 /// Whether a build of this kind is a package (.deb, .rpm), which only an administrator installs.
@@ -73,6 +83,18 @@ impl Updates {
         self.ready.lock().unwrap().as_ref().map(|r| r.0.version.clone())
     }
 
+    /// Where the notes of the release being downloaded, or downloaded, are.
+    pub fn notes(&self) -> Option<String> {
+        self.notes.lock().unwrap().clone()
+    }
+
+    /// Open the release's notes in the browser, if it has any.
+    pub fn open_notes(&self, app: &AppHandle) {
+        if let Some(url) = self.notes().and_then(|n| url::Url::parse(&n).ok()) {
+            crate::shell::open_outside(app, &url);
+        }
+    }
+
     fn set(&self, app: &AppHandle, status: Value) {
         *self.status.lock().unwrap() = Some(status.clone());
         crate::shell::update_status(app, &status);
@@ -104,7 +126,7 @@ impl Updates {
             Ok(Some(version)) => {
                 let when = if asks_password() { "put in place with Restart now (a package: the system asks for an administrator's password)" } else { "put in place when Kuraa quits, or at once with Restart now" };
                 crate::shell::log(app, format!("[updates] {version} downloaded: {when}"));
-                self.set(app, json!({ "kind": "ready", "version": version }));
+                self.set(app, json!({ "kind": "ready", "version": version, "notes": self.notes() }));
             }
             Err(e) => {
                 crate::shell::log(app, format!("[updates] {e}"));
@@ -117,8 +139,10 @@ impl Updates {
         let updater = app.updater().map_err(|e| e.to_string())?;
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Ok(None) };
         let version = update.version.clone();
+        let notes = notes_of(&update.raw_json);
+        *self.notes.lock().unwrap() = notes.clone();
         crate::shell::log(app, format!("[updates] downloading {version}"));
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null }));
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes }));
         let started = Instant::now();
         let done = Mutex::new(0u64);
         let shown = Mutex::new(Instant::now() - Duration::from_secs(1));
@@ -140,7 +164,7 @@ impl Updates {
                     } else {
                         Value::Null
                     };
-                    self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress }));
+                    self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes }));
                 },
                 || {},
             )
@@ -205,5 +229,15 @@ mod tests {
             assert!(!is_package(Some(kind)));
         }
         assert!(!is_package(None));
+    }
+
+    #[test]
+    fn a_releases_notes_are_an_https_address_or_none() {
+        let notes = |v: Value| notes_of(&json!({ "version": "1.0.0", "notesUrl": v }));
+        assert_eq!(notes(json!("https://github.com/someone/kuraa/releases/tag/v1.0.0")).as_deref(), Some("https://github.com/someone/kuraa/releases/tag/v1.0.0"));
+        for not in [json!("http://example.com/notes"), json!("file:///etc/passwd"), json!("javascript:alert(1)"), json!("not a url"), json!(1), Value::Null] {
+            assert_eq!(notes(not), None);
+        }
+        assert_eq!(notes_of(&json!({ "version": "1.0.0" })), None);
     }
 }

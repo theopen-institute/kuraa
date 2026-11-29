@@ -34,8 +34,8 @@ export interface Shell {
   onOpenFolder?(show: () => void): void;
   /** Be told when the shell's own menu asks for the Markdown and shortcuts sheet (the desktop app's Help menu). */
   onHelp?(show: () => void): void;
-  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051). */
-  onUpdateReady?(show: (version: string) => void): void;
+  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051) and where its release notes are (an https address), if it says (0143). */
+  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
@@ -126,8 +126,8 @@ export interface ShellBridge {
   onOpenFolder?(show: () => void): void;
   /** Called when the app's Help menu asks for the Markdown and shortcuts sheet. */
   onHelp?(show: () => void): void;
-  /** Called when the desktop app has downloaded an update (decision 0051), with its version. */
-  onUpdateReady?(show: (version: string) => void): void;
+  /** Called when the desktop app has downloaded an update (decision 0051), with its version and where its release notes are, or null (0143). */
+  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */

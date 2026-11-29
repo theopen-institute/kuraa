@@ -268,10 +268,14 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   micromark takes any line starting `$$` for the start of a block of math, ended only by a line
   of `$$` alone. `$$\begin{aligned}` … `\end{aligned}$$`, as people who write LaTeX type it, and
   a block closed by `$$ {#eq:one}` (pandoc-crossref), became one block to the end of the file;
-  an edit in it took the opening line out and added a `$$` at the end. Read as Pandoc reads
-  them, math within a paragraph, and what follows read afresh (`unfenceMath`). `$$ x $$`, spaces
-  inside, is math (Pandoc's rule about spaces is for `$…$`). Not inside a list item or a quote,
-  where the block still ends at the item's end. The Pandoc type's version is 5.
+  an edit in it took the opening line out and added a `$$` at the end. A block of math now
+  starts only where Pandoc sees one: `$$` alone on its line, closed by `$$` alone within the same
+  list item, quote or note, and no line between that starts `$$` with more after it; anything
+  else is math within a paragraph (`blockOfMath`, a check within micromark's own reading, at the
+  top level and in every container alike, each line read once: 20,000 such blocks in a second
+  or so). A label after the closing `$$` gives math in a paragraph, then the label. `$$ x $$`,
+  spaces inside, is math (Pandoc's rule about spaces is for `$…$`). The Pandoc type's version
+  is 5.
 - **A file that begins with a byte order mark** (saved on Windows) **is read as one without.**
   micromark passes over the mark and counts from after it, so every place it named in the source
   was one short: a code block lost its language (an R chunk could not be run), citations, spans
@@ -298,10 +302,20 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   a span within a link, a grid table holding `\[1\]`, a space within super- or subscript (`\ `),
   a heading of attributes alone (`## {#id}`); a footnote's label and an inline note typed in
   their dialogs are made ones a file can hold (`noteLabel`, `noteText`), and a backtick fence's
-  language holds no backtick.
-- **A grid table keeps its columns when a link in it is rewritten** on a move or rename
-  (`Reference.column`; `displayWidth` is now the kernel's). Simple and multiline tables do not
-  yet.
+  language holds no backtick; an autolink's address is written as it is, while it is one (a
+  scheme or an address of mail, no space or angle bracket, no `|` in a table's cell), else as
+  `[…](…)`, and nothing within it is read as script, citation or TeX; math followed straight by a
+  digit is written `$x$&#50;`, which Pandoc reads as the math, then the digit.
+- **`x~~(a)~~b` is struck out**, as Pandoc reads it, where micromark leaves the tildes as text
+  (not beside a third `~`, escaped, or opening before a space). Where micromark pairs them
+  otherwise (two such in a line), it goes with emphasis beside punctuation, below.
+- **A table keeps its columns when a link in it is rewritten** on a move or rename
+  (`Reference.column`, with `room`; `displayWidth` is now the kernel's): a grid table by its
+  edges, a simple or multiline one by widening each line just before the next column, its rule
+  with it (`positionalTables`); a row whose later cells are empty is left as it is. Not done:
+  tables the reader does not find (headerless ones, or in a list item or a quote), a line with a
+  tab or a wide character at the column's edge (the target is rewritten as before), and a
+  header's alignment where a link in it grows past its dashes.
 - **A range of prices typed is not math**: a digit typed straight after `$…$` turns it back into
   the text typed, as Pandoc reads it (`from $5-$10`); Backspace undoes it.
 - **Blocks nested without end, and long files of rules or unclosed fences, are read and
@@ -410,6 +424,6 @@ Each of these is the owner's to decide before it is built.
 - **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice.
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
-  depends on what arrived first.
-- Being worked on: the formats' cases left (math in a list item or a quote, many `$$\begin…`
-  blocks, simple and multiline tables on a move, autolinks holding `*`).
+  depends on what arrived first; the workspace's id and the commit it was forked from go to
+  whoever connects, and a device's key in clear on the local network; tables the reader does not
+  find keep no columns on a move.

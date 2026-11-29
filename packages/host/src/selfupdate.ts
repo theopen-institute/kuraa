@@ -319,7 +319,9 @@ export async function updateFrom(o: {
 const LAUNCHER = `// Starts the kuraa version named in ./current (kuraa-host update changes it). If that one has
 // been started three times without running well (the version writes ./good once it has, for two
 // minutes), goes back to the last good one, and marks the other ./failed, never to be taken again
-// (selfupdate.ts, decisions 0052 and 0099).
+// (selfupdate.ts, decisions 0052 and 0099). Only a start that updates itself counts (--auto-update, as a
+// service runs it): it alone writes ./good, so a command run by hand (--version, update, server status)
+// is no start that failed, and a version put in place by hand is not gone back from for never saying so (0135).
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -328,7 +330,8 @@ const read = (name) => { try { return readFileSync(join(root, name), 'utf8').tri
 const write = (name, value) => { writeFileSync(join(root, name + '.next'), value + '\\n'); renameSync(join(root, name + '.next'), join(root, name)); };
 let version = read('current');
 const good = read('good');
-if (version && good && version !== good) {
+const counted = process.argv.slice(2).some((a) => a === '--auto-update' || a === '--auto-update-all');
+if (counted && version && good && version !== good) {
   const tries = (Number(read('tries')) || 0) + 1;
   if (tries > 3 && existsSync(join(root, 'versions', good, 'kuraa-host.mjs'))) {
     console.error('[kuraa] kuraa ' + version + ' did not start three times: going back to ' + good);

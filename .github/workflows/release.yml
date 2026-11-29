@@ -11,7 +11,8 @@
 #           never update to)
 #   build   macOS (Apple silicon and Intel), Windows and Linux, each signed and
 #           added to the draft, in the `release` environment, which holds the
-#           signing secrets
+#           signing secrets; then the app built is started once, and the job
+#           fails if its hub does not come up
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
 #   publish the draft, once everything is in it: installed apps, and servers
@@ -158,6 +159,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pnpm --filter @kuraa/desktop release:linux
+
+      # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0135): a
+      # release was published without ever having been started. The builds are in the draft by now; if this
+      # fails the job does, and the draft is not published. Linux needs a display.
+      - name: Start the app that was built
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y -q xvfb
+            xvfb-run -a node apps/desktop/scripts/smoke.mjs
+          else
+            node apps/desktop/scripts/smoke.mjs
+          fi
 
   # The server's release key is used in jobs of its own (0112), with no checkout and nothing installed: no dependency's
   # code runs where the key is. One says the public key, which the build (no secret) puts in the server; another

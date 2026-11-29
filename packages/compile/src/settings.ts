@@ -24,7 +24,7 @@
 // What is left out is named as the folder's order names it: by name, in its
 // own folder. A document left out is left out of every compile that would
 // have it, as Scrivener's Include in Compile is the document's own.
-import { parseDocument, stringify } from 'yaml';
+import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
 
 export const COMPILE_FILE = '.kuraa-compile.yml';
 
@@ -113,8 +113,8 @@ export function readCompile(folder: string, text: string): FolderCompile {
   };
 }
 
-/** A folder's Compile file; null (none) where it says nothing. */
-export function writeCompile(c: FolderCompile): string | null {
+/** What the file says of a folder's settings, by its keys, in the order a new file has them. */
+function bodyOf(c: FolderCompile): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (c.title) body.title = c.title;
   if (c.format) body.format = c.format;
@@ -129,7 +129,53 @@ export function writeCompile(c: FolderCompile): string | null {
   if (!c.titles) body.titles = false;
   if (c.target) body['target-words'] = c.target;
   if (c.exclude.length) body.exclude = [...c.exclude].sort();
-  return Object.keys(body).length ? HEADER + stringify(body) : null;
+  return body;
+}
+
+/** The keys Compile writes; any other in the file is whoever wrote it's. */
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'numbering', 'separator', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
+
+/**
+ * A folder's Compile file; null (none) where it says nothing.
+ *
+ * Given the file as it is (`was`), only what changed is changed in it (0135): the file is plain YAML that people
+ * read and write, and written afresh at every change it lost the keys Compile does not know and every comment
+ * written in it. A key whose reading is as it was is left as written; with no key left at all there is no file.
+ * A file that is not a mapping is written afresh, as one that was not there.
+ */
+export function writeCompile(c: FolderCompile, was?: string | null): string | null {
+  const body = bodyOf(c);
+  const fresh = () => (Object.keys(body).length ? HEADER + stringify(body) : null);
+  if (!was) return fresh();
+  let doc: ReturnType<typeof parseDocument>;
+  try {
+    doc = parseDocument(was);
+  } catch {
+    return fresh();
+  }
+  const map = doc.contents;
+  if (doc.errors.length || !isMap(map)) return fresh();
+  const before = bodyOf(readCompile(c.folder, was));
+  let same = true;
+  for (const k of KEYS) {
+    const v = body[k];
+    if (JSON.stringify(v) === JSON.stringify(before[k])) continue;
+    same = false;
+    if (v === undefined) {
+      // A comment above the key (the file's first lines, where it is the first) stays, above what follows.
+      const i = map.items.findIndex((p) => isScalar(p.key) && p.key.value === k);
+      const comment = i < 0 ? null : (map.items[i]!.key as Scalar).commentBefore;
+      doc.delete(k);
+      const next = i < 0 ? null : map.items[i]?.key;
+      if (comment && isScalar(next)) next.commentBefore = next.commentBefore ? `${comment}\n${next.commentBefore}` : comment;
+      else if (comment && map.items.length) map.comment = map.comment ? `${comment}\n${map.comment}` : comment;
+    }
+    // (A plain value set in place keeps how it was written, and a comment on its line.)
+    else doc.set(k, Array.isArray(v) ? doc.createNode(v) : v);
+  }
+  // Nothing changed: as it was, to the letter (written out, its spacing would be the writer's).
+  if (same && map.items.length) return was;
+  return map.items.length ? doc.toString() : null;
 }
 
 /** The folders whose documents' titles are no headings (paths, '' the top level: 0106). */

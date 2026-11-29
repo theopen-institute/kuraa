@@ -479,11 +479,13 @@ function open(carried: Carried | null = null): () => void {
           focusTick.value++;
           return false;
         },
-        click: (_v, e) => {
-          if (!(isMac() ? e.metaKey : e.ctrlKey) || e.button !== 0) return false;
+        click: (v, e) => {
           const a = (e.target as Element | null)?.closest?.('a[href]');
           const href = a?.getAttribute('href');
-          if (!href) return false;
+          // In a document that may not be changed there is no cursor to put in the link, and a plain click would be
+          // the browser's, leaving the app for the link (0135): it opens the link, as ⌘-click does.
+          if (v.editable && (!(isMac() ? e.metaKey : e.ctrlKey) || e.button !== 0)) return false;
+          if (!href || e.button !== 0) return false;
           e.preventDefault();
           emit('openLink', href);
           return true;

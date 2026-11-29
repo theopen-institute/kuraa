@@ -34,6 +34,17 @@ function render() {
   view = new EditorView(mount.value!, {
     state: EditorState.create({ doc, plugins: [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? []))] }),
     editable: () => false,
+    // A link clicked here is never the browser's to follow (0135): it would leave the app for the link's page, or for
+    // an address of the host's that is no page. A web address opens beside the app; any other does nothing here.
+    handleDOMEvents: {
+      click: (_v, e) => {
+        const href = (e.target as Element | null)?.closest?.('a[href]')?.getAttribute('href');
+        if (!href) return false;
+        e.preventDefault();
+        if (e.button === 0 && /^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener');
+        return true;
+      },
+    },
     nodeViews: nodeViewsFor(type, ctx, formatEditor),
     attributes: { class: layout ? 'lines-doc' : 'prose' },
   });

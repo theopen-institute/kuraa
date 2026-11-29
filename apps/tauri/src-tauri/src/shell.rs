@@ -360,6 +360,21 @@ impl Shell {
         let shell = self.clone();
         let app = app.clone();
         std::thread::spawn(move || {
+            if crate::updates::asks_password() {
+                // A package: installed first, the app running as ever (the password asked for meanwhile), so one
+                // refused or failed stops nothing, and is said; once in place, the app quits as it always does
+                // (saving every workspace first) and starts again (0051, 0135).
+                log(&app, "[updates] installing the package: the system asks for an administrator's password");
+                match shell.updates.install(&app) {
+                    Ok(true) => {
+                        shell.close_down(&app, true);
+                        app.restart();
+                    }
+                    Ok(false) => {}
+                    Err(e) => tauri::async_runtime::block_on(error_box(&app, S::updates::TITLE, &S::updates::not_installed(&e))),
+                }
+                return;
+            }
             shell.close_down(&app, true);
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));

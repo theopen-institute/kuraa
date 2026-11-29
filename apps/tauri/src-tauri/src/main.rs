@@ -290,8 +290,8 @@ fn main() {
         RunEvent::Exit => {
             let shell = app.state::<Shared>().inner().clone();
             shell.stop_host();
-            // A downloaded update, put in place for the next start.
-            if let Err(e) = shell.updates.install(app) {
+            // A downloaded update, put in place for the next start (not a package: updates.rs).
+            if let Err(e) = shell.updates.install_on_exit(app) {
                 eprintln!("[updates] could not put the update in place: {e}");
             }
         }

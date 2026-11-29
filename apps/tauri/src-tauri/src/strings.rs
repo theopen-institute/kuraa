@@ -24,6 +24,9 @@ pub mod menu {
 
 pub mod updates {
     pub const TITLE: &str = "Updates";
+    pub fn not_installed(why: &str) -> String {
+        format!("The new version was not installed (the password was not given, or the package could not be installed): {why}")
+    }
 }
 
 pub mod folder {

@@ -816,6 +816,8 @@ function openDocumentSettings(next: string) {
 // still open.
 let treeAsked = 0;
 let treeShown = 0;
+/** The file opened as this tab remembered it, until the file list has said whether it is still there. */
+let remembered: string | null = null;
 async function refreshTree(selectPath?: string | null) {
   const asked = api.value;
   const from = path.value;
@@ -830,6 +832,14 @@ async function refreshTree(selectPath?: string | null) {
       folderMarks.value = tree.folders ?? [];
       orders.value = tree.orders ?? {};
       error.value = null;
+      // The file this tab had open when last here may be gone since (deleted, renamed, on another
+      // device or while the tab was away): then nothing is open, which is a blank page (0097),
+      // not a main pane with nothing in it (0135).
+      if (remembered !== null) {
+        const was = remembered;
+        remembered = null;
+        if (path.value === was && !drafts.value.has(was) && !shownFiles.value.some((f) => f.path === was)) select(null);
+      }
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
     }
@@ -937,6 +947,7 @@ watch(() => workspace.value?.name, (now, was) => {
 const openKey = () => `${OPEN_KEY}:${api.value.baseUrl}`;
 watch(api, () => {
   try { path.value = sessionStorage.getItem(openKey()); } catch { path.value = null; }
+  remembered = path.value;
 }, { immediate: true });
 // A draft is not (0097): reloaded, a blank one again; once it has its file, it is.
 watch([path, drafts], ([p]) => {

@@ -134,8 +134,17 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   its own asking** (each asking numbered); **two chunks with the same code each keep their
   output** (a run is matched by label, then place, then code); and **only a package's name and a
   version's shape are recorded as used**, at most a thousand a run.
-- Not done: the default images (`rocker/tidyverse:4.5`, `ubuntu:24.04` for TinyTeX) and pak are
-  named without a digest; a digest can already be given with `--r-image` and `r.image`.
+- **What is built on is what was chosen.** The default images, `rocker/tidyverse:4.5` and
+  `ubuntu:24.04` for TinyTeX's installer, were named by tag, and pak came from an address that
+  gives whatever is newest: whatever was published under those names next was taken. Now the
+  images are named by their index's digest, for every processor, the tag kept for reading
+  (`pins.json` in engine-r and tool-tinytex), and a workspace naming the default by its tag gets
+  the pinned one (any other `r.image` or `--r-image` is taken as given). pak is a release
+  (`pins.json`), each file checked against its SHA-256 before it is used: pak's own build for the
+  image's R and processor, else CRAN's source, compiled (some seventy seconds more, when an image
+  is built). Updating is a step taken on purpose: `node scripts/pin-images.mjs` says what would
+  change, `--write` changes it. The images' tags change with this, so each host builds the R
+  image once more, and TinyTeX's installer image when next needed.
 
 ## The network
 
@@ -402,5 +411,5 @@ Each of these is the owner's to decide before it is built.
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first.
-- Being worked on: the images and pak named without a digest, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
+- Being worked on: the formats' cases left (math in a list item or a quote, many `$$\begin…`
   blocks, simple and multiline tables on a move, autolinks holding `*`).

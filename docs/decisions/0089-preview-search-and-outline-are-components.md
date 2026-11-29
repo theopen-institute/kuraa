@@ -1,5 +1,7 @@
 # 0089 · Preview, Search and the Outline are components
 
+*Since [0156](0156-the-sidebars-header.md):* Search is no panel: a component offers the workspace's search (`ClientFeature.search`); the layout draws its field (the sidebar's, under the workspace's name) and shows what it finds in the file tree's place.
+
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): `over: true` is `place: 'over'`; the host's calls are services by name (`host.search.run`, `host.renders.info`, …) given as a feature says it `uses` them; the panels' keys are commands, listed on the sheet from them.*
 
 The owner, reading the list of panels beside and over the document:

@@ -1,5 +1,7 @@
 # 0097 · Starting to write
 
+*Since [0156](0156-the-sidebars-header.md):* ＋ is solid, with ▾ joined to it for its menu (right-click still opens it too); ⌘N in the desktop app and ⌥⌘N everywhere make a new document as ＋ does.
+
 *Since [0116](0116-importing.md):* **New file…** in a menu (＋'s, right-clicked; a folder's; the space below the files) asks the file's kind first, then a document's title or a file's name, and makes it at once; ＋ itself and a folder's own ＋ still make an untitled document as below.
 
 **Status: built.** Starting a new document is made as plain as it can be: there is always a page to

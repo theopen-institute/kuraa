@@ -12,12 +12,12 @@ import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { useDialog, vFocus } from './vue.js';
 
-const props = defineProps<{ editors: Record<string, FormatEditor> }>();
+const props = defineProps<{ editors: Record<string, FormatEditor>; newDocumentKeys?: string[] }>();
 const emit = defineEmits<{ close: [] }>();
 
 const query = ref('');
 const groups = computed<HelpGroup[]>(() =>
-  helpSheet(props.editors)
+  helpSheet(props.editors, props.newDocumentKeys)
     .map((g) => ({ ...g, items: g.items.filter((i) => helpMatches(i, query.value, keyLabel)) }))
     .filter((g) => g.items.length),
 );

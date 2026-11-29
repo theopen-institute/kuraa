@@ -1,28 +1,28 @@
 <script setup lang="ts">
-// Search across the workspace (⇧⌘F): every text file, and open documents as they are being edited (0042, 0124).
+// Search across the workspace: every text file, and open documents as they are being edited (0042, 0124). What is
+// found for what is typed in navigation's search field (0156: the sidebar's, the results in the file tree's place).
 // By words (0154): files with every word, in any of its forms, best first, a page at a time, each with its best lines
 // (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
-// found by its title or name alone opens at its start. ↓ and ↑ go through the results. Asked for again while open,
-// the field takes focus (0089).
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+// found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
+// first goes back to the field.
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
+import type { FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: FeatureSearchContext }>();
 
 /** Lines shown for a file by words, until more are asked for. */
 const FIRST_LINES = 3;
 
-const query = ref('');
+const query = ref(props.ctx.field.query());
 const caseSensitive = ref(false);
 const result = shallowRef<SearchResult | null>(null);
 const searched = ref('');
 const error = shallowRef<{ text: string; details: string | null } | null>(null);
 const searching = ref(false);
 const loadingMore = ref(false);
-const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 /** Files whose every line is shown. */
 const open = reactive(new Set<string>());
@@ -53,20 +53,23 @@ async function search() {
   }
 }
 
-// As people type, after a pause; at once on Enter, or when the case choice changes.
-watch(query, () => {
+// As people type, after a pause (the first letter too: these are drawn as it is typed); at once when the case choice
+// changes.
+const stopQuery = props.ctx.field.onQuery(() => {
+  query.value = props.ctx.field.query();
+});
+const later = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void search(), 250);
-});
-watch(caseSensitive, () => void search());
-const focusField = () => {
-  field.value?.focus();
-  field.value?.select();
 };
-onMounted(focusField);
-const stop = props.ctx.onAsk(focusField);
+watch(query, later);
+watch(caseSensitive, () => void search());
+later();
+// ↓ in the field: the first result.
+const stopDown = props.ctx.field.onDown(() => list.value?.querySelector<HTMLButtonElement>('button')?.focus());
 onBeforeUnmount(() => {
-  stop();
+  stopQuery();
+  stopDown();
   clearTimeout(timer);
 });
 
@@ -115,26 +118,22 @@ function move(e: KeyboardEvent, by: 1 | -1) {
   e.preventDefault();
   const i = items.indexOf(document.activeElement as HTMLButtonElement);
   if (i < 0) items[by === 1 ? 0 : items.length - 1]!.focus();
-  else if (i + by < 0) field.value?.focus();
+  else if (i + by < 0) props.ctx.field.focus();
   else items[Math.min(i + by, items.length - 1)]!.focus();
 }
 </script>
 
 <template>
   <div class="search-panel" data-testid="search-panel">
-    <form class="search-form" @submit.prevent="search">
-      <input
-        ref="field"
-        v-model="query"
-        type="search"
-        :placeholder="S.field"
-        :aria-label="S.field"
-        spellcheck="false"
-        data-testid="search-input"
-        @keydown.down="move($event, 1)"
-      >
+    <div class="search-bar">
+      <p v-if="result && searched" class="search-summary" data-testid="search-summary">
+        <template v-if="!result.files.length">{{ S.nothing(searched) }}</template>
+        <template v-else-if="words">{{ S.found(result.total ?? result.files.length, result.total == null && result.truncated) }}</template>
+        <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
+      </p>
+      <p v-else class="search-summary">{{ S.searching }}</p>
       <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
-    </form>
+    </div>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">
       <span>{{ error.text }}</span>
       <details v-if="error.details" class="error-details">
@@ -142,13 +141,6 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <pre>{{ error.details }}</pre>
       </details>
     </div>
-    <p v-if="result && searched" class="muted pad search-summary" data-testid="search-summary">
-      <template v-if="!result.files.length">{{ S.nothing(searched) }}</template>
-      <template v-else-if="words">{{ S.found(result.total ?? result.files.length, result.total == null && result.truncated) }}</template>
-      <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
-    </p>
-    <p v-else-if="searching" class="muted pad search-summary">{{ S.searching }}</p>
-    <p v-else-if="!query.trim()" class="muted pad search-summary" data-testid="search-hint">{{ caseSensitive ? S.hintExact : S.hint }}</p>
     <ol v-if="result" ref="list" class="search-results" data-testid="search-results" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
       <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path)">
@@ -174,10 +166,10 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 
 <style>
 .search-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.search-form { display: grid; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.search-form input[type='search'] { width: 100%; }
-.search-case { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
-.search-summary { font-size: 12px; margin: 0; }
+/* What was found, and Match case, above the results. */
+.search-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.search-summary { margin: 0; min-width: 0; }
+.search-case { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .search-results { list-style: none; margin: 0; padding: 0 6px 12px; overflow: auto; flex: 1; }
 .search-file { margin-top: 8px; }
 .search-file-name { display: grid; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 2px 6px; background: none; }
@@ -187,7 +179,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-matches button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
 .search-results button:hover, .search-results button:focus-visible { background: var(--selected); }
 .search-line { color: var(--muted); min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
-.search-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.search-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-text mark { background: var(--accent-soft); color: inherit; border-radius: 2px; }
 .search-more { border: 0; background: none; padding: 2px 6px 2px calc(2.5em + 14px); font-size: 12px; color: var(--accent); }
 .search-more-files { width: 100%; font-size: 12px; padding: 4px 6px; }

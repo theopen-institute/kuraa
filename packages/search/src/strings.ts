@@ -9,11 +9,9 @@ export const KEYS = {
 
 export const S = {
   title: 'Search',
-  field: 'Search every file',
   matchCase: 'Match case',
   matchCaseHint: 'Find the text exactly as typed, its case too, even inside words',
   hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written.',
-  hintExact: 'Finds the text exactly as typed, its case too, even inside words.',
   nothing: (q: string) => `Nothing found for “${q}”.`,
   /** By words: in how many files (`atLeast`: at least these, more not yet looked through). */
   found: (files: number, atLeast: boolean) => (files === 1 && !atLeast ? 'Found in 1 file.' : `Found in ${atLeast ? 'more than ' : ''}${count(files, 'file', 'files')}, the best first.`),

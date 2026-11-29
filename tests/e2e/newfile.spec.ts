@@ -54,7 +54,8 @@ test('New file makes an untitled document at once: its title is typed in the pag
   expect(readFileSync(join(E2E.dir, named), 'utf8')).toBe(`---\ntitle: "Tidal notes: Café ${stamp}"\n---\n\nBody.\n`);
 
   // Given its title, then the app closed and opened again (it forgets what it made): still named after its title when left.
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  // This one by its keys, ⌥⌘N (Ctrl+Alt+N), as ＋ (0156).
+  await page.keyboard.press('ControlOrMeta+Alt+n');
   await expect(title).toBeFocused();
   await page.keyboard.type(`Ebb tables ${stamp}`);
   await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
@@ -154,23 +155,24 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
 
   // A new folder: committed (with a placeholder git keeps), shown, and a place for new files.
   const folder = `runs/folder-${Date.now().toString(36)}`;
-  // ＋ in the header makes a document at once (0097); its menu, right-clicked: a new file or a new folder, at the
-  // top level. Escape closes it.
+  // ＋ in the header makes a document at once (0097); its menu, right-clicked (or ▾ beside it, 0156): a new file or a
+  // new folder, at the top level. Escape closes it.
   const plus = page.getByRole('button', { name: 'New document', exact: true });
   const menu = page.getByTestId('context-menu');
   await plus.click({ button: 'right' });
-  // With what features add for the top level (0116): Compile… of the whole workspace, Import…, a new document set (0142).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New document set…']);
+  // With what features add for the top level (0116): Compile… of the whole workspace, Import…; then Settings (0156).
+  // A document set is made from a folder's menu (0156).
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'Settings…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  // The space below the files has the same menu, by right-click.
+  // The space below the files has the same menu, by right-click, but Settings.
   const space = page.getByTestId('tree-space');
   await space.scrollIntoViewIfNeeded();
   await space.click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'New document set…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…']);
   await page.keyboard.press('Escape');
   await plus.click({ button: 'right' });
   await page.getByTestId('context:new-folder').click();

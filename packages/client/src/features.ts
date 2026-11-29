@@ -40,7 +40,7 @@ export interface FeatureApp {
   pageAlone(): boolean;
   onPageAlone(fn: (on: boolean) => void): () => void;
   openFile(path: string, at?: { from: number; to: number }): void;
-  /** The workspace's files, as the file tree has them (0156), and being told when they change. */
+  /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
   openMatch(path: string, target: MatchTarget): void;

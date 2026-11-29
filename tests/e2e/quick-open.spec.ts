@@ -1,4 +1,4 @@
-// Going to a file by a few letters of its title, name or path (⌘P, 0156): the best first, ↑ and ↓ to choose,
+// Going to a file by a few letters of its title, name or path (⌘P, 0157): the best first, ↑ and ↓ to choose,
 // Enter or a click to open, Escape to close.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';

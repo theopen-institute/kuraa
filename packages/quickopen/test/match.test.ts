@@ -13,7 +13,7 @@ const files: NavigationFile[] = [
 ];
 const paths = (q: string) => find(files, q).map((f) => f.path);
 
-describe('quick open (0156)', () => {
+describe('quick open (0157)', () => {
   it('is on by default, opened by ⌘P as a dialog', () => {
     expect(quickOpenFeature.onByDefault).toBe(true);
     expect(quickOpenClient.panels?.[0]).toMatchObject({ keys: 'Mod-p', place: 'dialog', about: 'workspace' });

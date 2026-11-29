@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -39,7 +39,7 @@ export interface FeatureHostOptions {
   ui: EditorUi;
   openFile(path: string, at?: { from: number; to: number }): void;
   openMatch(path: string, target: MatchTarget): void;
-  /** The workspace's files, as the file tree has them (0156), and being told when they change. */
+  /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files?(): NavigationFile[];
   onFilesChange?(fn: () => void): () => void;
   moveFile(from: string, to: string): Promise<void>;
@@ -329,7 +329,33 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
     over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
   }
-  /** The workspace's panels with an icon (Search's): offered as buttons where navigation is (0089). */
+  /** The workspace's search (0156): the first feature in use with one. Navigation draws its field, and shows what it finds. */
+  const search = computed(() => {
+    const f = features.value.find((x) => x.feature.search);
+    return f ? { active: f, spec: f.feature.search! } : null;
+  });
+  const searchAskedListeners = new Set<() => void>();
+  /** Its keys pressed (⇧⌘F): navigation puts the cursor in its field. */
+  function askSearch() {
+    tell(searchAskedListeners, 'the search being asked for');
+  }
+  function onSearchAsked(fn: () => void): () => void {
+    searchAskedListeners.add(fn);
+    return () => searchAskedListeners.delete(fn);
+  }
+  /** What the search finds for what is in the field, drawn into an element; how to take it down. */
+  function mountSearch(element: HTMLElement, field: SearchField): () => void {
+    const s = search.value;
+    if (!s) return () => {};
+    try {
+      const ctx: FeatureSearchContext = { ...s.active.ctx, field };
+      return s.spec.mount(element, ctx);
+    } catch (e) {
+      console.error(`[kuraa] the feature ${s.active.feature.id}'s search failed to draw`, e);
+      return () => {};
+    }
+  }
+  /** The workspace's panels with an icon: offered as buttons where navigation is (0089). */
   const panelButtons = computed(() => features.value.flatMap((f) => (f.feature.panels ?? [])
     .filter((p) => p.about === 'workspace' && p.icon)
     .map((p) => ({ feature: f.feature.id, id: p.id, label: p.label, keys: p.keys, icon: p.icon! }))));
@@ -356,7 +382,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The `editor` commands that have keys: bound in the open document's editor. */
   const editorCommands = computed(() => commands.value.filter((c) => c.about === 'editor' && c.keys));
   function runCommand(c: BoundCommand) {
-    if (c.panel) askPanel(c.feature, c.panel);
+    if (c.search) askSearch();
+    else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
     else if (c.about === 'document' && !o.documentShown()) return;
     else c.run?.();
@@ -372,7 +399,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       // A document's command waits for a document (the keys do nothing without one).
       if (c.about === 'document' && !o.documentShown()) return false;
       e.preventDefault();
-      if (c.panel) {
+      if (c.search) {
+        askSearch();
+      } else if (c.panel) {
         const spec = findPanel(c.feature, c.panel);
         if (panelOpen(c.feature, c.panel) && spec?.toggle !== false) closePanel(c.feature, c.panel);
         else askPanel(c.feature, c.panel);
@@ -507,6 +536,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
+    search, askSearch, onSearchAsked, mountSearch,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
     layout, fallback, views, folderViews,

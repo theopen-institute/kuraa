@@ -15,7 +15,7 @@ import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits } from './Editor.vue';
@@ -155,7 +155,7 @@ const fh = useFeatureHost({
   ui: { askText, askConfirm, notify: (text, kind = 'info') => (notice.value = { kind, text }) },
   openFile: (p, at) => void openAtText(p, at),
   openMatch: (p, target) => void openMatch(p, target),
-  // The files as the file tree has them, for every component (0156).
+  // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
   moveFile: async (from, to) => {
@@ -323,6 +323,13 @@ const navApp: NavigationApp = {
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
+  newDocumentKeys: () => newDocumentKeys[0]!,
+  search: () => {
+    const s = fh.search.value?.spec;
+    return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys } : null;
+  },
+  mountSearch: (element, field) => fh.mountSearch(element, field),
+  onSearchAsked: (fn) => fh.onSearchAsked(fn),
   blank: () => blankPage(),
   panelButtons: () => fh.panelButtons.value,
   askPanel: (feature, id) => fh.askPanel(feature, id),
@@ -703,7 +710,7 @@ function toggleHelp() {
 }
 
 // ⌘, (Ctrl+,) opens Settings at what is in front of you; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
-// searches every file; ⇧⌘R renders the document to preview it. While another dialog is open they wait.
+// searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
 const onKey = (e: KeyboardEvent) => {
   if (e.defaultPrevented) return;
   const k = (spec: string) => keyMatches(e, spec);
@@ -718,6 +725,9 @@ const onKey = (e: KeyboardEvent) => {
   } else if (k(APP_KEYS.preferences)) {
     e.preventDefault();
     openSettings();
+  } else if (k(APP_KEYS.newDocument)) {
+    e.preventDefault();
+    newDocument();
   } else {
     // A feature's command or panel, by its keys (0082, 0089, 0091).
     fh.commandKey(e);
@@ -733,6 +743,10 @@ onMounted(() => {
     if (!settingsOpen.value) openSettings();
   });
   props.shell.onOpenFolder?.(() => void openFolder());
+  // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
+  props.shell.onNewDocument?.(() => {
+    if (!dialogOpen()) newDocument();
+  });
   // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
   // is in its release notes, which open in the browser (0143).
   props.shell.onUpdateReady?.((version, notes) => {
@@ -898,6 +912,8 @@ watch(files, (list) => {
   const left = [...drafts.value].filter((p) => !made.has(p));
   if (left.length !== drafts.value.size) drafts.value = new Set(left);
 });
+/** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
+const newDocumentKeys = props.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
 /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its title. */
 function newDocument() {
   void fileActions.value?.create(shownFolderView.value?.folder ?? '');
@@ -1284,7 +1300,7 @@ function useSettings(s: Settings) {
 onBeforeUnmount(() => fh.dispose());
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
-watch([workspaceTitle, connection, views, fh.panelButtons, () => fileActions.value?.newMenuOpen, ready, hub, chosen], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen], () => navEvents.layout.tell());
 watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
 </script>
 
@@ -1487,6 +1503,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
+      @settings="openSettings(ready ? 'workspace' : 'you')"
     />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
@@ -1515,7 +1532,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @permissions="openPermissions(path!)"
       @close="docMenu = null"
     />
-    <HelpSheet v-if="helpOpen" :editors="helpEditors" @close="helpOpen = false" />
+    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); void loadAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog

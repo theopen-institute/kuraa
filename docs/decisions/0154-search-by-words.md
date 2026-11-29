@@ -121,7 +121,7 @@ with the word found there selected. A file found by its title or name alone open
   would be a component of its own, its results merged with these through an extension point of
   Search's ([0146](0146-components-own-extension-points.md)), and the same vectors would give
   *related documents*.
-- ~~Jumping to a document by its title~~: Quick open, ⌘P ([0156](0156-quick-open.md)).
+- ~~Jumping to a document by its title~~: Quick open, ⌘P ([0157](0157-quick-open.md)).
 - **A language for each paragraph**: a document in two languages is stemmed in one.
 - **Narrowing a search**: by folder, by type, leaving out a word (`-word`), regular expressions,
   whole words; replacing across files; other branches and past versions.

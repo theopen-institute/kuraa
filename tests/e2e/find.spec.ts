@@ -149,9 +149,9 @@ test('a file’s conflict count opens it at the first conflict, labelled by who 
   const conflicts = editor.getByTestId('conflict');
   await expect(conflicts.first()).toBeInViewport();
   await expect(conflicts.first().getByTestId('conflict-by').first()).toHaveText(/^Ada, .+ at .+/);
-  // The next one, and round to the first again.
-  await page.keyboard.press(`${MOD}+Alt+n`);
+  // The next one, and round to the first again (F8; it was ⌥⌘N before 0156).
+  await page.keyboard.press('F8');
   await expect(conflicts.nth(1)).toBeInViewport();
-  await page.keyboard.press(`${MOD}+Alt+n`);
+  await page.keyboard.press('F8');
   await expect(conflicts.first()).toBeInViewport();
 });

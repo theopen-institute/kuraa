@@ -1,4 +1,4 @@
-// Quick open's client half (0156): a dialog over the page (a panel placed as one), opened by its keys (⌘P), listing
+// Quick open's client half (0157): a dialog over the page (a panel placed as one), opened by its keys (⌘P), listing
 // the workspace's files as a few typed letters match them; Enter or a click opens one.
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';

@@ -1,5 +1,7 @@
 # 0040 · Writing in the editor: citations, images, math, tables, find, the outline
 
+*Since [0156](0156-the-sidebars-header.md):* the next conflict is F8; ⌥⌘N is a new document.
+
 *Since [0108](0108-images-in-git.md): images pasted or dropped are shown in a dialog first (their size
 as kept, smaller sizes, their description), and every image is kept with its details removed (where it
 was taken, the camera, when, who, thumbnails, what is appended); the 20 MB limit is on the image as kept.

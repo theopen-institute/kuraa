@@ -13,7 +13,7 @@
 //   @kuraa/preview       the document rendered beside it, and saved (0089; on by default)
 //   @kuraa/search        every file searched (0089; on by default)
 //   @kuraa/outline       the document's headings, over it (0089; on by default)
-//   @kuraa/quickopen     a file opened by a few letters of its title or name, ⌘P (0156; on by default)
+//   @kuraa/quickopen     a file opened by a few letters of its title or name, ⌘P (0157; on by default)
 //   @kuraa/words         the open document's words, live, and targets (0094; on by default)
 //   @kuraa/details       a synopsis, label, status and keywords for each document (0094; on by default)
 //   @kuraa/corkboard     a folder as index cards or an outline, in the main area (0096; on by default)

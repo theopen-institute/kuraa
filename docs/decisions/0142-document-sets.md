@@ -1,5 +1,7 @@
 # 0142 · Document sets
 
+*Since [0156](0156-the-sidebars-header.md):* no **New document set…** in the top level's menu (＋'s): a set is made from a folder's menu, **Make a document set**.
+
 **Status: built (the list).** A component, `@kuraa/sets` (on by default), and two additions to the
 client contract: a folder view offered only for some folders, and two calls every feature may make
 (`showFolder`, `filesChanged`).

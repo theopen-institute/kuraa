@@ -13,8 +13,8 @@ export interface HelpGroup {
   app?: boolean;
 }
 
-/** The client's own keys, by group. */
-export function clientHelp(): HelpGroup[] {
+/** The client's own keys, by group; `newDocument`, the keys for a new document here (the desktop app has ⌘N as well). */
+export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): HelpGroup[] {
   const h = S.help;
   const group = (title: string, items: Omit<HelpItem, 'group'>[]): HelpGroup => ({
     title,
@@ -23,6 +23,7 @@ export function clientHelp(): HelpGroup[] {
   });
   return [
     group(h.findYourWay, [
+      { does: h.newDocument, keys: newDocument },
       { does: h.find, keys: [APP_KEYS.find] },
       { does: h.findNext, keys: [APP_KEYS.findNext] },
     ]),
@@ -49,9 +50,9 @@ export function clientHelp(): HelpGroup[] {
  * listed there, before the client's. `modules` are the editor modules that
  * are on, by type id.
  */
-export function helpSheet(modules: Record<string, FormatEditor>): HelpGroup[] {
+export function helpSheet(modules: Record<string, FormatEditor>, newDocument?: string[]): HelpGroup[] {
   const groups = new Map<string, HelpGroup>();
-  const app = clientHelp();
+  const app = clientHelp(newDocument);
   const appTitles = new Set(app.map((g) => g.title));
   const key = (i: HelpItem) => `${i.group}|${i.type ?? ''}|${(i.keys ?? []).join(' ')}|${i.does}`;
   const seen = new Set<string>();

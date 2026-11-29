@@ -1,4 +1,4 @@
-// Which files a few typed letters mean (0156): fuzzysort, as editors' "go to file" match, by a document's title, a
+// Which files a few typed letters mean (0157): fuzzysort, as editors' "go to file" match, by a document's title, a
 // file's name and its path. The letters need only come in order (qo finds QuickOpen), words in any order, accents
 // not minded (cafe finds Café); the best first.
 import fuzzysort from 'fuzzysort';

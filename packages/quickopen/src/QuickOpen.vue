@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Go to a file (⌘P, 0156): a field, and the files its letters match (match.ts), the best first, each by its title or
+// Go to a file (⌘P, 0157): a field, and the files its letters match (match.ts), the best first, each by its title or
 // name, with where it is; the letters matched marked. ↑ and ↓ choose one, Enter or a click opens it. The dialog is
 // the core's (a panel placed as one): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';

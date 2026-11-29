@@ -17,6 +17,8 @@ export const APP_KEYS = {
   menu: 'Mod-,',
   preferences: 'Mod-Alt-,',
   help: 'Mod-/',
+  /** A new document (0156): in a browser, which keeps ⌘N (Ctrl+N) for a window of its own; the desktop app has ⌘N too (DESKTOP_NEW_DOCUMENT). */
+  newDocument: 'Mod-Alt-n',
   find: 'Mod-f',
   findNext: 'Mod-g',
   undo: 'Mod-z',
@@ -24,6 +26,9 @@ export const APP_KEYS = {
   runChunk: 'Mod-Shift-Enter',
   runLine: 'Mod-Enter',
 } as const;
+
+/** A new document in the desktop app: its File menu's New Document, which the shell tells the page of (Shell.onNewDocument). */
+export const DESKTOP_NEW_DOCUMENT = 'Mod-n';
 
 interface Parsed { mod: boolean; ctrl: boolean; alt: boolean; shift: boolean; key: string }
 

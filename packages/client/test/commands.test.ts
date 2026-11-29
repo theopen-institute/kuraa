@@ -20,6 +20,13 @@ describe('features’ commands (0091)', () => {
     ]);
   });
 
+  it('include a search’s, whose keys put the cursor in navigation’s field (0156), listed on the sheet', () => {
+    const finder = defineClientFeature({ id: 'finder', search: { placeholder: 'Search', keys: 'Mod-Shift-f', help: 'Search every file', mount: () => () => undefined } });
+    const list = commandsOf(finder, 'Finding your way');
+    expect(list.map((c) => [c.id, c.keys, c.search ?? null, c.panel ?? null])).toEqual([['search', 'Mod-Shift-f', true, null]]);
+    expect(commandHelp(list)).toEqual([{ group: 'Finding your way', does: 'Search every file', keys: ['Mod-Shift-f'] }]);
+  });
+
   it('compare keys however they are written', () => {
     expect(normalKeys('Alt-Mod-K')).toBe(normalKeys('Mod-Alt-k'));
     expect(normalKeys('Cmd-Option-k')).toBe('Mod-Alt-k');

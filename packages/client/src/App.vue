@@ -1052,6 +1052,8 @@ watch(() => status.value?.connection, (c) => {
 });
 onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
+// How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0135).
+watch(() => status.value?.unsynced ?? 0, (n) => props.shell.unsent?.(n));
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();

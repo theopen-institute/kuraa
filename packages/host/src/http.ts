@@ -351,9 +351,8 @@ const fileRoutes: Route[] = [
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, content, { flag: 'wx' });
-      return space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`);
+      // Written whole and committed, or not left there (0135).
+      return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
     send(res, 201, { path, commit });
   }),
@@ -370,9 +369,10 @@ const fileRoutes: Route[] = [
     const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      await mkdir(abs, { recursive: true });
-      await writeFile(join(abs, '.gitkeep'), '');
-      return space ? host.commitIntoSpace(space, [`${path}/.gitkeep`], `Create folder ${path}`) : host.commitPaths([`${path}/.gitkeep`], `Create folder ${path}`);
+      if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
+      const keep = `${path}/.gitkeep`;
+      // Made and committed, or not left there (0135).
+      return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     send(res, 201, { path, commit });
   }),

@@ -3144,25 +3144,54 @@ export class Host {
     const by = o.by && o.by.email ? [o.by] : [];
     await this.serial(async () => {
       await this.requireWritable();
-      const written: string[] = [];
-      try {
-        for (const f of ready) {
-          await mkdir(dirname(f.abs), { recursive: true });
-          await writeFileAsync(f.abs, f.data, { flag: 'wx' });
-          written.push(f.abs);
+      await this.makeFiles(ready, async (committed) => {
+        for (const [space, paths] of bySpace) {
+          if (space) await this.commitIntoSpace(space, paths, o.message, by);
+          else await this.commitPaths(paths, o.message, by);
+          committed(paths);
         }
-      } catch (e) {
-        for (const abs of written) await rm(abs, { force: true }).catch(() => undefined);
-        throw e;
-      }
-      for (const [space, paths] of bySpace) {
-        if (space) await this.commitIntoSpace(space, paths, o.message, by);
-        else await this.commitPaths(paths, o.message, by);
-      }
+      });
     });
     const at = new Date().toISOString();
     for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
     return { created: ready.map((f) => f.path), skipped };
+  }
+
+  /**
+   * New files written and committed (`commit`), or none of them left (0135): each whole or not at all
+   * (writeAtomic), and none where something is already; if one cannot be written, or the commit fails
+   * (another program holds git), those written are taken away again, with the folders made for them
+   * and what was staged of them. A file left written and uncommitted was nobody's to commit later,
+   * and its name was taken ("File exists") when it was asked for again. Call inside serial().
+   */
+  async makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+    let written: string[] = [];
+    const folders: string[] = [];
+    // Where they go into several commits (a space's each), those in one already made stay.
+    const committed = (paths: string[]) => {
+      const done = new Set(paths.map((p) => this.resolvePath(p)));
+      written = written.filter((abs) => !done.has(abs));
+    };
+    try {
+      for (const f of files) {
+        // Asked again here, in the queue: two asked for at once are not both made.
+        if (present(f.abs)) throw new HttpError(409, `${f.path} is there already`);
+        // The folders made for it: the first of them new (as mkdir says), and those under it.
+        const first = await mkdir(dirname(f.abs), { recursive: true });
+        for (let d = dirname(f.abs); first && d.length >= first.length && !folders.includes(d); d = dirname(d)) folders.push(d);
+        await this.writeAtomic(f.abs, typeof f.data === 'string' ? f.data : Buffer.from(f.data));
+        written.push(f.abs);
+      }
+      return await commit(committed);
+    } catch (e) {
+      for (const abs of written) await rm(abs, { force: true }).catch(() => undefined);
+      // The deepest first; one that something else is in by now stays.
+      for (const d of folders.sort((a, b) => b.length - a.length)) await rmdir(d).catch(() => undefined);
+      // The index as it was, where the commit had staged them.
+      const gone = files.filter((f) => written.includes(f.abs)).map((f) => f.path);
+      if (gone.length) await this.git.stage(gone).catch(() => undefined);
+      throw e;
+    }
   }
 
   /** What features (features.ts) are given of the host: as little as they need. */

@@ -56,7 +56,13 @@ const SLIM = {
   // The release's own number where the Node workflow built this version again with `rebuild`
   // (node-v<version>-kuraa.<rebuild>): a published release does not change (0136).
   rebuild: null,
-  sha256: {},
+  sha256: {
+    'mac-arm64': 'd45a2a402112da1baee286297ce47169e294217400e532a79705059bdf043c44',
+    'mac-x64': '7c9af4a03f903beaa738b0c80c4e19e4b45bc40e55a9c84459c3bc8344c2b55a',
+    'linux-x64': '0072f2fa04878c6eada540e2445fae3a2a6c0d57b1a80fbadca2c69c1df5ed45',
+    'linux-arm64': 'b35a58639642e7af174ee8612dc7056bbfc8656eb0284babf3d497de2a9c2d87',
+    'win-x64': '092d24b9426777c11b059c056727ebebc81c5209fd615608fb22967adb9eea95',
+  },
 };
 const SLIM_RELEASE = `https://github.com/theopen-institute/kuraa/releases/download/node-v${SLIM.version}-kuraa${SLIM.rebuild == null ? '' : `.${SLIM.rebuild}`}/`;
 const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };

@@ -124,4 +124,13 @@ describe('R image recipe', () => {
     expect(() => imageRecipe({ image: 'docker.io/evil/r:latest' }, ws(), { images: ['docker.io/rocker/r-ver:4.5'] })).toThrow('does not allow');
     expect(imageRecipe({ image: DEFAULT_IMAGE }, ws()).containerfile).toContain(`FROM ${DEFAULT_IMAGE}\n`);
   });
+
+  it('takes a base image by its digest, where the operator allows that one (0135)', () => {
+    // A tag can be moved to another image; a digest names one. The default is by tag still: this is how an owner pins.
+    const pinned = `docker.io/rocker/tidyverse@sha256:${'0123456789abcdef'.repeat(4)}`;
+    expect(imageRecipe({ image: pinned }, ws(), { images: [pinned] }).containerfile).toContain(`FROM ${pinned}\n`);
+    // Allowed by digest is not allowed by tag, nor by another digest.
+    expect(() => imageRecipe({ image: 'docker.io/rocker/tidyverse:4.5.1' }, ws(), { images: [pinned] })).toThrow('does not allow');
+    expect(() => imageRecipe({ image: pinned.replace(/0/g, '1') }, ws(), { images: [pinned] })).toThrow('does not allow');
+  });
 });

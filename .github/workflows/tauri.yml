@@ -30,14 +30,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            name: macos
+          # DEBUG (reverted before merging): Windows alone.
           - os: windows-latest
             name: windows
-          - os: ubuntu-22.04
-            name: linux
-          - os: ubuntu-22.04-arm
-            name: linux-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     name: ${{ matrix.name }}
@@ -62,9 +57,11 @@ jobs:
       # The tests make commits: git needs someone to make them as.
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
       - if: runner.os != 'Linux'
-        run: pnpm test:e2e --project tauri
+        # DEBUG (reverted before merging): the code-fallback test alone, what the app says streamed.
+        run: pnpm test:e2e --project tauri -g "marked bad" --repeat-each 2
         env:
           KURAA_TAURI_BUILT: '1'
+          DEBUG: '1'
       # Linux: the window on a display of its own, with a session bus; WebKitGTK without a GPU.
       - if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" pnpm test:e2e --project tauri
@@ -82,6 +79,7 @@ jobs:
       # As the Release workflow builds it (the tests' build differs only by its feature), but unsigned, its updates
       # signed with a key made for this run.
       - name: An updater key for this run
+        if: false # DEBUG (reverted before merging)
         shell: bash
         run: |
           pnpm --filter @kuraa/tauri exec tauri signer generate --ci -p "" -w "$RUNNER_TEMP/updater.key" > /dev/null
@@ -89,11 +87,13 @@ jobs:
           { echo 'TAURI_UPDATER_PUBKEY<<EOF'; cat "$RUNNER_TEMP/updater.key.pub"; echo; echo EOF; } >> "$GITHUB_ENV"
           echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
       - name: Build as released
+        if: false # DEBUG (reverted before merging)
         run: node apps/tauri/scripts/build.mjs
         env:
           KURAA_UPDATES: github:${{ github.repository }}
           KURAA_UNSIGNED: mac,win
       - name: Start the app that was built
+        if: false # DEBUG (reverted before merging)
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -102,6 +102,7 @@ jobs:
             node apps/tauri/scripts/smoke.mjs
           fi
       - name: Its parts of what the release tells installed copies
+        if: false # DEBUG (reverted before merging)
         shell: bash
         env:
           KURAA_UPDATES: github:${{ github.repository }}
@@ -118,12 +119,14 @@ jobs:
           # Its code on its own, signed with the run's key (code-package.mjs, 0145).
           cp "$B"/code/code-*.json manifests/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: false # DEBUG (reverted before merging)
         with:
           name: manifest-${{ matrix.name }}
           path: manifests/
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: false # DEBUG (reverted before merging)
         with:
           name: kuraa-tauri-${{ matrix.name }}
           path: |
@@ -137,6 +140,7 @@ jobs:
   # What the release would tell installed copies, from every platform's part (as release.yml's manifests job).
   # The Intel Mac's part is the one platform missing: release.yml builds it on a runner of its own.
   manifests:
+    if: false # DEBUG (reverted before merging)
     needs: build
     runs-on: ubuntu-latest
     steps:

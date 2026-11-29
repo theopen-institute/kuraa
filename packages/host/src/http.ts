@@ -927,9 +927,25 @@ function findRoute(method: string, path: string): { route: Route; params: string
   return null;
 }
 
+/**
+ * What a request asks for, or null if it is no address (`//`, `//[`: 0135). Read before anything
+ * else, token or not, so one that cannot be read must be an answer (400), never an error nobody caught.
+ */
+export function requestUrl(req: IncomingMessage): URL | null {
+  try {
+    return new URL(req.url ?? '/', 'http://localhost');
+  } catch {
+    return null;
+  }
+}
+
 export function createRequestHandler(host: Host) {
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    const url = requestUrl(req);
+    if (!url) {
+      send(res, 400, { error: 'Bad request' });
+      return true;
+    }
     const path = url.pathname;
     const isApi = path.startsWith('/api/');
     const isGit = path === '/git' || path.startsWith('/git/');

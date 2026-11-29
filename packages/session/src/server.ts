@@ -90,8 +90,12 @@ export class Relay {
         if (handled) throw null;
       },
       onUpgrade: async ({ request, socket }) => {
-        const url = new URL(request.url ?? '/', 'http://localhost');
-        if (url.pathname !== this.path || this.hooks.upgrade?.(request) === false) {
+        // An address that cannot be read (`//`) is no room's: refused, as any other path (0135).
+        let pathname: string | null = null;
+        try {
+          pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+        } catch { /* refused below */ }
+        if (pathname !== this.path || this.hooks.upgrade?.(request) === false) {
           (socket as { destroy(): void }).destroy();
           throw null;
         }

@@ -231,6 +231,49 @@ describe('a hub', () => {
     expect(await opens({ host: `evil.example:${port}`, origin: `http://evil.example:${port}` })).toBe(false);
   });
 
+  it('answers a request whose address cannot be read, with or without the access code, and stays up', async () => {
+    const dir = temp('kuraa-hub-bad-');
+    git(dir, 'init', '-q', '-b', 'main');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=A', '-c', 'user.email=a@a', 'commit', '-qm', 'Initial');
+    const h = await startHub({ folder: { dir }, hosts: { timings: FAST } });
+    running.push(h);
+    const { port } = new URL(h.url);
+    const errors: unknown[] = [];
+    const caught = (e: unknown) => errors.push(e);
+    process.on('unhandledRejection', caught);
+    process.on('uncaughtException', caught);
+    try {
+      const ask = (path: string, upgrade = false) => new Promise<number>((done) => {
+        const req = request({ host: '127.0.0.1', port, path, headers: upgrade ? { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', 'sec-websocket-version': '13' } : {} }, (res) => {
+          res.resume();
+          done(res.statusCode ?? 0);
+        });
+        // An upgrade refused: the connection is closed, no answer.
+        req.on('error', () => done(0));
+        req.on('upgrade', (_res, socket) => {
+          socket.destroy();
+          done(101);
+        });
+        req.end();
+      });
+      for (const path of ['//', '///', '//[', '//%']) {
+        expect(await ask(path)).toBe(400);
+        expect(await ask(path, true)).toBe(0);
+        // The workspace's own host, reached past the hub.
+        const inner = new URL([...(h.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!.url);
+        expect(await new Promise<number>((done) => request({ host: inner.hostname, port: inner.port, path }, (res) => (res.resume(), done(res.statusCode ?? 0))).on('error', () => done(0)).end())).toBe(400);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      expect(errors).toEqual([]);
+      expect((await fetch(`${h.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${h.token}` } })).status).toBe(200);
+    } finally {
+      process.off('unhandledRejection', caught);
+      process.off('uncaughtException', caught);
+    }
+  });
+
   it('on the network, answers at any name', () => {
     const asking = (host: string) => ({ headers: { host } }) as IncomingMessage;
     expect(hostAllowed(asking('kuraa.example.org'), gateFor('0.0.0.0'))).toBe(true);

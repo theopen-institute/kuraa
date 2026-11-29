@@ -152,7 +152,7 @@ export class ChunkRunner {
   get engineLabel(): string {
     const byId = this.info.engines.find((e) => e.id === this.session.engine);
     const used = this.info.engines.find((e) => this.chunks.some((c) => e.handles.includes(c.engine)));
-    return (byId ?? used)?.label ?? 'Code';
+    return (byId ?? used)?.label ?? S.code.engine;
   }
 
   get hasRunnableChunks(): boolean {

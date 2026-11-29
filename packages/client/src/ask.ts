@@ -89,6 +89,6 @@ export function askText(message: string, value = '', ok?: string): Promise<strin
 }
 
 /** Ask a yes/no question. */
-export async function askConfirm(message: string, ok = 'OK', danger = false): Promise<boolean> {
+export async function askConfirm(message: string, ok: string = S.common.ok, danger = false): Promise<boolean> {
   return (await open(message, { ok, danger })) !== null;
 }

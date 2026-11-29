@@ -20,10 +20,27 @@ export interface FindState {
 
 export const findKey = new PluginKey<FindState>('find');
 
+/**
+ * Text with case set aside, each character where it was: a character whose lower case is longer
+ * (İ, a Turkish capital, becomes i and a combining dot) is kept as it is, so a place found in the
+ * folded text is the same place in the text itself. With toLowerCase alone, every match after
+ * such a character was marked, and replaced, one character late (0135).
+ */
+export function foldCase(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === text.length) return lower;
+  let out = '';
+  for (const c of text) {
+    const l = c.toLowerCase();
+    out += l.length === c.length ? l : c;
+  }
+  return out;
+}
+
 /** Where `query` occurs in the document's text. */
 export function findMatches(doc: PMNode, query: string, caseSensitive: boolean): Match[] {
   if (!query) return [];
-  const q = caseSensitive ? query : query.toLowerCase();
+  const q = caseSensitive ? query : foldCase(query);
   const out: Match[] = [];
   doc.descendants((node, pos) => {
     if (node.type.spec.code) return false;
@@ -33,7 +50,7 @@ export function findMatches(doc: PMNode, query: string, caseSensitive: boolean):
     node.forEach((child) => {
       text += child.isText ? child.text! : '￼'.repeat(child.nodeSize);
     });
-    const hay = caseSensitive ? text : text.toLowerCase();
+    const hay = caseSensitive ? text : foldCase(text);
     for (let i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, i + Math.max(1, q.length))) out.push({ from: pos + 1 + i, to: pos + 1 + i + q.length });
     return false;
   });

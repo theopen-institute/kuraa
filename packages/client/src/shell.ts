@@ -40,6 +40,12 @@ export interface Shell {
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
   spelling?: Spelling;
+  /**
+   * Be told how many edits to the open document are not yet sent to the host, as that changes: the
+   * page in a browser asks before its tab is closed with any (0135). The desktop apps take none
+   * of this: nothing keeps their window from closing.
+   */
+  unsent?(count: number): void;
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */

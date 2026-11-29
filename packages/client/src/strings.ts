@@ -811,6 +811,8 @@ export const S = {
   },
 
   code: {
+    /** What runs the code, where no engine's own name is known. */
+    engine: 'Code',
     run: '▶ Run',
     runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',

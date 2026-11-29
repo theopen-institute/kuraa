@@ -51,3 +51,26 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
   await expect(page.getByTestId(`file:${path}`)).toBeVisible();
   await expect(page.getByTestId('fallback-menu')).toHaveCount(0);
 });
+
+test('a file this tab remembers that is no longer there: a blank document, not an empty page (0135)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `nav-gone-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Gone ${id}\n---\n\nHigh water.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('editor')).toContainText('High water.');
+  // The tab remembers the open file; reloaded, it is open again.
+  await page.reload();
+  await expect(page.getByTestId('editor')).toContainText('High water.');
+
+  // Deleted while the tab was away (on another page, or its computer asleep).
+  await page.goto('about:blank');
+  expect((await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })).status).toBe(200);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'New document', exact: true })).toBeVisible();
+  await expect(page.getByTestId(`file:${path}`)).toHaveCount(0);
+  const title = page.getByTestId('editor').locator('h1.doc-title');
+  await expect(title).toBeVisible();
+  await expect(title).toHaveText('');
+  await expect(page.getByTestId('editor')).not.toContainText('High water.');
+});

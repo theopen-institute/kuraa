@@ -8,6 +8,7 @@
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
 import { webShell, type FolderPurpose, type Settings, type Shell, type ShellBridge } from '@kuraa/client';
+import { leaveGuard } from './leave.js';
 
 export interface ResolvedShell {
   shell: Shell;
@@ -51,7 +52,7 @@ export function resolveShell(): ResolvedShell {
   const devToken = import.meta.env.VITE_KURAA_DEV_TOKEN;
   if (devToken) {
     return {
-      shell: { managesHost: true },
+      shell: { managesHost: true, unsent: leaveGuard() },
       overrides: { hostUrl: location.origin, token: devToken },
       defaults: { name: import.meta.env.VITE_KURAA_DEV_NAME ?? '', email: import.meta.env.VITE_KURAA_DEV_EMAIL ?? '' },
     };
@@ -86,5 +87,6 @@ export function resolveShell(): ResolvedShell {
   } catch {
     tab = { overrides: fromLink, defaults };
   }
-  return { shell: workspace ? { ...webShell, workspace } : webShell, ...tab };
+  // A tab in a browser: it asks before it is closed with edits not yet sent (0135). Never the desktop apps (above).
+  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), unsent: leaveGuard() }, ...tab };
 }

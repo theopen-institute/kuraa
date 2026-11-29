@@ -26,6 +26,7 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FindBar from './FindBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { findPlugin } from './find.js';
+import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
@@ -176,7 +177,8 @@ function onBlankMouseDown(e: MouseEvent) {
     return;
   }
   const block = defaultBlock(v.state.schema);
-  if (e.clientY >= v.dom.getBoundingClientRect().bottom) {
+  // In a document that may not be changed, nothing is added to type in (0135).
+  if (v.editable && e.clientY >= v.dom.getBoundingClientRect().bottom) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
     // or after a rule) is an empty paragraph added; left empty, it writes nothing.
@@ -255,8 +257,77 @@ function reportConflicts(doc: EditorView['state']['doc'], now = false) {
 /** Edits made in a room that was replaced before the host had them: carried into the next (carry.ts). */
 type Carried = { base: EditorView['state']['doc']; ours: EditorView['state']['doc'] };
 
-/** Connect to the file's room and build the editor. Returns how to undo it. */
-function open(carried: Carried | null = null): () => void {
+/**
+ * Where the person was in a document that is opened again under them (the workspace's features
+ * changed, one was seeded, the room was replaced): the selection, as its places in the document,
+ * whether the text or the title had the focus, and how far it was scrolled. The document is
+ * the same one, so they are put back once it is shown again (0135: it opened at the top, with
+ * no cursor, and what was typed next went nowhere).
+ */
+interface Place {
+  selection: unknown;
+  focus: 'text' | 'title' | null;
+  /** The caret in the title, as characters from its start. */
+  title: [number, number] | null;
+  scroll: number;
+}
+const titleOf = () => mount.value?.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') ?? null;
+function placeNow(): Place | null {
+  const v = view.value;
+  if (!v || v.isDestroyed) return null;
+  const active = document.activeElement;
+  const title = titleOf();
+  let focus: Place['focus'] = null;
+  let caret: Place['title'] = null;
+  if (title && active && title.contains(active)) {
+    focus = 'title';
+    const s = window.getSelection();
+    const upTo = (node: Node | null, offset: number) => {
+      if (!node || !title.contains(node)) return null;
+      const r = document.createRange();
+      r.selectNodeContents(title);
+      r.setEnd(node, offset);
+      return r.toString().length;
+    };
+    const [a, h] = [upTo(s?.anchorNode ?? null, s?.anchorOffset ?? 0), upTo(s?.focusNode ?? null, s?.focusOffset ?? 0)];
+    if (a !== null && h !== null) caret = [a, h];
+  } else if (active && v.dom.contains(active)) focus = 'text';
+  return { selection: v.state.selection.toJSON(), focus, title: caret, scroll: scroller.value?.scrollTop ?? 0 };
+}
+function restorePlace(v: EditorView, place: Place) {
+  try {
+    v.dispatch(v.state.tr.setSelection(Selection.fromJSON(v.state.doc, place.selection)));
+  } catch { /* the document is shorter now, or the place is no longer one: the selection it opened with */ }
+  // The focus goes back only if nothing else has taken it meanwhile (a dialog, a panel's field).
+  const active = document.activeElement;
+  const free = !dialogOpen() && (!active || active === document.body || !!mount.value?.contains(active));
+  if (free && place.focus === 'title') {
+    const title = titleOf();
+    if (title) {
+      title.focus();
+      if (place.title) {
+        const find = (n: number): [Node, number] => {
+          const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+          let left = n;
+          let last: Node | null = null;
+          for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+            const len = t.textContent?.length ?? 0;
+            if (left <= len) return [t, left];
+            left -= len;
+            last = t;
+          }
+          return last ? [last, last.textContent?.length ?? 0] : [title, 0];
+        };
+        const [a, h] = [find(place.title[0]), find(place.title[1])];
+        window.getSelection()?.setBaseAndExtent(a[0], a[1], h[0], h[1]);
+      }
+    } else v.focus();
+  } else if (free && place.focus === 'text') v.focus();
+  if (scroller.value) scroller.value.scrollTop = place.scroll;
+}
+
+/** Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened again. */
+function open(carried: Carried | null = null, place: Place | null = null): () => void {
   const { api, path, type, formatEditor } = props;
   const token = props.settings.token;
   let cancelled = false;
@@ -272,8 +343,9 @@ function open(carried: Carried | null = null): () => void {
   emit('status', status);
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
   // The file from disk, apart from the room (which can wait behind the host's other work): shown until the room is ready.
-  // A draft (0097) has no file yet: nothing to read.
-  if (!props.draft) api.fileText(path).then((text) => {
+  // A draft (0097) has no file yet: nothing to read. Nor is the file shown for a document opened again where the
+  // person was: it is the page they were on a moment ago, and the file may not have their last words yet.
+  if (!props.draft && !place) api.fileText(path).then((text) => {
     if (!cancelled && loading.value) preview.value = text;
   }, () => undefined);
 
@@ -523,6 +595,7 @@ function open(carried: Carried | null = null): () => void {
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    if (place) restorePlace(pmView, place);
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -555,18 +628,25 @@ function open(carried: Carried | null = null): () => void {
 }
 
 let close: (() => void) | null = null;
+/** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0135). */
 function reopen(carried: Carried | null = null) {
+  const place = placeNow();
   close?.();
-  close = open(carried);
+  close = open(carried, place);
 }
 onMounted(() => {
   close = open();
 });
-// The features on, by id: a feature turned on or off opens the document again, with it or without it.
-const featureKey = computed(() => (props.features ?? []).map((f) => f.feature.id).join(' '));
-watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], () => {
-  close?.();
-  close = open();
+// The features on that do something in a document, by id: one turned on or off opens the document again, with it
+// or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0135).
+const featureKey = computed(() => (props.features ?? []).filter((f) => f.feature.editor).map((f) => f.feature.id).join(' '));
+watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], (now, was) => {
+  // Another document: opened afresh. The same one (its features, its format's editing, or the access code changed): where the person was.
+  if (now[0] === was[0] && now[1] === was[1] && now[2] === was[2]) reopen();
+  else {
+    close?.();
+    close = open();
+  }
 });
 watch(runKey, () => runInfoChanged?.(runInfo()));
 onBeforeUnmount(() => {
@@ -718,6 +798,8 @@ function command(name: keyof FormatCommands): boolean {
   const v = view.value;
   const c = commands[name];
   if (!v || !c || props.showSource) return false;
+  // What changes the document is not done to one that may not be changed (0135); going to a conflict is.
+  if (!v.editable && name !== 'nextConflict') return false;
   v.focus();
   return c(v.state, v.dispatch, v);
 }
@@ -769,7 +851,14 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
 defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, ...documentActions });
 
 // Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again.
-watch(() => props.readOnly, () => view.value?.setProps({}));
+watch(() => props.readOnly, () => {
+  const v = view.value;
+  if (!v) return;
+  v.setProps({});
+  // Its code blocks are editors of their own, asked nothing by that (0135).
+  editableChanged(v);
+  source?.setReadOnly(!!props.readOnly);
+});
 
 // The editable Source view, while it is shown. It starts from the file as it is
 // on disk, so blocks nobody has touched show exactly as written.

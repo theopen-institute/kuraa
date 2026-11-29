@@ -8,6 +8,10 @@
 export const isMac = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 
+/** Whether this is Windows, where AltGr is told to the page as Ctrl and Alt both held. */
+export const isWindows = (): boolean =>
+  typeof navigator !== 'undefined' && /Win/.test(navigator.platform || navigator.userAgent);
+
 /** The keys the client itself handles, by what they do. */
 export const APP_KEYS = {
   menu: 'Mod-,',
@@ -72,8 +76,18 @@ function codeFor(key: string): string | null {
  * system, as the client always took them); Shift and Alt must be as written. A
  * slash is taken however it is typed, as some keyboards need Shift for it.
  */
-export function keyMatches(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, spec: string): boolean {
+export function keyMatches(
+  e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'> & { getModifierState?: (key: string) => boolean },
+  spec: string,
+  windows = isWindows(),
+): boolean {
   const p = parse(spec);
+  // AltGr types a character (ó on a Polish keyboard, @ on a German one) and is no shortcut (0135):
+  // Windows tells it as Ctrl and Alt, so by the physical key it was Mod-Alt-o, and the character
+  // was never typed. Where the browser does not say AltGr, a character that is not the
+  // shortcut's own, typed with both held on Windows, is taken for it.
+  if (e.getModifierState?.('AltGraph')) return false;
+  if (windows && e.ctrlKey && e.altKey && !e.metaKey && [...e.key].length === 1 && e.key.toLowerCase() !== p.key.toLowerCase()) return false;
   if (p.mod !== (e.metaKey || e.ctrlKey) && !p.ctrl) return false;
   if (p.ctrl && !e.ctrlKey) return false;
   if (p.alt !== e.altKey) return false;

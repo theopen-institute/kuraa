@@ -2,6 +2,7 @@
 import type { NodeViewHint } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
+import { Compartment } from '@codemirror/state';
 import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -20,6 +21,17 @@ export interface NodeViewContext {
 }
 
 /**
+ * The code blocks of each open view. Whether a view may be edited can change with nothing in the
+ * document changing (the workspace's rules, or who may change the file only now known), and
+ * ProseMirror then asks nothing of its node views: the editor says so (editableChanged).
+ */
+const codeViews = new WeakMap<PMView, Set<CodeView>>();
+/** A view became read-only, or editable again: its code blocks follow (0135). */
+export function editableChanged(view: PMView): void {
+  for (const c of codeViews.get(view) ?? []) c.syncEditable();
+}
+
+/**
  * A text block edited in CodeMirror, kept in sync with ProseMirror (and so with
  * the room). A runnable block (a knitr chunk) also gets run controls in its
  * header and its latest output below; outputs are not part of the document.
@@ -28,6 +40,9 @@ class CodeView implements NodeView {
   dom: HTMLElement;
   private cm: CMView;
   private updating = false;
+  /** Whether the code can be typed in: as the document can (0135: it was as the document could when the block was first shown). */
+  private editable = new Compartment();
+  private isEditable: boolean;
   private label: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
   private runner: ChunkRunner | null = null;
@@ -40,6 +55,7 @@ class CodeView implements NodeView {
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
     this.dom.className = `code-node code-node-${node.type.name}`;
+    this.isEditable = view.editable;
     const header = document.createElement('div');
     header.className = 'code-node-header';
     const h = hint.header;
@@ -51,6 +67,7 @@ class CodeView implements NodeView {
       this.input.spellcheck = false;
       this.input.value = String(node.attrs[editableAttr] ?? '');
       this.input.placeholder = hint.languageAttr ? S.code.language : '';
+      this.input.readOnly = !this.isEditable;
       this.input.addEventListener('change', () => this.setAttr(editableAttr, this.input!.value));
       header.append(this.input);
       if (h?.suffix) header.append(Object.assign(document.createElement('span'), { className: 'code-node-affix', textContent: h.suffix }));
@@ -76,11 +93,14 @@ class CodeView implements NodeView {
         syntaxHighlighting(highlighter),
         language ?? [],
         hint.wrap === false ? [] : CMView.lineWrapping,
-        CMView.editable.of(view.editable),
+        this.editable.of(CMView.editable.of(this.isEditable)),
         CMView.updateListener.of((u) => this.forward(u)),
       ],
     });
     this.dom.append(this.cm.dom);
+    let mine = codeViews.get(view);
+    if (!mine) codeViews.set(view, (mine = new Set()));
+    mine.add(this);
     if (this.runner) {
       this.output = document.createElement('div');
       this.output.className = 'chunk-output';
@@ -221,9 +241,23 @@ class CodeView implements NodeView {
     this.output.replaceChildren(meta, body);
   }
 
+  /** The code and its header are to be typed in only where the document is (0135). */
+  syncEditable(): void {
+    const now = this.view.editable;
+    if (now === this.isEditable) return;
+    this.isEditable = now;
+    if (this.input) this.input.readOnly = !now;
+    this.cm.dispatch({ effects: this.editable.reconfigure(CMView.editable.of(now)) });
+  }
+
   private setAttr(name: string, value: string) {
     const pos = this.getPos();
     if (pos === undefined) return;
+    if (!this.view.editable) {
+      // Not this person's to change: the header reads as the document has it.
+      if (this.input) this.input.value = String(this.node.attrs[name] ?? '');
+      return;
+    }
     this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, [name]: value }));
   }
 
@@ -274,7 +308,7 @@ class CodeView implements NodeView {
   /** Leave the code block for a new paragraph below it, first removing [from, to) of its text. */
   private exitBelow(from?: number, to?: number): boolean {
     const pos = this.getPos();
-    if (pos === undefined) return false;
+    if (pos === undefined || !this.view.editable) return false;
     const { state } = this.view;
     const tr = state.tr;
     if (from !== undefined && to !== undefined && to > from) tr.delete(pos + 1 + from, pos + 1 + to);
@@ -311,7 +345,7 @@ class CodeView implements NodeView {
   private exitAbove(): boolean {
     const pos = this.getPos();
     const block = defaultBlock(this.view.state.schema);
-    if (pos === undefined || !block) return false;
+    if (pos === undefined || !block || !this.view.editable) return false;
     const tr = this.view.state.tr.insert(pos, block.create());
     tr.setSelection(TextSelection.create(tr.doc, pos + 1));
     this.view.dispatch(tr.scrollIntoView());
@@ -329,6 +363,7 @@ class CodeView implements NodeView {
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
     this.node = node;
+    this.syncEditable();
     const attr = this.hint.header?.attr || this.hint.languageAttr;
     if (this.input && attr && document.activeElement !== this.input) this.input.value = String(node.attrs[attr] ?? '');
     if (this.updating) return true;
@@ -353,6 +388,7 @@ class CodeView implements NodeView {
   destroy() {
     this.unsubscribe?.();
     if (this.ticker) clearInterval(this.ticker);
+    codeViews.get(this.view)?.delete(this);
     this.cm.destroy();
   }
 }

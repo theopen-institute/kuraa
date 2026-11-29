@@ -90,12 +90,21 @@ export function optionsOf(folder: string, request: Json): Options {
 /** A file's text as it is now: its open room's, else its file's. */
 const textOf = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
-/** The workspace as a book sees it: its files but those kept beside documents, each saying whether it is a document a book is made of, with its title; and the folders' orders. */
-async function workspace(ctx: FeatureContext): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]> }> {
+/**
+ * A folder ('' the top level) as its book sees it: its files, all through it, but those kept beside documents, each
+ * saying whether it is a document a book is made of, with its title; its folders' orders; and the texts read for
+ * them, each read once (0135: every titled document of the workspace was read to compile one folder, and the
+ * folder's own a second time for their words or their text). `paths` is every file of the workspace.
+ */
+async function workspace(ctx: FeatureContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {
   const paths = await ctx.list();
   const entries: CompileEntry[] = [];
   const orders = new Map<string, string[]>();
+  const texts = new Map<string, string | null>();
+  const at = folder.replace(/\/+$/, '');
+  const prefix = at ? `${at}/` : '';
   for (const path of paths) {
+    if (!path.startsWith(prefix)) continue;
     const ordered = orderedFolder(path);
     if (ordered !== null) {
       const text = await ctx.read(path);
@@ -108,19 +117,20 @@ async function workspace(ctx: FeatureContext): Promise<{ paths: string[]; entrie
       continue;
     }
     const text = await textOf(ctx, path);
+    texts.set(path, text);
     entries.push({ path, title: text === null ? null : type.title.read(text), book: !!type.markdown });
   }
-  return { paths, entries, orders };
+  return { paths, entries, orders, texts };
 }
 
 /** What a folder's book could have ('' the top level): all its folders and documents, nothing left out, in the file tree's order, each with its words. */
 export async function bookContents(ctx: FeatureContext, folder: string): Promise<BookContent[]> {
-  const { entries, orders } = await workspace(ctx);
+  const { entries, orders, texts } = await workspace(ctx, folder);
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
   const out: BookContent[] = [];
   for (const i of bookItems(folder, entries, orders, [])) {
     // A document's words (0094), as it is now.
-    const words = i.kind === 'document' ? proseWords(ctx.typeOf(i.path), (await textOf(ctx, i.path)) ?? '') ?? undefined : undefined;
+    const words = i.kind === 'document' ? proseWords(ctx.typeOf(i.path), (texts.has(i.path) ? texts.get(i.path) : await textOf(ctx, i.path)) ?? '') ?? undefined : undefined;
     out.push({ kind: i.kind, path: i.path, title: i.kind === 'folder' ? i.name : titles.get(i.path) || nameOf(i.path), depth: i.level, ...(words !== undefined ? { words } : {}) });
   }
   return out;
@@ -135,7 +145,7 @@ export async function bookContents(ctx: FeatureContext, folder: string): Promise
  */
 export async function compileFolder(ctx: FeatureContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
-  const { paths, entries, orders } = await workspace(ctx);
+  const { paths, entries, orders, texts } = await workspace(ctx, folder);
   const items = bookItems(folder, entries, orders, o.exclude, o.noHeading);
   const docs = items.flatMap((i) => (i.kind === 'document' ? [i.path] : []));
   if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${o.exclude.length ? ' that are not left out' : ''}.`;
@@ -158,7 +168,7 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
       parts.push(i);
       continue;
     }
-    const text = await textOf(ctx, i.path);
+    const text = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (text === null) return `${i.path} could not be read.`;
     parts.push({ kind: 'document', level: i.level, title: noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null, text });
   }

@@ -16,13 +16,21 @@
 // its last save) is added for today, credited to whoever typed it.
 //
 // A commit never changes, so what it counts is kept (the feature's store, on
-// this device) and counted once.
+// this device) and counted once: kept by day, a day's commits under a name of
+// their own, so only the days asked for are read, and only a day that gained a
+// commit is written again (0135: all of them, ever, were one value, read whole
+// and written whole at every new commit, though seven days are asked for).
 import { wordChange } from '@kuraa/kernel';
 import type { CommitPerson, FeatureContext, FileAt, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 
-/** What it keeps its counts under. 3: kept in the feature's store (0125), its documents by their type's prose (0123). */
+/**
+ * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0135); 3: kept in the feature's
+ * store (0125), its documents by their type's prose (0123), all under `commits` (forgotten when met).
+ */
 const CACHE = 'commits';
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
+const cacheOf = (day: string) => `${CACHE}-${day}`;
+type DayCache = Record<string, CommitWords | null>;
 
 export type WordPerson = CommitPerson;
 
@@ -53,7 +61,9 @@ export const dayOf = (iso?: string): string => {
 export const creditedOn = (c: HistoryCommit): WordPerson[] => (c.coAuthors.length ? c.coAuthors : [c.author]);
 
 export class WordLog {
-  private cache: Record<string, CommitWords | null> | null = null;
+  /** What is kept, by day: those read so far. */
+  private readonly cache = new Map<string, DayCache>();
+  private cleared = false;
 
   constructor(private readonly ctx: FeatureContext) {}
 
@@ -64,22 +74,33 @@ export class WordLog {
     return type?.prose ? (text) => type.prose!(text) : null;
   }
 
-  private async load(): Promise<Record<string, CommitWords | null>> {
-    if (this.cache) return this.cache;
-    const v = (await this.ctx.store.get(CACHE).catch(() => null)) as { version?: number; commits?: Record<string, CommitWords | null> } | null;
-    this.cache = v?.version === CACHE_VERSION && v.commits ? v.commits : {};
-    return this.cache;
+  /** What is kept of a day's commits. */
+  private async load(day: string): Promise<DayCache> {
+    let kept = this.cache.get(day);
+    if (kept) return kept;
+    const v = (await this.ctx.store.get(cacheOf(day)).catch(() => null)) as { version?: number; commits?: DayCache } | null;
+    // (Read meanwhile by another asking: that one's is kept.)
+    kept = this.cache.get(day) ?? (v?.version === CACHE_VERSION && v.commits ? v.commits : {});
+    this.cache.set(day, kept);
+    return kept;
   }
 
-  private async save(): Promise<void> {
-    await this.ctx.store.set(CACHE, { version: CACHE_VERSION, commits: this.cache } as unknown as Json);
+  private async save(day: string): Promise<void> {
+    await this.ctx.store.set(cacheOf(day), { version: CACHE_VERSION, commits: this.cache.get(day) ?? {} } as unknown as Json);
   }
 
-  /** What the commits not counted yet wrote, counted and kept. */
-  private async count(commits: { id: string; date: string; people: WordPerson[] }[]): Promise<void> {
-    const cache = await this.load();
-    const todo = commits.filter((c) => !(c.id in cache));
-    if (!todo.length) return;
+  /** What the commits not counted yet wrote, counted and kept; then what each of them wrote (none: it changed no document). */
+  private async count(commits: { id: string; date: string; people: WordPerson[] }[]): Promise<CommitWords[]> {
+    // What an earlier version kept, all in one: let go of (once; its days asked for are counted again).
+    if (!this.cleared) {
+      this.cleared = true;
+      await this.ctx.store.set(CACHE, null).catch(() => undefined);
+    }
+    const days = new Map<string, DayCache>();
+    for (const day of new Set(commits.map((c) => c.date))) days.set(day, await this.load(day));
+    const counted = () => commits.flatMap((c) => days.get(c.date)![c.id] ?? []);
+    const todo = commits.filter((c) => !(c.id in days.get(c.date)!));
+    if (!todo.length) return counted();
     const changes = await this.ctx.history.changes(todo.map((c) => c.id));
     // Every version needed, asked at once.
     const asks: FileAt[] = [];
@@ -104,9 +125,10 @@ export class WordLog {
         net += w.net;
         added += w.added;
       }
-      cache[c.id] = plan[i]!.length ? { date: c.date, people: c.people, net, added } : null;
+      days.get(c.date)![c.id] = plan[i]!.length ? { date: c.date, people: c.people, net, added } : null;
     });
-    await this.save().catch(() => undefined);
+    for (const day of new Set(todo.map((c) => c.date))) await this.save(day).catch(() => undefined);
+    return counted();
   }
 
   /**
@@ -121,9 +143,7 @@ export class WordLog {
     const commits = (await this.ctx.history.log({ since: from.toISOString(), merges: false }))
       .map((c) => ({ id: c.id, date: dayOf(c.date), people: creditedOn(c) }))
       .filter((c) => c.date >= since);
-    await this.count(commits);
-    const cache = await this.load();
-    const counted: CommitWords[] = commits.flatMap((c) => cache[c.id] ?? []);
+    const counted: CommitWords[] = await this.count(commits);
     const today = dayOf();
     for (const e of await this.ctx.edited()) {
       const prose = this.proseOf(e.path);

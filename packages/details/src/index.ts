@@ -32,27 +32,72 @@ export const detailsFeature = defineFeature({
       }
       return out;
     };
-    const all = async () => (known ??= await readAll());
-    /** A document's details again, from its text: said to the client halves if they changed. */
-    const again = async (path: string, text: string | null) => {
-      const type = ctx.typeOf(path);
-      if (!known || !hasDetails(type)) return;
-      const d = text === null ? null : detailsOfText(type, text);
-      const was = known.get(path);
-      if (JSON.stringify(was ?? null) === JSON.stringify(d && !isEmpty(d) ? d : null)) return;
-      if (d && !isEmpty(d)) known.set(path, d);
-      else known.delete(path);
-      ctx.tell({ changed: path });
+    /** Counts what happened while nothing was known: a reading begun before it is not kept, but made again. */
+    let happened = 0;
+    const all = async () => {
+      while (!known) {
+        const at = happened;
+        const read = await readAll();
+        if (at === happened) known = read;
+      }
+      return known;
     };
-    const forget = () => {
-      known = null;
-      ctx.tell({ changed: '' });
+    /** A document's details as its text has them (null: none, or no document), into what is known: whether that changed it. */
+    const take = (path: string, text: string | null): boolean => {
+      if (!known) return false;
+      const type = ctx.typeOf(path);
+      const d = text === null || !hasDetails(type) || ctx.belongsTo(path) !== null ? null : detailsOfText(type, text);
+      const now = d && !isEmpty(d) ? d : null;
+      if (JSON.stringify(known.get(path) ?? null) === JSON.stringify(now)) return false;
+      if (now) known.set(path, now);
+      else known.delete(path);
+      return true;
+    };
+    /** A document's details again, from its text: said to the client halves if they changed. */
+    const again = (path: string, text: string | null) => {
+      if (!known) happened++;
+      else if (take(path, text)) ctx.tell({ changed: path });
+    };
+    // What happens to files changes what is known of them alone (0135: every rename, deletion and merge let go of all
+    // of it, and the next question read every document in the workspace again). One at a time, in the order they happened.
+    let last: Promise<unknown> = Promise.resolve();
+    const follow = (fn: () => Promise<boolean> | boolean) => {
+      happened++;
+      last = last.then(async () => {
+        if (known && (await fn())) ctx.tell({ changed: '' });
+      }).catch((e) => {
+        // Not followed: all of it read again when next asked for.
+        known = null;
+        happened++;
+        ctx.tell({ changed: '' });
+        ctx.log(`could not follow a change to documents’ details: ${(e as Error).message}`);
+      });
+    };
+    const under = (path: string, p: string) => p === path || p.startsWith(`${path}/`);
+    /** Nothing known any longer of a path, or of anything in it: whether anything was. */
+    const drop = (path: string): boolean => {
+      let any = false;
+      for (const p of [...known!.keys()]) if (under(path, p)) any = known!.delete(p) || any;
+      return any;
+    };
+    /** These files read again (one gone: nothing known of it). */
+    const reread = async (paths: string[]): Promise<boolean> => {
+      let any = false;
+      for (const p of paths) {
+        const text = hasDetails(ctx.typeOf(p)) && ctx.belongsTo(p) === null ? await ctx.read(p) : null;
+        any = take(p, text) || any;
+      }
+      return any;
     };
     const stops = [
-      ctx.on('save', ({ path, text }) => void again(path, text)),
-      ctx.on('rename', forget),
-      ctx.on('delete', forget),
-      ctx.on('merge', forget),
+      ctx.on('save', ({ path, text }) => again(path, text)),
+      // Renamed or moved: as its file says where it is now (another type, perhaps; a document's own files moved with it).
+      ctx.on('rename', ({ from, to }) => follow(async () => {
+        const gone = drop(from);
+        return (await reread((await ctx.list()).filter((p) => under(to, p)))) || gone;
+      })),
+      ctx.on('delete', ({ path }) => follow(() => drop(path))),
+      ctx.on('merge', ({ paths }) => follow(() => reread(paths))),
     ];
     return {
       routes: [{

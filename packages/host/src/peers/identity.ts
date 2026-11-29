@@ -96,8 +96,15 @@ export function lanKeyFor(secret: string): Buffer {
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
 export function remoteName(name: string): string {
   const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  // None git refuses (0135): two dots together, an ending in `.lock`, more than a folder's name may be
+  // long. A device says its own name to every other, each of which makes a remote of it.
+  let ok = clean.replace(/\.{2,}/g, '.').slice(0, 64);
+  for (let was = ''; was !== ok; ) {
+    was = ok;
+    ok = ok.replace(/^[-.]+|[-.]+$/g, '').replace(/\.lock$/, '');
+  }
   // Remotes are folders under .git/refs/remotes: none Windows could not make (con, nul, …).
-  return !clean ? 'device' : reservedName(clean) ? `${clean}-device` : clean;
+  return !ok ? 'device' : reservedName(ok) ? `${ok}-device` : ok;
 }
 
 /** The legacy geneses among records (a workspace from before policies: legacy.ts). */
@@ -463,7 +470,17 @@ export class Identity {
     const remotes = await this.remotes();
     for (const r of remotes) if (out.has(r.key)) await this.write(['remote', 'remove', r.name]);
     const have = new Set(remotes.map((r) => r.key));
-    for (const [key, d] of inside) if (key !== self && !have.has(key)) await this.addRemoteNow(key, d.name || 'device');
+    for (const [key, d] of inside) {
+      if (key === self || have.has(key)) continue;
+      // One device's name never stands in the way of the rest (0135): a name git will not have as a
+      // remote's gives way to a plain one. Git's settings held by another writer: later, as ever.
+      try {
+        await this.addRemoteNow(key, d.name || 'device');
+      } catch (e) {
+        if (/could not lock config file/.test((e as Error).message)) throw e;
+        await this.addRemoteNow(key, 'device');
+      }
+    }
   }
 
   /** The remotes made what the records say; if they cannot be now (git config held by another writer), before the next change (reconcile). */

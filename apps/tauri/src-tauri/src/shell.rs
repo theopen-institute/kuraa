@@ -92,6 +92,64 @@ fn same_origin(url: &Url, with: &Url) -> bool {
     url.scheme() == with.scheme() && url.host_str() == with.host_str() && url.port_or_known_default() == with.port_or_known_default()
 }
 
+/// The app's identifier as built (tauri.conf.json's): with data of its own the app runs under another (main.rs).
+static IDENTIFIER: OnceLock<String> = OnceLock::new();
+
+pub fn keep_identifier(identifier: String) {
+    let _ = IDENTIFIER.set(identifier);
+}
+
+/// Where a window's webview keeps its own data, where Tauri would not put it already: on Windows it goes by the
+/// app's identifier, so an app running under another (data of its own: the tests) would leave a new WebView2
+/// folder behind at every launch. It stays where the identifier as built puts it.
+pub fn webview_data(app: &AppHandle) -> Option<PathBuf> {
+    let built = IDENTIFIER.get()?;
+    if !cfg!(windows) || *built == app.config().identifier {
+        return None;
+    }
+    app.path().local_data_dir().ok().map(|dir| dir.join(built))
+}
+
+/// The app started again on the same data (0135; main.rs): this one's window comes forward, and the folder the
+/// other was to open (--open) opens here. Its other flags are not taken: they are for an app as it starts.
+pub fn second_launch(app: &AppHandle, args: Vec<String>, cwd: String) {
+    let shell = app.state::<Shared>().inner().clone();
+    if shell.quitting.load(Ordering::SeqCst) {
+        return;
+    }
+    log(app, "[tauri] started again: this one comes forward");
+    if !shell.hidden {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }
+    let Some(folder) = folder_to_open(&args, &cwd) else { return };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = shell.open_folder(&app, folder).await {
+            error_box(&app, S::folder::COULD_NOT_OPEN, &e).await;
+        }
+    });
+}
+
+/// The folder a launch was to open (`--open <folder>` or `--open=<folder>` among its arguments, the program
+/// first), as a full path from the folder it was started in.
+fn folder_to_open(args: &[String], cwd: &str) -> Option<String> {
+    let mut rest = args.iter().skip(1);
+    let mut folder = None;
+    while let Some(arg) = rest.next() {
+        if arg == "--open" {
+            folder = rest.next().cloned();
+        } else if let Some(given) = arg.strip_prefix("--open=") {
+            folder = Some(given.to_string());
+        }
+    }
+    let folder = folder.filter(|f| !f.is_empty())?;
+    Some(std::path::Path::new(cwd).join(folder).to_string_lossy().to_string())
+}
+
 /// Whether a web address opens in the default browser (anything else goes nowhere).
 pub fn open_outside(app: &AppHandle, url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
@@ -474,6 +532,9 @@ pub async fn show_updates(app: &AppHandle) {
             .visible(!shell.hidden)
             .initialization_script(UPDATES_JS)
             .on_navigation(|url| is_app_url(url));
+        if let Some(dir) = webview_data(app) {
+            builder = builder.data_directory(dir);
+        }
         if let Some(main) = app.get_webview_window("main") {
             builder = match builder.parent(&main) {
                 Ok(b) => b,
@@ -561,6 +622,20 @@ mod tests {
         assert!(!same_origin(&url("tauri://localhost:9999/"), &others));
         assert!(!same_origin(&url("http://tauri.localhost/"), &others));
         assert!(!same_origin(&url("http://localhost/"), &others));
+    }
+
+    #[test]
+    fn a_second_launch_says_which_folder_it_was_to_open() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let at = |folder: &str| Some(std::path::Path::new("/home/ada").join(folder).to_string_lossy().to_string());
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open", "notes"]), "/home/ada"), at("notes"));
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--engine", "none", "--open=notes"]), "/home/ada"), at("notes"));
+        // A full path stays as given.
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open", "/srv/notes"]), "/home/ada"), Some("/srv/notes".into()));
+        assert_eq!(folder_to_open(&args(&["Kuraa"]), "/home/ada"), None);
+        assert_eq!(folder_to_open(&args(&["Kuraa", "--open"]), "/home/ada"), None);
+        // The program's own name is no flag.
+        assert_eq!(folder_to_open(&args(&["--open", "notes"]), "/home/ada"), None);
     }
 
     #[test]

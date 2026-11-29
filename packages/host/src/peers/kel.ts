@@ -20,7 +20,9 @@
 // nothing its keys sign counts.
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
+import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
+import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 export interface Inception {
   v: 1;
@@ -57,8 +59,6 @@ export interface Rotation {
 
 export type KeyEvent = Inception | Rotation;
 
-const hexKey = /^[0-9a-f]{64}$/;
-const hexSig = /^[0-9a-f]{128}$/;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 type Unsigned = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
@@ -100,30 +100,19 @@ export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publi
   const last = state.events[state.events.length - 1]!;
   const key = recovery.publicKey.toString('hex');
   if (nextDigest(key) !== last.next) throw new Error('This is not the recovery key for this identity as it is now');
-  const clean = [...new Set(keep)].filter((k) => hexKey.test(k)).sort();
+  const clean = [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
   return signed<Rotation>({ v: 1, t: 'rot', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), key, next: nextDigest(nextRecovery.publicKey.toString('hex')), keep: clean, at }, recovery);
 }
 
+const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: hexKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
+const rotation = inception.extend({ t: z.literal('rot'), id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });
+
+/** An event as it travels (0161): of a kind known, signed by the key it names. A trustee rotation (`trot`, before 0078) is none. */
+export const keyEvent = z.discriminatedUnion('t', [inception, rotation])
+  .refine(({ sig, ...rest }) => crypto.verify(Buffer.from(body(rest)), Buffer.from(sig, 'hex'), Buffer.from(rest.key, 'hex')));
+
 /** An event from elsewhere, checked for shape and signature; null if it is not one. */
-export function readEvent(v: unknown): KeyEvent | null {
-  if (!v || typeof v !== 'object') return null;
-  const e = v as Record<string, unknown>;
-  if (e.v !== 1 || typeof e.key !== 'string' || !hexKey.test(e.key) || typeof e.next !== 'string' || !hexKey.test(e.next)
-    || typeof e.at !== 'number' || !Number.isSafeInteger(e.at) || e.at < 0 || typeof e.sig !== 'string' || !hexSig.test(e.sig)) return null;
-  let ev: KeyEvent;
-  if (e.t === 'icp') ev = { v: 1, t: 'icp', key: e.key, next: e.next, at: e.at, sig: e.sig };
-  else if (e.t === 'rot') {
-    if (typeof e.id !== 'string' || !hexKey.test(e.id) || typeof e.seq !== 'number' || !Number.isSafeInteger(e.seq) || e.seq < 1
-      || typeof e.prior !== 'string' || !hexKey.test(e.prior) || !Array.isArray(e.keep) || e.keep.length > 1000) return null;
-    const keep = e.keep as unknown[];
-    if (!keep.every((k) => typeof k === 'string' && hexKey.test(k))) return null;
-    const sorted = [...new Set(keep as string[])].sort();
-    if (sorted.join() !== (keep as string[]).join()) return null;
-    ev = { v: 1, t: 'rot', id: e.id, seq: e.seq, prior: e.prior, key: e.key, next: e.next, keep: sorted, at: e.at, sig: e.sig };
-  } else return null;
-  const { sig, ...rest } = ev;
-  return crypto.verify(Buffer.from(body(rest)), Buffer.from(sig, 'hex'), Buffer.from(ev.key, 'hex')) ? ev : null;
-}
+export const readEvent = (v: unknown): KeyEvent | null => parsed(keyEvent, v);
 
 export interface IdentityState {
   id: string;

@@ -75,7 +75,9 @@
 // members, other groups (`group:<name>`).
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
+import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
+import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { ownerOf } from '@kuraa/feature-kit';
 import { documentOfFiles, filesFolderOf } from '@kuraa/kernel';
 
@@ -160,8 +162,6 @@ export interface Clash {
 }
 
 export const WORKSPACE = 'workspace';
-const hexKey = /^[0-9a-f]{64}$/;
-const hexSig = /^[0-9a-f]{128}$/;
 const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -239,12 +239,6 @@ export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: 
   return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: crypto.sign(policyMessage(workspace, op, sorted, signer), key.secretKey).toString('hex') };
 }
 
-const sortedUnique = (list: unknown, test: RegExp): string[] | null => {
-  if (!Array.isArray(list) || list.length > 1000 || !list.every((x) => typeof x === 'string' && test.test(x))) return null;
-  const s = [...new Set(list as string[])].sort();
-  return s.join() === (list as string[]).join() ? s : null;
-};
-
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
 const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins)$/;
 
@@ -302,80 +296,48 @@ export function isRulePath(path: string): boolean {
   return parts.every((p) => p !== '' && p !== '.' && p !== '..');
 }
 
+const group = z.string().regex(groupName);
+const role = z.enum(['admin', 'member']);
+const linkId = z.string().regex(/^[0-9a-f]{16}$/);
+const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
+const cutoff = sortedUnique(commit).optional();
+const who = z.string().regex(whoTest);
+const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
+
+/** A policy operation as it travels (0161), checked for shape (not for who may make it). */
+export const policyOp = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
+  z.object({ t: z.literal('grant'), group, who, role }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff }),
+  z.object({
+    t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
+    expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
+  })
+    // A link's key and its proof (0121): both, or neither. A server's join (0099): for the workspace alone; what it reads, only a server's.
+    .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
+    .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
+    .refine((o) => o.reads === undefined || o.role === 'server'),
+  z.object({ t: z.literal('rules'), v: z.int().min(13).max(10_000) }),
+  z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
+  z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
+  z.object({ t: z.literal('owner'), who: hexKey }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff }),
+  z.object({ t: z.literal('unlink'), link: linkId, group }),
+  z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
+  z.object({
+    t: z.literal('perm'), path: z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)),
+    write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional(),
+  })
+    // A folder's own space (0072): only with who reads it.
+    .refine((o) => o.space === undefined || o.read !== undefined),
+]);
+
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
-export function readOp(v: unknown): PolicyOp | null {
-  if (!v || typeof v !== 'object') return null;
-  const o = v as Record<string, unknown>;
-  const role = (r: unknown): r is Role => r === 'admin' || r === 'member';
-  switch (o.t) {
-    case 'genesis': {
-      const admins = sortedUnique(o.admins, hexKey);
-      return admins && o.legacy === false ? { t: 'genesis', admins, legacy: false } : null;
-    }
-    case 'grant':
-      return typeof o.group === 'string' && groupName.test(o.group) && typeof o.who === 'string' && whoTest.test(o.who) && role(o.role)
-        ? { t: 'grant', group: o.group, who: o.who, role: o.role } : null;
-    case 'revoke': {
-      if (typeof o.group !== 'string' || !groupName.test(o.group) || typeof o.who !== 'string' || !whoTest.test(o.who)) return null;
-      if (o.cutoff === undefined) return { t: 'revoke', group: o.group, who: o.who };
-      const cutoff = sortedUnique(o.cutoff, /^[0-9a-f]{40,64}$/);
-      return cutoff ? { t: 'revoke', group: o.group, who: o.who, cutoff } : null;
-    }
-    case 'join': {
-      // A server's join (0099): for the workspace alone. A link's key and its proof (0121): both, or neither. What a
-      // server reads: only for a server's. The link's maker and expiry, always (0161: a join without, from before 0071, no longer read).
-      const bound = o.linkKey !== undefined || o.linkProof !== undefined;
-      if (bound && !(typeof o.linkKey === 'string' && hexKey.test(o.linkKey) && typeof o.linkProof === 'string' && hexSig.test(o.linkProof))) return null;
-      if (o.reads !== undefined && !(o.reads === 'all' && o.role === 'server')) return null;
-      return typeof o.group === 'string' && groupName.test(o.group) && (role(o.role) || (o.role === 'server' && o.group === WORKSPACE)) && typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link)
-        && typeof o.once === 'boolean' && typeof o.granter === 'string' && hexKey.test(o.granter) && typeof o.grant === 'string' && hexSig.test(o.grant)
-        && typeof o.issuer === 'string' && hexKey.test(o.issuer) && typeof o.expires === 'number' && Number.isSafeInteger(o.expires) && o.expires >= 0
-        ? {
-          t: 'join', group: o.group, role: o.role as JoinRole, link: o.link, once: o.once, granter: o.granter, grant: o.grant, expires: o.expires, issuer: o.issuer,
-          ...(bound ? { linkKey: o.linkKey as string, linkProof: o.linkProof as string } : {}),
-          ...(o.reads === 'all' ? { reads: 'all' as const } : {}),
-        } : null;
-    }
-    case 'rules':
-      return typeof o.v === 'number' && Number.isInteger(o.v) && o.v >= 13 && o.v <= 10_000 ? { t: 'rules', v: o.v } : null;
-    case 'rule': {
-      const by = sortedUnique(o.by, writerTest);
-      return typeof o.path === 'string' && isRulePath(o.path) && by ? { t: 'rule', path: o.path, by } : null;
-    }
-    case 'space': {
-      const audience = sortedUnique(o.audience, writerTest);
-      if (o.nonce !== undefined && !(typeof o.nonce === 'string' && /^[0-9a-f]{32}$/.test(o.nonce))) return null;
-      return typeof o.id === 'string' && /^[0-9a-f]{32}$/.test(o.id) && audience && audience.length ? { t: 'space', id: o.id, audience, ...(typeof o.nonce === 'string' ? { nonce: o.nonce } : {}) } : null;
-    }
-    case 'owner':
-      return typeof o.who === 'string' && hexKey.test(o.who) ? { t: 'owner', who: o.who } : null;
-    case 'drop': {
-      if (typeof o.key !== 'string' || !hexKey.test(o.key)) return null;
-      if (o.cutoff === undefined) return { t: 'drop', key: o.key };
-      const cutoff = sortedUnique(o.cutoff, /^[0-9a-f]{40,64}$/);
-      return cutoff ? { t: 'drop', key: o.key, cutoff } : null;
-    }
-    case 'unlink':
-      return typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link) && typeof o.group === 'string' && groupName.test(o.group) ? { t: 'unlink', link: o.link, group: o.group } : null;
-    case 'admit':
-      return typeof o.link === 'string' && /^[0-9a-f]{16}$/.test(o.link) && typeof o.key === 'string' && hexKey.test(o.key) ? { t: 'admit', link: o.link, key: o.key } : null;
-    case 'perm': {
-      if (typeof o.path !== 'string' || !(isRulePath(o.path) || /^h:[0-9a-f]{64}$/.test(o.path))) return null;
-      const write = o.write === undefined ? undefined : sortedUnique(o.write, writerTest);
-      const read = o.read === undefined ? undefined : sortedUnique(o.read, writerTest);
-      if (write === null || read === null || (write && !write.length) || (read && !read.length)) return null;
-      // A folder's own space (0072): only with who reads it.
-      if (o.space !== undefined && (typeof o.space !== 'string' || !/^[0-9a-f]{32}$/.test(o.space) || !read)) return null;
-      return { t: 'perm', path: o.path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(typeof o.space === 'string' ? { space: o.space } : {}) };
-    }
-    default:
-      return null;
-  }
-}
+export const readOp = (v: unknown): PolicyOp | null => parsed(policyOp, v);
 
 /** Whether an entry is as its signer made it, for this workspace: shape, hash and signature. */
 export function entrySigned(workspace: string, e: PolicyEntry): boolean {
-  if (!hexKey.test(e.signer) || !hexSig.test(e.proof) || !e.parents.every((p) => hexKey.test(p))) return false;
+  if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
   if (e.id !== opHash(workspace, e.op, e.parents, e.signer)) return false;
   return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));

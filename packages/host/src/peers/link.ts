@@ -9,6 +9,8 @@ import { randomBytes } from 'node:crypto';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
+import { z } from 'zod';
+import { commit, hexKey, parsed } from './shapes.js';
 
 const CONTROL = 'kuraa/control/1';
 
@@ -227,32 +229,19 @@ export type ControlMessage =
   /** Run outputs as they happen (outputs.ts, 0062): only on their own channel. */
   | { type: 'outputs'; frame: OutputsFrame };
 
+/** A ref's name as git allows one (no control characters, spaces or what git refuses), or none at all. */
+const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')
+  && !name.endsWith('.lock') && !name.includes('//') && !name.includes('@{') && !/[\x00-\x20\x7f~^:?*[\\]/.test(name));
+const heads = z.record(refName, commit);
+const outputs = z.record(hexKey, commit);
+/** More entries than any device has (each is checked, so counted first). */
+const tooMany = (v: unknown) => !!v && typeof v === 'object' && Object.keys(v).length > 10_000;
+
 /** Branches as a device says they are, checked: name → commit; null if they are not. */
-export function readHeads(v: unknown): Record<string, string> | null {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const out: Record<string, string> = {};
-  const entries = Object.entries(v as Record<string, unknown>);
-  if (entries.length > 10_000) return null;
-  for (const [name, oid] of entries) {
-    // A ref's name as git allows one (no control characters, spaces or what git refuses), or none at all.
-    if (typeof oid !== 'string' || !/^[0-9a-f]{40,64}$/.test(oid) || !name || name.length > 1000 || name.includes('..') || name.startsWith('-') || name.startsWith('/') || name.endsWith('/') || name.endsWith('.lock') || name.includes('//') || name.includes('@{') || /[\x00-\x20\x7f~^:?*[\\]/.test(name)) return null;
-    out[name] = oid;
-  }
-  return out;
-}
+export const readHeads = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(heads, v));
 
 /** Run outputs as a device says it has them, checked: device key → commit; null if not said, or not so. */
-export function readOutputs(v: unknown): Record<string, string> | null {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const entries = Object.entries(v as Record<string, unknown>);
-  if (entries.length > 10_000) return null;
-  const out: Record<string, string> = {};
-  for (const [key, oid] of entries) {
-    if (!/^[0-9a-f]{64}$/.test(key) || typeof oid !== 'string' || !/^[0-9a-f]{40,64}$/.test(oid)) return null;
-    out[key] = oid;
-  }
-  return out;
-}
+export const readOutputs = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(outputs, v));
 
 export class PeerLink {
   readonly key: string;

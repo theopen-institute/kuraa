@@ -73,6 +73,28 @@ describe('keys', () => {
     expect(keyMatches(e('/', 'Digit7', { metaKey: true, shiftKey: true }), 'Mod-/')).toBe(true);
     expect(keyMatches(e('/', 'Slash'), 'Mod-/')).toBe(false);
   });
+
+  it('takes AltGr for typing, not for Ctrl+Alt (0135)', () => {
+    const e = (key: string, code: string, altGraph: boolean | null, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
+      key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
+      ...(altGraph === null ? {} : { getModifierState: (k: string) => k === 'AltGraph' && altGraph }),
+    });
+    const both = { ctrlKey: true, altKey: true };
+    // Windows tells AltGr as Ctrl and Alt: a Polish keyboard's ó, a German one's @ and a French one's <.
+    expect(keyMatches(e('ó', 'KeyO', true, both), 'Mod-Alt-o', true)).toBe(false);
+    expect(keyMatches(e('ó', 'KeyO', false, both), 'Mod-Alt-o', true)).toBe(false);
+    expect(keyMatches(e('ó', 'KeyO', null, both), 'Mod-Alt-o', true)).toBe(false);
+    expect(keyMatches(e('<', 'Comma', false, both), 'Mod-Alt-,', true)).toBe(false);
+    expect(keyMatches(e('ķ', 'KeyK', true, both), 'Mod-Alt-k')).toBe(false);
+    // Ctrl+Alt themselves still are the shortcut, on Windows and elsewhere.
+    expect(keyMatches(e('o', 'KeyO', false, both), 'Mod-Alt-o', true)).toBe(true);
+    expect(keyMatches(e('O', 'KeyO', false, { ...both, shiftKey: true }), 'Mod-Alt-Shift-o', true)).toBe(true);
+    expect(keyMatches(e(',', 'Comma', false, both), 'Mod-Alt-,', true)).toBe(true);
+    expect(keyMatches(e('ArrowUp', 'ArrowUp', false, both), 'Mod-Alt-ArrowUp', true)).toBe(true);
+    // Off Windows the physical key decides, as ⌥ changes the character on a Mac.
+    expect(keyMatches(e('ø', 'KeyO', false, { metaKey: true, altKey: true }), 'Mod-Alt-o', false)).toBe(true);
+    expect(keyMatches(e('ø', 'KeyO', false, both), 'Mod-Alt-o', false)).toBe(true);
+  });
 });
 
 describe('the shortcuts sheet', () => {

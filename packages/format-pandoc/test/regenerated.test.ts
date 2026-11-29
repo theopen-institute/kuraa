@@ -176,6 +176,18 @@ describe('constructs written again from the document', () => {
     reads(s.node('doc', null, [bullets(item(p('a'), bullets(item(p('n')))), item(p('c'), s.node('code_block', null, [s.text('x')])))]), '- a\n  - n\n- c\n  ```\n  x\n  ```\n');
   });
 
+  it('a paragraph that starts with spaces is not written as code, nor one of dashes as a rule', () => {
+    const p = (...c: (PMNode | string)[]) => s.node('paragraph', null, c.map((x) => (typeof x === 'string' ? s.text(x) : x)));
+    const texts = (text: string) => { const out: string[] = []; md.parse(text).doc.forEach((b) => out.push(`${b.type.name}:${b.textContent}`)); return out; };
+    expect(written(p('    four spaces'), p('\ta tab'))).toBe('four spaces\n\na tab\n');
+    expect(written(p(s.text('    strong', [s.mark('strong')]), ' text'))).toBe('**strong** text\n');
+    expect(written(s.node('bullet_list', null, [s.node('list_item', null, [p('    in an item')])]))).toBe('- in an item\n');
+    expect(written(p('    '))).toBe('');
+    for (const dashes of ['--- ---', '- - -', '-- -', '---', '-  -  -  -']) expect(texts(written(p(dashes)))).toEqual([`paragraph:${dashes}`]);
+    expect(texts(written(p('a', s.node('hard_break'), '--- ---')))).toEqual(['paragraph:a--- ---']);
+    if (hasPandoc) expect((pandocAst(written(p('--- ---'))) as { blocks: { t: string }[] }).blocks.map((b) => b.t)).toEqual(['Para']);
+  });
+
   it('math that is not a block of its own does not take in what follows it', () => {
     expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);

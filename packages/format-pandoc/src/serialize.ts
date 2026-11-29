@@ -34,7 +34,8 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     const a = node.attrs;
     switch (node.type.name) {
       case 'paragraph':
-        return escapeLineStarts(inlinesToMd(node, false));
+        // Spaces before its first word have no markdown form: four of them, or a tab, made it a block of code (0135).
+        return escapeLineStarts(inlinesToMd(node, false).replace(/^[ \t]+/, ''));
       case 'heading': {
         // Headings are one line: hard breaks become spaces.
         const content = inlinesToMd(node, false, true)
@@ -76,7 +77,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
           if (child.type.name === 'dl_term') {
             if (current) parts.push(current);
             // A term is one line: a line break in it is a space (as in a heading; `\` and a space is a space that does not break).
-            current = escapeLineStarts(inlinesToMd(child, false, true).replace(/\n/g, ' '));
+            current = escapeLineStarts(inlinesToMd(child, false, true).replace(/\n/g, ' ').replace(/^[ \t]+/, ''));
           } else {
             current += (child.attrs.loose ? '\n\n' : '\n') + prefixLines(ctx.blocks(children(child)), ':   ', '    ', '');
           }
@@ -485,6 +486,8 @@ export function escapeLineStarts(text: string): string {
       if (/^[#>]/.test(rest) || /^\|( |$)/.test(rest)) return `${ws}\\${rest}`;
       if (/^[-+:][ \t]/.test(rest) || /^[-+]$/.test(rest)) return `${ws}\\${rest}`;
       if (/^[=-]+[ \t]*$/.test(rest) || /^:{3,}/.test(rest)) return `${ws}\\${rest}`;
+      // Dashes with spaces among them are a rule too (`--- ---`: 0135).
+      if (/^(?:-[ \t]*){3,}$/.test(rest)) return `${ws}\\${rest}`;
       const num = /^(\d+)([.)])(?=[ \t]|$)/.exec(rest);
       if (num) return `${ws}${num[1]}\\${rest.slice(num[1]!.length)}`;
       return line;

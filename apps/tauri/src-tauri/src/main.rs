@@ -188,6 +188,7 @@ fn main() {
             bridge::updates_size,
             bridge::closing_saved,
             bridge::quit_now,
+            #[cfg(feature = "test-control")]
             bridge::test_result,
         ])
         .menu(menu::build)

@@ -1,22 +1,33 @@
 // The app's commands (src/bridge.rs), each with a permission of its own, which
 // the capabilities (capabilities/) give to the pages they are for.
+//
+// The tests' command (test_result) is only in a build with the `test-control`
+// feature, and only that build takes the capability that gives it
+// (capabilities/test/): a release has neither (0135).
 fn main() {
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
-        "open_folder",
-        "join",
-        "leave",
-        "home",
-        "choose_folder",
-        "update_ready",
-        "restart_to_update",
-        "spelling",
-        "learn_word",
-        "updates_ready",
-        "updates_choose",
-        "updates_size",
-        "closing_saved",
-        "quit_now",
-        "test_result",
-    ])))
-    .expect("the app's build");
+    let test = std::env::var_os("CARGO_FEATURE_TEST_CONTROL").is_some();
+    // A pattern of our own: Tauri then leaves it to us to say when to look again.
+    println!("cargo:rerun-if-changed=capabilities");
+    let capabilities = if test { "./capabilities/**/*.json" } else { "./capabilities/*.json" };
+    let commands: &'static [&'static str] = if test { &WITH_TESTS } else { &WITH_TESTS[..WITH_TESTS.len() - 1] };
+    tauri_build::try_build(tauri_build::Attributes::new().capabilities_path_pattern(capabilities).app_manifest(tauri_build::AppManifest::new().commands(commands))).expect("the app's build");
 }
+
+/// Every command; the last is the tests' alone.
+const WITH_TESTS: [&str; 15] = [
+    "open_folder",
+    "join",
+    "leave",
+    "home",
+    "choose_folder",
+    "update_ready",
+    "restart_to_update",
+    "spelling",
+    "learn_word",
+    "updates_ready",
+    "updates_choose",
+    "updates_size",
+    "closing_saved",
+    "quit_now",
+    "test_result",
+];

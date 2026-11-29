@@ -13,7 +13,6 @@
     "allow-update-ready",
     "allow-restart-to-update",
     "allow-spelling",
-    "allow-learn-word",
-    "allow-test-result"
+    "allow-learn-word"
   ]
 }

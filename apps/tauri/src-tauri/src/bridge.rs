@@ -7,7 +7,6 @@
 use crate::shell::{self, Page, Shared};
 use crate::spelling;
 use crate::strings as S;
-use serde_json::Value;
 use tauri::{AppHandle, LogicalSize, Manager, Webview};
 
 fn page(app: &AppHandle, webview: &Webview) -> Page {
@@ -170,9 +169,11 @@ pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
-/// What a test asked the page to work out (testing.rs), answered.
+/// What a test asked the page to work out (testing.rs), answered. Only in the tests' build: a release has no such
+/// command, and no page is given it (0135).
+#[cfg(feature = "test-control")]
 #[tauri::command]
-pub fn test_result(webview: Webview, id: u64, ok: Option<Value>, error: Option<String>) -> Result<(), String> {
+pub fn test_result(webview: Webview, id: u64, ok: Option<serde_json::Value>, error: Option<String>) -> Result<(), String> {
     let _ = webview;
     crate::testing::answered(id, ok, error);
     Ok(())

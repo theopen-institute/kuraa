@@ -6,7 +6,6 @@
 // answer its dialogs ahead of time, tell the page what the shell would (an update
 // ready), say the window's title, quit. Without the
 // feature none of this listens, and the dialogs' answers are never set.
-use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -55,9 +54,6 @@ pub fn save_answer() -> Option<Option<String>> {
 }
 
 #[cfg(not(feature = "test-control"))]
-pub fn answered(_id: u64, _ok: Option<Value>, _error: Option<String>) {}
-
-#[cfg(not(feature = "test-control"))]
 pub fn start(_app: &tauri::AppHandle) {}
 
 #[cfg(feature = "test-control")]
@@ -65,8 +61,8 @@ pub use control::{answered, start};
 
 #[cfg(feature = "test-control")]
 mod control {
-    use super::{with, Value};
-    use serde_json::json;
+    use super::with;
+    use serde_json::{json, Value};
     use std::collections::HashMap;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;

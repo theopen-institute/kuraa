@@ -1,12 +1,14 @@
-# 0148 · Scrivenings: a folder's documents as one text
+# 0148 · A folder as one text
 
-**Status: built.** A component, `@kuraa/scrivenings` (on by default): a folder view, beside the
+**Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the
 corkboard and the outline, showing a folder's documents, all through it, one after another as one text,
 each written in where it stands. And one addition to the contract: a component may draw the core's own
 editor for a document in an element of its own (`mountEditor`).
 
-The owner, having asked why Scrivener's Scrivenings were more than a way of showing documents: *"how
-about scrivenings. Is that finished too, on top of the new component architecture? If not, build it."*
+The owner, having asked why editing a folder's documents as one text was more than a way of showing
+them: *"how about [that]. Is that finished too, on top of the new component architecture? If not, build
+it."* And of its name: no implementation of Kuraa's is named after another product, so the view is
+**Text**, beside **Corkboard** and **Outline**, and its component **One text**.
 
 ## What was in the way
 
@@ -34,7 +36,7 @@ or its end, and takes it down. A component cannot draw an editor any other way, 
 editor is one, whoever places it (0087's rule that what is done to files stays the core's, for the
 editor).
 
-**Scrivenings, the folder view** (`scrivenings:text`, offered for every folder, chosen in the views'
+**Text, the folder view** (`onetext:text`, offered for every folder, chosen in the views'
 switch the corkboard and outline have, and remembered as theirs are):
 
 - **What is in it**: the folder's documents (of a type with words, 0123), all through it, in the order
@@ -55,10 +57,10 @@ Its host half only names it: what it shows is navigation's, and each document is
 
 - **The core's editor, not a component's copy**: everything the open document has (its format's
   editing, comments, code chunks, conflicts kept in the text, who may change it) is had here too, and
-  stays so as the editor changes. A Scrivenings that drew the documents some other way would be a
+  stays so as the editor changes. A view that drew the documents some other way would be a
   second editor to keep alike.
 - **A room for each document, not one joined text**: each document stays one file, one history and one
-  set of permissions; others editing a document, open on its own or in their Scrivenings, edit with
+  set of permissions; others editing a document, open on its own or in their folder's Text view, edit with
   you live. A joined text would need splitting back into files at every save, and a merge would no
   longer read whole documents (0025).
 - **Made as it is read**: what a folder has costs nothing until it is reached.
@@ -68,7 +70,7 @@ Its host half only names it: what it shows is navigation's, and each document is
 - Selecting across documents, and find and replace across them (each document finds in itself).
 - Undo across documents: ⌘Z undoes in the document the cursor is in.
 - The ⋯ menu, the word count and the panels for the document the cursor is in (they are the open
-  document's; ↗ opens it on its own for them); Composition mode over Scrivenings.
-- A selection of documents (a search's results, a collection) as Scrivenings, not only a folder's.
+  document's; ↗ opens it on its own for them); Composition mode over the Text view.
+- A selection of documents (a search's results, a collection) as one text, not only a folder's.
 - Rooms taken down again as they are scrolled far away; features turned on or off while the view is
   open reaching the editors already made (they are made with the features as they are then).

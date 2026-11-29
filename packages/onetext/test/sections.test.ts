@@ -1,4 +1,4 @@
-// What a folder's Scrivenings show (docs/decisions/0148-scrivenings.md): its
+// What a folder as one text show (docs/decisions/0148-a-folder-as-one-text.md): its
 // documents all through it, in the tree's order; folders with text by their text,
 // folders without by a heading; nothing for a folder with no documents.
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ const isDocument = (p: string) => p.endsWith('.md');
 const shown = (folder: string, orders: Record<string, string[]> = {}) =>
   sections(files, folder, (f) => orders[f] ?? null, texts, isDocument).map((s) => (s.kind === 'folder' ? `[${s.name}]` : s.title));
 
-describe('a folder’s Scrivenings', () => {
+describe('a folder as one text', () => {
   it('are its documents all through it, in the tree’s order: its own text first, folders with text by it, without by a heading', () => {
     expect(shown('novel')).toEqual(['The novel', '[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Arrival', 'Boats']);
     expect(shown('novel', { novel: ['b.md', 'part', 'a.md'] })).toEqual(['The novel', 'Boats', 'Part Two', 'Cliffs', 'Arrival', '[notes]', 'Dunes']);

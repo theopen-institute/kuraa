@@ -10,9 +10,9 @@ makes a Word document or a Scrivener project a folder of the workspace:
 
 Nothing needs Podman: the conversion is the built-in pandoc's ([0107](0107-rendering-without-podman.md)).
 
-The owner, shown what was left for parity with Scrivener, chose importing first ("Start with 1"): it
-is what lets a Scrivener user move their work. It was done in two steps, Word first, since a
-Scrivener project's texts are RTF and need the same conversion.
+The owner, shown what was left to add, chose importing first ("Start with 1"): it is what lets a
+writer bring their work from Word or from a Scrivener project. It was done in two steps, Word first,
+since a Scrivener project's texts are RTF and need the same conversion.
 
 ## What is decided
 

@@ -3,9 +3,9 @@
 **Status: built.** Two components, `@kuraa/words` and `@kuraa/details`, both on by default, and
 what the core gives them.
 
-The owner, asking what Kuraa still lacks against Scrivener, chose these first of the list ("Okay, do 1
+The owner, asking what Kuraa still lacks for writing long works, chose these first of the list ("Okay, do 1
 and 2"): word counts and targets, which writers look at all day and which Kuraa had nowhere; and each
-document's details (Scrivener's synopsis, label, status and keywords), which its corkboard, outliner,
+document's details (a synopsis, label, status and keywords), which its corkboard, outliner,
 collections and compile filters are all made of, and which come before them.
 
 ## What is decided
@@ -49,7 +49,7 @@ made as it opens, given the document's live view and its `header()`.) The panel 
   (`.git/kuraa/words.json`) and counted once. The host gives it as `GET /api/words?since=`; components,
   `host.history.wordsByDay(since)`. The menu's foot says your total today (net); the panel, yours (net and added)
   and everyone's today, and your last seven days. **A target for a day**, in words added, is yours,
-  kept in this browser, as Scrivener's session target is the writer's.
+  kept in this browser, as a writing session's target is the writer's alone.
   What it cannot see: a folder only some read is kept in its own space (0069), off the branch, and is
   not counted; a file made through Kuraa is saved naming no one (it is empty until written in, in its
   room, where saves name who typed).
@@ -58,10 +58,10 @@ made as it opens, given the document's live view and its `header()`.) The panel 
 them, counted from its file), the book's total (what is in it), and **a target for the book**, kept with
 the folder's Compile settings (`target-words` in `.kuraa-compile.yml`).
 
-**A document's details**, as Scrivener's inspector has them, in its own header, where pandoc and other
+**A document's details**, as a writer keeps them beside a draft, in its own header, where pandoc and other
 tools read them: `synopsis`, `label`, `status`, `keywords` (pandoc's own field). **Details…** in the ⋯
 menu opens the **Details** panel: a synopsis, a label (the labels already used are suggested), a status
-(chosen from the workspace's, Scrivener's five where it names none: *To do*, *First draft*, *Revised
+(chosen from the workspace's, five usual stages where it names none: *To do*, *First draft*, *Revised
 draft*, *Final draft*, *Done*; set in Settings › Workspace, under Document details), keywords (separated
 by commas; those used are suggested). Each is written to the header as it is left, as one edit everyone
 sees and that can be undone. A label has a colour, the same each time for its name; the file tree shows

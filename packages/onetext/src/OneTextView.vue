@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A folder's Scrivenings (0148): its documents, all through it, one after
+// A folder as one text (0148): its documents, all through it, one after
 // another as one text, each written in where it stands. Each is the core's own
 // editor for that document (`mountEditor`), made once it comes near the screen
 // (a book of a hundred documents opens a hundred rooms only as it is read
@@ -110,7 +110,7 @@ async function goTo(path: string, at: 'start' | 'end') {
 // ↓ at the end of a document's text: into the next one's title. ↑ from a title (or the top of a text without one): to the end of the one before.
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-  const holder = (e.target as HTMLElement).closest<HTMLElement>('[data-scriv]');
+  const holder = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]');
   const path = holder?.dataset.path;
   const editor = path ? editors.get(path) : undefined;
   const view = editor?.view();
@@ -135,37 +135,37 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="scriv" data-testid="scrivenings" @keydown.capture="onKey">
-    <header class="scriv-head">
-      <nav class="scriv-crumbs" :aria-label="S.crumbs">
+  <div ref="root" class="onetext" data-testid="one-text" @keydown.capture="onKey">
+    <header class="onetext-head">
+      <nav class="onetext-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
-          <button type="button" class="scriv-crumb" :data-testid="`scriv-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
-          <span class="scriv-crumb-sep" aria-hidden="true">›</span>
+          <button type="button" class="onetext-crumb" :data-testid="`onetext-crumb:${c.path}`" @click="ctx.showFolder(c.path, ctx.viewKey())">{{ c.name }}</button>
+          <span class="onetext-crumb-sep" aria-hidden="true">›</span>
         </template>
-        <h2 data-testid="scriv-title">{{ title }}</h2>
+        <h2 data-testid="onetext-title">{{ title }}</h2>
       </nav>
-      <span class="scriv-summary" data-testid="scriv-summary">{{ S.summary(documents) }}</span>
-      <span class="scriv-views">
+      <span class="onetext-summary" data-testid="onetext-summary">{{ S.summary(documents) }}</span>
+      <span class="onetext-views">
         <button
           v-for="v in views"
           :key="v.key"
           type="button"
           :aria-pressed="v.key === ctx.viewKey()"
-          :data-testid="`scriv-view:${v.key}`"
+          :data-testid="`onetext-view:${v.key}`"
           @click="ctx.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
-    <p v-if="cannot" class="scriv-empty">{{ S.cannot }}</p>
-    <p v-else-if="!documents" class="scriv-empty" data-testid="scriv-empty">{{ S.empty }}</p>
-    <ol v-else class="scriv-list">
-      <li v-for="s in list" :key="`${s.kind}:${s.path}`" :class="['scriv-section', `scriv-${s.kind}`]" :data-testid="`scrivening:${s.path}`">
-        <h3 v-if="s.kind === 'folder'" class="scriv-folder" :style="{ '--depth': s.depth }">{{ s.name }}</h3>
+    <p v-if="cannot" class="onetext-empty">{{ S.cannot }}</p>
+    <p v-else-if="!documents" class="onetext-empty" data-testid="onetext-empty">{{ S.empty }}</p>
+    <ol v-else class="onetext-list">
+      <li v-for="s in list" :key="`${s.kind}:${s.path}`" :class="['onetext-section', `onetext-${s.kind}`]" :data-testid="`one-text:${s.path}`">
+        <h3 v-if="s.kind === 'folder'" class="onetext-folder" :style="{ '--depth': s.depth }">{{ s.name }}</h3>
         <template v-else>
-          <button type="button" class="scriv-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`scriv-open:${s.path}`" @click="ctx.open(s.path)">↗</button>
+          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`onetext-open:${s.path}`" @click="ctx.open(s.path)">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
-          <div v-if="!made.has(s.path)" class="scriv-waiting" aria-hidden="true"><span class="scriv-waiting-title">{{ s.title }}</span><span class="scriv-waiting-note">{{ S.opening }}</span></div>
-          <div :ref="(el) => target(s.path, el as Element | null)" class="scriv-mount" data-scriv :data-path="s.path" />
+          <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span class="onetext-waiting-note">{{ S.opening }}</span></div>
+          <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />
         </template>
       </li>
     </ol>
@@ -173,30 +173,30 @@ function onKey(e: KeyboardEvent) {
 </template>
 
 <style>
-.scriv { padding: 14px 0 30vh; }
-.scriv-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 20px 18px; }
-.scriv-head h2 { margin: 0; font-size: 18px; }
-.scriv-crumbs { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.scriv-crumb { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
-.scriv-crumb:hover { color: var(--text); text-decoration: underline; }
-.scriv-crumb-sep { color: var(--muted); }
-.scriv-summary { color: var(--muted); font-size: 12px; }
-.scriv-views { margin-left: auto; display: inline-flex; gap: 0; }
-.scriv-views button { border-radius: 0; font-size: 12px; padding: 3px 10px; }
-.scriv-views button:first-child { border-radius: 6px 0 0 6px; }
-.scriv-views button:last-child { border-radius: 0 6px 6px 0; }
-.scriv-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
-.scriv-empty { color: var(--muted); margin: 0 20px; }
-.scriv-list { list-style: none; margin: 0; padding: 0; }
-.scriv-section { position: relative; }
+.onetext { padding: 14px 0 30vh; }
+.onetext-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 20px 18px; }
+.onetext-head h2 { margin: 0; font-size: 18px; }
+.onetext-crumbs { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.onetext-crumb { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
+.onetext-crumb:hover { color: var(--text); text-decoration: underline; }
+.onetext-crumb-sep { color: var(--muted); }
+.onetext-summary { color: var(--muted); font-size: 12px; }
+.onetext-views { margin-left: auto; display: inline-flex; gap: 0; }
+.onetext-views button { border-radius: 0; font-size: 12px; padding: 3px 10px; }
+.onetext-views button:first-child { border-radius: 6px 0 0 6px; }
+.onetext-views button:last-child { border-radius: 0 6px 6px 0; }
+.onetext-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
+.onetext-empty { color: var(--muted); margin: 0 20px; }
+.onetext-list { list-style: none; margin: 0; padding: 0; }
+.onetext-section { position: relative; }
 /* Between one document and the next: a quiet rule, the width of the page. */
-.scriv-document + .scriv-document { margin-top: 18px; padding-top: 22px; }
-.scriv-document + .scriv-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
-.scriv-folder { box-sizing: content-box; max-width: 46rem; margin: 28px auto 6px; padding: 0 32px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.scriv-open { position: absolute; right: max(8px, calc((100% - 46rem) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; opacity: 0; }
-.scriv-section:hover .scriv-open, .scriv-open:focus-visible { opacity: 1; }
-.scriv-open:hover { background: var(--accent-soft); color: var(--text); }
-.scriv-waiting { box-sizing: content-box; max-width: 46rem; margin: 0 auto; padding: 0 32px; min-height: 9rem; display: flex; flex-direction: column; gap: 6px; }
-.scriv-waiting-title { font-size: 2em; font-weight: 700; }
-.scriv-waiting-note { color: var(--muted); font-size: 13px; }
+.onetext-document + .onetext-document { margin-top: 18px; padding-top: 22px; }
+.onetext-document + .onetext-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
+.onetext-folder { box-sizing: content-box; max-width: 46rem; margin: 28px auto 6px; padding: 0 32px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.onetext-open { position: absolute; right: max(8px, calc((100% - 46rem) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; opacity: 0; }
+.onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
+.onetext-open:hover { background: var(--accent-soft); color: var(--text); }
+.onetext-waiting { box-sizing: content-box; max-width: 46rem; margin: 0 auto; padding: 0 32px; min-height: 9rem; display: flex; flex-direction: column; gap: 6px; }
+.onetext-waiting-title { font-size: 2em; font-weight: 700; }
+.onetext-waiting-note { color: var(--muted); font-size: 13px; }
 </style>

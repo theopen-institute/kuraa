@@ -14,7 +14,7 @@ features, `@kuraa/sidebar` (a layout) and `@kuraa/files` (the file tree, a view)
 anyone sees. Where no layout is on, the core shows a small menu at the upper left, and nothing else.
 The manuscript ([0088](0088-a-manuscript-is-a-quarto-book.md)) is the second view.
 
-The owner asked, planning an order of documents of their own choosing (as Scrivener's binder has):
+The owner asked, planning an order of documents of their own choosing (as dedicated writing apps keep one):
 
 > "I want to keep the core app as framework with most specific functionality defined in components.
 > Much of this would be related to the sidebar, which should also be a component rather than part of

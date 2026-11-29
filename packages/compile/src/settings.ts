@@ -23,7 +23,7 @@
 //
 // What is left out is named as the folder's order names it: by name, in its
 // own folder. A document left out is left out of every compile that would
-// have it, as Scrivener's Include in Compile is the document's own.
+// have it: whether it is in a book is the document's own.
 import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
 
 export const COMPILE_FILE = '.kuraa-compile.yml';
@@ -213,7 +213,7 @@ function changed(byFolder: ReadonlyMap<string, FolderCompile>, first: FolderComp
 /**
  * The folders' settings that change when a file or folder is renamed or moved:
  * left out, it stays left out, under its new name in its new folder (the
- * document's own, as in Scrivener). A folder moving takes its own file along.
+ * document's own). A folder moving takes its own file along.
  * A book's Word template or cover renamed or moved (or a folder it is in) is
  * followed there (0106).
  */

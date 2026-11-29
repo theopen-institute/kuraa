@@ -1,4 +1,4 @@
-// What a folder's Scrivenings show (docs/decisions/0148-scrivenings.md): its
+// What a folder as one text show (docs/decisions/0148-a-folder-as-one-text.md): its
 // documents, all through it, in the order the file tree shows them (the tree's
 // contract, 0146), one after another; a folder with text of its own (0147) by its
 // text, where it stands; a folder without text by a heading, its documents after.

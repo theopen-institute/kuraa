@@ -1,4 +1,4 @@
-// Scrivenings (docs/decisions/0148-scrivenings.md): a folder's documents, all
+// One text (docs/decisions/0148-a-folder-as-one-text.md): a folder's documents, all
 // through it, as one text in the main area, each written in where it stands (the
 // core's own editor, `mountEditor`), saved to its own file; ↓ at the end of one
 // goes on into the next one's title, ↑ from a title back to the end of the one
@@ -12,32 +12,32 @@ const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 const doc = (path: string, title: string, body: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) });
 const readIn = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(E2E.dir, p), 'utf8') : '');
-/** The document the focus is in, among the Scrivenings' sections, and whether it is in its title. */
+/** The document the focus is in, among the sections, and whether it is in its title. */
 const focusIn = (page: Page) => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null;
-  return { path: a?.closest<HTMLElement>('[data-scriv]')?.dataset.path ?? null, title: !!a?.closest('.doc-title') };
+  return { path: a?.closest<HTMLElement>('[data-onetext]')?.dataset.path ?? null, title: !!a?.closest('.doc-title') };
 });
 
-test('a folder’s Scrivenings: its documents as one text, each written in where it stands; the arrows go on from one into the next', async ({ page }) => {
-  const folder = `scriv-${Date.now().toString(36)}`;
+test('a folder as one text: its documents as one text, each written in where it stands; the arrows go on from one into the next', async ({ page }) => {
+  const folder = `onetext-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
   expect((await doc(`${folder}/coast/c.md`, 'Cliffs', 'High and white.')).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
 
-  // The folder shown, and its Scrivenings chosen among its views.
+  // The folder shown, and its Text view chosen among its views.
   await page.getByTestId(`folder:${folder}`).click();
-  await page.getByTestId('cork-view:scrivenings:text').click();
-  const scriv = page.getByTestId('scrivenings');
-  await expect(scriv).toBeVisible();
-  await expect(page.getByTestId('scriv-title')).toHaveText(folder);
-  await expect(page.getByTestId('scriv-summary')).toHaveText('3 documents');
+  await page.getByTestId('cork-view:onetext:text').click();
+  const view = page.getByTestId('one-text');
+  await expect(view).toBeVisible();
+  await expect(page.getByTestId('onetext-title')).toHaveText(folder);
+  await expect(page.getByTestId('onetext-summary')).toHaveText('3 documents');
   // In the tree's order: the folder by a heading, its document after; then the folder's own, by title.
-  const sections = await scriv.locator('[data-testid^="scrivening:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('scrivening:'.length)));
+  const sections = await view.locator('[data-testid^="one-text:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('one-text:'.length)));
   expect(sections).toEqual([`${folder}/coast`, `${folder}/coast/c.md`, `${folder}/a.md`, `${folder}/b.md`]);
-  const a = page.getByTestId(`scrivening:${folder}/a.md`);
-  const b = page.getByTestId(`scrivening:${folder}/b.md`);
+  const a = page.getByTestId(`one-text:${folder}/a.md`);
+  const b = page.getByTestId(`one-text:${folder}/b.md`);
   await expect(a.locator('h1.doc-title')).toHaveText('Arrival');
   await expect(a).toContainText('We came by sea.');
   await expect(b).toContainText('Little ones in the harbour.');
@@ -61,7 +61,7 @@ test('a folder’s Scrivenings: its documents as one text, each written in where
 
   // A document opened on its own, from its section.
   await b.hover();
-  await page.getByTestId(`scriv-open:${folder}/b.md`).click();
-  await expect(scriv).toHaveCount(0);
+  await page.getByTestId(`onetext-open:${folder}/b.md`).click();
+  await expect(view).toHaveCount(0);
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
 });

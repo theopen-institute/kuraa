@@ -5,8 +5,8 @@ Word, PDF and HTML, and a book has settings of its own: a subtitle and an author
 numbering, what goes between scenes without titles, a Word template and a cover. So does a single
 document's **Export…** ([0100](0100-export.md)), which now offers EPUB too.
 
-The owner, asking what came next for parity with Scrivener, was offered Compile filled out first:
-the gaps a writer meets the first time they compile a whole book. Scrivener's compile formats give
+The owner, asking what came next for writing long works, was offered Compile filled out first:
+the gaps a writer meets the first time they compile a whole book. A book compiled usually has
 the title page, the front matter, a table of contents, chapter numbers ("Chapter One") and a scene
 separator ("#") between scenes that have no titles. Its outputs include ePub. The owner: "continue
 developing compile in this way".
@@ -45,7 +45,7 @@ compile, saying so.
 
 **A folder's documents may have no titles** (`titles: false` in its own `.kuraa-compile.yml`; the
 **Titles** switch on its row in Compile's outline, beside **Heading**; for the folder compiled, a
-switch below the outline when it has documents of its own). This is Scrivener's novel layout: a
+switch below the outline when it has documents of its own). This is a novel's usual layout: a
 chapter folder whose name is its heading, and scenes that run on under it. Such a document gives no
 heading and no level (the outline shows `–`). Its own headings go below its folder's.
 

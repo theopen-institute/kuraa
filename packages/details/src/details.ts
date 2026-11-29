@@ -1,4 +1,4 @@
-// A document's details (0094), as Scrivener's inspector has them: a synopsis,
+// A document's details (0094), as a writer keeps them beside a draft: a synopsis,
 // a label, a status and keywords, kept in the document's own header, where
 // pandoc and other tools read them as they are (keywords is pandoc's own):
 //
@@ -23,7 +23,7 @@ export interface Details {
 
 export const DETAIL_KEYS = ['synopsis', 'label', 'status', 'keywords'] as const;
 
-/** The statuses offered where the workspace names none, as Scrivener's are. */
+/** The statuses offered where the workspace names none: a draft's usual stages. */
 export const DEFAULT_STATUSES = ['To do', 'First draft', 'Revised draft', 'Final draft', 'Done'];
 
 /** The documents that have details: those whose type has header fields (0123). */

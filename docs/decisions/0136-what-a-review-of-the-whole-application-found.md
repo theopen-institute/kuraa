@@ -344,6 +344,12 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   and the tests' `test_result` command is in the tests' build alone. The shell has tests of its
   own in Rust, run by the Tauri workflow.
 - **`y-prosemirror` is asked for at exactly the version its patch is for.**
+- **A published release does not change.** The owner keeps the repository's releases immutable
+  (GitHub's setting), signing or not: a signature says who made an update, immutability that a
+  release's files, its checksums and its tag stay what they were when published, whoever holds a
+  token. The release workflow already builds into a draft and publishes it last. The Node workflow
+  added to its release after publishing it; now it publishes once every platform is in, and a
+  Node built again after is a release of its own (`rebuild`, `SLIM.rebuild` in `fetch-node.mjs`).
 
 ## Not done yet
 

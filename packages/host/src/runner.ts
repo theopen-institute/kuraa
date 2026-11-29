@@ -65,6 +65,8 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
+  /** The most sessions at once, each a document's with an engine (default: DEFAULT_MAX_SESSIONS). */
+  maxSessions?: number;
   /**
    * Render documents a renderer with no environment renders (Markdown, by the
    * built-in pandoc: 0107) where code runs instead, wherever an engine there
@@ -115,6 +117,8 @@ const extensionOf = (path: string): string => {
 };
 /** The most outputs a run keeps (a loop that draws ten thousand plots, say). */
 const MAX_OUTPUTS = 1000;
+/** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
+export const DEFAULT_MAX_SESSIONS = 8;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
 
@@ -150,6 +154,8 @@ interface Session {
   dropped: boolean;
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
+  /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
+  usedAt: number;
   info: RunSessionInfo;
   ready: boolean;
   history: RunStep[];
@@ -201,6 +207,8 @@ export class Runner {
     this.on = [...(o.options?.engines ?? [])];
     this.env = this.chooseEnvironment();
     if (o.options?.disk !== undefined && parseSize(o.options.disk) === null) throw new Error(`--disk takes a size such as 2g, not "${o.options.disk}".`);
+    const most = o.options?.maxSessions;
+    if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
     this.dataDir = o.options?.dataDir ?? defaultDataDir();
     this.workspaceKey = createHash('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
     this.tools = ToolStore.at(this.dataDir);
@@ -781,14 +789,38 @@ export class Runner {
     return s.session ? s.session.stop().catch((e: Error) => this.o.log(`could not stop ${s.engine.id} (${s.path}): ${e.message}`)) : Promise.resolve();
   }
 
+  /** Counts the runs, to tell which session was used longest ago. */
+  private uses = 0;
+
+  /**
+   * Room for one more session (0135): each is a process with the memory the
+   * policy allows it, and a session lives until it has been idle a good while,
+   * so without an end to them, opening document after document fills the
+   * computer. Past the most this host runs at once, the session unused longest
+   * whose document runs nothing now is stopped; if every one is busy, the run
+   * that asked is refused, saying so.
+   */
+  private makeRoom(path: string): void {
+    const most = this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
+    while (this.sessions.size >= most) {
+      const idle = [...this.sessions.values()]
+        .filter((s) => s.path !== path && !this.active.has(s.path) && !this.queues.get(s.path)?.length)
+        .sort((a, b) => a.usedAt - b.usedAt)[0];
+      if (!idle) throw new Error(`This host runs code for ${most} documents at once, and all are busy now. Run this again when one of them has finished.`);
+      this.forget(idle, 'stopped', `Stopped to make room: this host runs code for ${most} documents at once, and another needed it. The next run starts afresh.`);
+      void this.stopSession(idle).then(() => this.o.log(`stopped the ${idle.engine.id} session for ${idle.path} to make room for ${path}`));
+    }
+  }
+
   /** The document's session for an engine, opening it if needed. */
   private sessionFor(path: string, engine: Engine): Session {
     const key = `${path}\0${engine.id}`;
     const existing = this.sessions.get(key);
     if (existing) return existing;
+    this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, hide: null, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -910,6 +942,7 @@ export class Runner {
       }
       s = this.sessionFor(path, job.engine);
     }
+    s.usedAt = ++this.uses;
     const session = await this.unlessCancelled(job, s.opened);
     const version = await this.unlessCancelled(job, session.ready);
     if (!s.ready) {

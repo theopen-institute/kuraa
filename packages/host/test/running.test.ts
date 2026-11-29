@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RoomMessage, RunRecord } from '@kuraa/session/model';
+import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa/run-kit';
 import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
@@ -161,6 +161,38 @@ describe('a session', () => {
     await t.finished(t.run('e', { index: 4 }));
     expect(t.opened).toHaveLength(3);
     expect(hide(2)).toEqual(['.git', 'later.csv', 'private', 'review.csv']);
+  });
+});
+
+describe('sessions at once', () => {
+  it('are at most so many: the one longest unused makes room, and when all are busy the run says so (0135)', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const t = setup({ options: { maxSessions: 2 }, reply: (code) => (code === 'hold' ? held : Promise.resolve()) });
+    await t.finished(t.run('1', { path: 'a.Rmd' }));
+    await t.finished(t.run('1', { path: 'b.Rmd' }));
+    await t.finished(t.run('2', { path: 'a.Rmd' }));
+    // A third document: b's session, the one longest unused, is stopped for it.
+    expect((await t.finished(t.run('1', { path: 'c.Rmd' }))).state).toBe('done');
+    expect(t.opened.map((s) => s.stopped)).toEqual([false, true, false]);
+    expect(t.messages.filter((m) => m.type === 'run-session' && m.session.state === 'stopped').map((m) => (m as { session: RunSessionInfo }).session)).toEqual([
+      expect.objectContaining({ path: 'b.Rmd', message: 'Stopped to make room: this host runs code for 2 documents at once, and another needed it. The next run starts afresh.', steps: [] }),
+    ]);
+    expect(t.runner.session('b.Rmd').state).toBe('none');
+    expect(t.runner.session('a.Rmd').state).toBe('ready');
+    // Both busy: a run for another document is refused, and they go on.
+    const a = t.run('hold', { path: 'a.Rmd' });
+    const c = t.run('hold', { path: 'c.Rmd' });
+    await sleep(30);
+    const refused = await t.finished(t.run('1', { path: 'd.Rmd' }));
+    expect(refused).toMatchObject({ state: 'failed', outputs: [{ type: 'error', text: 'This host runs code for 2 documents at once, and all are busy now. Run this again when one of them has finished.' }] });
+    expect(t.opened).toHaveLength(3);
+    release();
+    expect((await t.finished(a)).state).toBe('done');
+    expect((await t.finished(c)).state).toBe('done');
+    // A document that has a session runs in it, however many there are.
+    expect((await t.finished(t.run('3', { path: 'a.Rmd' }))).state).toBe('done');
+    expect(t.opened).toHaveLength(3);
   });
 });
 

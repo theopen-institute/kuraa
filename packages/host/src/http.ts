@@ -135,6 +135,15 @@ export interface Route {
 
 const route = (method: Route['method'], path: Route['path'], handle: Route['handle']): Route => ({ method, path, handle });
 
+/** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
+function isDocument(host: Host, path: string): boolean {
+  try {
+    return lstatSync(host.resolvePath(path)).isFile() && host.typeFor(path) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 function requireRunning(host: Host, hint = ''): void {
   if (!host.runner.enabled) throw new HttpError(403, `Running code is turned off on this host.${hint}`);
 }
@@ -217,6 +226,9 @@ const runRoutes: Route[] = [
     requireRunning(host, ' Whoever runs the host can turn it on.');
     const body = await readBody(req);
     const path = host.relPath(str(body.path, 'path'));
+    // Only for a document that is there (0135): every path code is run for gets a session of its own,
+    // a process with the memory a session may use, so a name alone must not start one.
+    if (!isDocument(host, path)) throw new HttpError(404, `There is no document ${path} to run code for.`);
     const engine = host.runner.engineFor(String(body.engine ?? ''));
     if (!engine) throw new HttpError(400, `Nothing on this host runs ${String(body.engine)} chunks.`);
     const { environment } = await host.runner.describe();

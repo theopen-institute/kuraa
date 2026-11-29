@@ -41,7 +41,7 @@ import { standardTypes } from '@kuraa/formats';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { Git } from './git.js';
+import { Git, gitVersion } from './git.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
@@ -640,7 +640,9 @@ export class Hub {
   /** The entry whose folder is of a workspace (by its id), if this hub holds it. */
   private async heldWorkspace(workspace: string): Promise<Entry | null> {
     for (const e of this.entries) {
-      const id = (await new Git(e.dir).run(['config', '--get', 'kuraa.workspace'], { allowFail: true })).stdout.trim();
+      // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
+      if (!existsSync(e.dir)) continue;
+      const id = (await new Git(e.dir).run(['config', '--get', 'kuraa.workspace'], { allowFail: true }).catch(() => ({ stdout: '' }))).stdout.trim();
       if (id === workspace) return e;
     }
     return null;
@@ -895,7 +897,7 @@ export class Hub {
     // Its key given up (kuraa-host server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
     if (route === 'POST /hub/api/server/retire-key') return send(res, 200, { workspaces: await this.retireKey() });
     // How it stands (kuraa-host server status, 0112): since when it runs, and each workspace's members, latest work and size.
-    if (route === 'GET /hub/api/server/status') return send(res, 200, { started: this.started, workspaces: await this.serverStatus() });
+    if (route === 'GET /hub/api/server/status') return send(res, 200, { started: this.started, git: gitVersion(), workspaces: await this.serverStatus() });
     // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
     if (route === 'GET /hub/api/server/metrics') {
       res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });

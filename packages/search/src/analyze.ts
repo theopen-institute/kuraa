@@ -1,4 +1,4 @@
-// Words, for searching (0152): a text cut into the terms it is indexed by, in any language.
+// Words, for searching (0154): a text cut into the terms it is indexed by, in any language.
 //
 // Every script gets the same base: words as the system's word breaker cuts them (Intl.Segmenter: ICU, by Unicode's
 // rules); case and the width of characters made one (NFKC); accents taken off letters of the scripts where they are

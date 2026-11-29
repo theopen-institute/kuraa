@@ -251,7 +251,7 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0152](docs/decisions/0152-search-by-words.md)) is beside **+**
+[0154](docs/decisions/0154-search-by-words.md)) is beside **+**
 at the top of the sidebar ([decision 0065](docs/decisions/0065-no-menu.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
@@ -389,7 +389,7 @@ Members learn them from it, and invite links made from then on carry them. With
 the release key, puts it beside the one running, and restarts to use it at night (between 3 and 5),
 or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). A
 release that changes how devices sync (its protocol) is held until devices of two of its workspaces
-run it (of its one, if it holds one), so it does not leave every member behind overnight, nor take
+run it (of its one, if it holds one; of those that open, [0153](docs/decisions/0153-a-hold-counts-workspaces-that-open.md)), so it does not leave every member behind overnight, nor take
 it on one member's word; `--auto-update-all` takes it at once
 ([decisions 0112](docs/decisions/0112-server-hardening.md), [0121](docs/decisions/0121-server-review.md)). Removed
 from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`

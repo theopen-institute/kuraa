@@ -1,4 +1,4 @@
-// An index of words (0152): MiniSearch, given the terms analyze.ts makes (so it neither cuts nor changes words
+// An index of words (0154): MiniSearch, given the terms analyze.ts makes (so it neither cuts nor changes words
 // itself). It ranks by BM25+, a document's title and name (its `head`) weighed three times its text; finds terms as
 // they are, by prefix, and some letters off; and is kept between starts as a plain object (toJSON, loadJS).
 //

@@ -1,4 +1,4 @@
-# 0152 · Search by words, in any language
+# 0154 · Search by words, in any language
 
 **Status: built.** Search ([0042](0042-search.md), [0124](0124-search-searches-for-itself.md)) finds files
 with every word searched for, in any of its forms, best first, from an index Search keeps of the

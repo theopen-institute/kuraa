@@ -138,6 +138,8 @@ describe('a hub', () => {
     const third = await hub(root, first.token);
     const list = ((await (await call(third, '/hub/api/workspaces')).json()) as { workspaces: { id: string; error?: string }[] }).workspaces;
     expect(list).toEqual([expect.objectContaining({ id: 'gone', error: expect.stringContaining('Its folder is gone') })]);
+    // Not counted among those that open (0153): a server's update held for its protocol does not wait on it.
+    expect(third.hub.openWorkspaces).toBe(0);
     expect((await call(third, '/w/gone/api/tree')).status).toBe(503);
   });
 

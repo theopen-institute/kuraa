@@ -1109,6 +1109,15 @@ export class Hub {
     await Promise.all(Array.from({ length: Math.min(at, list.length) }, worker));
   }
 
+  /**
+   * How many of its workspaces open (0153): listed without an error. One whose folder is gone has no
+   * devices to say what they run, so a server's update held for its protocol, waiting on devices of two
+   * of its workspaces (0121), counts it not, or would wait for ever.
+   */
+  get openWorkspaces(): number {
+    return this.list().filter((w) => !w.error).length;
+  }
+
   /** How many joins are under way (a server's update waits for them: 0099). */
   get joinsUnderWay(): number {
     return this.joiningNow;

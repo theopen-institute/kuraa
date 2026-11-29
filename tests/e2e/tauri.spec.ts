@@ -353,7 +353,11 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
 
 /** The platform as latest.json names it. */
 const UPDATER_KEY = `${{ darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform as string]}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
-const tauriCli = (...args: string[]) => execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'exec', 'tauri', ...args], { cwd: ROOT, stdio: 'pipe', shell: process.platform === 'win32' });
+// On Windows pnpm is a .cmd, run through the shell, where an empty argument (`-p ''`, no password) would vanish: given as "".
+const tauriCli = (...args: string[]) => {
+  const win = process.platform === 'win32';
+  return execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'exec', 'tauri', ...(win ? args.map((a) => (a === '' ? '""' : a)) : args)], { cwd: ROOT, stdio: 'pipe', shell: win });
+};
 
 /**
  * A release served on this computer, as GitHub serves one: latest.json, naming the whole app (never fetched here) and
@@ -629,7 +633,7 @@ test('you on this computer: made from your name, and said in each workspace that
     await expect.poll(said, { timeout: 15_000 }).toBe(true);
     await openSettings(app);
     await click(app, 'settings-tab-you');
-    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('You on this computer: Desk Top');`));
+    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('Signed in as Desk Top');`));
   } finally {
     await app.quit();
   }

@@ -1,4 +1,4 @@
-// What a search finds (0042, 0124, 0152), and the search for exact text (Match case): the workspace's text files read
+// What a search finds (0042, 0124, 0154), and the search for exact text (Match case): the workspace's text files read
 // through the feature contract alone, as this device holds them (as .gitignore leaves them, and the spaces it holds),
 // read as text (UTF-8, never through a link, large files left out); documents someone has open as their rooms have
 // them now, so what was typed a moment ago is found before it reaches the file. What is kept beside a document (a

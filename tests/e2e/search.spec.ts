@@ -1,5 +1,5 @@
 // Searching every file (⇧⌘F): by words, in any of their forms, the best files first
-// (0152), documents by their title, what is being typed found at once, and a result
+// (0154), documents by their title, what is being typed found at once, and a result
 // opens its file at what was found; Match case for the text exactly as typed.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';

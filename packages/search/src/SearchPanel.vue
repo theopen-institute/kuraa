@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Search across the workspace (⇧⌘F): every text file, and open documents as they are being edited (0042, 0124).
-// By words (0152): files with every word, in any of its forms, best first, a page at a time, each with its best lines
+// By words (0154): files with every word, in any of its forms, best first, a page at a time, each with its best lines
 // (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ and ↑ go through the results. Asked for again while open,

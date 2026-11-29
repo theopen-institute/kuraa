@@ -16,6 +16,7 @@ import { onMounted, ref, shallowRef, watch } from 'vue';
 import type { PersonInfo, PersonShell } from './shell.js';
 import { ensureIdentity } from './hostPerson.js';
 import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{ person: PersonShell; displayName: string; view: 'summary' | 'devices' | 'recovery' }>();
 
@@ -94,7 +95,7 @@ const short = (k: string) => `${k.slice(0, 8)}…`;
 <template>
   <div v-if="me" class="person-key" data-testid="person-key">
     <p v-if="view === 'summary'" class="menu-facts" data-testid="you-here">
-      <template v-if="me.identity">{{ S.person.here }}<strong>{{ me.identity.name }}</strong>{{ S.person.marked }}</template>
+      <template v-if="me.identity">{{ S.person.here }}<strong>{{ me.identity.name }}</strong>{{ S.person.marked }}<HelpTip :text="S.person.markedHelp" /></template>
       <template v-else>{{ S.person.setName }}</template>
     </p>
     <div v-if="view !== 'devices' && me.identity?.recovery === 'here'" class="person-recovery" data-testid="person-recovery">

@@ -22,7 +22,7 @@ describe('search, as a component (0089)', () => {
   });
 });
 
-describe('words, in any language (0152)', () => {
+describe('words, in any language (0154)', () => {
   beforeAll(async () => {
     for (const l of ['en', 'de', 'fr', 'ru', 'tr']) await loadStemmer(l);
     await loadDetector();
@@ -89,7 +89,7 @@ describe('words, in any language (0152)', () => {
   });
 });
 
-describe('a query (0152)', () => {
+describe('a query (0154)', () => {
   beforeAll(async () => {
     for (const l of ['en', 'de']) await loadStemmer(l);
   });
@@ -120,7 +120,7 @@ describe('a query (0152)', () => {
   });
 });
 
-describe('the index of words (0152)', () => {
+describe('the index of words (0154)', () => {
   const index = () => {
     const w = new WordIndex();
     w.add(1, ['tide', 'came', 'back', 'tide'], ['field', 'note']);

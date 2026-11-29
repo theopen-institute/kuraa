@@ -1,4 +1,4 @@
-// What is searched for (0152): its words, each to be found in any of its forms, and its phrases in quotes, to be found
+// What is searched for (0154): its words, each to be found in any of its forms, and its phrases in quotes, to be found
 // as they are written.
 import { analyze, stemmed, termOf, unspaced } from './analyze.js';
 import type { Clause } from './words.js';

@@ -1,4 +1,4 @@
-// The workspace's words, indexed (0152): in memory while the workspace is open, and kept on this device between starts
+// The workspace's words, indexed (0154): in memory while the workspace is open, and kept on this device between starts
 // (the feature's store: never synced or committed). Built, or taken back and checked against the files, in the
 // background a moment after the workspace opens (or at the first search, which waits for it); then kept as files change:
 // what a room writes (save), what a merge brings (merge), what changes on the disk (disk: another program, git run

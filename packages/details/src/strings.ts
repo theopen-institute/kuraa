@@ -16,5 +16,5 @@ export const S = {
   notKept: (path: string) => `What you had typed in the details of ${path} could not be kept.`,
   mark: (label: string | null, status: string | null) => [label && `Label: ${label}`, status && `Status: ${status}`].filter(Boolean).join(' · '),
   statusesSetting: 'Statuses',
-  statusesAbout: 'The statuses offered for documents, separated by commas. Empty: To do, First draft, Revised draft, Final draft, Done.',
+  statusesAbout: 'Separated by commas. Empty for the ones shown.',
 };

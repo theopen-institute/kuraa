@@ -42,7 +42,7 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     await expect(page.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('Owner');
     await expect(page.getByTestId('settings-scope')).toContainText('Only you');
     await page.getByTestId('settings-tab-host').click();
-    await expect(page.getByTestId('settings-scope')).toContainText('Only you, its owner, can change it');
+    await expect(page.getByTestId('settings-scope')).toContainText('Everyone using it, and every workspace on it');
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
     // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083).
@@ -51,7 +51,7 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     // Beneath it in the list, how many there are at the highest level its owner switches them at: the host (0095).
     await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ available · This computer/);
     await page.getByTestId('settings-tab-components').click();
-    await expect(page.getByTestId('settings-scope')).toContainText('on this computer, for every workspace on it');
+    await expect(page.getByTestId('settings-scope')).toContainText('decided as it starts');
     await expect(switches.getByTestId('components-formats').getByTestId('pref-format-rmarkdown')).toBeChecked();
     // One kind at a time, a tab each (0104); the arrow keys move between them.
     await page.getByTestId('kind:formats').press('ArrowRight');
@@ -72,7 +72,7 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     // A value that is wrong is refused on closing, saying what; the window stays, and nothing is kept.
     await prefs.getByTestId('pref-run-advanced').locator('summary').click();
     await prefs.getByTestId('pref-memory').fill('lots');
-    await expect(page.getByTestId('pref-pending')).toContainText('take effect when you close Settings');
+    await expect(page.getByTestId('pref-pending')).toContainText('Applied when you close Settings');
     await page.getByTestId('settings-close').click();
     await expect(prefs.getByTestId('pref-error')).toContainText('The memory limit should be a size such as 4g or 512m');
     await expect(page.getByTestId('settings-window')).toBeVisible();

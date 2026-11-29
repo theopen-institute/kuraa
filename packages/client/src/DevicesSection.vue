@@ -14,6 +14,7 @@ import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import HelpTip from './HelpTip.vue';
 import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, others, serverHolds, type Info, type Member, type Who } from './peopleView.js';
 
 const props = defineProps<{ api: HostApi }>();
@@ -103,7 +104,7 @@ const noContact = (i: Info) =>
 <template>
   <section v-if="info && !info.enabled && info.canInvite" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
-    <p class="menu-facts">{{ S.devices.alone }}</p>
+    <p class="menu-facts">{{ S.devices.alone }}<HelpTip :text="S.devices.aloneHelp" /></p>
     <div class="menu-actions"><button type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button></div>
   </section>
   <section v-if="info?.enabled" class="menu-section" data-testid="devices">

@@ -1,4 +1,4 @@
-// A document set's file (0141): read forgivingly, written with only what
+// A document set's file (0142): read forgivingly, written with only what
 // changed changed, comments and unknown keys kept.
 import { describe, expect, it } from 'vitest';
 import { emptySet, keyFor, nameFor, readSet, setFolder, writeSet, type DocumentSet } from '../src/set.js';

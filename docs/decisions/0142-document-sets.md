@@ -1,4 +1,4 @@
-# 0141 · Document sets
+# 0142 · Document sets
 
 **Status: built (the list).** A component, `@kuraa/sets` (on by default), and two additions to the
 client contract: a folder view offered only for some folders, and two calls every feature may make

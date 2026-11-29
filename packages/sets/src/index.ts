@@ -1,4 +1,4 @@
-// Document sets (docs/decisions/0141-document-sets.md): a folder whose
+// Document sets (docs/decisions/0142-document-sets.md): a folder whose
 // documents are seen as one, with properties (fields of each document's header,
 // a default where one has none) shown as a list, filtered and sorted. What makes
 // a folder a set is a file in it, `.kuraa-set.yml` (./set.ts). The host half

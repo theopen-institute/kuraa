@@ -291,12 +291,12 @@ export interface FeatureClientContext {
   moveFile(from: string, to: string): Promise<void>;
   /**
    * Show a folder ('' the top level) in the main area, in a folder view, as
-   * navigation's `showFolder` does (0141: a to-do list just made, from a
+   * navigation's `showFolder` does (0142: a to-do list just made, from a
    * folder's menu). Whether it was. Not given by a core from before it.
    */
   showFolder?(folder: string, view?: string): boolean;
   /**
-   * Files its host half made or changed (0141: a document added to a set, a
+   * Files its host half made or changed (0142: a document added to a set, a
    * set's folder made): the file list, and navigation, asked for again. Not
    * given by a core from before it.
    */
@@ -343,12 +343,12 @@ export interface FolderView {
   mount(element: HTMLElement, ctx: FolderViewContext): () => void;
   /**
    * Whether it is offered for a folder ('' the top level): absent, for every
-   * folder (0141: a document set's list, only for folders that are sets).
+   * folder (0142: a document set's list, only for folders that are sets).
    */
   offers?(folder: string): boolean;
   /**
    * Whether a folder clicked in navigation is shown in it before the view
-   * last shown (0141: a set in its list): the folder is what it is for.
+   * last shown (0142: a set in its list): the folder is what it is for.
    */
   first?(folder: string): boolean;
 }

@@ -1,4 +1,4 @@
-// Document sets' words (0141).
+// Document sets' words (0142).
 import type { Op, PropertyType } from './set.js';
 
 const n = (x: number) => x.toLocaleString();

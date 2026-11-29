@@ -749,7 +749,7 @@ watch(api, () => (mainView.value = null));
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 function showFolder(folder: string, key?: string): boolean {
   folder = folder.replace(/\/+$/, '');
-  // Those offered for this folder (0141: a set's list only for a set), the one asked for, else one that is first for
+  // Those offered for this folder (0142: a set's list only for a set), the one asked for, else one that is first for
   // it (a set in its list), else the one last shown, else the first.
   const views = offeredViews(folder);
   let last: string | null = null;
@@ -771,7 +771,7 @@ function showFolder(folder: string, key?: string): boolean {
   mainView.value = { key: found.key, folder };
   return true;
 }
-/** The folder views offered for a folder (0141). */
+/** The folder views offered for a folder (0142). */
 function offeredViews(folder: string) {
   return fh.folderViews.value.filter((v) => {
     try {

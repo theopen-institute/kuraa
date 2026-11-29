@@ -1,4 +1,4 @@
-// A document set's values (0141): a header field read as its property's type,
+// A document set's values (0142): a header field read as its property's type,
 // the property's default where a document has none, and which documents a
 // list's conditions keep and in what order. Plain functions over records, the
 // same on the host and in the page, knowing nothing of where the records come

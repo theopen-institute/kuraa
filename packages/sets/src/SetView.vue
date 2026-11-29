@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document set as a list (0141): a row for each of its documents, in the
+// A document set as a list (0142): a row for each of its documents, in the
 // folder's order (or a sort's), those every filter holds for: its title, its
 // properties in the set's order, and its text below. Each value is
 // the document's own field, else the set's default, drawn faint (taken, not

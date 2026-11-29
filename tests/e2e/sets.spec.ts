@@ -1,4 +1,4 @@
-// Document sets (docs/decisions/0141-document-sets.md): a folder made a set from
+// Document sets (docs/decisions/0142-document-sets.md): a folder made a set from
 // its menu and shown at once as a list, its columns open to choose them; a
 // checkbox column added, its default (unchecked) shown but not written; a box
 // checked, into the document's header alone; a document added by its title; a

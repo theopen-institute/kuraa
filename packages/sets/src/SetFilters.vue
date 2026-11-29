@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A set's filters (0141): conditions, all of which a document holds to for the
+// A set's filters (0142): conditions, all of which a document holds to for the
 // list to show it, each on a property or on the document's own title or text.
 // Each change is told at once (`now`: a field, a comparison, one added or
 // taken away) or as it is typed (a value: shown at once, kept a moment later).

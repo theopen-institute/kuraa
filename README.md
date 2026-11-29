@@ -203,7 +203,7 @@ names, arranges and takes away columns (taking one away leaves every document's 
 the documents have that the set does not show are offered to add), **Filter** shows only the documents
 every condition holds for, and a column's heading sorts by it. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
-([0141](docs/decisions/0141-document-sets.md)).
+([0142](docs/decisions/0142-document-sets.md)).
 
 The sidebar shows the workspace folder, with a button for a new file (＋); right-click the space
 below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;

@@ -1,4 +1,4 @@
-// Document sets (docs/decisions/0141-document-sets.md) on a host: a folder
+// Document sets (docs/decisions/0142-document-sets.md) on a host: a folder
 // made a set (its file, committed), its documents with their header fields and
 // the start of their text, a document added by its title (the title alone in
 // its header), a field set through the core only when asked, and a set made

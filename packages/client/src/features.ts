@@ -46,9 +46,9 @@ export interface FeatureApp {
   explain(error: unknown): { text: string; details: string | null };
   keyLabel(keys: string): string;
   moveFile(from: string, to: string): Promise<void>;
-  /** Show a folder in the main area, in a folder view (0096, 0141). */
+  /** Show a folder in the main area, in a folder view (0096, 0142). */
   showFolder(folder: string, view?: string): boolean;
-  /** Files made or changed by a feature's host half (0141): the file list asked for again. */
+  /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged(): void;
   /** A feature's marks on files changed (0093): navigation asks again. */
   marksChanged(): void;

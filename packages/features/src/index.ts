@@ -16,7 +16,7 @@
 //   @kuraa/words         the open document's words, live, and targets (0094; on by default)
 //   @kuraa/details       a synopsis, label, status and keywords for each document (0094; on by default)
 //   @kuraa/corkboard     a folder as index cards or an outline, in the main area (0096; on by default)
-//   @kuraa/sets          document sets: a folder's documents as a list, with properties from their headers (0141; on by default)
+//   @kuraa/sets          document sets: a folder's documents as a list, with properties from their headers (0142; on by default)
 //   @kuraa/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A set's columns (0141): its properties, each a field of the documents'
+// A set's columns (0142): its properties, each a field of the documents'
 // headers, named, of a kind, with a default a document without it is taken to
 // have (never written into it). Renamed, re-kinded, arranged, taken away
 // (every document's field left as it is) and added: by name, or from the

@@ -1,4 +1,4 @@
-// A document set (docs/decisions/0141-document-sets.md): a folder whose
+// A document set (docs/decisions/0142-document-sets.md): a folder whose
 // documents are seen as one, kept in a file in it, `.kuraa-set.yml`, plain
 // YAML that moves with the folder and is read by whoever reads it:
 //
@@ -71,7 +71,7 @@ export interface Sort {
   descending: boolean;
 }
 
-/** The list (0141): each document a row, its title and properties, its text below where `body` says. */
+/** The list (0142): each document a row, its title and properties, its text below where `body` says. */
 export interface ListView {
   body: boolean;
   filters: Filter[];

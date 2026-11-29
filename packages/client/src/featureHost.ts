@@ -40,9 +40,9 @@ export interface FeatureHostOptions {
   openFile(path: string, at?: { from: number; to: number }): void;
   openMatch(path: string, target: MatchTarget): void;
   moveFile(from: string, to: string): Promise<void>;
-  /** Show a folder in the main area, in a folder view (0096, 0141): whether it was. */
+  /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string): boolean;
-  /** Files made or changed by a feature's host half (0141): the file list asked for again. */
+  /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
   documentShown(): boolean;

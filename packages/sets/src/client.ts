@@ -1,4 +1,4 @@
-// Document sets' client half (0141): a set's folder marked in the file tree and
+// Document sets' client half (0142): a set's folder marked in the file tree and
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
 // menu; a new set, by name, from the top level's.

@@ -1,4 +1,4 @@
-// What document sets' client half knows of the workspace (0141): which folders
+// What document sets' client half knows of the workspace (0142): which folders
 // are sets, for their marks in the file tree and for which folders the list is
 // offered. Asked as it comes into use, and again whenever its host half says
 // something changed.

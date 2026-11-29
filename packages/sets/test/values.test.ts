@@ -1,4 +1,4 @@
-// A document set's values (0141): a field read as its property's type, the
+// A document set's values (0142): a field read as its property's type, the
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
 import type { Property } from '../src/set.js';

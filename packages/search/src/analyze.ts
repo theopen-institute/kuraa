@@ -123,6 +123,42 @@ const MAX_WORD = 60;
 
 let segmenter: Intl.Segmenter | null = null;
 
+/**
+ * Whether ICU's word breaker can be used here. A Node built with ICU's English data alone (`small-icu`: the desktop
+ * app's own, 0135) has none of its rules, and making an Intl.Segmenter there crashes the process outright (signal 11:
+ * the desktop app's hub stopped on the first document it indexed). There, words are cut by Unicode's letters and
+ * digits instead (fallbackSegments): the same for words between spaces; Thai, Lao, Khmer and Burmese, which need the
+ * word breaker's dictionaries, are cut at spaces and punctuation alone. A page always has the system's own ICU.
+ */
+const hasWordBreaker = (): boolean =>
+  !(globalThis as { process?: { config?: { variables?: { icu_small?: unknown } } } }).process?.config?.variables?.icu_small && typeof Intl.Segmenter === 'function';
+let wordBreaker = hasWordBreaker();
+/** For tests: as on a Node without ICU's word breaker (false), or as it is here (null). */
+export function useWordBreaker(on: boolean | null): void {
+  wordBreaker = on ?? hasWordBreaker();
+}
+
+/** Chinese and Japanese runs, then runs of letters, marks and digits: words where there is no word breaker. */
+const FALLBACK_WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])[\p{L}\p{M}\p{N}])+/gu;
+
+/** A text cut as Intl.Segmenter cuts it, where it cannot be used (see wordBreaker): words, and what is between them. */
+function* fallbackSegments(text: string): Generator<{ segment: string; index: number; isWordLike: boolean }> {
+  let at = 0;
+  for (const m of text.matchAll(FALLBACK_WORDS)) {
+    if (m.index > at) yield { segment: text.slice(at, m.index), index: at, isWordLike: false };
+    yield { segment: m[0], index: m.index, isWordLike: true };
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) yield { segment: text.slice(at), index: at, isWordLike: false };
+}
+
+/** A text's words and what is between them: by ICU's word breaker where it can be used, else fallbackSegments. */
+function segmentsOf(text: string): Iterable<{ segment: string; index: number; isWordLike?: boolean }> {
+  if (!wordBreaker) return fallbackSegments(text);
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
+  return segmenter.segment(text);
+}
+
 /** Terms already worked out, by language: most words of a text are words it has had before. */
 const terms = new Map<string, Map<string, string>>();
 /** Forgotten past this many words in a language (a cache, not a dictionary). */
@@ -199,12 +235,12 @@ function pairs(run: string, at: number, emit: (term: string, start: number, end:
 
 /**
  * A text's terms, in order, each with where its word is: given to `emit`. Words are as the system's word breaker
- * (Intl.Segmenter: ICU, by Unicode's rules, with dictionaries for Thai, Lao, Khmer and Burmese) cuts them; Chinese and
+ * (Intl.Segmenter: ICU, by Unicode's rules, with dictionaries for Thai, Lao, Khmer and Burmese) cuts them, or, where
+ * there is none (wordBreaker), by Unicode's letters and digits; Chinese and
  * Japanese in pairs of characters (pairs()). Load the language's stemmer first (loadStemmer). `query`: the text is
  * what is searched for.
  */
 export function scan(text: string, lang: string | null, emit: (term: string, start: number, end: number) => void, query = false): void {
-  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
   const t = termsOf(lang);
   // Chinese and Japanese words next to each other, as one run.
   let run = '';
@@ -213,7 +249,7 @@ export function scan(text: string, lang: string | null, emit: (term: string, sta
     if (run) pairs(run, runAt, emit, query);
     run = '';
   };
-  for (const s of segmenter.segment(text)) {
+  for (const s of segmentsOf(text)) {
     if (!s.isWordLike) {
       flush();
       continue;

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { searchFeature } from '../src/index.js';
 import { S } from '../src/strings.js';
 import { badQuery, linesOf, MAX_LINES, occurrences, type Mark } from '../src/search.js';
-import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer } from '../src/analyze.js';
+import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer, useWordBreaker } from '../src/analyze.js';
 import { parseQuery } from '../src/query.js';
 import { WordIndex } from '../src/words.js';
 
@@ -75,6 +75,20 @@ describe('words, in any language (0154)', () => {
     const tokens = analyze(text, null);
     expect(tokens.map((t) => t.term)).toEqual(['l', 'eau', 'don', 't', '13', '45', 'u', 's']);
     expect(tokens.map((t) => text.slice(t.start, t.end))).toEqual(['l', 'eau', 'don', 't', '13', '45', 'U', 'S']);
+  });
+
+  it('cuts the same words where there is no word breaker (a Node with English ICU data alone: the desktop app’s, 0135)', () => {
+    const texts = ['The tide—at 6:40, in Ålesund.', "l’eau don't 13.45 U.S.", '北京大学', 'カニを探す', 'kelp北京', 'Ébauche: Straße 12'];
+    const withBreaker = texts.map((t) => analyze(t, null));
+    useWordBreaker(false);
+    try {
+      expect(texts.map((t) => analyze(t, null))).toEqual(withBreaker);
+      // Thai has no spaces between words: without the word breaker's dictionary, a run between spaces is one word.
+      const thai = 'ทะเลสาบ น้ำ';
+      expect(analyze(thai, null).map((t) => thai.slice(t.start, t.end))).toEqual(['ทะเลสาบ', 'น้ำ']);
+    } finally {
+      useWordBreaker(null);
+    }
   });
 
   it('takes a header’s language, or tells it from the words', () => {

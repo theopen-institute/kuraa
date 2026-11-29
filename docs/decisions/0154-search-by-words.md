@@ -115,6 +115,15 @@ the best first.*, or for exact text *3 matches in 2 files.* ↓ from the field g
 ↑ and ↓ go through them, and ↑ from the first returns to the field. Choosing a line opens the file
 with the word found there selected. A file found by its title or name alone opens at its start.
 
+## Where there is no word breaker
+
+The desktop app's own Node has ICU's English data alone ([0135](0135-a-smaller-desktop-download.md)),
+without the word breaker's rules, and making an `Intl.Segmenter` there crashes the process. Search does
+not make one where Node says it is built so (`process.config.variables.icu_small`); words are then cut
+by Unicode's letters and digits, Chinese and Japanese apart for their pairs (`fallbackSegments` in
+`analyze.ts`): the same words wherever words have spaces between them, but Thai, Lao, Khmer and Burmese
+cut at spaces and punctuation alone. A page has the system's own ICU, always.
+
 ## Not yet
 
 - **Meaning, not words**: semantic search by local embeddings (a small multilingual model). This

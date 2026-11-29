@@ -86,15 +86,15 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
         let app = app.clone();
         let shell = shell.clone();
         let answered = answered.clone();
-        move || {
+        move |how: String| {
             if shell.host.get().is_some_and(|h| h.quitting.load(Ordering::SeqCst)) {
                 return;
             }
             if !answered.load(Ordering::SeqCst) && code::running(&app).downloaded() {
-                return not_started(&app, "it stopped");
+                return not_started(&app, &format!("it stopped: {how}"));
             }
-            // It stopped without being asked: say so, and go (what it wrote is saved).
-            eprintln!("[tauri] the host stopped unexpectedly");
+            // It stopped without being asked: say so, and how, in the log too (Help › Show Log File), and go (what it wrote is saved).
+            shell::log(&app, format!("[tauri] the host stopped unexpectedly ({how})"));
             shell.stopped.store(true, Ordering::SeqCst);
             tauri::async_runtime::spawn(async move {
                 shell::error_box(&app, strings::errors::HOST_STOPPED, strings::errors::HOST_STOPPED_DETAIL).await;

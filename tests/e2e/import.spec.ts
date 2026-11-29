@@ -1,7 +1,7 @@
 // Importing (docs/decisions/0116-importing.md): Import… on a folder's menu, a
 // Word document chosen and made into a folder of chapters, opened; a Scrivener
 // project's folder chosen and made into a folder as its binder is.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,6 +30,20 @@ async function word(markdown: string): Promise<Buffer> {
   return readFileSync(join(scratch, 's', r.output!));
 }
 
+/**
+ * Import… from a menu, right-clicked: again until it has Import…, which is the import component's, there once the page
+ * knows which components are on. A right-click just as the page opens shows the menu without it, and waiting on that
+ * menu waited for nothing (the test failing on GitHub's runners now and then).
+ */
+async function importFrom(page: Page, target: Locator): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await target.click({ button: 'right' });
+    await expect(page.getByTestId('context:import')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.getByTestId('context:import').click();
+}
+
 test('a Word document imported into a folder: a document for each chapter, in order, opened', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `imports-${id}`;
@@ -37,8 +51,7 @@ test('a Word document imported into a folder: a document for each chapter, in or
   const docx = await word('---\ntitle: Harbour Book\n---\n\n# Arrival\n\nWe came by sea.\n\n# Departure\n\nWe left at dawn.\n');
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
-  await page.getByTestId('context:import').click();
+  await importFrom(page, page.getByTestId(`folder:${folder}`));
   const dialog = page.getByTestId('import-dialog');
   await expect(dialog).toContainText(`Import into “${folder}”`);
   await page.getByTestId('import-file').setInputFiles({ name: 'harbour.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
@@ -78,8 +91,7 @@ test('a Scrivener project’s folder imported at the top level: its binder as fo
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   // The top level's menu: ＋, right-clicked.
-  await page.getByTestId('new-menu').click({ button: 'right' });
-  await page.getByTestId('context:import').click();
+  await importFrom(page, page.getByTestId('new-menu'));
   await expect(page.getByTestId('import-dialog')).toContainText('Import');
   await page.getByTestId('import-folder').setInputFiles(project);
   await expect(page.getByTestId('import-chosen')).toContainText(`“Tides ${id}”, a Scrivener project (5 files to send)`);

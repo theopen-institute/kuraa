@@ -25,14 +25,15 @@ pub struct Host {
 }
 
 impl Host {
-    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`); `on_exit`, that it is gone.
+    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`); `on_exit`, that it is gone, and how (its
+    /// exit code or signal, or that it closed its output while still running), for the log.
     pub fn spawn(
         node: &Path,
         script: &Path,
         args: &[String],
         env: &[(&str, String)],
         on_event: impl Fn(&str) + Send + 'static,
-        on_exit: impl FnOnce() + Send + 'static,
+        on_exit: impl FnOnce(String) + Send + 'static,
     ) -> std::io::Result<Arc<Host>> {
         let mut command = Command::new(node);
         command
@@ -83,9 +84,25 @@ impl Host {
             for (_, tx) in reader.waiting.lock().unwrap().drain() {
                 let _ = tx.send(Err("Kuraa's host stopped.".into()));
             }
-            on_exit();
+            on_exit(reader.how_it_went());
         });
         Ok(host)
+    }
+
+    /// How it went, once its output has closed: its exit code or signal (waited for a moment), or that it is still
+    /// running, having closed its output. Said in the log: a host that stops without a word says at least this.
+    fn how_it_went(&self) -> String {
+        let mut child = self.child.lock().unwrap();
+        let Some(child) = child.as_mut() else { return "asked to stop".into() };
+        let until = Instant::now() + Duration::from_secs(2);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => return describe(status),
+                Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+                Ok(None) => return format!("its output closed, but it is still running (process {})", child.id()),
+                Err(e) => return format!("its state could not be had: {e}"),
+            }
+        }
     }
 
     fn send(&self, message: &Value) -> Result<(), String> {
@@ -138,4 +155,19 @@ impl Host {
         let _ = child.wait();
         self.stdin.lock().unwrap().take();
     }
+}
+
+/// An exit status in words: its code, or (on a Unix) the signal that ended it.
+fn describe(status: std::process::ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit code {code}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(signal) = status.signal() {
+            return format!("signal {signal}{}", if status.core_dumped() { ", core dumped" } else { "" });
+        }
+    }
+    format!("{status}")
 }

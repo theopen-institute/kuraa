@@ -75,7 +75,8 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         node.forEach((child) => {
           if (child.type.name === 'dl_term') {
             if (current) parts.push(current);
-            current = escapeLineStarts(inlinesToMd(child, false).replace(/\n/g, ' '));
+            // A term is one line: a line break in it is a space (as in a heading; `\` and a space is a space that does not break).
+            current = escapeLineStarts(inlinesToMd(child, false, true).replace(/\n/g, ' '));
           } else {
             current += (child.attrs.loose ? '\n\n' : '\n') + prefixLines(ctx.blocks(children(child)), ':   ', '    ', '');
           }
@@ -171,6 +172,16 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     let active: Mark[] = [];
     const nodes: PMNode[] = [];
     parent.forEach((c) => nodes.push(c));
+    // A line break at the end has no markdown form (0135): a backslash there is read as a backslash (by Pandoc, as a
+    // break the next paragraph does not have). Nor has the space before it.
+    for (let last = nodes[nodes.length - 1]; last; last = nodes[nodes.length - 1]) {
+      if (last.type.name === 'hard_break') nodes.pop();
+      else if (last.isText && !last.marks.some((m) => m.type.spec.code) && /[ \t\n]$/.test(last.text!) && nodes.length < parent.childCount) {
+        const kept = last.text!.replace(/[ \t\n]+$/, '');
+        if (kept) nodes[nodes.length - 1] = last.type.schema.text(kept, last.marks);
+        else nodes.pop();
+      } else break;
+    }
 
     const closeTo = (keep: number) => {
       if (active.length > keep) {

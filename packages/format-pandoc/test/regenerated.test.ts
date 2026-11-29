@@ -2,6 +2,7 @@
 // document (as a block is once it is edited), and compared with what Pandoc reads in the file as
 // it was. Untouched, every one is written back as it stood.
 import { describe, expect, it } from 'vitest';
+import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../src/index.js';
 import { described } from '../src/attributes.js';
 import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
@@ -11,6 +12,14 @@ const kinds = (text: string) => {
   const out: string[] = [];
   md.parse(text).doc.forEach((b) => out.push(b.type.name));
   return out;
+};
+
+const s = md.schema;
+/** Blocks as a document, written; what is written reads as Pandoc reads it, and is written the same again. */
+const written = (...blocks: PMNode[]) => {
+  const text = md.serialize(s.node('doc', null, blocks));
+  expect(md.serialize(md.parse(text).doc)).toBe(text);
+  return text;
 };
 
 const CASES: Record<string, string> = {
@@ -64,6 +73,19 @@ describe('constructs written again from the document', () => {
     expect(md.serialize(paragraph(described(image.attrs, 'A *new* caption')))).toBe('![A \\*new\\* caption](fig.png){#fig:a}\n');
     // Saved as it was: nothing changes.
     expect(md.serialize(paragraph(described(image.attrs, String(image.attrs.alt))))).toBe(text);
+  });
+
+  it('a line break at the end of a paragraph, a list item or a term is not written as a backslash', () => {
+    const br = s.node('hard_break');
+    const p = (...c: (PMNode | string)[]) => s.node('paragraph', null, c.map((x) => (typeof x === 'string' ? s.text(x) : x)));
+    expect(written(p('a', br), p('b'))).toBe('a\n\nb\n');
+    expect(written(p('a ', br, br), p('b'))).toBe('a\n\nb\n');
+    expect(written(p(s.text('a', [s.mark('strong')]), s.node('hard_break', null, null, [s.mark('strong')])), p('b'))).toBe('**a**\n\nb\n');
+    expect(written(p('a', br, 'b', br))).toBe('a\\\nb\n');
+    expect(written(s.node('bullet_list', null, [s.node('list_item', null, [p('a', br)]), s.node('list_item', null, [p('b')])]))).toBe('- a\n- b\n');
+    expect(written(s.node('definition_list', null, [s.node('dl_term', null, [s.text('t'), br]), s.node('dl_def', null, [p('d', br)])]))).toBe('t\n:   d\n');
+    // A break within a term, which is one line, is a space (not `\ `, a space that does not break).
+    expect(written(s.node('definition_list', null, [s.node('dl_term', null, [s.text('t'), br, s.text('u')]), s.node('dl_def', null, [p('d')])]))).toBe('t u\n:   d\n');
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

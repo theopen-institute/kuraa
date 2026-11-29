@@ -394,6 +394,31 @@ describe('what the review of the host found', () => {
     expect(readdirSync(dir).filter((f) => f.includes('.outside-'))).toEqual([]);
   });
 
+  it('a change from elsewhere to the passage being typed in keeps both versions in the document, and sets no file aside', async () => {
+    await start();
+    const host = running.host;
+    const c = await connect('notes.md');
+    const ref = elsewhere((clone) => writeFileSync(join(clone, 'notes.md'), NOTES.replace('# Day one', '# Day one, early').replace('Light rain all morning.', 'Heavy rain all morning, and wind.')));
+    // Typed while the merge is being made: after the rooms were committed for it, before its result is taken into them.
+    const merge = host.merge.bind(host);
+    host.merge = async (x, y, space) => {
+      c.write(insertAt(c.read(), 'Light rain', 'No more than '));
+      await until(() => !!host.roomText(record().room)?.includes('No more than Light rain'), 5000, 'the edit to reach the host');
+      return merge(x, y, space);
+    };
+    await bring(ref);
+    await until(() => git(dir, 'status', '--porcelain') === '' && git(dir, 'show', 'HEAD:notes.md').includes('No more than'), 15_000, 'the room to be committed');
+    // Both sides' words are in the file and in the room, and what did not meet is simply taken.
+    for (const text of [file(), git(dir, 'show', 'HEAD:notes.md'), pandocMarkdown.serialize(c.read())]) {
+      expect(text).toContain('No more than Light rain all morning.');
+      expect(text).toContain('Heavy rain all morning, and wind.');
+      expect(text).toContain('# Day one, early');
+    }
+    expect(pandocMarkdown.conflicts!(file())).toBe(1);
+    expect(readdirSync(dir).filter((f) => f.includes('.outside-'))).toEqual([]);
+    expect(c.messages.some((m) => m.type === 'conflict')).toBe(false);
+  });
+
   it('a file written from its room and not committed when the host stopped is committed when it next starts', async () => {
     await start({ ...FAST, idleCommitMs: 60_000, maxCommitMs: 60_000 });
     const c = await connect('notes.md');

@@ -5,7 +5,7 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type ParsedDocument } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, mergeLines, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -1994,8 +1994,11 @@ export class Host {
 
   /**
    * Merge an outside version of the file into the room. With no unflushed
-   * edits, apply it as a minimal difference. Otherwise merge three ways; on
-   * conflict the live session wins and the outside version is saved beside it.
+   * edits, apply it as a minimal difference. Otherwise merge three ways, by
+   * line. Where that conflicts: a version another program wrote is saved beside
+   * the file, and the live session wins (0037); one that came in a commit (a
+   * merge, a push, git outside the app) is merged as commits are (0025), both
+   * versions of what met kept in the document (0135).
    * Quiet: the change was made in the app (a new title), so no one is told of
    * an outside change.
    */
@@ -2023,11 +2026,36 @@ export class Host {
       if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
       this.log(`outside change merged into ${rec.path}`);
     } else {
-      await this.saveBeside(rec, text);
+      const from = await this.committedBy(rec.path, text);
+      if (from) {
+        // The file as committed: set aside, the room's next commit would take out of the file everything that
+        // commit changed in it, with nobody having chosen to. Merged as two commits are, what met kept to choose from.
+        const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
+        const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, from];
+        const kept = rec.type.merge ? rec.type.merge(base, ours, text, sides) : mergeLines(base, ours, text, sides);
+        this.applyDoc(rec, rec.type.parse(kept.text).doc, kept.text);
+        if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
+        this.log(`change to ${rec.path} from ${from.commit!.slice(0, 7)} merged into what is being written${kept.conflicts ? ` (${kept.conflicts} conflict${kept.conflicts === 1 ? '' : 's'} kept in it)` : ''}`);
+      } else await this.saveBeside(rec, text);
     }
     // The room now differs from the file: write it back soon.
     rec.dirty = true;
     await this.flushNow(rec);
+  }
+
+  /**
+   * Whether a file's text is what is committed for it on the branch checked out (it came in a commit, not
+   * from another program's save): then who last changed the file there, and in which commit; else null.
+   */
+  private async committedBy(path: string, text: string): Promise<MergeSide | null> {
+    const ref = this.refFor(path);
+    const blob = await this.git.run(['rev-parse', '-q', '--verify', `${ref}:${path}`], { allowFail: true });
+    if (blob.code !== 0 || blob.stdout.trim() !== blobId(text)) return null;
+    const last = await this.git.run(['log', '-1', '--format=%H%x00%an', ref, '--', path], { allowFail: true, env: LITERAL_PATHS });
+    const [commit, by] = last.stdout.trim().split('\0');
+    if (last.code === 0 && commit) return { by: oneLine(by ?? '') || 'A commit', commit };
+    const head = await this.git.run(['rev-parse', '-q', '--verify', `${ref}^{commit}`], { allowFail: true });
+    return head.code === 0 ? { by: 'A commit', commit: head.stdout.trim() } : null;
   }
 
   /**

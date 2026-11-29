@@ -9,7 +9,9 @@
 // title page, a table of contents, numbering, a Word template, a cover). What
 // is asked to be left out (a document, or a folder with all in it) is. A
 // folder may give its documents no titles: they run on, a separator between.
-import { byShownName, inOrder } from '@kuraa/files/contract';
+// A folder with text of its own (0144) is headed by its text's title, its text
+// first under it, its own headings one level down.
+import { byShownName, inOrder, type FolderTexts } from '@kuraa/files/contract';
 
 /** A file in the workspace as the tree knows it. */
 export interface CompileEntry {
@@ -24,10 +26,10 @@ export interface CompileEntry {
   book?: boolean;
 }
 
-/** What a book is made of, in order: folders' headings, and documents, each at its level (1: `#`). */
+/** What a book is made of, in order: folders' headings, and documents, each at its level (1: `#`); a folder's own text (`text`, 0144) first in it, with no heading of its own. */
 export type BookItem =
   | { kind: 'folder'; path: string; name: string; level: number }
-  | { kind: 'document'; path: string; level: number };
+  | { kind: 'document'; path: string; level: number; text?: boolean };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** The app's own files (a folder's order, a component's), and git's placeholder: not in a book. */
@@ -41,8 +43,11 @@ const hidden = (name: string) => name.startsWith('.kuraa-') || name === '.gitkee
  * folders `noHeading` names (paths) are passed through without a heading or a
  * level of their own.
  */
-export function bookItems(folder: string, entries: readonly CompileEntry[], orders: ReadonlyMap<string, readonly string[]>, exclude: readonly string[], noHeading: readonly string[] = []): BookItem[] {
+export function bookItems(folder: string, entries: readonly CompileEntry[], orders: ReadonlyMap<string, readonly string[]>, exclude: readonly string[], noHeading: readonly string[] = [], texts: FolderTexts = () => null): BookItem[] {
   const left = (p: string) => exclude.some((x) => p === x || p.startsWith(`${x}/`));
+  const titleOf = new Map(entries.map((e) => [e.path, e.title ?? null]));
+  /** Each folder's own text's title (0144), whether or not the text is in the book: what heads the folder. */
+  const textTitles = new Map<string, string>();
   const walk = (dir: string, level: number): BookItem[] => {
     const prefix = dir ? `${dir}/` : '';
     const folders = new Set<string>();
@@ -54,19 +59,29 @@ export function bookItems(folder: string, entries: readonly CompileEntry[], orde
       if (slash >= 0) folders.add(rest.slice(0, slash));
       else if (!hidden(rest)) files.push(e);
     }
+    // A folder's own text (0144): first in it, not among what is arranged in it.
+    const textName = dir ? texts(dir, [...folders, ...files.map((f) => nameOf(f.path))]) : null;
+    const text = textName === null ? undefined : files.find((f) => nameOf(f.path) === textName);
+    if (text) {
+      files.splice(files.indexOf(text), 1);
+      if (titleOf.get(text.path)) textTitles.set(dir, titleOf.get(text.path)!);
+    }
+    const own: BookItem[] = text && text.book && !left(text.path) ? [{ kind: 'document', path: text.path, level, text: true }] : [];
     // In the order the tree shows them (its contract, 0143): folders by name, then files by title; then as arranged.
     files.sort(byShownName);
     const byName = [...[...folders].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, folder: true, book: false })), ...files.map((f) => ({ name: nameOf(f.path), folder: false, book: !!f.book }))];
     const shown = inOrder(byName, orders.get(dir));
-    return shown.flatMap((c): BookItem[] => {
+    return [...own, ...shown.flatMap((c): BookItem[] => {
       const path = prefix + c.name;
       if (left(path) || (c.folder && (c.name === '.kuraa' || c.name === '.git'))) return [];
       if (!c.folder) return c.book ? [{ kind: 'document', path, level }] : [];
       const headed = !noHeading.includes(path);
       const inside = walk(path, headed ? level + 1 : level);
       if (!inside.some((i) => i.kind === 'document')) return [];
-      return headed ? [{ kind: 'folder', path, name: c.name, level }, ...inside] : inside;
-    });
+      // Headed by its text's title, where it has text of its own (0144).
+      const name = textTitles.get(path) || c.name;
+      return headed ? [{ kind: 'folder', path, name, level }, ...inside] : inside;
+    })];
   };
   return walk(folder.replace(/\/+$/, ''), 1);
 }

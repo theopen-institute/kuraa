@@ -1,0 +1,22 @@
+{
+  "name": "@kuraa/subdocuments",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/files": "workspace:*",
+    "@kuraa/kernel": "workspace:*",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "@kuraa/format-pandoc": "workspace:*"
+  }
+}

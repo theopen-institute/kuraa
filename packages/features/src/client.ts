@@ -15,6 +15,7 @@ import { wordsClient } from '@kuraa/words/client';
 import { detailsClient } from '@kuraa/details/client';
 import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
+import { subdocumentsClient } from '@kuraa/subdocuments/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -29,6 +30,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   details: detailsClient,
   corkboard: corkboardClient,
   sets: setsClient,
+  subdocuments: subdocumentsClient,
   annotations: annotationsClient,
   code: codeClient,
 };

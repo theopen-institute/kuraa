@@ -58,6 +58,11 @@ export interface FeatureHostOptions {
   marksChanged?(): void;
   /** A workspace file's type, as the client opens it (0123). */
   typeOf(path: string): DocumentType | undefined;
+  /** Navigation's order and place, and ＋'s new document, for every feature (0144). */
+  order?(folder: string): string[] | null;
+  place?(path: string, folder: string, names: string[]): Promise<boolean>;
+  newFile?(folder?: string): Promise<string | null>;
+  deleteFile?(path: string): Promise<void>;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -175,6 +180,26 @@ export function useFeatureHost(o: FeatureHostOptions) {
       set.add(fn);
       contributionListeners.set(feature, set);
       return () => set.delete(fn);
+    },
+    // A folder's own text (0144): the first client half in use that says.
+    folderText: (folder, names) => {
+      for (const f of features.value) {
+        if (!f.feature.folderText) continue;
+        try {
+          const name = f.feature.folderText(folder, names);
+          if (typeof name === 'string' && names.includes(name)) return name;
+        } catch (e) {
+          console.error(`[kuraa] the feature ${f.feature.id} failed to say a folder's text`, e);
+        }
+      }
+      return null;
+    },
+    order: (folder) => o.order?.(folder) ?? null,
+    place: async (path, folder, names) => (await o.place?.(path, folder, names)) ?? false,
+    newFile: async (folder) => (await o.newFile?.(folder)) ?? null,
+    deleteFile: async (path) => {
+      if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
+      await o.deleteFile(path);
     },
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0143). */

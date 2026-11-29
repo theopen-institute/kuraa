@@ -7,6 +7,18 @@ describe('the file tree for the keyboard', () => {
   const files = [file('b.md', 'Beta'), file('a.md', 'Alpha'), file('notes/x.md', 'X'), file('notes/deep/y.md', 'Y'), { path: 'data.bin', type: null }];
   const items = (collapsed: string[] = []): TreeItem[] => visibleItems(buildTree(files), new Set(collapsed));
 
+  it('keeps a folder’s own text apart from what is in it, where the core names one (0144); the top level has none', () => {
+    const texts = (folder: string, names: readonly string[]) => (names.includes('index.md') ? 'index.md' : null);
+    const tree = buildTree([...files, file('notes/index.md', 'Notes, the chapter'), file('index.md', 'Top')], () => null, texts);
+    const notes = tree.folders.get('notes')!;
+    expect(notes.text?.path).toBe('notes/index.md');
+    expect(notes.children.map((c) => c.name)).toEqual(['deep', 'x.md']);
+    expect(tree.text).toBeUndefined();
+    expect(tree.children.map((c) => c.name)).toContain('index.md');
+    // Without the core naming one, it is a file like any other.
+    expect(buildTree([...files, file('notes/index.md', 'N')]).folders.get('notes')!.children.map((c) => c.name)).toContain('index.md');
+  });
+
   it('lists rows as the sidebar shows them: folders first, files by title, nothing in a closed folder', () => {
     expect(items().map((x) => x.path)).toEqual(['notes', 'notes/deep', 'notes/deep/y.md', 'notes/x.md', 'a.md', 'b.md', 'data.bin']);
     expect(items(['notes']).map((x) => x.path)).toEqual(['notes', 'a.md', 'b.md', 'data.bin']);

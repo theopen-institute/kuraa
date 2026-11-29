@@ -187,6 +187,14 @@ label, a status and keywords, kept in its header (`synopsis`, `label`, `status`,
 colour shows by the document in the file tree, and the statuses offered are the workspace's (Settings ›
 Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
 
+A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
+`index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
+heads the folder by that title, its text first. **New document inside** (a document's menu) and dropping a document onto
+another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
+⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
+with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
+and deletes it ([0144](docs/decisions/0144-documents-in-documents.md)).
+
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows

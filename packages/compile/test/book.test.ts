@@ -37,6 +37,36 @@ describe('a folder’s book', () => {
   });
 });
 
+describe('a folder with text of its own (0144)', () => {
+  const entries = [
+    { path: 'novel/one/index.md', title: 'Part One', book: true },
+    { path: 'novel/one/a.md', title: 'Arrival', book: true },
+    { path: 'novel/two/b.md', title: 'Boats', book: true },
+    { path: 'novel/intro/index.md', title: 'Before', book: true },
+  ];
+  const texts = (_folder: string, names: readonly string[]) => (names.includes('index.md') ? 'index.md' : null);
+
+  it('is headed by its text’s title, its text first under it, with no heading of its own', () => {
+    const items = bookItems('novel', entries, new Map([['novel', ['intro', 'one', 'two']]]), [], [], texts);
+    expect(items).toEqual([
+      { kind: 'folder', path: 'novel/intro', name: 'Before', level: 1 },
+      { kind: 'document', path: 'novel/intro/index.md', level: 2, text: true },
+      { kind: 'folder', path: 'novel/one', name: 'Part One', level: 1 },
+      { kind: 'document', path: 'novel/one/index.md', level: 2, text: true },
+      { kind: 'document', path: 'novel/one/a.md', level: 2 },
+      { kind: 'folder', path: 'novel/two', name: 'two', level: 1 },
+      { kind: 'document', path: 'novel/two/b.md', level: 2 },
+    ]);
+    // Its text left out of the book: the folder is still headed by its text's title, as the tree shows it.
+    expect(bookItems('novel', entries, new Map(), ['novel/one/index.md'], [], texts).find((i) => i.path === 'novel/one')).toMatchObject({ name: 'Part One' });
+    const book = joinBook('Novel', [
+      { kind: 'folder', name: 'Part One', level: 1 },
+      { kind: 'document', level: 2, title: null, text: '---\ntitle: Part One\n---\n\nIt began.\n\n# A part of the part\n' },
+    ]);
+    expect(book).toContain('# Part One\n\nIt began.\n\n## A part of the part');
+  });
+});
+
 describe('a book joined', () => {
   it('has its title as its header, folders’ names and documents’ titles as headings at their levels, and documents’ own headings below them', () => {
     const book = joinBook('The "Coast"', [

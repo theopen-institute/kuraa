@@ -159,6 +159,14 @@ const fh = useFeatureHost({
   },
   showFolder: (folder, view) => showFolder(folder, view),
   filesChanged: () => void refreshTree(),
+  // Navigation's order and place, and ＋'s new document (0144): every feature's, as navigation's.
+  order: (folder) => navApp.order(folder),
+  place: (p, folder, names) => navApp.place(p, folder, names),
+  newFile: (folder) => navApp.newFile(folder),
+  deleteFile: async (p) => {
+    await api.value.deleteFile(p);
+    await refreshTree(path.value === p || path.value?.startsWith(`${p}/`) ? null : undefined);
+  },
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).

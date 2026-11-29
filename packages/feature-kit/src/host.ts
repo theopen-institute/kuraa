@@ -69,6 +69,15 @@ export interface HostFeature {
    * component offering its point is off.
    */
   requires?: string[];
+  /**
+   * Which file in a folder is the folder's own text (0144: a document with
+   * documents in it, as `chapter/index.md`), by its name among `names` (what
+   * is directly in the folder); null for none. The core asks the features in
+   * use in turn and takes the first answer, and gives it to every view and
+   * every host half (`folderText`), so a folder with text is the same thing in
+   * the file tree, the corkboard and Compile.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
 }
 
 /**
@@ -342,6 +351,12 @@ export interface FeatureContext {
   contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions?(fn: () => void): () => void;
+  /**
+   * The name of the file that is a folder's own text (0144), among `names`
+   * (what is directly in it), as the features in use say; null for none.
+   * Absent in a core from before it.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
 }
 
 /** A request to one of its routes: /api/features/<id>/<path>. */

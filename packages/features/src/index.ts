@@ -17,6 +17,7 @@
 //   @kuraa/details       a synopsis, label, status and keywords for each document (0094; on by default)
 //   @kuraa/corkboard     a folder as index cards or an outline, in the main area (0096; on by default)
 //   @kuraa/sets          document sets: a folder's documents as a list, with properties from their headers (0142; on by default)
+//   @kuraa/subdocuments  documents with documents in them, a folder's own text (index.md); split and merge (0144; on by default)
 //   @kuraa/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
@@ -33,5 +34,6 @@ import { wordsFeature } from '@kuraa/words';
 import { detailsFeature } from '@kuraa/details';
 import { corkboardFeature } from '@kuraa/corkboard';
 import { setsFeature } from '@kuraa/sets';
+import { subdocumentsFeature } from '@kuraa/subdocuments';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, previewFeature, searchFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, annotationsFeature, codeFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, previewFeature, searchFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, annotationsFeature, codeFeature];

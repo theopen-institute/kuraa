@@ -94,6 +94,8 @@ export interface TreeContext {
   over: Ref<string | null>;
   /** The row it would land beside (0093), and on which side: a line there. */
   beside: Ref<{ path: string; side: 'before' | 'after' } | null>;
+  /** A document's row it would be dropped onto, for a component to take (0143). */
+  onto: Ref<string | null>;
   /** Features' marks on a file or folder (its path ending in `/`). */
   marksOf(path: string): FileMark[];
   select(path: string): void;

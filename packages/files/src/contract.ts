@@ -3,6 +3,7 @@
 // no framework and no state: the folders and files in the order the tree shows
 // them (0093), for a corkboard, a set's list, a book. A component imports
 // another only through its /contract.
+import { extensionPoint } from '@kuraa/feature-kit';
 import type { NavigationFile } from '@kuraa/feature-kit/client';
 
 type TreeFile = NavigationFile;
@@ -29,6 +30,24 @@ export function inOrder<T extends { name: string }>(byName: readonly T[], order:
   return [...first, ...byName.filter((c) => !placed.has(c))];
 }
 
+/**
+ * What the tree does with a row dropped onto a document's row (0143, 0144):
+ * the tree itself moves what is dropped onto a folder, and places what is
+ * dropped between rows; onto a document, it does nothing of its own. A
+ * contribution may take such drops (`files.rows`): the first whose `canDrop`
+ * says yes shows the row as a place to drop, and the first whose `drop` takes
+ * it has it.
+ */
+export interface RowExtension {
+  /** Whether `dragged` (a file or folder) may be dropped onto `onto` (a document's path). */
+  canDrop?(dragged: string, onto: string): boolean;
+  /** `dragged` dropped onto `onto`: done (true), or not this contribution's to take (false). */
+  drop?(dragged: string, onto: string): Promise<boolean>;
+}
+
+/** The tree's rows (0143): `contribute(ROWS, { canDrop, drop })`. */
+export const ROWS = extensionPoint<RowExtension>('files.rows', 1);
+
 /** A row's content: a folder, or a file. */
 export type Child = { name: string; folder: Folder; file?: undefined } | { name: string; file: TreeFile; folder?: undefined };
 
@@ -37,12 +56,17 @@ export interface Folder {
   path: string;
   folders: Map<string, Folder>;
   files: TreeFile[];
+  /** Its own text (0144: a document with documents in it), kept apart from what is in it; absent for none. */
+  text?: TreeFile;
   /** What is in it, in the order shown (0093): as arranged, where it has an order; then by name, folders first. */
   children: Child[];
 }
 
 /** A folder's order, as people arranged it: the names of what is in it ('' the top level); null where it has none. */
 export type Orders = (folder: string) => readonly string[] | null;
+
+/** The name of a folder's own text among the names in it (0144), as the core says (`folderText`); null for none. */
+export type FolderTexts = (folder: string, names: readonly string[]) => string | null;
 
 /**
  * Folders the app keeps for itself, not shown in the sidebar: .kuraa holds the
@@ -55,8 +79,12 @@ const shown = (path: string) => !APP_FOLDERS.some((d) => path === d || path.star
 /** git keeps no empty folders: a new folder holds this, which the sidebar does not show. */
 const PLACEHOLDER = '.gitkeep';
 
-/** The workspace's files as folders, each one's children in the order shown. */
-export function buildTree(files: TreeFile[], orders: Orders = () => null): Folder {
+/**
+ * The workspace's files as folders, each one's children in the order shown; a
+ * folder's own text (0144), where `texts` names one, kept as its `text`, not
+ * among its children. The top level has none.
+ */
+export function buildTree(files: TreeFile[], orders: Orders = () => null, texts: FolderTexts = () => null): Folder {
   const root: Folder = { name: '', path: '', folders: new Map(), files: [], children: [] };
   for (const f of files.filter((x) => shown(x.path))) {
     const parts = f.path.split('/');
@@ -72,6 +100,14 @@ export function buildTree(files: TreeFile[], orders: Orders = () => null): Folde
     if (parts[parts.length - 1] !== PLACEHOLDER) dir.files.push(f);
   }
   const sort = (dir: Folder) => {
+    if (dir.path) {
+      const name = texts(dir.path, [...dir.folders.keys(), ...dir.files.map((f) => nameOf(f.path))]);
+      const text = name === null ? undefined : dir.files.find((f) => nameOf(f.path) === name);
+      if (text) {
+        dir.text = text;
+        dir.files = dir.files.filter((f) => f !== text);
+      }
+    }
     dir.files.sort(byShownName);
     const byName: Child[] = [
       ...[...dir.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((folder) => ({ name: folder.name, folder })),

@@ -19,10 +19,11 @@ export interface DocumentCard {
   target: number | null;
 }
 
-/** A folder's card: its documents and their words, all through it. */
+/** A folder's card: its documents and their words, all through it; its own text's synopsis, where it has text (0144). */
 export interface FolderCard {
   documents: number;
   words: number;
+  synopsis?: string | null;
 }
 
 /** What a folder's cards show ('' the top level): its documents', and its folders'. */
@@ -30,7 +31,18 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
   const prefix = folder ? `${folder}/` : '';
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
-  for (const p of await ctx.list()) {
+  const all = await ctx.list();
+  // Each folder's own text (0144), as the core says: by folder, asked once.
+  const texts = new Map<string, string | null>();
+  const textOf = (sub: string): string | null => {
+    if (!texts.has(sub)) {
+      const names = [...new Set(all.filter((p) => p.startsWith(`${sub}/`)).map((p) => p.slice(sub.length + 1).split('/')[0]!))];
+      const name = ctx.folderText?.(sub, names) ?? null;
+      texts.set(sub, name === null ? null : `${sub}/${name}`);
+    }
+    return texts.get(sub)!;
+  };
+  for (const p of all) {
     // Documents of prose (0123): those whose type says what a reader reads. Not a file kept beside a document (0124:
     // any feature's companion, a document's own files; belongsTo, 0136: documentOf knows only this feature's, and it has none).
     const type = p.startsWith(prefix) && ctx.belongsTo(p) === null ? ctx.typeOf(p) : undefined;
@@ -47,6 +59,7 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
       const f = folders[sub] ?? { documents: 0, words: 0 };
       f.documents++;
       f.words += words;
+      if (textOf(sub) === p) f.synopsis = detailsOfText(type, text).synopsis;
       folders[sub] = f;
     }
   }

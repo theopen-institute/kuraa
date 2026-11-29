@@ -88,6 +88,15 @@ export interface ClientFeature {
    * hidden by this person). What it requires is its host half's (`requires`).
    */
   contributes?: Contribution[];
+  /**
+   * Which file in a folder is the folder's own text (0144: a document with
+   * documents in it, as `chapter/index.md`), by its name among `names` (what
+   * is directly in the folder); null for none. The core asks the features in
+   * use in turn and takes the first answer, and gives it to every view and
+   * every host half (`folderText`), so a folder with text is the same thing in
+   * the file tree, the corkboard and Compile.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
 }
 
 /**
@@ -331,6 +340,29 @@ export interface FeatureClientContext {
   contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
   onContributions?(fn: () => void): () => void;
+  /**
+   * The name of the file that is a folder's own text (0144), among `names`
+   * (what is directly in it), as the features in use say; null for none.
+   * Absent in a core from before it.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
+  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. Absent in a core from before it (0144). */
+  order?(folder: string): string[] | null;
+  /**
+   * Put a file or folder in a folder ('' the top) at a place, as navigation
+   * does (0093): moved there if it is elsewhere, the folder's order made
+   * `names`. Whether it was done. Absent in a core from before it (0144).
+   */
+  place?(path: string, folder: string, names: string[]): Promise<boolean>;
+  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. Absent in a core from before it (0144). */
+  newFile?(folder?: string): Promise<string | null>;
+  /**
+   * Delete a file (or a folder, all in it), as navigation's Delete… does once
+   * the person says so, without asking: the feature has asked (0144: merging).
+   * Committed; anyone with it open is told. Rejects, saying why, where it
+   * cannot be. Absent in a core from before it.
+   */
+  deleteFile?(path: string): Promise<void>;
 }
 
 /** A feature's mark on a file or folder in navigation (0093). */

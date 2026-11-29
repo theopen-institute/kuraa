@@ -696,7 +696,22 @@ export class HostFeatures {
         this.contributionListeners.set(f.id, set);
         return () => set.delete(fn);
       },
+      folderText: (folder, names) => this.folderText(folder, names),
     };
+  }
+
+  /** The name of a folder's own text (0144), as the first feature on that says; null for none. A feature that throws says nothing. */
+  folderText(folder: string, names: readonly string[]): string | null {
+    for (const f of this.loaded.values()) {
+      if (!f.folderText || !this.isOn(f.id)) continue;
+      try {
+        const name = f.folderText(folder, names);
+        if (typeof name === 'string' && names.includes(name)) return name;
+      } catch (e) {
+        this.port.log(`${f.id}: folderText: ${(e as Error).message}`);
+      }
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------

@@ -60,6 +60,13 @@ export interface FeatureApp {
   contributions<T>(feature: ClientFeature, point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told, for a feature, when the client halves in use change (0143). */
   onContributions(feature: string, fn: () => void): () => void;
+  /** The name of a folder's own text, as the first client half in use that says (0144). */
+  folderText(folder: string, names: readonly string[]): string | null;
+  /** Navigation's order and place, and ＋'s new document, for every feature (0144). */
+  order(folder: string): string[] | null;
+  place(path: string, folder: string, names: string[]): Promise<boolean>;
+  newFile(folder?: string): Promise<string | null>;
+  deleteFile(path: string): Promise<void>;
 }
 
 /** What hosts tell features' client halves, passed on to whoever listens (Editor.vue hears it from rooms). */
@@ -234,6 +241,11 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     typeOf: (path) => app.typeOf(path),
     contributions: (point) => app.contributions(feature, point),
     onContributions: (fn) => app.onContributions(feature.id, fn),
+    folderText: (folder, names) => app.folderText(folder, names),
+    order: (folder) => app.order(folder),
+    place: (path, folder, names) => app.place(path, folder, names),
+    newFile: (folder) => app.newFile(folder),
+    deleteFile: (path) => app.deleteFile(path),
   };
 }
 

@@ -580,6 +580,9 @@ importers:
       '@kuraa/sidebar':
         specifier: workspace:*
         version: link:../sidebar
+      '@kuraa/subdocuments':
+        specifier: workspace:*
+        version: link:../subdocuments
       '@kuraa/words':
         specifier: workspace:*
         version: link:../words
@@ -820,6 +823,9 @@ importers:
       '@kuraa/sets':
         specifier: workspace:*
         version: link:../sets
+      '@kuraa/subdocuments':
+        specifier: workspace:*
+        version: link:../subdocuments
       '@kuraa/sync-git':
         specifier: workspace:*
         version: link:../sync-git
@@ -1035,6 +1041,31 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/subdocuments:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/files':
+        specifier: workspace:*
+        version: link:../files
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
 
   packages/sync-git:
     dependencies:

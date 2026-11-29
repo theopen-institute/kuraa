@@ -4,7 +4,7 @@
 // ＋; and a layout of its own, which gives no navigation (the core's menu at the
 // upper left stays).
 import { expect, test, type Page } from '@playwright/test';
-import { E2E } from './env.js';
+import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -113,6 +113,61 @@ test('a note said again is shown again; one that is not about the open document 
     await expect(notice).toHaveCount(0);
   } finally {
     await marksOn(page, false);
+  }
+});
+
+test('a feature turned on while someone is writing leaves them where they were (0135)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `where-${id}.md`;
+  const filler = Array.from({ length: 60 }, (_, i) => `Line ${i} of the notes.`).join('\n\n');
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Where ${id}\n---\n\n${filler}\n\nSecond line here.\n` }) })).status).toBe(201);
+  // Turned on or off from elsewhere. The page asks which features are on when it hears the files changed:
+  // someone else, in a page of their own, makes a document.
+  const bo = await page.context().newPage();
+  await bo.goto(`/?token=${E2E.token}&name=Bo`);
+  await expect(bo.getByRole('button', { name: 'New document', exact: true })).toBeVisible();
+  const turn = async (on: boolean) => {
+    const res = await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Bo', email: 'bo@example.org', color: '#123456' } }) });
+    await bo.getByRole('button', { name: 'New document', exact: true }).click();
+    await expect(bo.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+    await bo.keyboard.type(`Elsewhere ${id}`);
+    return res;
+  };
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  const last = editor.locator('p', { hasText: 'Second' });
+  await last.click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press(KEYS.lineStart);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(' typed');
+  await expect(last).toHaveText('Second typed line here.');
+  const scrolled = await page.locator('.editor-scroll').evaluate((el) => el.scrollTop);
+  expect(scrolled).toBeGreaterThan(100);
+  try {
+    // Turned on by someone else in the workspace: the document is opened again with it, under the person writing.
+    expect((await turn(true)).status).toBe(200);
+    await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible({ timeout: 15_000 });
+    await expect(editor).toBeFocused();
+    expect(await page.locator('.editor-scroll').evaluate((el) => el.scrollTop)).toBe(scrolled);
+    await page.keyboard.type(' again');
+    await expect(last).toHaveText('Second typed again line here.');
+
+    // In the title too: the caret where it was in it.
+    const title = editor.locator('h1.doc-title');
+    await title.click();
+    await page.keyboard.press(KEYS.lineStart);
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    expect((await turn(false)).status).toBe(200);
+    await expect(page.locator('.editor-scroll[data-features="marks"]')).toHaveCount(0, { timeout: 15_000 });
+    await expect(title).toBeFocused();
+    await page.keyboard.type('abouts');
+    await expect(title).toHaveText(`Whereabouts ${id}`);
+  } finally {
+    await turn(false);
   }
 });
 

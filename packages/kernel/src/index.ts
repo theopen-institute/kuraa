@@ -210,7 +210,7 @@ export class TypeRegistry {
 }
 
 export type HookEvent =
-  | 'open' | 'change' | 'save' | 'commit' | 'pull' | 'merge' | 'rename' | 'delete' | 'settings';
+  | 'open' | 'change' | 'save' | 'commit' | 'pull' | 'merge' | 'rename' | 'delete' | 'settings' | 'disk';
 
 export interface HookHandler<P> {
   order?: number;

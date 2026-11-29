@@ -1,6 +1,7 @@
-// Searching the workspace (@kuraa/search's host half, 0124): tracked and
+// Searching the workspace (@kuraa/search's host half, 0124, 0152): tracked and
 // untracked text files as .gitignore leaves them, never through links, not
-// binary or large files; open documents as they are being edited.
+// binary or large files; open documents as they are being edited; by words,
+// from an index kept as files change, or for exact text.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -57,26 +58,75 @@ describe('search', () => {
     rmSync(outside, { recursive: true, force: true });
   });
 
-  it('finds a phrase in text files, tracked or not, and nothing else', async () => {
+  it('finds words in text files, tracked or not, and nothing else', async () => {
     const r = await search('tide');
-    expect(paths(r)).toEqual(['code.R', 'draft.txt', 'notes.md']);
+    expect(r.mode).toBe('words');
+    expect(paths(r).sort()).toEqual(['code.R', 'draft.txt', 'notes.md']);
     expect(r.truncated).toBe(false);
     const notes = r.files.find((f) => f.path === 'notes.md')!;
-    expect(notes).toMatchObject({ type: 'pandoc-markdown', title: 'Field notes', live: false });
-    expect(notes.matches).toEqual([
-      { line: 7, column: 4, at: 4, text: 'The Tide was out.' },
-      { line: 9, column: 4, at: 4, text: 'The tide came back.' },
+    expect(notes).toMatchObject({ type: 'pandoc-markdown', title: 'Field notes', live: false, more: false });
+    expect(notes.lines).toEqual([
+      { line: 7, text: 'The Tide was out.', marks: [[4, 8]], at: 4, found: 'Tide' },
+      { line: 9, text: 'The tide came back.', marks: [[4, 8]], at: 4, found: 'tide' },
     ]);
-    expect(r.files.find((f) => f.path === 'code.R')).toMatchObject({ type: 'text', matches: [{ line: 1, column: 2 }] });
+    expect(r.files.find((f) => f.path === 'code.R')).toMatchObject({ type: 'text', lines: [{ line: 1, marks: [[2, 6]] }] });
     expect(r.files.find((f) => f.path === 'code.R')).not.toHaveProperty('title');
   });
 
-  it('matches case when asked, and takes phrases that look like options or patterns literally', async () => {
-    expect((await search('Tide', true)).files.flatMap((f) => f.matches.map((m) => m.text))).toEqual(['The Tide was out.']);
-    expect((await search('--help')).files).toEqual([]);
-    expect((await search('x <- 1')).files.map((f) => f.path)).toEqual(['code.R']);
+  it('finds every word, in any order and any of its forms, the best first', async () => {
+    writeFileSync(join(dir, 'houses.md'), '---\ntitle: Am Meer\nlang: de\n---\n\nDie Häuser stehen am Wasser.\n');
+    writeFileSync(join(dir, 'tides.md'), '---\ntitle: Tides\nlang: en\n---\n\nWe measured the tides twice.\n');
+    // In another order, and as another form of the word (stemmed in the document's language and the query's).
+    expect(paths(await search('back tide')).sort()).toEqual(['notes.md']);
+    expect(paths(await search('Haus'))).toEqual(['houses.md']);
+    expect((await search('haus')).files[0]!.lines[0]).toMatchObject({ found: 'Häuser' });
+    expect(paths(await search('measuring'))).toEqual(['tides.md']);
+    // A typo, and a word still being typed.
+    expect(paths(await search('measurd '))).toEqual(['tides.md']);
+    expect(paths(await search('meas'))).toEqual(['tides.md']);
+    // A word in the title counts for more: the document named for it first.
+    expect(paths(await search('tides'))[0]).toBe('tides.md');
+    // A phrase as written.
+    expect(paths(await search('"tide came"'))).toEqual(['notes.md']);
+    expect(paths(await search('"came tide"'))).toEqual([]);
+  });
+
+  it('matches exact text and its case when asked, and takes text that looks like options or patterns literally', async () => {
+    const exact = await search('Tide', true);
+    expect(exact.mode).toBe('exact');
+    expect(exact.files.flatMap((f) => f.lines.map((l) => l.text))).toEqual(['The Tide was out.']);
+    expect((await search('ide was', true)).files.map((f) => f.path)).toEqual(['notes.md']);
+    expect((await search('--help', true)).files).toEqual([]);
+    expect((await search('x <- 1', true)).files.map((f) => f.path)).toEqual(['code.R']);
+    expect((await search('.*', true)).files).toEqual([]);
+    // By words, text of no words is a phrase.
+    expect((await search('<-')).files.map((f) => f.path)).toEqual(['code.R']);
     expect((await search('.*')).files).toEqual([]);
     expect((await api('/api/features/search/search?q=')).status).toBe(400);
+  });
+
+  it('lists files found by words a page at a time, saying how many there are', async () => {
+    for (let i = 0; i < 35; i++) writeFileSync(join(dir, `crab-${String(i).padStart(2, '0')}.txt`), `crab ${'crab '.repeat(i)}\n`);
+    const first = await search('crab');
+    expect(first).toMatchObject({ truncated: true, total: 35 });
+    expect(first.files).toHaveLength(30);
+    // The file with the word most often first.
+    expect(first.files[0]!.path).toBe('crab-34.txt');
+    const rest = (await (await api('/api/features/search/search?q=crab&from=30')).json()) as SearchResult;
+    expect(rest).toMatchObject({ truncated: false, total: 35 });
+    expect(new Set([...paths(first), ...paths(rest)]).size).toBe(35);
+    // With a phrase, how many is not known before the files are read.
+    expect(await search('"crab crab"')).toMatchObject({ truncated: true, total: null });
+  });
+
+  it('keeps up with files added, changed and deleted outside the app', async () => {
+    expect(paths(await search('lugworm'))).toEqual([]);
+    writeFileSync(join(dir, 'worms.txt'), 'a lugworm cast\n');
+    expect(paths(await search('lugworm'))).toEqual(['worms.txt']);
+    writeFileSync(join(dir, 'draft.txt'), 'lugworm tables\n');
+    await expect.poll(async () => paths(await search('lugworm')).sort(), { timeout: 5000 }).toEqual(['draft.txt', 'worms.txt']);
+    rmSync(join(dir, 'worms.txt'));
+    expect(paths(await search('lugworm'))).toEqual(['draft.txt']);
   });
 
   it('finds what is being typed in an open document before it reaches the file', async () => {
@@ -93,6 +143,6 @@ describe('search', () => {
     c.write(new Transform(doc).insert(pos, pandocMarkdown.schema.text('Seagrass and ')).doc);
     await new Promise((r) => setTimeout(r, 200));
     const r = await search('seagrass');
-    expect(r.files).toMatchObject([{ path: 'notes.md', live: true, matches: [{ line: 9, text: 'Seagrass and The tide came back.' }] }]);
+    expect(r.files).toMatchObject([{ path: 'notes.md', live: true, lines: [{ line: 9, text: 'Seagrass and The tide came back.', found: 'Seagrass' }] }]);
   });
 });

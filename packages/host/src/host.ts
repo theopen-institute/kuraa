@@ -1837,6 +1837,8 @@ export class Host {
     this.onBranch = st.branch;
     // Spaces follow the branch by name.
     if (from !== st.branch) await this.spaces.refresh(st.branch);
+    // Another branch, or a git operation over: any file may differ (0152).
+    if ((from && from !== st.branch) || resumed) void this.features.emit('disk', { paths: [], all: true });
     if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
     else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.
@@ -1898,6 +1900,8 @@ export class Host {
         if (prev) clearTimeout(prev);
         this.watchTimers.set(rel, setTimeout(() => {
           this.watchTimers.delete(rel);
+          // Features are told of a file's change on the disk (0152: Search keeps its index by it).
+          if (!gitFile) void this.features.emit('disk', { paths: [rel], all: false });
           (gitFile ? this.checkGit() : this.checkPath(rel)).catch((e) => this.log(`checking ${rel} failed: ${e}`));
         }, 50));
       }, (err) => {

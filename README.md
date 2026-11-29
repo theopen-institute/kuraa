@@ -249,7 +249,9 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed; a result opens the file at the match, [0042](docs/decisions/0042-search.md)) is beside **+**
+typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
+the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+[0152](docs/decisions/0152-search-by-words.md)) is beside **+**
 at the top of the sidebar ([decision 0065](docs/decisions/0065-no-menu.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).

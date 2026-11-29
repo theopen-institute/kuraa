@@ -163,6 +163,12 @@ export interface FeatureEvents {
   delete: { path: string; folder: boolean };
   /** The workspace's settings for the feature changed (here or in a merge). */
   settings: { settings: FeatureSettings };
+  /**
+   * Files on this device's disk changed, as watching them sees it (0152): written by another program, by git run
+   * outside the app, or by the app itself (they are not told apart). `all`: anything may have changed, not only
+   * `paths` (a branch was switched, or a git operation ended). Where the system cannot watch the folder, nothing is said.
+   */
+  disk: { paths: string[]; all: boolean };
 }
 
 export type FeatureEvent = keyof FeatureEvents;

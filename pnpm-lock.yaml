@@ -574,6 +574,9 @@ importers:
       '@kuraa/preview':
         specifier: workspace:*
         version: link:../preview
+      '@kuraa/quickopen':
+        specifier: workspace:*
+        version: link:../quickopen
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
@@ -916,6 +919,21 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
+  packages/quickopen:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      fuzzysort:
+        specifier: ^4.0.2
+        version: 4.0.2
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2222,6 +2240,9 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  fuzzysort@4.0.2:
+    resolution: {integrity: sha512-3c7yD6rK1EXIsqpcu1ZVzXJugODWNMzvUij6yTiziaAHrpNS8kzFOI9mJLE8pmG4K9JOaVgzQRgklfOEk8f4Tg==}
 
   generate-object-property@2.0.0:
     resolution: {integrity: sha512-KwuURPyqn2Mz8DdV29pJwQu0Y7tcsbkULr82eeOcY/ZllFK6I9Wm8dsRByIu7CKWlFi9BdW1b3mcXMp/kQBQsw==}
@@ -4205,6 +4226,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  fuzzysort@4.0.2: {}
 
   generate-object-property@2.0.0:
     dependencies:

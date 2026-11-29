@@ -35,6 +35,7 @@ describe('search', () => {
     git(dir, 'config', 'user.email', 't@example.org');
     writeFileSync(join(dir, 'notes.md'), '---\ntitle: Field notes\n---\n\n# Day one\n\nThe Tide was out.\n\nThe tide came back.\n');
     writeFileSync(join(dir, 'code.R'), '# tide model\nx <- 1\n');
+    writeFileSync(join(dir, 'tides.csv'), 'site,tide\nA,high\n');
     writeFileSync(join(dir, '.gitignore'), '*.log\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
@@ -97,6 +98,8 @@ describe('search', () => {
     expect(exact.mode).toBe('exact');
     expect(exact.files.flatMap((f) => f.lines.map((l) => l.text))).toEqual(['The Tide was out.']);
     expect((await search('ide was', true)).files.map((f) => f.path)).toEqual(['notes.md']);
+    // CSV files are not searched, even for exact text.
+    expect((await search('site,tide', true)).files).toEqual([]);
     expect((await search('--help', true)).files).toEqual([]);
     expect((await search('x <- 1', true)).files.map((f) => f.path)).toEqual(['code.R']);
     expect((await search('.*', true)).files).toEqual([]);

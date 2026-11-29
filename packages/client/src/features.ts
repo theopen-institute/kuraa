@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { FEATURE_API_VERSION, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -40,6 +40,9 @@ export interface FeatureApp {
   pageAlone(): boolean;
   onPageAlone(fn: (on: boolean) => void): () => void;
   openFile(path: string, at?: { from: number; to: number }): void;
+  /** The workspace's files, as the file tree has them (0157), and being told when they change. */
+  files(): NavigationFile[];
+  onFilesChange(fn: () => void): () => void;
   openMatch(path: string, target: MatchTarget): void;
   /** The host's own calls, offered to components (0089). */
   host: CoreHost;
@@ -231,6 +234,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     pageAlone: () => app.pageAlone(),
     onPageAlone: (fn) => app.onPageAlone(fn),
     openFile: (path, at) => app.openFile(path, at),
+    files: () => app.files(),
+    onFilesChange: (fn) => app.onFilesChange(fn),
     onMessage: (fn) => messages.on(feature.id, fn),
     openMatch: (path, target) => app.openMatch(path, target),
     host: servicesFor(feature, app.host),

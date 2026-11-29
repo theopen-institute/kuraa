@@ -253,7 +253,9 @@ them, when it was last saved and kept in the history. **Search** (⇧⌘F: every
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is the field under the workspace's name: what it finds
-is listed in the files' place until the field is cleared (Escape, or ×: [0156](docs/decisions/0156-the-sidebars-header.md)). There is no Sync button:
+is listed in the files' place until the field is cleared (Escape, or ×: [0156](docs/decisions/0156-the-sidebars-header.md));
+CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
+([0157](docs/decisions/0157-quick-open.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
 

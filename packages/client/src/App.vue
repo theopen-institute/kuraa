@@ -155,6 +155,9 @@ const fh = useFeatureHost({
   ui: { askText, askConfirm, notify: (text, kind = 'info') => (notice.value = { kind, text }) },
   openFile: (p, at) => void openAtText(p, at),
   openMatch: (p, target) => void openMatch(p, target),
+  // The files as the file tree has them, for every component (0157).
+  files: () => shownFiles.value,
+  onFilesChange: (fn) => navEvents.files.add(fn),
   moveFile: async (from, to) => {
     await api.value.renameFile(from, to);
     // The open file follows: itself moved, or inside a folder that moved.

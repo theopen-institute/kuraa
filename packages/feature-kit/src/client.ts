@@ -394,6 +394,12 @@ export interface FileMark {
   muted?: boolean;
   /** A colour (CSS), drawn as a dot by the name where there is no icon (0094: a document's label). */
   color?: string;
+  /**
+   * On a folder: the folder is one thing, not a container to open (0149: a document set, seen in its
+   * own view). Navigation draws this mark's icon in place of the folder's, and does not open the
+   * folder to list what is in it; clicked, the folder is shown.
+   */
+  whole?: boolean;
   /** For tests. */
   testid?: string;
 }

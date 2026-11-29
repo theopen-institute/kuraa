@@ -76,11 +76,32 @@ const toggle = (folder: string) => {
   if (collapsed.value.has(folder)) expand(folder);
   else collapse(folder);
 };
-/** Every folder a path is in, opened. */
+/** A folder that is one thing (0149: a document set): never opened here, what is in it shown in its own view. */
+const isWhole = (folder: string) => {
+  void changes.value;
+  return ctx.marks(`${folder}/`).some((m) => m.whole);
+};
+/** The outermost whole folder a path is in, if it is in one. */
+function wholeFolderOf(path: string | null): string | null {
+  if (!path) return null;
+  const parts = path.replace(/\/+$/, '').split('/');
+  for (let i = 1; i < parts.length; i++) {
+    const folder = parts.slice(0, i).join('/');
+    if (isWhole(folder)) return folder;
+  }
+  return null;
+}
+/** A folder closed, or never opened: what is in it is not drawn. */
+const shut = (folder: string) => collapsed.value.has(folder) || isWhole(folder);
+/** Every folder a path is in, opened (up to a whole one, which stays as it is). */
 function revealFolderOf(path: string | null) {
   if (!path) return;
   const parts = path.replace(/\/+$/, '').split('/');
-  for (let i = 1; i < parts.length; i++) expand(parts.slice(0, i).join('/'));
+  for (let i = 1; i < parts.length; i++) {
+    const folder = parts.slice(0, i).join('/');
+    if (isWhole(folder)) return;
+    expand(folder);
+  }
 }
 
 // Made or moved somewhere: its folder opens. A folder renamed: open or closed as it was, under its new name.
@@ -129,7 +150,7 @@ function landing(e: DragEvent, folder: string, row?: { path: string; folder: boo
   const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
   const y = box.height ? (e.clientY - box.top) / box.height : 0.5;
   // A folder's row: its top edge before it, its bottom edge (while closed) after it, the rest into it.
-  if (row.folder && y >= 0.3 && (y <= 0.7 || !collapsed.value.has(row.path))) return canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
+  if (row.folder && y >= 0.3 && (y <= 0.7 || !shut(row.path))) return canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
   // A document's row: its middle onto it, where a component takes such a drop (0146).
   if (!row.folder && y >= 0.3 && y <= 0.7 && from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
   const side = row.folder ? (y < 0.3 ? 'before' : 'after') : y < 0.5 ? 'before' : 'after';
@@ -171,7 +192,7 @@ function dragOver(e: DragEvent, folder: string, row?: { path: string; folder: bo
   folder = at.folder;
   // Hovering a closed folder opens it after a moment.
   // Once it has opened, it may open again (closed and hovered in another drag).
-  if (!at.beside && folder && collapsed.value.has(folder) && opening?.folder !== folder) {
+  if (!at.beside && folder && collapsed.value.has(folder) && !isWhole(folder) && opening?.folder !== folder) {
     stopOpening();
     opening = {
       folder,
@@ -295,13 +316,16 @@ function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top')
 // The keyboard: one row in the Tab order (the one last focused, else the open
 // file, else the first), the arrows and the rest from treeKey.
 const list = useTemplateRef<HTMLUListElement>('list');
-const items = computed(() => visibleItems(tree.value, collapsed.value));
+const items = computed(() => visibleItems(tree.value, collapsed.value, isWhole));
 const lastFocused = ref<string | null>(null);
 const tabStop = computed<string | null>({
   get: () => {
     const shown = (p: string | null) => !!p && items.value.some((x) => x.path === p);
     if (shown(lastFocused.value)) return lastFocused.value;
     if (shown(selected.value)) return selected.value;
+    // The open document in a whole folder: that folder's row.
+    const whole = wholeFolderOf(selected.value);
+    if (shown(whole)) return whole;
     return items.value[0]?.path ?? null;
   },
   set: (p) => {
@@ -332,6 +356,7 @@ function onTreeKey(e: KeyboardEvent) {
     case 'focus': void focusRow(action.path); break;
     case 'expand': expand(action.path); break;
     case 'collapse': collapse(action.path); break;
+    case 'show': ctx.showFolder(action.path); break;
     case 'open': {
       const file = files.value.find((f) => f.path === action.path);
       if (file?.type) ctx.open(action.path);
@@ -368,6 +393,7 @@ provide(TREE, {
     void changes.value;
     return ctx.marks(path);
   },
+  wholeFolderOf,
   select: (path) => ctx.open(path),
   showConflicts: (path) => ctx.openConflicts(path),
   prefetch: (path, now) => ctx.prefetch(path, now),
@@ -435,6 +461,12 @@ revealFolderOf(selected.value);
 .tree-dir.with-text.selected > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
 .tree-dir.with-text > .tree-dir-row .tree-folder { color: var(--text); }
 .tree-dir.with-text.untitled > .tree-dir-row .tree-name { color: var(--muted); font-style: italic; }
+/* A folder that is one thing (0149: a document set): drawn as a document is, by its mark's icon, never opened;
+   marked as the open file is while one of its documents is open. */
+.tree-dir.whole > .tree-dir-row .tree-folder { color: var(--text); }
+.tree-dir.whole.selected > .tree-dir-row { background: var(--selected); }
+.tree-dir.whole.selected > .tree-dir-row .tree-folder { font-weight: 600; }
+.tree-dir.whole .tree-fold:hover { background: none; }
 /* A document's row a component would take a drop onto (0146). */
 .tree-file.drop-onto > .tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */

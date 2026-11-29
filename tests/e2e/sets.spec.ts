@@ -37,6 +37,11 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // are open to choose them.
   await expect(page.getByTestId('set-title')).toHaveText(folder);
   await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
+  // Its list icon in place of the folder's (0149), and never opened in the tree: its documents are in its list.
+  await expect(page.getByTestId(`fold:${folder}`)).toHaveCount(0);
+  await expect(page.getByTestId(`folder:${folder}`).locator('.tree-fold')).toHaveAttribute('data-testid', `mark:set:${folder}`);
+  await expect(page.getByTestId(`file:${folder}/milk.md`)).toHaveCount(0);
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).not.toHaveAttribute('aria-expanded');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
   await expect(page.getByTestId(`set-body:${folder}/milk.md`)).toHaveText('Semi-skimmed, two litres.');
   await expect(page.getByTestId('set-columns')).toBeVisible();
@@ -56,11 +61,11 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
 
-  // A document added by its title: its title alone in its header, in the list and the file tree.
+  // A document added by its title: its title alone in its header, in the list (not in the tree, 0149).
   await page.getByTestId('set-new').fill('Call the plumber');
   await page.getByTestId('set-new').press('Enter');
   await expect(page.getByTestId(`set-row:${folder}/call-the-plumber.md`)).toBeVisible();
-  await expect(page.getByTestId(`file:${folder}/call-the-plumber.md`)).toBeVisible();
+  await expect(page.getByTestId(`file:${folder}/call-the-plumber.md`)).toHaveCount(0);
   expect(readIn(`${folder}/call-the-plumber.md`)).toBe('---\ntitle: Call the plumber\n---\n\n');
   await expect(page.getByTestId('set-new')).toHaveValue('');
 
@@ -104,6 +109,8 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // A document opened from its row; the folder clicked again shows its list, not the corkboard.
   await page.getByTestId(`set-open:${folder}/milk.md`).click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
+  // Its set's row marked as the open document is, the document not in the tree.
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();
   await expect(page.getByTestId(`set-view:sets:list`)).toHaveAttribute('aria-pressed', 'true');

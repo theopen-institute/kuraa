@@ -88,7 +88,8 @@ set…**, asking a name, the folder made with the file. A set starts with no col
 at once with **Columns** open, to choose them (as whenever a set with none is shown). There are no
 templates: a to-do list is a set with a checkbox column whose default is unchecked.
 
-**Shown when clicked.** A set's folder is marked in the file tree (a list's icon) and, clicked, shows
+**Shown when clicked.** A set's folder is marked in the file tree (a list's icon; *revised* in 0149:
+the list's icon in place of the folder's, and the folder never opened in the tree) and, clicked, shows
 as its list, whichever view was shown last for other folders; the corkboard and the outline are
 still a click away in the views' switch. Its folders above it head the list, as the corkboard's do.
 

@@ -84,6 +84,6 @@ export const setsClient = defineClientFeature({
   marks(path): FileMark | null {
     if (!path.endsWith('/')) return null;
     const folder = path.replace(/\/+$/, '');
-    return sets.value.has(folder) ? { label: S.mark, icon: LIST, testid: `mark:set:${folder}` } : null;
+    return sets.value.has(folder) ? { label: S.mark, icon: LIST, whole: true, testid: `mark:set:${folder}` } : null;
   },
 });

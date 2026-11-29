@@ -13,7 +13,7 @@
 // makes, which beforeAll makes unless KURAA_TAURI_BUILT=1), on macOS, Windows and
 // Linux (where a display is needed: xvfb-run in CI, and in apps/tauri/scripts/test-linux.mjs).
 import { expect, test } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,7 @@ import { basename, delimiter, join, resolve } from 'node:path';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { NOTES } from './env.js';
-import { APP_PAGES, launchTauri, TAURI_NODE, type Launched } from './tauri-app.js';
+import { APP_PAGES, launchTauri, TAURI_APP, TAURI_NODE, type Launched } from './tauri-app.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -337,6 +337,41 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.emit('update-ready', '9.9.9');
     await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.9 is ready');`));
     expect((await textOf(app, 'update-restart')).trim()).toBe('Restart now');
+  } finally {
+    await app.quit();
+  }
+});
+
+test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0135)', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const [first, second] = [makeRepo(), makeRepo()];
+  const app = await launchTauri({ args: ['--open', first], timings: TIMINGS, data });
+  try {
+    await openNotes(app);
+    await app.waitFor(inPage(`return $t('workspace-name')?.textContent.trim() === ${JSON.stringify(basename(first))};`));
+    // Started again, on the same data: no second hub on the same workspaces. It goes by itself, and its folder opens in the first.
+    const again = spawn(TAURI_APP, ['--open', second], { env: { ...(process.env as Record<string, string>), KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1' }, stdio: 'ignore' });
+    const code = await new Promise<number | string | null>((done) => {
+      const late = setTimeout(() => {
+        again.kill('SIGKILL');
+        done('still running');
+      }, 20_000);
+      again.once('exit', (c) => {
+        clearTimeout(late);
+        done(c);
+      });
+    });
+    expect(code).toBe(0);
+    await app.waitFor(inPage(`return $t('workspace-name')?.textContent.trim() === ${JSON.stringify(basename(second))};`), { timeout: 20_000 });
+    await openNotes(app);
+    // With data of its own it is another app, running beside this one.
+    const other = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS });
+    try {
+      await openNotes(other);
+      await openNotes(app);
+    } finally {
+      await other.quit();
+    }
   } finally {
     await app.quit();
   }

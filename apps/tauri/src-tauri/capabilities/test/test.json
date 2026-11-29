@@ -1,0 +1,8 @@
+{
+  "$schema": "../../gen/schemas/desktop-schema.json",
+  "identifier": "test",
+  "description": "Only in a build with the test-control feature (build.rs), never a release: any page a test asks to work something out answers the shell (testing.rs).",
+  "windows": ["main", "updates"],
+  "remote": { "urls": ["http://*", "https://*", "http://*:*", "https://*:*"] },
+  "permissions": ["allow-test-result"]
+}

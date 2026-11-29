@@ -801,19 +801,24 @@ Every push to `main`, and every pull request, runs the same checks (`.github/wor
   | `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` | The account's name, and its public-trust certificate profile's |
   | `WIN_PUBLISHER_NAME` | The publisher exactly as the certificate names it (its CN): the installed app takes only updates signed by it |
 
-  Without the Azure ones, the Windows build is made unsigned.
+  A release is signed, or not built: a build whose signing secrets are missing fails, and the
+  release stays a draft. To release a platform unsigned all the same (Windows, before Microsoft has
+  verified its publisher), say so in the environment's variable `RELEASE_UNSIGNED`: `win` (or
+  `mac`, or `mac,win`).
 - **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
   delete, so no one else can start a release.
 - **Windows signing**: an Azure subscription, a *Trusted Signing* account (Basic plan) with a
   public-trust certificate profile, after Microsoft has verified who you are (an organisation, or
   an individual where Microsoft offers that). electron-builder signs with it from the Windows
-  runner. Until then, Windows SmartScreen warns before the app's first run, and its updates are
-  checked only against the checksums the release lists.
+  runner. Until then (`RELEASE_UNSIGNED` set to `win`), Windows SmartScreen warns before the app's
+  first run, and its updates are checked only against the checksums the release lists.
 
 On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
 put in place; the first update after installing from the DMG is downloaded whole. To release from
 a computer instead, set `KURAA_UPDATES` and `GH_TOKEN`, and run `pnpm --filter @kuraa/desktop
-release:mac` (or `:win`, `:linux`) after the tag is pushed and its draft release made.
+release:mac` (or `:win`, `:linux`) after the tag is pushed and its draft release made. With
+`KURAA_UPDATES` the build is a release, and stops if what signs it is missing (`KURAA_UNSIGNED=win`,
+`mac` or `mac,win` builds it unsigned all the same); so does the Tauri app's build.
 
 The packaged app turns off what it does not need (Electron's fuses): Node's inspector and
 `NODE_OPTIONS`, so nothing can attach to it, and loading code from outside its signed archive. It

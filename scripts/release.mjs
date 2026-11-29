@@ -10,7 +10,8 @@
 //   pnpm release 0.3.0-beta.1    a pre-release: installed apps do not update to it
 //   pnpm release 0.2.0 --dry-run say what would be done, and do nothing
 //
-// From main, with nothing uncommitted, and the version above the last one.
+// From main, with nothing uncommitted, all of origin's main in it (it asks
+// origin), and the version above the last one.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import process from 'node:process';
@@ -54,6 +55,20 @@ if (git('status', '--porcelain')) fail('there are uncommitted changes: commit or
 if (git('branch', '--show-current') !== 'main') fail('release from main');
 const tag = `v${version}`;
 if (git('tag', '--list', tag)) fail(`${tag} is a tag already`);
+// This main holds all of origin's, and origin has no such tag, before anything is made (0135): the push is both or
+// neither, so a main origin had moved on from was refused, with the commit and the tag left here, and the next
+// run stopped at "is a tag already".
+try {
+  git('fetch', '--quiet', 'origin', 'main');
+} catch {
+  fail("could not ask origin for its main (git says why, above): a release is made on top of it");
+}
+try {
+  git('merge-base', '--is-ancestor', 'origin/main', 'HEAD');
+} catch {
+  fail("origin's main has commits this one does not: bring them in first (git pull --rebase origin main), then release");
+}
+if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a tag on origin already`);
 const text = readFileSync(APP, 'utf8');
 const current = JSON.parse(text).version;
 if (compare(version, current) <= 0) fail(`${version} is not above the app's version now, ${current}: installed apps update only to a higher one`);
@@ -83,5 +98,18 @@ writeFileSync(APP, text.replace(/("version":\s*")[^"]+(")/, `$1${version}$2`));
 git('commit', '-q', '-m', `Release ${tag}`, '--', 'apps/desktop/package.json');
 git('tag', '-a', tag, '-m', `Kuraa ${version}`);
 // Both or neither: a tag without its commit on main, or the other way round, is no release.
-git('push', '--atomic', 'origin', 'main', tag);
+try {
+  git('push', '--atomic', 'origin', 'main', tag);
+} catch {
+  // Refused (git says why, above): nothing reached origin, and the commit and the tag are still here.
+  fail(
+    [
+      `the push was refused, so nothing is released: origin has neither the commit nor ${tag}. Both are still here. To take them back:`,
+      `    git tag -d ${tag}`,
+      '    git reset --hard HEAD~1',
+      `  then put right what stopped it, and release again. Or, with that put right, push them as they are:`,
+      `    git push --atomic origin main ${tag}`,
+    ].join('\n'),
+  );
+}
 console.log(`release: pushed ${tag}. Check tests it, then the Release workflow builds and publishes it (Actions on GitHub shows how it is going).`);

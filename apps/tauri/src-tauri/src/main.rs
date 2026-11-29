@@ -15,6 +15,9 @@
 // Quitting (or closing the window) shows the closing page while the hub stops,
 // writing and committing pending edits, then offers Quit Now (0131); then puts a
 // downloaded update in place.
+//
+// One app runs on one data folder: started again, it brings the first one's
+// window forward, opens there the folder it was given (--open), and goes (0135).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
@@ -165,11 +168,57 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     }
 }
 
+/// The name a second launch finds the first by (0135): the app's own; or, with its data kept elsewhere
+/// (KURAA_USER_DATA: the tests, `pnpm try`), a name for that folder, so only launches on the same data are one app,
+/// and a test never finds the person's own app running.
+fn instance_name(identifier: &str, data: Option<&std::path::Path>) -> String {
+    let Some(data) = data else { return identifier.to_string() };
+    // The folder's one full name, however it was given (it is made first: a folder not there yet has none).
+    let _ = std::fs::create_dir_all(data);
+    let folder = std::fs::canonicalize(data).unwrap_or_else(|_| data.to_path_buf());
+    // FNV-1a: the same in every build, unlike the standard library's hasher.
+    let hash = folder.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3));
+    format!("{identifier}.data{hash:016x}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::instance_name;
+
+    #[test]
+    fn one_app_for_each_data_folder() {
+        // The person's own data: the app's own name.
+        assert_eq!(instance_name("org.kuraa.desktop", None), "org.kuraa.desktop");
+        let base = std::env::temp_dir().join(format!("kuraa-instance-{}", std::process::id()));
+        let (one, other) = (base.join("one"), base.join("other"));
+        let name = instance_name("org.kuraa.desktop", Some(&one));
+        assert!(name.starts_with("org.kuraa.desktop.data") && name.len() == "org.kuraa.desktop.data".len() + 16);
+        // The same folder, named another way, is the same app; another folder is another.
+        assert_eq!(instance_name("org.kuraa.desktop", Some(&base.join("other").join("..").join("one"))), name);
+        assert_ne!(instance_name("org.kuraa.desktop", Some(&other)), name);
+        let _ = std::fs::remove_dir_all(base);
+    }
+}
+
 fn main() {
     // Tests run the app out of sight: its windows never shown, and on a Mac out of the Dock, never coming to the front.
     let hidden = std::env::var("KURAA_HIDDEN_WINDOWS").is_ok_and(|v| v == "1");
     let shell = Shell::new(hidden);
+    let mut context = tauri::generate_context!();
+    // One app on one data folder (0135): a second launch started a second hub on the same list of workspaces, the
+    // same folders and this device's identity. It hands what it was to open to the first and goes (Tauri's
+    // single-instance plugin, which must come first: it ends a second launch before anything else starts).
+    // The plugin finds the first by the app's identifier (on Linux, a D-Bus name, which can be given), so with
+    // data of its own the app runs under that folder's name; what the webview keeps stays where it was.
+    let identifier = context.config().identifier.clone();
+    let data = std::env::var_os("KURAA_USER_DATA").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+    let name = instance_name(&identifier, data.as_deref());
+    if cfg!(not(target_os = "linux")) {
+        context.config_mut().identifier = name.clone();
+    }
+    shell::keep_identifier(identifier);
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::Builder::new().dbus_id(name).callback(shell::second_launch).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(shell.clone())
@@ -188,6 +237,7 @@ fn main() {
             bridge::updates_size,
             bridge::closing_saved,
             bridge::quit_now,
+            #[cfg(feature = "test-control")]
             bridge::test_result,
         ])
         .menu(menu::build)
@@ -206,7 +256,11 @@ fn main() {
             let loading = shell.clone();
             let downloads = app.handle().clone();
             let outside = app.handle().clone();
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()))
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()));
+            if let Some(dir) = shell::webview_data(app.handle()) {
+                window = window.data_directory(dir);
+            }
+            let window = window
                 .title("Kuraa")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 480.0)
@@ -251,7 +305,7 @@ fn main() {
             updates::start(app.handle());
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the app");
 
     app.run(|app, event| match event {
@@ -290,8 +344,8 @@ fn main() {
         RunEvent::Exit => {
             let shell = app.state::<Shared>().inner().clone();
             shell.stop_host();
-            // A downloaded update, put in place for the next start.
-            if let Err(e) = shell.updates.install(app) {
+            // A downloaded update, put in place for the next start (not a package: updates.rs).
+            if let Err(e) = shell.updates.install_on_exit(app) {
                 eprintln!("[updates] could not put the update in place: {e}");
             }
         }

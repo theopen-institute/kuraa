@@ -105,6 +105,12 @@ useBundledRenderTools();
 // names keep their case) another folder would leave everything there behind.
 if (process.env.KURAA_USER_DATA) app.setPath('userData', process.env.KURAA_USER_DATA);
 else if (app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'kuraa'));
+// One app on one data folder (0135): started again (on Windows and Linux, any second launch), it ran a second hub
+// on the same list of workspaces, the same folders and this device's identity. Electron's lock is kept with the
+// data, so it is asked for once the data's folder is set: a test's app, with data of its own, is another app.
+// The second gives the first the folder it was to open (--open, from where it was started), and goes.
+const FIRST = app.requestSingleInstanceLock({ open: typeof flags.open === 'string' ? resolve(flags.open) : null });
+if (!FIRST) app.exit(0);
 // The log, in a file: with its data when that is given (tests), else where the system keeps apps' logs.
 keepLog(process.env.KURAA_USER_DATA ? join(app.getPath('userData'), 'logs') : undefined);
 // Tests run the app out of sight: its windows are never shown, and on a Mac it stays out of the
@@ -528,7 +534,39 @@ function showContextMenu(contents: WebContents, params: ContextMenuParams): void
   Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(contents) ?? undefined });
 }
 
+// The app started again on the same data: this one's window comes forward, and the folder the other was to open
+// opens here. Its other flags are not taken: they are for an app as it starts.
+app.on('second-instance', (_event, _argv, _cwd, data) => {
+  if (quitting || !window || window.isDestroyed()) return;
+  console.log('[desktop] started again: this one comes forward');
+  if (!HIDDEN) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  }
+  const open = (data as { open?: unknown } | null)?.open;
+  if (typeof open === 'string') void openFolder(open).catch((e: Error) => dialog.showErrorBox(D.folder.couldNotOpen, e.message));
+});
+
+/** What a page may ask Chromium for: copying to the clipboard (links, invitations, keys) and the page's full screen. */
+const PERMITTED = new Set(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * The app's own pages get what the app uses, and nothing else gets anything (0135): with no handler Electron
+ * grants whatever a page asks (the camera, the microphone, where the computer is, notifications, reading the
+ * clipboard, USB and serial devices), and a rendered document in the Preview is a page. Cut, copy and paste from
+ * the keyboard and the menus ask nothing; spell checking is the platform's.
+ */
+function permitOnlyWhatIsUsed(): void {
+  const { session } = window!.webContents;
+  session.setPermissionRequestHandler((_contents, permission, answer, details) => answer(PERMITTED.has(permission) && isOwnPage(details.requestingUrl)));
+  session.setPermissionCheckHandler((contents, permission, _origin, details) => PERMITTED.has(permission) && isOwnPage(details.requestingUrl ?? contents?.getURL() ?? ''));
+  session.setDevicePermissionHandler(() => false);
+}
+
 app.whenReady().then(async () => {
+  // A second launch has given what it had to the first, and is going.
+  if (!FIRST) return;
   buildMenu();
   updates = startUpdates({ log: (m) => console.log(m), ready: (version) => window?.webContents.send('kuraa:update-ready', version) });
   updatesWindow = updateWindow({
@@ -558,6 +596,7 @@ app.whenReady().then(async () => {
     app.quit();
   });
   window.on('closed', () => (window = null));
+  permitOnlyWhatIsUsed();
   // At once, while this app's hub starts: never a blank window, however slow the network makes starting.
   void loadPage(STARTING).catch(() => undefined);
 

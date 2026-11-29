@@ -18,7 +18,7 @@
 // access (writing the workspace, the network); it gets more access only where
 // the operator allows it. If the environment is unavailable, nothing runs.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
@@ -148,6 +148,8 @@ interface Session {
   opened: Promise<EngineSession>;
   /** Restarted, stopped or ended: no longer the document's session, and not to be opened. */
   dropped: boolean;
+  /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
+  hide: string[] | null;
   info: RunSessionInfo;
   ready: boolean;
   history: RunStep[];
@@ -396,7 +398,7 @@ export class Runner {
   async renderContext(engine: Engine, scratch: string, signal: AbortSignal, status: (m: string) => void, tools?: RenderTools, path?: string): Promise<RenderContext> {
     await this.available();
     const ctx = this.context(engine, await this.config());
-    const hide = path ? (await this.o.hidden?.(path)) ?? [] : [];
+    const hide = path ? await this.hiddenNow(path) : [];
     return {
       ...ctx,
       policy: { ...ctx.policy, workspace: 'read-only', network: false, hide: [...ctx.policy.hide, ...hide] },
@@ -786,13 +788,23 @@ export class Runner {
     if (existing) return existing;
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, hide: null, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
     s.opened = this.open(s);
     s.opened.catch((e: Error) => this.forget(s, 'failed', e.message));
     return s;
+  }
+
+  /**
+   * What code run for a document must not see now (0066), as an environment is
+   * to hide it (hiddenOnDisk). Asked as each session opens and before each run:
+   * spaces and their readers change while a session lives.
+   */
+  private async hiddenNow(path: string): Promise<string[]> {
+    const hide = (await this.o.hidden?.(path)) ?? [];
+    return hide.length ? hiddenOnDisk(this.o.root, hide) : [];
   }
 
   private async open(s: Session): Promise<EngineSession> {
@@ -817,7 +829,8 @@ export class Runner {
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);
-    const hide = (await this.o.hidden?.(path)) ?? [];
+    const hide = await this.hiddenNow(path);
+    s.hide = hide;
     // Restarted, left idle or closed while that was asked (0135): opened now, its process would be nobody's to stop.
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
@@ -882,7 +895,21 @@ export class Runner {
 
   private async execute(path: string, job: Job): Promise<void> {
     const { record } = job;
-    const s = this.sessionFor(path, job.engine);
+    let s = this.sessionFor(path, job.engine);
+    // A session opened for an earlier run was shown the workspace as it might be read then. If what
+    // this document's code may not see has changed since (a file put in a space fewer people read,
+    // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0135).
+    let afresh = false;
+    if (s.hide) {
+      const hide = await this.unlessCancelled(job, this.hiddenNow(path));
+      if (this.sessions.get(s.key) === s && (hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]))) {
+        this.forget(s, 'stopped', 'Stopped: which files this document’s code may read has changed.');
+        await this.stopSession(s);
+        this.o.log(`stopped the ${s.engine.id} session for ${path}: what it may not see has changed`);
+        afresh = true;
+      }
+      s = this.sessionFor(path, job.engine);
+    }
     const session = await this.unlessCancelled(job, s.opened);
     const version = await this.unlessCancelled(job, session.ready);
     if (!s.ready) {
@@ -900,6 +927,7 @@ export class Runner {
     try {
       const result = await session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) });
       record.outputs = tidy(result.outputs);
+      if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
       record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
       if (result.interrupted) record.outputs.push({ type: 'note', text: 'Interrupted.' });
     } finally {
@@ -997,6 +1025,62 @@ export class Runner {
     this.sessions.clear();
     await Promise.all(sessions.map((s) => this.stopSession(s)));
   }
+}
+
+/** The most folders looked into to find those hidden whole: past it, each file is hidden by its own name. */
+const MAX_FOLDERS_READ = 2000;
+
+/**
+ * Workspace files to hide from code, as an environment is given them (0135):
+ * only those on this device's disk (a file of a space this device does not hold
+ * is not there to be seen, and nothing can be put over a name that is not
+ * there), and a folder in place of its files where everything in it is hidden
+ * (an environment may need an option for each name, and a command line has an
+ * end: Windows' at a few hundred of them). Sorted, so two askings can be compared.
+ */
+export async function hiddenOnDisk(root: string, hidden: string[]): Promise<string[]> {
+  const here = new Set<string>();
+  for (const p of hidden) {
+    const rel = p.replace(/^\/+|\/+$/g, '');
+    if (rel && (await lstat(join(root, rel)).then(() => true, () => false))) here.add(rel);
+  }
+  // Whether everything in a folder is hidden: each folder read once, and only so many in all.
+  let read = 0;
+  const whole = new Map<string, Promise<boolean>>();
+  const hiddenWhole = (dir: string): Promise<boolean> => {
+    let known = whole.get(dir);
+    if (!known) {
+      known = (async () => {
+        if (++read > MAX_FOLDERS_READ) return false;
+        const found = await readdir(join(root, dir), { withFileTypes: true }).catch(() => null);
+        if (!found) return false;
+        for (const e of found) {
+          const rel = `${dir}/${e.name}`;
+          if (here.has(rel)) continue;
+          // A link, or anything else that is no folder, is something not hidden.
+          if (!e.isDirectory() || !(await hiddenWhole(rel))) return false;
+        }
+        return true;
+      })();
+      whole.set(dir, known);
+    }
+    return known;
+  };
+  const out = new Set<string>();
+  for (const rel of here) {
+    const parts = rel.split('/');
+    let as = rel;
+    // The outermost folder hidden whole stands for it.
+    for (let i = 1; i < parts.length; i++) {
+      const dir = parts.slice(0, i).join('/');
+      if (await hiddenWhole(dir)) {
+        as = dir;
+        break;
+      }
+    }
+    out.add(as);
+  }
+  return [...out].sort();
 }
 
 function refused(message: string): { ok: false; message: string; done: Promise<ToolResult> } {

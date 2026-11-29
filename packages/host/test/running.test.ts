@@ -2,12 +2,12 @@
 // see, how many there are, what code leaves behind, and which output is which
 // chunk's. With an engine and an environment that start no process.
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord } from '@kuraa/session/model';
 import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa/run-kit';
-import { Runner, type RunOptions } from '../src/runner.js';
+import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
 interface Opened { ctx: EngineContext; stopped: boolean }
 
@@ -129,5 +129,52 @@ describe('a session', () => {
     await sleep(30);
     expect((await t.finished(record)).state).toBe('cancelled');
     expect(t.opened).toHaveLength(0);
+  });
+
+  it('is started afresh when what it may not see has changed since it opened, the run saying so (0135)', async () => {
+    let hidden = ['private/pay.csv'];
+    const t = setup({ hidden: async () => hidden });
+    mkdirSync(join(t.root, 'private'));
+    writeFileSync(join(t.root, 'private', 'pay.csv'), '1');
+    writeFileSync(join(t.root, 'open.csv'), '1');
+    writeFileSync(join(t.root, 'review.csv'), '1');
+    const hide = (i: number) => t.opened[i]!.ctx.policy.hide;
+    expect((await t.finished(t.run('a'))).outputs).toEqual([{ type: 'text', text: 'a' }]);
+    expect(hide(0)).toEqual(['.git', 'private']);
+    // Nothing changed: the same session.
+    await t.finished(t.run('b', { index: 1 }));
+    expect(t.opened).toHaveLength(1);
+    // A file moved to a space fewer people read (or a reader added to the document, to the same end).
+    hidden = ['private/pay.csv', 'review.csv'];
+    const after = await t.finished(t.run('c', { index: 2 }));
+    expect(t.opened).toHaveLength(2);
+    expect(t.opened[0]!.stopped).toBe(true);
+    expect(hide(1)).toEqual(['.git', 'private', 'review.csv']);
+    expect(after.state).toBe('done');
+    expect(after.outputs).toEqual([{ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' }, { type: 'text', text: 'c' }]);
+    expect(after.basis!.steps).toEqual([]);
+    // A hidden file that reaches this device's disk only now is hidden from then on.
+    hidden = ['private/pay.csv', 'review.csv', 'later.csv'];
+    await t.finished(t.run('d', { index: 3 }));
+    expect(t.opened).toHaveLength(2);
+    writeFileSync(join(t.root, 'later.csv'), '1');
+    await t.finished(t.run('e', { index: 4 }));
+    expect(t.opened).toHaveLength(3);
+    expect(hide(2)).toEqual(['.git', 'later.csv', 'private', 'review.csv']);
+  });
+});
+
+describe('what is hidden from code', () => {
+  it('is only what is on this disk, and a folder whole where everything in it is hidden (0135)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-hidden-'));
+    roots.push(root);
+    for (const d of ['private/deep', 'mixed/inner', 'empty']) mkdirSync(join(root, d), { recursive: true });
+    for (const f of ['private/a.csv', 'private/deep/b.csv', 'mixed/c.csv', 'mixed/open.csv', 'mixed/inner/d.csv', 'top.csv']) writeFileSync(join(root, f), '1');
+    expect(await hiddenOnDisk(root, ['private/a.csv', 'private/deep/b.csv', 'mixed/c.csv', 'mixed/inner/d.csv', 'top.csv', 'gone/x.csv', 'private/gone.csv']))
+      .toEqual(['mixed/c.csv', 'mixed/inner', 'private', 'top.csv']);
+    // A link in a folder is something not hidden: the folder is not hidden whole.
+    symlinkSync(join(root, 'top.csv'), join(root, 'mixed', 'inner', 'link'));
+    expect(await hiddenOnDisk(root, ['mixed/inner/d.csv'])).toEqual(['mixed/inner/d.csv']);
+    expect(await hiddenOnDisk(root, [])).toEqual([]);
   });
 });

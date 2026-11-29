@@ -4,7 +4,7 @@
 > app's code "for later, if that is not small enough", [0127](0127-a-tauri-shell.md) (the Tauri app's
 > updater) and [0143](0143-an-updates-release-notes.md).
 
-**Status: being built.** The owner, updating to 0.14.1, saw a 40 MB download, where the Electron app's
+**Status: built.** The owner, updating to 0.14.1, saw a 40 MB download, where the Electron app's
 updates had been a few: electron-updater fetched only the blocks of its archive that had changed (a code
 change in a 134 MB build was 5.5 MB, 0051), and Tauri's updater has no such thing: every update is the
 whole signed app. Of the 40 MB (a Mac's, compressed) Node is 21, git 14, the shell 2.7, and the host and
@@ -69,22 +69,51 @@ host runs from there; its native addons are still the shell's (`KURAA_NATIVE_DIR
 says (`KURAA_APP_VERSION`: to the devices of its workspaces, in the updates window, in About) is the
 code's.
 
-**A way back.** If code downloaded does not start (the host stops, or does not answer, before it has
-said hello), the shell marks it bad (`<data>/code/<version>/bad`), says so in the log, and starts the
-code it carries; the next release is offered as usual. A full update leaves code for the old shell
-behind; the shell removes code that is not for it, and keeps only the newest code and the one before.
+**A way back.** If code downloaded does not start (the host stops, or cannot be asked, before it has
+said hello), the shell marks it bad (`<data>/code/<version>/bad`), says so in the log, and starts again
+with the code it carries. That release's code is not downloaded again: the release is offered as the
+whole app, which was built and started once before it was released (else a copy would take the same
+code again within a minute, and fail at every other start). A full update leaves code for the old
+shell behind; the shell removes code that is not for it, and keeps only the newest code and the one
+before.
 
 **What stays a full update.** Anything in the shell: a change to the Rust program or its pages, a new
 Node (its security releases come about monthly), a new git, new native addons. A copy whose shell is
 older than the release's code's always takes the full update. Copies of the Electron app, which read the
 `.yml` files, are not touched.
 
-## Built in steps
+## Where it is
 
-1. The version out of the shell's bridge; the shell's fingerprint, made at build and built in.
-2. The code packages, made and signed in the Release workflow, and `latest.json`'s `code`.
-3. The shell: choosing the code at start, checking it, the native addons beside it, the way back.
-4. Updating: the version compared, code downloaded and checked, Restart Now.
-5. Tests: the fingerprint, the packages, the checks (a tampered file, a wrong signature, a path out of
-   the folder, code for another shell), and the app updating its code from a release served on this
-   computer.
+- `apps/tauri/scripts/shell-fingerprint.mjs`: the fingerprint (what git has under the shell's
+  sources, new files too, and what is built and fetched); `build.mjs` builds it in (`KURAA_SHELL`,
+  through `build.rs`).
+- `apps/tauri/scripts/code-package.mjs`: a release's code, packed and signed (`build.mjs` runs it for
+  a release with `TAURI_SIGNING_PRIVATE_KEY`); `updater-manifest.mjs merge` gathers each platform's
+  part into `latest.json`'s `code`; the Release workflow adds the files to the draft, and the Tauri
+  workflow's rehearsal makes them too.
+- `src-tauri/src/code.rs`: choosing the code at start, checking it (`read_manifest`, `check_files`),
+  putting code downloaded in place (`install`: file by file, nothing the manifest does not list, no
+  more of each than it says), marking it bad. Choosing it never asks where the app's resources are:
+  the Mac's menu (About, with the code's version) is built before Tauri can say, and asking crashed
+  the app at every start (the first test run found it).
+- `src-tauri/src/updates.rs`: the version compared (`version_comparator`), a release's code for this
+  shell downloaded (`code_for`, `download_code`), else the whole app; `Ready::Code` asks no password
+  and puts nothing in place.
+- `stage.mjs`: the host's native addons from `KURAA_NATIVE_DIR` when the shell gives it.
+
+## Tests
+
+`code.rs` (a manifest only with a good signature; paths kept in the folder; code put in place,
+chosen, and not for another shell; a changed or added file; an archive with more, other or less than
+its manifest; code that did not start, and old code and unfinished downloads removed; with a key made
+for the tests, `src-tauri/test-keys/`, whose private half was not kept), `updates.rs` (code taken only
+for this shell and platform), `code-update.test.ts` (the fingerprint the same from one build to the
+next, changing with each part of the shell and not with the code, the client or the version; a
+release's code without the native addons), `updater-manifest.test.ts` (`code` gathered), and in the
+real app, `tauri.spec.ts`, with a release served on this computer (`KURAA_TEST_UPDATES` and
+`KURAA_TEST_UPDATER_PUBKEY`, in the tests' build alone): Check for Updates… takes the code alone, never
+the whole app, and the next start runs it; a file changed since is not run, and goes; code that stops
+at once is marked bad, the app starts again by itself with its own, and asked again takes the whole
+app, not that code.
+
+Run on a Mac when built; on Windows and Linux they run in the Tauri workflow, as the other desktop tests.

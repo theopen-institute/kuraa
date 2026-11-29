@@ -257,6 +257,11 @@ impl Updates {
     async fn download_code(&self, app: &AppHandle, version: &str, notes: &Option<String>, manifest: &str, signature: &str, archive: &str, shell: &str) -> Result<(), String> {
         let key = crate::code::public_key(app).ok_or("no key to check code with")?;
         let dir = crate::code::folder().ok_or("no data folder")?;
+        // This release's code did not start here before: not again (the whole app instead, built and started once
+        // before it was released).
+        if crate::code::is_bad(&dir, version) {
+            return Err("it did not start here before".into());
+        }
         let client = reqwest::Client::builder().user_agent(format!("kuraa/{}", crate::code::running(app).version)).build().map_err(|e| e.to_string())?;
         let get = |url: &str| {
             let url = url::Url::parse(url).map_err(|e| format!("{url}: {e}"))?;

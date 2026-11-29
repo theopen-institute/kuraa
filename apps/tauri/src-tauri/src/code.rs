@@ -34,13 +34,24 @@ const BAD: &str = "bad";
 /// How many versions of code are kept: the one running and the one before.
 const KEEP: usize = 2;
 
-/// The code running: its version, and the folder holding kuraa-desktop.mjs and web/.
+/// The code running: its version, and where it is. Chosen without asking where the app's resources are, which the
+/// menu (built before Tauri can say) needs the version of.
 #[derive(Debug, Clone)]
 pub struct Running {
     pub version: String,
-    pub host: PathBuf,
-    /// Downloaded (in <data>/code/), not the code the app carries.
-    pub downloaded: bool,
+    /// Code downloaded: its folder in <data>/code/. None: the code the app carries.
+    pub folder: Option<PathBuf>,
+}
+
+impl Running {
+    pub fn downloaded(&self) -> bool {
+        self.folder.is_some()
+    }
+
+    /// The folder holding kuraa-desktop.mjs and web/.
+    pub fn host(&self, app: &AppHandle) -> PathBuf {
+        self.folder.clone().unwrap_or_else(|| bundled_host(app))
+    }
 }
 
 static RUNNING: OnceLock<Running> = OnceLock::new();
@@ -50,7 +61,7 @@ static NOTES: OnceLock<Vec<String>> = OnceLock::new();
 /// The code this start runs, chosen the first time it is asked for.
 pub fn running(app: &AppHandle) -> &'static Running {
     RUNNING.get_or_init(|| {
-        let bundled = Running { version: app.package_info().version.to_string(), host: bundled_host(app), downloaded: false };
+        let bundled = Running { version: app.package_info().version.to_string(), folder: None };
         let (chosen, notes) = match (SHELL, public_key(app), folder()) {
             (Some(shell), Some(key), Some(dir)) => choose(&dir, shell, &key, bundled),
             _ => (bundled, Vec::new()),
@@ -293,7 +304,7 @@ pub fn choose(dir: &Path, shell: &str, key: &str, bundled: Running) -> (Running,
                 if bad {
                     notes.push(format!("[code] not running {version}: it did not start before"));
                 } else if chosen.is_none() {
-                    chosen = Some(Running { version: version.to_string(), host: path.clone(), downloaded: true });
+                    chosen = Some(Running { version: version.to_string(), folder: Some(path.clone()) });
                 }
             }
             Err(why) => remove(&path, &why, &mut notes),
@@ -308,10 +319,15 @@ pub fn choose(dir: &Path, shell: &str, key: &str, bundled: Running) -> (Running,
     }
 }
 
-/// Mark code as not starting: it is not run again (the app starts with its own next time).
+/// Whether a version's code, kept in `dir`, did not start here.
+pub fn is_bad(dir: &Path, version: &str) -> bool {
+    dir.join(version).join(BAD).exists()
+}
+
+/// Mark code as not starting: it is not run again, nor downloaded again (the app starts with its own next time).
 pub fn mark_bad(running: &Running) {
-    if running.downloaded {
-        let _ = fs::write(running.host.join(BAD), "it did not start\n");
+    if let Some(folder) = &running.folder {
+        let _ = fs::write(folder.join(BAD), "it did not start\n");
     }
 }
 
@@ -402,7 +418,7 @@ mod tests {
     const FILES: &[(&str, &[u8])] = &[("kuraa-desktop.mjs", b"console.log('9.9.9')\n"), ("web/index.html", b"<!doctype html>\n")];
 
     fn bundled() -> Running {
-        Running { version: "0.14.1".into(), host: PathBuf::from("/app/host"), downloaded: false }
+        Running { version: "0.14.1".into(), folder: None }
     }
 
     #[test]
@@ -441,12 +457,12 @@ mod tests {
         assert_eq!(fs::read(dir.join("9.9.9/kuraa-desktop.mjs")).unwrap(), FILES[0].1);
         assert!(!dir.join("9.9.9.partial").exists());
         let (running, _) = choose(&dir, "shell-for-tests", KEY, bundled());
-        assert!(running.downloaded);
+        assert!(running.downloaded());
         assert_eq!(running.version, "9.9.9");
-        assert_eq!(running.host, dir.join("9.9.9"));
+        assert_eq!(running.folder, Some(dir.join("9.9.9")));
         // On another shell (after a full update): not run, and removed.
         let (running, notes) = choose(&dir, "another-shell", KEY, bundled());
-        assert!(!running.downloaded);
+        assert!(!running.downloaded());
         assert!(notes.iter().any(|n| n.contains("another shell")));
         assert!(!dir.join("9.9.9").exists());
         let _ = fs::remove_dir_all(dir);
@@ -459,12 +475,12 @@ mod tests {
         install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
         fs::write(dir.join("9.9.9/kuraa-desktop.mjs"), "console.log('changed')\n").unwrap();
         let (running, notes) = choose(&dir, "shell-for-tests", KEY, bundled());
-        assert!(!running.downloaded);
+        assert!(!running.downloaded());
         assert!(notes.iter().any(|n| n.contains("not as it was released")), "{notes:?}");
         // A file added: the same.
         install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
         fs::write(dir.join("9.9.9/web/extra.js"), "x").unwrap();
-        assert!(!choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded);
+        assert!(!choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded());
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -491,7 +507,7 @@ mod tests {
         let (running, _) = choose(&dir, "shell-for-tests", KEY, bundled());
         mark_bad(&running);
         let (running, notes) = choose(&dir, "shell-for-tests", KEY, bundled());
-        assert!(!running.downloaded);
+        assert!(!running.downloaded());
         assert!(notes.iter().any(|n| n.contains("did not start")));
         // The app updated in full to as new: the code goes.
         let newer = Running { version: "9.9.9".into(), ..bundled() };

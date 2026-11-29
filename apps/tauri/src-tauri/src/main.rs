@@ -56,7 +56,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let resources = plain(app.path().resource_dir().map_err(|e| e.to_string())?);
     // The code the app carries, or code downloaded since for this shell (decision 0144).
     let running = code::running(app);
-    let script = running.host.join("kuraa-desktop.mjs");
+    let script = running.host(app).join("kuraa-desktop.mjs");
     let args: Vec<String> = std::env::args().skip(1).collect();
     // The version it says is the code's; its native addons are always the shell's.
     let mut env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_NATIVE_DIR", code::native_dir(app).to_string_lossy().to_string())];
@@ -90,7 +90,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
             if shell.host.get().is_some_and(|h| h.quitting.load(Ordering::SeqCst)) {
                 return;
             }
-            if !answered.load(Ordering::SeqCst) && code::running(&app).downloaded {
+            if !answered.load(Ordering::SeqCst) && code::running(&app).downloaded() {
                 return not_started(&app, "it stopped");
             }
             // It stopped without being asked: say so, and go (what it wrote is saved).
@@ -112,7 +112,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn(async move {
         let hello = match host.ask("hello", json!({})).await {
             Ok(h) => h,
-            Err(e) if code::running(&app).downloaded => return not_started(&app, &e),
+            Err(e) if code::running(&app).downloaded() => return not_started(&app, &e),
             Err(e) => return shell::error_box(&app, "Kuraa", &e).await,
         };
         answered.store(true, Ordering::SeqCst);
@@ -234,6 +234,11 @@ fn main() {
     // single-instance plugin, which must come first: it ends a second launch before anything else starts).
     // The plugin finds the first by the app's identifier (on Linux, a D-Bus name, which can be given), so with
     // data of its own the app runs under that folder's name; what the webview keeps stays where it was.
+    // A test serving updates on this computer (testing.rs, the tests' build alone): as KURAA_UPDATES would build it.
+    if let Some((url, key)) = testing::updates() {
+        let updater = json!({ "pubkey": key, "endpoints": [format!("{}/latest.json", url.trim_end_matches('/'))], "dangerousInsecureTransportProtocol": true });
+        context.config_mut().plugins.0.insert("updater".into(), updater);
+    }
     let identifier = context.config().identifier.clone();
     let data = std::env::var_os("KURAA_USER_DATA").filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
     let name = instance_name(&identifier, data.as_deref());

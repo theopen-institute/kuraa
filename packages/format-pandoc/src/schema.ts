@@ -153,7 +153,9 @@ export const pandocNodes: Record<string, NodeSpec> = {
     inline: true,
     group: 'inline',
     draggable: true,
-    attrs: { src: { default: '' }, alt: { default: '' }, title: { default: null }, attrs: { default: '' } },
+    // altSource: its description as the file has it, where that is more than its text (a caption's citations, math,
+    // emphasis, links), written back as it stood until the image is described anew (0135); '' where the text says it all.
+    attrs: { src: { default: '' }, alt: { default: '' }, title: { default: null }, attrs: { default: '' }, altSource: { default: '' } },
     parseDOM: [{
       tag: 'img[src]',
       getAttrs: (dom) => {

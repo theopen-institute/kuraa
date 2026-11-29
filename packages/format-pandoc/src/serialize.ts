@@ -244,7 +244,10 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return '\\\n';
       case 'image': {
         const title = a.title ? ` "${String(a.title).replace(/"/g, '\\"')}"` : '';
-        return `![${escapeText(String(a.alt), inTable)}](${destination(String(a.src))}${title})${a.attrs ?? ''}`;
+        // Its description as the file had it, where it was more than text (0135); in a pipe table, on the cell's line.
+        const written = String(a.altSource ?? '');
+        const alt = !written ? escapeText(String(a.alt), inTable) : inTable === true ? written.replace(/\n/g, ' ') : written;
+        return `![${alt}](${destination(String(a.src))}${title})${a.attrs ?? ''}`;
       }
       case 'raw_inline':
       case 'citation':

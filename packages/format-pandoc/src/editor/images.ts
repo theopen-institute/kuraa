@@ -14,7 +14,7 @@ import { NodeSelection, Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
-import { attrValue, cssLength, formatAttrs, imageAlign, parseAttrs, withAttr, withImageAlign, type ImageAlign } from '../attributes.js';
+import { attrValue, cssLength, described, formatAttrs, imageAlign, parseAttrs, withAttr, withImageAlign, type ImageAlign } from '../attributes.js';
 import { workspacePath } from './paths.js';
 
 /** What can be added, by type: the image types every browser shows, and SVG (only ever shown as an image). */
@@ -133,7 +133,7 @@ class ImageView implements NodeView {
     void this.ctx.ui.askText('Describe the image (its alt text)', String(this.node.attrs.alt), 'Save').then((alt) => {
       const pos = this.getPos();
       if (alt === null || pos === undefined || this.view.isDestroyed) return;
-      this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, alt }));
+      this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, described(this.node.attrs, alt)));
     });
   }
 

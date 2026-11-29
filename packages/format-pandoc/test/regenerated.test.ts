@@ -3,6 +3,7 @@
 // it was. Untouched, every one is written back as it stood.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '../src/index.js';
+import { described } from '../src/attributes.js';
 import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
 
 /** The document's blocks, by kind. */
@@ -21,6 +22,8 @@ const CASES: Record<string, string> = {
   'display math within a line': 'So $$x^2$$ it is.\n',
   'prices beside math': 'It costs $5 and $10, where $x$ is small.\n',
   'a fence of math never closed': '$$\nunclosed\n\nmore\n',
+  'a figure whose caption holds a citation, math and emphasis': '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a} trailing text\n',
+  'a figure whose caption holds a link and brackets': 'Before ![See [the site](https://example.org) and [@doe, p. 3]](a b.png "T") after.\n',
 };
 
 describe('constructs written again from the document', () => {
@@ -49,6 +52,18 @@ describe('constructs written again from the document', () => {
     // What it refers to is found where it is, for a move to follow.
     const ref = md.references!(`\uFEFF${body}`).find((r) => r.target === 'a.png')!;
     expect(`\uFEFF${body}`.slice(ref.from, ref.to)).toBe('a.png');
+  });
+
+  it('a figure keeps its caption as written until it is described anew', () => {
+    const text = '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a}\n';
+    const image = md.parse(text).doc.firstChild!.firstChild!;
+    expect(image.attrs.alt).toBe('Results from @smith2020 with p<0.05 and emphasis');
+    const paragraph = (attrs: Record<string, unknown>) => md.schema.node('doc', null, [md.schema.node('paragraph', null, [image.type.create(attrs)])]);
+    expect(md.serialize(paragraph(image.attrs))).toBe(text);
+    // Described anew in the image's dialog: the words given are the caption, as text.
+    expect(md.serialize(paragraph(described(image.attrs, 'A *new* caption')))).toBe('![A \\*new\\* caption](fig.png){#fig:a}\n');
+    // Saved as it was: nothing changes.
+    expect(md.serialize(paragraph(described(image.attrs, String(image.attrs.alt))))).toBe(text);
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

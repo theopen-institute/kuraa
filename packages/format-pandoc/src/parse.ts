@@ -663,8 +663,15 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
       }
       case 'break':
         return [n.hard_break!.create(null, null, marks)];
-      case 'image':
-        return [n.image!.create({ src: node.url, alt: node.alt ?? '', title: node.title ?? null, attrs: node.attrs ?? '' }, null, marks)];
+      case 'image': {
+        // Its description as written, between `![` and `](`: a figure's caption, whose citations, math and emphasis
+        // the text alone (mdast's `alt`) does not hold, and which was written back without them (0135).
+        const src = slice(node);
+        const close = src.startsWith('![') ? matchBracket(src, 1) : -1;
+        const written = close > 0 && src[close + 1] === '(' ? clean(src.slice(2, close)) : '';
+        const alt = String(node.alt ?? '');
+        return [n.image!.create({ src: node.url, alt, title: node.title ?? null, attrs: node.attrs ?? '', altSource: written === alt ? '' : written }, null, marks)];
+      }
       case 'footnoteReference':
         return [n.footnote_ref!.create({ label: String(node.label ?? node.identifier ?? '') }, null, marks)];
       default:

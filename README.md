@@ -195,6 +195,10 @@ another's row put documents in it; **Add text to this folder** gives a folder it
 with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
 and deletes it ([0144](docs/decisions/0144-documents-in-documents.md)).
 
+Beside a folder's **Corkboard** and **Outline** is its **Scrivenings**: all the documents in it, all through it, one after
+another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
+next, ↑ from a title back into the one before, and ↗ opens one on its own ([0145](docs/decisions/0145-scrivenings.md)).
+
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows

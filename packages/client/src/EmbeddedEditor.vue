@@ -1,0 +1,83 @@
+<script setup lang="ts">
+// A document's live editor drawn inside a component's view (0145: several
+// documents edited as one, Scrivener's Scrivenings), through the contract's
+// `mountEditor`: the core's own editor, as the open document has it (its room,
+// its format's editor, the features' parts), in its embedded form: no scrolling
+// of its own, the page's padding left to the view. It asks who may change its
+// document itself, as the app does for the open one: until the host says, it is
+// shown, not typed in.
+import { onBeforeUnmount, ref, shallowRef } from 'vue';
+import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
+import type { FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { DocumentType } from '@kuraa/kernel';
+import type { EditorView } from 'prosemirror-view';
+import type { HostApi, RunInfo } from './api.js';
+import type { BoundCommand } from './commands.js';
+import type { ActiveFeature } from './features.js';
+import type { Settings } from './settings.js';
+import Editor from './Editor.vue';
+
+const props = defineProps<{
+  api: HostApi;
+  settings: Settings;
+  path: string;
+  type: DocumentType;
+  run: RunInfo | null;
+  formatEditor?: FormatEditor;
+  features?: ActiveFeature[];
+  featureCommands?: BoundCommand[];
+  featureItems?: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
+  spelling?: Spelling;
+  /** The file was renamed (to this path) or deleted (null): its room is closed. */
+  onGone?: (to: string | null) => void;
+  /** A link ⌘-clicked in it: the app's to follow. */
+  onOpenLink?: (href: string) => void;
+}>();
+
+const editor = ref<InstanceType<typeof Editor> | null>(null);
+/** Whether this person may change it, as the host says (0066); null until it has. */
+const canWrite = shallowRef<boolean | null>(null);
+let stopped = false;
+async function loadAccess() {
+  try {
+    const a = await props.api.access(props.path);
+    if (!stopped) canWrite.value = a.canWrite !== false;
+  } catch {
+    // Not answered (offline, say): typed in, as the app lets the open document be; the host keeps only what may be changed.
+    if (!stopped && canWrite.value === null) canWrite.value = true;
+  }
+}
+void loadAccess();
+// Rules come from other devices too: asked again now and then, as for the open document.
+const timer = setInterval(() => void loadAccess(), 10_000);
+onBeforeUnmount(() => {
+  stopped = true;
+  clearInterval(timer);
+});
+
+defineExpose({
+  /** The document's view, once it is open. */
+  view: (): EditorView | null => (editor.value?.view as EditorView | null | undefined) ?? null,
+});
+</script>
+
+<template>
+  <Editor
+    ref="editor"
+    embedded
+    :api="api"
+    :settings="settings"
+    :path="path"
+    :type="type"
+    :show-source="false"
+    :run="run"
+    :format-editor="formatEditor"
+    :read-only="canWrite !== true"
+    :features="features"
+    :feature-commands="featureCommands"
+    :feature-items="featureItems"
+    :spelling="spelling"
+    @gone="(to) => onGone?.(to)"
+    @open-link="(href) => onOpenLink?.(href)"
+  />
+</template>

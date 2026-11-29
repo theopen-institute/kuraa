@@ -232,6 +232,8 @@ export const S = {
   },
 
   editor: {
+    /** A component asked for a document's editor that is none (0145). */
+    cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,

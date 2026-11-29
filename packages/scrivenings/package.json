@@ -1,0 +1,16 @@
+{
+  "name": "@kuraa/scrivenings",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/files": "workspace:*",
+    "@kuraa/kernel": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

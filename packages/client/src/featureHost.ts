@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type DocumentHeader, type FileMark, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -63,6 +63,8 @@ export interface FeatureHostOptions {
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   deleteFile?(path: string): Promise<void>;
+  /** A document's editor drawn by a component (0145). */
+  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -200,6 +202,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     deleteFile: async (path) => {
       if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
       await o.deleteFile(path);
+    },
+    mountEditor: (element, path, opts) => {
+      if (!o.mountEditor) throw new Error('Documents cannot be edited from here.');
+      return o.mountEditor(element, path, opts);
     },
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0143). */

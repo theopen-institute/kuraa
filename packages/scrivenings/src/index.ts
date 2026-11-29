@@ -1,0 +1,16 @@
+// Scrivenings (docs/decisions/0145-scrivenings.md): a folder's documents, all
+// through it, as one text to write in, each where the file tree has it. Its
+// host half only names it: what it shows is navigation's (the files, their
+// order, folders' own texts), and each document is edited in its own room, by
+// the core's own editor (`mountEditor`).
+import { defineFeature } from '@kuraa/feature-kit/host';
+import { S } from './strings.js';
+
+export { nextDocument, sections, type Section } from './sections.js';
+
+export const scriveningsFeature = defineFeature({
+  id: 'scrivenings',
+  label: S.label,
+  description: S.description,
+  onByDefault: true,
+});

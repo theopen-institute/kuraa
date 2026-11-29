@@ -363,6 +363,25 @@ export interface FeatureClientContext {
    * cannot be. Absent in a core from before it.
    */
   deleteFile?(path: string): Promise<void>;
+  /**
+   * A document's live editor, drawn in `element` (0145: several documents
+   * edited as one): the core's own, as the open document has it (its room, its
+   * format's editor, the features' parts, who may change it), as tall as its
+   * text, scrolled with whatever holds it. The document is one the workspace
+   * has, of a type that opens; it throws otherwise. Absent in a core from
+   * before it.
+   */
+  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+}
+
+/** A document's editor drawn by a component (`mountEditor`, 0145). */
+export interface EmbeddedEditor {
+  /** Its view, once the document is open; null until then (and after it is taken down). */
+  view(): EditorView | null;
+  /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
+  focus(at?: 'start' | 'end'): void;
+  /** Taken down: its room left, its element emptied. */
+  destroy(): void;
 }
 
 /** A feature's mark on a file or folder in navigation (0093). */

@@ -16,6 +16,7 @@ import { detailsClient } from '@kuraa/details/client';
 import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
+import { scriveningsClient } from '@kuraa/scrivenings/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -31,6 +32,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   corkboard: corkboardClient,
   sets: setsClient,
   subdocuments: subdocumentsClient,
+  scrivenings: scriveningsClient,
   annotations: annotationsClient,
   code: codeClient,
 };

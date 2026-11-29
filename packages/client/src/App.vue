@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // The client: a file tree, one live editor, and a history sidebar that starts
 // closed. Everything else is in the menu, so the page is mostly the document.
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, ref, render, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { Selection } from 'prosemirror-state';
+import type { EditorView as PMView } from 'prosemirror-view';
+import type { EmbeddedEditor as EmbeddedEditorHandle } from '@kuraa/feature-kit/client';
 import { TypeRegistry, workspacePath } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -16,6 +19,7 @@ import { APP_KEYS, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits } from './Editor.vue';
+import EmbeddedEditor from './EmbeddedEditor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -167,6 +171,8 @@ const fh = useFeatureHost({
     await api.value.deleteFile(p);
     await refreshTree(path.value === p || path.value?.startsWith(`${p}/`) ? null : undefined);
   },
+  // A document's editor drawn by a component (0145): the app's own, embedded.
+  mountEditor: (element, p, o) => mountEmbedded(element, p, o),
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
@@ -982,6 +988,69 @@ function openLink(href: string) {
   const target = path.value ? workspacePath(path.value, href) : null;
   if (target && files.value.some((f) => f.path === target)) select(target);
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
+}
+
+/**
+ * A document's live editor drawn in a component's element (0145: `mountEditor`): the app's own editor, embedded
+ * (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs, the
+ * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
+ */
+const appContext = getCurrentInstance()!.appContext;
+function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string | null): void }): EmbeddedEditorHandle {
+  const id = files.value.find((f) => f.path === p)?.type;
+  const t = id ? registry.value.get(id) : undefined;
+  if (!t) throw new Error(S.editor.cannotEmbed(p));
+  const vnode = h(EmbeddedEditor, {
+    api: api.value,
+    settings: settings.value,
+    path: p,
+    type: t,
+    run: workspace.value?.run ?? null,
+    formatEditor: editorFor(t.id),
+    features: features.value,
+    featureCommands: fh.editorCommands.value,
+    featureItems: fh.menuItems,
+    spelling: props.shell.spelling,
+    onGone: (to: string | null) => o?.onGone?.(to),
+    onOpenLink: openLink,
+  });
+  vnode.appContext = appContext;
+  render(vnode, element);
+  let gone = false;
+  const view = (): PMView | null => (gone ? null : ((vnode.component?.exposed as { view?: () => PMView | null } | null)?.view?.() ?? null));
+  return {
+    view,
+    focus(at = 'start') {
+      const go = (tries: number) => {
+        if (gone) return;
+        const v = view();
+        if (!v) {
+          if (tries < 400) setTimeout(() => go(tries + 1), 25);
+          return;
+        }
+        // Its start is its title, where the page shows one (0055).
+        const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') : null;
+        if (title) {
+          title.focus();
+          const r = document.createRange();
+          r.setStart(title, 0);
+          r.collapse(true);
+          window.getSelection()?.removeAllRanges();
+          window.getSelection()?.addRange(r);
+          title.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        v.dispatch(v.state.tr.setSelection(at === 'start' ? Selection.atStart(v.state.doc) : Selection.atEnd(v.state.doc)).scrollIntoView());
+        v.focus();
+      };
+      go(0);
+    },
+    destroy() {
+      if (gone) return;
+      gone = true;
+      render(null, element);
+    },
+  };
 }
 
 /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */

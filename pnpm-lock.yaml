@@ -571,6 +571,9 @@ importers:
       '@kuraa/preview':
         specifier: workspace:*
         version: link:../preview
+      '@kuraa/scrivenings':
+        specifier: workspace:*
+        version: link:../scrivenings
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
@@ -943,6 +946,21 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+
+  packages/scrivenings:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/files':
+        specifier: workspace:*
+        version: link:../files
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
 
   packages/search:
     dependencies:

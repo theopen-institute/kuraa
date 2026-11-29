@@ -43,9 +43,11 @@ const CONTROL = 'kuraa/control/1';
  * the owner changes its readers: an older device would count an admin's change,
  * and send it the space); 13: 0121 (links of their own key, joins proving it;
  * spaces made with a nonce; the owner's `rules`, by which a workspace's history
- * is judged: an older device reads none of them).
+ * is judged: an older device reads none of them); 14: 0135 (a refused change
+ * stays refused merged beside an allowed change to the same file: an older
+ * device judged it by the order of the merge's parents, and took it).
  */
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

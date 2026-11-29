@@ -253,6 +253,32 @@ describe('the gate, step 4', () => {
     }
   });
 
+  it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0135)', async () => {
+    const r = repo();
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    // Ada changes her file; Bo, who may not, changes it too, from the same start.
+    const adas = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n', ada.key);
+    run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
+    const bos = await commit(r, 'notes.md', '# Notes\n\nThe tide was out.\n\nBo’s line.\n', bo.key);
+    expect((await gate(r.git, r.base, bos, ctx)).refused.map((x) => x.path)).toEqual(['notes.md']);
+    // The plain merge of the two, as any device makes it, with the parents in either order: Bo's change is in it.
+    const tree = run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, adas, bos, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`);
+    expect(run(r.dir, 'show', `${tree}:notes.md`)).toContain('Bo’s line.');
+    for (const parents of [[adas, bos], [bos, adas]]) {
+      const merge = run(r.dir, 'commit-tree', tree, '-p', parents[0]!, '-p', parents[1]!, '-m', `Merge\n\nKuraa-Merge: ${MERGE_VERSION}`);
+      // On a device that has neither commit, and on one that has Ada's.
+      for (const ours of [r.base, adas]) {
+        const g = await gate(r.git, ours, merge, ctx);
+        expect(g.refused.map((x) => [x.path, x.commit]), `${parents[0] === adas ? 'Ada first' : 'Bo first'}, from ${ours === r.base ? 'the start' : 'Ada’s'}`).toEqual([['notes.md', bos]]);
+      }
+    }
+    // A change by Ada made on top of Bo's takes it up, as before; a merge that left Bo's change out has none to refuse.
+    const over = await commit(r, 'notes.md', '# Notes\n\nThe tide was out.\n\nBo’s line, which Ada kept.\n', ada.key);
+    expect((await gate(r.git, r.base, over, ctx)).refused).toEqual([]);
+    const without = run(r.dir, 'commit-tree', run(r.dir, 'rev-parse', `${adas}^{tree}`), '-p', adas, '-p', bos, '-m', `Merge\n\nKept notes.md as it was: not Bo to change\n\nKuraa-Merge: ${MERGE_VERSION}\nKuraa-Refused: ${bos} notes.md`);
+    expect([...(await gate(r.git, r.base, without, ctx)).keeps.keys()]).toEqual([]);
+  });
+
   it('takes a merge that kept a file as it was where both sides’ changes to it were kept out', async () => {
     const r = repo();
     const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });

@@ -790,10 +790,10 @@ function showFolder(folder: string, key?: string): boolean {
   mainView.value = { key: found.key, folder };
   return true;
 }
-/** The folder view last shown for files chosen together, in this browser (0149). */
+/** The folder view last shown for files chosen together, in this browser (0150). */
 const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 /**
- * Several files and folders chosen in navigation shown together in the main area (0149), in a folder view that offers
+ * Several files and folders chosen in navigation shown together in the main area (0150), in a folder view that offers
  * selections: the one asked for, else the one last shown for a selection, else the first.
  */
 function showFiles(paths: string[], key?: string): boolean {
@@ -808,7 +808,7 @@ function showFiles(paths: string[], key?: string): boolean {
   mainView.value = { key: found.key, folder: '', paths: [...paths] };
   return true;
 }
-/** The folder views offered for files chosen together (0149). */
+/** The folder views offered for files chosen together (0150). */
 const selectionViews = () => fh.folderViews.value.filter((v) => v.view.selection === true);
 /** The folder views offered for a folder (0142). */
 function offeredViews(folder: string) {
@@ -834,7 +834,7 @@ const folderMount = computed(() => {
   return (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
     folder,
     key,
-    // Files chosen together (0149): the views that offer selections; else the folder's.
+    // Files chosen together (0150): the views that offer selections; else the folder's.
     views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
     selection: paths ?? null,
   }));

@@ -66,7 +66,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
 });
 
-test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard, are one text together (0149)', async ({ page }) => {
+test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard, are one text together (0150)', async ({ page }) => {
   const folder = `chosen-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);

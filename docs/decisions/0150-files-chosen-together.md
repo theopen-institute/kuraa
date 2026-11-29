@@ -1,4 +1,4 @@
-# 0149 · Files chosen together, as one text
+# 0150 · Files chosen together, as one text
 
 **Status: built.** Rows of the file tree are chosen together as file lists choose them, and two or more
 are shown together in the main area, in the **Text** view ([0148](0148-a-folder-as-one-text.md)): one

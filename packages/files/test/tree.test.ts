@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
 import { buildTree, choose, nudgeName, placeName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
-describe('rows chosen together (0149)', () => {
+describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
   it('chooses none with a plain click, which starts a range there', () => {
     expect(choose(order, ['a.md', 'b.md'], null, 'c.md', 'plain')).toEqual({ chosen: [], anchor: 'c.md' });
@@ -74,6 +74,18 @@ describe('the file tree for the keyboard', () => {
     expect(treeKey(all, 'a.md', 'F10')).toBeNull();
     expect(treeKey(all, 'a.md', 'ContextMenu')).toEqual({ kind: 'menu', path: 'a.md' });
     expect(treeKey(all, 'a.md', 'x')).toBeNull();
+  });
+
+  it('never opens a folder that is one thing (0149: a document set): shown with Enter, → does nothing', () => {
+    const whole = visibleItems(buildTree(files), new Set(), (f) => f === 'notes');
+    expect(whole.map((x) => x.path)).toEqual(['notes', 'a.md', 'b.md', 'data.bin']);
+    expect(whole[0]).toMatchObject({ folder: true, expanded: false, whole: true });
+    expect(treeKey(whole, 'notes', 'Enter')).toEqual({ kind: 'show', path: 'notes' });
+    expect(treeKey(whole, 'notes', ' ')).toEqual({ kind: 'show', path: 'notes' });
+    expect(treeKey(whole, 'notes', 'ArrowRight')).toBeNull();
+    expect(treeKey(whole, 'notes', 'ArrowLeft')).toBeNull();
+    // Inside an open folder, only the whole one is shut.
+    expect(visibleItems(buildTree(files), new Set(), (f) => f === 'notes/deep').map((x) => x.path)).toEqual(['notes', 'notes/deep', 'notes/x.md', 'a.md', 'b.md', 'data.bin']);
   });
 
   it('lands on the first row when the row with focus has gone', () => {

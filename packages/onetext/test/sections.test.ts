@@ -32,7 +32,7 @@ describe('a folder as one text', () => {
     expect(shown('nowhere')).toEqual([]);
   });
 
-  it('are, for what is chosen in the tree (0149), each document chosen and each folder chosen with all in it, in the tree’s order', () => {
+  it('are, for what is chosen in the tree (0150), each document chosen and each folder chosen with all in it, in the tree’s order', () => {
     const chosen = (paths: string[]) => chosenSections(files, paths, () => null, texts, isDocument).map((s) => (s.kind === 'folder' ? `[${s.name}]` : s.title));
     expect(chosen(['novel/b.md', 'elsewhere.md', 'novel/a.md'])).toEqual(['Arrival', 'Boats', 'Elsewhere']);
     expect(chosen(['novel/notes/', 'novel/part/', 'novel/b.md'])).toEqual(['[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Boats']);

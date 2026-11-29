@@ -2,7 +2,7 @@
 // its documents, all through it, in the order the file tree shows them (the
 // tree's contract, 0146), one after another; a folder with text of its own
 // (0147) by its text, where it stands; a folder without text by a heading, its
-// documents after. Or the files and folders chosen in the file tree (0149), in
+// documents after. Or the files and folders chosen in the file tree (0150), in
 // its order, a folder chosen with all that is in it.
 import { buildTree, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa/files/contract';
 import type { NavigationFile } from '@kuraa/feature-kit/client';
@@ -48,7 +48,7 @@ export function sections(files: NavigationFile[], folder: string, orders: Orders
 }
 
 /**
- * The files and folders chosen in the file tree (0149: a folder's path ending
+ * The files and folders chosen in the file tree (0150: a folder's path ending
  * in `/`), in the tree's order wherever they are: each document chosen; each
  * folder chosen with all that is in it, as it stands in a folder's text.
  */

@@ -4,7 +4,9 @@
 // this same component; documents by title, other files by filename. Each row
 // is a tree item (FilesView.vue has the keys); one of them is in the Tab order
 // at a time, and the arrows move between them. Features' marks (a manuscript's
-// folder, a document left out of it) are drawn beside the name.
+// folder, a document left out of it) are drawn beside the name; a folder that
+// is one thing (0149: a document set) is drawn by its mark's icon, in place of
+// a folder's, and never opened here.
 import { computed, inject } from 'vue';
 import type { FileMark, NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
 import { shownName, TREE, type Folder } from './tree.js';
@@ -51,12 +53,20 @@ const marks = computed(() => new Map(props.folder.children.map((c) => {
 })));
 const NO_MARKS: FileMark[] = [];
 const marksFor = (path: string): FileMark[] => marks.value.get(path) ?? NO_MARKS;
+/** A folder's mark that makes it one thing (0149), if it has one. */
+const wholeMark = (f: Folder) => marksFor(`${f.path}/`).find((m) => m.whole);
+/** The marks drawn after a folder's name: all but the one drawn as its icon. */
+const marksAfter = (f: Folder) => marksFor(`${f.path}/`).filter((m) => !m.whole);
+/** A folder's icon: a page over another for one with text (0147); else closed or open. */
+const folderIcon = (f: Folder) => (f.text ? PAGES : collapsed.value.has(f.path) ? FOLDER : FOLDER_OPEN);
+/** Marked as the open file is: its text open (0147), or (a whole folder, not opened here) a document in it. */
+const holdsOpen = (f: Folder) => (wholeMark(f) ? t.wholeFolderOf(selected.value) === f.path : !!f.text && selected.value === f.text.path);
 const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside.value.side}` : '');
 const fileRow = (f: TreeFile) => ({ path: f.path, folder: false });
 /** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
-/** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline). */
-const clickFolder = (f: Folder) => (f.text?.type ? t.select(f.text.path) : t.openFolder(f.path));
+/** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline; a set's list). */
+const clickFolder = (f: Folder) => (f.text?.type && !wholeMark(f) ? t.select(f.text.path) : t.openFolder(f.path));
 const folderRow = (f: Folder) => ({ path: f.path, folder: true });
 </script>
 
@@ -65,15 +75,15 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
     <li
       v-if="c.folder"
       role="treeitem"
-      :aria-expanded="!collapsed.has(c.folder.path)"
+      :aria-expanded="wholeMark(c.folder) ? undefined : !collapsed.has(c.folder.path)"
       :aria-level="depth + 1"
-      :aria-label="[folderName(c.folder), ...marksFor(c.folder.path + '/').map((m) => m.label)].join(', ')"
+      :aria-label="[wholeMark(c.folder) ? c.folder.name : folderName(c.folder), ...marksFor(c.folder.path + '/').map((m) => m.label)].join(', ')"
       :tabindex="tabStop === c.folder.path ? 0 : -1"
       :data-path="c.folder.path"
       :style="lineAt"
-      :aria-current="c.folder.text && selected === c.folder.text.path ? 'page' : undefined"
+      :aria-current="holdsOpen(c.folder) ? 'page' : undefined"
       :aria-selected="chosen.size ? chosen.has(c.folder.path + '/') : undefined"
-      :class="['tree-dir', dropSide(c.folder.path), { chosen: chosen.has(c.folder.path + '/'), 'with-text': !!c.folder.text, selected: !!c.folder.text && selected === c.folder.text.path, untitled: !!c.folder.text && untitled(c.folder.text), shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
+      :class="['tree-dir', dropSide(c.folder.path), { chosen: chosen.has(c.folder.path + '/'), 'with-text': !!c.folder.text && !wholeMark(c.folder), whole: !!wholeMark(c.folder), selected: holdsOpen(c.folder), untitled: !!c.folder.text && !wholeMark(c.folder) && untitled(c.folder.text), shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
       @focus.self="t.focused(c.folder.path)"
       @dragover="t.dragOver($event, c.folder.path)"
       @drop="t.drop($event, c.folder.path)"
@@ -90,9 +100,11 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
         @click="t.click($event, c.folder.path, true, () => clickFolder(c.folder))"
       >
         <span class="tree-row tree-folder" :style="indent">
-          <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline). -->
-          <span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="c.folder.text ? PAGES : collapsed.has(c.folder.path) ? FOLDER : FOLDER_OPEN" /></span><span class="tree-name" :title="c.folder.text ? tip(c.folder.text, []) : undefined" :data-testid="c.folder.text ? `folder-text:${c.folder.path}` : undefined">{{ folderName(c.folder) }}</span>
-          <span v-for="m in marksFor(c.folder.path + '/')" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
+          <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).
+               A whole folder's (0149) is its mark, and shows it as the rest of the row does. -->
+          <template v-if="wholeMark(c.folder)"><span class="tree-fold" :title="wholeMark(c.folder)!.label" :data-testid="wholeMark(c.folder)!.testid"><FileIcon class="tree-icon" :icon="wholeMark(c.folder)!.icon ?? FOLDER" /></span><span class="tree-name">{{ c.folder.name }}</span></template>
+          <template v-else><span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="folderIcon(c.folder)" /></span><span class="tree-name" :title="c.folder.text ? tip(c.folder.text, []) : undefined" :data-testid="c.folder.text ? `folder-text:${c.folder.path}` : undefined">{{ folderName(c.folder) }}</span></template>
+          <span v-for="m in marksAfter(c.folder)" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
           <template v-if="t.folderMarks.value.has(c.folder.path)">
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
             <svg v-if="markOf(c.folder.path).writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(markOf(c.folder.path).writers ?? '')" :data-testid="`writers:${c.folder.path + '/'}`"><title>{{ S.writers(markOf(c.folder.path).writers ?? '') }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
@@ -100,10 +112,10 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
         </span>
         <span class="tree-actions">
           <button type="button" tabindex="-1" :title="S.newFileIn(c.folder.name)" :aria-label="S.newFileIn(c.folder.name)" @click.stop="t.create(c.folder.path)"><FileIcon :icon="NEW_FILE" /></button>
-          <button type="button" tabindex="-1" :title="S.newFolderIn(c.folder.name)" :aria-label="S.newFolderIn(c.folder.name)" @click.stop="t.newFolder(c.folder.path)"><FileIcon :icon="NEW_FOLDER" /></button>
+          <button v-if="!wholeMark(c.folder)" type="button" tabindex="-1" :title="S.newFolderIn(c.folder.name)" :aria-label="S.newFolderIn(c.folder.name)" @click.stop="t.newFolder(c.folder.path)"><FileIcon :icon="NEW_FOLDER" /></button>
         </span>
       </div>
-      <ul v-if="!collapsed.has(c.folder.path)" role="group"><TreeFolder :folder="c.folder" :depth="depth + 1" /></ul>
+      <ul v-if="!collapsed.has(c.folder.path) && !wholeMark(c.folder)" role="group"><TreeFolder :folder="c.folder" :depth="depth + 1" /></ul>
     </li>
     <li
       v-else

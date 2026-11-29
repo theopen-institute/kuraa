@@ -5,7 +5,7 @@
 // (a book of a hundred documents opens a hundred rooms only as it is read
 // through); the arrow keys go on from one into the next: ↓ at the end of one to
 // the next one's title, ↑ from a title to the end of the one before. Or the
-// files and folders chosen together in the file tree (0149), in its order.
+// files and folders chosen together in the file tree (0150), in its order.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EmbeddedEditor, FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
@@ -14,7 +14,7 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: FolderViewContext }>();
 const ctx = props.ctx;
 const folder = ctx.folder();
-/** The files and folders chosen together in the file tree, where it shows those (0149); null for a folder. */
+/** The files and folders chosen together in the file tree, where it shows those (0150); null for a folder. */
 const chosen = ctx.selection?.() ?? null;
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 

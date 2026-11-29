@@ -247,14 +247,14 @@ export interface NavigationContext extends FeatureClientContext {
    */
   showFolder(folder: string, view?: string): boolean;
   /**
-   * Show several files and folders chosen (0149: a folder's ending in `/`) in
+   * Show several files and folders chosen (0150: a folder's ending in `/`) in
    * the main area, together, in a folder view that offers selections
    * (`FolderView.selection`; `view` as `feature:view`, else the one last shown
    * for a selection, else the first). Whether it was: false where none does.
    * Absent in a core from before it.
    */
   showFiles?(paths: string[], view?: string): boolean;
-  /** The files and folders shown together in the main area, if they are (0149), for navigation to mark them. */
+  /** The files and folders shown together in the main area, if they are (0150), for navigation to mark them. */
   shownFiles?(): string[] | null;
   /** The folder shown in the main area, if one is (0096), for navigation to mark it. */
   shownFolder(): string | null;
@@ -404,6 +404,12 @@ export interface FileMark {
   muted?: boolean;
   /** A colour (CSS), drawn as a dot by the name where there is no icon (0094: a document's label). */
   color?: string;
+  /**
+   * On a folder: the folder is one thing, not a container to open (0149: a document set, seen in its
+   * own view). Navigation draws this mark's icon in place of the folder's, and does not open the
+   * folder to list what is in it; clicked, the folder is shown.
+   */
+  whole?: boolean;
   /** For tests. */
   testid?: string;
 }
@@ -430,7 +436,7 @@ export interface FolderView {
   offers?(folder: string): boolean;
   /**
    * Whether it is offered for several files and folders chosen in navigation
-   * too (0149: `showFiles`), shown with them as `ctx.selection()`. Absent: only
+   * too (0150: `showFiles`), shown with them as `ctx.selection()`. Absent: only
    * for a folder.
    */
   selection?: boolean;
@@ -447,7 +453,7 @@ export interface FolderViewContext extends NavigationContext {
   folder(): string;
   /**
    * The files and folders it shows, where it shows those chosen in navigation
-   * rather than a folder (0149): their paths, a folder's ending in `/`, in the
+   * rather than a folder (0150): their paths, a folder's ending in `/`, in the
    * order the file tree shows them; null where it shows a folder. Absent in a
    * core from before it.
    */

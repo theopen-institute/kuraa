@@ -155,11 +155,24 @@ export interface TreeContext {
   folderMarks: Ref<Map<string, { readers?: string; writers?: string }>>;
   /** The right-click menu for a file, a folder, or the top level (''). */
   contextMenu(e: MouseEvent, path: string, kind: 'file' | 'folder' | 'top'): void;
-  dragStart(e: DragEvent, path: string): void;
-  dragEnd(): void;
-  /** Over a folder's space (onto it, at its end), or over a row (`row`: beside it, or into it if it is a folder). */
-  dragOver(e: DragEvent, folder: string, row?: { path: string; folder: boolean }): void;
-  drop(e: DragEvent, folder: string, row?: { path: string; folder: boolean }): void;
+  /** An element of a row attached to the drag (0159), as it is drawn: its cleanup, as it goes. */
+  attachRow(el: HTMLElement, get: () => DropAt): () => void;
+}
+
+/**
+ * What a drag of the tree carries (0159: Pragmatic drag and drop's, kept in the page, never in the drag's data):
+ * `{ kind: DRAGGED, path }`. The sidebar's header takes it too (to the top level), by this kind.
+ */
+export const DRAGGED = 'kuraa-path';
+
+/**
+ * An element of the tree as the drag sees it: a folder's space (`folder` alone: onto it, at its end), or a row
+ * (`row`: beside it, or into it if it is a folder; `depth` its level), dragged as `drag` if it is dragged.
+ */
+export interface DropAt {
+  folder: string;
+  row?: { path: string; folder: boolean; depth: number };
+  drag?: string;
 }
 
 export const TREE: InjectionKey<TreeContext> = Symbol('tree');

@@ -8,7 +8,11 @@
 // not, and only then. A row's title opens the document; a new one is added at
 // the foot by its title. Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen.
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, type Directive } from 'vue';
+import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
+import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
+import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import type { DocumentSet, Filter, Property } from './set.js';
@@ -256,33 +260,73 @@ async function makeAgain() {
 // Arranging, while no sort is chosen: a row dragged above or below another, or moved by Alt+↑/↓ past the row shown
 // above or below it (rows filtered out keep their places among the rest).
 const arrangeable = computed(() => !set.value?.list.sort);
+// The drag is Pragmatic drag and drop's (0159): what is dragged is kept in the page, by this list, so only its own
+// rows are taken; the row last pointed at stays where it lands while the pointer is between two (sticky), as long as
+// it is on the list (a drop target itself, for that).
+const list = Symbol('set');
 const dragging = ref<string | null>(null);
 const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
-function dragStart(e: DragEvent, i: SetItem) {
-  if (!arrangeable.value || (e.target as HTMLElement).closest('input, select, textarea')) return void e.preventDefault();
-  dragging.value = i.path;
-  e.dataTransfer?.setData('text/plain', i.path);
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+const ours = (data: Record<string | symbol, unknown>) => data.set === list && typeof data.path === 'string';
+const pathOf = new WeakMap<HTMLElement, string>();
+const stops = new WeakMap<HTMLElement, () => void>();
+/** A row, attached to the drag as it is drawn, let go of as it goes. */
+const vArrange: Directive<HTMLElement, string> = {
+  mounted(el, { value }) {
+    pathOf.set(el, value);
+    stops.set(el, combine(
+      draggable({ element: el, canDrag: () => arrangeable.value, getInitialData: () => ({ set: list, path: pathOf.get(el) }) }),
+      dropTargetForElements({
+        element: el,
+        canDrop: ({ source }) => ours(source.data) && source.data.path !== pathOf.get(el),
+        getIsSticky: () => true,
+        getData: ({ input, element }) => attachClosestEdge({ path: pathOf.get(el) }, { input, element, allowedEdges: ['top', 'bottom'] }),
+      }),
+    ));
+  },
+  updated(el, { value }) {
+    pathOf.set(el, value);
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
+/** The rows together: a drop between two lands by the one last pointed at; off them, nowhere. */
+const vRows: Directive<HTMLElement> = {
+  mounted(el) {
+    stops.set(el, dropTargetForElements({ element: el, canDrop: ({ source }) => ours(source.data) }));
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
+/** Not from a row's field, where dragging selects its text. */
+function fromField(e: DragEvent) {
+  if ((e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault();
 }
-function dragOver(e: DragEvent, i: SetItem) {
-  if (!dragging.value || dragging.value === i.path) return;
-  e.preventDefault();
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  dropAt.value = { path: i.path, side: e.clientY < box.top + box.height / 2 ? 'before' : 'after' };
+/** Where the drag would land now: above or below the row it is over (or was last). */
+function landing(targets: { data: Record<string | symbol, unknown> }[]): { path: string; side: 'before' | 'after' } | null {
+  const target = targets.find((t) => t.data.path !== undefined)?.data;
+  const edge = target && extractClosestEdge(target);
+  return target && edge ? { path: target.path as string, side: edge === 'top' ? 'before' : 'after' } : null;
 }
-function dragEnd() {
-  dragging.value = null;
-  dropAt.value = null;
+function showDrop(at: { path: string; side: 'before' | 'after' } | null) {
+  if (at?.path !== dropAt.value?.path || at?.side !== dropAt.value?.side) dropAt.value = at;
 }
-function drop(e: DragEvent) {
-  const from = dragging.value;
-  const at = dropAt.value;
-  dragEnd();
-  if (!from || !at) return;
-  e.preventDefault();
-  void ctx.place(from, folder, placeBeside(nameOf(from), nameOf(at.path), at.side));
-}
+const stopDrag = monitorForElements({
+  canMonitor: ({ source }) => ours(source.data),
+  onDragStart: ({ source }) => {
+    dragging.value = source.data.path as string;
+  },
+  onDrag: ({ location }) => showDrop(landing(location.current.dropTargets)),
+  onDropTargetChange: ({ location }) => showDrop(landing(location.current.dropTargets)),
+  onDrop: ({ source, location }) => {
+    const at = landing(location.current.dropTargets);
+    dragging.value = null;
+    dropAt.value = null;
+    if (at && arrangeable.value) void ctx.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
+  },
+});
+onBeforeUnmount(stopDrag);
 /** The folder's names, `name` put before or after another. */
 function placeBeside(name: string, by: string, side: 'before' | 'after'): string[] {
   const others = names.value.filter((n) => n !== name);
@@ -340,7 +384,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
       <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" />
 
-      <div class="set-rows" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint" @dragover.prevent @drop="drop">
+      <div v-rows :class="['set-rows', { arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="set-row set-rows-head" role="row" data-testid="set-head">
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="columnheader" :aria-sort="ariaSort('title')">
@@ -356,15 +400,13 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         <div
           v-for="i in rows"
           :key="i.path"
+          v-arrange="i.path"
           :class="['set-row', dropClass(i), { dragging: dragging === i.path }]"
           role="row"
-          :draggable="arrangeable"
           :data-testid="`set-row:${i.path}`"
           :data-path="i.path"
           @keydown="nudge($event, i)"
-          @dragstart="dragStart($event, i)"
-          @dragend="dragEnd"
-          @dragover="dragOver($event, i)"
+          @dragstart="fromField"
           @contextmenu.prevent="ctx.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
           <template v-for="p in columns" :key="p?.key ?? ' title'">
@@ -491,7 +533,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-rows-head .num { text-align: right; }
 .set-rows-head .check { text-align: center; }
 .set-rows-head .check button { padding: 2px 0; }
-.set-row[draggable='true'] { cursor: grab; }
+.set-rows.arrangeable > .set-row[data-path] { cursor: grab; }
 .set-row.dragging { opacity: 0.45; }
 .set-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .set-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }

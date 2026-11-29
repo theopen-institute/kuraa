@@ -11,9 +11,15 @@
 // chosen together as file lists choose them (0150): ⌘-click (Ctrl-click
 // elsewhere) one at a time, Shift-click a range, Shift+↑/↓ from the keyboard;
 // two or more are shown together in the main area (`showFiles`), as one text.
-import { computed, nextTick, onBeforeUnmount, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
+import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
+import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
+import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
+import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
 import type { NavigationContext } from '@kuraa/feature-kit/client';
-import { buildTree, choose, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type Folder } from './tree.js';
+import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';
@@ -187,6 +193,10 @@ onBeforeUnmount(() => {
 // it there (in that folder, moved if it was elsewhere), onto a folder to put
 // it in at the end, or onto the space below the files for the top level.
 // A move is a rename; a place, the folder's order (both saved, as everything is).
+// The drag itself is Pragmatic drag and drop's (0159): what is dragged is kept in
+// the page (`{ kind: DRAGGED, path }`), never in the drag's data, so a drag from
+// another window is not one of ours; where a row would land is its tree-item
+// hitbox's, and the rows are attached as they are drawn (TreeFolder's `v-drag`).
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
@@ -198,30 +208,71 @@ let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = n
 /** Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in. */
 const canDrop = (from: string | null, folder: string, here = false) =>
   !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder);
+/** The path a drag of the tree's carries, if it is one. */
+const draggedPath = (data: Record<string | symbol, unknown>) => (data.kind === DRAGGED && typeof data.path === 'string' ? data.path : null);
+/** A row's indent, per level (TreeFolder's): where a line starts, and how far left a row is dragged to come out of its folder. */
+const INDENT = 14;
+/** Whether a row is the last in its folder. */
+const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name === nameOf(path);
 
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
-function landing(e: DragEvent, folder: string, row?: { path: string; folder: boolean }): Landing | null {
-  const from = dragging.value;
+function landing(from: string | null, at: DropAt, input: Input, el: Element): Landing | null {
+  const { folder, row } = at;
   if (!row) return canDrop(from, folder) ? { folder, beside: null } : null;
+  // Nowhere in what is dragged.
+  if (from && row.path.startsWith(`${from}/`)) return null;
+  // The tree-item hitbox: a quarter at the top above the row, a quarter at the bottom below it, the middle into it; an
+  // open folder's below it into it too (its first row is below it); the last row in a folder, dragged left of its
+  // indent in its lower half, out of the folder, after it (or after the folder that holds it, further left).
+  const mode = row.folder && !shut(row.path) ? 'expanded' : row.depth > 0 && lastIn(row.path) ? 'last-in-group' : 'standard';
+  const hit = extractInstruction(attachInstruction({}, { input, element: el, currentLevel: row.depth, indentPerLevel: INDENT, mode }));
+  let side: 'before' | 'after';
+  switch (hit?.type) {
+    case 'reorder-above': side = 'before'; break;
+    case 'reparent': {
+      // Out as far left as dragged, through folders it is last in: after the folder at that level.
+      const parts = row.path.split('/');
+      let level = row.depth;
+      while (level > hit.desiredLevel && lastIn(parts.slice(0, level + 1).join('/'))) level--;
+      if (level === row.depth) {
+        side = 'after';
+        break;
+      }
+      const after = parts.slice(0, level + 1).join('/');
+      const into = folderOf(after);
+      return after !== from && canDrop(from, into, true) ? { folder: into, beside: { path: after, side: 'after' } } : null;
+    }
+    case 'make-child':
+      if (row.folder) return row.path !== from && canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
+      // A document's middle: onto it, where a component takes such a drop (0146); else above or below it, by halves.
+      if (from && row.path !== from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
+      {
+        const box = el.getBoundingClientRect();
+        side = input.clientY < box.top + box.height / 2 ? 'before' : 'after';
+      }
+      break;
+    case 'reorder-below':
+    default:
+      side = 'after';
+  }
   if (row.path === from) return null;
-  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  const y = box.height ? (e.clientY - box.top) / box.height : 0.5;
-  // A folder's row: its top edge before it, its bottom edge (while closed) after it, the rest into it.
-  if (row.folder && y >= 0.3 && (y <= 0.7 || !shut(row.path))) return canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
-  // A document's row: its middle onto it, where a component takes such a drop (0146).
-  if (!row.folder && y >= 0.3 && y <= 0.7 && from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
-  const side = row.folder ? (y < 0.3 ? 'before' : 'after') : y < 0.5 ? 'before' : 'after';
   const into = folderOf(row.path);
   return canDrop(from, into, true) ? { folder: into, beside: { path: row.path, side } } : null;
 }
 
-function dragStart(e: DragEvent, path: string) {
-  e.stopPropagation();
-  e.dataTransfer?.setData('application/x-kuraa-path', path);
-  e.dataTransfer?.setData('text/plain', path);
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-  dragging.value = path;
+/** A row (or a folder's space) as the drag sees it: dragged (`drag`), and where a drop on it would land. */
+function attachRow(el: HTMLElement, get: () => DropAt): () => void {
+  const at = (from: string | null, input: Input) => landing(from, get(), input, el);
+  const parts = [
+    dropTargetForElements({
+      element: el,
+      canDrop: ({ source, input }) => !!at(draggedPath(source.data), input),
+      getData: ({ source, input }) => ({ landing: at(draggedPath(source.data), input) }),
+    }),
+  ];
+  if (get().drag) parts.push(draggable({ element: el, getInitialData: () => ({ kind: DRAGGED, path: get().drag }) }));
+  return combine(...parts);
 }
 
 function stopOpening() {
@@ -237,17 +288,14 @@ function dragEnd() {
   stopOpening();
 }
 
-function dragOver(e: DragEvent, folder: string, row?: { path: string; folder: boolean }) {
-  const at = landing(e, folder, row);
-  if (!at) return;
-  e.preventDefault();
-  e.stopPropagation();
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  onto.value = at.onto ?? null;
-  over.value = at.beside || at.onto ? null : at.folder;
-  beside.value = at.beside;
-  if (at.onto) return;
-  folder = at.folder;
+/** Where the drag is now: shown (a line, a folder, a document), and a closed folder held over opened after a moment. */
+function shown(at: Landing | null) {
+  const same = (a: Landing['beside'], b: Landing['beside']) => a?.path === b?.path && a?.side === b?.side;
+  onto.value = at?.onto ?? null;
+  over.value = !at || at.beside || at.onto ? null : at.folder;
+  if (!same(beside.value, at?.beside ?? null)) beside.value = at?.beside ?? null;
+  if (!at || at.onto) return;
+  const folder = at.folder;
   // Hovering a closed folder opens it after a moment.
   // Once it has opened, it may open again (closed and hovered in another drag).
   if (!at.beside && folder && collapsed.value.has(folder) && !isWhole(folder) && opening?.folder !== folder) {
@@ -262,18 +310,13 @@ function dragOver(e: DragEvent, folder: string, row?: { path: string; folder: bo
   }
 }
 
-function drop(e: DragEvent, folder: string, row?: { path: string; folder: boolean }) {
-  const at = landing(e, folder, row);
-  if (!at) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const from = dragging.value!;
-  dragEnd();
+/** A drop, where it landed: onto a document (a component's), else placed in its folder or moved there. */
+function dropped(from: string, at: Landing) {
   if (at.onto) {
     void dropOnto(from, at.onto);
     return;
   }
-  folder = at.folder;
+  const folder = at.folder;
   if (folder) expand(folder);
   const name = nameOf(from);
   if (lastFocused.value === from) lastFocused.value = `${folder ? `${folder}/` : ''}${name}`;
@@ -287,6 +330,33 @@ function drop(e: DragEvent, folder: string, row?: { path: string; folder: boolea
   } else if (ctx.order(folder)) void ctx.place(from, folder, placeName(namesIn(folder), name, null));
   else ctx.move(from, folder);
 }
+
+/** The innermost place the drag is over that is the tree's, and where it lands there. */
+const landingOf = (targets: { data: Record<string | symbol, unknown> }[]) => (targets[0]?.data.landing as Landing | null | undefined) ?? null;
+const scroller = useTemplateRef<HTMLElement>('scroller');
+let stopDrag = () => {};
+onMounted(() => {
+  stopDrag = combine(
+    monitorForElements({
+      canMonitor: ({ source }) => draggedPath(source.data) !== null,
+      onDragStart: ({ source }) => {
+        dragging.value = draggedPath(source.data);
+      },
+      onDrag: ({ location }) => shown(landingOf(location.current.dropTargets)),
+      onDropTargetChange: ({ location }) => shown(landingOf(location.current.dropTargets)),
+      onDrop: ({ source, location }) => {
+        const from = draggedPath(source.data);
+        const at = landingOf(location.current.dropTargets);
+        dragEnd();
+        if (from && at) dropped(from, at);
+      },
+    }),
+    // Dragged near the tree's top or bottom edge: it scrolls.
+    autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
+    attachRow(scroller.value!, () => ({ folder: '' })),
+  );
+});
+onBeforeUnmount(() => stopDrag());
 
 /** A row dropped onto a document's: the first component that takes it (0146). */
 async function dropOnto(from: string, target: string) {
@@ -480,10 +550,7 @@ provide(TREE, {
   iconFor: (f) => ctx.icon(f),
   folderMarks: computed(() => new Map(folders.value.map((m) => [m.path.replace(/\/$/, ''), m]))),
   contextMenu,
-  dragStart,
-  dragEnd,
-  dragOver,
-  drop,
+  attachRow,
 });
 
 revealFolderOf(selected.value);
@@ -491,9 +558,8 @@ revealFolderOf(selected.value);
 
 <template>
   <div
+    ref="scroller"
     :class="['tree-scroll', { 'drop-target': over === '' }]"
-    @dragover="dragOver($event, '')"
-    @drop="drop($event, '')"
     @contextmenu="contextMenu($event, '', 'top')"
   >
     <ul ref="list" class="tree" role="tree" :aria-label="workspaceName" @keydown="onTreeKey">

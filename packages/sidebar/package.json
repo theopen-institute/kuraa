@@ -8,6 +8,7 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",

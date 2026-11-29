@@ -15,6 +15,10 @@ workspace, and which lines to show.
 
 ## What is decided
 
+**CSV files are not searched**, by words or by Match case: they are tables of figures, not words to
+find, and can be large. (The owner: *"Don't search csv files."*) Other files are searched as before
+([0124](0124-search-searches-for-itself.md)).
+
 **What a query means.** Each word must be in a file, in any order, in any of its forms: *tides*
 finds *tide*, *Häuser* finds *Haus* (stemmed), *cafe* finds *café* (accents off), *survay* finds
 *survey* (one letter off, in words of five letters or more; two, from nine). The last word, while it
@@ -83,7 +87,8 @@ ending, it tells them that any file may differ (`all`). Where the system cannot 
 nothing is said. `FEATURE_API_VERSION` stays 2.
 
 **Measured.** A workspace like 0124's: 500 documents made of these decision records' paragraphs,
-and 200 CSV files, 30 MB in all.
+and 200 CSV files, 30 MB in all (measured before CSV files were left out: with them, the figures
+below are the most it costs).
 
 | What | Measured |
 | --- | --- |

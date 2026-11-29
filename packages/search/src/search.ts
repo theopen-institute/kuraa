@@ -136,10 +136,12 @@ export function badQuery(query: string): string | null {
 
 /** The app's own files in folders (0093: a folder's order, a manuscript's): about the folder, not in it. */
 const appFile = (path: string) => path.slice(path.lastIndexOf('/') + 1).startsWith('.kuraa-');
+/** Tables of data (0154): figures, not words to find, and often large. */
+const dataFile = (path: string) => /\.csv$/i.test(path);
 
-/** The files searched: those this device holds, not the app's own nor what is kept beside a document. */
+/** The files searched: those this device holds, not the app's own, tables of data, nor what is kept beside a document. */
 export async function searchable(ctx: FeatureContext): Promise<string[]> {
-  return (await ctx.list()).filter((p) => !appFile(p) && ctx.belongsTo(p) === null).sort();
+  return (await ctx.list()).filter((p) => !appFile(p) && !dataFile(p) && ctx.belongsTo(p) === null).sort();
 }
 
 /** A file's text as searched: its open room's, else its file's; null where it is not text. */

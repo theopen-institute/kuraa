@@ -37,7 +37,8 @@ test('an admin says who can change a document; to someone else it is read only, 
   git(dirA, 'init', '-q', '-b', 'main');
   git(dirA, 'config', 'user.name', 'Ada');
   git(dirA, 'config', 'user.email', 'ada@example.org');
-  writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
+  writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n\n```r\n1 + 1\n```\n');
+  writeFileSync(join(dirA, 'other.md'), 'Anyone may write here.\n');
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
@@ -87,6 +88,31 @@ test('an admin says who can change a document; to someone else it is read only, 
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
     // Nothing to edit it by (0072).
     await expect(bo.getByTestId('suggest')).toHaveCount(0);
+    // Nor is anything offered that would change it (0135). Its code, which could be typed in when it was first
+    // shown, cannot now, nor the language above it; a click below the last block adds no paragraph to type in;
+    // and the menu has Find, not Insert table.
+    await expect(bo.locator('.code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
+    await expect(bo.locator('.code-node-attr')).toHaveJSProperty('readOnly', true);
+    const scroll = (await bo.locator('.editor-scroll').boundingBox())!;
+    await bo.mouse.click(scroll.x + scroll.width / 2, scroll.y + scroll.height - 12);
+    await bo.waitForTimeout(200);
+    await expect(bo.getByTestId('editor').locator('p')).toHaveCount(1);
+    await bo.getByTestId('document-menu-button').click();
+    await expect(bo.getByTestId('menu-find')).toBeVisible();
+    await expect(bo.getByTestId('menu-insert-table')).toHaveCount(0);
+    await bo.keyboard.press('Escape');
+    // Another document, which anyone may change, is not read only for the one before it having been; back, it is.
+    await bo.getByTestId('file:other.md').click();
+    await expect(bo.getByTestId('editor')).toContainText('Anyone may write here.');
+    await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+    await expect(bo.getByTestId('read-only')).toHaveCount(0);
+    await bo.getByTestId('document-menu-button').click();
+    await expect(bo.getByTestId('menu-insert-table')).toBeVisible();
+    await bo.keyboard.press('Escape');
+    await bo.getByTestId('file:notes.md').click();
+    await expect(bo.getByTestId('read-only')).toContainText('Only Ada can change this document');
+    await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
+    await expect(bo.locator('.code-node .cm-content')).toHaveAttribute('contenteditable', 'false');
 
     // Ada edits it.
     await ada.getByTestId('editor').getByText('The tide was out.').click();

@@ -26,6 +26,7 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FindBar from './FindBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { findPlugin } from './find.js';
+import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
@@ -176,7 +177,8 @@ function onBlankMouseDown(e: MouseEvent) {
     return;
   }
   const block = defaultBlock(v.state.schema);
-  if (e.clientY >= v.dom.getBoundingClientRect().bottom) {
+  // In a document that may not be changed, nothing is added to type in (0135).
+  if (v.editable && e.clientY >= v.dom.getBoundingClientRect().bottom) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
     // or after a rule) is an empty paragraph added; left empty, it writes nothing.
@@ -718,6 +720,8 @@ function command(name: keyof FormatCommands): boolean {
   const v = view.value;
   const c = commands[name];
   if (!v || !c || props.showSource) return false;
+  // What changes the document is not done to one that may not be changed (0135); going to a conflict is.
+  if (!v.editable && name !== 'nextConflict') return false;
   v.focus();
   return c(v.state, v.dispatch, v);
 }
@@ -769,7 +773,14 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
 defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, ...documentActions });
 
 // Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again.
-watch(() => props.readOnly, () => view.value?.setProps({}));
+watch(() => props.readOnly, () => {
+  const v = view.value;
+  if (!v) return;
+  v.setProps({});
+  // Its code blocks are editors of their own, asked nothing by that (0135).
+  editableChanged(v);
+  source?.setReadOnly(!!props.readOnly);
+});
 
 // The editable Source view, while it is shown. It starts from the file as it is
 // on disk, so blocks nobody has touched show exactly as written.

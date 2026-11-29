@@ -384,13 +384,19 @@ function openDocMenu(e: MouseEvent) {
  * 0066). Asked when a workspace opens, and after inviting people or closing Settings.
  */
 const sharedWithDevices = ref(false);
+/** Whether that has been answered for the open workspace (until then it may be shared, and have rules). */
+const sharedKnown = ref(false);
 async function checkShared() {
   const asked = api.value;
   try {
     const peers = await asked.peers();
-    if (asked === api.value) sharedWithDevices.value = peers.enabled;
+    if (asked !== api.value) return;
+    sharedWithDevices.value = peers.enabled;
+    sharedKnown.value = true;
   } catch {
+    if (asked !== api.value) return;
     sharedWithDevices.value = false;
+    sharedKnown.value = true;
   }
 }
 
@@ -402,22 +408,48 @@ async function openMatch(p: string, target: MatchTarget) {
   editor.value?.reveal(target);
 }
 
-/** Ask again who may change the open file. The last asked wins, for the file still open. */
+/**
+ * Ask again who may change the open file. The last asked wins, for the file still open. What was
+ * known of another file is let go of at once (0135): the next document opened read-only, with
+ * the bar saying why, where the one before it was, and one that may not be changed could be
+ * typed in until the answer came where the one before could.
+ */
 let accessAsked = 0;
+let accessOf: { path: string | null; api: unknown } = { path: null, api: null };
+/** Whether the host has said who may change the open file (or could not be asked). */
+const accessKnown = ref(false);
 async function loadAccess() {
   const n = ++accessAsked;
   const p = path.value;
-  if (!p) {
+  const asked = api.value;
+  if (accessOf.path !== p || accessOf.api !== asked) {
+    accessOf = { path: p, api: asked };
     access.value = null;
-    return;
+    accessKnown.value = false;
   }
+  if (!p) return;
   try {
-    const a = await api.value.access(p);
-    if (n === accessAsked && p === path.value) access.value = a;
+    const a = await asked.access(p);
+    if (n !== accessAsked || p !== path.value || asked !== api.value) return;
+    access.value = a;
+    accessKnown.value = true;
   } catch {
-    if (n === accessAsked) access.value = null;
+    // Not answered (offline, say): what was known of this file stands, and one nothing is known of
+    // may be typed in. The host keeps only what this person may change, whatever is offered here.
+    if (n === accessAsked && p === path.value && asked === api.value) accessKnown.value = true;
   }
 }
+/**
+ * Whether the open document is shown, not edited (0066). Until the host has said who may change
+ * it, it is not to be typed in (0135: edits that would not be kept), unless nothing could say
+ * otherwise: a document just made here, or a workspace not shared, which has no rules.
+ */
+const readOnly = computed(() => {
+  if (access.value) return access.value.canWrite === false;
+  const p = path.value;
+  if (!p || accessKnown.value || drafts.value.has(p) || madeHere.value.has(p)) return false;
+  return !(sharedKnown.value && !sharedWithDevices.value);
+});
 watch([path, historyKey, api], () => void loadAccess(), { immediate: true });
 // Rules come from other devices too: asked again now and then.
 const accessTimer = setInterval(() => void loadAccess(), 10_000);
@@ -453,6 +485,12 @@ const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileAction
 const conflictJump = ref<string | null>(null);
 /** A new document, to open with the cursor in its title. */
 const titleFocus = ref<string | null>(null);
+/** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
+const madeHere = ref(new Set<string>());
+function created(p: string) {
+  madeHere.value = new Set([...madeHere.value, p]);
+  titleFocus.value = p;
+}
 function showConflicts(next: string) {
   select(next);
   view(null);
@@ -935,6 +973,7 @@ watch([link, syncing], () => redrawWorkspaceMenu());
 // Whether it syncs with other devices: asked of each workspace as it opens.
 watch([api, ready], () => {
   sharedWithDevices.value = false;
+  sharedKnown.value = false;
   if (ready.value) void checkShared();
 }, { immediate: true });
 
@@ -1188,7 +1227,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               :show-source="showSource"
               :run="workspace?.run ?? null"
               :format-editor="editorFor(type.id)"
-              :read-only="access?.canWrite === false"
+              :read-only="readOnly"
               :features="features"
               :feature-commands="fh.editorCommands.value"
               :feature-items="fh.menuItems"
@@ -1255,7 +1294,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             :path="viewing.commit?.path || path"
             :format-editor="editorFor(type.id)"
             :now="() => editor?.text() ?? null"
-            :can-restore="access?.canWrite !== false"
+            :can-restore="!readOnly"
             :extend="pastFeatures"
             @back="view(null)"
             @restore="restoreVersion"
@@ -1301,7 +1340,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :new-items="viewItems"
       :orders="orders"
       @document-settings="openDocumentSettings"
-      @created="(p) => (titleFocus = p)"
+      @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
       @changed="refreshTree"
@@ -1316,6 +1355,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       v-if="docMenu && path && type && !viewing"
       :at="docMenu"
       :shared="sharedWithDevices"
+      :read-only="readOnly"
       :name="fileName"
       :type="type"
       :status="status"

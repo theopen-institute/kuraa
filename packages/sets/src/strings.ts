@@ -75,6 +75,7 @@ export const S = {
   columnDefault: 'Default',
   columnOptions: 'Choices (comma between)',
   columnKey: (key: string) => `Field: ${key}`,
+  titleColumn: 'Each document’s own: arranged among the columns, never taken away',
   moveUp: 'Move up',
   moveDown: 'Move down',
   remove: (name: string) => `Take ${name} away (documents keep their fields)`,

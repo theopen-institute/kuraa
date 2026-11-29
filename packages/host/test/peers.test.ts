@@ -945,7 +945,7 @@ describe('equal members, and forks', () => {
     await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
   }, 120_000);
 
-  // 0135: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
+  // 0136: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
   it('keep nothing of a fetch that brings an object git would not make (a folder named .git in a tree), and go on with what is sound', async () => {
     const { a, b, dirA, dirB } = await pair();
     const remote = git(dirB, 'remote');

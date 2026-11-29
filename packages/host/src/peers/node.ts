@@ -237,7 +237,7 @@ const PROOF_EACH_MS = 1_000;
 const PROOF_PER_MINUTE = 60;
 
 /**
- * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0135; off
+ * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0136; off
  * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
  * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
  * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a

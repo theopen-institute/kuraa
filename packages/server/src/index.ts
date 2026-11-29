@@ -353,13 +353,15 @@ export interface ServerStatus {
   version: string | null;
   updates: 'off' | 'compatible' | 'all';
   started: number;
+  /** The git it runs, as `git --version` says it (0151); null from a server that does not say. */
+  git: string | null;
   workspaces: { id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
 }
 
 export async function statusServer(data = defaultServerData()): Promise<ServerStatus> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const s = await ask<{ started: number; workspaces: ServerStatus['workspaces'] }>(a, '/hub/api/server/status');
-  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: a.updates ?? 'off', started: s.started, workspaces: s.workspaces };
+  const s = await ask<{ started: number; git?: string; workspaces: ServerStatus['workspaces'] }>(a, '/hub/api/server/status');
+  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: a.updates ?? 'off', started: s.started, git: s.git ?? null, workspaces: s.workspaces };
 }
 
 /**

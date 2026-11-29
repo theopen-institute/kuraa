@@ -14,7 +14,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { mergeLines, countMarkers, type DocumentType, type MergeSide } from '@kuraa/kernel';
-import { gitVersion, type Git } from './git.js';
+import { gitProblem, gitVersion, type Git } from './git.js';
 
 export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 
@@ -129,7 +129,11 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   const [c1, c2] = [x, y].sort() as [string, string];
   // Where `y` holds `x`, its tree is the merge (but for what is kept).
   const r = forward ? { code: 0, stdout: `${await git.out(['rev-parse', `${y}^{tree}`])}\0`, stderr: '' } : await git.run(['merge-tree', '--write-tree', '-z', c1, c2], { allowFail: true });
-  if (r.code !== 0 && r.code !== 1) throw new Error(`git merge-tree failed: ${r.stderr}`);
+  if (r.code !== 0 && r.code !== 1) {
+    // A git before 2.38 knows merge-tree only as it was (three trees), and says how to call that (0151).
+    if (/^usage: git merge-tree/m.test(r.stderr)) throw new Error(gitProblem() ?? `git merge-tree failed: ${r.stderr}`);
+    throw new Error(`git merge-tree failed: ${r.stderr}`);
+  }
   const { tree, files } = parseMergeTree(r.stdout);
 
   const info = async (c: string) => (await git.out(['show', '-s', '--format=%an%x00%ct', c])).split('\0');

@@ -1,0 +1,78 @@
+// What renderers fetch when first needed (decision 0135: pandoc, Typst; run-kit's
+// RendererDownload), as the host offers them: listed with the tools (tools.ts),
+// downloaded and removed through the same routes, and offered to people when a
+// render needs one. Unlike the tools, they run in the host and no code of
+// anyone's runs with them, so they are downloadable whether or not code runs
+// here. Kept once per computer: one download (or removal) of each at a time, for
+// every host in this process, whoever asks for one under way joining it.
+import type { RendererDownload } from '@kuraa/run-kit';
+import type { ToolInfo, ToolResult } from './tools.js';
+
+interface Busy {
+  state: 'downloading' | 'removing';
+  progress: string | null;
+  done: Promise<ToolResult>;
+}
+
+const busy = new Map<string, Busy>();
+const failed = new Map<string, string>();
+
+/** One, as the app is told about it (the tools' shape). */
+export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
+  const b = busy.get(d.id);
+  const here = b ? null : await d.present().catch(() => null);
+  return {
+    id: d.id,
+    label: d.label,
+    description: d.description,
+    version: d.version,
+    downloadBytes: d.downloadBytes,
+    state: b ? b.state : here ? 'ready' : 'absent',
+    progress: b?.progress ?? null,
+    error: failed.get(d.id) ?? null,
+    size: here?.size || null,
+    installedAt: here?.at || null,
+    unavailable: null,
+    note: null,
+    parts: null,
+    always: true,
+  };
+}
+
+/** Start downloading one (or join its download). */
+export function startDownload(d: RendererDownload, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+  const under = busy.get(d.id);
+  if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
+  if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };
+  failed.delete(d.id);
+  const entry: Busy = { state: 'downloading', progress: `Downloading ${d.label}…`, done: Promise.resolve({ ok: false, message: '', log: '' }) };
+  entry.done = d.fetch({ progress: (m) => (entry.progress = m) }).then(
+    () => {
+      log(`downloads: ${d.label} ${d.version} is on this computer`);
+      return { ok: true, message: `${d.label} is on this computer.`, log: '' };
+    },
+    (e: Error) => {
+      failed.set(d.id, e.message);
+      log(`downloads: ${d.label}: ${e.message}`);
+      return { ok: false, message: e.message, log: '' };
+    },
+  ).finally(() => busy.delete(d.id));
+  busy.set(d.id, entry);
+  return { ok: true, message: `Downloading ${d.label}…`, done: entry.done };
+}
+
+/** Remove what was fetched of one. */
+export function startRemove(d: RendererDownload, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+  const under = busy.get(d.id);
+  if (under) return { ok: false, message: `${d.label} is being ${under.state === 'downloading' ? 'downloaded' : 'removed'}.`, done: under.done };
+  const entry: Busy = { state: 'removing', progress: null, done: Promise.resolve({ ok: false, message: '', log: '' }) };
+  entry.done = d.remove().then(
+    () => {
+      log(`downloads: ${d.label} removed from this computer`);
+      return { ok: true, message: `${d.label} is removed.`, log: '' };
+    },
+    (e: Error) => ({ ok: false, message: e.message, log: '' }),
+  ).finally(() => busy.delete(d.id));
+  busy.set(d.id, entry);
+  return { ok: true, message: `Removing ${d.label}…`, done: entry.done };
+}

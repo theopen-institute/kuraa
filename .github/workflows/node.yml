@@ -1,0 +1,74 @@
+# The Node the Tauri app carries, built smaller than nodejs.org's (decision 0135:
+# apps/tauri/scripts/build-node.mjs, English-only ICU, nothing the hub does not
+# use), on each platform the app ships on, and published as a release of its own
+# (node-v<version>-kuraa, not a version of Kuraa: release.yml looks only at v* tags),
+# with each archive's checksum. Run by hand (Actions › Node › Run workflow) when
+# fetch-node.mjs's NODE_VERSION changes; then pin the checksums the release lists
+# in fetch-node.mjs's SLIM (with SLIM.version), and the app carries these;
+# until then it carries nodejs.org's.
+name: Node
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac-arm64
+          - os: macos-15-intel
+            target: mac-x64
+          - os: windows-latest
+            target: win-x64
+          - os: ubuntu-22.04
+            target: linux-x64
+          - os: ubuntu-22.04-arm
+            target: linux-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    name: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Node's own build, from its source (checked), packed as nodejs.org packs its builds.
+      - run: node apps/tauri/scripts/build-node.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: node-${{ matrix.target }}
+          path: |
+            apps/tauri/build/node/*.tar.xz
+            apps/tauri/build/node/*.zip
+            apps/tauri/build/node/*.sha256
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: built
+          merge-multiple: true
+      - name: The release, made or added to
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('fs').readFileSync('apps/tauri/scripts/fetch-node.mjs','utf8').match(/NODE_VERSION = '([^']+)'/)[1]")
+          tag="node-v$v-kuraa"
+          cat built/*.sha256 > built/SHA256SUMS
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Node $v for the Tauri app" --notes "Node $v built by apps/tauri/scripts/build-node.mjs (decision 0135): English-only ICU, without npm, Corepack, Amaro, the inspector and SQLite. Not a release of Kuraa. Pin these checksums in fetch-node.mjs's SLIM."
+          fi
+          gh release upload "$tag" built/*.tar.xz built/*.zip built/SHA256SUMS --clobber
+          cat built/SHA256SUMS

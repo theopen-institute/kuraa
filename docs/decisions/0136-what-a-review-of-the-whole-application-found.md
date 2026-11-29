@@ -52,10 +52,15 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
 - **A file hidden from a document's readers is hidden however its name is written.** A render
   without Podman (0107) compared the name asked for with the hidden names exactly: on macOS and
   Windows `PRIVATE/pay.csv` is `private/pay.csv`, and an export to HTML could embed it.
-  `isHiddenPath` asks the file system whether the two names are one file. Not done: Podman's
-  mounts hide by name too, and on a Mac or Windows host the same spelling probably reaches the
-  file inside a session; that needs a view of the workspace made for the session, not a mount
-  over each name.
+  `isHiddenPath` asks the file system whether the two names are one file. Not done, and seen in
+  Podman on a Mac (6.2, libkrun, the workspace shared over virtiofs): a file hidden on its own is
+  masked in a session only under the name it was given, so `private/PAY.CSV`, or the name in
+  another Unicode form, reads it (on Windows too, probably; not tried). A folder hidden whole is
+  safe under any spelling: Linux keeps one entry for a folder, and a mount covers it. And on every
+  platform a hidden file replaced on disk (each save in the app writes a new file and renames it
+  over the old; a checkout removes and makes it again) is no longer masked in a session already
+  running, nor a hidden folder moved away and made again. A mount over a single name cannot be
+  made sound; see [0137](0137-before-a-public-release.md).
 - **Incoming work no longer stops at a file changed on disk with no room open.** A file changed
   or made outside the app, never opened, and changed too by the commits coming in, stopped every
   merge until someone opened it. `integrate` now commits such a file as it is first ("Edit …",
@@ -361,12 +366,13 @@ Each of these is the owner's to decide before it is built.
   every platform; the hand-over to it is the last download so checked.
 - **To be decided before a public release** ([0137](0137-before-a-public-release.md)): nothing
   in the policy bounds the operations one person adds; R's package cache is one for every
-  workspace; a run has no longest time.
+  workspace; a file hidden from a document's readers can be read by code in a session (above,
+  under the host); a run has no longest time.
 - **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice.
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first.
-- Being worked on: Podman's mounts hiding by name, the images and pak named without a digest,
+- Being worked on: the images and pak named without a digest,
   what a device says in its first hello before it knows who asks, comment authors shown by a name
   they chose, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
   blocks, simple and multiline tables on a move, autolinks holding `*`).

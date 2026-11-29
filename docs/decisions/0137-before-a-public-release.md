@@ -36,6 +36,26 @@ What else is found to belong here is added.
   each), or one shared cache that only takes packages by name and version from known repositories
   and never what a workspace built itself.
 
+## A file hidden from a document's readers can be read by code in a session
+
+- **What is wrong.** A Podman session hides each hidden file by a mount over its name (an empty
+  file over it). Seen on a Mac: another spelling of the file's own name (`PAY.CSV` for
+  `pay.csv`, or another Unicode form) reads it, the disk being one that takes both for one file.
+  And on every platform, once a hidden file is replaced on disk, as every save in the app does
+  (a new file renamed over the old) and a checkout does, the mount no longer covers it in a
+  session already running, and its code reads it under its own name. A folder hidden whole is
+  safe under any spelling, unless it is itself moved away and made again.
+- **What it costs now.** Only where a workspace hides files from some readers (a document's
+  audience), and code from a document those readers may see runs while the hidden file is
+  edited, or on a Mac, names it in another case. Renders without Podman are not affected (0136).
+- **What fixing it means.** Not mounts over single names: for each folder holding a hidden file,
+  a folder made for the session, of links to what its readers may see, mounted read-only over it
+  and made again before each run (a file saved during a run is seen at the next); so those
+  folders are not written to by code even where writing is allowed, and `Policy.hide` (run-kit's
+  contract) changes to say so. Some 200 to 300 lines with their tests. A smaller stop-gap, for
+  replaced files only: a session started again before a run when any hidden file it was given
+  has been replaced, at the cost of R's state whenever someone is editing a hidden document.
+
 ## A run has no longest time
 
 - **What is wrong.** A chunk that never ends (a loop, a wait for the network that is off) runs

@@ -28,6 +28,8 @@ export interface Notice {
   text: string;
   /** What can be done about it, as buttons in the note (an outside edit to open or compare). */
   actions?: { label: string; run: () => void; testid?: string }[];
+  /** About the open document (a version of it saved, a link in it that leads nowhere): gone when another is opened. */
+  document?: boolean;
 }
 
 /** Saving, as the host last said (decision 0037): null while all is well. */

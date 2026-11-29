@@ -430,7 +430,7 @@ async function restoreVersion() {
   const date = v.commit ? S.versions.date(v.commit.date) : null;
   const paused = editor.value?.savePaused();
   if (paused) {
-    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused) };
+    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
     return;
   }
   const ok = date
@@ -438,11 +438,11 @@ async function restoreVersion() {
     : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
   if (!ok || viewing.value !== v) return;
   if (!editor.value?.replaceText(v.text)) {
-    notice.value = { kind: 'warn', text: S.versions.cannotRestore };
+    notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
     return;
   }
   void view(null);
-  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside };
+  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
 }
 
 /** The live editor: its find bar, outline and format commands, for the menu. */
@@ -689,7 +689,9 @@ function select(next: string | null) {
   liveConflicts.value = null;
   view(null);
   status.value = null;
-  notice.value = null;
+  // A note about the document being left goes with it; one about anything else (an update ready
+  // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0135).
+  if (notice.value?.document) notice.value = null;
   showSource.value = false;
   path.value = next;
 }
@@ -895,7 +897,7 @@ function openLink(href: string) {
   if (href.startsWith('#')) return;
   const target = path.value ? workspacePath(path.value, href) : null;
   if (target && files.value.some((f) => f.path === target)) select(target);
-  else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href) };
+  else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
 /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
@@ -966,7 +968,27 @@ const hostRegistry = computed(() => {
   for (const t of registry.value.all()) if (on.includes(t.id)) r.register(t);
   return markRaw(r);
 });
-const shownNotice = computed(() => notice.value ?? status.value?.notice ?? null);
+// One note is shown at a time: the app's or the open document's own (an outside edit merged, saving
+// going again), whichever was said last. A note kept from before this document was opened (0135)
+// is thus not in the way of what the document says, and is shown again once that fades.
+const documentNoticeGone = shallowRef<Notice | null>(null);
+const documentNotice = computed(() => {
+  const n = status.value?.notice ?? null;
+  return n && n !== documentNoticeGone.value ? n : null;
+});
+const documentSaidLast = ref(false);
+watch(notice, (n) => {
+  if (n) documentSaidLast.value = false;
+});
+watch(() => status.value?.notice, (n) => {
+  if (n) documentSaidLast.value = true;
+});
+const shownNotice = computed(() => (documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
+/** A note dismissed, or faded: the app's is let go of; the document's is not shown again. */
+function dismissNotice(n: Notice) {
+  if (n === notice.value) notice.value = null;
+  else documentNoticeGone.value = n;
+}
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openDocument = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
@@ -1029,6 +1051,7 @@ function outsideConflict(savedAs: string) {
   notice.value = {
     kind: 'warn',
     text: S.editor.outsideConflict(name),
+    document: true,
     actions: [
       { label: S.common.open, run: () => void viewOutside(savedAs, false), testid: 'outside-open' },
       { label: S.common.compare, run: () => void viewOutside(savedAs, true), testid: 'outside-compare' },
@@ -1043,7 +1066,7 @@ async function saveVersion() {
   if (!message) return;
   try {
     await api.value.version(p, message);
-    notice.value = { kind: 'info', text: S.versions.saved(message) };
+    notice.value = { kind: 'info', text: S.versions.saved(message), document: true };
     historyKey.value++;
   } catch (e) {
     fail(e);
@@ -1253,7 +1276,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       />
     </div>
 
-    <NoticeToast :notice="shownNotice" @dismiss="notice = null" />
+    <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
 
     <FileActions
       v-if="ready"

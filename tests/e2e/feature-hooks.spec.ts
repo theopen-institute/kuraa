@@ -74,6 +74,48 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await marksOn(page, false);
 });
 
+test('a note said again is shown again; one that is not about the open document stays when another is opened (0135)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const [one, two] = [`said-one-${id}.md`, `said-two-${id}.md`];
+  for (const p of [one, two]) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: 'The tide went out.\n' }) })).status).toBe(201);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${one}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await marksOn(page, true);
+  try {
+    const hello = async () => {
+      await page.getByTestId('new-menu').click({ button: 'right' });
+      await page.getByTestId('context:example-hello').click();
+    };
+    const notice = page.getByTestId('notice');
+    await hello();
+    await expect(notice).toContainText('Hello from Marks (example).');
+    await notice.locator('.notice-dismiss').click();
+    await expect(notice).toHaveCount(0);
+    // The same words, said again.
+    await hello();
+    await expect(notice).toContainText('Hello from Marks (example).');
+    // Another document opened: it was not about the one left.
+    await page.getByTestId(`file:${two}`).click();
+    await expect(page.getByTestId('editor')).toContainText('The tide went out.');
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    await expect(notice).toContainText('Hello from Marks (example).');
+
+    // A version of this document saved is about it: gone with it.
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Save version…' }).click();
+    await page.getByTestId('ask').locator('input').fill(`Said ${id}`);
+    await page.getByTestId('ask').getByRole('button', { name: 'Save version' }).click();
+    await expect(notice).toContainText(`Saved version “Said ${id}”.`);
+    await page.getByTestId(`file:${one}`).click();
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    await expect(notice).toHaveCount(0);
+  } finally {
+    await marksOn(page, false);
+  }
+});
+
 // Running code is a component (0092): the code session's lines in the document's menu, and its
 // Packages dialog, opened from Settings › Workspace over the Settings window, which stays beneath it.
 test('Running code: the session in the document’s menu, and Packages over Settings', async ({ page }) => {

@@ -6,7 +6,7 @@ import type { Notice } from './types.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ notice: Notice | null }>();
-const emit = defineEmits<{ dismiss: [] }>();
+const emit = defineEmits<{ dismiss: [notice: Notice] }>();
 // The note that faded or was dismissed: that one, not its words, so the same words said again
 // are shown again (0135: a second "Saved version", a second outside edit merged, were not).
 const hidden = shallowRef<Notice | null>(null);
@@ -16,13 +16,16 @@ watch(() => props.notice, (notice, _prev, onCleanup) => {
   if (!notice || notice.kind === 'warn' || notice.actions?.length) return;
   const t = setTimeout(() => {
     hidden.value = notice;
+    // Told as a dismissal is, so a note this one was said over can be shown again.
+    emit('dismiss', notice);
   }, 6000);
   onCleanup(() => clearTimeout(t));
 }, { immediate: true });
 
 function dismiss() {
-  hidden.value = props.notice;
-  emit('dismiss');
+  const notice = props.notice;
+  hidden.value = notice;
+  if (notice) emit('dismiss', notice);
 }
 </script>
 

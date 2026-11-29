@@ -390,8 +390,13 @@ export function followsClosely(before: PMNode, block: PMNode): boolean {
   return name === 'bullet_list' || (name === 'ordered_list' && Number(block.attrs.order ?? 1) === 1) || (Boolean(block.type.spec.code) && 'fence' in block.attrs);
 }
 
+/**
+ * The lines of code, math or a header, each ended. Always: what ends with a newline ends with an
+ * empty line, which is a line of the block (0135: written without, blank lines at the end of code
+ * went one at each time the block was written again).
+ */
 function withNewline(s: string): string {
-  return s === '' || s.endsWith('\n') ? s : s + '\n';
+  return s === '' ? s : s + '\n';
 }
 
 function fenceFor(content: string, preferred: string): string {

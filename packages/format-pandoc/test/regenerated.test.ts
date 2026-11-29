@@ -34,6 +34,8 @@ const CASES: Record<string, string> = {
   'a figure whose caption holds a citation, math and emphasis': '![Results from @smith2020 with $p<0.05$ and *emphasis*](fig.png){#fig:a} trailing text\n',
   'a pipe table with bars escaped in code, an address, a citation and a note': '| Cmd | Does |\n|---|---|\n| `a \\| b` | pipe [l](a\\|b) ^[n \\| m] [@k, p. 1\\|2] $x \\| y$ |\n',
   'a header closed with three dots, and a rule after': '---\ntitle: T\nauthor: A\n...\n\nBody\n\n---\n\nAfter the rule.\n',
+  'code that ends with blank lines': 'Before.\n\n```\nx\n\n\n```\n\n~~~ python\n\n\ny\n\n~~~\n',
+  'a header that ends with a blank line': '---\ntitle: T\n\n---\n\nBody\n',
   'a fenced div within a list item': '1. step\n\n   ::: {.note}\n   careful\n   :::\n\n2. next\n',
   'a fenced div of several blocks within a list item': '- step\n\n  ::: {.note}\n  careful\n\n  and *slow*\n  :::\n\n- next\n',
   'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
@@ -202,6 +204,13 @@ describe('constructs written again from the document', () => {
     expect(kinds('﻿---\r\ntitle: T\r\n...\r\n\r\nBody\r\n')).toEqual(['front_matter', 'paragraph']);
     // Dots that close nothing are text, as they were.
     expect(kinds('Text\n\n---\ntitle: T\n...\n')).not.toContain('front_matter');
+  });
+
+  it('code and math whose last line is empty keep it', () => {
+    const code = s.node('code_block', null, [s.text('x\n')]);
+    const math = s.node('math_display', null, [s.text('a\n')]);
+    expect(written(code, math)).toBe('```\nx\n\n```\n\n$$\na\n\n$$\n');
+    expect(md.parse(written(code, math)).doc.eq(s.node('doc', null, [code, math]))).toBe(true);
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

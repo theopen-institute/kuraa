@@ -24,6 +24,8 @@ Zero the balance before *each* series.
 ```python
 def drift(readings):
     return max(readings) - min(readings)
+
+
 ```
 
 $$

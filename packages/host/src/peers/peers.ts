@@ -20,7 +20,7 @@ import { isAncestor, mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './node.js';
 import { spaceRef } from '../spaces.js';
 import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
-import { PeerNode, type NodeEvents, type Via } from './node.js';
+import { kuraaVersion, PeerNode, type NodeEvents, type Via } from './node.js';
 import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person } from './person.js';
@@ -150,6 +150,8 @@ export interface DeviceInfo {
    * one is to be updated) or older (it is). The two do not sync until then.
    */
   kuraa: 'newer' | 'older' | null;
+  /** The release of kuraa it said it runs, last it connected while this one ran (`0.14.1`, 0155); null: not known, or not a release. */
+  release: string | null;
   /**
    * A server's, connected (0112): whether its branch holds this device's latest
    * work; and if not, since when it has not (ms since 1970). A server that keeps
@@ -166,8 +168,8 @@ export interface DeviceInfo {
 }
 
 export interface PeersStatus {
-  /** This device, and whose it is (null if no identity says). */
-  device: { name: string; key: string; person: string | null };
+  /** This device, and whose it is (null if no identity says), and the release it runs (null: not a release, 0155). */
+  device: { name: string; key: string; person: string | null; release: string | null };
   /** What this computer's network is like for connecting (PeerNode.network). */
   network: ReturnType<PeerNode['network']>;
   workspace: { id: string; forkedFrom: string | null };
@@ -1589,6 +1591,7 @@ export class Peers {
         related: !!link?.hello && link.hello.workspace !== this.node.ws.id,
         thisComputer: (await id.signingKeyOf(m.key)) === mine,
         kuraa: versionOf(this.node.versions.get(m.key)),
+        release: this.node.releases.get(m.key) ?? null,
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
         ...(link?.accepted && this.node.isServerDevice(m.key) ? { ...(await this.serverHolding(link)), health: link.health } : {}),
@@ -1597,7 +1600,7 @@ export class Peers {
     const connected = devices.some((d) => d.online);
     const removed = (await id.removed()).includes(this.node.myKey);
     return {
-      device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null },
+      device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null, release: kuraaVersion() },
       network: this.node.network(),
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
       devices,

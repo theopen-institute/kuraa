@@ -53,6 +53,8 @@ export const memberDevices = (i: Info, m: Member) => (m.kind === 'person' ? devi
 export const memberState = (i: Info, m: Member) => stateOf(memberDevices(i, m), m.kind === 'person' ? m.p.you : m.s.you);
 /** A computer of someone's running another Kuraa, that does not sync with this one: said on their line. */
 export const kuraaOf = (ds: Device[]) => ds.find((d) => d.kuraa)?.kuraa ?? null;
+/** The release a server's device said it runs (0155), for its line: a server has one device. */
+export const releaseOf = (ds: Device[]) => ds.find((d) => d.release)?.release ?? null;
 
 /** The devices a device not connected here is reached through, by name. */
 export const via = (i: Info, d: Device) => d.through.map((k) => i.devices.find((x) => x.key === k)).filter((x) => !!x).map(label).join(', ');

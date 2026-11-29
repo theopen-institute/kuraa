@@ -15,7 +15,7 @@ import { time } from './labels.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, others, serverHolds, type Info, type Member, type Who } from './peopleView.js';
+import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
 
 const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ invite: []; open: [who: Who] }>();
@@ -125,6 +125,7 @@ const noContact = (i: Info) =>
           <span :class="['device-dot', memberState(info, m).dot]" aria-hidden="true" />
           <span class="device-who">{{ memberName(m) }}<template v-if="m.kind === 'person' && m.p.you">{{ S.people.you }}</template></span>
           <span class="device-tag" :data-testid="`role:${memberName(m)}`">{{ kindWord(m) }}</span>
+          <span v-if="m.kind === 'server' && releaseOf(memberDevices(info, m))" class="device-tag" :title="S.devices.releaseTitle(releaseOf(memberDevices(info, m))!)" :data-testid="`release-of:${memberName(m)}`">{{ releaseOf(memberDevices(info, m)) }}</span>
           <span v-if="kuraaOf(memberDevices(info, m))" class="device-tag warn" :title="kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newerTitle : S.devices.olderTitle">{{ kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span v-if="m.kind === 'server' && behindLong(info, m)" class="device-tag warn" :title="S.servers.behindTitle" :data-testid="`behind:${memberName(m)}`">{{ S.servers.behindTag }}</span>
           <span class="device-state" :data-testid="`state-of:${memberName(m)}`">{{ memberState(info, m).text }}</span>
@@ -141,11 +142,13 @@ const noContact = (i: Info) =>
         <li v-if="!info.people?.founded" data-testid="device-self">
           <span class="device-dot online" aria-hidden="true" />
           <span class="device-who">{{ info.device.name }}</span>
+          <span v-if="info.device.release" class="device-tag" :title="S.devices.ownReleaseTitle(info.device.release)">{{ info.device.release }}</span>
           <span class="device-state">{{ S.devices.thisComputer }}</span>
         </li>
         <li v-for="d in others(info)" :key="d.key" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who">{{ label(d) }}</span>
+          <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(info, d).title" :data-testid="`state:${d.name}`">{{ deviceState(info, d).text }}</span>
         </li>

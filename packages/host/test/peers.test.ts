@@ -27,7 +27,7 @@ import type { RunRecord } from '@kuraa/session/model';
 import { hashText } from '@kuraa/kernel';
 import { Git } from '../src/git.js';
 import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
-import type { PeerNode } from '../src/peers/node.js';
+import { setKuraaVersion, type PeerNode } from '../src/peers/node.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
@@ -230,6 +230,21 @@ const file = (dir: string) => {
 };
 
 describe('devices of one workspace', () => {
+  it('say which release each runs, shown beside it, and this one’s own (0155)', async () => {
+    setKuraaVersion('0.99.1');
+    try {
+      const { a, b } = await pair();
+      const st = await a.host.peers!.status();
+      expect(st.device.release).toBe('0.99.1');
+      expect(st.devices.find((d) => d.key === b.host.peers!.node.myKey)?.release).toBe('0.99.1');
+    } finally {
+      setKuraaVersion(null);
+    }
+    // Not a release (pnpm dev, tests): none said, none shown.
+    const { a } = await pair();
+    expect((await a.host.peers!.status()).devices.every((d) => d.release === null)).toBe(true);
+  });
+
   it('pair by invite link, and bring each other’s commits in', async () => {
     const { a, b, dirA, dirB } = await pair();
     // The joined copy has the workspace, and each knows the other as a remote.

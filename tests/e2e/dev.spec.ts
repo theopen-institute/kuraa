@@ -96,7 +96,7 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const key = page.getByTestId('person-key');
-    await expect(key.getByTestId('you-here')).toContainText('You on this computer:');
+    await expect(key.getByTestId('you-here')).toContainText('Signed in as');
     await expect.poll(() => existsSync(person), { timeout: 10_000 }).toBe(true);
     await page.getByTestId('open-sign-in').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Sign in from another device');

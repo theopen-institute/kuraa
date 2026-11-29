@@ -17,6 +17,7 @@ import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
+import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{
   hub: HubApi;
@@ -62,18 +63,17 @@ defineExpose({ picking });
         </template>
         <template v-if="editable && view">
           <fieldset class="pref-group">
-            <legend>{{ S.preferences.network }}</legend>
-            <p class="pref-note" data-testid="pref-sync">{{ S.preferences.syncHint }}</p>
+            <legend>{{ S.preferences.network }}<HelpTip :text="S.preferences.syncHint" :about="S.preferences.network" /></legend>
             <details data-testid="pref-network-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
               <div>
                 <div>
-                  <label for="pref-bootstrap" class="pref-note">{{ S.preferences.bootstrap }}</label>
+                  <label for="pref-bootstrap" class="pref-note">{{ S.preferences.bootstrap }}</label><HelpTip :text="S.preferences.bootstrapHelp" :about="S.preferences.bootstrap" />
                   <textarea id="pref-bootstrap" v-model="f.bootstrap" data-testid="pref-bootstrap" spellcheck="false" placeholder="node.example.org:49737" />
                   <span v-if="flagged('bootstrap')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.bootstrap!) }}</span>
                 </div>
                 <div>
-                  <label for="pref-relays" class="pref-note">{{ S.preferences.relays }}</label>
+                  <label for="pref-relays" class="pref-note">{{ S.preferences.relays }}</label><HelpTip :text="S.preferences.relaysHelp" :about="S.preferences.relays" />
                   <textarea id="pref-relays" v-model="f.relays" data-testid="pref-relays" spellcheck="false" />
                   <span v-if="flagged('relays')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.relays!) }}</span>
                 </div>
@@ -83,28 +83,25 @@ defineExpose({ picking });
 
           <fieldset class="pref-group">
             <legend>{{ S.preferences.running }}</legend>
-            <label class="pref-check"><input v-model="f.allowInstalls" type="checkbox" data-testid="pref-installs"> {{ S.preferences.installs }}
-              <span class="pref-hint">{{ S.preferences.installsHint }}</span>
+            <label class="pref-check"><input v-model="f.allowInstalls" type="checkbox" data-testid="pref-installs"> <span>{{ S.preferences.installs }}<HelpTip :text="S.preferences.installsHint" :about="S.preferences.installs" /></span>
               <span v-if="flagged('allowInstalls')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowInstalls!) }}</span>
             </label>
-            <label class="pref-check"><input v-model="f.renderWhereCodeRuns" type="checkbox" data-testid="pref-render-where-code-runs"> {{ S.preferences.renderWhereCodeRuns }}
-              <span class="pref-hint">{{ S.preferences.renderWhereCodeRunsHint }}</span>
+            <label class="pref-check"><input v-model="f.renderWhereCodeRuns" type="checkbox" data-testid="pref-render-where-code-runs"> <span>{{ S.preferences.renderWhereCodeRuns }}<HelpTip :text="S.preferences.renderWhereCodeRunsHint" :about="S.preferences.renderWhereCodeRuns" /></span>
               <span v-if="flagged('renderWhereCodeRuns')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderWhereCodeRuns!) }}</span>
             </label>
             <details data-testid="pref-run-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
               <div>
                 <div>
-                  <div class="pref-note">{{ S.preferences.limits }}</div>
+                  <div class="pref-note">{{ S.preferences.limits }}<HelpTip :text="S.preferences.limitsHint" :about="S.preferences.limits" /></div>
                   <div class="pref-limits">
                     <label class="field">{{ S.preferences.memory }} <input v-model="f.memory" type="text" :placeholder="view.defaults.memory" data-testid="pref-memory" spellcheck="false"></label>
                     <label class="field">{{ S.preferences.cpus }} <input v-model="f.cpus" type="number" min="0.1" step="0.1" :placeholder="String(view.defaults.cpus)" data-testid="pref-cpus"></label>
                     <label class="field">{{ S.preferences.disk }} <input v-model="f.disk" type="text" :placeholder="view.defaults.disk" data-testid="pref-disk" spellcheck="false"></label>
                   </div>
-                  <span class="pref-note">{{ S.preferences.limitsHint }}</span>
                 </div>
                 <div>
-                  <div class="pref-note">{{ S.preferences.mayAsk }}</div>
+                  <div class="pref-note">{{ S.preferences.mayAsk }}<HelpTip :text="S.preferences.mayAskHelp" :about="S.preferences.mayAsk" /></div>
                   <label class="pref-check"><input v-model="f.allowWrite" type="checkbox" data-testid="pref-allow-write"> {{ S.preferences.allowWrite }}
                     <span class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
                     <span v-if="flagged('allowWrite')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowWrite!) }}</span>
@@ -115,18 +112,17 @@ defineExpose({ picking });
                   </label>
                 </div>
                 <div>
-                  <label for="pref-images" class="pref-note">{{ S.preferences.images }}</label>
+                  <label for="pref-images" class="pref-note">{{ S.preferences.images }}</label><HelpTip :text="S.preferences.imagesHelp" :about="S.preferences.images" />
                   <textarea id="pref-images" v-model="f.rImages" data-testid="pref-images" spellcheck="false" placeholder="docker.io/rocker/r-ver:4.4.2" />
                   <span v-if="flagged('rImages')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.rImages!) }}</span>
                 </div>
                 <div>
-                  <div class="pref-note">{{ S.preferences.dataDir }}</div>
+                  <div class="pref-note">{{ S.preferences.dataDir }}<HelpTip :text="S.preferences.dataDirHint" :about="S.preferences.dataDir" /></div>
                   <div class="pref-row">
                     <input type="text" readonly :value="f.dataDir ?? view.defaultDataDir" :aria-label="S.preferences.dataDir" data-testid="pref-data-dir">
                     <button type="button" data-testid="pref-data-dir-choose" @click="choose('data')">{{ S.preferences.choose }}</button>
                     <button type="button" @click="f.dataDir = null">{{ S.preferences.default }}</button>
                   </div>
-                  <span class="pref-note">{{ S.preferences.dataDirHint }}</span>
                   <span v-if="flagged('dataDir')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.dataDir!) }}</span>
                 </div>
               </div>

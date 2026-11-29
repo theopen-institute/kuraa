@@ -15,6 +15,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
@@ -99,8 +100,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     </template>
   </section>
   <section v-if="rules && people?.founded" class="menu-section" data-testid="rules">
-    <h3>{{ S.rules.groups }}</h3>
-    <p class="menu-facts">{{ S.rules.groupsAbout }}</p>
+    <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
     <p v-if="!rules.groups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
     <div v-for="g in rules.groups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
       <strong>{{ g.name }}</strong>
@@ -128,8 +128,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     </form>
 
 
-    <h3>{{ S.rules.title }}</h3>
-    <p class="menu-facts">{{ S.rules.about }}</p>
+    <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
     <!-- Every permission (0069): the whole workspace's first, then by path; each changed in its Permissions… -->
     <ul class="menu-devices permissions-list" data-testid="permission-list">
       <li data-testid="permission:*">
@@ -152,8 +151,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 
     <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->
     <template v-if="rules.clashes?.length">
-      <h3>{{ S.rules.clashes }}</h3>
-      <p class="menu-facts">{{ rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout }}</p>
+      <h3>{{ S.rules.clashes }}<HelpTip :text="rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout" :about="S.rules.clashes" /></h3>
       <ul class="menu-devices" data-testid="clashes">
         <li v-for="c in rules.clashes" :key="c.lost" :data-testid="`clash:${c.lost}`">
           <span class="device-who">{{ c.words }}</span>

@@ -60,8 +60,8 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
-    await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which it has on');
-    await expect(page.getByTestId('components')).toContainText('--format');
+    await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has on');
+    await expect(page.getByTestId('settings-scope')).toContainText('--format');
     // Each component once, under its kind (0083).
     for (const kind of ['Document formats', 'Languages', 'Environments', 'Syncs']) await expect(page.getByTestId('component-kinds')).toContainText(kind);
     // A tab for each (0104), the first shown; to anyone but the host's owner, no Host column for formats: what the

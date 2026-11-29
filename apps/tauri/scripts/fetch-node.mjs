@@ -28,7 +28,7 @@ export const NODE_VERSION = '24.20.0';
 export const SOURCE_SHA256 = '2732fc3f588dd335cd6779c06864f7cd424bb1b5ff9a1743059a66c54f9ca4a1';
 
 /** Target → nodejs.org's name for it, Rust's target triple (Tauri's name for the program). */
-const TARGETS = {
+export const TARGETS = {
   'mac-arm64': ['darwin-arm64', 'aarch64-apple-darwin'],
   'mac-x64': ['darwin-x64', 'x86_64-apple-darwin'],
   'linux-x64': ['linux-x64', 'x86_64-unknown-linux-gnu'],

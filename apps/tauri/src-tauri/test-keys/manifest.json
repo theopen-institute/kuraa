@@ -1,0 +1,16 @@
+{
+  "version": "9.9.9",
+  "shell": "shell-for-tests",
+  "files": [
+    {
+      "path": "kuraa-desktop.mjs",
+      "size": 21,
+      "sha256": "00566a7744bd01ecd2fd1db82468966f3ce785443e19445a44427a509cfa4f17"
+    },
+    {
+      "path": "web/index.html",
+      "size": 16,
+      "sha256": "335fca8574f060eea24ebcdae6b78f32414f5de03da1084fd0e73d710768e3a9"
+    }
+  ]
+}

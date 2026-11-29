@@ -1,0 +1,506 @@
+// Code-only updates (decision 0144). The app is a shell (this program, its
+// pages, Node, git, the native addons) and code: the host and the web client it
+// serves (resources/host: kuraa-desktop.mjs and web/). A release whose changes
+// are all in the code publishes them on their own as well, for each shell they
+// run on (its fingerprint, KURAA_SHELL, made by scripts/shell-fingerprint.mjs
+// as the app is built), signed with the key full updates are signed with.
+//
+// Code downloaded is kept in <data>/code/<version>/ (<data>: the app's data
+// folder, as the host has it), with what it is (manifest.json: its version, the
+// shell it is for, each file's path, size and sha256) and that file's signature.
+// At each start the shell runs the newest code there that is newer than its own,
+// for this shell, not marked bad, whose manifest's signature is good and whose
+// files match it; else the code it carries. Code that did not start is marked
+// bad (`bad` in its folder) and not run again.
+//
+// Not in a build without a fingerprint (KURAA_SHELL: run from the repository, the
+// tests' build) or a key to check signatures with (no KURAA_UPDATES).
+use base64::Engine;
+use minisign_verify::{PublicKey, Signature};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
+use tauri::{AppHandle, Manager};
+
+/// This shell's fingerprint, built in (scripts/build.mjs); none: it takes no code on its own.
+pub const SHELL: Option<&str> = option_env!("KURAA_SHELL");
+
+const MANIFEST: &str = "manifest.json";
+const SIGNATURE: &str = "manifest.json.sig";
+const BAD: &str = "bad";
+/// How many versions of code are kept: the one running and the one before.
+const KEEP: usize = 2;
+
+/// The code running: its version, and the folder holding kuraa-desktop.mjs and web/.
+#[derive(Debug, Clone)]
+pub struct Running {
+    pub version: String,
+    pub host: PathBuf,
+    /// Downloaded (in <data>/code/), not the code the app carries.
+    pub downloaded: bool,
+}
+
+static RUNNING: OnceLock<Running> = OnceLock::new();
+/// What choosing the code found, for the log once the host keeps it.
+static NOTES: OnceLock<Vec<String>> = OnceLock::new();
+
+/// The code this start runs, chosen the first time it is asked for.
+pub fn running(app: &AppHandle) -> &'static Running {
+    RUNNING.get_or_init(|| {
+        let bundled = Running { version: app.package_info().version.to_string(), host: bundled_host(app), downloaded: false };
+        let (chosen, notes) = match (SHELL, public_key(app), folder()) {
+            (Some(shell), Some(key), Some(dir)) => choose(&dir, shell, &key, bundled),
+            _ => (bundled, Vec::new()),
+        };
+        let _ = NOTES.set(notes);
+        chosen
+    })
+}
+
+/// What choosing the code found (code removed, or not run and why), once.
+pub fn notes() -> Vec<String> {
+    NOTES.get().cloned().unwrap_or_default()
+}
+
+/// The code the app carries.
+fn bundled_host(app: &AppHandle) -> PathBuf {
+    crate::plain(app.path().resource_dir().unwrap_or_default()).join("host")
+}
+
+/// The native addons the code loads: always the shell's.
+pub fn native_dir(app: &AppHandle) -> PathBuf {
+    bundled_host(app).join("native")
+}
+
+/// The key code is checked with: the updater's (tauri.conf.json's plugins.updater.pubkey, from build.mjs).
+pub fn public_key(app: &AppHandle) -> Option<String> {
+    app.config().plugins.0.get("updater")?.get("pubkey")?.as_str().map(String::from)
+}
+
+/// Whether this app takes code on its own, and if not, why.
+pub fn why_not(app: &AppHandle) -> Option<&'static str> {
+    if SHELL.is_none() {
+        return Some("built without a shell fingerprint");
+    }
+    if public_key(app).is_none() {
+        return Some("built without a key to check code with");
+    }
+    if folder().is_none() {
+        return Some("no data folder");
+    }
+    None
+}
+
+/// The app's data folder, as the host has it (src/host.ts, appDataFolder): KURAA_USER_DATA, else `kuraa` where
+/// the system keeps apps' data (the Electron app's userData, which this app keeps using).
+pub fn data_folder() -> Option<PathBuf> {
+    if let Some(given) = std::env::var_os("KURAA_USER_DATA").filter(|d| !d.is_empty()) {
+        return std::path::absolute(PathBuf::from(given)).ok();
+    }
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)?;
+    Some(if cfg!(target_os = "macos") {
+        home.join("Library").join("Application Support").join("kuraa")
+    } else if cfg!(windows) {
+        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Roaming")).join("kuraa")
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| home.join(".config")).join("kuraa")
+    })
+}
+
+/// Where code downloaded is kept.
+pub fn folder() -> Option<PathBuf> {
+    data_folder().map(|d| d.join("code"))
+}
+
+/// What a release's code is, as its manifest says.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Manifest {
+    pub version: semver::Version,
+    pub shell: String,
+    pub files: Vec<File>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct File {
+    pub path: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+/// Whether a file's path is one code may have: relative, plain names separated by `/`, inside its folder, and
+/// none of the folder's own (the manifest, its signature, the mark of bad code).
+fn safe_path(path: &str) -> bool {
+    if path.is_empty() || path.contains('\\') || path.contains(':') || path.starts_with('/') || [MANIFEST, SIGNATURE, BAD].contains(&path) {
+        return false;
+    }
+    path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+        && Path::new(path).components().all(|c| matches!(c, Component::Normal(_)))
+}
+
+/// A manifest, if its signature (base64, as `tauri signer sign` writes it) is good with the key (base64, as the
+/// updater's configuration has it), and it says what it should.
+pub fn read_manifest(bytes: &[u8], signature: &str, key: &str) -> Result<Manifest, String> {
+    let b64 = |s: &str| -> Result<String, String> {
+        let raw = base64::engine::general_purpose::STANDARD.decode(s.trim()).map_err(|e| format!("not base64: {e}"))?;
+        String::from_utf8(raw).map_err(|e| e.to_string())
+    };
+    let key = PublicKey::decode(&b64(key)?).map_err(|e| format!("the key: {e}"))?;
+    let signature = Signature::decode(&b64(signature)?).map_err(|e| format!("the signature: {e}"))?;
+    key.verify(bytes, &signature, true).map_err(|e| format!("the signature is not good: {e}"))?;
+    // Only now is what it says to be trusted.
+    let v: Value = serde_json::from_slice(bytes).map_err(|e| format!("the manifest: {e}"))?;
+    let text = |k: &str| v.get(k).and_then(Value::as_str).ok_or_else(|| format!("the manifest has no {k}"));
+    let version = semver::Version::parse(text("version")?).map_err(|e| format!("the manifest's version: {e}"))?;
+    let shell = text("shell")?.to_string();
+    let mut files = Vec::new();
+    for f in v.get("files").and_then(Value::as_array).ok_or("the manifest has no files")? {
+        let path = f.get("path").and_then(Value::as_str).ok_or("a file without a path")?;
+        if !safe_path(path) {
+            return Err(format!("a file the code may not have: {path}"));
+        }
+        let size = f.get("size").and_then(Value::as_u64).ok_or_else(|| format!("{path} has no size"))?;
+        let sha256 = f.get("sha256").and_then(Value::as_str).filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())).ok_or_else(|| format!("{path} has no sha256"))?;
+        if files.iter().any(|g: &File| g.path == path) {
+            return Err(format!("{path} is listed twice"));
+        }
+        files.push(File { path: path.into(), size, sha256: sha256.to_ascii_lowercase() });
+    }
+    if !files.iter().any(|f| f.path == "kuraa-desktop.mjs") {
+        return Err("the code has no kuraa-desktop.mjs".into());
+    }
+    Ok(Manifest { version, shell, files })
+}
+
+fn sha256_of(path: &Path) -> std::io::Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hex(&hasher.finalize()))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Every file under a folder (paths with `/`), and whether anything in it is neither a file nor a folder.
+fn files_in(dir: &Path) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut stack = vec![(dir.to_path_buf(), String::new())];
+    while let Some((at, prefix)) = stack.pop() {
+        for entry in fs::read_dir(&at).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+            let kind = entry.file_type().map_err(|e| e.to_string())?;
+            if kind.is_dir() {
+                stack.push((entry.path(), rel));
+            } else if kind.is_file() {
+                out.push(rel);
+            } else {
+                return Err(format!("{rel} is not a file"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Whether the files in a folder are the manifest's, each its size and sha256, and nothing else there.
+pub fn check_files(dir: &Path, manifest: &Manifest) -> Result<(), String> {
+    for f in &manifest.files {
+        let path = dir.join(&f.path);
+        let meta = fs::symlink_metadata(&path).map_err(|_| format!("{} is missing", f.path))?;
+        if !meta.is_file() || meta.len() != f.size {
+            return Err(format!("{} is not as it was released", f.path));
+        }
+        if sha256_of(&path).map_err(|e| e.to_string())? != f.sha256 {
+            return Err(format!("{} is not as it was released", f.path));
+        }
+    }
+    for rel in files_in(dir)? {
+        if ![MANIFEST, SIGNATURE, BAD].contains(&rel.as_str()) && !manifest.files.iter().any(|f| f.path == rel) {
+            return Err(format!("{rel} is not the code's"));
+        }
+    }
+    Ok(())
+}
+
+/// A folder of code as kept, if it is all it should be: its manifest signed, for this shell, its files as listed.
+fn check_folder(dir: &Path, shell: &str, key: &str) -> Result<Manifest, String> {
+    let bytes = fs::read(dir.join(MANIFEST)).map_err(|_| "no manifest".to_string())?;
+    let signature = fs::read_to_string(dir.join(SIGNATURE)).map_err(|_| "no signature".to_string())?;
+    let manifest = read_manifest(&bytes, &signature, key)?;
+    if manifest.shell != shell {
+        return Err("made for another shell".into());
+    }
+    if dir.file_name().and_then(|n| n.to_str()) != Some(&manifest.version.to_string()) {
+        return Err("kept under another version's name".into());
+    }
+    check_files(dir, &manifest)?;
+    Ok(manifest)
+}
+
+/// The code to run from what is kept in `dir`, or the bundled; and what was found, for the log. Removes what is
+/// of no more use: unfinished downloads, code no newer than the app's own or for another shell, code that is no
+/// longer as released, and all but the newest few.
+pub fn choose(dir: &Path, shell: &str, key: &str, bundled: Running) -> (Running, Vec<String>) {
+    let mut notes = Vec::new();
+    let Ok(entries) = fs::read_dir(dir) else { return (bundled, notes) };
+    let own = semver::Version::parse(&bundled.version).ok();
+    let mut kept: Vec<(semver::Version, PathBuf)> = Vec::new();
+    let remove = |path: &Path, why: &str, notes: &mut Vec<String>| {
+        notes.push(format!("[code] removed {}: {why}", path.file_name().unwrap_or_default().to_string_lossy()));
+        let _ = fs::remove_dir_all(path);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !path.is_dir() {
+            continue;
+        }
+        if name.ends_with(".partial") {
+            remove(&path, "an unfinished download", &mut notes);
+            continue;
+        }
+        let Ok(version) = semver::Version::parse(&name) else { continue };
+        if own.as_ref().is_some_and(|own| version <= *own) {
+            remove(&path, "the app's own is as new", &mut notes);
+            continue;
+        }
+        kept.push((version, path));
+    }
+    kept.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut chosen = None;
+    let mut valid = 0;
+    for (version, path) in kept {
+        if valid >= KEEP {
+            remove(&path, "older than the code kept", &mut notes);
+            continue;
+        }
+        let bad = path.join(BAD).exists();
+        match check_folder(&path, shell, key) {
+            Ok(_) => {
+                valid += 1;
+                if bad {
+                    notes.push(format!("[code] not running {version}: it did not start before"));
+                } else if chosen.is_none() {
+                    chosen = Some(Running { version: version.to_string(), host: path.clone(), downloaded: true });
+                }
+            }
+            Err(why) => remove(&path, &why, &mut notes),
+        }
+    }
+    match chosen {
+        Some(running) => {
+            notes.push(format!("[code] running {} (downloaded), on the app's {}", running.version, bundled.version));
+            (running, notes)
+        }
+        None => (bundled, notes),
+    }
+}
+
+/// Mark code as not starting: it is not run again (the app starts with its own next time).
+pub fn mark_bad(running: &Running) {
+    if running.downloaded {
+        let _ = fs::write(running.host.join(BAD), "it did not start\n");
+    }
+}
+
+/// Put code downloaded in place, in `dir`/<version>: the manifest (with its signature, checked again here), and
+/// the archive (a .tar.gz of its files), unpacked file by file, nothing but what the manifest lists, then checked.
+/// Unpacked first into <version>.partial, renamed once whole.
+pub fn install(dir: &Path, manifest_bytes: &[u8], signature: &str, archive: &[u8], shell: &str, key: &str) -> Result<Manifest, String> {
+    let manifest = read_manifest(manifest_bytes, signature, key)?;
+    if manifest.shell != shell {
+        return Err("the code is for another shell".into());
+    }
+    let version = manifest.version.to_string();
+    let partial = dir.join(format!("{version}.partial"));
+    let _ = fs::remove_dir_all(&partial);
+    fs::create_dir_all(&partial).map_err(|e| e.to_string())?;
+    let unpacked = (|| -> Result<(), String> {
+        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
+        for entry in tar.entries().map_err(|e| format!("the archive: {e}"))? {
+            let mut entry = entry.map_err(|e| format!("the archive: {e}"))?;
+            let kind = entry.header().entry_type();
+            let path = entry.path().map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+            let path = path.trim_start_matches("./").trim_end_matches('/').to_string();
+            if kind.is_dir() || path.is_empty() {
+                continue;
+            }
+            if !kind.is_file() {
+                return Err(format!("the archive has {path}, which is not a file"));
+            }
+            let Some(listed) = manifest.files.iter().find(|f| f.path == path) else {
+                return Err(format!("the archive has {path}, which the manifest does not list"));
+            };
+            let to = partial.join(&listed.path);
+            if let Some(parent) = to.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let mut out = fs::File::create(&to).map_err(|e| e.to_string())?;
+            // No more than it says, so a file longer than listed cannot fill the disk.
+            let copied = std::io::copy(&mut (&mut entry).take(listed.size + 1), &mut out).map_err(|e| e.to_string())?;
+            if copied != listed.size {
+                return Err(format!("{path} is not as it was released"));
+            }
+        }
+        fs::write(partial.join(MANIFEST), manifest_bytes).map_err(|e| e.to_string())?;
+        fs::write(partial.join(SIGNATURE), signature).map_err(|e| e.to_string())?;
+        check_files(&partial, &manifest)
+    })();
+    if let Err(e) = unpacked {
+        let _ = fs::remove_dir_all(&partial);
+        return Err(e);
+    }
+    let at = dir.join(&version);
+    let _ = fs::remove_dir_all(&at);
+    fs::rename(&partial, &at).map_err(|e| e.to_string())?;
+    Ok(manifest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A key made for these tests alone (`tauri signer generate -p ""`), and what it signed: never a release's.
+    const KEY: &str = include_str!("../test-keys/code.key.pub");
+
+    fn signed(name: &str) -> (Vec<u8>, String) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("test-keys");
+        (fs::read(dir.join(name)).unwrap(), fs::read_to_string(dir.join(format!("{name}.sig"))).unwrap())
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kuraa-code-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn archive(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        for (path, data) in files {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            tar.append_data(&mut header, path, *data).unwrap();
+        }
+        tar.into_inner().unwrap().finish().unwrap()
+    }
+
+    const FILES: &[(&str, &[u8])] = &[("kuraa-desktop.mjs", b"console.log('9.9.9')\n"), ("web/index.html", b"<!doctype html>\n")];
+
+    fn bundled() -> Running {
+        Running { version: "0.14.1".into(), host: PathBuf::from("/app/host"), downloaded: false }
+    }
+
+    #[test]
+    fn paths_stay_in_the_folder() {
+        for ok in ["kuraa-desktop.mjs", "web/index.html", "web/assets/a.js"] {
+            assert!(safe_path(ok), "{ok}");
+        }
+        for not in ["", "/etc/passwd", "../x", "web/../../x", "web//x", "./x", "C:/x", "web\\x", "manifest.json", "manifest.json.sig", "bad"] {
+            assert!(!safe_path(not), "{not}");
+        }
+    }
+
+    #[test]
+    fn a_manifest_is_taken_only_with_a_good_signature() {
+        let (bytes, signature) = signed("manifest.json");
+        let m = read_manifest(&bytes, &signature, KEY).unwrap();
+        assert_eq!(m.version.to_string(), "9.9.9");
+        assert_eq!(m.shell, "shell-for-tests");
+        assert_eq!(m.files.len(), 2);
+        // Changed by a byte: refused.
+        let mut changed = bytes.clone();
+        let at = changed.iter().position(|&b| b == b'9').unwrap();
+        changed[at] = b'8';
+        assert!(read_manifest(&changed, &signature, KEY).unwrap_err().contains("not good"));
+        // Another's signature: refused.
+        let (_, other) = signed("other.json");
+        assert!(read_manifest(&bytes, &other, KEY).is_err());
+    }
+
+    #[test]
+    fn code_is_put_in_place_checked_and_chosen() {
+        let dir = temp("install");
+        let (bytes, signature) = signed("manifest.json");
+        let m = install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        assert_eq!(m.version.to_string(), "9.9.9");
+        assert_eq!(fs::read(dir.join("9.9.9/kuraa-desktop.mjs")).unwrap(), FILES[0].1);
+        assert!(!dir.join("9.9.9.partial").exists());
+        let (running, _) = choose(&dir, "shell-for-tests", KEY, bundled());
+        assert!(running.downloaded);
+        assert_eq!(running.version, "9.9.9");
+        assert_eq!(running.host, dir.join("9.9.9"));
+        // On another shell (after a full update): not run, and removed.
+        let (running, notes) = choose(&dir, "another-shell", KEY, bundled());
+        assert!(!running.downloaded);
+        assert!(notes.iter().any(|n| n.contains("another shell")));
+        assert!(!dir.join("9.9.9").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn code_changed_since_is_not_run() {
+        let dir = temp("tampered");
+        let (bytes, signature) = signed("manifest.json");
+        install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        fs::write(dir.join("9.9.9/kuraa-desktop.mjs"), "console.log('changed')\n").unwrap();
+        let (running, notes) = choose(&dir, "shell-for-tests", KEY, bundled());
+        assert!(!running.downloaded);
+        assert!(notes.iter().any(|n| n.contains("not as it was released")), "{notes:?}");
+        // A file added: the same.
+        install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        fs::write(dir.join("9.9.9/web/extra.js"), "x").unwrap();
+        assert!(!choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_archive_with_more_or_other_than_the_manifest_is_refused() {
+        let dir = temp("archive");
+        let (bytes, signature) = signed("manifest.json");
+        let more = archive(&[FILES[0], FILES[1], ("web/evil.js", b"x")]);
+        assert!(install(&dir, &bytes, &signature, &more, "shell-for-tests", KEY).unwrap_err().contains("does not list"));
+        let changed = archive(&[FILES[0], ("web/index.html", b"<!doctype html>!\n")]);
+        assert!(install(&dir, &bytes, &signature, &changed, "shell-for-tests", KEY).unwrap_err().contains("not as it was released"));
+        let missing = archive(&[FILES[0]]);
+        assert!(install(&dir, &bytes, &signature, &missing, "shell-for-tests", KEY).unwrap_err().contains("missing"));
+        assert!(install(&dir, &bytes, &signature, &archive(FILES), "another-shell", KEY).is_err());
+        assert!(fs::read_dir(&dir).unwrap().next().is_none(), "nothing left behind");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn code_that_did_not_start_is_not_run_again_and_old_code_goes() {
+        let dir = temp("bad");
+        let (bytes, signature) = signed("manifest.json");
+        install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        let (running, _) = choose(&dir, "shell-for-tests", KEY, bundled());
+        mark_bad(&running);
+        let (running, notes) = choose(&dir, "shell-for-tests", KEY, bundled());
+        assert!(!running.downloaded);
+        assert!(notes.iter().any(|n| n.contains("did not start")));
+        // The app updated in full to as new: the code goes.
+        let newer = Running { version: "9.9.9".into(), ..bundled() };
+        choose(&dir, "shell-for-tests", KEY, newer);
+        assert!(!dir.join("9.9.9").exists());
+        // An unfinished download goes too.
+        fs::create_dir_all(dir.join("9.9.10.partial")).unwrap();
+        choose(&dir, "shell-for-tests", KEY, bundled());
+        assert!(!dir.join("9.9.10.partial").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+}

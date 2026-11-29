@@ -13,6 +13,13 @@
 // release's notes are (latest.json's notesUrl, an https address; decision 0143),
 // which the window's Release Notes and the page's notice open in the browser.
 //
+// Code-only updates (0144, code.rs): the version compared is the code's running,
+// not the shell's. A release with code for this shell (latest.json's `code`, the
+// shell's fingerprint) is taken as that alone: its manifest checked against its
+// signature, its files downloaded, unpacked and checked into <data>/code, run at
+// the next start; nothing to put in place, and no password asked for. Anything
+// else, or code that could not be downloaded, is the whole app, as before.
+//
 // On Linux, an AppImage replaces itself; a .deb or .rpm package is installed
 // with dpkg or rpm, as root, so the system asks for an administrator's password
 // (pkexec): only when the person says so (Restart now), never on quitting, and
@@ -32,12 +39,25 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 const EVERY: Duration = Duration::from_secs(4 * 3600);
 /// Not looked for more often than this unless asked.
 const AT_MOST: Duration = Duration::from_secs(10 * 60);
+/// A code manifest is a few kilobytes; none larger is read.
+const MANIFEST_MOST: usize = 1024 * 1024;
+/// Nor code larger than this (it is about 2 MB).
+const CODE_MOST: u64 = 200 * 1024 * 1024;
+
+/// What is downloaded and ready (one at a time, behind an Arc: its size does not matter).
+#[allow(clippy::large_enum_variant)]
+enum Ready {
+    /// The whole app, to put in place.
+    Full(Update, Vec<u8>),
+    /// Code alone, in place already (code.rs): run at the next start.
+    Code(String),
+}
 
 #[derive(Default)]
 pub struct Updates {
     status: Mutex<Option<Value>>,
-    /// The update downloaded, ready to put in place.
-    ready: Mutex<Option<Arc<(Update, Vec<u8>)>>>,
+    /// The update downloaded, ready.
+    ready: Mutex<Option<Arc<Ready>>>,
     last: Mutex<Option<Instant>>,
     checking: Mutex<bool>,
     /// Being put in place (a package's password asked for meanwhile): not begun twice.
@@ -50,6 +70,26 @@ pub struct Updates {
 fn notes_of(manifest: &Value) -> Option<String> {
     let url = url::Url::parse(manifest.get("notesUrl")?.as_str()?).ok()?;
     (url.scheme() == "https").then(|| url.to_string())
+}
+
+/// This platform as latest.json names it (darwin-aarch64, linux-x86_64, windows-x86_64, …).
+fn platform_key() -> String {
+    let os = match std::env::consts::OS {
+        "macos" => "darwin",
+        other => other,
+    };
+    format!("{os}-{}", std::env::consts::ARCH)
+}
+
+/// A release's code for this platform, if it is for this shell: its manifest's address, signature, and archive's
+/// address (latest.json's `code`, 0144).
+fn code_for(manifest: &Value, shell: &str) -> Option<(String, String, String)> {
+    let code = manifest.get("code")?.get(platform_key())?;
+    let text = |k: &str| code.get(k).and_then(Value::as_str).map(String::from);
+    if text("shell")? != shell {
+        return None;
+    }
+    Some((text("manifest")?, text("signature")?, text("archive")?))
 }
 
 /// Whether a build of this kind is a package (.deb, .rpm), which only an administrator installs.
@@ -78,9 +118,17 @@ impl Updates {
         self.status.lock().unwrap().clone()
     }
 
-    /// The version downloaded and ready to put in place, if any.
+    /// The version downloaded and ready, if any.
     pub fn ready(&self) -> Option<String> {
-        self.ready.lock().unwrap().as_ref().map(|r| r.0.version.clone())
+        self.ready.lock().unwrap().as_ref().map(|r| match &**r {
+            Ready::Full(update, _) => update.version.clone(),
+            Ready::Code(version) => version.clone(),
+        })
+    }
+
+    /// Whether what is ready asks for an administrator's password to put in place: the whole app, installed from a package.
+    pub fn asks_password(&self) -> bool {
+        asks_password() && self.ready.lock().unwrap().as_ref().is_some_and(|r| matches!(**r, Ready::Full(..)))
     }
 
     /// Where the notes of the release being downloaded, or downloaded, are.
@@ -124,7 +172,13 @@ impl Updates {
         match result {
             Ok(None) => self.set(app, json!({ "kind": "none" })),
             Ok(Some(version)) => {
-                let when = if asks_password() { "put in place with Restart now (a package: the system asks for an administrator's password)" } else { "put in place when Kuraa quits, or at once with Restart now" };
+                let when = if self.asks_password() {
+                    "put in place with Restart now (a package: the system asks for an administrator's password)"
+                } else if matches!(self.ready.lock().unwrap().as_deref(), Some(Ready::Code(_))) {
+                    "its code alone, run when Kuraa next starts, or at once with Restart now"
+                } else {
+                    "put in place when Kuraa quits, or at once with Restart now"
+                };
                 crate::shell::log(app, format!("[updates] {version} downloaded: {when}"));
                 self.set(app, json!({ "kind": "ready", "version": version, "notes": self.notes() }));
             }
@@ -136,11 +190,30 @@ impl Updates {
     }
 
     async fn look(&self, app: &AppHandle) -> Result<Option<String>, String> {
-        let updater = app.updater().map_err(|e| e.to_string())?;
+        // Newer than the code running (0144): the shell's own, or code downloaded since.
+        let running = semver::Version::parse(&crate::code::running(app).version).ok();
+        let updater = app
+            .updater_builder()
+            .version_comparator(move |current, remote| remote.version > running.clone().unwrap_or(current))
+            .build()
+            .map_err(|e| e.to_string())?;
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Ok(None) };
         let version = update.version.clone();
         let notes = notes_of(&update.raw_json);
         *self.notes.lock().unwrap() = notes.clone();
+        // Its code alone, if it has code for this shell; if that cannot be had, the whole app.
+        if let (None, Some(shell)) = (crate::code::why_not(app), crate::code::SHELL) {
+            if let Some((manifest, signature, archive)) = code_for(&update.raw_json, shell) {
+                crate::shell::log(app, format!("[updates] downloading {version}'s code alone"));
+                match self.download_code(app, &version, &notes, &manifest, &signature, &archive, shell).await {
+                    Ok(()) => {
+                        *self.ready.lock().unwrap() = Some(Arc::new(Ready::Code(version.clone())));
+                        return Ok(Some(version));
+                    }
+                    Err(e) => crate::shell::log(app, format!("[updates] {version}'s code could not be had ({e}): the whole app instead")),
+                }
+            }
+        }
         crate::shell::log(app, format!("[updates] downloading {version}"));
         self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes }));
         let started = Instant::now();
@@ -151,38 +224,104 @@ impl Updates {
                 |chunk, total| {
                     let mut d = done.lock().unwrap();
                     *d += chunk as u64;
-                    // Said a few times a second, not for every chunk.
-                    let mut at = shown.lock().unwrap();
-                    if at.elapsed() < Duration::from_millis(200) {
-                        return;
-                    }
-                    *at = Instant::now();
-                    let total = total.unwrap_or(0);
-                    let seconds = started.elapsed().as_secs_f64().max(0.001);
-                    let progress = if total > 0 {
-                        json!({ "percent": *d as f64 * 100.0 / total as f64, "transferred": *d, "total": total, "bytesPerSecond": *d as f64 / seconds })
-                    } else {
-                        Value::Null
-                    };
-                    self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes }));
+                    self.progress(app, &version, &notes, *d, total.unwrap_or(0), started, &shown);
                 },
                 || {},
             )
             .await
             .map_err(|e| e.to_string())?;
-        *self.ready.lock().unwrap() = Some(Arc::new((update, bytes)));
+        *self.ready.lock().unwrap() = Some(Arc::new(Ready::Full(update, bytes)));
         Ok(Some(version))
     }
 
+    /// How far a download has come, said a few times a second, not for every chunk.
+    #[allow(clippy::too_many_arguments)]
+    fn progress(&self, app: &AppHandle, version: &str, notes: &Option<String>, done: u64, total: u64, started: Instant, shown: &Mutex<Instant>) {
+        let mut at = shown.lock().unwrap();
+        if at.elapsed() < Duration::from_millis(200) {
+            return;
+        }
+        *at = Instant::now();
+        let seconds = started.elapsed().as_secs_f64().max(0.001);
+        let progress = if total > 0 {
+            json!({ "percent": done as f64 * 100.0 / total as f64, "transferred": done, "total": total, "bytesPerSecond": done as f64 / seconds })
+        } else {
+            Value::Null
+        };
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes }));
+    }
+
+    /// A release's code alone (0144): its manifest, checked against its signature and the release's version; then its
+    /// archive, unpacked and checked into <data>/code/<version> (code.rs).
+    #[allow(clippy::too_many_arguments)]
+    async fn download_code(&self, app: &AppHandle, version: &str, notes: &Option<String>, manifest: &str, signature: &str, archive: &str, shell: &str) -> Result<(), String> {
+        let key = crate::code::public_key(app).ok_or("no key to check code with")?;
+        let dir = crate::code::folder().ok_or("no data folder")?;
+        let client = reqwest::Client::builder().user_agent(format!("kuraa/{}", crate::code::running(app).version)).build().map_err(|e| e.to_string())?;
+        let get = |url: &str| {
+            let url = url::Url::parse(url).map_err(|e| format!("{url}: {e}"))?;
+            // As full updates come: over https, or plain HTTP on this computer alone (trying updates out).
+            let local = url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "localhost"));
+            if url.scheme() != "https" && !local {
+                return Err(format!("{url}: not https"));
+            }
+            Ok(client.get(url))
+        };
+        let response = get(manifest)?.send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+        let manifest_bytes = response.bytes().await.map_err(|e| e.to_string())?;
+        if manifest_bytes.len() > MANIFEST_MOST {
+            return Err("its manifest is too large".into());
+        }
+        let read = crate::code::read_manifest(&manifest_bytes, signature, &key)?;
+        if read.version.to_string() != semver::Version::parse(version).map_err(|e| e.to_string())?.to_string() {
+            return Err(format!("its manifest is {}'s, not {version}'s", read.version));
+        }
+        let total: u64 = read.files.iter().map(|f| f.size).sum();
+        if total > CODE_MOST {
+            return Err("it is too large".into());
+        }
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes }));
+        let mut response = get(archive)?.send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+        let length = response.content_length().unwrap_or(0);
+        let started = Instant::now();
+        let shown = Mutex::new(Instant::now() - Duration::from_secs(1));
+        let mut bytes = Vec::with_capacity(length.min(CODE_MOST) as usize);
+        while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+            bytes.extend_from_slice(&chunk);
+            // Compressed, it is never larger than what it holds, and a little more.
+            if bytes.len() as u64 > total + 1024 * 1024 {
+                return Err("its archive is larger than its files".into());
+            }
+            self.progress(app, version, notes, bytes.len() as u64, length, started, &shown);
+        }
+        let shell = shell.to_string();
+        let signature = signature.to_string();
+        tauri::async_runtime::spawn_blocking(move || {
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            crate::code::install(&dir, &manifest_bytes, &signature, &bytes, &shell, &key)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        Ok(())
+    }
+
     /// Put the update downloaded in place: true if there was one. One that could not be (a package's password not
-    /// given) stays ready, to try again, not downloaded again (0136).
+    /// given) stays ready, to try again, not downloaded again (0136). Code alone is in place already: nothing to do.
     pub fn install(&self, app: &AppHandle) -> Result<bool, String> {
         let Some(ready) = self.ready.lock().unwrap().clone() else { return Ok(false) };
+        let (update, bytes) = match &*ready {
+            Ready::Code(version) => {
+                crate::shell::log(app, format!("[updates] {version}'s code runs from the next start"));
+                *self.ready.lock().unwrap() = None;
+                return Ok(true);
+            }
+            Ready::Full(update, bytes) => (update, bytes),
+        };
         if std::mem::replace(&mut *self.installing.lock().unwrap(), true) {
             return Ok(false);
         }
-        crate::shell::log(app, format!("[updates] putting {} in place", ready.0.version));
-        let done = ready.0.install(&ready.1).map_err(|e| e.to_string());
+        crate::shell::log(app, format!("[updates] putting {} in place", update.version));
+        let done = update.install(bytes).map_err(|e| e.to_string());
         *self.installing.lock().unwrap() = false;
         done?;
         *self.ready.lock().unwrap() = None;
@@ -193,7 +332,7 @@ impl Updates {
     /// a password: that is for Restart now alone, as the Electron app has it (0051). Asked on every quit, after the
     /// hub had stopped, saying no only had it downloaded and asked again the next time (0136).
     pub fn install_on_exit(&self, app: &AppHandle) -> Result<bool, String> {
-        if asks_password() {
+        if self.asks_password() {
             return Ok(false);
         }
         self.install(app)
@@ -205,6 +344,9 @@ pub fn start(app: &AppHandle) {
     if let Some(why) = why_not(app) {
         crate::shell::log(app, format!("[updates] not looking for updates: {why}"));
         return;
+    }
+    if let Some(why) = crate::code::why_not(app) {
+        crate::shell::log(app, format!("[updates] whole updates alone, never code on its own: {why}"));
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -239,5 +381,15 @@ mod tests {
             assert_eq!(notes(not), None);
         }
         assert_eq!(notes_of(&json!({ "version": "1.0.0" })), None);
+    }
+
+    #[test]
+    fn code_is_taken_only_for_this_shell_on_this_platform() {
+        let entry = json!({ "shell": "this-shell", "manifest": "https://x/m.json", "signature": "sig", "archive": "https://x/a.tar.gz" });
+        let release = json!({ "version": "1.0.1", "code": { platform_key(): entry } });
+        assert_eq!(code_for(&release, "this-shell"), Some(("https://x/m.json".into(), "sig".into(), "https://x/a.tar.gz".into())));
+        assert_eq!(code_for(&release, "another-shell"), None);
+        assert_eq!(code_for(&json!({ "version": "1.0.1", "code": { "plan9-mips": entry } }), "this-shell"), None);
+        assert_eq!(code_for(&json!({ "version": "1.0.1" }), "this-shell"), None);
     }
 }

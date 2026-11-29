@@ -6,13 +6,16 @@
 // function the Electron app's window uses (update-view.ts), with its words.
 import { updateView, type UpdateChoice, type UpdateStatus, type UpdateView } from './update-view.js';
 
-declare const __KURAA_VERSION__: string;
-
 declare global {
   interface Window {
     __kuraaUpdates?: (status: UpdateStatus) => void;
+    /** The version of the code running: the shell's own, or code downloaded since (0144). Set by the shell before this runs. */
+    __kuraaVersion?: string;
   }
 }
+
+// Not built in: the shell carries this bridge, and its fingerprint (0144) would change at every release.
+const __KURAA_VERSION__ = String(window.__kuraaVersion ?? '');
 
 const invoke = (cmd: string, args?: Record<string, unknown>) => window.__TAURI_INTERNALS__?.invoke(cmd, args).catch(() => undefined);
 

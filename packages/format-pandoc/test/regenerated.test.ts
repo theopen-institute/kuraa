@@ -270,6 +270,23 @@ describe('constructs written again from the document', () => {
     expect(texts('::: a\n::: b\ntwo\n:::\n:::\n\n::: c\nthree\n:::\n')).toEqual(['fenced_div', 'fenced_div']);
   });
 
+  it('a long file of display math so written is read in time that grows with its length', () => {
+    // Each was read again with the rest of the file after it (0136): the time grew as its square, the stack
+    // with each, and a long file was kept as one raw block. The lines are now looked at once, as read.
+    const units = ['Para.\n\n$$\\begin{aligned}\na\n\\end{aligned}$$\n\n', '$$\nx\n$$ {#eq:a}\n\n', '- $$\\begin{aligned}\n  a\n  \\end{aligned}$$\n', '> $$\n> a\n'];
+    for (const unit of units) {
+      const text = unit.repeat(20000);
+      const t = Date.now();
+      const parsed = md.parse(text);
+      expect(Date.now() - t).toBeLessThan(10000);
+      expect(parsed.doc.firstChild!.type.name).not.toBe('raw_block');
+      let maths = 0;
+      parsed.doc.descendants((node) => { if (node.type.name === 'math_inline') maths++; });
+      expect(maths).toBe(unit.endsWith('> a\n') ? 0 : 20000);
+      expect(md.serialize(parsed.doc, parsed)).toBe(text);
+    }
+  });
+
   it('subscript and superscript with a space are written with the space escaped', () => {
     const p = (...c: PMNode[]) => s.node('paragraph', null, c);
     expect(written(p(s.text('H'), s.text('a b', [s.mark('subscript')]), s.text(' and 2'), s.text('c  d', [s.mark('superscript')])))).toBe('H~a\\ b~ and 2^c\\ d^\n');

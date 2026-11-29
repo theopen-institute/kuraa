@@ -117,3 +117,16 @@ at once is marked bad, the app starts again by itself with its own, and asked ag
 app, not that code.
 
 Run on a Mac when built; on Windows and Linux they run in the Tauri workflow, as the other desktop tests.
+
+**What their first runs on Windows found.** The signed fixtures had their line endings made CRLF by
+the Windows checkout, so their signatures failed (`src-tauri/test-keys/** -text` in `.gitattributes`);
+an empty argument (`-p ''`) vanished through the shell the tests run pnpm in there (given as `""`).
+And the app handled code that did not start twice: the host stopping and its hello failing both say
+so, often together, and each marked the code bad and started the app again, so two copies started, one
+then giving way to the other (0136). Handled once now (`not_started`), and the test checks the log says
+so once. The test had attached to the copy that went: a connection to an app going is reset on
+Windows, and that reset, unheard, failed the test as `read ECONNRESET` with nothing to say where. Every
+control connection now goes through one patient `connectControl` (tauri-app.ts), which hears every
+error and tries again on a refusal, a reset or no answer; and a desktop test that fails carries, in its
+report, what every app it ran said and its log, so a failure on a runner of another platform can be
+read from the report alone.

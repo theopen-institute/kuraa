@@ -145,7 +145,13 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
 }
 
 /// Code downloaded did not start (0145): marked bad, and the app starts again with the code it carries.
+/// Once: the host stopping and its hello failing both say so, often together, and each started the app again, so two
+/// copies started (one then giving way to the other, 0136) and a test attached to the one that went (seen on Windows).
 fn not_started(app: &AppHandle, why: &str) {
+    static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ONCE.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let running = code::running(app);
     shell::log(app, format!("[code] {} did not start ({why}): starting again with the app's own", running.version));
     code::mark_bad(running);

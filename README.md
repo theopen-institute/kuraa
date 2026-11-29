@@ -913,7 +913,11 @@ Beside another checkout's run, give a run its own port, temporary folder and out
 `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output /private/tmp/k2/results`.
 
 The desktop tests run the app with its windows hidden, so they do not take over the screen;
-`KURAA_SHOW_WINDOWS=1 pnpm test:e2e` shows them, to watch.
+`KURAA_SHOW_WINDOWS=1 pnpm test:e2e` shows them, to watch. Each says what it is doing as it goes
+(`[tauri-test +1.8s] …`, on stderr), and one that fails carries in its report what every app it ran
+said and each app's log (`<data>/logs/kuraa.log`), so a failure on GitHub's Windows or Linux runner can
+be read from the report (the Tauri workflow keeps `test-results/` a week); `DEBUG=1` streams what the
+apps say as they say it.
 
 | Milestone | Test |
 | --- | --- |

@@ -31,6 +31,7 @@ import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import { useDialog } from './vue.js';
+import HelpTip from './HelpTip.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
 import SettingsHost from './SettingsHost.vue';
@@ -108,13 +109,13 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings),
 })));
 
-/** The section's heading, and who it applies to. */
-const heading = computed(() => {
+/** The section's heading, who it applies to, and what more there is to say of that, behind a (?) (0152). */
+const heading = computed((): { title: string; scope: string; help?: string } => {
   switch (section.value) {
-    case 'you': return { title: S.sections.you, scope: S.sections.youScope };
+    case 'you': return { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
-    case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere };
+    case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
     default: return { title: props.canChangeSettings ? S.preferences.host : S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere };
   }
 });
@@ -194,7 +195,7 @@ useDialog(root, () => {
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
             </div>
-            <p v-if="heading.scope" class="settings-scope" data-testid="settings-scope">{{ heading.scope }}</p>
+            <p v-if="heading.scope" class="settings-scope" data-testid="settings-scope">{{ heading.scope }}<HelpTip v-if="heading.help" :key="section" :text="heading.help" :about="heading.title" /></p>
           </header>
           <SettingsYou
             v-show="section === 'you'"
@@ -246,7 +247,7 @@ useDialog(root, () => {
 
       <div class="modal-actions settings-done">
         <!-- Changed: said once, here by Done, where it happens. -->
-        <p v-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}</p>
+        <p v-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>
         <button v-if="stuck && !busy" type="button" data-testid="settings-discard" @click="emit('close')">{{ S.preferences.discard }}</button>
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>

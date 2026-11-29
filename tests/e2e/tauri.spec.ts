@@ -629,7 +629,7 @@ test('you on this computer: made from your name, and said in each workspace that
     await expect.poll(said, { timeout: 15_000 }).toBe(true);
     await openSettings(app);
     await click(app, 'settings-tab-you');
-    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('You on this computer: Desk Top');`));
+    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('Signed in as Desk Top');`));
   } finally {
     await app.quit();
   }

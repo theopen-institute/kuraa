@@ -37,6 +37,7 @@ import { megabytes } from './labels.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
+import HelpTip from './HelpTip.vue';
 import SyncsSection from './SyncsSection.vue';
 
 const props = defineProps<{
@@ -310,14 +311,13 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
           <!-- The kind: its name and how it stands, what it is, and its owner's switches for the whole kind. -->
           <header class="component-kind-intro">
             <div class="component-kind-head">
-              <h4>{{ S.components.kinds[shown] }}</h4>
+              <h4>{{ S.components.kinds[shown] }}<HelpTip :key="shown" :text="S.components.kindAbout[shown]" :about="S.components.kinds[shown]" /></h4>
               <span v-if="shown === 'formats'" class="component-kind-state">{{ S.components.onOf(formatRows.filter(formatOn).length, formatRows.length) }}</span>
               <span v-else-if="shown === 'features'" class="component-kind-state">{{ S.components.onOf(featureRows.filter(featureOn).length, featureRows.length) }}</span>
               <span v-else-if="shown === 'engines' && components" class="component-kind-state">{{ S.components.onOf(components.engines.filter((e) => e.on).length, components.engines.length) }}</span>
               <span v-else-if="shown === 'environments'" class="component-kind-state">{{ S.components.inUse(inUse ? envName(inUse.label) : null) }}</span>
               <span v-else-if="shown === 'tools' && tools" class="component-kind-state">{{ S.components.downloadedOf(tools.tools.filter((t) => t.state === 'ready' || t.state === 'adding').length, tools.tools.length) }}</span>
             </div>
-            <p class="component-kind-about">{{ S.components.kindAbout[shown] }}</p>
             <span v-if="shown === 'formats' && flagged('formats')" class="pref-note flag">{{ S.preferences.fromFlag(FLAGS.formats!) }}</span>
             <span v-if="shown === 'features' && flagged('features')" class="pref-note flag">{{ S.preferences.fromFlag(FLAGS.features!) }}</span>
             <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
@@ -359,8 +359,8 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
             <tbody v-if="shown === 'formats'">
               <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                 <td class="component-text">
-                  <span class="component-name">{{ t.label }}</span>
-                  <span class="component-about">{{ t.description || S.components.files(t.extensions.join(', ')) }}</span>
+                  <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
+                  <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                   <span v-if="!owner && !t.on" class="component-about component-unavailable">{{ S.components.formatOffOnHost }}</span>
                 </td>
                 <td v-if="owner" class="component-cell" :data-testid="editable ? 'pref-formats' : undefined">
@@ -387,14 +387,19 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               <template v-for="x in featureRows" :key="x.id">
                 <tr class="component-row" :data-testid="`component:feature:${x.id}`">
                   <td class="component-text">
-                    <span class="component-name">{{ x.label }}</span>
-                    <span v-if="x.description" class="component-about">{{ x.description }}</span>
+                    <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || featureRelations.get(x.id)?.addsTo.length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
+                      <span v-if="x.description">{{ x.description }}</span>
+                      <!-- How it stands with other components (0146); what it waits for is said in the row. -->
+                      <template v-if="featureRelations.get(x.id)">
+                        <span v-if="featureRelations.get(x.id)!.needs.length && !featureRelations.get(x.id)!.waitingFor.length" :data-testid="`feature-needs-${x.id}`">{{ S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
+                        <span v-if="featureRelations.get(x.id)!.addsTo.length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
+                        <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
+                      </template>
+                    </HelpTip></span>
                     <span v-if="owner ? x.status?.workspace && !x.host : !x.host" class="component-about component-unavailable" :data-testid="`feature-off-on-host-${x.id}`">{{ owner ? S.components.featureOffHere : S.components.featureOffOnHost }}</span>
-                    <!-- How it stands with other components (0146). -->
+                    <!-- What keeps it from working, in the row (0146). -->
                     <template v-if="featureRelations.get(x.id)">
-                      <span v-if="featureRelations.get(x.id)!.needs.length" class="component-about" :class="{ 'component-unavailable': featureRelations.get(x.id)!.waitingFor.length }" :data-testid="`feature-needs-${x.id}`">{{ featureRelations.get(x.id)!.waitingFor.length ? S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) : S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
-                      <span v-if="featureRelations.get(x.id)!.addsTo.length" class="component-about" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
-                      <span v-if="featureRelations.get(x.id)!.builtOnBy.length" class="component-about" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
+                      <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
                       <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                     </template>
                     <!-- Hidden in this browser before its owner's view had no You column: still said, and undone here. -->
@@ -470,8 +475,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               <tbody v-if="shown === 'engines'">
                 <tr v-for="e in components.engines" :key="e.id" class="component-row">
                   <td class="component-text">
-                    <span class="component-name">{{ e.label }}</span>
-                    <span class="component-about">{{ e.description }}</span>
+                    <span class="component-name">{{ e.label }}<HelpTip v-if="e.description" :text="e.description" :about="e.label" /></span>
                   </td>
                   <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="e.label"></td>
                 </tr>
@@ -481,8 +485,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               <tbody v-else>
                 <tr v-for="e in components.environments" :key="e.id" class="component-row" :data-testid="`environment:${e.id}`">
                   <td class="component-text">
-                    <span class="component-name">{{ envName(e.label) }}<span v-if="!e.sandboxed" class="component-warn">{{ S.components.notSandboxed }}</span></span>
-                    <span class="component-about">{{ e.description }}</span>
+                    <span class="component-name">{{ envName(e.label) }}<span v-if="!e.sandboxed" class="component-warn">{{ S.components.notSandboxed }}</span><HelpTip v-if="e.description" :text="e.description" :about="envName(e.label)" /></span>
                     <span v-if="e.on && !e.available" class="component-about component-unavailable">{{ S.components.unavailable(e.message) }}</span>
                   </td>
                   <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="envName(e.label)"></td>
@@ -494,8 +497,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
             <tbody v-else-if="shown === 'tools' && tools">
               <tr v-for="t in tools.tools" :key="t.id" class="component-row" :data-testid="`tool:${t.id}`">
                 <td class="component-text">
-                  <span class="component-name">{{ t.label }}</span>
-                  <span class="component-about">{{ t.description }}</span>
+                  <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
                   <span class="component-about" role="status" :data-testid="`tool-status:${t.id}`">{{ toolStatus(t) }}</span>
                   <span v-if="t.unavailable" class="component-about component-unavailable">{{ t.unavailable }}</span>
                   <span v-else-if="t.note" class="component-about">{{ t.note }}</span>
@@ -531,8 +533,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
             <tbody v-else-if="shown === 'syncs'">
               <tr v-for="x in syncs" :key="x.id" class="component-row" :data-testid="`component-sync:${x.id}`">
                 <td class="component-text">
-                  <span class="component-name">{{ x.label }}</span>
-                  <span class="component-about">{{ x.description }}</span>
+                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
                   <span class="component-about">{{ x.targets.length ? S.components.syncTargets(x.targets.map((t) => t.url)) : S.components.syncNone }}</span>
                 </td>
                 <td class="component-cell">
@@ -550,13 +551,6 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
           </table>
         </div>
 
-        <div class="components-note">
-          <span class="muted">{{ canChangeSettings ? S.components.ownerSets : S.components.setBy }}</span>
-          <details>
-            <summary>{{ S.common.details }}</summary>
-            <span class="muted">{{ S.components.flags }}</span>
-          </details>
-        </div>
       </section>
     </form>
   </div>

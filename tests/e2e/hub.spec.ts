@@ -173,7 +173,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     // On this device only, so far: Workspace settings offer to invite people.
     await openSettings(page);
     await page.getByTestId('settings-tab-workspace').click();
-    await expect(page.getByTestId('devices')).toContainText('on this computer only');
+    await expect(page.getByTestId('devices')).toContainText('Only on this computer');
     await page.getByTestId('invite-button').click();
     const dialog = page.getByTestId('invite');
     await expect(dialog).toContainText('Making one turns on syncing');

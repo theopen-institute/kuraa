@@ -16,6 +16,7 @@ import { personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { PersonShell, Shell } from './shell.js';
 import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
 import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
@@ -55,14 +56,13 @@ defineExpose({ pending });
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <PersonKey :person="personShell" :display-name="settings.name" :view="sub ?? 'summary'" />
       <template v-if="!sub">
-        <SubpanelLink :title="S.person.signInTitle" :about="S.person.signInAbout" testid="open-sign-in" @open="sub = 'devices'" />
-        <SubpanelLink :title="S.person.recoveryTitle" :about="S.person.recoveryAbout" testid="open-recovery" @open="sub = 'recovery'" />
+        <SubpanelLink :title="S.person.signInTitle" testid="open-sign-in" @open="sub = 'devices'" />
+        <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
     </section>
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
-        <legend>{{ S.preferences.connection }}</legend>
-        <p class="pref-note">{{ S.preferences.connectionAbout }}</p>
+        <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>
         <SettingsForm ref="connection" :initial="settings" :shell="shell" part="connection" deferred />
       </fieldset>
     </section>

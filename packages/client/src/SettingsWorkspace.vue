@@ -18,6 +18,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeersInfo, WorkspaceInfo } from './api.js';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
+import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
@@ -82,12 +83,11 @@ async function leave() {
       </details>
       <section v-if="me || canRemove" class="settings-part settings-danger">
         <div v-if="me" class="pref-row leave-row">
-          <button type="button" class="danger" :disabled="me.role === 'owner' || leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button>
-          <span class="pref-note">{{ me.role === 'owner' ? S.menu.leaveOwner : S.menu.leaveAbout }}</span>
+          <span><button type="button" class="danger" :disabled="me.role === 'owner' || leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" /></span>
+          <span v-if="me.role === 'owner'" class="pref-note">{{ S.menu.leaveOwner }}</span>
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
-          <button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button>
-          <span class="pref-note">{{ S.menu.removeWorkspaceAbout }}</span>
+          <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
         </div>
         <ErrorBanner v-if="leaveError" :error="leaveError" inline />
       </section>

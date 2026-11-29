@@ -945,6 +945,30 @@ describe('equal members, and forks', () => {
     await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
   }, 120_000);
 
+  // 0135: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
+  it('keep nothing of a fetch that brings an object git would not make (a folder named .git in a tree), and go on with what is sound', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const remote = git(dirB, 'remote');
+    // On Ada's device, by hand: a tree holding an entry named .git, in a commit on a branch of its own.
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dirA, input: 'x\n', encoding: 'utf8' }).trim();
+    const tree = execFileSync('git', ['hash-object', '-t', 'tree', '-w', '--stdin', '--literally'], { cwd: dirA, input: Buffer.concat([Buffer.from('100644 .git\0'), Buffer.from(blob, 'hex')]) }).toString().trim();
+    const commit = git(dirA, 'commit-tree', tree, '-m', 'odd');
+    git(dirA, 'update-ref', 'refs/heads/odd', commit);
+    expect(await b.host.peers!.node.fetch(remote)).toBe(false);
+    expect(() => git(dirB, 'cat-file', '-e', tree)).toThrow();
+    expect(git(dirB, 'for-each-ref', `refs/remotes/${remote}/odd`)).toBe('');
+    // The branch gone, work comes as before.
+    git(dirA, 'update-ref', '-d', 'refs/heads/odd');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'sound.md', content: '# Sound\n' }) });
+    await until(() => existsSync(join(dirB, 'sound.md')), 20_000, 'Ada’s file on Bo’s device');
+    // What old histories made by other programs hold (a time zone written oddly) is taken as it was.
+    const who = 'Ada <ada@example.org> 1100000000 +051800';
+    const old = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin', '--literally'], { cwd: dirA, input: `tree ${git(dirA, 'rev-parse', 'HEAD^{tree}')}\nauthor ${who}\ncommitter ${who}\n\nold\n`, encoding: 'utf8' }).trim();
+    git(dirA, 'update-ref', 'refs/heads/old', old);
+    expect(await b.host.peers!.node.fetch(remote)).toBe(true);
+    expect(git(dirB, 'rev-parse', `refs/remotes/${remote}/old`)).toBe(old);
+  }, 60_000);
+
   it('let a fork and its origin fetch from each other, but never merge on their own', async () => {
     const { a, b, dirA, dirB } = await pair();
     await b.close();

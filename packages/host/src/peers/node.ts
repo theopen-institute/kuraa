@@ -237,6 +237,18 @@ const PROOF_EACH_MS = 1_000;
 const PROOF_PER_MINUTE = 60;
 
 /**
+ * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0135; off
+ * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
+ * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
+ * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
+ * workspace made of such a repository syncs as before.
+ */
+const FSCK = [
+  '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
+  ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
+];
+
+/**
  * The records to give a device: all, but the workspace's secret never to a
  * removed one (told it was removed, it must not learn where the others are).
  */
@@ -2092,6 +2104,7 @@ export class PeerNode {
     this.lowOnSpace = false;
     const r = await this.o.git.run([
       '-c', `core.hooksPath=${devNull}`, '-c', 'fetch.recurseSubmodules=false', '-c', 'protocol.version=2',
+      ...FSCK,
       'fetch', '--prune', '--no-write-fetch-head', ...(progress ? ['--progress'] : []), remote, ...refspecs,
     ], {
       allowFail: true,

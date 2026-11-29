@@ -145,6 +145,9 @@ export interface HostOptions {
 /** How many files the file list reads at once. */
 const TREE_READS = 16;
 
+/** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
+const TREE_READ_MOST = 8 * 1024 * 1024;
+
 /** Rooms kept warm with nobody in them, at most (Host.scheduleDrop). */
 const MAX_IDLE_ROOMS = 24;
 
@@ -2748,15 +2751,17 @@ export class Host {
       const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
       const hit = this.factsCache.get(path);
       if (hit?.stamp === stamp) found = hit;
+      // Far larger than a document is (0135): listed, never read for its title or conflicts. Every file a type
+      // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
+      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
       else {
-        let bytes: Buffer;
         try {
-          bytes = await readFile(abs);
+          const bytes = await readFile(abs);
+          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
         } catch {
-          // Not read this time (gone meanwhile, or held by another program): shown plainly, and read again next time.
+          // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
           return entry;
         }
-        found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
         this.factsCache.set(path, { stamp, ...found });
       }
     }

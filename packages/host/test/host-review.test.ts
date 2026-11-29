@@ -4,7 +4,7 @@
 // or a name could do that it should not.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -153,6 +153,22 @@ describe('what the review of the host found', () => {
     await api('/api/tree');
     expect([...remembered.keys()].sort()).toEqual(['notes.md', 'other.md']);
   });
+
+  it('lists the files whatever the size of one of them: a very large one is listed, not read for its title', async () => {
+    // Larger than a string can be (about 512 MB): reading it for its title threw, and the list answered 500.
+    writeFileSync(join(dir, 'huge.md'), '');
+    truncateSync(join(dir, 'huge.md'), 600 * 1024 * 1024);
+    // Large for a document, small for a computer: listed too, its title and conflicts not looked for.
+    writeFileSync(join(dir, 'large.md'), `---\ntitle: Large\n---\n\n${'A line of some length, said again and again.\n\n'.repeat(250_000)}`);
+    await start();
+    const res = await api('/api/tree');
+    expect(res.status).toBe(200);
+    const { files } = (await res.json()) as { files: { path: string; type: string | null; title?: string | null }[] };
+    expect(files.map((f) => f.path)).toEqual(['huge.md', 'large.md', 'notes.md', 'other.md']);
+    expect(files.find((f) => f.path === 'huge.md')).toEqual({ path: 'huge.md', type: 'pandoc-markdown', title: null });
+    expect(files.find((f) => f.path === 'large.md')).toEqual({ path: 'large.md', type: 'pandoc-markdown', title: null });
+    expect(files.find((f) => f.path === 'notes.md')).toMatchObject({ title: 'Field notes' });
+  }, 60_000);
 
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();

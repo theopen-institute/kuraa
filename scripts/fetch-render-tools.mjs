@@ -12,6 +12,7 @@
 //   node scripts/fetch-render-tools.mjs
 //   node scripts/fetch-render-tools.mjs --into apps/desktop/vendor/render
 //   node scripts/fetch-render-tools.mjs --quiet-fail     as pnpm install runs it: offline, say so and go on
+//                                                        (a download with the wrong checksum fails all the same)
 //
 // pandoc is GPL-2.0-or-later: its source is at https://github.com/jgm/pandoc at
 // the tag below (its COPYING.md goes with it). typst.ts is Apache-2.0
@@ -68,20 +69,28 @@ async function download(url, sha256) {
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   const got = createHash('sha256').update(bytes).digest('hex');
-  if (got !== sha256) throw new Error(`${url}: checksum ${got}, expected ${sha256}`);
+  if (got !== sha256) throw new ChecksumMismatch(`${url}: checksum ${got}, expected ${sha256}`);
   return bytes;
 }
 
-/** A folder made whole before it takes its name (an interrupted fetch leaves nothing half there). */
+/** What came is not what was expected: said as that, never as being offline (0135). */
+class ChecksumMismatch extends Error {}
+
+/** A folder made whole before it takes its name: a fetch that fails or is interrupted leaves nothing half there, nor the folder it was making. */
 async function fill(dir, make) {
   if (existsSync(join(dir, '.kuraa-fetched'))) return false;
   const tmp = `${dir}.${pid}.tmp`;
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
-  await make(tmp);
-  writeFileSync(join(tmp, '.kuraa-fetched'), 'fetched\n');
-  rmSync(dir, { recursive: true, force: true });
-  renameSync(tmp, dir);
+  try {
+    await make(tmp);
+    writeFileSync(join(tmp, '.kuraa-fetched'), 'fetched\n');
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(tmp, dir);
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
   return true;
 }
 
@@ -141,6 +150,12 @@ async function main() {
     }
   } catch (e) {
     if (!quiet) throw e;
+    // A download that is not what its checksum says is no network trouble: it was said as "could not fetch", the
+    // install going on as if offline (0135). It fails, whatever else is forgiven.
+    if (e instanceof ChecksumMismatch) {
+      stderr.write(`What was downloaded is not what was expected, and was not kept: ${e.message}\n`);
+      exit(1);
+    }
     stderr.write(`Could not fetch pandoc and Typst's fonts (${e.message}); Markdown renders only where Podman runs until \`node scripts/fetch-render-tools.mjs\` succeeds.\n`);
     exit(0);
   }

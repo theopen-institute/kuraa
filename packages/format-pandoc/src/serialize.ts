@@ -488,7 +488,8 @@ export function escapeLineStarts(text: string): string {
     .map((line) => {
       const ws = /^\s*/.exec(line)?.[0] ?? '';
       const rest = line.slice(ws.length);
-      if (/^[#>]/.test(rest) || /^\|( |$)/.test(rest)) return `${ws}\\${rest}`;
+      // A hash starts a heading only before a space: `#. a` is an item of a list Pandoc numbers, and was `\#. a` (0135).
+      if (/^(?:>|#{1,6}(?:[ \t]|$))/.test(rest) || /^\|( |$)/.test(rest)) return `${ws}\\${rest}`;
       if (/^[-+:][ \t]/.test(rest) || /^[-+]$/.test(rest)) return `${ws}\\${rest}`;
       if (/^[=-]+[ \t]*$/.test(rest) || /^:{3,}/.test(rest)) return `${ws}\\${rest}`;
       // Dashes with spaces among them are a rule too (`--- ---`: 0135).

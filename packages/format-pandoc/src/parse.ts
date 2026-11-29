@@ -694,14 +694,17 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
   /** Bare citations, superscript and subscript inside plain text. */
   function patterns(value: string, base: number, escaped: (i: number) => boolean, marks: readonly Mark[]): PMNode[] {
     const out: PMNode[] = [];
-    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^([^\s^]+?)\^|~([^\s~]+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*)`, 'gu');
+    // The last: `\ `, Pandoc's space that does not break, kept as written (0135: as text, its backslash was escaped).
+    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^([^\s^]+?)\^|~([^\s~]+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
     let last = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
       const at = m.index + (m[1]?.startsWith('-') ? 1 : 0);
       // A TeX command's backslash must itself be literal source, not an escape.
       if (m[4] && escaped(base + m.index)) continue;
       const closeAt = m.index + m[0].length - 1;
-      if (escaped(base + at) || (!m[1] && escaped(base + closeAt))) continue;
+      // A mark's closing sign must not be escaped; a command has none (its last letter follows its backslash
+      // where it has one letter, `\S`, which was so taken for escaped and written `\\S`: 0135).
+      if (escaped(base + at) || (!m[1] && !m[4] && escaped(base + closeAt))) continue;
       if (m.index > last) out.push(...text(value.slice(last, m.index), marks));
       if (m[4]) out.push(rawInline(m[4], marks));
       else if (m[1]) out.push(n.citation!.create({ text: m[1] }, null, marks));
@@ -828,7 +831,9 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
         const be = end(b);
         const contained = bs >= cand.from && be <= cand.to;
         const encloses = bs <= cand.from && be >= cand.to;
-        return encloses ? b.type === 'emphasis' || b.type === 'strong' || b.type === 'delete' : contained;
+        // A link's text may hold one too (`[[a]{.x}](u)`, whose span was written back as escaped brackets: 0135);
+        // not the link's own brackets, which start where it does.
+        return encloses ? b.type === 'emphasis' || b.type === 'strong' || b.type === 'delete' || (b.type === 'link' && bs < cand.from) : contained;
       });
       if (!ok) continue;
       found.push(cand);

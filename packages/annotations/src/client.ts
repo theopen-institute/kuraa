@@ -1106,15 +1106,24 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   const watch = () => {
     const now = stores.get(pctx.path() ?? '') ?? null;
     if (now === store) return;
-    if (store) store.listeners.delete(draw);
+    if (store) store.listeners.delete(told);
     store = now;
-    store?.listeners.add(draw);
+    store?.listeners.add(told);
   };
+
+  // The boxes to type in that the panel has (by id), and the one that had the focus when it was last drawn again
+  // (0135): a box takes the focus when it is first opened, and keeps it, with its selection, through a redraw; one
+  // already open never takes it from where the person has since gone (the text, say).
+  let composers = new Set<string>();
+  let wasOpen = new Set<string>();
+  let held: { id: string; start: number; end: number } | null = null;
 
   /** A composer: a box to type in, kept as typed whatever is drawn again, with what to do with it. */
   const composer = (id: string, placeholder: string, save: (text: string) => void, cancel: () => void, initial = '') => {
     const s = store!;
     const box = el('textarea', { testid: `annotations-text-${id.split(':')[0]}` });
+    box.dataset.composer = id;
+    composers.add(id);
     box.placeholder = placeholder;
     box.value = s.drafts.get(id) ?? initial;
     box.oninput = () => s.drafts.set(id, box.value);
@@ -1137,25 +1146,41 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       s.drafts.delete(id);
       cancel();
     };
-    queueMicrotask(() => {
-      if (!box.isConnected) return;
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    });
+    const at = held?.id === id ? held : wasOpen.has(id) ? null : { start: box.value.length, end: box.value.length };
+    if (at) {
+      queueMicrotask(() => {
+        if (!box.isConnected) return;
+        box.focus();
+        box.setSelectionRange(Math.min(at.start, box.value.length), Math.min(at.end, box.value.length));
+      });
+    }
     return el('div', { cls: 'kuraa-composer' }, box, el('div', { cls: 'kuraa-actions' }, button('Save', go, 'annotations-save'), button('Cancel', stop, 'annotations-cancel')));
   };
 
-  /** What the panel shows, in short: drawn again only when it changes (a click is not lost to a redraw as someone types). */
+  /**
+   * What the panel shows, in short: drawn again only when it changes (a click is not lost to a redraw as someone types;
+   * nor, 0135, to whatever else the document's store tells of: a passage pointed at, a card opened at the text).
+   */
   let shownAs = '';
+  const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
+    pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus,
+    all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
+  ]);
+  /** The document's store told of something: drawn again only if what is shown changed. */
+  const told = () => draw(false);
   function draw(force = true) {
     watch();
     const s = store;
     const state = pctx.state();
     const view = pctx.view();
     if (s && view && !force) {
-      const now = JSON.stringify([state?.me ?? null, loadWhose(), collect(s, view.state.doc).map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null])]);
-      if (now === shownAs) return;
+      if (sign(s, collect(s, view.state.doc)) === shownAs) return;
     }
+    const active = document.activeElement;
+    held = active instanceof HTMLTextAreaElement && body.contains(active) && active.dataset.composer ? { id: active.dataset.composer, start: active.selectionStart, end: active.selectionEnd } : null;
+    wasOpen = composers;
+    composers = new Set();
+    shownAs = '';
     body.replaceChildren();
     if (!commenting(pctx)) {
       body.append(el('p', { cls: 'kuraa-note', text: 'Comments are off for this workspace (Settings › Components, under Annotations). Those made are kept.' }));
@@ -1168,7 +1193,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     const me = state?.me ?? null;
     const doc = view.state.doc;
     const all = collect(s, doc);
-    shownAs = JSON.stringify([me, loadWhose(), all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null])]);
+    shownAs = sign(s, all);
     const name = pctx.path()!.slice(pctx.path()!.lastIndexOf('/') + 1);
 
     // What can be done here, and whose are shown.
@@ -1297,7 +1322,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   const off = pctx.onDocument(() => draw(false));
   return () => {
     off();
-    if (store) store.listeners.delete(draw);
+    if (store) store.listeners.delete(told);
     body.remove();
   };
 }

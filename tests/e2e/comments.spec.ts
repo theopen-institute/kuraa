@@ -153,3 +153,54 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
+
+// A reply begun in the panel does not take what is typed in the text afterwards (0135): the panel was drawn
+// again, its box taking the focus, at whatever the document's annotations told of (a thread opened and closed
+// at the text, a passage pointed at, anyone's comment), so someone back in the text typed into the reply.
+test('comments: a reply box open in the panel leaves the focus where the person has gone', async ({ page }) => {
+  const path = `comments-focus-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'After the flood, I never trusted the council.\n\nNobody came for us.\n' }) })).status).toBe(201);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await annotationsOn(page, true);
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  const editor = page.getByTestId('editor');
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+  await editor.locator('p', { hasText: 'council' }).selectText();
+  await page.getByTestId('annotations-comment').click();
+  await page.keyboard.type('Which council?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+
+  // A reply begun in the panel: its box has the focus, as it is opened.
+  await page.keyboard.press(`${mod}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  await panel.getByTestId('annotations-reply-button').click();
+  const reply = panel.getByTestId('annotations-text-reply');
+  await expect(reply).toBeFocused();
+  await page.keyboard.type('Half a ');
+
+  // Back in the text, by way of the comment's thread at its passage (opened, then Esc, which the panel is told
+  // of): what is typed next is the text's, not the reply's.
+  await page.getByTestId('feature-mark').click();
+  await expect(page.getByTestId('comment-thread')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('comment-thread')).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('Well. ');
+  await expect(editor).toContainText('Well. ');
+  await expect(reply).toHaveValue('Half a ');
+  // The reply, gone back to, is as it was left, and keeps the focus while the panel is drawn again around it.
+  await reply.click();
+  await page.keyboard.type('thought');
+  await expect(reply).toHaveValue('Half a thought');
+  await expect(reply).toBeFocused();
+  await panel.getByTestId('annotations-save').click();
+  await expect(panel.getByTestId('annotations-reply')).toContainText('Half a thought');
+
+  await annotationsOn(page, false);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});

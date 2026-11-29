@@ -110,6 +110,26 @@ describe('constructs written again from the document', () => {
     expect(kinds('| a | b |\n|---|---|\n| `x\\|y` $5 | $6 |\n')).toEqual(['table']);
   });
 
+  it('a file whose lines end CR LF is read as one whose lines end LF, and written with its own endings', () => {
+    const unix = 'Intro.\n\n::: {.note}\nIn a div.\n:::\n\n```r\nx <- 1\ny\n```\n\n- a\n- b\n\nSee ![alt](a.png) and [l](b.md).\n';
+    const text = unix.replace(/\n/g, '\r\n');
+    const parsed = md.parse(text);
+    expect(parsed.doc.eq(md.parse(unix).doc)).toBe(true);
+    expect(kinds(text)).toEqual(['paragraph', 'fenced_div', 'code_block', 'bullet_list', 'paragraph']);
+    expect(parsed.doc.child(2).textContent).toBe('x <- 1\ny');
+    // Each block's place is its place in the file, and so is each reference's.
+    expect(parsed.blocks.map((b) => text.slice(b.from, b.to).split('\r\n')[0])).toEqual(['Intro.', '::: {.note}', '```r', '- a', 'See ![alt](a.png) and [l](b.md).']);
+    expect(md.references!(text).map((r) => text.slice(r.from, r.to))).toEqual(['a.png', 'b.md']);
+    expect(md.serialize(parsed.doc, parsed)).toBe(text);
+    // A block written again, one added and one removed: every line still ends CR LF.
+    for (const changed of [unix.replace('In a div.', 'In a div, *changed*.'), unix.replace('- b\n', '- b\n- c\n'),unix.replace('Intro.\n\n', 'Intro.\n\nNew.\n\n'), unix.replace('- a\n- b\n\n', '')]) {
+      expect(md.serialize(md.parse(changed).doc, parsed)).toBe(changed.replace(/\n/g, '\r\n'));
+    }
+    // Where only some lines end so, those written again end as most do; the rest are as they were.
+    const mixed = 'One.\r\n\r\nTwo.\n\nThree.\r\n\r\nFour.\r\n';
+    expect(md.serialize(md.parse('One.\n\nTwo.\n\nThree, changed.\n\nFour.\n').doc, md.parse(mixed))).toBe('One.\r\n\r\nTwo.\n\nThree, changed.\r\n\r\nFour.\r\n');
+  });
+
   it('math that is not a block of its own does not take in what follows it', () => {
     expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);

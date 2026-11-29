@@ -318,11 +318,17 @@ export function preserve(nodes: PMNode[], previous: ParsedDocument, generate: (n
     return b ? previous.text.slice(b.from, b.to) : '';
   };
 
+  // What is written again ends its lines as most of the file's lines end (0135): a block edited in a file
+  // from Windows was written with line feeds alone, among lines ending CR LF.
+  const count = (ending: string) => previous.text.split(ending).length - 1;
+  const eol = previous.text.includes('\r\n') && count('\r\n') * 2 > count('\n') ? '\r\n' : '\n';
+  const ended = (text: string) => (eol === '\n' ? text : text.replace(/\n/g, eol));
+
   let out = '';
   let lastPrev = -2;
   const separate = () => {
-    if (!out || out.endsWith('\n\n')) return;
-    out += out.endsWith('\n') ? '\n' : '\n\n';
+    if (!out || /\n\r?\n$/.test(out.slice(-4))) return;
+    out += out.endsWith('\n') ? eol : eol + eol;
   };
   nodes.forEach((node, idx) => {
     const m = match[idx];
@@ -338,24 +344,24 @@ export function preserve(nodes: PMNode[], previous: ParsedDocument, generate: (n
     const r = replaces.get(idx);
     if (r === undefined || r !== lastPrev + 1) separate();
     if (r !== undefined) {
-      const old = sliceOf(r);
+      const old = sliceOf(r).replace(/\r\n/g, '\n');
       const isLast = r === prev.length - 1;
       const trailing = /\n\s*$/.exec(old)?.[0];
       if (isLast && !old.endsWith('\n')) {
-        out += body;
+        out += ended(body);
         lastPrev = r;
         return;
       }
       if (trailing && (isLast || (trailing.match(/\n/g)?.length ?? 0) >= 2)) {
-        out += body + trailing.replace(/[ \t]+(?=\n)/g, '');
+        out += ended(body + trailing.replace(/[ \t]+(?=\n)/g, ''));
         lastPrev = r;
         return;
       }
     }
-    out += body + '\n';
+    out += ended(body + '\n');
     lastPrev = -2;
   });
-  if (lastPrev !== prev.length - 1) out = out.replace(/\n+$/, '\n');
+  if (lastPrev !== prev.length - 1) out = out.replace(/(\r?\n)(?:\r?\n)+$/, '$1');
   // A byte order mark the file began with stays, though its first block was written again (0135).
   if (previous.text.startsWith('\uFEFF') && !out.startsWith('\uFEFF')) out = `\uFEFF${out}`;
   return out;

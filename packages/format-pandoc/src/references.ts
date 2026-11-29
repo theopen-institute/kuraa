@@ -3,17 +3,20 @@
 // to write again when files move. Read from the same Markdown tree the parser
 // starts from, so nothing in code (a fenced block, `inline code`) counts.
 import type { Reference } from '@kuraa/kernel';
-import { parseFragment, type MdNode } from './parse.js';
+import { parseFragment, unixLines, type MdNode } from './parse.js';
 
 /** After `](`: the target (in angle brackets, or up to a space or the closing parenthesis, balanced), a title, then `)`. */
 const INLINE = /^\]\(\s*(<[^<>\n]*>|(?:[^\s()<>\\]|\\.|\((?:[^\s()\\]|\\.)*\))+)(?:\s+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\)))?\s*\)$/s;
 /** A definition: `[label]: target "title"`. */
 const DEFINITION = /^\s*\[(?:[^\]\\]|\\.)+\]:\s*(<[^<>\n]*>|\S+)/s;
 
-export function pandocReferences(text: string): Reference[] {
+export function pandocReferences(source: string): Reference[] {
   let root: MdNode;
+  // Read as the document is (0135): its lines ended by line feeds alone, and from after a byte order
+  // mark (micromark counts from there); each place found is given as it is in the file.
+  const lines = unixLines(source);
+  const text = lines.text;
   try {
-    // From after a byte order mark, as the document is read (0135): micromark counts from there.
     const bom = text.startsWith('\uFEFF') ? 1 : 0;
     root = parseFragment(text.slice(bom), bom, true);
   } catch {
@@ -38,7 +41,7 @@ export function pandocReferences(text: string): Reference[] {
     for (const c of node.children ?? []) visit(c);
   };
   visit(root);
-  return out.sort((a, b) => a.from - b.from);
+  return out.sort((a, b) => a.from - b.from).map((r) => ({ ...r, from: lines.at(r.from), to: lines.at(r.to) }));
 }
 
 /** An inline image's or link's target: the `](…)` that ends where the node does (the last such: an image's description may hold brackets). */

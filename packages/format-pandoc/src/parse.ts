@@ -271,15 +271,48 @@ function scanRegions(text: string, from: number, to: number): Region[] {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * A text with each line ended by a line feed alone, and where each place in it is in the text as
+ * it was. A file from Windows ends its lines CR LF (0135): what here reads lines by `\n` and `$`
+ * found no fenced div in one, and code, math and raw blocks held the CRs. It is read without
+ * them; the places named in the source (each block's, each reference's) are the file's own.
+ */
+export function unixLines(text: string): { text: string; at(offset: number): number } {
+  if (!text.includes('\r\n')) return { text, at: (o) => o };
+  // Where, in the text without them, the line feeds are that had a CR before them.
+  const cuts: number[] = [];
+  const unix = text.replace(/\r\n/g, (_m, at: number) => {
+    cuts.push(at - cuts.length);
+    return '\n';
+  });
+  return {
+    text: unix,
+    at(offset) {
+      // As many CRs lie before a place as there are such line feeds before it.
+      let lo = 0;
+      let hi = cuts.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cuts[mid]! < offset) lo = mid + 1;
+        else hi = mid;
+      }
+      return offset + lo;
+    },
+  };
+}
+
 export function createParser(schema: Schema, hooks: ParseHooks[] = []) {
   return function parse(text: string): ParsedDocument {
     try {
-      return parseUnsafe(schema, hooks, text);
+      const lines = unixLines(text);
+      const parsed = parseUnsafe(schema, hooks, lines.text);
+      if (lines.text === text) return parsed;
+      return { text, doc: parsed.doc, blocks: parsed.blocks.map((b) => ({ from: lines.at(b.from), to: lines.at(b.to) })) };
     } catch (err) {
       // Totality: never throw. The whole file becomes one raw block.
       console.warn('[format-pandoc] parse failed, keeping file as raw text', err);
       const node = text
-        ? schema.nodes.raw_block!.create(null, schema.text(text.replace(/\n+$/, '')))
+        ? schema.nodes.raw_block!.create(null, schema.text(text.replace(/\r\n/g, '\n').replace(/\n+$/, '')))
         : schema.nodes.paragraph!.create();
       return { text, doc: schema.topNodeType.create(null, [node]), blocks: [{ from: 0, to: text.length }] };
     }

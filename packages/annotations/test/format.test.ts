@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_CLASS, aboutOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPoint, mergePages, readPage, selectorsFor, toCodePoints, writePage, type Item } from '../src/format.js';
+import { INLINE_CLASS, aboutOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, readPage, selectorsFor, toCodePoints, writePage, type Item } from '../src/format.js';
+import { annotationsFeature } from '../src/index.js';
 
 const ME = 'a'.repeat(64);
 const comment = (id: string, value: string, modified = '2026-11-25T10:00:00Z', target: Item['target'] = '../p01.md'): Item => ({
@@ -48,6 +49,36 @@ describe('an annotation page', () => {
       ['urn:uuid:c', 'new here'],
     ]);
     expect(mergePages(base, x, y)).toBe(mergePages(base, y, x));
+  });
+});
+
+describe('an annotation file that is no page as it stands', () => {
+  const type = annotationsFeature.types!.find((t) => t.id === 'annotations')!;
+  const SIDES: [{ by: string }, { by: string }] = [{ by: 'Here' }, { by: 'There' }];
+  const page = writePage([comment('urn:uuid:a', 'one'), comment('urn:uuid:b', 'two')], ME)!;
+
+  it('is never merged as an empty one: nothing of the other side goes with it', () => {
+    for (const broken of [page.slice(0, page.length - 40), `<<<<<<< ours\n${page}=======\n>>>>>>> theirs\n`, 'not json']) {
+      expect(isPage(broken)).toBe(false);
+      for (const merged of [type.merge!(page, broken, page, SIDES), type.merge!(page, page, broken, SIDES)]) {
+        expect(merged.text).not.toBe('');
+        // One side as it was: the file is that side's (broken as it is, or whole), for a person to see.
+        expect([page, broken]).toContain(merged.text);
+      }
+    }
+    // A page with nothing in it, and no file at all, are pages.
+    expect(isPage('')).toBe(true);
+    expect(isPage(null)).toBe(true);
+    expect(isPage(page)).toBe(true);
+    expect(readPage(type.merge!(page, page, '', SIDES).text)).toEqual([]);
+  });
+
+  it('is left as it is when its room is saved, not written over with what was changed there', () => {
+    const broken = page.slice(0, page.length - 40);
+    const write = annotationsFeature.room!.write;
+    const input = { path: 'p01.md', person: ME, entries: { 'urn:uuid:c': { item: comment('urn:uuid:c', 'new') } }, removed: [], text: '', sourceMap: { toText: () => 0 }, positionOf: () => null };
+    expect(write({ ...input, companion: broken } as unknown as Parameters<typeof write>[0])).toBe(broken);
+    expect(readPage(write({ ...input, companion: page } as unknown as Parameters<typeof write>[0])).map((i) => i.id)).toEqual(['urn:uuid:a', 'urn:uuid:b', 'urn:uuid:c']);
   });
 });
 

@@ -66,6 +66,21 @@ export function readPage(text: string | null): Item[] {
   return items.filter((i): i is Item => isObject(i) && typeof i.id === 'string' && i.id.length > 0);
 }
 
+/**
+ * Whether a file's text is a page of annotations as it stands (or nothing at all). One that is
+ * not (cut short, edited by hand, left with a conflict by another program) is not taken for an
+ * empty one (0135): merged or written over so, every annotation in it would go, on every device.
+ */
+export function isPage(text: string | null): boolean {
+  if (!text?.trim()) return true;
+  try {
+    const v: unknown = JSON.parse(text);
+    return isObject(v) && Array.isArray(v.items);
+  } catch {
+    return false;
+  }
+}
+
 /** JSON with keys in one order (the annotation's own first, the rest by name), nested objects by name. */
 function canonical(v: Json, top = false): Json {
   if (Array.isArray(v)) return v.map((x) => canonical(x));

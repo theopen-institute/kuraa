@@ -11,7 +11,7 @@
 import { createTextType } from '@kuraa/format-text';
 import { mergeLines } from '@kuraa/kernel';
 import { OWN_NAME, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, aboutOf, codeOf, creatorOf, describePages, findPassage, isPoint, kindOf, mergePages, readPage, selectorsFor, textOf, writePage, type Item } from './format.js';
+import { EXTENSION, SUFFIX, aboutOf, codeOf, creatorOf, describePages, findPassage, isPage, isPoint, kindOf, mergePages, readPage, selectorsFor, textOf, writePage, type Item } from './format.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 import type { FeatureContext, FeatureSettings } from '@kuraa/feature-kit/host';
 
@@ -42,7 +42,9 @@ export interface RoomAnnotation {
 const pageType = {
   ...createTextType({ id: 'annotations', label: 'Annotations', description: 'A person’s annotations on a document, kept beside it', files: [{ extensions: [EXTENSION], language: 'json' }], priority: 5 }),
   match: (path: string) => OWN_NAME.test(path.slice(path.lastIndexOf('/') + 1)) && path.slice(0, path.lastIndexOf('/')).endsWith(SUFFIX) && path.endsWith(EXTENSION),
-  merge: (base: string, a: string, b: string) => ({ text: mergePages(base, a, b), conflicts: 0 }),
+  // By id; a side that is no page as it stands (0135) is merged as any text, by line, so nothing of it goes unseen.
+  merge: (base: string, a: string, b: string, sides: Parameters<typeof mergeLines>[3]) =>
+    isPage(a) && isPage(b) ? { text: mergePages(isPage(base) ? base : '', a, b), conflicts: 0 } : mergeLines(base, a, b, sides),
   conflicts: () => 0,
 };
 
@@ -110,6 +112,8 @@ export const annotationsFeature = defineFeature({
     },
     // The file as it is, with what its person changed here; each passage named as the text has it now.
     write({ path, person, entries, removed, companion, text, sourceMap, positionOf }) {
+      // A file that is no page as it stands is left as it is (0135), not written over with what was changed here alone.
+      if (!isPage(companion)) return companion;
       const items = new Map(readPage(companion).map((i) => [String(i.id), i]));
       for (const id of removed) items.delete(id);
       for (const [id, v] of Object.entries(entries)) {

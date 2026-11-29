@@ -11,7 +11,7 @@ import type { EditorUi, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { FEATURE_API_VERSION, type Anchor, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
+import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
@@ -76,6 +76,27 @@ export interface ClientFeature {
    * open document until a document is opened.
    */
   folderViews?: FolderView[];
+  /**
+   * Extension points of its own (0146), client side: tokens made with
+   * extensionPoint() under its own id (`files.rows`), for other components'
+   * client halves to contribute to; it reads them with `ctx.contributions(point)`.
+   */
+  provides?: ExtensionPoint[];
+  /**
+   * What it brings to other components' client points (0146):
+   * `contribute(point, …)`. Used only while both are in use (on, and not
+   * hidden by this person). What it requires is its host half's (`requires`).
+   */
+  contributes?: Contribution[];
+  /**
+   * Which file in a folder is the folder's own text (0147: a document with
+   * documents in it, as `chapter/index.md`), by its name among `names` (what
+   * is directly in the folder); null for none. The core asks the features in
+   * use in turn and takes the first answer, and gives it to every view and
+   * every host half (`folderText`), so a folder with text is the same thing in
+   * the file tree, the corkboard and Compile.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
 }
 
 /**
@@ -310,6 +331,57 @@ export interface FeatureClientContext {
    * fields (`header`), or is Markdown a book is made of (`markdown`).
    */
   typeOf(path: string): DocumentType | undefined;
+  /**
+   * What the components in use contribute to one of its own points (0146), in
+   * the order components are listed: each function guarded, so one that throws
+   * or rejects is logged and says nothing (undefined). Throws if it does not
+   * offer the point (`provides`). Absent in a core from before them.
+   */
+  contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
+  onContributions?(fn: () => void): () => void;
+  /**
+   * The name of the file that is a folder's own text (0147), among `names`
+   * (what is directly in it), as the features in use say; null for none.
+   * Absent in a core from before it.
+   */
+  folderText?(folder: string, names: readonly string[]): string | null;
+  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. Absent in a core from before it (0147). */
+  order?(folder: string): string[] | null;
+  /**
+   * Put a file or folder in a folder ('' the top) at a place, as navigation
+   * does (0093): moved there if it is elsewhere, the folder's order made
+   * `names`. Whether it was done. Absent in a core from before it (0147).
+   */
+  place?(path: string, folder: string, names: string[]): Promise<boolean>;
+  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. Absent in a core from before it (0147). */
+  newFile?(folder?: string): Promise<string | null>;
+  /**
+   * Delete a file (or a folder, all in it), as navigation's Delete… does once
+   * the person says so, without asking: the feature has asked (0147: merging).
+   * Committed; anyone with it open is told. Rejects, saying why, where it
+   * cannot be. Absent in a core from before it.
+   */
+  deleteFile?(path: string): Promise<void>;
+  /**
+   * A document's live editor, drawn in `element` (0148: several documents
+   * edited as one): the core's own, as the open document has it (its room, its
+   * format's editor, the features' parts, who may change it), as tall as its
+   * text, scrolled with whatever holds it. The document is one the workspace
+   * has, of a type that opens; it throws otherwise. Absent in a core from
+   * before it.
+   */
+  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+}
+
+/** A document's editor drawn by a component (`mountEditor`, 0148). */
+export interface EmbeddedEditor {
+  /** Its view, once the document is open; null until then (and after it is taken down). */
+  view(): EditorView | null;
+  /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
+  focus(at?: 'start' | 'end'): void;
+  /** Taken down: its room left, its element emptied. */
+  destroy(): void;
 }
 
 /** A feature's mark on a file or folder in navigation (0093). */

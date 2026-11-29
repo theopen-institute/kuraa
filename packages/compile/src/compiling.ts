@@ -87,6 +87,9 @@ export function optionsOf(folder: string, request: Json): Options {
   };
 }
 
+/** A folder's own text (0147), as the core says, where it says (a core from before it says none). */
+const folderTexts = (ctx: FeatureContext) => (folder: string, names: readonly string[]) => ctx.folderText?.(folder, names) ?? null;
+
 /** A file's text as it is now: its open room's, else its file's. */
 const textOf = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
@@ -128,7 +131,7 @@ export async function bookContents(ctx: FeatureContext, folder: string): Promise
   const { entries, orders, texts } = await workspace(ctx, folder);
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
   const out: BookContent[] = [];
-  for (const i of bookItems(folder, entries, orders, [])) {
+  for (const i of bookItems(folder, entries, orders, [], [], folderTexts(ctx))) {
     // A document's words (0094), as it is now.
     const words = i.kind === 'document' ? proseWords(ctx.typeOf(i.path), (texts.has(i.path) ? texts.get(i.path) : await textOf(ctx, i.path)) ?? '') ?? undefined : undefined;
     out.push({ kind: i.kind, path: i.path, title: i.kind === 'folder' ? i.name : titles.get(i.path) || nameOf(i.path), depth: i.level, ...(words !== undefined ? { words } : {}) });
@@ -146,7 +149,7 @@ export async function bookContents(ctx: FeatureContext, folder: string): Promise
 export async function compileFolder(ctx: FeatureContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
   const { paths, entries, orders, texts } = await workspace(ctx, folder);
-  const items = bookItems(folder, entries, orders, o.exclude, o.noHeading);
+  const items = bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx));
   const docs = items.flatMap((i) => (i.kind === 'document' ? [i.path] : []));
   if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${o.exclude.length ? ' that are not left out' : ''}.`;
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
@@ -170,7 +173,8 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
     }
     const text = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (text === null) return `${i.path} could not be read.`;
-    parts.push({ kind: 'document', level: i.level, title: noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null, text });
+    // A folder's own text (0147) has no heading of its own: its folder's is its title.
+    parts.push({ kind: 'document', level: i.level, title: i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null, text });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
   const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, referenceDoc: named('reference.'), cover: named('cover.') }, parts);

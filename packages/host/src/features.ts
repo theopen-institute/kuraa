@@ -21,7 +21,7 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, OWN_NAME, STORE_NAME, companionFolder, documentOf, ownFile, ownerOf,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
@@ -76,7 +76,7 @@ export function nameMatches(pattern: string, name: string): boolean {
 export function checkFeatures(list: unknown[]): HostFeature[] {
   const seen = new Set<string>();
   const suffixes = new Map<string, string>();
-  return list.map((entry) => {
+  const checked = list.map((entry) => {
     const f = entry as Partial<HostFeature> | null;
     const from = typeof f?.id === 'string' ? `the feature "${f.id}"` : 'a feature';
     if (!f || typeof f !== 'object' || typeof f.apiVersion !== 'number') throw new Error(`${from} is not a Kuraa feature: it should be made with defineFeature().`);
@@ -97,8 +97,15 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
       if (typeof f.room.extension !== 'string' || !/^\.[A-Za-z0-9][A-Za-z0-9._-]{0,20}$/.test(f.room.extension)) throw new Error(`${from}: its room's files need an extension (".json").`);
       if (typeof f.room.seed !== 'function' || typeof f.room.write !== 'function') throw new Error(`${from}: its room needs seed() and write().`);
     }
+    // Extension points (0146): its own under its id, contributions to points, and what it requires.
+    const problem = extendingProblem(f as HostFeature);
+    if (problem) throw new Error(`${from}: ${problem}.`);
+    if (f.requires !== undefined && (!Array.isArray(f.requires) || f.requires.some((r) => typeof r !== 'string' || !FEATURE_ID.test(r) || r === f.id))) throw new Error(`${from}: what it requires is a list of other features' ids.`);
     return f as HostFeature;
   });
+  const loop = requiresLoop(checked);
+  if (loop) throw new Error(`Features that require each other can never be on: ${loop.join(' requires ')}.`);
+  return checked;
 }
 
 /**
@@ -179,6 +186,8 @@ export class HostFeatures {
   private closed = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
+  /** Told when the features on change, so contributions to their points may have (0146): by feature. */
+  private readonly contributionListeners = new Map<string, Set<() => void>>();
 
   constructor(
     private readonly port: FeaturePort,
@@ -188,6 +197,9 @@ export class HostFeatures {
   ) {
     for (const f of checkFeatures(features)) this.loaded.set(f.id, f);
     for (const id of hostOn ?? []) if (!this.loaded.has(id)) port.log(`no feature "${id}" is loaded: passed over`);
+    for (const f of this.loaded.values()) {
+      for (const r of f.requires ?? []) if (!this.loaded.has(r)) port.log(`${f.id} requires the feature "${r}", which is not loaded: it stays off`);
+    }
   }
 
   /** Every loaded feature's file types (registered on or off: merging must not depend on it). */
@@ -213,8 +225,9 @@ export class HostFeatures {
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
+  /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
   isOn(id: string): boolean {
-    return this.onForHost(id) && this.onForWorkspace(id);
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.loaded.get(x)?.requires);
   }
 
   /** The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). */
@@ -244,12 +257,28 @@ export class HostFeatures {
     this.entries = await this.readEntries();
     this.recorded = await this.readRecorded();
     this.me = await this.port.person().catch(() => null);
+    const wasOn = [...this.open.keys()].join(' ');
     for (const f of this.loaded.values()) {
       const on = this.isOn(f.id);
       if (on && !this.open.has(f.id)) this.openFeature(f);
       else if (!on && this.open.has(f.id)) void this.closeFeature(f.id);
       const settingsOf = (e: Entry | undefined) => stable(this.settingsOf(e ?? {}));
       if (on && settingsOf(before[f.id]) !== settingsOf(this.entries[f.id])) void this.emitTo(f.id, 'settings', { settings: this.settings(f.id) });
+    }
+    if ([...this.open.keys()].join(' ') !== wasOn) this.contributionsChanged();
+  }
+
+  /** Tell the features on that listen that the features on changed (0146). A listener that fails is logged. */
+  private contributionsChanged(): void {
+    for (const [id, set] of this.contributionListeners) {
+      if (!this.open.has(id)) continue;
+      for (const fn of [...set]) {
+        try {
+          fn();
+        } catch (e) {
+          this.port.log(`${id}: on contributions: ${(e as Error).message}`);
+        }
+      }
     }
   }
 
@@ -333,6 +362,9 @@ export class HostFeatures {
       mayChange,
       companions: f.companions ?? [],
       me: this.me,
+      requires: f.requires ?? [],
+      provides: (f.provides ?? []).map(pointKey),
+      contributes: (f.contributes ?? []).map((c) => pointKey(c.point)),
     }));
   }
 
@@ -552,6 +584,7 @@ export class HostFeatures {
     const o = this.open.get(id);
     if (!o) return;
     this.open.delete(id);
+    this.contributionListeners.delete(id);
     try {
       await o.session.close?.();
     } catch (e) {
@@ -653,7 +686,32 @@ export class HostFeatures {
       }),
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
+      // Its own points' contributions, from the features on (0146), each guarded.
+      contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {
+        this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
+      }),
+      onContributions: (fn) => {
+        const set = this.contributionListeners.get(f.id) ?? new Set();
+        set.add(fn);
+        this.contributionListeners.set(f.id, set);
+        return () => set.delete(fn);
+      },
+      folderText: (folder, names) => this.folderText(folder, names),
     };
+  }
+
+  /** The name of a folder's own text (0147), as the first feature on that says; null for none. A feature that throws says nothing. */
+  folderText(folder: string, names: readonly string[]): string | null {
+    for (const f of this.loaded.values()) {
+      if (!f.folderText || !this.isOn(f.id)) continue;
+      try {
+        const name = f.folderText(folder, names);
+        if (typeof name === 'string' && names.includes(name)) return name;
+      } catch (e) {
+        this.port.log(`${f.id}: folderText: ${(e as Error).message}`);
+      }
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------

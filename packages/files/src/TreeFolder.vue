@@ -11,6 +11,8 @@ import { shownName, TREE, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 
+/** A document with documents in it (0147): a page over another. */
+const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5 12.5v-11h5'] };
 /** A folder's icon, drawn as files' are (FileIcon): closed, or open while its contents show. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 const FOLDER_OPEN = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h5.75v2', 'M1.5 12.5l2.25-5.5h11l-2.25 5.5z'] };
@@ -20,7 +22,7 @@ const NEW_FOLDER = { paths: ['M8.5 12.5h-7v-9h4.25l1.5 1.5h7.25v3.5', 'M12 9.5v5
 
 const props = defineProps<{ folder: Folder; depth: number }>();
 const t = inject(TREE)!;
-const { selected, collapsed, dragging, over, tabStop, beside } = t;
+const { selected, collapsed, dragging, over, tabStop, beside, onto } = t;
 
 const indent = computed(() => ({ paddingLeft: `${8 + props.depth * 14}px` }));
 /** Where a drop line starts: at the row's indent. */
@@ -51,6 +53,10 @@ const NO_MARKS: FileMark[] = [];
 const marksFor = (path: string): FileMark[] => marks.value.get(path) ?? NO_MARKS;
 const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside.value.side}` : '');
 const fileRow = (f: TreeFile) => ({ path: f.path, folder: false });
+/** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
+const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
+/** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline). */
+const clickFolder = (f: Folder) => (f.text?.type ? t.select(f.text.path) : t.openFolder(f.path));
 const folderRow = (f: Folder) => ({ path: f.path, folder: true });
 </script>
 
@@ -61,11 +67,12 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       role="treeitem"
       :aria-expanded="!collapsed.has(c.folder.path)"
       :aria-level="depth + 1"
-      :aria-label="[c.folder.name, ...marksFor(c.folder.path + '/').map((m) => m.label)].join(', ')"
+      :aria-label="[folderName(c.folder), ...marksFor(c.folder.path + '/').map((m) => m.label)].join(', ')"
       :tabindex="tabStop === c.folder.path ? 0 : -1"
       :data-path="c.folder.path"
       :style="lineAt"
-      :class="['tree-dir', dropSide(c.folder.path), { shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
+      :aria-current="c.folder.text && selected === c.folder.text.path ? 'page' : undefined"
+      :class="['tree-dir', dropSide(c.folder.path), { 'with-text': !!c.folder.text, selected: !!c.folder.text && selected === c.folder.text.path, untitled: !!c.folder.text && untitled(c.folder.text), shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
       @focus.self="t.focused(c.folder.path)"
       @dragover="t.dragOver($event, c.folder.path)"
       @drop="t.drop($event, c.folder.path)"
@@ -79,11 +86,11 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
         @dragover="t.dragOver($event, c.folder.path, folderRow(c.folder))"
         @drop="t.drop($event, c.folder.path, folderRow(c.folder))"
         @contextmenu="t.contextMenu($event, c.folder.path, 'folder')"
-        @click="t.openFolder(c.folder.path)"
+        @click="clickFolder(c.folder)"
       >
         <span class="tree-row tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline). -->
-          <span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="collapsed.has(c.folder.path) ? FOLDER : FOLDER_OPEN" /></span><span class="tree-name">{{ c.folder.name }}</span>
+          <span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="c.folder.text ? PAGES : collapsed.has(c.folder.path) ? FOLDER : FOLDER_OPEN" /></span><span class="tree-name" :title="c.folder.text ? tip(c.folder.text, []) : undefined" :data-testid="c.folder.text ? `folder-text:${c.folder.path}` : undefined">{{ folderName(c.folder) }}</span>
           <span v-for="m in marksFor(c.folder.path + '/')" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
           <template v-if="t.folderMarks.value.has(c.folder.path)">
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
@@ -106,7 +113,7 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       :tabindex="tabStop === c.file.path ? 0 : -1"
       :data-path="c.file.path"
       :style="lineAt"
-      :class="['tree-file', dropSide(c.file.path), { selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, muted: marksFor(c.file.path).some((m) => m.muted) }]"
+      :class="['tree-file', dropSide(c.file.path), { selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, 'drop-onto': onto === c.file.path, muted: marksFor(c.file.path).some((m) => m.muted) }]"
       draggable="true"
       @focus.self="t.focused(c.file.path)"
       @dragstart="t.dragStart($event, c.file.path)"

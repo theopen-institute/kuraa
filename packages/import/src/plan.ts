@@ -8,9 +8,9 @@
 // on it (0082: their own file of annotations beside it).
 import { stringify } from 'yaml';
 import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa/kernel';
-import { emptyCompile, writeCompile, type FolderCompile } from '@kuraa/compile';
+import { emptyCompile, writeCompile, type FolderCompile } from '@kuraa/compile/contract';
 import type { NewFile } from '@kuraa/feature-kit/host';
-import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa/annotations/format';
+import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa/annotations/contract';
 
 /** A document's details (0094), as its header keeps them. */
 export interface Details {

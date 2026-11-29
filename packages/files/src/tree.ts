@@ -1,100 +1,15 @@
 // The file tree (0087): files grouped into folders, the rows the keyboard moves
-// through, and what each row can do.
+// through, and what each row can do. The folders and their order are the
+// tree's contract (./contract, 0146), for other components to use; this module
+// adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa/kernel';
 import type { FileMark, NavigationFile } from '@kuraa/feature-kit/client';
+import type { Folder } from './contract.js';
+
+export * from './contract.js';
 
 type TreeFile = NavigationFile;
-
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-
-/** What the sidebar shows for a file: a document's title, or its filename (a document without a title, or not a document). */
-export const shownName = (f: TreeFile): string => f.title || nameOf(f.path);
-
-/** A row's content: a folder, or a file. */
-export type Child = { name: string; folder: Folder; file?: undefined } | { name: string; file: TreeFile; folder?: undefined };
-
-export interface Folder {
-  name: string;
-  path: string;
-  folders: Map<string, Folder>;
-  files: TreeFile[];
-  /** What is in it, in the order shown (0093): as arranged, where it has an order; then by name, folders first. */
-  children: Child[];
-}
-
-/** A folder's order, as people arranged it: the names of what is in it ('' the top level); null where it has none. */
-export type Orders = (folder: string) => readonly string[] | null;
-
-/**
- * Folders the app keeps for itself, not shown in the sidebar: .kuraa holds the
- * workspace's run settings and package manifest, which the app manages (the
- * Packages panel) and commits. They stay ordinary files, for git and other tools.
- */
-const APP_FOLDERS = ['.kuraa'];
-const shown = (path: string) => !APP_FOLDERS.some((d) => path === d || path.startsWith(`${d}/`));
-
-/** git keeps no empty folders: a new folder holds this, which the sidebar does not show. */
-const PLACEHOLDER = '.gitkeep';
-
-export function buildTree(files: TreeFile[], orders: Orders = () => null): Folder {
-  const root: Folder = { name: '', path: '', folders: new Map(), files: [], children: [] };
-  for (const f of files.filter((x) => shown(x.path))) {
-    const parts = f.path.split('/');
-    let dir = root;
-    for (const part of parts.slice(0, -1)) {
-      let next = dir.folders.get(part);
-      if (!next) {
-        next = { name: part, path: dir.path ? `${dir.path}/${part}` : part, folders: new Map(), files: [], children: [] };
-        dir.folders.set(part, next);
-      }
-      dir = next;
-    }
-    if (parts[parts.length - 1] !== PLACEHOLDER) dir.files.push(f);
-  }
-  // By name: folders first, then files in the order people read them, by title (or filename), numbers in order.
-  // Where the folder has an order (0093), what it names comes first, as it names it.
-  const sort = (dir: Folder) => {
-    dir.files.sort((a, b) => shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
-    const byName: Child[] = [
-      ...[...dir.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((folder) => ({ name: folder.name, folder })),
-      ...dir.files.map((file) => ({ name: nameOf(file.path), file })),
-    ];
-    const order = orders(dir.path);
-    if (order) {
-      const named = new Map(byName.map((c) => [c.name, c]));
-      const first = order.flatMap((n) => named.get(n) ?? []);
-      const placed = new Set(first);
-      dir.children = [...first, ...byName.filter((c) => !placed.has(c))];
-    } else dir.children = byName;
-    for (const d of dir.folders.values()) sort(d);
-  };
-  sort(root);
-  return root;
-}
-
-/** A folder's own path, of a file or folder's ('' the top). */
-export const folderOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
-
-/**
- * A folder's names after one of them is put before another (`before`; null:
- * at the end), taken from where it was, if it was there.
- */
-export function placeName(names: readonly string[], name: string, before: string | null): string[] {
-  const rest = names.filter((n) => n !== name);
-  const at = before === null ? -1 : rest.indexOf(before);
-  return at < 0 ? [...rest, name] : [...rest.slice(0, at), name, ...rest.slice(at)];
-}
-
-/** A folder's names with one moved up (-1) or down (1) a place; null where it cannot go further. */
-export function nudgeName(names: readonly string[], name: string, by: -1 | 1): string[] | null {
-  const i = names.indexOf(name);
-  const j = i + by;
-  if (i < 0 || j < 0 || j >= names.length) return null;
-  const out = [...names];
-  [out[i], out[j]] = [out[j]!, out[i]!];
-  return out;
-}
 
 /** A row of the tree as the keyboard moves through it: a folder or a file, at its depth (1 at the top). */
 export interface TreeItem {
@@ -179,6 +94,8 @@ export interface TreeContext {
   over: Ref<string | null>;
   /** The row it would land beside (0093), and on which side: a line there. */
   beside: Ref<{ path: string; side: 'before' | 'after' } | null>;
+  /** A document's row it would be dropped onto, for a component to take (0146). */
+  onto: Ref<string | null>;
   /** Features' marks on a file or folder (its path ending in `/`). */
   marksOf(path: string): FileMark[];
   select(path: string): void;

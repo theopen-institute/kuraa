@@ -1,0 +1,94 @@
+// Documents in documents (docs/decisions/0147-documents-in-documents.md): a
+// folder with text of its own is one row in the file tree, its text's title,
+// opening its text; New document inside a document; a document dropped onto
+// another (the tree's files.rows, 0146); Split at cursor and Merge with next.
+import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { E2E, KEYS } from './env.js';
+
+const api = (path: string, init: RequestInit = {}) =>
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+const doc = (path: string, title: string, body: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) });
+const on = (p: string) => existsSync(join(E2E.dir, p));
+const readIn = (p: string) => (on(p) ? readFileSync(join(E2E.dir, p), 'utf8') : '');
+const open = (page: Page) => page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+
+test('a folder with text of its own is one row, its text’s title; New document inside makes a document one', async ({ page }) => {
+  const folder = `subdocs-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/part/index.md`, 'Part One', 'It began at sea.')).status).toBe(201);
+  expect((await doc(`${folder}/part/arrival.md`, 'Arrival', 'We came.')).status).toBe(201);
+  expect((await doc(`${folder}/scene.md`, 'Scene', 'A scene.')).status).toBe(201);
+  await open(page);
+
+  // The folder shows as its text: its title, opening the text; the text is not among what is in it.
+  const part = page.getByTestId(`folder-text:${folder}/part`);
+  await expect(part).toHaveText('Part One');
+  await expect(page.getByTestId(`file:${folder}/part/arrival.md`)).toBeVisible();
+  await expect(page.getByTestId(`file:${folder}/part/index.md`)).toHaveCount(0);
+  await part.click();
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Part One');
+  await expect(page.getByTestId('editor')).toContainText('It began at sea.');
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}/part"]`)).toHaveClass(/\bselected\b/);
+
+  // New document inside: the scene becomes its folder's text, in its place, and a new document is begun in it.
+  await page.getByTestId(`file:${folder}/scene.md`).click({ button: 'right' });
+  await page.getByTestId('context:new-inside').click();
+  await expect.poll(() => on(`${folder}/scene/index.md`)).toBe(true);
+  expect(on(`${folder}/scene.md`)).toBe(false);
+  await expect(page.getByTestId(`folder-text:${folder}/scene`)).toHaveText('Scene');
+  const title = page.getByTestId('editor').locator('h1.doc-title');
+  await expect(title).toBeFocused();
+  await page.keyboard.type('Inside it');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Words inside.');
+  // Made in the scene's folder (named from its title once it is left, 0056).
+  const inScene = () => readdirSync(join(E2E.dir, folder, 'scene')).filter((n) => n !== 'index.md' && n.endsWith('.md')).map((n) => readIn(`${folder}/scene/${n}`)).join('\n');
+  await expect.poll(inScene, { timeout: 15_000 }).toContain('Words inside.');
+  expect(inScene()).toContain('title: Inside it');
+});
+
+test('a document dropped onto another goes inside it (the tree’s rows, 0146)', async ({ page }) => {
+  const folder = `subdrop-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/boats.md`, 'Boats', 'Little ones.')).status).toBe(201);
+  expect((await doc(`${folder}/coast.md`, 'Coast', 'The shore.')).status).toBe(201);
+  await open(page);
+  const target = page.getByTestId(`file:${folder}/coast.md`);
+  await expect(target).toBeVisible();
+  const box = (await target.boundingBox())!;
+  await page.getByTestId(`file:${folder}/boats.md`).dragTo(target, { targetPosition: { x: 20, y: Math.round(box.height / 2) } });
+  await expect.poll(() => on(`${folder}/coast/boats.md`)).toBe(true);
+  expect(on(`${folder}/coast/index.md`)).toBe(true);
+  await expect(page.getByTestId(`folder-text:${folder}/coast`)).toHaveText('Coast');
+  await expect(page.getByTestId(`file:${folder}/coast/boats.md`)).toBeVisible();
+});
+
+test('Split at cursor makes what follows a new document after this one; Merge with next puts it back', async ({ page }) => {
+  const folder = `subsplit-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/long.md`, 'Long', 'The first part.\n\n## The second\n\nMore of it.')).status).toBe(201);
+  expect((await doc(`${folder}/zz.md`, 'Zz last', 'At the end.')).status).toBe(201);
+  await open(page);
+  await page.getByTestId(`file:${folder}/long.md`).click();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('More of it.');
+
+  // The cursor at the start of the heading: what follows goes, titled by the heading.
+  await editor.getByText('The second').click();
+  await page.keyboard.press(KEYS.lineStart);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-split').click();
+  await expect.poll(() => readIn(`${folder}/the-second.md`)).toContain('More of it.');
+  expect(readIn(`${folder}/the-second.md`)).toMatch(/^---\ntitle: The second\n---/);
+  await expect(editor).not.toContainText('More of it.');
+  await expect.poll(() => readIn(`${folder}/long.md`), { timeout: 15_000 }).not.toContain('More of it.');
+  // Right after the one split, in the folder's order.
+  await expect.poll(() => readIn(`${folder}/.kuraa-order`).split('\n').filter((l) => l && !l.startsWith('#')).join(' ')).toBe('long.md the-second.md zz.md');
+
+  // Merge with next: asked, then the next document's text is added here under its title, and it is deleted.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-merge').click();
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect(editor).toContainText('More of it.');
+  await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);
+  await expect.poll(() => readIn(`${folder}/long.md`), { timeout: 15_000 }).toMatch(/# The second\n\nMore of it\./);
+});

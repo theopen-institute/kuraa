@@ -69,6 +69,11 @@ const props = defineProps<{
    * host never had (0136): made again here as the document opens, as for a room replaced (carry.ts).
    */
   carried?: CarriedEdits | null;
+  /**
+   * Drawn inside a component's view, one of several (0148: `mountEditor`): no scrolling of its own, the
+   * page's padding the view's; ⌘F finds in it only while it has the focus.
+   */
+  embedded?: boolean;
 }>();
 const emit = defineEmits<{
   status: [status: EditorStatus];
@@ -839,6 +844,8 @@ function command(name: keyof FormatCommands): boolean {
 }
 const onWritingKey = (e: KeyboardEvent) => {
   if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || dialogOpen()) return;
+  // One of several (0148): only the one being written in finds.
+  if (props.embedded && !scroller.value?.contains(document.activeElement)) return;
   if (keyMatches(e, APP_KEYS.find) && openFind()) e.preventDefault();
 };
 onMounted(() => window.addEventListener('keydown', onWritingKey));
@@ -928,7 +935,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
 </script>
 
 <template>
-  <div class="editor-pane">
+  <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :error="error" :lead="S.editor.couldNotOpen(name)" />
     <div v-if="loading && !error && preview === null && slow" class="loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">

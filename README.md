@@ -151,6 +151,9 @@ workspaces, **New file**, **Files…** and **Settings…**:
 [0089](docs/decisions/0089-preview-search-and-outline-are-components.md),
 [0092](docs/decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](docs/decisions/0091-the-feature-runtime-commands-and-places.md)).
+A component may offer **extension points** of its own for others to build on, and Settings › Components
+says under each what it needs, what it adds to and what adds to it; components use each other's code only
+through a `/contract` entry ([0146](docs/decisions/0146-components-own-extension-points.md)).
 
 Any folder can be **arranged by hand**: drag a file or folder between two rows of the file tree (a line
 shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain
@@ -183,6 +186,18 @@ book's total, and a target for the book. **Details…** in the ⋯ menu gives ea
 label, a status and keywords, kept in its header (`synopsis`, `label`, `status`, `keywords`); a label's
 colour shows by the document in the file tree, and the statuses offered are the workspace's (Settings ›
 Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
+
+A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
+`index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
+heads the folder by that title, its text first. **New document inside** (a document's menu) and dropping a document onto
+another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
+⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
+with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
+and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
+
+Beside a folder's **Corkboard** and **Outline** is its **Scrivenings**: all the documents in it, all through it, one after
+another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
+next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-scrivenings.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file

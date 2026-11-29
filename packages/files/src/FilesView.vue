@@ -5,10 +5,12 @@
 // folds folders, and is a tree for the keyboard too: one row in the Tab order,
 // arrows to move and open folders, Enter to open, F2 to rename, Delete to
 // delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
-// a folder (or the space below the files) to move it there.
+// a folder (or the space below the files) to move it there; onto a document,
+// it is the components' that take it (`files.rows`, 0146). A folder with text
+// of its own (0147) is one row: its text's title, opening its text.
 import { computed, nextTick, onBeforeUnmount, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { NavigationContext } from '@kuraa/feature-kit/client';
-import { buildTree, folderOf, nudgeName, placeName, TREE, treeKey, visibleItems, type Folder } from './tree.js';
+import { buildTree, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { readFolds, saveFolds } from './folds.js';
 import TreeFolder from './TreeFolder.vue';
@@ -41,7 +43,7 @@ const stopChange = ctx.onChange(() => {
 
 const tree = computed(() => {
   void changes.value;
-  return buildTree(files.value, (folder) => ctx.order(folder));
+  return buildTree(files.value, (folder) => ctx.order(folder), (folder, names) => ctx.folderText?.(folder, names) ?? null);
 });
 /** A folder of the tree, by its path ('' the top). */
 function folderAt(path: string): Folder | null {
@@ -109,13 +111,17 @@ onBeforeUnmount(() => {
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
+/** A document's row it would be dropped onto, for a component to take (0146). */
+const onto = ref<string | null>(null);
+/** What components do with a drop onto a document (`files.rows`): those in use, as they are now. */
+const rowExtensions = () => (ctx.contributions?.(ROWS) ?? []).map((c) => c.value);
 let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = null;
 /** Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in. */
 const canDrop = (from: string | null, folder: string, here = false) =>
   !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder);
 
-/** Where a drop would land: in a folder, beside a row (or at the folder's end), or nowhere. */
-type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null };
+/** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
+type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
 function landing(e: DragEvent, folder: string, row?: { path: string; folder: boolean }): Landing | null {
   const from = dragging.value;
   if (!row) return canDrop(from, folder) ? { folder, beside: null } : null;
@@ -124,6 +130,8 @@ function landing(e: DragEvent, folder: string, row?: { path: string; folder: boo
   const y = box.height ? (e.clientY - box.top) / box.height : 0.5;
   // A folder's row: its top edge before it, its bottom edge (while closed) after it, the rest into it.
   if (row.folder && y >= 0.3 && (y <= 0.7 || !collapsed.value.has(row.path))) return canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
+  // A document's row: its middle onto it, where a component takes such a drop (0146).
+  if (!row.folder && y >= 0.3 && y <= 0.7 && from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
   const side = row.folder ? (y < 0.3 ? 'before' : 'after') : y < 0.5 ? 'before' : 'after';
   const into = folderOf(row.path);
   return canDrop(from, into, true) ? { folder: into, beside: { path: row.path, side } } : null;
@@ -146,6 +154,7 @@ function dragEnd() {
   dragging.value = null;
   over.value = null;
   beside.value = null;
+  onto.value = null;
   stopOpening();
 }
 
@@ -155,8 +164,10 @@ function dragOver(e: DragEvent, folder: string, row?: { path: string; folder: bo
   e.preventDefault();
   e.stopPropagation();
   if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  over.value = at.beside ? null : at.folder;
+  onto.value = at.onto ?? null;
+  over.value = at.beside || at.onto ? null : at.folder;
   beside.value = at.beside;
+  if (at.onto) return;
   folder = at.folder;
   // Hovering a closed folder opens it after a moment.
   // Once it has opened, it may open again (closed and hovered in another drag).
@@ -179,6 +190,10 @@ function drop(e: DragEvent, folder: string, row?: { path: string; folder: boolea
   e.stopPropagation();
   const from = dragging.value!;
   dragEnd();
+  if (at.onto) {
+    void dropOnto(from, at.onto);
+    return;
+  }
   folder = at.folder;
   if (folder) expand(folder);
   const name = nameOf(from);
@@ -192,6 +207,14 @@ function drop(e: DragEvent, folder: string, row?: { path: string; folder: boolea
     void ctx.place(from, folder, placeName(rest, name, before));
   } else if (ctx.order(folder)) void ctx.place(from, folder, placeName(namesIn(folder), name, null));
   else ctx.move(from, folder);
+}
+
+/** A row dropped onto a document's: the first component that takes it (0146). */
+async function dropOnto(from: string, target: string) {
+  for (const x of rowExtensions()) {
+    if (x.canDrop?.(from, target) !== true || !x.drop) continue;
+    if ((await x.drop(from, target)) === true) return;
+  }
 }
 
 /** Alt+↑ or Alt+↓ on a row: up or down a place in its folder, which keeps that order from then on. */
@@ -340,6 +363,7 @@ provide(TREE, {
   dragging,
   over,
   beside,
+  onto,
   marksOf: (path) => {
     void changes.value;
     return ctx.marks(path);
@@ -406,6 +430,13 @@ revealFolderOf(selected.value);
 .tree-file.selected .file-icon { color: var(--text); }
 .tree-folder { color: var(--muted); }
 .tree-file.selected > .tree-row { background: var(--selected); font-weight: 600; }
+/* A folder with text of its own (0147): its text open, marked as the open file is; untitled, as a file is. */
+.tree-dir.with-text.selected > .tree-dir-row { background: var(--selected); }
+.tree-dir.with-text.selected > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
+.tree-dir.with-text > .tree-dir-row .tree-folder { color: var(--text); }
+.tree-dir.with-text.untitled > .tree-dir-row .tree-name { color: var(--muted); font-style: italic; }
+/* A document's row a component would take a drop onto (0146). */
+.tree-file.drop-onto > .tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */
 .tree-dir.shown > .tree-dir-row { background: var(--selected); }
 .tree-dir.shown > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }

@@ -19,9 +19,11 @@
     "@kuraa/import": "workspace:*",
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",
+    "@kuraa/scrivenings": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",
     "@kuraa/sidebar": "workspace:*",
+    "@kuraa/subdocuments": "workspace:*",
     "@kuraa/words": "workspace:*"
   }
 }

@@ -31,7 +31,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
 import type { ComponentsInfo, HostApi, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
-import type { ActiveFeature } from './features.js';
+import type { ActiveFeature, FeatureRelations } from './features.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { megabytes } from './labels.js';
 import { S } from './strings.js';
@@ -53,6 +53,8 @@ const props = defineProps<{
   features: FeatureStatus[];
   /** Every client half on for the workspace (hidden or not): for the You column and their parts of Settings. */
   featureParts: ActiveFeature[];
+  /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
+  featureRelations: Map<string, FeatureRelations>;
   /** The features you hid, in this browser. */
   hiddenFeatures: string[];
   /** Turn a feature on or off for the workspace (the app's: it goes through if Settings closes meanwhile). */
@@ -388,6 +390,13 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     <span class="component-name">{{ x.label }}</span>
                     <span v-if="x.description" class="component-about">{{ x.description }}</span>
                     <span v-if="owner ? x.status?.workspace && !x.host : !x.host" class="component-about component-unavailable" :data-testid="`feature-off-on-host-${x.id}`">{{ owner ? S.components.featureOffHere : S.components.featureOffOnHost }}</span>
+                    <!-- How it stands with other components (0146). -->
+                    <template v-if="featureRelations.get(x.id)">
+                      <span v-if="featureRelations.get(x.id)!.needs.length" class="component-about" :class="{ 'component-unavailable': featureRelations.get(x.id)!.waitingFor.length }" :data-testid="`feature-needs-${x.id}`">{{ featureRelations.get(x.id)!.waitingFor.length ? S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) : S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
+                      <span v-if="featureRelations.get(x.id)!.addsTo.length" class="component-about" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
+                      <span v-if="featureRelations.get(x.id)!.builtOnBy.length" class="component-about" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
+                      <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
+                    </template>
                     <!-- Hidden in this browser before its owner's view had no You column: still said, and undone here. -->
                     <span v-if="owner && x.status && hiddenFeatures.includes(x.id)" class="component-about">
                       {{ S.components.hiddenHere }}

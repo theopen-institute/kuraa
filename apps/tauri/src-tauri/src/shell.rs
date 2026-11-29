@@ -80,8 +80,16 @@ pub fn app_url(path: &str) -> Url {
     Url::parse(base).and_then(|b| b.join(path)).expect("an app page's address")
 }
 
+/// Whether an address is one of the app's own pages: the whole origin theirs (scheme, host and port). By the host
+/// alone, `http://tauri.localhost:9999/` (any program listening on this computer) was the app, shown in the window
+/// and answered as its own page (0135).
 pub fn is_app_url(url: &Url) -> bool {
-    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+    same_origin(url, &app_url(""))
+}
+
+/// Scheme, host and port alike (`tauri:` is no scheme the `url` crate gives an origin to compare).
+fn same_origin(url: &Url, with: &Url) -> bool {
+    url.scheme() == with.scheme() && url.host_str() == with.host_str() && url.port_or_known_default() == with.port_or_known_default()
 }
 
 /// Whether a web address opens in the default browser (anything else goes nowhere).
@@ -527,4 +535,52 @@ pub async fn error_box(app: &AppHandle, title: &str, message: &str) {
         dialog = dialog.parent(&w);
     }
     let _ = tauri::async_runtime::spawn_blocking(move || dialog.blocking_show()).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(s: &str) -> Url {
+        Url::parse(s).expect("an address")
+    }
+
+    #[test]
+    fn the_apps_pages_are_its_whole_origin() {
+        // As the webview addresses them on Windows, and elsewhere.
+        let windows = url("http://tauri.localhost/");
+        assert!(same_origin(&url("http://tauri.localhost/launcher.html"), &windows));
+        assert!(same_origin(&url("http://tauri.localhost:80/closing.html?restart=1"), &windows));
+        assert!(!same_origin(&url("http://tauri.localhost:9999/"), &windows));
+        assert!(!same_origin(&url("https://tauri.localhost/"), &windows));
+        assert!(!same_origin(&url("http://tauri.localhost.example.com/"), &windows));
+        assert!(!same_origin(&url("tauri://localhost/"), &windows));
+        let others = url("tauri://localhost/");
+        assert!(same_origin(&url("tauri://localhost/launcher.html"), &others));
+        assert!(!same_origin(&url("tauri://elsewhere/launcher.html"), &others));
+        assert!(!same_origin(&url("tauri://localhost:9999/"), &others));
+        assert!(!same_origin(&url("http://tauri.localhost/"), &others));
+        assert!(!same_origin(&url("http://localhost/"), &others));
+    }
+
+    #[test]
+    fn a_page_is_the_apps_the_hubs_the_joined_hosts_or_none_of_them() {
+        let shell = Shell::new(true);
+        assert_eq!(shell.page_of(&app_url("launcher.html")), Page::App);
+        // Another program on this computer, at the name the app's pages have on Windows: never the app.
+        assert_eq!(shell.page_of(&url("http://tauri.localhost:9999/")), Page::Other);
+        assert!(!shell.may_show(&url("http://tauri.localhost:9999/")));
+        assert!(!shell.may_show(&url("blob:http://tauri.localhost:9999/1b9d6bcd")));
+        assert!(shell.may_show(&app_url("starting.html")));
+        assert!(shell.may_show(&url("about:blank")));
+
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4321/")), Page::Other);
+        shell.state.lock().unwrap().own = Some(url("http://127.0.0.1:4321/").origin());
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4321/w/one")), Page::Hub);
+        assert_eq!(shell.page_of(&url("http://127.0.0.1:4322/")), Page::Other);
+        assert!(shell.may_show(&url("blob:http://127.0.0.1:4321/1b9d6bcd")));
+        shell.state.lock().unwrap().joined = Some(url("https://host.example/").origin());
+        assert_eq!(shell.page_of(&url("https://host.example/w/one")), Page::Joined);
+        assert_eq!(shell.page_of(&url("http://host.example/")), Page::Other);
+    }
 }

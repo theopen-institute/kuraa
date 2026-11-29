@@ -48,6 +48,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # What it carries (the web client, Node, git, pandoc and Typst), then the app the tests drive.
       - run: pnpm --filter @kuraa/tauri gather
+      # The shell's own tests (which pages are the app's, which builds ask for a password to update).
+      - run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml
       - run: node apps/tauri/scripts/build.mjs --test
       # The tests make commits: git needs someone to make them as.
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"

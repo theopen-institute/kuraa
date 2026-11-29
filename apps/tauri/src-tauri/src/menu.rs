@@ -1,6 +1,6 @@
 // The app's menu, as the Electron app's (main.ts's buildMenu): on a Mac, the
 // app's menu (About, Check for Updates…, Settings…, Services, Hide, Quit); File
-// (Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
+// (New Document ⌘N, the page's ＋: 0156; Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
 // needs for ⌘C, ⌘V and the like; View (Reload, the developer tools on ⌥⌘J, not
 // ⌥⌘I, which is the page's own: a new R chunk; zoom; full screen); Window; Help
 // (Markdown and Shortcuts on ⌘/, the page's own key for it, and Show Log File).
@@ -44,9 +44,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         )?);
     }
 
+    let new_document = item("new-document", M::NEW_DOCUMENT, Some("CmdOrCtrl+N"))?;
     let workspaces = item("workspaces", M::YOUR_WORKSPACES, None)?;
     let open = item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?;
-    let file = Submenu::with_items(app, M::FILE, true, &[&workspaces, &open])?;
+    let file = Submenu::with_items(app, M::FILE, true, &[&new_document, &separator()?, &workspaces, &open])?;
     if !mac {
         file.append_items(&[&separator()?, &preferences])?;
     }
@@ -135,6 +136,7 @@ pub fn chose(app: &AppHandle, id: &str) {
             tauri::async_runtime::spawn(async move { shell::show_updates(&app).await });
         }
         "help" => shell.show_help(&app),
+        "new-document" => shell.new_document(&app),
         "log" => {
             if let Some(file) = shell.log_file() {
                 use tauri_plugin_opener::OpenerExt;

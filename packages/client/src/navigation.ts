@@ -18,6 +18,10 @@ export interface NavigationApp {
   newMenu(at: HTMLElement): void;
   newMenuOpen(): boolean;
   newDocument(): void;
+  newDocumentKeys(): string;
+  search: LayoutContext['search'];
+  mountSearch: LayoutContext['mountSearch'];
+  onSearchAsked: LayoutContext['onSearchAsked'];
   blank(): void;
   panelButtons(): ReturnType<LayoutContext['panelButtons']>;
   askPanel(feature: string, id: string): void;
@@ -84,6 +88,10 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     newMenu: (at) => app.newMenu(at),
     newMenuOpen: () => app.newMenuOpen(),
     newDocument: () => app.newDocument(),
+    newDocumentKeys: () => app.newDocumentKeys(),
+    search: () => app.search(),
+    mountSearch: (element, field) => app.mountSearch(element, field),
+    onSearchAsked: (fn) => app.onSearchAsked(fn),
     panelButtons: () => app.panelButtons(),
     askPanel: (feature, id) => app.askPanel(feature, id),
     views: () => app.views(),

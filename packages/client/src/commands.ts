@@ -21,13 +21,15 @@ export interface BoundCommand {
   note?: string;
   /** The panel it opens, if it is a panel's. */
   panel?: string;
+  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field. */
+  search?: true;
   /** Done (a menu item, or its keys). For an `editor` command, the open document's FeatureEditor does it instead. */
   run?(): void;
 }
 
 /**
- * A feature's commands: its own, and one for each of its panels (`panel:<id>`,
- * opening it). `group`: the sheet's heading for them. With `ctx`, its own
+ * A feature's commands: its own, one for each of its panels (`panel:<id>`,
+ * opening it), and its search's (`search`, 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own
  * commands are done with it.
  */
 export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext): BoundCommand[] {
@@ -39,7 +41,10 @@ export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureC
   const panels: BoundCommand[] = (feature.panels ?? []).map((p) => ({
     feature: id, id: `panel:${p.id}`, label: p.label, keys: p.keys, about: p.about === 'document' ? 'document' : 'workspace', group, help: p.help ?? p.label, panel: p.id,
   }));
-  return [...own, ...panels];
+  const search: BoundCommand[] = feature.search ? [{
+    feature: id, id: 'search', label: feature.search.placeholder, keys: feature.search.keys, about: 'workspace', group, help: feature.search.help ?? feature.search.placeholder, search: true,
+  }] : [];
+  return [...own, ...panels, ...search];
 }
 
 /** Keys no feature may take: the app's own, and those the editor modules (that are on) list. */

@@ -224,6 +224,7 @@ export const S = {
     tree: 'File list',
     find: 'Find and replace',
     findNext: 'Next match',
+    newDocument: 'New document',
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
@@ -304,6 +305,8 @@ export const S = {
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
+    /** At the foot of ＋'s menu (0156). */
+    settings: 'Settings…',
     documentSettings: 'Document settings…',
     /** What a new document's file is called until it has a title. */
     untitledName: 'untitled',

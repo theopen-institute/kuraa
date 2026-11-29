@@ -27,6 +27,11 @@ const CASES: Record<string, string> = {
   'display math with a label after its closing fence': '$$\nx = 1\n$$ {#eq:one}\n\nAfter one.\n',
   'display math so written, then a block of math as the editor writes one': '$$\\begin{aligned}\na\n\\end{aligned}$$\n\n$$\nz\n$$\n\nEnd.\n',
   'a block of math as the editor writes one': 'a\n\n$$\nx = 1\n$$\n\nb\n',
+  'display math opened and closed on lines of LaTeX, within a list item': '- $$\\begin{aligned}\n  a &= b\n  \\end{aligned}$$\n- next\n\n  more\n',
+  'display math opened and closed on lines of LaTeX, within a quote and a note': '> $$\\begin{aligned}\n> a\n> \\end{aligned}$$\n\n> after\n\nSee[^1].\n\n[^1]: $$\\begin{aligned}\n    b\n    \\end{aligned}$$\n\n    More.\n',
+  'display math with a label, then a block of math': '$$\nx\n$$ {#eq:one}\n\n$$\ny\n$$\n',
+  'a block of math within a list item, and a fence its item ends': '- a\n\n  $$\n  x\n  $$\n- $$\n  y\n- c\n',
+  'display math after a line of text, and a quote’s lazy line': 'Text\n$$\\begin{aligned}\na\n\\end{aligned}$$\n\n> $$\nx\n> $$\n',
   'display math within a line, with spaces inside': 'The energy is $$ E = mc^2 $$ as known.\n',
   'display math within a line': 'So $$x^2$$ it is.\n',
   'prices beside math': 'It costs $5 and $10, where $x$ is small.\n',
@@ -298,5 +303,16 @@ describe('constructs written again from the document', () => {
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);
     expect(kinds(CASES['display math so written, then a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
     expect(kinds(CASES['a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
+    expect(kinds(CASES['display math with a label, then a block of math']!)).toEqual(['paragraph', 'math_display']);
+    // Within a list item, a quote or a note, as at the top (0136): math in a paragraph, its item ended where it ends.
+    const blocks = (text: string) => {
+      const out: string[] = [];
+      md.parse(text).doc.descendants((node) => { if (node.isBlock) out.push(node.type.name); });
+      return out;
+    };
+    expect(blocks(CASES['display math opened and closed on lines of LaTeX, within a list item']!)).toEqual(['bullet_list', 'list_item', 'paragraph', 'list_item', 'paragraph', 'paragraph']);
+    expect(md.parse(CASES['display math opened and closed on lines of LaTeX, within a list item']!).doc.firstChild!.firstChild!.firstChild!.firstChild!.attrs.tex).toBe('\\begin{aligned}\na &= b\n\\end{aligned}');
+    expect(blocks(CASES['display math opened and closed on lines of LaTeX, within a quote and a note']!)).toEqual(['blockquote', 'paragraph', 'blockquote', 'paragraph', 'paragraph', 'footnote_def', 'paragraph', 'paragraph']);
+    expect(blocks(CASES['a block of math within a list item, and a fence its item ends']!)).toEqual(['bullet_list', 'list_item', 'paragraph', 'math_display', 'list_item', 'paragraph', 'list_item', 'paragraph']);
   });
 });

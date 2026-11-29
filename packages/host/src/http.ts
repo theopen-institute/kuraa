@@ -7,13 +7,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { constants, existsSync, lstatSync, statSync, createReadStream } from 'node:fs';
+import { constants, existsSync, lstatSync, statSync } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
-import type { ChunkRef, PresenceUser } from '@kuraa/session/server';
+import { basename, dirname, join, resolve } from 'node:path';
+import sirv from 'sirv';
+import type { ChunkRef } from '@kuraa/session/server';
 import type { Host } from './host.js';
 import { killGroup, LITERAL_PATHS } from './git.js';
-import { oneLine } from './messages.js';
+import { z } from 'zod';
+import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
@@ -24,11 +26,6 @@ import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { ownerOf } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
-
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.map': 'application/json',
-};
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
@@ -63,6 +60,11 @@ export async function readBody(req: IncomingMessage): Promise<Record<string, unk
   } catch {
     throw new HttpError(400, 'Invalid JSON');
   }
+}
+
+/** A request's body, as JSON, checked against a schema (input.ts): refused (400) with what is wrong first. */
+export async function readChecked<S extends z.ZodType>(req: IncomingMessage, schema: S): Promise<z.output<S>> {
+  return checked(schema, await readBody(req));
 }
 
 /** The URL to reach a server listening at an address, from this computer. */
@@ -110,27 +112,27 @@ function checkPortable(path: string): void {
   if (why) throw new HttpError(400, why);
 }
 
-function str(v: unknown, name: string): string {
-  if (typeof v !== 'string' || !v) throw new HttpError(400, `Missing ${name}`);
-  return v;
-}
+// ---------------------------------------------------------------------------
+// What requests send (input.ts): the shapes routes share.
 
-/** Who asked, as the client says: a name, an email (for credit) and a colour. Null without a name, unless `anonymous` stands in. */
-export function personOf(v: unknown, anonymous?: string): PresenceUser | null {
-  const by = (v && typeof v === 'object' ? v : {}) as { name?: unknown; email?: unknown; color?: unknown };
-  // Each one line (0136): a name is said in the messages of commits made for them.
-  const name = typeof by.name === 'string' ? oneLine(by.name) : anonymous;
-  if (name === undefined) return null;
-  return { name, email: typeof by.email === 'string' ? oneLine(by.email) : '', color: typeof by.color === 'string' ? oneLine(by.color) : '#888888' };
-}
+/** A query (or body) naming a path. */
+const PathIn = z.object({ path: given('path') });
 
 /** A chunk a request names, to clear its outputs; absent (or null) for every chunk. Anything else is refused. */
-function chunkRefOf(v: unknown): ChunkRef | undefined {
-  if (v === undefined || v === null) return undefined;
-  const c = v as { label?: unknown; index?: unknown; codeHash?: unknown };
-  if (typeof c !== 'object' || typeof c.index !== 'number' || typeof c.codeHash !== 'string' || (c.label !== null && typeof c.label !== 'string')) throw new HttpError(400, 'Not a chunk');
-  return { label: c.label, index: c.index, codeHash: c.codeHash };
-}
+const notChunk = { error: 'Not a chunk' };
+const ChunkRefIn = z.object({ label: z.string(notChunk).nullable(), index: z.number(notChunk), codeHash: z.string(notChunk) }, notChunk)
+  .nullish().transform((c): ChunkRef | undefined => c ?? undefined);
+
+/** A chunk to run: where it is in its document and its code's hash; its label and whether it is part of one, if said. */
+const RunChunkIn = z.object({
+  index: z.number({ error: 'Missing chunk' }),
+  codeHash: z.string({ error: 'Missing chunk' }),
+  label: z.string().nullable().catch(null),
+  partial: z.boolean().catch(false),
+}, { error: 'Missing chunk' });
+
+/** A list of names some people, groups or admins, as a permission or a rule names them. */
+const whom = (message: string) => z.array(z.string({ error: message }), { error: message });
 
 // ---------------------------------------------------------------------------
 // Routes
@@ -179,8 +181,8 @@ const workspaceRoutes: Route[] = [
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.
   route('PATCH', '/api/workspace/name', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    send(res, 200, { name: await host.rename(body.name, personOf(body.by) ?? undefined) });
+    const b = await readChecked(req, body({ name: opaque, by: opaque }));
+    send(res, 200, { name: await host.rename(b.name, personOf(b.by) ?? undefined) });
   }),
 
   // Components: which engines and formats are on. Set by the host's flags; the app only shows them.
@@ -189,21 +191,25 @@ const workspaceRoutes: Route[] = [
   route('GET', '/api/rooms', async ({ host, res, q }) => {
     // A new document with no file yet (draft=1, 0097): opened empty, its file made when there is first something
     // in it; only where a file could be made by this person (a name that travels, a folder they may change).
-    const draft = q.get('draft') === '1';
+    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }), q);
+    const draft = asked.draft === '1';
     if (draft) {
-      const path = host.relPath(str(q.get('path'), 'path'));
+      const path = host.relPath(asked.path);
       checkPortable(path);
       if (host.peers && !existsSync(host.resolvePath(path)) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
     }
-    const rec = await host.room(str(q.get('path'), 'path'), { draft });
+    const rec = await host.room(asked.path, { draft });
     send(res, 200, host.describe(rec));
   }),
 
   route('POST', '/api/versions', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const message = typeof body.message === 'string' && body.message.trim() ? body.message.trim() : undefined;
-    if (typeof body.path === 'string' && body.path) {
-      const rec = await host.room(body.path);
+    // A message, if one is said; a document's own version, if a path is.
+    const { message, path } = await readChecked(req, body({
+      message: z.string().trim().min(1).optional().catch(undefined),
+      path: z.string().min(1).optional().catch(undefined),
+    }));
+    if (path) {
+      const rec = await host.room(path);
       return send(res, 200, { commit: await host.commitRoom(rec, message) });
     }
     await host.serial(() => host.commitAll(message));
@@ -221,56 +227,49 @@ const workspaceRoutes: Route[] = [
 const runRoutes: Route[] = [
   route('GET', '/api/packages', async ({ host, res, q }) => {
     requireRunning(host);
-    send(res, 200, { packages: await host.runner.listPackages(str(q.get('engine'), 'engine')) });
+    send(res, 200, { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') }), q).engine) });
   }),
 
   ...(['install', 'remove'] as const).map((op) => route('POST', `/api/packages/${op}`, async ({ host, req, res }) => {
     requireRunning(host);
-    const body = await readBody(req);
-    const engine = str(body.engine, 'engine');
-    const list = Array.isArray(body.refs) ? body.refs : Array.isArray(body.names) ? body.names : [];
-    const names = list.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 200);
-    const user = personOf(body.by);
+    // Packages by `refs` (or `names`, as older clients say), each a name or reference under 200 characters; others passed over.
+    const ref = z.string().min(1).max(199);
+    const b = await readChecked(req, body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
+    const engine = b.engine;
+    const names = checked(passOver(ref), b.refs ?? b.names);
+    const user = personOf(b.by);
     const result = op === 'install' ? await host.runner.installPackages(engine, names, user) : await host.runner.removePackages(engine, names, user);
     send(res, result.ok ? 200 : 422, result);
   })),
 
   route('GET', '/api/runs', async ({ host, res, q }) => {
-    const path = host.relPath(str(q.get('path'), 'path'));
+    const path = host.relPath(query(PathIn, q).path);
     send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path) });
   }),
 
   route('POST', '/api/runs', async ({ host, req, res }) => {
     requireRunning(host, ' Whoever runs the host can turn it on.');
-    const body = await readBody(req);
-    const path = host.relPath(str(body.path, 'path'));
+    const b = await readChecked(req, body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
+    const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
     if (!isDocument(host, path)) throw new HttpError(404, `There is no document ${path} to run code for.`);
-    const engine = host.runner.engineFor(String(body.engine ?? ''));
-    if (!engine) throw new HttpError(400, `Nothing on this host runs ${String(body.engine)} chunks.`);
+    const engine = host.runner.engineFor(String(b.engine ?? ''));
+    if (!engine) throw new HttpError(400, `Nothing on this host runs ${String(b.engine)} chunks.`);
     const { environment } = await host.runner.describe();
     if (!environment?.available) throw new HttpError(503, environment?.message ?? 'No environment to run code in.');
-    const chunk = body.chunk as { label?: unknown; index?: unknown; codeHash?: unknown; partial?: unknown } | undefined;
-    if (!chunk || typeof chunk.index !== 'number' || typeof chunk.codeHash !== 'string') throw new HttpError(400, 'Missing chunk');
-    const record = host.runner.run(path, {
-      engine,
-      code: typeof body.code === 'string' ? body.code : '',
-      header: typeof body.header === 'string' ? body.header : 'r',
-      chunk: { label: typeof chunk.label === 'string' ? chunk.label : null, index: chunk.index, codeHash: chunk.codeHash, partial: chunk.partial === true },
-      by: personOf(body.by, 'Anonymous')!,
-    });
+    const record = host.runner.run(path, { engine, code: b.code, header: b.header, chunk: checked(RunChunkIn, b.chunk), by: personOf(b.by, 'Anonymous')! });
     send(res, 202, record);
   }),
 
   ...(['interrupt', 'restart', 'clear'] as const).map((op) => route('POST', `/api/runs/${op}`, async ({ host, req, res }) => {
     // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code.
     if (op !== 'clear') requireRunning(host, ' Whoever runs the host can turn it on.');
-    const body = await readBody(req);
-    const path = host.relPath(str(body.path, 'path'));
+    const b = await readChecked(req, body({ path: given('path'), chunk: ChunkRefIn }));
+    const path = host.relPath(b.path);
     if (op === 'interrupt') host.runner.interrupt(path);
     else if (op === 'restart') await host.runner.restart(path);
-    else await host.clearRuns(path, chunkRefOf(body.chunk));
+    else await host.clearRuns(path, b.chunk);
     send(res, 200, { ok: true });
   })),
 ];
@@ -317,16 +316,20 @@ const fileRoutes: Route[] = [
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.
   route('POST', '/api/documents/header', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const path = host.relPath(str(body.path, 'path'));
-    const fields = body.fields;
-    if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length) throw new HttpError(400, 'fields: the header fields to set');
+    const fieldsAre = { error: 'fields: the header fields to set' };
+    const b = await readChecked(req, body({
+      path: given('path'),
+      fields: z.record(z.string(), z.unknown(), fieldsAre).refine((f) => Object.keys(f).length > 0, fieldsAre),
+      by: opaque,
+    }));
+    const path = host.relPath(b.path);
+    const fields = b.fields;
     if (!existsSync(host.resolvePath(path))) throw new HttpError(404, 'No such file');
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
-    const by = personOf(body.by);
+    const by = personOf(b.by);
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      if (!(await host.setHeader(path, fields as Record<string, unknown>))) return null;
+      if (!(await host.setHeader(path, fields))) return null;
       return host.commitPaths([path], `Change ${Object.keys(fields).join(', ')} of ${path}`, by && by.email ? [by] : []);
     });
     send(res, 200, { path, commit });
@@ -335,18 +338,22 @@ const fileRoutes: Route[] = [
   // A folder's order (0093): the names of its files and folders, in the order
   // people arranged them; none, the folder's own order file removed.
   route('POST', '/api/order', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const folder = typeof body.folder === 'string' && body.folder.replace(/\/+$/, '') ? host.relPath(body.folder.replace(/\/+$/, '')) : '';
-    if (!Array.isArray(body.names) || body.names.some((n) => typeof n !== 'string' || !n || n.includes('/'))) throw new HttpError(400, 'names: the names of the folder’s files and folders');
+    const namesAre = { error: 'names: the names of the folder’s files and folders' };
+    const b = await readChecked(req, body({
+      // The top level, unless a folder is named.
+      folder: z.string().catch('').transform((f) => f.replace(/\/+$/, '')),
+      names: z.array(z.string(namesAre).regex(/^[^/]+$/, namesAre), namesAre),
+    }));
+    const folder = b.folder ? host.relPath(b.folder) : '';
     if (folder && !existsSync(host.resolvePath(folder))) throw new HttpError(404, 'No such folder');
     // Only what is there, each once.
-    const names = [...new Set(body.names as string[])].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
+    const names = [...new Set(b.names)].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
     const commit = await writeOrders(host, new Map([[folder, names]]), `Order ${folder ? `${folder}/` : 'the top level'}`, { check: true });
     send(res, 200, { folder, names, commit });
   }),
 
   route('GET', '/api/files', async ({ host, res, q }) => {
-    const path = host.relPath(str(q.get('path'), 'path'));
+    const path = host.relPath(query(PathIn, q).path);
     const abs = host.resolvePath(path);
     // Opened refusing a link, then read from what was opened: a link put there since it was checked is not followed (0037).
     let fh;
@@ -368,12 +375,12 @@ const fileRoutes: Route[] = [
   }),
 
   route('POST', '/api/files', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const path = host.relPath(str(body.path, 'path'));
+    const b = await readChecked(req, body({ path: given('path'), content: z.string().catch('') }));
+    const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
     if (existsSync(abs)) throw new HttpError(409, 'File exists');
-    const content = typeof body.content === 'string' ? body.content : '';
+    const content = b.content;
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
     const commit = await host.serial(async () => {
@@ -387,8 +394,7 @@ const fileRoutes: Route[] = [
   // A folder. git keeps no empty folders, so it gets a .gitkeep (which clients
   // hide) and is committed, so collaborators and other clones have it too.
   route('POST', '/api/folders', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const path = host.relPath(str(body.path, 'path')).replace(/\/+$/, '');
+    const path = host.relPath((await readChecked(req, PathIn)).path).replace(/\/+$/, '');
     if (!path) throw new HttpError(400, 'Missing path');
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -407,10 +413,15 @@ const fileRoutes: Route[] = [
   // Rename or move a file or folder; for a document, optionally give it a new
   // title too (with `to` the same as `from`, only that).
   route('PATCH', '/api/files', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const from = host.relPath(str(body.from, 'from'), { link: 'self' });
-    const to = host.relPath(str(body.to, 'to'));
-    const title = typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() : undefined;
+    const b = await readChecked(req, body({
+      from: given('from'),
+      to: given('to'),
+      // On one line, its spaces one each.
+      title: z.string().transform((t) => t.replace(/\s+/g, ' ').trim()).optional().catch(undefined),
+    }));
+    const from = host.relPath(b.from, { link: 'self' });
+    const to = host.relPath(b.to);
+    const title = b.title;
     // A link is renamed itself (never what it points to).
     const absFrom = host.resolvePath(from, { link: 'self' });
     const absTo = host.resolvePath(to);
@@ -486,7 +497,7 @@ const fileRoutes: Route[] = [
   }),
 
   route('DELETE', '/api/files', async ({ host, res, q }) => {
-    const path = host.relPath(str(q.get('path'), 'path'), { link: 'self' });
+    const path = host.relPath(query(PathIn, q).path, { link: 'self' });
     // A link is deleted itself (never what it points to).
     const abs = host.resolvePath(path, { link: 'self' });
     if (!lexists(abs)) throw new HttpError(404, 'No such file');
@@ -551,7 +562,7 @@ function sameFile(a: string, b: string): boolean {
 
 const historyRoutes: Route[] = [
   route('GET', '/api/history', async ({ host, res, q }) => {
-    const path = host.relPath(str(q.get('path'), 'path'));
+    const path = host.relPath(query(PathIn, q).path);
     // --follow crosses renames, so each entry also gives the path the file had in that commit
     // (from --name-only, which git prints after the formatted header).
     // A space's file, from its space's history (0066).
@@ -586,7 +597,7 @@ const historyRoutes: Route[] = [
   }),
 
   route('GET', /^\/api\/history\/([0-9a-f]{4,40})$/, async ({ host, res, q, params }) => {
-    const path = host.relPath(str(q.get('path'), 'path'));
+    const path = host.relPath(query(PathIn, q).path);
     const r = await host.git.run(['show', `${params[0]}:${path}`], { allowFail: true });
     if (r.code !== 0) throw new HttpError(404, 'Not found at that commit');
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
@@ -629,25 +640,28 @@ const keysDo = async (fn: () => Promise<unknown>) => {
   }
 };
 
+/** A body with a line of keys (an identity's, or its recovery key). */
+const LineIn = body({ line: given('line') });
+
 const personRoutes: Route[] = [
   route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: await hostPerson(host) })),
   route('POST', '/api/person', async ({ host, req, res }) => {
     await hostPerson(host);
-    const name = str((await readBody(req)).name, 'name');
+    const { name } = await readChecked(req, body({ name: given('name') }));
     await keysDo(async () => (await personKeys()).createPerson(name));
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/import', async ({ host, req, res }) => {
     await hostPerson(host);
-    const line = str((await readBody(req)).line, 'line');
+    const { line } = await readChecked(req, LineIn);
     await keysDo(async () => (await personKeys()).importPerson(line));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
     await hostPerson(host);
-    const key = str((await readBody(req)).key, 'key');
+    const { key } = await readChecked(req, body({ key: given('key') }));
     await keysDo(async () => (await personKeys()).revokeKey(key));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
@@ -667,16 +681,16 @@ const personRoutes: Route[] = [
   // Whose a recovery key is, and the keys workspaces know to be theirs: to choose which stay theirs.
   route('POST', '/api/person/recover/preview', async ({ host, req, res }) => {
     await hostPerson(host);
-    const line = str((await readBody(req)).line, 'line');
+    const { line } = await readChecked(req, LineIn);
     let who: { id: string; name: string } | undefined;
     await keysDo(async () => { who = (await personKeys()).readRecoveryLine(line); });
     send(res, 200, { ...who!, keys: await knownKeys(host, who!.id) });
   }),
   route('POST', '/api/person/recover', async ({ host, req, res }) => {
     await hostPerson(host);
-    const b = await readBody(req);
-    const line = str(b.line, 'line');
-    const drop = new Set(Array.isArray(b.drop) ? b.drop.filter((k): k is string => typeof k === 'string') : []);
+    // The keys not to keep as theirs, if any.
+    const { line, drop: dropped } = await readChecked(req, body({ line: given('line'), drop: passOver(z.string()) }));
+    const drop = new Set(dropped);
     await keysDo(async () => {
       const keys = await personKeys();
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
@@ -714,7 +728,7 @@ const syncRoutes: Route[] = [
   route('POST', /^\/api\/syncs\/([a-z0-9-]+)$/, async ({ host, req, res, params }) => {
     const { session } = syncOf(host, params[0]!);
     mayManageOnline(host);
-    const target = str((await readBody(req)).target, 'target');
+    const { target } = await readChecked(req, body({ target: given('target') }));
     try {
       await session.add(target);
     } catch (e) {
@@ -756,15 +770,18 @@ const peerRoutes: Route[] = [
   }),
 
   route('POST', '/api/peers/links', async ({ host, req, res }) => {
-    const body = await readBody(req);
-    const hours = body.hours === null ? null : Number(body.hours);
-    if (hours !== null && !(hours > 0 && hours <= 24 * 366)) throw new HttpError(400, 'A link lasts some hours (up to a year), or has no expiry (null)');
+    const lasts = { error: 'A link lasts some hours (up to a year), or has no expiry (null)' };
+    const b = await readChecked(req, body({
+      hours: z.union([z.null(), z.coerce.number(lasts).gt(0, lasts).lte(24 * 366, lasts)], lasts),
+      once: z.boolean().catch(false),
+      // As a member, unless it says admin (0066); or a server (0099: the owner's, for one).
+      role: z.enum(['admin', 'server', 'member']).catch('member'),
+    }));
+    const { hours, role } = b;
     const peers = await host.peersForInvites();
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
-    // As a member, unless it says admin (0066); or a server (0099: the owner's, for one).
-    const role = body.role === 'admin' ? 'admin' : body.role === 'server' ? 'server' : 'member';
-    const link = await allowed(() => peers.inviteLink({ hours, once: body.once === true, role }));
+    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role }));
     send(res, 201, { link, ...(await peers.links()).at(-1)! });
   }),
 
@@ -806,8 +823,7 @@ const peerRoutes: Route[] = [
   // The workspace's people (0066): an admin makes someone an admin or a member, or takes them out (with their devices).
   route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
-    const role = (await readBody(req)).role;
-    if (role !== 'admin' && role !== 'member') throw new HttpError(400, 'A person is an admin or a member');
+    const { role } = await readChecked(req, body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
     await allowed(() => peers.setRole(params[0]!, role));
     send(res, 200, await peers.people());
   }),
@@ -825,25 +841,26 @@ const peerRoutes: Route[] = [
 
   // Who may change what (0066): a file's access; rules and groups.
   route('GET', '/api/access', async ({ host, res, q }) => {
-    const path = str(q.get('path'), 'path');
+    const { path } = query(PathIn, q);
     send(res, 200, host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] });
   }),
   // A file's or folder's permissions (0069): who may change it, who reads it (a folder's: what is made in it).
   route('GET', '/api/permissions', async ({ host, res, q }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
-    const raw = str(q.get('path'), 'path');
+    const raw = query(PathIn, q).path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     send(res, 200, await peers.permissions(path));
   }),
   route('POST', '/api/permissions', async ({ host, req, res }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
-    const b = await readBody(req);
-    const raw = str(b.path, 'path');
+    // Who may change it and who reads it: each a list, null for everyone, or left as it is if not said.
+    const list = whom('Name people, groups or admins').nullable().optional();
+    const b = await readChecked(req, body({ path: given('path'), write: list, read: list }));
+    const raw = b.path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
-    const list = (v: unknown) => (v === undefined ? undefined : v === null ? null : Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : (() => { throw new HttpError(400, 'Name people, groups or admins'); })());
-    const change = { write: list(b.write), read: list(b.read) };
+    const change = { write: b.write, read: b.read };
     await allowed(() => peers.setPermissions(path, change));
     send(res, 200, await peers.permissions(path));
   }),
@@ -851,10 +868,9 @@ const peerRoutes: Route[] = [
   route('POST', '/api/audience', async ({ host, req, res }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const b = await readBody(req);
-    const path = host.relPath(str(b.path, 'path'));
-    if (b.audience !== null && (!Array.isArray(b.audience) || !b.audience.every((w: unknown) => typeof w === 'string'))) throw new HttpError(400, 'An audience is a list of people, groups or admins, or null for everyone');
-    const audience = b.audience as string[] | null;
+    const b = await readChecked(req, body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
+    const path = host.relPath(b.path);
+    const audience = b.audience;
     await allowed(() => peers.setAudience(path, audience));
     send(res, 200, await peers.access(path));
   }),
@@ -869,18 +885,15 @@ const peerRoutes: Route[] = [
   }),
   route('POST', '/api/rules', async ({ host, req, res }) => {
     const peers = await host.peersForInvites();
-    const b = await readBody(req);
-    if (typeof b.path !== 'string' || !Array.isArray(b.by) || !b.by.every((w: unknown) => typeof w === 'string')) throw new HttpError(400, 'A rule has a path and whom it names');
-    const path = b.path;
-    const by = b.by as string[];
+    const rule = 'A rule has a path and whom it names';
+    const { path, by } = await readChecked(req, body({ path: z.string({ error: rule }), by: whom(rule) }));
     await allowed(() => peers.setRule(path, by));
     send(res, 200, await peers.rules());
   }),
   route('POST', /^\/api\/groups\/([a-z0-9][a-z0-9-]{0,39})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
-    const b = await readBody(req);
-    const who = str(b.who, 'who');
-    const role = b.role === 'admin' || b.role === 'member' ? b.role : null;
+    // An admin or a member of the group; anything else, out of it.
+    const { who, role } = await readChecked(req, body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
     await allowed(() => peers.setGroupRole(params[0]!, who, role));
     send(res, 200, await peers.rules());
   }),
@@ -888,7 +901,7 @@ const peerRoutes: Route[] = [
   route('POST', '/api/peers/name', async ({ host, req, res }) => {
     const peers = await host.peersForInvites();
     try {
-      await peers.rename(str((await readBody(req)).name, 'name'));
+      await peers.rename((await readChecked(req, body({ name: given('name') }))).name);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -902,14 +915,18 @@ const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status() })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {
-    const doc = host.relPath(str(q.get('path'), 'path'));
-    const suffix = str(q.get('suffix'), 'suffix');
+    const asked = query(z.object({
+      path: given('path'),
+      suffix: given('suffix'),
+      // A past version, if one is asked for.
+      commit: z.preprocess((c) => c || undefined, z.string().regex(/^[0-9a-f]{4,40}$/, { error: 'Not a commit' }).optional()),
+    }), q);
+    const doc = host.relPath(asked.path);
+    const { suffix, commit } = asked;
     if (!host.features.suffixes().includes(suffix)) throw new HttpError(400, 'Not a companion suffix');
     const folder = `${doc}${suffix}`;
-    const commit = q.get('commit');
     const out: { person: string; path: string; text: string }[] = [];
     if (commit) {
-      if (!/^[0-9a-f]{4,40}$/.test(commit)) throw new HttpError(400, 'Not a commit');
       const listed = (await host.git.run(['ls-tree', '-z', '--name-only', `${commit}:${folder}`], { allowFail: true })).stdout.split('\0').filter(Boolean);
       for (const name of listed) {
         const person = ownerOf(name);
@@ -927,19 +944,20 @@ const featureRoutes: Route[] = [
     send(res, 200, { companions: out });
   }),
   route('PATCH', /^\/api\/features\/([a-z][a-z0-9-]{0,40})$/, async ({ host, req, res, params }) => {
-    const body = await readBody(req);
-    if (body.on !== undefined && typeof body.on !== 'boolean') throw new HttpError(400, '“on” is true or false');
-    const settings = body.settings;
-    if (settings !== undefined && (typeof settings !== 'object' || settings === null || Array.isArray(settings))) throw new HttpError(400, 'Settings are an object');
-    const status = await host.features.setWorkspace(params[0]!, { on: body.on as boolean | undefined, settings: settings as Record<string, never> | undefined }, personOf(body.by));
+    const b = await readChecked(req, body({
+      on: z.boolean({ error: '“on” is true or false' }).optional(),
+      settings: z.record(z.string(), z.unknown(), { error: 'Settings are an object' }).optional(),
+      by: opaque,
+    }));
+    const status = await host.features.setWorkspace(params[0]!, { on: b.on, settings: b.settings as Record<string, never> | undefined }, personOf(b.by));
     // Rooms open now keep its state from here on, before anyone is told it is on.
     await host.seedOpenRooms();
     send(res, 200, status);
   }),
   ...(['GET', 'POST', 'PATCH', 'DELETE'] as const).map((method) => route(method, FEATURE_ROUTE, async ({ host, req, res, q, params }) => {
-    const body = method === 'GET' ? undefined : await readBody(req);
-    const { by, ...rest } = (body ?? {}) as Record<string, unknown>;
-    const r = await host.features.route(params[0]!, method, params[1]!, q, body === undefined ? undefined : (rest.body as never), personOf(by));
+    // The feature's own body, opaque here, and who asked.
+    const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
+    const r = await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
     send(res, r.status ?? 200, r.body ?? null);
   })),
 ];
@@ -1001,7 +1019,7 @@ export function createRequestHandler(host: Host) {
       send(res, 404, { error: 'This is a host of one workspace, not a hub' });
       return true;
     }
-    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, path, res);
+    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, req, res);
 
     if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
       if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
@@ -1165,35 +1183,47 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   }
 }
 
-/** A file of the built web client (index.html for any path that is not one). */
-export function serveStaticFrom(root: string | undefined, path: string, res: ServerResponse): boolean {
+/** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
+function cacheFor(res: ServerResponse, pathname: string): void {
+  res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+}
+
+/** sirv's server for each folder, made from its files as they were when its index.html was last written. */
+const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();
+
+/**
+ * A file of the built web client (sirv), index.html for any path that names no file and has no extension. Only
+ * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
+ * dotfile; listed again when index.html changes (the client built again while the host runs).
+ */
+export function serveStaticFrom(root: string | undefined, req: IncomingMessage, res: ServerResponse): boolean {
   if (!root) {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('Kuraa host. Open the web client and point it at this URL.');
     return true;
   }
-  const base = resolve(root);
-  let decoded: string;
   try {
-    decoded = decodeURIComponent(path);
+    decodeURIComponent(requestUrl(req)?.pathname ?? '');
   } catch {
     res.writeHead(400);
     res.end('Bad path');
     return true;
   }
-  let file = resolve(base, '.' + decoded);
-  if (file !== base && !file.startsWith(base + sep)) {
-    res.writeHead(403);
-    res.end();
-    return true;
-  }
-  if (!existsSync(file) || statSync(file).isDirectory()) file = join(base, 'index.html');
-  if (!existsSync(file)) {
+  const base = resolve(root);
+  const index = statSync(join(base, 'index.html'), { throwIfNoEntry: false });
+  if (!index?.isFile()) {
     res.writeHead(404);
     res.end('Not found');
     return true;
   }
-  res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
-  createReadStream(file).pipe(res);
+  let s = statics.get(base);
+  if (s?.index !== index.mtimeMs) {
+    s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
+    statics.set(base, s);
+  }
+  s.serve(req, res, () => {
+    res.writeHead(404);
+    res.end('Not found');
+  });
   return true;
 }

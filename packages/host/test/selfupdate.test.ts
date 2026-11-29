@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, compareVersions, currentVersion, download, installServer, installedRoot, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, compareVersions, currentVersion, isVersion, download, installServer, installedRoot, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { PROTOCOL } from '../src/peers/link.js';
 
 const temps: string[] = [];
@@ -349,5 +349,13 @@ describe('a released server', () => {
     expect(compareVersions('1.0.0-beta.2', '1.0.0')).toBeLessThan(0);
     expect(compareVersions('1.0.0-beta.10', '1.0.0-beta.9')).toBeGreaterThan(0);
     expect(compareVersions('1.2.3', '1.2.3')).toBe(0);
+    expect(compareVersions('1.0.0-alpha', '1.0.0-alpha.1')).toBeLessThan(0);
+    expect(compareVersions('1.0.0-alpha.beta', '1.0.0-beta')).toBeLessThan(0);
+    expect(() => compareVersions('1.2', '1.2.3')).toThrow('Not a version: 1.2');
+  });
+
+  it('takes a version only as semver writes one (semver)', () => {
+    for (const v of ['0.14.0', '1.0.0-beta.1', '10.20.30', '1.0.0-rc.1.2']) expect([v, isVersion(v)]).toEqual([v, true]);
+    for (const v of ['v1.2.3', '1.2', '1.2.3+build', '01.2.3', '1.2.3-', ' 1.2.3', '1.2.3-a..b', `1.2.3-${'a'.repeat(60)}`]) expect([v, isVersion(v)]).toEqual([v, false]);
   });
 });

@@ -3,7 +3,9 @@
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Context, Route } from './http.js';
-import { personOf, readBody, send } from './http.js';
+import { z } from 'zod';
+import { readChecked, send } from './http.js';
+import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, MIME, RENDER_FORMATS, type RenderFormat } from './renders.js';
 import type { Json } from '@kuraa/feature-kit';
@@ -11,8 +13,8 @@ import type { Json } from '@kuraa/feature-kit';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
 /** A document's path, or a folder's to compile it (0093): ending in `/`, the top level `/`. */
-const pathOf = (c: Context, v: unknown) => {
-  if (typeof v !== 'string' || !v) throw new HttpError(400, 'Missing path');
+const pathOf = (c: Context, asked: unknown) => {
+  const v = checked(given('path'), asked);
   if (!v.endsWith('/')) return c.host.relPath(v);
   if (v === '/') return '/';
   const folder = c.host.relPath(v.replace(/\/+$/, ''));
@@ -20,17 +22,14 @@ const pathOf = (c: Context, v: unknown) => {
   return `${folder}/`;
 };
 
-/** How a folder is compiled, as asked (0093, 0106): the body's `compile`, passed as it is to the feature that compiles folders (0126). */
-const compileOf = (path: string, body: Record<string, unknown>): Json | undefined => {
-  if (!path.endsWith('/')) return undefined;
-  const c = body.compile;
-  return c && typeof c === 'object' && !Array.isArray(c) ? (c as Json) : {};
-};
+/** A render asked for: what of, as what, by whom, and how a folder is compiled (0093, 0106; an object, else as Compile does by default). */
+const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}) });
 
-const formatOf = (v: unknown): RenderFormat => {
-  if (!RENDER_FORMATS.includes(v as RenderFormat)) throw new HttpError(400, 'Not a format: html, docx, pdf or epub');
-  return v as RenderFormat;
-};
+/** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
+const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
+
+const Format = z.enum(RENDER_FORMATS as unknown as [RenderFormat, ...RenderFormat[]], { error: 'Not a format: html, docx, pdf or epub' });
+const formatOf = (v: unknown): RenderFormat => checked(Format, v);
 
 /** What a rendered page may do if opened on its own: show itself, nothing more (no scripts, no requests). */
 const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:";
@@ -40,9 +39,9 @@ export const renderRoutes: Route[] = [
   route('GET', '/api/renders', async (c) => send(c.res, 200, await c.host.renders.info(pathOf(c, c.q.get('path'))))),
 
   route('POST', '/api/renders', async (c) => {
-    const body = await readBody(c.req);
-    const path = pathOf(c, body.path);
-    const { state } = await c.host.renders.render(path, formatOf(body.format), personOf(body.by), compileOf(path, body));
+    const b = await readChecked(c.req, RenderIn);
+    const path = pathOf(c, b.path);
+    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile));
     send(c.res, state.state === 'failed' ? 422 : 202, state);
   }),
 

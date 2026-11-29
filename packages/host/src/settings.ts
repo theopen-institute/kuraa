@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, open, readdir, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';
+import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { renameOver } from './files.js';
 import type { HostTimings } from './host.js';
@@ -95,9 +96,64 @@ export const isSize = (s: string) => (parseSize(s) ?? 0) > 0;
 /** host:port, as Hyperswarm's bootstrap nodes are named. */
 export const isHostPort = (s: string) => /^[^\s:/]+:\d{1,5}$/.test(s) && Number(s.split(':')[1]) <= 65535;
 
-const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean))] : null);
-const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+// Settings as zod schemas (0160), one for each field, made two ways: strictly (what the app saves), where a value
+// that is there but wrong is refused in plain words; and leniently (a file on disk), where it is the default, and a
+// list's wrong items are passed over. Either way, what is not of the right kind at all (a word for a flag, a number
+// for a folder) is as if not said, and empty text or an empty field is none.
+
+/** Text, trimmed: none if empty, or not text. */
+const text = z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : null), z.string().nullable());
+/** A number, or a numeral (as a form's field sends it): none if empty, or neither. */
+const number = z.preprocess(
+  (v) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null),
+  z.number().nullable(),
+);
+/** A list of text, each trimmed and once, the empty passed over; null if not a list. */
+const strings = z.preprocess(
+  (v) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean))] : null),
+  z.array(z.string()).nullable(),
+);
+const flag = (d: boolean) => z.boolean().catch(d);
+
+/** Text that must pass `check`, refused in the words `said` gives it. */
+const valid = (check: (v: string) => boolean, said: (v: string) => string) => z.string().refine(check, { error: (iss) => said(String(iss.input)) });
+const size = (what: string, e: string) => valid(isSize, (v) => `The ${what} limit should be a size such as ${e}, not “${v}”.`);
+const whole = (what: string) => valid(isAbsolute, (v) => `${what} should be a whole path, starting from the top of the computer's folders, not “${v}”.`);
+const between = (what: string, min: number) => `${what} should be between ${min} and 3600 seconds.`;
+
+/** The settings, strictly (a field that is wrong refused) or leniently (its default; a list's wrong items passed over). */
+function settingsSchema(strict: boolean) {
+  const field = <S extends z.ZodType>(s: S, d: z.output<S>) => (strict ? s : s.catch(d));
+  /** A list of text whose items (as `map` writes them, each once) must each be `item`. */
+  const list = (item: z.ZodType<string, string>, map = (v: string) => v) => {
+    const all = strings.transform((xs) => [...new Set((xs ?? []).map(map))]);
+    return strict ? all.pipe(z.array(item)) : all.transform((xs) => xs.filter((x) => item.safeParse(x).success));
+  };
+  const seconds = (what: string, min: number) => field(number.pipe(z.number().min(min, between(what, min)).max(3600, between(what, min)).nullable()), null);
+  return z.preprocess((v) => (v && typeof v === 'object' ? v : {}), z.object({
+    bootstrap: list(valid(isHostPort, (b) => `“${b}” is not an address; write it as host:port, such as node.example.org:49737.`)),
+    relays: list(valid((k) => /^[0-9a-f]{64}$/.test(k), (k) => `“${k}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`), (k) => k.toLowerCase()),
+    runCode: flag(DEFAULT_SETTINGS.runCode),
+    environment: text,
+    rImages: strings.transform((xs) => xs ?? DEFAULT_SETTINGS.rImages),
+    memory: field(text.pipe(size('memory', '4g or 512m').nullable()), null),
+    cpus: field(number.pipe(z.number().min(0.1, 'The number of CPUs should be at least 0.1.').nullable()), null),
+    disk: field(text.pipe(size('disk', '2g or 500m').nullable()), null),
+    allowWrite: flag(DEFAULT_SETTINGS.allowWrite),
+    allowNetwork: flag(DEFAULT_SETTINGS.allowNetwork),
+    allowInstalls: flag(DEFAULT_SETTINGS.allowInstalls),
+    renderWhereCodeRuns: flag(DEFAULT_SETTINGS.renderWhereCodeRuns),
+    dataDir: field(text.pipe(whole('The folder for packages and tools').nullable()), null),
+    // A document always opens as something: none on is no choice. (Unlike features.)
+    formats: field(strings.pipe(z.array(z.string()).min(1, 'Turn on at least one kind of document.').nullable()), null),
+    features: strings,
+    saveSeconds: seconds('Writing edits to the file', 0.2),
+    versionSeconds: seconds('Saving a version', 1),
+    workspaces: field(text.pipe(whole('The folder for new workspaces').nullable()), null),
+  }));
+}
+const STRICT = settingsSchema(true);
+const LENIENT = settingsSchema(false);
 
 /**
  * Settings from untrusted JSON. Leniently (a file on disk), each field is kept
@@ -105,78 +161,9 @@ const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v 
  * a value that is there but wrong is refused, with what is wrong in plain words.
  */
 export function settingsFrom(v: unknown, strict = false): Settings {
-  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  const d = DEFAULT_SETTINGS;
-  const problem = (message: string) => {
-    if (strict) throw new HttpError(400, message);
-  };
-  const flag = (k: keyof Settings) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : (d[k] as boolean));
-
-  let memory = text(o.memory);
-  if (memory && !isSize(memory)) {
-    problem(`The memory limit should be a size such as 4g or 512m, not “${memory}”.`);
-    memory = null;
-  }
-  let disk = text(o.disk);
-  if (disk && !isSize(disk)) {
-    problem(`The disk limit should be a size such as 2g or 500m, not “${disk}”.`);
-    disk = null;
-  }
-  let cpus = o.cpus === null || o.cpus === '' ? null : number(o.cpus);
-  if (cpus !== null && cpus < 0.1) {
-    problem('The number of CPUs should be at least 0.1.');
-    cpus = null;
-  }
-  const seconds = (key: 'saveSeconds' | 'versionSeconds', what: string, min: number) => {
-    const n = o[key] === null || o[key] === '' ? null : number(o[key]);
-    if (n !== null && (n < min || n > 3600)) {
-      problem(`${what} should be between ${min} and 3600 seconds.`);
-      return null;
-    }
-    return n;
-  };
-  const folder = (key: 'dataDir' | 'workspaces', what: string) => {
-    const p = text(o[key]);
-    if (p && !isAbsolute(p)) {
-      problem(`${what} should be a whole path, starting from the top of the computer's folders, not “${p}”.`);
-      return null;
-    }
-    return p;
-  };
-  const bootstrap = (strings(o.bootstrap) ?? d.bootstrap).filter((b) => {
-    if (isHostPort(b)) return true;
-    problem(`“${b}” is not an address; write it as host:port, such as node.example.org:49737.`);
-    return false;
-  });
-  const relays = (strings(o.relays) ?? d.relays).map((k) => k.toLowerCase()).filter((k) => {
-    if (/^[0-9a-f]{64}$/.test(k)) return true;
-    problem(`“${k}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`);
-    return false;
-  });
-  let formats = Array.isArray(o.formats) ? strings(o.formats) : null;
-  if (formats && formats.length === 0) {
-    problem('Turn on at least one kind of document.');
-    formats = null;
-  }
-  return {
-    bootstrap,
-    relays,
-    runCode: flag('runCode'),
-    environment: text(o.environment),
-    rImages: strings(o.rImages) ?? d.rImages,
-    memory, cpus, disk,
-    allowWrite: flag('allowWrite'),
-    allowNetwork: flag('allowNetwork'),
-    allowInstalls: flag('allowInstalls'),
-    renderWhereCodeRuns: flag('renderWhereCodeRuns'),
-    dataDir: folder('dataDir', 'The folder for packages and tools'),
-    formats,
-    // None on is a choice (unlike formats: a document always opens as something).
-    features: Array.isArray(o.features) ? strings(o.features) : null,
-    saveSeconds: seconds('saveSeconds', 'Writing edits to the file', 0.2),
-    versionSeconds: seconds('versionSeconds', 'Saving a version', 1),
-    workspaces: folder('workspaces', 'The folder for new workspaces'),
-  };
+  const r = (strict ? STRICT : LENIENT).safeParse(v);
+  if (!r.success) throw new HttpError(400, r.error.issues[0]?.message ?? 'These settings cannot be kept.');
+  return r.data;
 }
 
 /** Settings from a file: what is wrong in it, or a file that cannot be read, is the default. */

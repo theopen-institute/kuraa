@@ -823,11 +823,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
   // Top level: regions, blocks and their source ranges.
 
   const items: { node: PMNode; start: number }[] = [];
+  // A byte order mark (files saved on Windows) is no part of the first line (0135): micromark passes over it and counts
+  // from after it, so every place it named in the source was one short. Read from after it; the first block keeps it.
+  const bom = source.startsWith('\uFEFF') ? 1 : 0;
 
   function topLevel(from: number, to: number, out: { node: PMNode; start: number }[], allowFrontMatter: boolean): void {
     for (const region of scanRegions(source, from, to)) {
       if (region.kind === 'md') {
-        const root = parseFragment(source.slice(region.from, region.to), region.from, allowFrontMatter && region.from === 0);
+        const root = parseFragment(source.slice(region.from, region.to), region.from, allowFrontMatter && region.from === bom);
         const kids = root.children ?? [];
         const CAPTION = /^(Table)?:[ \t]+\S/;
         for (let k = 0; k < kids.length; k++) {
@@ -877,7 +880,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
     }
   }
 
-  topLevel(0, source.length, items, true);
+  topLevel(bom, source.length, items, true);
   const firstBlock = n.paragraph!.create();
   if (!items.length) items.push({ node: firstBlock, start: 0 });
 

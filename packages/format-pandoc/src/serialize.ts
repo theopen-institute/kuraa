@@ -339,6 +339,8 @@ export function preserve(nodes: PMNode[], previous: ParsedDocument, generate: (n
     lastPrev = -2;
   });
   if (lastPrev !== prev.length - 1) out = out.replace(/\n+$/, '\n');
+  // A byte order mark the file began with stays, though its first block was written again (0135).
+  if (previous.text.startsWith('\uFEFF') && !out.startsWith('\uFEFF')) out = `\uFEFF${out}`;
   return out;
 }
 

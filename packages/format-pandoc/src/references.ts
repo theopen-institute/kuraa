@@ -13,7 +13,9 @@ const DEFINITION = /^\s*\[(?:[^\]\\]|\\.)+\]:\s*(<[^<>\n]*>|\S+)/s;
 export function pandocReferences(text: string): Reference[] {
   let root: MdNode;
   try {
-    root = parseFragment(text, 0, true);
+    // From after a byte order mark, as the document is read (0135): micromark counts from there.
+    const bom = text.startsWith('\uFEFF') ? 1 : 0;
+    root = parseFragment(text.slice(bom), bom, true);
   } catch {
     return [];
   }

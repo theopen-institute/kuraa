@@ -36,6 +36,21 @@ describe('constructs written again from the document', () => {
     });
   }
 
+  it('a file that begins with a byte order mark is read as one without, and keeps the mark', () => {
+    const body = '---\ntitle: T\n---\n\n```r\nx\n```\n\nSee [@smith, p. 3] and [text]{.cls}.\n\n## Head {#id}\n\n::: note\nIn a div.\n:::\n\n![alt](a.png)\n';
+    const plain = md.parse(body);
+    const marked = md.parse(`\uFEFF${body}`);
+    expect(marked.doc.eq(plain.doc)).toBe(true);
+    expect(marked.doc.child(1).attrs.info).toBe('r');
+    // Untouched, as it stood; with its first block written again, still marked.
+    expect(md.serialize(marked.doc, marked)).toBe(`\uFEFF${body}`);
+    const edited = md.parse(body.replace('title: T', 'title: Other')).doc;
+    expect(md.serialize(edited, marked)).toBe(`\uFEFF${body.replace('title: T', 'title: Other')}`);
+    // What it refers to is found where it is, for a move to follow.
+    const ref = md.references!(`\uFEFF${body}`).find((r) => r.target === 'a.png')!;
+    expect(`\uFEFF${body}`.slice(ref.from, ref.to)).toBe('a.png');
+  });
+
   it('math that is not a block of its own does not take in what follows it', () => {
     expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);

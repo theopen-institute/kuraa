@@ -95,6 +95,16 @@ const HANDOVER_MS = 10_000;
 /** How often devices of a session giving way to another look again whether they may move. */
 const MEET_MS = 250;
 
+/**
+ * The most rooms one device is counted as having open (0135): a room is a document open in someone's app there, so
+ * far more than anyone has; past it, the rest it says it opens are not kept (a device let in could name rooms without
+ * end, each kept here for as long as it stayed connected).
+ */
+export const ROOMS_MOST = 1024;
+/** The longest a room's key (branch, path, type version) and a session's id are taken (0135): longer than any made. */
+const ROOM_KEY_MOST = 16 * 1024;
+const SESSION_ID_MOST = 256;
+
 /** The document a room is of, from its key (Host.roomKey: branch, path and type version, apart by NULs); null if it is not one. */
 export function pathOf(key: string): string | null {
   const parts = key.split('\0');
@@ -596,10 +606,12 @@ export class Rooms {
     switch (m.op) {
       case 'open':
       case 'sync': {
-        if (typeof m.session !== 'string' || !m.session) return;
+        if (typeof m.session !== 'string' || !m.session || m.session.length > SESSION_ID_MOST) return;
+        const before = theirs.get(m.key);
+        // So many open there already, or no key a room has: not kept (0135).
+        if (!before && (theirs.size >= ROOMS_MOST || m.key.length > ROOM_KEY_MOST)) return;
         const path = pathOf(m.key);
         const fresh = path !== null && ![...theirs.keys()].some((k) => pathOf(k) === path);
-        const before = theirs.get(m.key);
         const same = before?.session === m.session;
         theirs.set(m.key, { session: m.session, base: commitId(m.base) ?? (same ? before.base : null), committed: same ? before.committed : null });
         if (fresh) this.onOpened?.(link, path);

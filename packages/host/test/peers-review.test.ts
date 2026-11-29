@@ -22,7 +22,7 @@ import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/recor
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { evaluateLegacy, type LegacyContext, type LegacySnapshot } from '../src/peers/legacy.js';
 import { PeerLink } from '../src/peers/link.js';
-import { Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
+import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 
@@ -372,6 +372,36 @@ describe('edits passed on in a room', () => {
     r.message(other, { type: 'room', op: 'awareness', key: KEY, update: writeAwareness([{ id: 7, clock: 2, state: 'null' }]) });
     expect(awareness).toHaveLength(1);
   });
+});
+
+// 0135: a device let in could say it opened rooms without end, each kept here while it stayed connected.
+describe('the rooms a device says it has open', () => {
+  it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
+    const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
+    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true };
+    const r = new Rooms(host as never, node as never);
+    const opened: string[] = [];
+    r.onOpened = (_link, path) => opened.push(path);
+    const key = (i: number) => `main\0made-up/${i}.md\0pandoc@1`;
+    for (let i = 0; i < ROOMS_MOST + 50; i++) r.message(link, { type: 'room', op: 'open', key: key(i), session: 's', sv: new Uint8Array() });
+    expect(opened).toHaveLength(ROOMS_MOST);
+    expect(r.devicesWith('made-up/0.md')).toEqual([link]);
+    expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([]);
+    // One it has open already is still heard of (another session of it).
+    r.message(link, { type: 'room', op: 'open', key: key(0), session: 't', sv: new Uint8Array() });
+    expect(r.devicesWith('made-up/0.md')).toEqual([link]);
+    // And one closed, the next opened is counted.
+    r.message(link, { type: 'room', op: 'close', key: key(1) });
+    r.message(link, { type: 'room', op: 'open', key: key(ROOMS_MOST + 49), session: 's', sv: new Uint8Array() });
+    expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([link]);
+    // A key or a session's id longer than any made: not kept.
+    r.message(link, { type: 'room', op: 'close', key: key(2) });
+    r.message(link, { type: 'room', op: 'open', key: `main\0${'x'.repeat(20_000)}.md\0pandoc@1`, session: 's', sv: new Uint8Array() });
+    r.message(link, { type: 'room', op: 'open', key: key(2), session: 's'.repeat(1000), sv: new Uint8Array() });
+    expect(r.devicesWith(`${'x'.repeat(20_000)}.md`)).toEqual([]);
+    expect(r.devicesWith('made-up/2.md')).toEqual([]);
+  }, 20_000);
 });
 
 describe('a stream between devices', () => {

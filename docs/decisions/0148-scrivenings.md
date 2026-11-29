@@ -1,4 +1,4 @@
-# 0145 · Scrivenings: a folder's documents as one text
+# 0148 · Scrivenings: a folder's documents as one text
 
 **Status: built.** A component, `@kuraa/scrivenings` (on by default): a folder view, beside the
 corkboard and the outline, showing a folder's documents, all through it, one after another as one text,
@@ -38,8 +38,8 @@ editor).
 switch the corkboard and outline have, and remembered as theirs are):
 
 - **What is in it**: the folder's documents (of a type with words, 0123), all through it, in the order
-  the file tree shows them (`buildTree`, the tree's contract, 0143): the folder's own text first, where
-  it has one (0144); each folder in it by its text, where it stands, or, without text, by a heading
+  the file tree shows them (`buildTree`, the tree's contract, 0146): the folder's own text first, where
+  it has one (0147); each folder in it by its text, where it stands, or, without text, by a heading
   over what is in it; a folder with nothing to write in, not at all.
 - **Each written in where it stands**: its title, its text, its comments, saved to its own file,
   committed and merged as when it is open on its own. **↗** beside each opens it on its own.

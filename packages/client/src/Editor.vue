@@ -70,7 +70,7 @@ const props = defineProps<{
    */
   carried?: CarriedEdits | null;
   /**
-   * Drawn inside a component's view, one of several (0145: `mountEditor`): no scrolling of its own, the
+   * Drawn inside a component's view, one of several (0148: `mountEditor`): no scrolling of its own, the
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
   embedded?: boolean;
@@ -844,7 +844,7 @@ function command(name: keyof FormatCommands): boolean {
 }
 const onWritingKey = (e: KeyboardEvent) => {
   if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || dialogOpen()) return;
-  // One of several (0145): only the one being written in finds.
+  // One of several (0148): only the one being written in finds.
   if (props.embedded && !scroller.value?.contains(document.activeElement)) return;
   if (keyMatches(e, APP_KEYS.find) && openFind()) e.preventDefault();
 };

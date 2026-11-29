@@ -1,4 +1,4 @@
-// Components' own extension points (docs/decisions/0143-components-own-extension-points.md):
+// Components' own extension points (docs/decisions/0146-components-own-extension-points.md):
 // a component offers points of its own, which other components contribute to,
 // as the core offers hooks. What both halves share: the tokens, the checks, and
 // how the contributions to a point are found and guarded. Plain data and

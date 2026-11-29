@@ -368,7 +368,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await expect(row(`${dir}/zz.unknownkind`)).toBeFocused();
 
   // Shift+F10 is the right-click menu. A file's has what is done to the file:
-  // its settings, renaming and deleting (new files go in folders); then the components', a new document inside it (0144).
+  // its settings, renaming and deleting (new files go in folders); then the components', a new document inside it (0147).
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Shift+F10');
   const menu = page.getByTestId('context-menu');

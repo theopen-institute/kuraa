@@ -1,4 +1,4 @@
-// Scrivenings (docs/decisions/0145-scrivenings.md): a folder's documents, all
+// Scrivenings (docs/decisions/0148-scrivenings.md): a folder's documents, all
 // through it, as one text to write in, each where the file tree has it. Its
 // host half only names it: what it shows is navigation's (the files, their
 // order, folders' own texts), and each document is edited in its own room, by

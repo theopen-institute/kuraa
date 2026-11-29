@@ -97,6 +97,8 @@ export const S = {
     title: 'Kuraa',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** Opens the update's release notes in the browser (0143). */
+    releaseNotes: 'Release notes',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
     workspaceIs: 'A workspace is a folder of documents, with every version kept. Make a new one, or join one someone shared with you with their invite link.',
@@ -232,7 +234,7 @@ export const S = {
   },
 
   editor: {
-    /** A component asked for a document's editor that is none (0145). */
+    /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     opening: (name: string) => `Opening ${name}…`,
@@ -756,7 +758,7 @@ export const S = {
     formatOffOnHost: 'Off on this host: its files open as Text files.',
     /** To the host's owner: on for the workspace, off in their own column. */
     featureOffHere: 'On for this workspace, but off on this computer: it does nothing here until it is on here too.',
-    /** How a feature stands with others (0143): what it requires, adds to, and what builds on it. */
+    /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,

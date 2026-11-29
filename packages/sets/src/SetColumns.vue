@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A set's columns (0142): its properties, each a field of the documents'
 // headers, named, of a kind, with a default a document without it is taken to
-// have (never written into it). Renamed, re-kinded, arranged, taken away
+// have (never written into it), and the title among them, arranged as the
+// others are (0144). Renamed, re-kinded, arranged, taken away
 // (every document's field left as it is) and added: by name, or from the
 // fields the documents' headers have that the set does not show.
 import { computed, ref } from 'vue';
@@ -10,10 +11,21 @@ import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from '
 import { S } from './strings.js';
 
 const props = defineProps<{ set: DocumentSet; items: readonly SetItem[] }>();
-const emit = defineEmits<{ update: [patch: { properties?: Property[]; body?: boolean }] }>();
+const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }] }>();
 
 const properties = computed(() => props.set.properties);
+/** The columns in the list's order, the title among them (null) where the list puts it. */
+const entries = computed<(Property | null)[]>(() => {
+  const at = Math.min(props.set.list.titleAt, properties.value.length);
+  return [...properties.value.slice(0, at), null, ...properties.value.slice(at)];
+});
 const put = (next: Property[]) => emit('update', { properties: next });
+/** The columns arranged anew, the title among them: the properties in their order, and how many come before the title. */
+function arrange(next: (Property | null)[]) {
+  const titleAt = next.indexOf(null);
+  const properties = next.filter((p): p is Property => p !== null);
+  emit('update', { properties, ...(titleAt !== props.set.list.titleAt ? { titleAt } : {}) });
+}
 function change(at: number, patch: Partial<Property>) {
   put(properties.value.map((p, i) => (i === at ? { ...p, ...patch } : p)));
 }
@@ -22,16 +34,18 @@ function changeType(at: number, type: PropertyType) {
   // Its default read as the new kind takes it (a text "yes" a checked box), else none.
   change(at, { type, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
 }
+/** A column (or the title), by its place among them all, moved up or down one. */
 function move(at: number, by: -1 | 1) {
   const to = at + by;
-  if (to < 0 || to >= properties.value.length) return;
-  const next = [...properties.value];
+  const next = [...entries.value];
+  if (to < 0 || to >= next.length) return;
   [next[at], next[to]] = [next[to]!, next[at]!];
-  put(next);
+  arrange(next);
 }
 function remove(at: number) {
-  put(properties.value.filter((_, i) => i !== at));
+  arrange(entries.value.filter((_, i) => i !== at));
 }
+const indexOf = (p: Property) => properties.value.indexOf(p);
 
 // A column added by name: its field's key made from it.
 const newName = ref('');
@@ -78,37 +92,48 @@ function setOptions(at: number, text: string) {
 <template>
   <div class="set-columns" data-testid="set-columns">
     <p class="set-help">{{ S.columnsHelp }}</p>
-    <div v-for="(p, i) in properties" :key="p.key" class="set-column" :data-testid="`set-column:${p.key}`">
-      <input class="set-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(i, { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
-      <select :value="p.type" :aria-label="S.columnType" :data-testid="`set-column-type:${p.key}`" @change="changeType(i, ($event.target as HTMLSelectElement).value as PropertyType)">
-        <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
-      </select>
-      <label class="set-column-default">
-        <span>{{ S.columnDefault }}</span>
-        <select v-if="p.type === 'checkbox'" :value="p.default === null ? '' : String(p.default)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(i, ($event.target as HTMLSelectElement).value)">
-          <option value="">{{ S.noDefault }}</option>
-          <option value="true">{{ S.checked }}</option>
-          <option value="false">{{ S.unchecked }}</option>
+    <template v-for="(p, i) in entries" :key="p?.key ?? ' title'">
+      <div v-if="!p" class="set-column set-column-title" data-testid="set-column:title">
+        <span class="set-column-name">{{ S.title }}</span>
+        <span class="set-help">{{ S.titleColumn }}</span>
+        <span class="set-column-tools">
+          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" data-testid="set-column-up:title" @click="move(i, -1)">↑</button>
+          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" data-testid="set-column-down:title" @click="move(i, 1)">↓</button>
+          <span class="set-x set-x-space" aria-hidden="true">×</span>
+        </span>
+      </div>
+      <div v-else class="set-column" :data-testid="`set-column:${p.key}`">
+        <input class="set-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(indexOf(p), { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
+        <select :value="p.type" :aria-label="S.columnType" :data-testid="`set-column-type:${p.key}`" @change="changeType(indexOf(p), ($event.target as HTMLSelectElement).value as PropertyType)">
+          <option v-for="t in PROPERTY_TYPES" :key="t" :value="t">{{ S.types[t] }}</option>
         </select>
-        <input v-else-if="p.type === 'date'" type="date" :value="defaultText(p)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(i, ($event.target as HTMLInputElement).value)" />
-        <input
-          v-else
-          :value="defaultText(p)"
-          :inputmode="p.type === 'number' ? 'decimal' : undefined"
-          :list="p.type === 'select' ? `set-column-options-${p.key}` : undefined"
-          :placeholder="S.noDefault"
-          :data-testid="`set-column-default:${p.key}`"
-          @change="setDefault(i, ($event.target as HTMLInputElement).value)"
-        />
-        <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
-      </label>
-      <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(i, ($event.target as HTMLInputElement).value)" />
-      <span class="set-column-tools">
-        <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" @click="move(i, -1)">↑</button>
-        <button type="button" class="set-x" :disabled="i === properties.length - 1" :title="S.moveDown" :aria-label="S.moveDown" @click="move(i, 1)">↓</button>
-        <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
-      </span>
-    </div>
+        <label class="set-column-default">
+          <span>{{ S.columnDefault }}</span>
+          <select v-if="p.type === 'checkbox'" :value="p.default === null ? '' : String(p.default)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(indexOf(p), ($event.target as HTMLSelectElement).value)">
+            <option value="">{{ S.noDefault }}</option>
+            <option value="true">{{ S.checked }}</option>
+            <option value="false">{{ S.unchecked }}</option>
+          </select>
+          <input v-else-if="p.type === 'date'" type="date" :value="defaultText(p)" :data-testid="`set-column-default:${p.key}`" @change="setDefault(indexOf(p), ($event.target as HTMLInputElement).value)" />
+          <input
+            v-else
+            :value="defaultText(p)"
+            :inputmode="p.type === 'number' ? 'decimal' : undefined"
+            :list="p.type === 'select' ? `set-column-options-${p.key}` : undefined"
+            :placeholder="S.noDefault"
+            :data-testid="`set-column-default:${p.key}`"
+            @change="setDefault(indexOf(p), ($event.target as HTMLInputElement).value)"
+          />
+          <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
+        </label>
+        <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(indexOf(p), ($event.target as HTMLInputElement).value)" />
+        <span class="set-column-tools">
+          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
+          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
+          <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
+        </span>
+      </div>
+    </template>
     <form class="set-column set-column-new" @submit.prevent="addNamed">
       <input v-model="newName" :placeholder="S.columnName" :aria-label="S.columnName" data-testid="set-column-new-name" @input="problem = ''" />
       <select v-model="newType" :aria-label="S.columnType" data-testid="set-column-new-type">

@@ -1,6 +1,6 @@
-// Documents in documents' client half (0144): a folder's own text for every view
+// Documents in documents' client half (0147): a folder's own text for every view
 // (the core asks `folderText`); New document inside a document, and a document
-// dropped onto another (the tree's `files.rows`, 0143), putting documents in it;
+// dropped onto another (the tree's `files.rows`, 0146), putting documents in it;
 // Add text to a folder; Split at cursor, and Merge with next document.
 //
 // Its contribution to the tree's rows is declared once, with the feature; what
@@ -155,7 +155,7 @@ async function mergeNext(ctx: FeatureClientContext, path: string, type: Document
 export const subdocumentsClient = defineClientFeature({
   id: 'subdocuments',
   helpGroup: S.helpGroup,
-  // A folder's own text (0144), for every view through the core.
+  // A folder's own text (0147), for every view through the core.
   folderText: (_folder, names) => folderTextName(names),
   activate(ctx) {
     active = ctx;
@@ -167,7 +167,7 @@ export const subdocumentsClient = defineClientFeature({
       withText = new Set();
     };
   },
-  // A document dropped onto another in the file tree (0143): the one dropped onto gets documents in it.
+  // A document dropped onto another in the file tree (0146): the one dropped onto gets documents in it.
   contributes: [contribute(ROWS, {
     canDrop: (dragged, onto) => !!active && dragged !== onto && !onto.startsWith(`${dragged}/`) && isDocument(active, onto) && nestedPlace(onto).folder !== folderOf(dragged),
     drop: async (dragged, onto) => {

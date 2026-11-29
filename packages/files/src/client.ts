@@ -10,7 +10,7 @@ const h = S.help;
 
 export const filesClient = defineClientFeature({
   id: 'files',
-  // Its rows (0143): what other components may do with a row dropped onto a document's.
+  // Its rows (0146): what other components may do with a row dropped onto a document's.
   provides: [ROWS],
   views: [{
     id: 'files',

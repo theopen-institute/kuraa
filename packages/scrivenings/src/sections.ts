@@ -1,6 +1,6 @@
-// What a folder's Scrivenings show (docs/decisions/0145-scrivenings.md): its
+// What a folder's Scrivenings show (docs/decisions/0148-scrivenings.md): its
 // documents, all through it, in the order the file tree shows them (the tree's
-// contract, 0143), one after another; a folder with text of its own (0144) by its
+// contract, 0146), one after another; a folder with text of its own (0147) by its
 // text, where it stands; a folder without text by a heading, its documents after.
 import { buildTree, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa/files/contract';
 import type { NavigationFile } from '@kuraa/feature-kit/client';

@@ -56,18 +56,18 @@ export interface FeatureApp {
   changed(): void;
   /** A workspace file's type, as the client opens it (0123). */
   typeOf(path: string): DocumentType | undefined;
-  /** What the client halves in use contribute to one of a feature's own points (0143), guarded. */
+  /** What the client halves in use contribute to one of a feature's own points (0146), guarded. */
   contributions<T>(feature: ClientFeature, point: ExtensionPoint<T>): Contributed<T>[];
-  /** Be told, for a feature, when the client halves in use change (0143). */
+  /** Be told, for a feature, when the client halves in use change (0146). */
   onContributions(feature: string, fn: () => void): () => void;
-  /** The name of a folder's own text, as the first client half in use that says (0144). */
+  /** The name of a folder's own text, as the first client half in use that says (0147). */
   folderText(folder: string, names: readonly string[]): string | null;
-  /** Navigation's order and place, and ＋'s new document, for every feature (0144). */
+  /** Navigation's order and place, and ＋'s new document, for every feature (0147). */
   order(folder: string): string[] | null;
   place(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile(folder?: string): Promise<string | null>;
   deleteFile(path: string): Promise<void>;
-  /** A document's editor drawn by a component (0145). */
+  /** A document's editor drawn by a component (0148). */
   mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
 }
 
@@ -132,7 +132,7 @@ export class FeatureContexts {
 /**
  * The client halves to use: written for this contract, with their host half
  * loaded and on for the workspace, and not hidden by this person, nor any
- * feature it requires (0143: the host has already counted those that are
+ * feature it requires (0146: the host has already counted those that are
  * off). In the order the host lists them.
  */
 export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts): ActiveFeature[] {
@@ -147,7 +147,7 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
   return out;
 }
 
-/** How a feature stands with others (0143), for Settings › Components: each a list of features' labels, or sentences. */
+/** How a feature stands with others (0146), for Settings › Components: each a list of features' labels, or sentences. */
 export interface FeatureRelations {
   /** What it requires (its host half's `requires`). */
   needs: string[];
@@ -165,7 +165,7 @@ export interface FeatureRelations {
 const fromKey = (key: string): { id: string; version: number } => ({ id: key.slice(0, key.lastIndexOf('@')), version: Number(key.slice(key.lastIndexOf('@') + 1)) });
 
 /**
- * How each feature the host lists stands with the others (0143): from its host
+ * How each feature the host lists stands with the others (0146): from its host
  * half's `requires`, `provides` and `contributes` (as the host says) and its
  * client half's (as the page has it). Host points and client points are
  * apart: a contribution reaches only a point on its own half.

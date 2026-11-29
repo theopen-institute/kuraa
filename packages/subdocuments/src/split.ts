@@ -1,4 +1,4 @@
-// Splitting and merging documents (0144), over a document as ProseMirror has it:
+// Splitting and merging documents (0147), over a document as ProseMirror has it:
 // what goes into the new document and what changes in the one split, or what is
 // appended to the one merged into. No DOM, no state: the client half applies it.
 //

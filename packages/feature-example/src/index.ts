@@ -8,7 +8,7 @@
 //   its room state     each person's marks, by id: anchors at their ends, live as people type
 //   its routes         GET all (everyone's marks on every document), POST clear (yours on one)
 //   what it listens to renames and settings, to say so in the host's log
-//   its extension point marks.notes (0143, ./contract): notes other components add to each mark GET all lists
+//   its extension point marks.notes (0146, ./contract): notes other components add to each mark GET all lists
 //
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
@@ -94,7 +94,7 @@ export const marksFeature = defineFeature({
           path: 'all',
           async handle(): Promise<FeatureResponse> {
             const out: Json[] = [];
-            // What the components on add to each mark (0143): their notes, where any has one.
+            // What the components on add to each mark (0146): their notes, where any has one.
             const noters = ctx.contributions?.(MARK_NOTES) ?? [];
             for (const p of await ctx.list()) {
               const doc = ctx.documentOf(p);
@@ -130,7 +130,7 @@ export const marksFeature = defineFeature({
 });
 
 /**
- * A component built on the marks example (0143): it adds a note to each mark,
+ * A component built on the marks example (0146): it adds a note to each mark,
  * how many characters it holds, through `marks.notes`. It requires nothing:
  * with marks off, its contribution is simply not asked for.
  */

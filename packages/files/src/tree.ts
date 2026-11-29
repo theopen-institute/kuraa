@@ -1,6 +1,6 @@
 // The file tree (0087): files grouped into folders, the rows the keyboard moves
 // through, and what each row can do. The folders and their order are the
-// tree's contract (./contract, 0143), for other components to use; this module
+// tree's contract (./contract, 0146), for other components to use; this module
 // adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa/kernel';
@@ -94,7 +94,7 @@ export interface TreeContext {
   over: Ref<string | null>;
   /** The row it would land beside (0093), and on which side: a line there. */
   beside: Ref<{ path: string; side: 'before' | 'after' } | null>;
-  /** A document's row it would be dropped onto, for a component to take (0143). */
+  /** A document's row it would be dropped onto, for a component to take (0146). */
   onto: Ref<string | null>;
   /** Features' marks on a file or folder (its path ending in `/`). */
   marksOf(path: string): FileMark[];

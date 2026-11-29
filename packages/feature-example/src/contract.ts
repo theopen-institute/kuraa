@@ -1,4 +1,4 @@
-// The example feature's contract (docs/decisions/0143-components-own-extension-points.md):
+// The example feature's contract (docs/decisions/0146-components-own-extension-points.md):
 // what other components may use of it. Types, point tokens and pure functions,
 // no framework and no state, as @kuraa/feature-kit is. A component imports
 // another only through its /contract.

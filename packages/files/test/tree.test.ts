@@ -7,7 +7,7 @@ describe('the file tree for the keyboard', () => {
   const files = [file('b.md', 'Beta'), file('a.md', 'Alpha'), file('notes/x.md', 'X'), file('notes/deep/y.md', 'Y'), { path: 'data.bin', type: null }];
   const items = (collapsed: string[] = []): TreeItem[] => visibleItems(buildTree(files), new Set(collapsed));
 
-  it('keeps a folder’s own text apart from what is in it, where the core names one (0144); the top level has none', () => {
+  it('keeps a folder’s own text apart from what is in it, where the core names one (0147); the top level has none', () => {
     const texts = (folder: string, names: readonly string[]) => (names.includes('index.md') ? 'index.md' : null);
     const tree = buildTree([...files, file('notes/index.md', 'Notes, the chapter'), file('index.md', 'Top')], () => null, texts);
     const notes = tree.folders.get('notes')!;

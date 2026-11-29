@@ -1,4 +1,4 @@
-// Components' own extension points (docs/decisions/0143-components-own-extension-points.md):
+// Components' own extension points (docs/decisions/0146-components-own-extension-points.md):
 // the tokens, the checks, and how contributions are found and guarded.
 import { describe, expect, it } from 'vitest';
 import { contribute, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, requiresLoop, type Extending } from '../src/index.js';

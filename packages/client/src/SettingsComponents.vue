@@ -53,7 +53,7 @@ const props = defineProps<{
   features: FeatureStatus[];
   /** Every client half on for the workspace (hidden or not): for the You column and their parts of Settings. */
   featureParts: ActiveFeature[];
-  /** How each feature stands with the others (0143): what it needs, adds to, and what builds on it. */
+  /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations: Map<string, FeatureRelations>;
   /** The features you hid, in this browser. */
   hiddenFeatures: string[];
@@ -390,7 +390,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     <span class="component-name">{{ x.label }}</span>
                     <span v-if="x.description" class="component-about">{{ x.description }}</span>
                     <span v-if="owner ? x.status?.workspace && !x.host : !x.host" class="component-about component-unavailable" :data-testid="`feature-off-on-host-${x.id}`">{{ owner ? S.components.featureOffHere : S.components.featureOffOnHost }}</span>
-                    <!-- How it stands with other components (0143). -->
+                    <!-- How it stands with other components (0146). -->
                     <template v-if="featureRelations.get(x.id)">
                       <span v-if="featureRelations.get(x.id)!.needs.length" class="component-about" :class="{ 'component-unavailable': featureRelations.get(x.id)!.waitingFor.length }" :data-testid="`feature-needs-${x.id}`">{{ featureRelations.get(x.id)!.waitingFor.length ? S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) : S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
                       <span v-if="featureRelations.get(x.id)!.addsTo.length" class="component-about" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>

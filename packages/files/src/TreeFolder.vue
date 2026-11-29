@@ -11,7 +11,7 @@ import { shownName, TREE, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 
-/** A document with documents in it (0144): a page over another. */
+/** A document with documents in it (0147): a page over another. */
 const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5 12.5v-11h5'] };
 /** A folder's icon, drawn as files' are (FileIcon): closed, or open while its contents show. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
@@ -53,9 +53,9 @@ const NO_MARKS: FileMark[] = [];
 const marksFor = (path: string): FileMark[] => marks.value.get(path) ?? NO_MARKS;
 const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside.value.side}` : '');
 const fileRow = (f: TreeFile) => ({ path: f.path, folder: false });
-/** What a folder's row is called: its text's title, where it has text of its own (0144); else its name. */
+/** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
-/** A folder's name clicked: its text opened, where it has one (0144); else the folder shown (its corkboard, its outline). */
+/** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline). */
 const clickFolder = (f: Folder) => (f.text?.type ? t.select(f.text.path) : t.openFolder(f.path));
 const folderRow = (f: Folder) => ({ path: f.path, folder: true });
 </script>

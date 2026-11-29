@@ -95,11 +95,11 @@ export interface FeatureStatus {
   companions: string[];
   /** You: this host's person's identity ID, whose own files you write; null until you have one. */
   me: string | null;
-  /** The components its host half requires (0143): on only while they are. Absent from a host from before them. */
+  /** The components its host half requires (0146): on only while they are. Absent from a host from before them. */
   requires?: string[];
-  /** The extension points its host half offers, as `id@version` (0143). */
+  /** The extension points its host half offers, as `id@version` (0146). */
   provides?: string[];
-  /** The extension points its host half contributes to, as `id@version` (0143). */
+  /** The extension points its host half contributes to, as `id@version` (0146). */
   contributes?: string[];
 }
 

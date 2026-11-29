@@ -19,7 +19,7 @@ export interface DocumentCard {
   target: number | null;
 }
 
-/** A folder's card: its documents and their words, all through it; its own text's synopsis, where it has text (0144). */
+/** A folder's card: its documents and their words, all through it; its own text's synopsis, where it has text (0147). */
 export interface FolderCard {
   documents: number;
   words: number;
@@ -32,7 +32,7 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
   const all = await ctx.list();
-  // Each folder's own text (0144), as the core says: by folder, asked once.
+  // Each folder's own text (0147), as the core says: by folder, asked once.
   const texts = new Map<string, string | null>();
   const textOf = (sub: string): string | null => {
     if (!texts.has(sub)) {

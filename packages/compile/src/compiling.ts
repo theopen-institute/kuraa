@@ -87,7 +87,7 @@ export function optionsOf(folder: string, request: Json): Options {
   };
 }
 
-/** A folder's own text (0144), as the core says, where it says (a core from before it says none). */
+/** A folder's own text (0147), as the core says, where it says (a core from before it says none). */
 const folderTexts = (ctx: FeatureContext) => (folder: string, names: readonly string[]) => ctx.folderText?.(folder, names) ?? null;
 
 /** A file's text as it is now: its open room's, else its file's. */
@@ -173,7 +173,7 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
     }
     const text = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (text === null) return `${i.path} could not be read.`;
-    // A folder's own text (0144) has no heading of its own: its folder's is its title.
+    // A folder's own text (0147) has no heading of its own: its folder's is its title.
     parts.push({ kind: 'document', level: i.level, title: i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null, text });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;

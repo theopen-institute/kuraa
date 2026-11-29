@@ -1,4 +1,4 @@
-// What a folder's Scrivenings show (docs/decisions/0145-scrivenings.md): its
+// What a folder's Scrivenings show (docs/decisions/0148-scrivenings.md): its
 // documents all through it, in the tree's order; folders with text by their text,
 // folders without by a heading; nothing for a folder with no documents.
 import { describe, expect, it } from 'vitest';

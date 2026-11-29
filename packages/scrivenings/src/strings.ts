@@ -1,4 +1,4 @@
-// What Scrivenings says (0145), in one place, as the client's strings are.
+// What Scrivenings says (0148), in one place, as the client's strings are.
 export const S = {
   label: 'Scrivenings',
   description: 'A folder’s documents, all through it, as one text to write in: each document where the file tree has it, edited in place.',

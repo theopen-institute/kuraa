@@ -161,13 +161,13 @@ describe('features', () => {
     expect(() => checkFeatures([{ ...marksFeature, companions: ['marks'] }])).toThrow(/suffix/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, extension: 'json' } }])).toThrow(/extension/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, companion: '.other' } }])).toThrow(/not one of its companions/);
-    // Extension points (0143): its own only under its id; what it requires, other features, in no loop.
+    // Extension points (0146): its own only under its id; what it requires, other features, in no loop.
     expect(() => checkFeatures([{ ...markLengthsFeature, provides: [MARK_NOTES] }])).toThrow(/provides marks\.notes, which is not under its own id/);
     expect(() => checkFeatures([{ ...marksFeature, requires: ['marks'] }])).toThrow(/other features' ids/);
     expect(() => checkFeatures([{ ...marksFeature, requires: ['mark-lengths'] }, { ...markLengthsFeature, requires: ['marks'] }])).toThrow(/require each other.*marks requires mark-lengths requires marks/);
   });
 
-  it('gives a feature what the features on contribute to its own points, and only while they are on (0143)', async () => {
+  it('gives a feature what the features on contribute to its own points, and only while they are on (0146)', async () => {
     const broken = defineFeature({ id: 'broken', label: 'Broken', contributes: [contribute(MARK_NOTES, { note: () => { throw new Error('no note'); } })] });
     await running.close();
     running = await startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature, broken] });
@@ -191,7 +191,7 @@ describe('features', () => {
     expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
   });
 
-  it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0143)', async () => {
+  it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0146)', async () => {
     const POINT = extensionPoint<{ hello: string }>('listener.hellos', 1);
     const heard: string[][] = [];
     const listener = defineFeature({

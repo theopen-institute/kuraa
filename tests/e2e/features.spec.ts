@@ -120,7 +120,7 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
 
-test('Settings says which components build on which (0143)', async ({ page }) => {
+test('Settings says which components build on which (0146)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await openComponents(page);
   // Mark lengths contributes to a point of the marks example's own: each says so, whether or not either is on.

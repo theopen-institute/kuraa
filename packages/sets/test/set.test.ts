@@ -41,6 +41,7 @@ describe('a set’s file', () => {
       '    group: stage',
       '  - type: list',
       '    body: false',
+      '    titleAt: 2',
       '    filter:',
       '      - { key: done, op: unchecked }',
       '      - { key: due, op: sometimes }',
@@ -54,11 +55,15 @@ describe('a set’s file', () => {
     ]);
     expect(s.list).toEqual({
       body: false,
+      titleAt: 2,
       filters: [{ key: 'done', op: 'unchecked', value: null }, { key: 'stage', op: 'is', value: 'doing' }],
       sort: { key: 'due', descending: true },
     });
     // Nothing a set can read: none of either, not an error.
-    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, filters: [], sort: null } });
+    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, titleAt: 0, filters: [], sort: null } });
+    // A title's place that is no place: first.
+    expect(readSet('x', 'views: [{ type: list, titleAt: -1 }]').list.titleAt).toBe(0);
+    expect(readSet('x', 'views: [{ type: list, titleAt: one }]').list.titleAt).toBe(0);
   });
 
   it('changes only what changed: comments, other views and unknown keys kept', () => {
@@ -88,6 +93,10 @@ describe('a set’s file', () => {
     expect(text).toContain('name: Open ones');
     expect(readSet('t', text).list.sort).toEqual({ key: 'done', descending: false });
     expect(readSet('t', text).list.filters).toEqual(s.list.filters);
+    // The title moved after the first column: said in the list, and read back.
+    const moved = writeSet({ ...s, list: { ...s.list, titleAt: 1 } }, was);
+    expect(moved).toContain('name: Open ones');
+    expect(readSet('t', moved).list.titleAt).toBe(1);
     // Unchanged: as it was, byte for byte.
     expect(writeSet(s, was)).toBe(was);
   });

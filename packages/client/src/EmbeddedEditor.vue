@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document's live editor drawn inside a component's view (0145: several
+// A document's live editor drawn inside a component's view (0148: several
 // documents edited as one, Scrivener's Scrivenings), through the contract's
 // `mountEditor`: the core's own editor, as the open document has it (its room,
 // its format's editor, the features' parts), in its embedded form: no scrolling

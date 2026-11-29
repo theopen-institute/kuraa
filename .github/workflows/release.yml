@@ -14,7 +14,7 @@
 #           environment, which holds the signing secrets; started once (the job
 #           fails if its hub does not come up), then added to the draft
 #   manifests  what the release tells installed copies: latest.json (the app's
-#           updater) and the .yml files copies of the Electron app read, which
+#           updater, with where the release's notes are: its page here) and the .yml files copies of the Electron app read, which
 #           name the same builds, so they update to this app
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
@@ -22,6 +22,15 @@
 #           run with --auto-update, update to it within hours (they look only
 #           at the latest published release). If a build fails, the draft
 #           stays a draft.
+#   failed  says the release was not published, if a job failed or the run was
+#           cancelled
+#
+# Each release is one deployment to the `release` environment, which says how it
+# stands: made in progress by draft (linking to this run), a success once publish
+# has published it (linking to the release), a failure if it was not. The jobs
+# that take the environment's signing secrets make none of their own
+# (deployment: false): that environment is where those secrets are, not a
+# deployment each.
 name: Release
 
 on:
@@ -76,6 +85,9 @@ jobs:
       TAG: ${{ needs.tag.outputs.tag }}
     permissions:
       contents: write
+      deployments: write
+    outputs:
+      deployment: ${{ steps.deployment.outputs.id }}
     steps:
       # Made once, here: the three builds each add to it, rather than each making one.
       - name: A draft release for the tag
@@ -85,10 +97,24 @@ jobs:
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "Kuraa ${TAG#v}" $pre
+      # The release's deployment, in progress until publish (or failed) says otherwise: what the repository's
+      # Deployments show while the builds go on.
+      - name: The release's deployment, in progress
+        id: deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(jq -n --arg ref "$TAG" --arg d "Kuraa ${TAG#v}" '{ref: $ref, environment: "release", description: $d, auto_merge: false, required_contexts: [], production_environment: true}' \
+            | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v}" > /dev/null
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [tag, draft]
-    environment: release
+    environment:
+      name: release
+      deployment: false
     permissions:
       contents: write
     strategy:
@@ -209,6 +235,9 @@ jobs:
             fi
             cp "$B"/latest-*.json "$B"/electron-*.json manifests/
           fi
+          # Its code on its own, signed (code-package.mjs, 0145): the files for the draft, its part of latest.json.
+          cp "$B"/code/Kuraa-*-code-* out/
+          cp "$B"/code/code-*.json manifests/
           ls -l out manifests
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -255,7 +284,9 @@ jobs:
   # signs the archive the build made.
   server-key:
     needs: [tag, draft]
-    environment: release
+    environment:
+      name: release
+      deployment: false
     runs-on: ubuntu-latest
     outputs:
       public: ${{ steps.public.outputs.pem }}
@@ -302,7 +333,9 @@ jobs:
 
   server-sign:
     needs: [tag, server]
-    environment: release
+    environment:
+      name: release
+      deployment: false
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -355,14 +388,41 @@ jobs:
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" server/kuraa-server-*.tar.gz*
 
   publish:
-    needs: [tag, build, manifests, server-sign]
+    needs: [tag, draft, build, manifests, server-sign]
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
     permissions:
       contents: write
+      deployments: write
     steps:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+      - name: The release's deployment, a success, linking to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.draft.outputs.deployment }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=success -f environment_url="$url" -f log_url="$RUN" -f description="Kuraa ${TAG#v} published" > /dev/null
+
+  # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft).
+  failed:
+    needs: [tag, draft, build, manifests, server-key, server, server-sign, publish]
+    if: always() && needs.draft.outputs.deployment != '' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    permissions:
+      deployments: write
+    steps:
+      - name: The release's deployment, a failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.draft.outputs.deployment }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=failure -f log_url="$RUN" -f description="Kuraa ${TAG#v} not published: a job failed or was cancelled (the release stays a draft)" > /dev/null

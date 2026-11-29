@@ -58,12 +58,12 @@ export interface FeatureHostOptions {
   marksChanged?(): void;
   /** A workspace file's type, as the client opens it (0123). */
   typeOf(path: string): DocumentType | undefined;
-  /** Navigation's order and place, and ＋'s new document, for every feature (0144). */
+  /** Navigation's order and place, and ＋'s new document, for every feature (0147). */
   order?(folder: string): string[] | null;
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   deleteFile?(path: string): Promise<void>;
-  /** A document's editor drawn by a component (0145). */
+  /** A document's editor drawn by a component (0148). */
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
 }
 
@@ -173,7 +173,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     marksChanged: () => o.marksChanged?.(),
     typeOf: (p) => o.typeOf(p),
     changed: () => void load(),
-    // Components' own points (0143): what the client halves in use bring, each guarded.
+    // Components' own points (0146): what the client halves in use bring, each guarded.
     contributions: (feature, point) => contributionsTo(feature, point, features.value.map((f) => f.feature), (from, e) => {
       console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
     }),
@@ -183,7 +183,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       contributionListeners.set(feature, set);
       return () => set.delete(fn);
     },
-    // A folder's own text (0144): the first client half in use that says.
+    // A folder's own text (0147): the first client half in use that says.
     folderText: (folder, names) => {
       for (const f of features.value) {
         if (!f.feature.folderText) continue;
@@ -208,7 +208,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return o.mountEditor(element, path, opts);
     },
   };
-  /** Told, by feature, when the client halves in use change, so contributions to its points may have (0143). */
+  /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
   const contexts = new FeatureContexts(app, messages, () => status.value);
 
@@ -216,7 +216,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const features = computed(() => activeFeatures(o.clients(), status.value, hidden.value, contexts));
   /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(o.clients(), status.value, [], contexts));
-  /** How each feature stands with the others (0143): what it needs, adds to, and what builds on it, for Settings › Components. */
+  /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   const relations = computed(() => featureRelations(status.value, o.clients(), hidden.value));
   // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
   watch(() => features.value.map((f) => f.feature.id).join(' '), () => {

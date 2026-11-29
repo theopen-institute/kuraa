@@ -163,7 +163,7 @@ const fh = useFeatureHost({
   },
   showFolder: (folder, view) => showFolder(folder, view),
   filesChanged: () => void refreshTree(),
-  // Navigation's order and place, and ＋'s new document (0144): every feature's, as navigation's.
+  // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
   order: (folder) => navApp.order(folder),
   place: (p, folder, names) => navApp.place(p, folder, names),
   newFile: (folder) => navApp.newFile(folder),
@@ -171,7 +171,7 @@ const fh = useFeatureHost({
     await api.value.deleteFile(p);
     await refreshTree(path.value === p || path.value?.startsWith(`${p}/`) ? null : undefined);
   },
-  // A document's editor drawn by a component (0145): the app's own, embedded.
+  // A document's editor drawn by a component (0148): the app's own, embedded.
   mountEditor: (element, p, o) => mountEmbedded(element, p, o),
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
@@ -728,9 +728,12 @@ onMounted(() => {
     if (!settingsOpen.value) openSettings();
   });
   props.shell.onOpenFolder?.(() => void openFolder());
-  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now.
-  props.shell.onUpdateReady?.((version) => {
-    notice.value = { kind: 'info', text: S.app.updateReady(version), actions: [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }] };
+  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
+  // is in its release notes, which open in the browser (0143).
+  props.shell.onUpdateReady?.((version, notes) => {
+    const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
+    if (notes && /^https:\/\//i.test(notes)) actions.push({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
+    notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
   });
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
@@ -991,7 +994,7 @@ function openLink(href: string) {
 }
 
 /**
- * A document's live editor drawn in a component's element (0145: `mountEditor`): the app's own editor, embedded
+ * A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own editor, embedded
  * (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs, the
  * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
  */

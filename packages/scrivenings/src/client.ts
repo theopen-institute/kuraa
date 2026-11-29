@@ -1,4 +1,4 @@
-// Scrivenings' client half (0145): a folder view, beside the corkboard and the
+// Scrivenings' client half (0148): a folder view, beside the corkboard and the
 // outline, offered for every folder: its documents as one text, each written in
 // where it stands.
 import { createApp } from 'vue';

@@ -1,4 +1,4 @@
-# 0144 · Documents in documents
+# 0147 · Documents in documents
 
 **Status: built** (a folder's own text, everywhere through the core; New document inside, a document
 dropped onto another, Add text to this folder; Split at cursor; Merge with next document). A
@@ -13,7 +13,7 @@ The owner, of the gap analysis against Scrivener, which put this first among wha
 >
 > "Propose how to implement this, as a component (as always)"
 
-and, the extension points it needed in place ([0143](0143-components-own-extension-points.md)):
+and, the extension points it needed in place ([0146](0146-components-own-extension-points.md)):
 *"okay, keep going."*
 
 ## What is decided
@@ -37,7 +37,7 @@ in it. A folder given text is the same thing. Plain files, as Quarto and Hugo re
 (`folderText(folder, names)`, on either half: the name of the folder's text among what is directly in
 it, or null); the core asks those in use in turn, takes the first answer, and gives it to every
 component (`FeatureClientContext.folderText`, `FeatureContext.folderText`). This is the core's,
-not the file tree's to offer (0143's rule of thumb): the tree, the corkboard and Compile all need it.
+not the file tree's to offer (0146's rule of thumb): the tree, the corkboard and Compile all need it.
 `@kuraa/subdocuments` answers with the folder's `index` document. Turned off, nothing changes in any
 file: `index.md` is a document like any other again.
 
@@ -60,7 +60,7 @@ How each shows it:
 - **A document dropped onto another** in the file tree, onto the middle of its row: the one dropped
   onto gets documents in it, and the one dropped goes in. The tree takes drops onto a folder and
   between rows itself; onto a document, a component does: this is `files.rows`, the tree's extension
-  point (0143), and `@kuraa/subdocuments` contributes to it. Its contribution reaches the component's
+  point (0146), and `@kuraa/subdocuments` contributes to it. Its contribution reaches the component's
   own context through `activate`, as a contribution is declared with its feature, once.
 - **Add text to this folder** (a folder's right-click menu): `index.md` made, titled by the folder's
   name, and opened. A folder with text has **Show what is in it** instead (its corkboard or outline,
@@ -97,7 +97,7 @@ after one, and its folder's names in the tree's order), `GET text?path=` (a docu
 
 ## Not yet
 
-- **Comments following a split** (0143's `subdocuments.split`, its step 3). Comments are each person's
+- **Comments following a split** (0146's `subdocuments.split`, its step 3). Comments are each person's
   own file, changed only from their own devices, and while the document is open its comments are kept
   in its room, written by the room: the device that splits can move neither someone else's comments
   nor, from its host half, its own on a document open in a room. The trailer every split commits is in

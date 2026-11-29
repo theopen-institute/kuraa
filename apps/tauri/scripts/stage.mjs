@@ -39,7 +39,7 @@ const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), '
 rmSync(BUILD, { recursive: true, force: true });
 const page = { bundle: true, platform: 'browser', format: 'iife', target: ['safari15', 'chrome110', 'firefox115'], logLevel: 'warning', legalComments: 'none' };
 await build({ ...page, entryPoints: [join(APP, 'src/bridge.ts')], outfile: join(BUILD, 'bridge.js') });
-await build({ ...page, entryPoints: [join(APP, 'src/updates-bridge.ts')], outfile: join(BUILD, 'updates-bridge.js'), define: { __KURAA_VERSION__: JSON.stringify(version) } });
+await build({ ...page, entryPoints: [join(APP, 'src/updates-bridge.ts')], outfile: join(BUILD, 'updates-bridge.js') });
 mkdirSync(join(BUILD, 'pages'), { recursive: true });
 for (const p of ['starting.html', 'launcher.html', 'closing.html', 'updates.html']) cpSync(join(APP, 'pages', p), join(BUILD, 'pages', p));
 if (onlyBridge) {
@@ -60,13 +60,15 @@ function packageDir(pkg) {
   const from = createRequire(join(ROOT, 'packages/host/package.json'));
   return dirname(createRequire(from.resolve('hyperdht')).resolve(`${pkg}/package.json`));
 }
-// Native addons load from native/<platform>-<arch>/ beside the bundle, as in the Electron app and the server.
+// Native addons load from native/<platform>-<arch>/ beside the bundle, as in the Electron app and the server; or
+// from where the shell says (KURAA_NATIVE_DIR): code downloaded on its own runs from elsewhere, with the shell's
+// native addons (0145).
 const nativeAddons = {
   name: 'native-addons',
   setup(b) {
     b.onLoad({ filter: new RegExp(`[\\\\/](${NATIVE.join('|')})[\\\\/]binding\\.js$`) }, (args) => {
       const pkg = NATIVE.find((n) => args.path.includes(n));
-      return { loader: 'js', contents: `module.exports = require(require('node:path').join(__dirname, 'native', process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
+      return { loader: 'js', contents: `const path = require('node:path'); module.exports = require(path.join(process.env.KURAA_NATIVE_DIR || path.join(__dirname, 'native'), process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
   },
 };

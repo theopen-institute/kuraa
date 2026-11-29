@@ -32,7 +32,7 @@ const running = await startHost({
   host: '127.0.0.1',
   token: E2E.token,
   run: { engines: ['r'], components: standardRunComponents, allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
-  // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0143), off until a test turns them on for the workspace.
+  // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
   features: [...standardFeatures, marksFeature, markLengthsFeature],
   staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
   timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },

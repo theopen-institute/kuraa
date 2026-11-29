@@ -1,4 +1,4 @@
-// The file tree's contract (docs/decisions/0143-components-own-extension-points.md):
+// The file tree's contract (docs/decisions/0146-components-own-extension-points.md):
 // what other components may use of @kuraa/files. Plain data and pure functions,
 // no framework and no state: the folders and files in the order the tree shows
 // them (0093), for a corkboard, a set's list, a book. A component imports
@@ -31,7 +31,7 @@ export function inOrder<T extends { name: string }>(byName: readonly T[], order:
 }
 
 /**
- * What the tree does with a row dropped onto a document's row (0143, 0144):
+ * What the tree does with a row dropped onto a document's row (0146, 0147):
  * the tree itself moves what is dropped onto a folder, and places what is
  * dropped between rows; onto a document, it does nothing of its own. A
  * contribution may take such drops (`files.rows`): the first whose `canDrop`
@@ -45,7 +45,7 @@ export interface RowExtension {
   drop?(dragged: string, onto: string): Promise<boolean>;
 }
 
-/** The tree's rows (0143): `contribute(ROWS, { canDrop, drop })`. */
+/** The tree's rows (0146): `contribute(ROWS, { canDrop, drop })`. */
 export const ROWS = extensionPoint<RowExtension>('files.rows', 1);
 
 /** A row's content: a folder, or a file. */
@@ -56,7 +56,7 @@ export interface Folder {
   path: string;
   folders: Map<string, Folder>;
   files: TreeFile[];
-  /** Its own text (0144: a document with documents in it), kept apart from what is in it; absent for none. */
+  /** Its own text (0147: a document with documents in it), kept apart from what is in it; absent for none. */
   text?: TreeFile;
   /** What is in it, in the order shown (0093): as arranged, where it has an order; then by name, folders first. */
   children: Child[];
@@ -65,7 +65,7 @@ export interface Folder {
 /** A folder's order, as people arranged it: the names of what is in it ('' the top level); null where it has none. */
 export type Orders = (folder: string) => readonly string[] | null;
 
-/** The name of a folder's own text among the names in it (0144), as the core says (`folderText`); null for none. */
+/** The name of a folder's own text among the names in it (0147), as the core says (`folderText`); null for none. */
 export type FolderTexts = (folder: string, names: readonly string[]) => string | null;
 
 /**
@@ -81,7 +81,7 @@ const PLACEHOLDER = '.gitkeep';
 
 /**
  * The workspace's files as folders, each one's children in the order shown; a
- * folder's own text (0144), where `texts` names one, kept as its `text`, not
+ * folder's own text (0147), where `texts` names one, kept as its `text`, not
  * among its children. The top level has none.
  */
 export function buildTree(files: TreeFile[], orders: Orders = () => null, texts: FolderTexts = () => null): Folder {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A folder's Scrivenings (0145): its documents, all through it, one after
+// A folder's Scrivenings (0148): its documents, all through it, one after
 // another as one text, each written in where it stands. Each is the core's own
 // editor for that document (`mountEditor`), made once it comes near the screen
 // (a book of a hundred documents opens a hundred rooms only as it is read

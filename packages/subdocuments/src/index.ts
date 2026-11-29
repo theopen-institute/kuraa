@@ -1,4 +1,4 @@
-// Documents in documents (docs/decisions/0144-documents-in-documents.md): a
+// Documents in documents (docs/decisions/0147-documents-in-documents.md): a
 // document can have documents in it, and a folder a text of its own. Both are a
 // folder with its text in it, as `index.md` (./contract); the core gives every
 // view that text (`folderText`), so the file tree shows the folder as its text,
@@ -81,7 +81,7 @@ export const subdocumentsFeature = defineFeature({
   label: S.label,
   description: S.description,
   onByDefault: true,
-  // A folder's own text (0144): its index.md, for every view through the core.
+  // A folder's own text (0147): its index.md, for every view through the core.
   folderText: (_folder, names) => folderTextName(names),
   open(ctx) {
     // Its client halves know which folders have text: told again when files change.
@@ -133,7 +133,7 @@ export const subdocumentsFeature = defineFeature({
             const paths = await ctx.list();
             const ext = nameOf(path).includes('.') ? nameOf(path).slice(nameOf(path).lastIndexOf('.')) : '.md';
             const made = pathForTitle(title, ext, folder ? `${folder}/` : '', paths);
-            // The split is said in its commit, for every device (0143: what follows a split).
+            // The split is said in its commit, for every device (0146: what follows a split).
             const message = `Split ${made} from ${path}\n\nKuraa-Split: ${path} -> ${made}`;
             const { created } = await ctx.create([{ path: made, text }], { message, by: person });
             if (!created.includes(made)) return { status: 409, body: { message: `${made} was not made` } };

@@ -55,7 +55,7 @@ describe('features in the client', () => {
     expect(heard).toEqual([[{ n: 1 }, 'x.md']]);
   });
 
-  it('are not used while a feature they require is hidden by this person (0143)', () => {
+  it('are not used while a feature they require is hidden by this person (0146)', () => {
     const a = defineClientFeature({ id: 'a' });
     const b = defineClientFeature({ id: 'b' });
     const c = defineClientFeature({ id: 'c' });
@@ -68,7 +68,7 @@ describe('features in the client', () => {
     expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], [], contexts)).toEqual([]);
   });
 
-  it('read what the features in use contribute to their own points through their context (0143)', () => {
+  it('read what the features in use contribute to their own points through their context (0146)', () => {
     const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
     const rows = defineClientFeature({ id: 'rows', provides: [ROWS] });
     const stars = defineClientFeature({ id: 'stars', contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
@@ -89,7 +89,7 @@ describe('features in the client', () => {
     expect(() => list[1]!.ctx.contributions!(ROWS)).toThrow(/stars asks for the contributions to rows\.badges@1, which it does not offer/);
   });
 
-  it('say how each stands with the others: what it needs, adds to, and what builds on it (0143)', () => {
+  it('say how each stands with the others: what it needs, adds to, and what builds on it (0146)', () => {
     const ROWS = extensionPoint<object>('files.rows', 2);
     const OLD = extensionPoint<object>('files.rows', 1);
     const files = defineClientFeature({ id: 'files', provides: [ROWS] });

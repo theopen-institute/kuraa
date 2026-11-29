@@ -1,8 +1,8 @@
-# 0143 · Components' own extension points
+# 0146 · Components' own extension points
 
 **Status: steps 1 and 2 built** (the contract and its registry on both halves, Settings, `/contract`
 entries and their lint rule, the example's point; `files.rows`, with documents in documents,
-[0144](0144-documents-in-documents.md)). Step 3, comments following a split, waits: see its section. A component may offer **extension points** of its own, which other components
+[0147](0147-documents-in-documents.md)). Step 3, comments following a split, waits: see its section. A component may offer **extension points** of its own, which other components
 contribute to, as the core offers hooks today. The core keeps them in one registry, checks their
 versions, gives each point's component only the contributions of components in use, and shows in
 Settings which components build on which. Components import each other only through a `/contract`
@@ -241,11 +241,11 @@ splits among commits brought in (its `merge` event) as among its own.
    lengths** (`markLengthsFeature`), builds on it, adding each mark's length; the browser tests' host
    has both. The lint rule, with the corkboard's, the set list's, the import's and Compile's shared
    code moved into `/contract` entries.
-2. *Built.* `files.rows`, with `@kuraa/subdocuments` ([0144](0144-documents-in-documents.md)): the tree
+2. *Built.* `files.rows`, with `@kuraa/subdocuments` ([0147](0147-documents-in-documents.md)): the tree
    asks the contributions whether a row may be dropped onto a document's, shows it, and gives the drop
    to the first that takes it.
 3. *Waiting.* `subdocuments.split`, with `@kuraa/annotations`, and trailers in `FeatureHistory.log`.
-   Building 0144 showed what the point alone cannot do: while a document is open, its comments are
+   Building 0147 showed what the point alone cannot do: while a document is open, its comments are
    kept in its room and written by the room, so not even a person's own device can move them from a
    host half; and nobody's device can move anyone else's. Each split commits its trailer
    (`Kuraa-Split: <from> -> <to>`), so the point can be added without changing splits; what it waits on

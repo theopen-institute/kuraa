@@ -8,6 +8,8 @@ fn main() {
     let test = std::env::var_os("CARGO_FEATURE_TEST_CONTROL").is_some();
     // A pattern of our own: Tauri then leaves it to us to say when to look again.
     println!("cargo:rerun-if-changed=capabilities");
+    // The shell's fingerprint, built in (src/code.rs, scripts/build.mjs; decision 0145).
+    println!("cargo:rerun-if-env-changed=KURAA_SHELL");
     let capabilities = if test { "./capabilities/**/*.json" } else { "./capabilities/*.json" };
     let commands: &'static [&'static str] = if test { &WITH_TESTS } else { &WITH_TESTS[..WITH_TESTS.len() - 1] };
     tauri_build::try_build(tauri_build::Attributes::new().capabilities_path_pattern(capabilities).app_manifest(tauri_build::AppManifest::new().commands(commands))).expect("the app's build");

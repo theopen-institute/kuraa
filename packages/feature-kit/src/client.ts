@@ -77,19 +77,19 @@ export interface ClientFeature {
    */
   folderViews?: FolderView[];
   /**
-   * Extension points of its own (0143), client side: tokens made with
+   * Extension points of its own (0146), client side: tokens made with
    * extensionPoint() under its own id (`files.rows`), for other components'
    * client halves to contribute to; it reads them with `ctx.contributions(point)`.
    */
   provides?: ExtensionPoint[];
   /**
-   * What it brings to other components' client points (0143):
+   * What it brings to other components' client points (0146):
    * `contribute(point, …)`. Used only while both are in use (on, and not
    * hidden by this person). What it requires is its host half's (`requires`).
    */
   contributes?: Contribution[];
   /**
-   * Which file in a folder is the folder's own text (0144: a document with
+   * Which file in a folder is the folder's own text (0147: a document with
    * documents in it, as `chapter/index.md`), by its name among `names` (what
    * is directly in the folder); null for none. The core asks the features in
    * use in turn and takes the first answer, and gives it to every view and
@@ -332,7 +332,7 @@ export interface FeatureClientContext {
    */
   typeOf(path: string): DocumentType | undefined;
   /**
-   * What the components in use contribute to one of its own points (0143), in
+   * What the components in use contribute to one of its own points (0146), in
    * the order components are listed: each function guarded, so one that throws
    * or rejects is logged and says nothing (undefined). Throws if it does not
    * offer the point (`provides`). Absent in a core from before them.
@@ -341,30 +341,30 @@ export interface FeatureClientContext {
   /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
   onContributions?(fn: () => void): () => void;
   /**
-   * The name of the file that is a folder's own text (0144), among `names`
+   * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.
    * Absent in a core from before it.
    */
   folderText?(folder: string, names: readonly string[]): string | null;
-  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. Absent in a core from before it (0144). */
+  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. Absent in a core from before it (0147). */
   order?(folder: string): string[] | null;
   /**
    * Put a file or folder in a folder ('' the top) at a place, as navigation
    * does (0093): moved there if it is elsewhere, the folder's order made
-   * `names`. Whether it was done. Absent in a core from before it (0144).
+   * `names`. Whether it was done. Absent in a core from before it (0147).
    */
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
-  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. Absent in a core from before it (0144). */
+  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. Absent in a core from before it (0147). */
   newFile?(folder?: string): Promise<string | null>;
   /**
    * Delete a file (or a folder, all in it), as navigation's Delete… does once
-   * the person says so, without asking: the feature has asked (0144: merging).
+   * the person says so, without asking: the feature has asked (0147: merging).
    * Committed; anyone with it open is told. Rejects, saying why, where it
    * cannot be. Absent in a core from before it.
    */
   deleteFile?(path: string): Promise<void>;
   /**
-   * A document's live editor, drawn in `element` (0145: several documents
+   * A document's live editor, drawn in `element` (0148: several documents
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
@@ -374,7 +374,7 @@ export interface FeatureClientContext {
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
 }
 
-/** A document's editor drawn by a component (`mountEditor`, 0145). */
+/** A document's editor drawn by a component (`mountEditor`, 0148). */
 export interface EmbeddedEditor {
   /** Its view, once the document is open; null until then (and after it is taken down). */
   view(): EditorView | null;

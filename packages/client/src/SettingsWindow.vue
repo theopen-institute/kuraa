@@ -66,7 +66,7 @@ const props = defineProps<{
   /** Turn a feature on or off for the workspace (the app's: it goes through if Settings closes meanwhile). */
   turnFeature?: (id: string, on: boolean) => Promise<void>;
   featureParts?: ActiveFeature[];
-  /** How each feature stands with the others (0143): what it needs, adds to, and what builds on it. */
+  /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
 }>();

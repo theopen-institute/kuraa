@@ -153,7 +153,7 @@ workspaces, **New file**, **Files…** and **Settings…**:
 by the core, which refuses keys something else has ([0091](docs/decisions/0091-the-feature-runtime-commands-and-places.md)).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
-through a `/contract` entry ([0143](docs/decisions/0143-components-own-extension-points.md)).
+through a `/contract` entry ([0146](docs/decisions/0146-components-own-extension-points.md)).
 
 Any folder can be **arranged by hand**: drag a file or folder between two rows of the file tree (a line
 shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain
@@ -193,11 +193,11 @@ heads the folder by that title, its text first. **New document inside** (a docum
 another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
 ⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
 with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
-and deletes it ([0144](docs/decisions/0144-documents-in-documents.md)).
+and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Scrivenings**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
-next, ↑ from a title back into the one before, and ↗ opens one on its own ([0145](docs/decisions/0145-scrivenings.md)).
+next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-scrivenings.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
@@ -806,14 +806,25 @@ The app updates itself ([decisions 0051](docs/decisions/0051-the-app-updates-its
 [0127](docs/decisions/0127-a-tauri-shell.md)): it looks for a newer release a minute after starting and
 every four hours (and from **Check for Updates…** in its menu, which stays open and shows the download's
 progress, then offers **Restart Now**), downloads it in the background, and puts it in place when it
-quits; the page offers **Restart now**. It also looks at once when a device of a workspace runs a newer
-kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
+quits; the page offers **Restart now**. Both offer the release's notes, in the browser
+([0143](docs/decisions/0143-an-updates-release-notes.md)). It also looks at once when a device of a
+workspace runs a newer kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub
 Releases (each release's `latest.json`), or an https URL of a folder holding `latest.json` and the
-updates. It takes only updates signed with the key whose public half is built in
-(`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
+updates. Its `latest.json` says where the release's notes are: the GitHub release's page, or, for a
+folder, the https URL in `KURAA_RELEASE_NOTES` when the manifests are made. It takes only updates
+signed with the key whose public half is built in (`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
 built does not update itself.
+
+**Code-only updates** ([0145](docs/decisions/0145-code-only-updates.md)): a release whose changes are
+all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
+Mac). Each release publishes, for each platform, its code (`Kuraa-<version>-code-<target>.tar.gz`), a
+manifest of it signed with the same key, and the fingerprint of the shell it runs on: the Rust program,
+its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
+whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
+start, checking it again each time; anything else (a change to the shell, a new Node) is the whole app.
+Code that does not start is marked bad: the app starts again with its own, and takes that release whole.
 
 Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
 `latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this

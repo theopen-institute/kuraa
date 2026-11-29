@@ -6,13 +6,16 @@
 // function the Electron app's window uses (update-view.ts), with its words.
 import { updateView, type UpdateChoice, type UpdateStatus, type UpdateView } from './update-view.js';
 
-declare const __KURAA_VERSION__: string;
-
 declare global {
   interface Window {
     __kuraaUpdates?: (status: UpdateStatus) => void;
+    /** The version of the code running: the shell's own, or code downloaded since (0145). Set by the shell before this runs. */
+    __kuraaVersion?: string;
   }
 }
+
+// Not built in: the shell carries this bridge, and its fingerprint (0145) would change at every release.
+const __KURAA_VERSION__ = String(window.__kuraaVersion ?? '');
 
 const invoke = (cmd: string, args?: Record<string, unknown>) => window.__TAURI_INTERNALS__?.invoke(cmd, args).catch(() => undefined);
 
@@ -23,6 +26,21 @@ window.__kuraaUpdates = (status) => {
   show?.(updateView(status, __KURAA_VERSION__));
 };
 
+// The window's height, one call at a time: calls made together may arrive in any order, and
+// Checking for updates… (no detail line) turning straight into Downloading… left the window at
+// the shorter height, its buttons cut off. The latest height asked for is the last one sent.
+let wanted: number | null = null;
+let sizing = false;
+const fit = async () => {
+  sizing = true;
+  let sent: number | null = null;
+  while (wanted !== null && wanted !== sent) {
+    sent = wanted;
+    await invoke('updates_size', { height: sent });
+  }
+  sizing = false;
+};
+
 Object.defineProperty(window, 'updates', {
   value: Object.freeze({
     onView: (fn: (v: UpdateView) => void) => {
@@ -31,6 +49,9 @@ Object.defineProperty(window, 'updates', {
       void invoke('updates_ready');
     },
     choose: (choice: UpdateChoice) => void invoke('updates_choose', { choice }),
-    size: (height: number) => void invoke('updates_size', { height }),
+    size: (height: number) => {
+      wanted = height;
+      if (!sizing) void fit();
+    },
   }),
 });

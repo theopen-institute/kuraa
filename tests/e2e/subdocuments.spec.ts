@@ -1,7 +1,7 @@
-// Documents in documents (docs/decisions/0144-documents-in-documents.md): a
+// Documents in documents (docs/decisions/0147-documents-in-documents.md): a
 // folder with text of its own is one row in the file tree, its text's title,
 // opening its text; New document inside a document; a document dropped onto
-// another (the tree's files.rows, 0143); Split at cursor and Merge with next.
+// another (the tree's files.rows, 0146); Split at cursor and Merge with next.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,7 +48,7 @@ test('a folder with text of its own is one row, its text’s title; New document
   expect(inScene()).toContain('title: Inside it');
 });
 
-test('a document dropped onto another goes inside it (the tree’s rows, 0143)', async ({ page }) => {
+test('a document dropped onto another goes inside it (the tree’s rows, 0146)', async ({ page }) => {
   const folder = `subdrop-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/boats.md`, 'Boats', 'Little ones.')).status).toBe(201);
   expect((await doc(`${folder}/coast.md`, 'Coast', 'The shore.')).status).toBe(201);

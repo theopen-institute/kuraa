@@ -1,4 +1,4 @@
-// Scrivenings (docs/decisions/0145-scrivenings.md): a folder's documents, all
+// Scrivenings (docs/decisions/0148-scrivenings.md): a folder's documents, all
 // through it, as one text in the main area, each written in where it stands (the
 // core's own editor, `mountEditor`), saved to its own file; ↓ at the end of one
 // goes on into the next one's title, ↑ from a title back to the end of the one

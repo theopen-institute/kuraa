@@ -58,7 +58,7 @@ const items = computed(() => {
   let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText?.(f, names) ?? null);
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
-    // A folder with text of its own (0144): its text's title.
+    // A folder with text of its own (0147): its text's title.
     if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER };
     const isDoc = !!c.file.type && !!ctx.typeOf(c.file.path)?.prose;
     return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: ctx.icon(c.file) };
@@ -269,7 +269,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           </footer>
         </template>
         <template v-else-if="i.kind === 'folder'">
-          <!-- A folder with text of its own (0144): its text's synopsis too. -->
+          <!-- A folder with text of its own (0147): its text's synopsis too. -->
           <p v-if="folderCard(i)?.synopsis" class="cork-synopsis cork-folder-synopsis" :data-testid="`card-synopsis:${i.path}`">{{ folderCard(i)!.synopsis }}</p>
           <p class="cork-muted">{{ S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</p>
         </template>

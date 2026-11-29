@@ -1,4 +1,4 @@
-// Documents in documents (docs/decisions/0144-documents-in-documents.md): where a
+// Documents in documents (docs/decisions/0147-documents-in-documents.md): where a
 // folder's text is, where a document goes when documents are put in it, and
 // splitting and merging, over Pandoc markdown as the editor has it.
 import { describe, expect, it } from 'vitest';

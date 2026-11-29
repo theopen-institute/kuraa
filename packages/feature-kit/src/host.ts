@@ -54,23 +54,23 @@ export interface HostFeature {
   /** Opened for each workspace where it is on; closed when it goes off, or the host stops. */
   open?(ctx: FeatureContext): FeatureSession;
   /**
-   * Extension points of its own (0143), host side: tokens made with
+   * Extension points of its own (0146), host side: tokens made with
    * extensionPoint() under its own id (`subdocuments.split`), for other
    * components' host halves to contribute to; it reads them with
    * `ctx.contributions(point)`.
    */
   provides?: ExtensionPoint[];
-  /** What it brings to other components' host points (0143): `contribute(point, …)`. Used only while both are on. */
+  /** What it brings to other components' host points (0146): `contribute(point, …)`. Used only while both are on. */
   contributes?: Contribution[];
   /**
-   * The components it is nothing without (0143), by id: it is on only while
+   * The components it is nothing without (0146), by id: it is on only while
    * every one of them is (all the way down), and Settings says so. Building on
    * a component needs none: a contribution is simply not asked for while the
    * component offering its point is off.
    */
   requires?: string[];
   /**
-   * Which file in a folder is the folder's own text (0144: a document with
+   * Which file in a folder is the folder's own text (0147: a document with
    * documents in it, as `chapter/index.md`), by its name among `names` (what
    * is directly in the folder); null for none. The core asks the features in
    * use in turn and takes the first answer, and gives it to every view and
@@ -343,7 +343,7 @@ export interface FeatureContext {
   tell(message: Json, path?: string): void;
   log(message: string): void;
   /**
-   * What the components on contribute to one of its own points (0143), in the
+   * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
    * rejects is logged and says nothing (undefined). Throws if it does not
    * offer the point (`provides`). Absent in a host from before them.
@@ -352,7 +352,7 @@ export interface FeatureContext {
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions?(fn: () => void): () => void;
   /**
-   * The name of the file that is a folder's own text (0144), among `names`
+   * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.
    * Absent in a core from before it.
    */

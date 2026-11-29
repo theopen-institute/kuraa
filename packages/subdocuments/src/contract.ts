@@ -1,5 +1,5 @@
-// Documents in documents' contract (docs/decisions/0144-documents-in-documents.md,
-// 0143): what other components may use of @kuraa/subdocuments. Plain data and
+// Documents in documents' contract (docs/decisions/0147-documents-in-documents.md,
+// 0146): what other components may use of @kuraa/subdocuments. Plain data and
 // pure functions, no framework and no state.
 //
 // A document with documents in it is a folder with text of its own: the text in

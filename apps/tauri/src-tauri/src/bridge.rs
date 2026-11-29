@@ -7,6 +7,7 @@
 use crate::shell::{self, Page, Shared};
 use crate::spelling;
 use crate::strings as S;
+use serde_json::{json, Value};
 use tauri::{AppHandle, LogicalSize, Manager, Webview};
 
 fn page(app: &AppHandle, webview: &Webview) -> Page {
@@ -74,11 +75,12 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// The version of an update downloaded, if one is: the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes } (where its release notes are, or null): the page asks when it starts.
 #[tauri::command]
-pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<String>, String> {
+pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
-    Ok(app.state::<Shared>().updates.ready())
+    let updates = &app.state::<Shared>().updates;
+    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes() })))
 }
 
 /// Save everything, quit, put the update in place and start again.
@@ -127,7 +129,7 @@ pub fn updates_ready(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
-/// A button of the updates window: Restart Now, or one that closes it (the download goes on).
+/// A button of the updates window: Restart Now, Release Notes, or one that closes it (the download goes on).
 #[tauri::command]
 pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Result<(), String> {
     if webview.label() != "updates" {
@@ -136,6 +138,9 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
     if choice == "restart" {
         let shell = app.state::<Shared>().inner().clone();
         shell.restart_to_update(&app);
+    } else if choice == "notes" {
+        // Release Notes: in the browser, the window staying open.
+        app.state::<Shared>().updates.open_notes(&app);
     } else if let Some(w) = app.get_webview_window("updates") {
         let _ = w.close();
     }

@@ -97,7 +97,7 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
       if (typeof f.room.extension !== 'string' || !/^\.[A-Za-z0-9][A-Za-z0-9._-]{0,20}$/.test(f.room.extension)) throw new Error(`${from}: its room's files need an extension (".json").`);
       if (typeof f.room.seed !== 'function' || typeof f.room.write !== 'function') throw new Error(`${from}: its room needs seed() and write().`);
     }
-    // Extension points (0143): its own under its id, contributions to points, and what it requires.
+    // Extension points (0146): its own under its id, contributions to points, and what it requires.
     const problem = extendingProblem(f as HostFeature);
     if (problem) throw new Error(`${from}: ${problem}.`);
     if (f.requires !== undefined && (!Array.isArray(f.requires) || f.requires.some((r) => typeof r !== 'string' || !FEATURE_ID.test(r) || r === f.id))) throw new Error(`${from}: what it requires is a list of other features' ids.`);
@@ -186,7 +186,7 @@ export class HostFeatures {
   private closed = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
-  /** Told when the features on change, so contributions to their points may have (0143): by feature. */
+  /** Told when the features on change, so contributions to their points may have (0146): by feature. */
   private readonly contributionListeners = new Map<string, Set<() => void>>();
 
   constructor(
@@ -225,7 +225,7 @@ export class HostFeatures {
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
-  /** On here: for the host and the workspace, and every feature it requires is on too (0143). */
+  /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
   isOn(id: string): boolean {
     return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.loaded.get(x)?.requires);
   }
@@ -268,7 +268,7 @@ export class HostFeatures {
     if ([...this.open.keys()].join(' ') !== wasOn) this.contributionsChanged();
   }
 
-  /** Tell the features on that listen that the features on changed (0143). A listener that fails is logged. */
+  /** Tell the features on that listen that the features on changed (0146). A listener that fails is logged. */
   private contributionsChanged(): void {
     for (const [id, set] of this.contributionListeners) {
       if (!this.open.has(id)) continue;
@@ -686,7 +686,7 @@ export class HostFeatures {
       }),
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
-      // Its own points' contributions, from the features on (0143), each guarded.
+      // Its own points' contributions, from the features on (0146), each guarded.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       }),
@@ -700,7 +700,7 @@ export class HostFeatures {
     };
   }
 
-  /** The name of a folder's own text (0144), as the first feature on that says; null for none. A feature that throws says nothing. */
+  /** The name of a folder's own text (0147), as the first feature on that says; null for none. A feature that throws says nothing. */
   folderText(folder: string, names: readonly string[]): string | null {
     for (const f of this.loaded.values()) {
       if (!f.folderText || !this.isOn(f.id)) continue;

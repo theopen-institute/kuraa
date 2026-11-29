@@ -426,7 +426,8 @@ impl Shell {
         let shell = self.clone();
         let app = app.clone();
         std::thread::spawn(move || {
-            if crate::updates::asks_password() {
+            // Code alone (0145) asks for nothing: it is in place already, and runs once the app starts again.
+            if shell.updates.asks_password() {
                 // A package: installed first, the app running as ever (the password asked for meanwhile), so one
                 // refused or failed stops nothing, and is said; once in place, the app quits as it always does
                 // (saving every workspace first) and starts again (0051, 0136).
@@ -512,7 +513,7 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     }
     if kind == "ready" {
         if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-ready", status["version"].clone());
+            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"] }));
         }
     }
 }
@@ -530,7 +531,9 @@ pub async fn show_updates(app: &AppHandle) {
             .minimizable(false)
             .maximizable(false)
             .visible(!shell.hidden)
-            .initialization_script(UPDATES_JS)
+            // The version of the code running (0145), which the bridge does not carry: the shell's fingerprint would
+            // change at every release.
+            .initialization_script(format!("window.__kuraaVersion={};\n{UPDATES_JS}", json!(crate::code::running(app).version)))
             .on_navigation(|url| is_app_url(url));
         if let Some(dir) = webview_data(app) {
             builder = builder.data_directory(dir);

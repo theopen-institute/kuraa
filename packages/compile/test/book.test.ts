@@ -37,7 +37,7 @@ describe('a folder’s book', () => {
   });
 });
 
-describe('a folder with text of its own (0144)', () => {
+describe('a folder with text of its own (0147)', () => {
   const entries = [
     { path: 'novel/one/index.md', title: 'Part One', book: true },
     { path: 'novel/one/a.md', title: 'Arrival', book: true },

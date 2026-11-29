@@ -1,0 +1,23 @@
+{
+  "name": "@kuraa/sets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./set": "./src/set.ts",
+    "./values": "./src/values.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/feature-ui": "workspace:*",
+    "@kuraa/files": "workspace:*",
+    "@kuraa/kernel": "workspace:*",
+    "vue": "^3.5.45",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@kuraa/format-pandoc": "workspace:*"
+  }
+}

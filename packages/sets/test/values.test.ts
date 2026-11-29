@@ -1,0 +1,81 @@
+// A document set's values (0141): a field read as its property's type, the
+// default where a document has none, filters and sorts.
+import { describe, expect, it } from 'vitest';
+import type { Property } from '../src/set.js';
+import { coerce, filtered, guessType, holds, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
+
+const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [] });
+const DONE = prop('done', 'checkbox', false);
+const DUE = prop('due', 'date');
+const POINTS = prop('points', 'number', 1);
+const TAGS = prop('tags', 'tags');
+const PROPS = [DONE, DUE, POINTS, TAGS];
+const item = (path: string, fields: SetItem['fields'], body = ''): SetItem => ({ path, title: typeof fields.title === 'string' ? fields.title : null, fields, body });
+const titleOf = (i: SetItem) => i.title ?? i.path;
+
+const A = item('a.md', { title: 'Buy milk', done: true, due: '2026-12-01', points: 3, tags: ['home'] }, 'Semi-skimmed.');
+const B = item('b.md', { title: 'Write report', due: '2026-11-30', tags: ['work', 'urgent'] }, 'The quarterly one.');
+const C = item('c.md', { title: 'Call Ana', done: 'no', points: '5' });
+
+describe('a set’s values', () => {
+  it('reads fields as their property’s type takes them', () => {
+    expect(coerce('yes', 'checkbox')).toBe(true);
+    expect(coerce('no', 'checkbox')).toBe(false);
+    expect(coerce('maybe', 'checkbox')).toBeNull();
+    expect(coerce('1,200', 'number')).toBe(1200);
+    expect(coerce('lots', 'number')).toBeNull();
+    expect(coerce('2026-12-01T10:00', 'date')).toBe('2026-12-01');
+    expect(coerce('a, b, a', 'tags')).toEqual(['a', 'b']);
+    expect(coerce(['x', 2], 'text')).toBe('x, 2');
+    expect(coerce({ nested: 1 }, 'text')).toBeNull();
+  });
+
+  it('takes a property’s default where a document has no field, and says it was taken', () => {
+    expect(valueOf(B, DONE)).toEqual({ value: false, imputed: true });
+    expect(valueOf(A, DONE)).toEqual({ value: true, imputed: false });
+    expect(valueOf(C, DONE)).toEqual({ value: false, imputed: false });
+    expect(valueOf(B, POINTS)).toEqual({ value: 1, imputed: true });
+    expect(valueOf(item('d.md', { done: null }), DONE)).toEqual({ value: false, imputed: true });
+  });
+
+  it('filters by every condition, on properties and on the title and text', () => {
+    const paths = (f: Parameters<typeof filtered>[1]) => filtered([A, B, C], f, PROPS, titleOf).map((i) => i.path).join(' ');
+    expect(paths([{ key: 'done', op: 'unchecked', value: null }])).toBe('b.md c.md');
+    expect(paths([{ key: 'done', op: 'checked', value: null }])).toBe('a.md');
+    expect(paths([{ key: 'due', op: 'lt', value: '2026-12-01' }])).toBe('b.md');
+    expect(paths([{ key: 'due', op: 'empty', value: null }])).toBe('c.md');
+    expect(paths([{ key: 'points', op: 'ge', value: 3 }])).toBe('a.md c.md');
+    // The default counts: B has 1 point, as taken.
+    expect(paths([{ key: 'points', op: 'is', value: '1' }])).toBe('b.md');
+    expect(paths([{ key: 'tags', op: 'contains', value: 'URGENT' }])).toBe('b.md');
+    expect(paths([{ key: 'title', op: 'contains', value: 'ana' }])).toBe('c.md');
+    expect(paths([{ key: 'body', op: 'contains', value: 'quarterly' }])).toBe('b.md');
+    expect(paths([{ key: 'done', op: 'unchecked', value: null }, { key: 'tags', op: 'not-empty', value: null }])).toBe('b.md');
+  });
+
+  it('keeps every document for a condition half made, or on a column taken away', () => {
+    expect(holds(C, { key: 'tags', op: 'contains', value: null }, PROPS, titleOf)).toBe(true);
+    expect(holds(C, { key: 'gone', op: 'is', value: 'x' }, PROPS, titleOf)).toBe(true);
+    expect(holds(C, { key: 'done', op: 'lt', value: 'x' }, PROPS, titleOf)).toBe(true);
+  });
+
+  it('sorts, those without a value last either way, ties in the folder’s order', () => {
+    const order = (key: string, descending: boolean) => sorted([A, B, C], { key, descending }, PROPS, titleOf).map((i) => i.path).join(' ');
+    expect(order('due', false)).toBe('b.md a.md c.md');
+    expect(order('due', true)).toBe('a.md b.md c.md');
+    expect(order('title', false)).toBe('a.md c.md b.md');
+    expect(order('done', false)).toBe('b.md c.md a.md');
+    expect(sorted([C, A, B], null, PROPS, titleOf).map((i) => i.path).join(' ')).toBe('c.md a.md b.md');
+  });
+
+  it('reads what is typed, and guesses a field’s kind', () => {
+    expect(parseInput(' 12.5 ', 'number')).toBe(12.5);
+    expect(parseInput('', 'text')).toBeNull();
+    expect(parseInput('a,b', 'tags')).toEqual(['a', 'b']);
+    expect(guessType([true, false, undefined])).toBe('checkbox');
+    expect(guessType([1, 2])).toBe('number');
+    expect(guessType(['2026-01-02'])).toBe('date');
+    expect(guessType([['a']])).toBe('tags');
+    expect(guessType(['x', 1])).toBe('text');
+  });
+});

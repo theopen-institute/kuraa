@@ -571,6 +571,9 @@ importers:
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa/sets':
+        specifier: workspace:*
+        version: link:../sets
       '@kuraa/sidebar':
         specifier: workspace:*
         version: link:../sidebar
@@ -811,6 +814,9 @@ importers:
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa/sets':
+        specifier: workspace:*
+        version: link:../sets
       '@kuraa/sync-git':
         specifier: workspace:*
         version: link:../sync-git
@@ -986,6 +992,31 @@ importers:
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
+
+  packages/sets:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      '@kuraa/files':
+        specifier: workspace:*
+        version: link:../files
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
 
   packages/sidebar:
     dependencies:

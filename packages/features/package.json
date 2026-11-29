@@ -20,6 +20,7 @@
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",
     "@kuraa/search": "workspace:*",
+    "@kuraa/sets": "workspace:*",
     "@kuraa/sidebar": "workspace:*",
     "@kuraa/words": "workspace:*"
   }

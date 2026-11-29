@@ -229,6 +229,40 @@ describe('constructs written again from the document', () => {
     expect(kinds(text.replace('see \\[1\\] ok', 'a \\\\[one] it'))).toEqual(['raw_block']);
   });
 
+  it('blocks nested without end are read and written: past a depth, kept as they are written', () => {
+    const divs = (n: number) => `${Array.from({ length: n }, () => '::: {.d}').join('\n')}\nx\n${':::\n'.repeat(n)}`;
+    const depthOf = (doc: PMNode) => { let most = 0; doc.descendants((node, pos) => { most = Math.max(most, doc.resolve(pos).depth); }); return most; };
+    for (const text of [divs(2000), `${'> '.repeat(300)}x\n`, `${Array.from({ length: 300 }, (_, i) => `${'  '.repeat(i)}- a`).join('\n')}\n`]) {
+      const parsed = md.parse(text);
+      expect(parsed.doc.firstChild!.type.name).not.toBe('raw_block');
+      expect(depthOf(parsed.doc)).toBeLessThan(250);
+      expect(md.serialize(parsed.doc, parsed)).toBe(text);
+      const again = md.serialize(parsed.doc);
+      expect(md.serialize(md.parse(again).doc)).toBe(again);
+    }
+    // As many as people nest are blocks all the way down.
+    expect(depthOf(md.parse(divs(20)).doc)).toBe(21);
+    if (hasPandoc) expect(pandocAst(md.serialize(md.parse(divs(120)).doc))).toEqual(pandocAst(divs(120)));
+    // A document nested deeper than any file is read (another device's, say) is written all the same.
+    let node = s.node('fenced_div', { attrs: '{.d}' }, [s.node('paragraph', null, [s.text('x')])]);
+    for (let i = 0; i < 2000; i++) node = s.node(i % 2 ? 'fenced_div' : 'blockquote', i % 2 ? { attrs: '{.d}' } : null, [node]);
+    expect(md.serialize(s.node('doc', null, [node]))).toContain('x');
+  });
+
+  it('a long file of rules, or of fences never closed, is read in time that grows with its length', () => {
+    const texts = (text: string) => { const out: string[] = []; md.parse(text).doc.forEach((b) => out.push(b.type.name)); return out; };
+    // Each rule could start a table of several lines, each fence a div: the lines after are not read again for each.
+    for (const text of ['a\n\n---\n'.repeat(30000), '::: x\n\ntext\n\n'.repeat(30000), 'a\n\n' + '---\n\n'.repeat(30000) + '\n\nend\n']) {
+      const t = Date.now();
+      expect(md.parse(text).doc.childCount).toBeGreaterThan(30000);
+      expect(Date.now() - t).toBeLessThan(10000);
+    }
+    // What such lines do make is still made: a table of several lines after rules, a div after fences never closed.
+    expect(texts('a\n\n---\n\nb\n\n---\n\n\n-------\n a    b\n---- ----\n 1    2\n-------\n\nc\n')).toEqual(['paragraph', 'horizontal_rule', 'paragraph', 'horizontal_rule', 'raw_block', 'paragraph']);
+    expect(texts('::: a\n\none\n\n::: b\ntwo\n:::\n\n::: c\n\n::: d\nthree\n:::\n')).toEqual(['paragraph', 'paragraph', 'fenced_div', 'paragraph', 'fenced_div']);
+    expect(texts('::: a\n::: b\ntwo\n:::\n:::\n\n::: c\nthree\n:::\n')).toEqual(['fenced_div', 'fenced_div']);
+  });
+
   it('math that is not a block of its own does not take in what follows it', () => {
     expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);

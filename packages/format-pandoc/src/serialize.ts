@@ -5,6 +5,12 @@ import { writeGrid } from './grid.js';
 /** In a table, or not: a pipe table's cell is one line (`true`); a grid table's may have several. */
 type InTable = boolean | 'grid';
 
+/**
+ * How many blocks may be within each other in a document read from a file (quotes, lists, divs,
+ * notes, definitions); the parser keeps what is deeper as it is written (0135). More than people nest.
+ */
+export const NESTING_MOST = 100;
+
 export interface SerializeContext {
   /** Canonical markdown for a block, without a trailing newline. */
   block(node: PMNode): string;
@@ -26,7 +32,25 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     inlines: (node, opts) => inlinesToMd(node, opts?.table ?? false),
   };
 
+  // How many blocks the one being written is within.
+  let depth = 0;
+
+  /**
+   * A block as markdown. One deeper than any read from a file (which has at most NESTING_MOST within each other, and
+   * a list's items) is written as its text, a blank line between its blocks (0135): two thousand blocks each in the
+   * last, as another device may send them, could not be written at all (the stack ran out), nor so the document saved.
+   */
   function blockToMd(node: PMNode): string {
+    if (depth > 2 * NESTING_MOST) return node.textBetween(0, node.content.size, '\n\n');
+    depth++;
+    try {
+      return written(node);
+    } finally {
+      depth--;
+    }
+  }
+
+  function written(node: PMNode): string {
     for (const h of hooks) {
       const r = h.block?.(node, ctx);
       if (r !== undefined) return r;

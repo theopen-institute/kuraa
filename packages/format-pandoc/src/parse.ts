@@ -15,7 +15,7 @@ import { frontmatter } from 'micromark-extension-frontmatter';
 import { frontmatterFromMarkdown } from 'mdast-util-frontmatter';
 import { CITATION_KEY } from './citations.js';
 import { readGrid } from './grid.js';
-import { followsClosely } from './serialize.js';
+import { followsClosely, NESTING_MOST } from './serialize.js';
 
 /** A loose view of an mdast node with absolute source offsets. */
 export interface MdNode {
@@ -176,13 +176,23 @@ function definitionListEnd(lines: Line[], i: number): number {
 const DASHES = /^ {0,3}-{3,}[ \t]*$/;
 const DASH_GROUPS = /^[ \t]*-{2,}([ \t]+-{2,})+[ \t]*$/;
 
-/** Pandoc multiline tables: a dashed rule, rows, a dashed rule, an optional caption. */
-function multilineTableEnd(lines: Line[], i: number): number {
-  if (!DASHES.test(lines[i]?.text ?? '') || (i > 0 && !blank(lines[i - 1]))) return -1;
+/**
+ * Pandoc multiline tables: a dashed rule, rows, a dashed rule, an optional caption.
+ *
+ * `scan.none` is the line before which no such table starts: where the lines after a rule were
+ * read and no table ended (at two blank lines, or the file's end), none starts at a later rule
+ * before there either, as its end would have ended the first. Without it every rule of a long
+ * file had the rest of the file read for it (0135).
+ */
+function multilineTableEnd(lines: Line[], i: number, scan: { none: number }): number {
+  if (i < scan.none || !DASHES.test(lines[i]?.text ?? '') || (i > 0 && !blank(lines[i - 1]))) return -1;
   let sawGroups = false;
   for (let k = i + 1; k < lines.length; k++) {
     const t = lines[k]!.text;
-    if (blank(lines[k]) && blank(lines[k + 1])) return -1;
+    if (blank(lines[k]) && blank(lines[k + 1])) {
+      scan.none = k;
+      return -1;
+    }
     if (DASH_GROUPS.test(t)) sawGroups = true;
     else if (DASHES.test(t) && sawGroups && blank(lines[k + 1])) {
       // Include a following caption paragraph.
@@ -194,6 +204,7 @@ function multilineTableEnd(lines: Line[], i: number): number {
       return end;
     }
   }
+  scan.none = lines.length;
   return -1;
 }
 
@@ -239,6 +250,10 @@ function scanRegions(text: string, from: number, to: number): Region[] {
     mathOpen = false;
     return -1;
   };
+  const tables = { none: 0 };
+  // The line that closes each fenced div's opening line, or -1, where a search has told: one for a fence never
+  // closed tells of every fence after it, which was each searched for to the end of the file (0135).
+  const closes = new Map<number, number>();
   // The file's YAML header (`---` … `---` or `...`), left to the markdown: its
   // opening `---` is not a multiline table's first rule.
   let first = 0;
@@ -259,23 +274,30 @@ function scanRegions(text: string, from: number, to: number): Region[] {
     // A div indented within a list item is left to the markdown, with its item.
     const open = line.text[0] === ' ' && withinItem(lines, i) ? null : DIV_OPEN.exec(line.text);
     if (open) {
-      let depth = 1;
-      let inner: string | null = null;
-      let k = i + 1;
-      for (; k < lines.length; k++) {
-        const t = lines[k]!.text;
-        const f = FENCE.exec(t);
-        if (inner) {
-          if (f?.[1] && f[1][0] === inner[0] && f[1].length >= inner.length && t.trim() === f[1].trim()) inner = null;
-          continue;
+      let k = closes.get(i) ?? lines.length;
+      if (!closes.has(i)) {
+        // The fences open, this one first: each is closed by the next closing line that finds it the last open.
+        const opened = [i];
+        let inner: string | null = null;
+        for (k = i + 1; k < lines.length; k++) {
+          const t = lines[k]!.text;
+          const f = FENCE.exec(t);
+          if (inner) {
+            if (f?.[1] && f[1][0] === inner[0] && f[1].length >= inner.length && t.trim() === f[1].trim()) inner = null;
+            continue;
+          }
+          if (f?.[1]) { inner = f[1]; continue; }
+          const m = mathEnd(k);
+          if (m >= 0) { k = m; continue; }
+          if (DIV_OPEN.test(t)) opened.push(k);
+          else if (DIV_CLOSE.test(t)) {
+            closes.set(opened.pop()!, k);
+            if (!opened.length) break;
+          }
         }
-        if (f?.[1]) { inner = f[1]; continue; }
-        const m = mathEnd(k);
-        if (m >= 0) { k = m; continue; }
-        if (DIV_OPEN.test(t)) depth++;
-        else if (DIV_CLOSE.test(t) && --depth === 0) break;
+        for (const o of opened) closes.set(o, -1);
       }
-      if (k >= lines.length) continue; // Unclosed: Pandoc reads the fence as text.
+      if (k < 0 || k >= lines.length) continue; // Unclosed: Pandoc reads the fence as text.
       if (line.from > mdStart) regions.push({ kind: 'md', from: mdStart, to: line.from });
       const close = lines[k]!;
       regions.push({ kind: 'div', from: line.from, to: close.to, open, innerFrom: Math.min(line.to + 1, close.from), innerTo: close.from });
@@ -283,7 +305,7 @@ function scanRegions(text: string, from: number, to: number): Region[] {
       i = k;
       continue;
     }
-    const mtEnd = Math.max(multilineTableEnd(lines, i), simpleTableEnd(lines, i));
+    const mtEnd = Math.max(multilineTableEnd(lines, i, tables), simpleTableEnd(lines, i));
     if (mtEnd >= 0) {
       if (line.from > mdStart) regions.push({ kind: 'md', from: mdStart, to: line.from });
       regions.push({ kind: 'raw', from: line.from, to: lines[mtEnd]!.to });
@@ -339,7 +361,7 @@ export function createParser(schema: Schema, hooks: ParseHooks[] = []) {
   return function parse(text: string): ParsedDocument {
     try {
       const lines = unixLines(text);
-      const parsed = parseUnsafe(schema, hooks, lines.text);
+      const parsed = parseUnsafe(schema, hooks, lines.text, 0);
       if (lines.text === text) return parsed;
       return { text, doc: parsed.doc, blocks: parsed.blocks.map((b) => ({ from: lines.at(b.from), to: lines.at(b.to) })) };
     } catch (err) {
@@ -353,7 +375,13 @@ export function createParser(schema: Schema, hooks: ParseHooks[] = []) {
   };
 }
 
-function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): ParsedDocument {
+/**
+ * `depth`: how many blocks this text is within (a definition's or a cell's, read as a text of its
+ * own). Blocks within blocks deeper than NESTING_MOST are kept as they are written (0135): two
+ * thousand fenced divs, each in the last, were read as that many blocks, which nothing could
+ * then write (the stack ran out), nor could a few more be read at all.
+ */
+function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth: number): ParsedDocument {
   const n = schema.nodes;
   const start = (node: MdNode) => node.position?.start.offset ?? 0;
   const end = (node: MdNode) => node.position?.end.offset ?? 0;
@@ -401,11 +429,17 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
   }
 
   function containerContent(children: MdNode[] | undefined): PMNode[] {
-    const blocks = convertBlocks(children ?? []);
-    return blocks.length ? blocks : [n.paragraph!.create()];
+    depth++;
+    try {
+      const blocks = convertBlocks(children ?? []);
+      return blocks.length ? blocks : [n.paragraph!.create()];
+    } finally {
+      depth--;
+    }
   }
 
   function convertBlock(node: MdNode): PMNode | null {
+    if (depth >= NESTING_MOST && (node.type === 'blockquote' || node.type === 'list' || node.type === 'footnoteDefinition')) return raw(node);
     switch (node.type) {
       case 'paragraph': {
         const src = slice(node);
@@ -524,7 +558,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
   function cellContent(text: string): PMNode[] | null {
     if (!text.trim()) return [];
     if (NEEDS_DOCUMENT.test(text.replace(/\\[\s\S]/g, ''))) return null;
-    const doc = parseUnsafe(schema, hooks, text).doc;
+    const doc = parseUnsafe(schema, hooks, text, depth + 1).doc;
     const para = doc.firstChild;
     if (doc.childCount !== 1 || !para || para.type !== n.paragraph) return null;
     const out: PMNode[] = [];
@@ -871,7 +905,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
 
   /** Parse a separate text (e.g. dedented definition content) into blocks. */
   function standalone(sub: string): PMNode[] {
-    const doc = parseUnsafe(schema, hooks, sub).doc;
+    const doc = parseUnsafe(schema, hooks, sub, depth + 1).doc;
     const out: PMNode[] = [];
     doc.forEach((c) => out.push(c));
     return out;
@@ -963,13 +997,18 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string): Parse
           const node = safeBlock(c);
           if (node) out.push({ node, start: start(c) });
         }
-      } else if (region.kind === 'raw') {
+      } else if (region.kind === 'raw' || depth >= NESTING_MOST) {
         out.push({ node: n.raw_block!.create(null, text(source.slice(region.from, region.to))), start: region.from });
       } else if (region.kind === 'dl') {
         out.push({ node: looseDefinitionList(source.slice(region.from, region.to)), start: region.from });
       } else {
         const inner: { node: PMNode; start: number }[] = [];
-        topLevel(region.innerFrom!, region.innerTo!, inner, false);
+        depth++;
+        try {
+          topLevel(region.innerFrom!, region.innerTo!, inner, false);
+        } finally {
+          depth--;
+        }
         const content = inner.length ? inner.map((x) => x.node) : [n.paragraph!.create()];
         const attrs = (region.open?.[2] ?? '').trim();
         out.push({ node: n.fenced_div!.create({ attrs, fence: region.open?.[1]?.length ?? 3 }, content), start: region.from });

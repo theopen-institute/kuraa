@@ -94,7 +94,7 @@ async function split(ctx: FeatureClientContext, path: string, type: DocumentType
   }
   const title = plan.title ?? (await ctx.ui.askText(S.splitTitleAsk, '', S.splitOk))?.replace(/\s+/g, ' ').trim();
   if (!title || !type.title) return;
-  // Its label, status and keywords go with it (as Scrivener's do); not its synopsis.
+  // Its label, status and keywords go with it (it is part of the same work); not its synopsis, which was the whole's.
   const fields = type.header?.read(type.serialize(planned)) ?? {};
   const kept = Object.fromEntries(['label', 'status', 'keywords'].filter((k) => fields[k] !== undefined && fields[k] !== null && fields[k] !== '').map((k) => [k, fields[k]]));
   let text = type.title.write(type.serialize(plan.tail), title);

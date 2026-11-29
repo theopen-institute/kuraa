@@ -6,7 +6,7 @@
 //
 //   its routes   GET documents
 //   it writes    nothing: details are set in the open document, as any edit
-//   its settings statuses: the statuses offered (Scrivener's, where none)
+//   its settings statuses: the statuses offered (a draft's usual stages, where none)
 import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
 

@@ -5,9 +5,9 @@ dropped onto another, Add text to this folder; Split at cursor; Merge with next 
 component, `@kuraa/subdocuments` (on by default), and the core's answer to which file is a folder's
 text, given to every view.
 
-The owner, of the gap analysis against Scrivener, which put this first among what Kuraa lacks:
+The owner, of the gap analysis against dedicated writing apps, which put this first among what Kuraa lacks:
 
-> "Documents with children. In Scrivener any document can contain sub-documents and any folder can
+> "Documents with children. [In those apps] any document can contain sub-documents and any folder can
 > hold text. Kuraa keeps folders and documents strictly separate. Splitting a document at the cursor
 > and merging several are missing too."
 >
@@ -73,7 +73,7 @@ this one in its folder's order.
   Never in the header: with nothing left in this document, or nothing to take, it says so.
 - **Its title**: the selected text, if there is a selection (cut at its start); else the heading it
   begins with (taken out of its text); else what the person types when asked.
-- **What goes with it**: this document's label, status and keywords (Scrivener's split copies them),
+- **What goes with it**: this document's label, status and keywords (they are part of the same work),
   not its synopsis; every footnote definition it refers to, wherever it was. One referred to from both
   sides is in both; one only the new document refers to leaves this one.
 - **In what order**: the new document is made first (its host half, `POST split`: named from its

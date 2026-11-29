@@ -4,7 +4,7 @@
 components for it: views of a folder in the main area, and a document's header fields set whether it
 is open or not.
 
-The owner, asking what came next for parity with Scrivener, chose these: Scrivener's two views of a
+The owner, asking what came next for writing long works, chose these: two views of a
 folder, its documents as index cards (the corkboard) or as rows with columns (the outline), each built
 on what 0093 and 0094 made: a folder's order, kept in `.kuraa-order`, and each document's synopsis,
 label, status, words and target, kept in its header.
@@ -39,7 +39,7 @@ the folder's order, which the file tree follows. Folders stand apart from docume
 **The outline**: the same, as rows: title, label, status, words, target across the width, the
 label's colour by the title, and **the synopsis on a second line of its own, indented** (*revised*:
 it was a column; "Make synopsis an indented second line in the outline view. Expand the remaining
-fields to fit"). Synopsis, label (those used suggested), status (Scrivener's five and those used) and
+fields to fit"). Synopsis, label (those used suggested), status (the five usual stages and those used) and
 target are edited in place; Enter, or leaving the field, saves it. What is typed stays as typed until
 it is saved, whatever the view is told meanwhile (a save elsewhere, a commit). Drag a row above or
 below another to arrange them.

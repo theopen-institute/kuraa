@@ -195,9 +195,11 @@ another's row put documents in it; **Add text to this folder** gives a folder it
 with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
 and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
 
-Beside a folder's **Corkboard** and **Outline** is its **Scrivenings**: all the documents in it, all through it, one after
+Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
-next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-scrivenings.md)).
+next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
+Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
+for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file

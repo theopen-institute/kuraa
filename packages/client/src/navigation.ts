@@ -40,6 +40,8 @@ export interface NavigationApp {
   marks(path: string): FileMark[];
   showFolder(folder: string, view?: string): boolean;
   shownFolder(): string | null;
+  showFiles(paths: string[], view?: string): boolean;
+  shownFiles(): string[] | null;
   fileMenu(path: string, at: { x: number; y: number }): void;
   icon(file: NavigationFile): FileIcon | undefined;
 }
@@ -114,16 +116,19 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
     marks: (path) => app.marks(path),
     showFolder: (folder, view) => app.showFolder(folder, view),
     shownFolder: () => app.shownFolder(),
+    showFiles: (paths, view) => app.showFiles(paths, view),
+    shownFiles: () => app.shownFiles(),
     fileMenu: (path, at) => app.fileMenu(path, at),
     icon: (file) => app.icon(file),
   };
 }
 
 /** What a folder view is given (0096): navigation's, the folder it shows, and the views it may switch to. */
-export function folderViewContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[] }): FolderViewContext {
+export function folderViewContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null }): FolderViewContext {
   return {
     ...navigationContext(base, app, events),
     folder: () => shown.folder,
+    selection: () => shown.selection ?? null,
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
   };

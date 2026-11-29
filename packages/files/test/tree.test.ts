@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
-import { buildTree, nudgeName, placeName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { buildTree, choose, nudgeName, placeName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+
+describe('rows chosen together (0150)', () => {
+  const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
+  it('chooses none with a plain click, which starts a range there', () => {
+    expect(choose(order, ['a.md', 'b.md'], null, 'c.md', 'plain')).toEqual({ chosen: [], anchor: 'c.md' });
+  });
+  it('adds a row or takes it away with ⌘, from the row open where none is chosen yet, in the tree’s order', () => {
+    expect(choose(order, [], null, 'c.md', 'toggle', 'a.md')).toEqual({ chosen: ['a.md', 'c.md'], anchor: 'c.md' });
+    expect(choose(order, ['a.md', 'c.md'], 'c.md', 'notes/', 'toggle')).toEqual({ chosen: ['notes/', 'a.md', 'c.md'], anchor: 'notes/' });
+    expect(choose(order, ['a.md', 'c.md'], 'c.md', 'a.md', 'toggle')).toEqual({ chosen: ['c.md'], anchor: 'a.md' });
+    expect(choose(order, [], null, 'b.md', 'toggle')).toEqual({ chosen: ['b.md'], anchor: 'b.md' });
+  });
+  it('chooses a range with Shift, from where it began to the row, either way, keeping where it began', () => {
+    expect(choose(order, [], 'notes/x.md', 'b.md', 'range')).toEqual({ chosen: ['notes/x.md', 'a.md', 'b.md'], anchor: 'notes/x.md' });
+    expect(choose(order, ['a.md', 'b.md'], 'b.md', 'notes/', 'range')).toEqual({ chosen: ['notes/', 'notes/x.md', 'a.md', 'b.md'], anchor: 'b.md' });
+    // From the row open, where nothing began one.
+    expect(choose(order, [], null, 'c.md', 'range', 'a.md')).toEqual({ chosen: ['a.md', 'b.md', 'c.md'], anchor: 'a.md' });
+  });
+});
 
 describe('the file tree for the keyboard', () => {
   const file = (path: string, title?: string): TreeFile => ({ path, type: 'pandoc-markdown', title: title ?? null });

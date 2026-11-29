@@ -5,7 +5,7 @@ documents in an order of the writer's choosing, kept as a Quarto book's chapters
 shown as a navigation view ([0087](0087-navigation-is-made-of-components.md)), in whatever layout is
 on.
 
-The owner, comparing Kuraa with Scrivener, chose first what the rest of Scrivener's way of working
+The owner, comparing Kuraa with dedicated writing apps, chose first what the rest of their way of working
 rests on: a long work kept as many documents in an order of one's own, which the file list (always
 sorted by title) cannot give. On where to keep the order:
 
@@ -81,7 +81,7 @@ requires one only to render the book, and has no setting to do without it, so re
 
 **Manuscript**, a navigation view (in the sidebar, as a tab beside the file tree): the manuscript's documents in order, by title, each part a heading
 that folds, the appendices after them; drag to reorder, into a part or out of it. Below, **Not in the
-manuscript**: the folder's other documents (Scrivener's Research), to drag in. With several
+manuscript**: the folder's other documents (research and notes), to drag in. With several
 manuscripts, the view names the one shown and chooses between them. A chapter the list names but
 that is not there (renamed outside the app) is shown as missing, to remove or to point at its file.
 
@@ -109,10 +109,10 @@ What the contract lacks, to be added as it is built:
 - **Quarto documents** (`.qmd`): editing them as documents, and how Markdown, R Markdown and Quarto
   are kept as one family, closely related as they are. A record of its own; until then `.qmd` files
   open as text ([0010](0010-text-format.md)), `index.qmd` among them.
-- **Rendering a manuscript** as one book (Scrivener's Compile), in the rendering pipeline
+- **Rendering a manuscript** as one book (compiling it), in the rendering pipeline
   ([0041](0041-rendering.md)) with Quarto where code runs.
 - **A synopsis, a status and labels** for each document, in its header, and views that show them (an
-  outliner, a corkboard); several documents edited as one (Scrivener's Scrivenings).
+  outliner, a corkboard); several documents edited as one text.
 - Reading bookdown's `_bookdown.yml` and pandoc defaults files as manuscripts.
 
 ## Built

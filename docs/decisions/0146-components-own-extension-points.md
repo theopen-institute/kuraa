@@ -12,7 +12,7 @@ text they are on), both for documents with children, decided apart.
 
 The owner, of the record as proposed: *"okay, go through with those next steps."*
 
-The owner, of documents with children and splitting, which a gap analysis against Scrivener put
+The owner, of documents with children and splitting, which a gap analysis against dedicated writing apps put
 first among what Kuraa lacks:
 
 > "Specifically, this "documents with children" and splitting constitute a component that modifies

@@ -38,7 +38,7 @@ export function used(pick: (d: Details) => (string | null)[]): string[] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v);
 }
 
-/** The statuses offered: the workspace's, else Scrivener's. */
+/** The statuses offered: the workspace's, else a draft's usual stages. */
 export function statusesOf(ctx: FeatureClientContext): string[] {
   try {
     const s = ctx.status().settings.statuses;

@@ -1,9 +1,9 @@
-// What a folder's Scrivenings show (docs/decisions/0148-scrivenings.md): its
+// What a folder as one text show (docs/decisions/0148-a-folder-as-one-text.md): its
 // documents all through it, in the tree's order; folders with text by their text,
 // folders without by a heading; nothing for a folder with no documents.
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile } from '@kuraa/feature-kit/client';
-import { nextDocument, sections } from '../src/sections.js';
+import { chosenSections, nextDocument, sections } from '../src/sections.js';
 
 const doc = (path: string, title: string): NavigationFile => ({ path, type: 'pandoc-markdown', title });
 const files: NavigationFile[] = [
@@ -22,7 +22,7 @@ const isDocument = (p: string) => p.endsWith('.md');
 const shown = (folder: string, orders: Record<string, string[]> = {}) =>
   sections(files, folder, (f) => orders[f] ?? null, texts, isDocument).map((s) => (s.kind === 'folder' ? `[${s.name}]` : s.title));
 
-describe('a folder’s Scrivenings', () => {
+describe('a folder as one text', () => {
   it('are its documents all through it, in the tree’s order: its own text first, folders with text by it, without by a heading', () => {
     expect(shown('novel')).toEqual(['The novel', '[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Arrival', 'Boats']);
     expect(shown('novel', { novel: ['b.md', 'part', 'a.md'] })).toEqual(['The novel', 'Boats', 'Part Two', 'Cliffs', 'Arrival', '[notes]', 'Dunes']);
@@ -30,6 +30,14 @@ describe('a folder’s Scrivenings', () => {
     expect(shown('novel')).not.toContain('[pictures]');
     expect(shown('novel/part')).toEqual(['Part Two', 'Cliffs']);
     expect(shown('nowhere')).toEqual([]);
+  });
+
+  it('are, for what is chosen in the tree (0150), each document chosen and each folder chosen with all in it, in the tree’s order', () => {
+    const chosen = (paths: string[]) => chosenSections(files, paths, () => null, texts, isDocument).map((s) => (s.kind === 'folder' ? `[${s.name}]` : s.title));
+    expect(chosen(['novel/b.md', 'elsewhere.md', 'novel/a.md'])).toEqual(['Arrival', 'Boats', 'Elsewhere']);
+    expect(chosen(['novel/notes/', 'novel/part/', 'novel/b.md'])).toEqual(['[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Boats']);
+    // A file that is no document to write in is passed over; a folder with nothing to write in, too.
+    expect(chosen(['novel/data.csv', 'novel/pictures/', 'novel/a.md'])).toEqual(['Arrival']);
   });
 
   it('go from one document to the next and back, over folders’ headings, stopping at either end', () => {

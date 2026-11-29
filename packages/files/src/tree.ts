@@ -22,6 +22,31 @@ export interface TreeItem {
   whole?: boolean;
 }
 
+/**
+ * How rows are chosen (0150), as file lists choose them: a plain click chooses
+ * none (it opens the row, and starts a range there); ⌘-click (Ctrl-click
+ * elsewhere) adds a row or takes it away, starting from the row open (`seed`)
+ * where none is chosen yet; Shift-click chooses every row from where the range
+ * began to this one. Rows by key (a folder's ending in `/`), `order` every row
+ * of the tree, top to bottom. What is chosen, in that order, and where a range
+ * now begins.
+ */
+export type ChooseMode = 'plain' | 'toggle' | 'range';
+export function choose(order: readonly string[], chosen: readonly string[], anchor: string | null, key: string, mode: ChooseMode, seed: string | null = null): { chosen: string[]; anchor: string } {
+  const inOrder = (keys: Iterable<string>) => [...new Set(keys)].filter((k) => order.includes(k)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (mode === 'plain') return { chosen: [], anchor: key };
+  if (mode === 'toggle') {
+    const base = new Set(chosen.length ? chosen : seed ? [seed] : []);
+    if (base.has(key)) base.delete(key);
+    else base.add(key);
+    return { chosen: inOrder(base), anchor: key };
+  }
+  const from = anchor ?? seed ?? key;
+  const [a, b] = [order.indexOf(from), order.indexOf(key)];
+  if (a < 0 || b < 0) return { chosen: inOrder([key]), anchor: key };
+  return { chosen: order.slice(Math.min(a, b), Math.max(a, b) + 1), anchor: from };
+}
+
 /** The rows the sidebar shows, top to bottom, each folder's in its order; nothing inside a closed folder, or one that is whole. */
 export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, whole: (folder: string) => boolean = () => false, level = 1): TreeItem[] {
   const out: TreeItem[] = [];
@@ -109,6 +134,10 @@ export interface TreeContext {
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
   wholeFolderOf(path: string | null): string | null;
   select(path: string): void;
+  /** The rows chosen together (0150), by key (a folder's ending in `/`). */
+  chosen: Ref<Set<string>>;
+  /** A row clicked (0150): with ⌘ (Ctrl elsewhere) or Shift, chosen with others; else `open`, as a click always did. */
+  click(e: MouseEvent, path: string, folder: boolean, open: () => void): void;
   /** Open a file at its first conflict. */
   showConflicts(path: string): void;
   /** The pointer rests on a file (null: it left): its room is asked for ahead, so it opens sooner. */

@@ -9,7 +9,7 @@ screen where the platform allows: nothing but what is being written. As each per
 
 Escape leaves it, and so do the same keys again.
 
-The owner, of what was next for parity with Scrivener: "yes, start composition mode. Make typewriter
+The owner, of what was next for writing long works: "yes, start composition mode. Make typewriter
 scrolling a setting, along with displaying word count/target. Make this as a component if at all
 possible. Does this need a new type of component?"
 
@@ -18,7 +18,7 @@ possible. Does this need a new type of component?"
 **A component, of the kind there already is** (`@kuraa/composition`, on by default). No new kind of
 component was needed. It is made of what components already have:
 
-- a **command** with keys (⌥⌘P; Scrivener's ⌥⌘F is taken here);
+- a **command** with keys (⌥⌘P; ⌥⌘F is taken here);
 - an item in the **⋯ menu**;
 - **editor plugins** (typewriter scrolling, the fading);
 - a **panel**;
@@ -76,6 +76,6 @@ They are in Settings › Components, under its row (**Composition mode ›**).
 
 ### Not yet
 
-- Its own background and page width, as Scrivener's composition mode has.
+- Its own background and page width.
 - Typewriter scrolling outside composition mode.
 - The page alone for a past version or a source view.

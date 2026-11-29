@@ -13,10 +13,10 @@ The owner, after trying the Manuscript as 0090 left it:
 > "The manuscript interface seems really buggy at the moment. I'm confused about how it is supposed to
 > work. Are we making this too complicated? What if, instead of being a full parallel system to file
 > systems, it was just a metadata layer on top of the file system that would allow for things like
-> custom sequences, etc. Wouldn't that more closely match Scrivener's functionality?"
+> custom sequences, etc. Wouldn't that more closely match [what dedicated writing apps do]?"
 
-It would: Scrivener's binder is its only structure, its manuscript the Draft folder in it, in the order
-it is dragged into, each document with *Include in compile*. On Quarto, asked "is it still
+It would: in those apps the list of documents is the only structure, the manuscript a folder in it, in
+the order it is dragged into, each document saying whether it is in the book. On Quarto, asked "is it still
 advantageous to use quarto books?": Kuraa renders through pandoc and never runs Quarto, so a book kept
 as Quarto's gave nothing inside Kuraa, and its rules (a project renders only what is in its folder)
 were where 0090's profiles and home folders came from. The owner agreed to the order and include
@@ -65,18 +65,18 @@ folder's name and a document's title are `#` headings, one folder down `##`, and
 own headings go below its title (a document without a title: below its folder's); its header is left
 out; past `######`, a heading stays at `######`. The owner asked first whether folders could be headings
 "all the way down to ######", then, of the switches and settings that came with it, "What's the
-simplest way to handle it, comparable to what scrivener does?": this one rule, the folder's name as the
+simplest way to handle it, comparable to [what writing apps do]?": this one rule, the folder's name as the
 tree shows it (rename the folder for another heading), and one thing more, asked for with it: a
 folder's **Heading** switch, off for a folder that only organises (a struck H by its name in the tree):
-it adds no heading and no level, what is in it going on at the level it is at, as Scrivener's section
-layouts let a level go untitled. A folder with no documents in the
+it adds no heading and no level, what is in it going on at the level it is at, as a level of a
+book may go untitled. A folder with no documents in the
 book has no heading either. That is rendered as a document is (pandoc, with
 Typst or LaTeX for PDF), finding images in each document's folder. R Markdown's chunks are not run in a
 compile, and show as code. A folder's title and format are kept for next time, and it is marked with a
 book.
 
 A document or folder **left out** (a folder, all in it) is left out of every compile that would have it,
-as Scrivener's *Include in compile* is the document's own; faded and struck through in the file tree. It
+whether it is in a book being the document's own; faded and struck through in the file tree. It
 stays left out when renamed or moved.
 
 **The choices are made in the panel, not the right-click menu** (*revised*: they were on the menu, as
@@ -85,7 +85,7 @@ toggles in the compile sidebar itself?" Under the title and format, the panel's 
 folders and documents in the file tree's order (the host gives them, `GET /api/renders/contents`;
 components, `host.bookContents(folder)`), indented as the tree is, each with its heading's level (`#`,
 `##`, `–` for none), a box for whether it is in the book (one inside a folder left out, greyed), and for a
-folder, its **Heading** switch: the book's shape before it is made, as Scrivener's compile shows its
+folder, its **Heading** switch: the book's shape before it is made, shown as its
 contents. The right-click menu keeps only **Compile…**. Asked, too, whether these could be kept in
 `.kuraa` "like the orderings are": the orders are kept in each folder (`.kuraa-order`), and so are these,
 for the same reasons: they go with the folder when it moves, they are in its space (a folder fewer read

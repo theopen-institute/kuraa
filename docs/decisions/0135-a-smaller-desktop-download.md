@@ -52,6 +52,16 @@ only its full-icu rule passes (`build-node.mjs` adds it, and stops if the rule h
 Sorting by the hub falls to ICU's root collation, the same for every language, and dates it writes for
 another language come out in English, as the app's words do.
 
+**What small-icu does not have, found later.** ICU's word breaker: making an `Intl.Segmenter` in this
+Node crashes it outright (signal 11, no word said), and Search by words
+([0154](0154-search-by-words.md)) used one, so the desktop app's hub stopped on the first document it
+indexed. Search now asks first (`process.config.variables.icu_small`) and, without the word breaker,
+cuts words by Unicode's letters and digits (the same words, but Thai, Lao, Khmer and Burmese, which need
+its dictionaries, are cut at spaces alone). Whether the app should carry ICU's full data instead (about
+30 MB more, built by the Node workflow) is not decided. And a hub that stops without a word is now said
+in the log (Help › Show Log File) with how it went: its exit code or signal, or that it closed its
+output while running (`host.rs`).
+
 ## Not done
 
 - **git** (14 MB) still comes with the app: it is what makes every device run the same git, and no one

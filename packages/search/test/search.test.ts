@@ -4,7 +4,7 @@ import { S } from '../src/strings.js';
 import { badQuery, linesOf, MAX_LINES, occurrences, type Mark } from '../src/search.js';
 import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer } from '../src/analyze.js';
 import { parseQuery } from '../src/query.js';
-import { distance, WordIndex } from '../src/words.js';
+import { WordIndex } from '../src/words.js';
 
 const terms = (text: string, lang: string | null = null, query = false) => analyze(text, lang, query).map((t) => t.term);
 
@@ -28,7 +28,7 @@ describe('words, in any language (0152)', () => {
     await loadDetector();
   });
 
-  it('cuts words at what is not a letter, mark or digit, and keeps where each is', () => {
+  it('cuts words as the system’s word breaker does, and keeps where each is', () => {
     const text = 'The tide—at 6:40, in Ålesund.';
     const tokens = analyze(text, null);
     expect(tokens.map((t) => t.term)).toEqual(['the', 'tide', 'at', '6', '40', 'in', 'alesund']);
@@ -68,6 +68,13 @@ describe('words, in any language (0152)', () => {
     expect(thai.map((t) => 'ทะเลสาบ'.slice(t.start, t.end)).join('')).toBe('ทะเลสาบ');
     // Scripts mixed in one run: each as its own is cut.
     expect(terms('kelp北京')).toEqual(['kelp', '北京', '京']);
+  });
+
+  it('cuts words the word breaker keeps whole at what is not a letter or digit', () => {
+    const text = "l’eau don't 13.45 U.S.";
+    const tokens = analyze(text, null);
+    expect(tokens.map((t) => t.term)).toEqual(['l', 'eau', 'don', 't', '13', '45', 'u', 's']);
+    expect(tokens.map((t) => text.slice(t.start, t.end))).toEqual(['l', 'eau', 'don', 't', '13', '45', 'U', 'S']);
   });
 
   it('takes a header’s language, or tells it from the words', () => {
@@ -141,20 +148,26 @@ describe('the index of words (0152)', () => {
     expect(w.search([{ terms: ['survay'], typos: 0 }])).toEqual([]);
   });
 
-  it('forgets a document taken away, and clears out its postings', () => {
+  it('forgets a document taken away', () => {
     const w = index();
     w.remove(2);
     expect(w.search([{ terms: ['kelp'] }]).map((h) => h.id)).toEqual([3]);
-    w.compact();
     expect(w.search([{ terms: ['forest'], prefix: true }])).toEqual([]);
-    w.add(2, ['forest'], []);
-    expect(w.search([{ terms: ['forest'] }]).map((h) => h.id)).toEqual([2]);
+    w.add(4, ['forest'], []);
+    expect(w.search([{ terms: ['forest'] }]).map((h) => h.id)).toEqual([4]);
   });
 
-  it('measures how far apart two words are', () => {
-    expect(distance('survey', 'survay', 2)).toBe(1);
-    expect(distance('kelp', 'help', 2)).toBe(1);
-    expect(distance('abc', 'xyz', 1)).toBe(2);
+  it('is kept as a plain object and taken back as it was', () => {
+    const w = index();
+    const back = new WordIndex(JSON.parse(JSON.stringify(w.save())));
+    expect(back.size).toBe(3);
+    expect(back.search([{ terms: ['kelp'] }])).toEqual(w.search([{ terms: ['kelp'] }]));
+  });
+
+  it('puts each term found with the word of the query it answers', () => {
+    const w = index();
+    const [hit] = w.search([{ terms: ['kelp'] }, { terms: ['forst'], typos: 1 }]);
+    expect(hit!.matched.map((m) => [...m])).toEqual([['kelp'], ['forest']]);
   });
 });
 

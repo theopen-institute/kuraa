@@ -4,7 +4,7 @@
 // from an index kept as files change, or for exact text.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -25,6 +25,7 @@ describe('search', () => {
   const api = (path: string) => fetch(running.url + path, { headers: { authorization: `Bearer ${running.token}` } });
   const search = async (q: string, caseSensitive = false) => (await (await api(`/api/features/search/search?q=${encodeURIComponent(q)}${caseSensitive ? '&case=1' : ''}`)).json()) as SearchResult;
   const paths = (r: SearchResult) => r.files.map((f) => f.path);
+  const start = () => startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-search-'));
@@ -48,7 +49,7 @@ describe('search', () => {
     writeFileSync(join(outside, 'secret.txt'), 'tide secret\n');
     symlinkSync(outside, join(dir, 'elsewhere'));
     symlinkSync(join(outside, 'secret.txt'), join(dir, 'secret.txt'));
-    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature] });
+    running = await start();
   });
 
   afterEach(async () => {
@@ -117,6 +118,17 @@ describe('search', () => {
     expect(new Set([...paths(first), ...paths(rest)]).size).toBe(35);
     // With a phrase, how many is not known before the files are read.
     expect(await search('"crab crab"')).toMatchObject({ truncated: true, total: null });
+  });
+
+  it('keeps its index on this device between starts, and checks it against the files', async () => {
+    expect(paths(await search('tide')).sort()).toEqual(['code.R', 'draft.txt', 'notes.md']);
+    await running.close();
+    expect(existsSync(join(dir, '.git', 'kuraa', 'features', 'search', 'index.json'))).toBe(true);
+    // Changed while the app was closed.
+    writeFileSync(join(dir, 'draft.txt'), 'lugworm tables\n');
+    running = await start();
+    expect(paths(await search('tide')).sort()).toEqual(['code.R', 'notes.md']);
+    expect(paths(await search('lugworm'))).toEqual(['draft.txt']);
   });
 
   it('keeps up with files added, changed and deleted outside the app', async () => {

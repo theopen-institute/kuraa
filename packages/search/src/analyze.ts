@@ -1,13 +1,11 @@
 // Words, for searching (0152): a text cut into the terms it is indexed by, in any language.
 //
-// Every script gets the same base: words cut at what is not a letter, mark or digit; case and the
-// width of characters made one (NFKC); accents taken off letters of the scripts where they are
-// accents (Latin, Greek, Cyrillic, Arabic's and Hebrew's vowel marks), never off those where marks
-// are letters (Devanagari's vowel signs, say). Where words are not cut by spaces, Chinese and
-// Japanese are indexed by pairs of characters (and each run's last character on its own), so a word
-// is found inside a longer one; Thai, Lao, Khmer and Burmese are cut into words by the system's own
-// word breaker (Intl.Segmenter). On top of that, where a document's language has a Snowball stemmer
-// (28 of them), words are indexed by their stem: "tides" and "tide" are one term.
+// Every script gets the same base: words as the system's word breaker cuts them (Intl.Segmenter: ICU, by Unicode's
+// rules); case and the width of characters made one (NFKC); accents taken off letters of the scripts where they are
+// accents (Latin, Greek, Cyrillic, Arabic's and Hebrew's vowel marks), never off those where marks are letters
+// (Devanagari's vowel signs, say). Chinese and Japanese are indexed by pairs of characters, as Lucene's CJK bigram
+// filter does, so a word is found inside a longer one. On top of that, where a document's language has a Snowball
+// stemmer (28 of them), words are indexed by their stem: "tides" and "tide" are one term.
 //
 // A document's language is its header's (`lang: de`), or else detected from its words (franc).
 // Each term keeps where it is in the text, so what was found is shown as it is written.
@@ -112,9 +110,14 @@ export function detectLanguage(words: string): string | null {
 // Cutting a text into terms
 
 /** Characters of the scripts not cut into words by spaces. */
-const PAIRED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u;
-const SEGMENTED = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const PAIRED = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+/**
+ * What is not a letter, mark or digit inside a word: ICU keeps "l'eau", "don't", "13.45" and "U.S." whole, and they are
+ * cut there (so "eau" is found in "l'eau", and a table of figures is not a dictionary of its numbers).
+ */
+const INSIDE = /[^\p{L}\p{M}\p{N}]/u;
+const PARTS = /[\p{L}\p{M}\p{N}]+/gu;
 /** Longer words are not indexed (an address, a key, an encoded image). */
 const MAX_WORD = 60;
 
@@ -178,114 +181,58 @@ export function fold(term: string): string {
 }
 
 /**
- * Terms of a run of Chinese or Japanese: each pair of characters, and the last on its own (so one character is found
- * by prefix). In a query, a run of more than one is its pairs alone (its last character need not end a run where found).
+ * Terms of a run of Chinese or Japanese, as Lucene's CJK bigram filter makes them: each pair of characters, and the
+ * last on its own (so one character is found by prefix), whatever words the word breaker cut it into. In a query, a
+ * run of more than one is its pairs alone (its last character need not end a run where it is found).
  */
-function pairs(run: string, at: number, out: Token[], query: boolean): void {
+function pairs(run: string, at: number, emit: (term: string, start: number, end: number) => void, query: boolean): void {
   const chars = Array.from(run);
   let offset = at;
   for (let i = 0; i < chars.length; i++) {
     const c = chars[i]!;
     const next = chars[i + 1];
-    if (next !== undefined) out.push({ term: fold((c + next).normalize('NFKC')), start: offset, end: offset + c.length + next.length });
-    else if (!query || chars.length === 1) out.push({ term: fold(c.normalize('NFKC')), start: offset, end: offset + c.length });
+    if (next !== undefined) emit(fold((c + next).normalize('NFKC')), offset, offset + c.length + next.length);
+    else if (!query || chars.length === 1) emit(fold(c.normalize('NFKC')), offset, offset + c.length);
     offset += c.length;
   }
 }
 
-/** Terms of a run of Thai, Lao, Khmer or Burmese: its words, as the system cuts them. */
-function segmented(run: string, at: number, out: Token[]): void {
-  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
-  for (const s of segmenter.segment(run)) {
-    if (s.isWordLike) out.push({ term: fold(s.segment.normalize('NFKC').toLowerCase()), start: at + s.index, end: at + s.index + s.segment.length });
-  }
-}
-
-/** How a part of a run is cut into terms. */
-type Cut = 'paired' | 'segmented' | 'spaced';
-
-/** A run of word characters that mixes scripts with and without spaces: each part as its script is cut. */
-function mixed(run: string, at: number, t: Terms, out: Token[], query: boolean): void {
-  let start = 0;
-  let kind = null as Cut | null;
-  const flush = (end: number) => {
-    if (kind === null || end === start) return;
-    const part = run.slice(start, end);
-    if (kind === 'paired') pairs(part, at + start, out, query);
-    else if (kind === 'segmented') segmented(part, at + start, out);
-    else if (part.length <= MAX_WORD) out.push({ term: termIn(t, part), start: at + start, end: at + end });
-  };
-  let i = 0;
-  for (const ch of run) {
-    // A mark goes with what it marks.
-    const k: Cut = MARK.test(ch) && kind ? kind : PAIRED.test(ch) ? 'paired' : SEGMENTED.test(ch) ? 'segmented' : 'spaced';
-    if (k !== kind) {
-      flush(i);
-      start = i;
-      kind = k;
-    }
-    i += ch.length;
-  }
-  flush(run.length);
-}
-
-/** What each UTF-16 unit of the Basic Multilingual Plane is, worked out once each: */
-const UNKNOWN = 0;
-/** not of a word, */
-const OTHER = 1;
-/** of a word of a script with spaces, */
-const SPACED = 2;
-/** or of one without. */
-const UNSPACED_UNIT = 3;
-const units = new Uint8Array(0x10000);
-const ONE_WORD_CHAR = /^[\p{L}\p{M}\p{N}]$/u;
-
-function classOf(ch: string): number {
-  return !ONE_WORD_CHAR.test(ch) ? OTHER : UNSPACED.test(ch) ? UNSPACED_UNIT : SPACED;
-}
-
 /**
- * A text's terms, in order, each with where its word is: given to `emit`. Load the language's stemmer first
- * (loadStemmer). `query`: the text is what is searched for (see pairs()). Most texts are mostly ASCII: their characters
- * are told apart without a regular expression, and others from a table filled as they are met.
+ * A text's terms, in order, each with where its word is: given to `emit`. Words are as the system's word breaker
+ * (Intl.Segmenter: ICU, by Unicode's rules, with dictionaries for Thai, Lao, Khmer and Burmese) cuts them; Chinese and
+ * Japanese in pairs of characters (pairs()). Load the language's stemmer first (loadStemmer). `query`: the text is
+ * what is searched for.
  */
 export function scan(text: string, lang: string | null, emit: (term: string, start: number, end: number) => void, query = false): void {
-  const n = text.length;
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
   const t = termsOf(lang);
-  let i = 0;
-  while (i < n) {
-    // To the start of a word.
-    let start = -1;
-    let unspacedRun = false;
-    while (i < n) {
-      const c = text.charCodeAt(i);
-      let k: number;
-      let width = 1;
-      if (c < 0x80) k = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) ? SPACED : OTHER;
-      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
-        // Beyond the plane: rare, asked each time.
-        width = 2;
-        k = classOf(text.slice(i, i + 2));
-      } else {
-        k = units[c]!;
-        if (k === UNKNOWN) units[c] = k = classOf(text[i]!);
-      }
-      if (k === OTHER) {
-        if (start >= 0) break;
-      } else {
-        if (start < 0) start = i;
-        if (k === UNSPACED_UNIT) unspacedRun = true;
-      }
-      i += width;
+  // Chinese and Japanese words next to each other, as one run.
+  let run = '';
+  let runAt = 0;
+  const flush = () => {
+    if (run) pairs(run, runAt, emit, query);
+    run = '';
+  };
+  for (const s of segmenter.segment(text)) {
+    if (!s.isWordLike) {
+      flush();
+      continue;
     }
-    if (start < 0) return;
-    const run = text.slice(start, i);
-    if (unspacedRun) {
-      const out: Token[] = [];
-      mixed(run, start, t, out, query);
-      for (const o of out) emit(o.term, o.start, o.end);
-    } else if (run.length <= MAX_WORD) emit(termIn(t, run), start, i);
+    const word = s.segment;
+    if (PAIRED.test(word)) {
+      if (!run) runAt = s.index;
+      run += word;
+      continue;
+    }
+    flush();
+    if (word.length > MAX_WORD) continue;
+    if (!INSIDE.test(word)) {
+      emit(termIn(t, word), s.index, s.index + word.length);
+      continue;
+    }
+    for (const m of word.matchAll(PARTS)) emit(termIn(t, m[0]), s.index + m.index, s.index + m.index + m[0].length);
   }
+  flush();
 }
 
 /** A text's terms, in order, each with where its word is (see scan()). */

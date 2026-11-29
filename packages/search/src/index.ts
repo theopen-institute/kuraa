@@ -42,10 +42,10 @@ export const searchFeature = defineFeature({
           return { body: result as unknown as Json };
         },
       }],
-      close() {
+      async close() {
         clearTimeout(timer);
         for (const stop of stops) stop();
-        index.close();
+        await index.close();
       },
     };
   },

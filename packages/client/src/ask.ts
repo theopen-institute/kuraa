@@ -1,9 +1,9 @@
 // In-app replacements for window.prompt and window.confirm. Electron does not
 // implement window.prompt (it returns nothing), so every question the client asks
 // goes through these. They are plain DOM so commands and node views can use them.
-// Each is a modal dialog on the same stack as the Vue ones (focus.ts): Tab stays
-// in it, Escape cancels, and focus goes back where it was.
-import { trapFocus } from './focus.js';
+// Each is a native modal <dialog>, as the Vue ones are (focus.ts): the page behind
+// inert, Tab staying in it, Escape cancelling, and focus going back where it was.
+import { openModal } from './focus.js';
 import { S } from './strings.js';
 
 let asked = 0;
@@ -17,16 +17,15 @@ interface AskOptions {
 
 function open(message: string, opts: AskOptions): Promise<string | null> {
   return new Promise((resolve) => {
-    const backdrop = document.createElement('div');
-    backdrop.className = 'modal-backdrop';
+    const dialog = document.createElement('dialog');
+    dialog.className = 'modal-backdrop';
+    // A yes/no question is an alert dialog: it asks before something happens.
+    if (opts.value === undefined) dialog.setAttribute('role', 'alertdialog');
+    const id = `ask-${++asked}`;
+    dialog.setAttribute('aria-labelledby', id);
     const form = document.createElement('form');
     form.className = 'modal';
-    // A yes/no question is an alert dialog: it asks before something happens.
-    form.setAttribute('role', opts.value === undefined ? 'alertdialog' : 'dialog');
-    form.setAttribute('aria-modal', 'true');
     form.dataset.testid = 'ask';
-    const id = `ask-${++asked}`;
-    form.setAttribute('aria-labelledby', id);
 
     const label = document.createElement('label');
     label.className = 'field';
@@ -54,12 +53,12 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     ok.textContent = opts.ok ?? S.common.ok;
     actions.append(cancel, ok);
     form.append(label, actions);
-    backdrop.append(form);
+    dialog.append(form);
 
     let release = () => {};
     const close = (result: string | null) => {
       release();
-      backdrop.remove();
+      dialog.remove();
       resolve(result);
     };
     form.addEventListener('submit', (e) => {
@@ -67,11 +66,11 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
       close(input ? input.value : '');
     });
     cancel.addEventListener('click', () => close(null));
-    backdrop.addEventListener('mousedown', (e) => {
-      if (e.target === backdrop) close(null);
+    dialog.addEventListener('mousedown', (e) => {
+      if (e.target === dialog) close(null);
     });
-    document.body.append(backdrop);
-    release = trapFocus(form, { onEscape: () => close(null), initial: input ?? ok });
+    document.body.append(dialog);
+    release = openModal(dialog, { onEscape: () => close(null), initial: input ?? ok });
     if (input) {
       // Select the file name without its extension, as file managers do; all of
       // it if nothing follows its last slash (a link's `https://`, to paste over).

@@ -60,6 +60,8 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
+    // What more there is to say, behind its (?) (0152), shown on pointing (0160).
+    await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has on');
     await expect(page.getByTestId('settings-scope')).toContainText('--format');
     // Each component once, under its kind (0083).

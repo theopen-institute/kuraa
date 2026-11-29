@@ -20,6 +20,8 @@ async function ownContext(browser: Browser): Promise<BrowserContext> {
 
 const MAC = process.platform === 'darwin';
 const MOD = MAC ? 'Meta' : 'Control';
+/** Find's marks: every match, the selected one too. */
+const MATCH = '.ProseMirror-search-match, .ProseMirror-active-search-match';
 
 const create = async (path: string, content: string) => {
   const res = await fetch(`${E2E.url}/api/files`, {
@@ -54,7 +56,7 @@ test('find and replace in the document, seen by everyone', async ({ browser }) =
   await expect(bar).toBeVisible();
   await ada.getByTestId('find-input').fill('tide');
   await expect(ada.getByTestId('find-count')).toHaveText('1 of 4');
-  await expect(ada.getByTestId('editor').locator('.find-match')).toHaveCount(4);
+  await expect(ada.getByTestId('editor').locator(MATCH)).toHaveCount(4);
   await ada.getByTestId('find-case').click();
   await expect(ada.getByTestId('find-count')).toHaveText(/of 2$/);
   await ada.getByTestId('find-case').click();
@@ -73,7 +75,7 @@ test('find and replace in the document, seen by everyone', async ({ browser }) =
   await expect(bo.getByTestId('editor')).toContainText('No sea today.');
   await ada.keyboard.press('Escape');
   await expect(bar).toBeHidden();
-  await expect(ada.getByTestId('editor').locator('.find-match')).toHaveCount(0);
+  await expect(ada.getByTestId('editor').locator(MATCH)).toHaveCount(0);
 
   const file = join(E2E.dir, path);
   await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('No sea today.');
@@ -91,7 +93,7 @@ test('replacing changes the words found, after a letter whose lower case is long
   await editor.locator('p').first().click();
   await page.keyboard.press(`${MOD}+f`);
   await page.getByTestId('find-input').fill('tide');
-  await expect(editor.locator('.find-match')).toHaveText(['Tide', 'tide']);
+  await expect(editor.locator(MATCH)).toHaveText(['Tide', 'tide']);
 
   // Source shown with the bar open (the bar is over the menu's button here: by the keyboard): the bar goes, and what it marked with it.
   await page.getByTestId('document-menu-button').focus();
@@ -101,7 +103,7 @@ test('replacing changes the words found, after a letter whose lower case is long
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('toggle-source').click();
   await expect(editor).toBeVisible();
-  await expect(editor.locator('.find-match')).toHaveCount(0);
+  await expect(editor.locator(MATCH)).toHaveCount(0);
 
   await page.keyboard.press(`${MOD}+f`);
   await page.getByTestId('find-input').fill('tide');

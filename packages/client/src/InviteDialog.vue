@@ -13,7 +13,7 @@ import ErrorBanner from './ErrorBanner.vue';
 
 const props = defineProps<{ api: HostApi; workspace: string; syncing: boolean }>();
 const emit = defineEmits<{ close: [] }>();
-const root = useTemplateRef<HTMLElement>('root');
+const root = useTemplateRef<HTMLDialogElement>('root');
 useDialog(root, () => emit('close'));
 
 const forWhom = ref<'one' | 'anyone'>('one');
@@ -86,8 +86,8 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
 </script>
 
 <template>
-  <div class="modal-backdrop" @mousedown.self="emit('close')">
-    <div ref="root" class="modal naming invite" role="dialog" aria-modal="true" aria-labelledby="invite-title" data-testid="invite">
+  <dialog ref="root" class="modal-backdrop" aria-labelledby="invite-title" @mousedown.self="emit('close')">
+    <div class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
       <p class="naming-hint">
         {{ S.invite.about }}<template v-if="!syncing && !made">{{ S.invite.turnsOn }}</template>
@@ -148,5 +148,5 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         </template>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>

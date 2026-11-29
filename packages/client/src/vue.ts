@@ -1,6 +1,6 @@
 // Small Vue helpers for the client's components.
 import { onBeforeUnmount, onMounted, shallowRef, triggerRef, watch, type Directive, type Ref, type ShallowRef } from 'vue';
-import { focusBack, focusPlace, trapFocus } from './focus.js';
+import { focusBack, focusPlace, openModal } from './focus.js';
 
 /**
  * An object that changes outside Vue and says so through subscribe (the chunk
@@ -16,25 +16,32 @@ export function useLive<T extends { subscribe(fn: () => void): () => void }>(sou
   return live;
 }
 
-/** `v-focus`: focus the element when it appears (if the value is not false). */
+/**
+ * `v-focus`: focus the element when it appears (if the value is not false). In
+ * a dialog not shown yet (its fields appear first), it is what the dialog
+ * focuses as it opens (`autofocus`).
+ */
 export const vFocus: Directive<HTMLElement, boolean | undefined> = {
   mounted(el, binding) {
-    if (binding.value !== false) el.focus();
+    if (binding.value === false) return;
+    if (el.closest('dialog:not([open])')) el.autofocus = true;
+    else el.focus();
   },
 };
 
 /**
- * Make the element in `root` a modal dialog while it is mounted (focus.ts): Tab
- * stays inside it, Escape calls `onEscape`, focus moves into it, and goes back
- * where it was when it closes. The element itself carries role="dialog" (or
- * "alertdialog"), aria-modal and a label.
+ * Show the <dialog> in `root` as a modal dialog while it is mounted (focus.ts):
+ * the page behind inert, Tab going round inside it, Escape calling `onEscape`,
+ * focus moved into it and back where it was when it closes. The <dialog> carries
+ * its label (and role="alertdialog" for a question before something happens);
+ * a press on it outside its box (`@mousedown.self`) is a press outside.
  */
-export function useDialog(root: Readonly<Ref<HTMLElement | null>>, onEscape?: () => void): void {
+export function useDialog(root: Readonly<Ref<HTMLDialogElement | null>>, onEscape?: () => void): void {
   let release: (() => void) | null = null;
   // Where focus was before the dialog's fields (v-focus) took it, and the caret.
   const previous = focusPlace();
   onMounted(() => {
-    if (root.value) release = trapFocus(root.value, { onEscape, previous });
+    if (root.value) release = openModal(root.value, { onEscape, previous });
   });
   onBeforeUnmount(() => {
     release?.();

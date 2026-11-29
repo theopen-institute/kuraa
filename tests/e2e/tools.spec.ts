@@ -53,6 +53,8 @@ test('Settings › Components lists TinyTeX, with its size, to download', async 
   await openComponents(page);
   const tool = page.getByTestId('tool:tinytex');
   await expect(tool).toContainText('PDF with LaTeX');
+  // What it is, behind its (?), shown on pointing (0152, 0160).
+  await tool.getByTestId('help-tip').hover();
   await expect(tool).toContainText('TinyTeX');
   await expect(page.getByTestId('tool-status:tinytex')).toHaveText('About 54 MB to download.');
   // Not clicked: it would download TeX.

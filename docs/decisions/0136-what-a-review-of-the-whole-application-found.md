@@ -334,6 +334,19 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
 - **The sidebar's header takes only a drag that began in this page.**
 - **Alt+↑ and Alt+↓ move a card or an outline row one place** in its folder's order, as in the
   file tree (0096).
+- **A comment is shown as by whose own file it is in, not by the name it gives.** Each person's
+  comments, replies and codings are in a file of their own (`@<identity ID>.jsonld`, 0082), which
+  every device's gate keeps theirs: a change to it not signed by them is refused. But the name
+  shown was the one written inside (`creator.name`), which the writer's app fills in as it likes:
+  Bo could write, in his own file, a comment that said it was Ada's. Now the name is the one the
+  workspace knows the file's owner by (the policy's people, by their identities: the feature
+  context's new, optional `people`), wherever a name is shown (`authorOf`); the name inside only
+  where nobody with that id is known (a workspace copied by hand, someone who has left), and a
+  quiet note where it names someone else. `creator` is still written for other tools, its id
+  made the writer's own when a room writes their file (`ownedBy`); `recent` rows carry `person`.
+  In an inline thread, a colour taken earlier in it is not given again (0129, 0133). Not done: a
+  margin bubble is drawn in the colour its comment kept, which says nothing of who wrote it, and
+  the note shows too where someone's name in Settings differs from the one their identity gives.
 
 ## The server
 
@@ -389,6 +402,5 @@ Each of these is the owner's to decide before it is built.
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first.
-- Being worked on: the images and pak named without a digest, comment authors shown by a name
-  they chose, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
+- Being worked on: the images and pak named without a digest, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
   blocks, simple and multiline tables on a move, autolinks holding `*`).

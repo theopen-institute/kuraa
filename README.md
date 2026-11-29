@@ -190,8 +190,8 @@ Click a folder's name for its **Corkboard** or its **Outline** (whichever was sh
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
-and it goes into the document's header, open or not; drag a card or a row to arrange the folder (the
-file tree follows). A folder's card opens that folder; a document's title opens the document
+and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](docs/decisions/0096-corkboard-and-outline.md)).
 
 The sidebar shows the workspace folder, with a button for a new file (＋); right-click the space

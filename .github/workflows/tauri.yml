@@ -1,9 +1,12 @@
-# The Tauri app (decision 0127), on every push to main and every pull request,
-# on each platform it ships on (macOS, Windows, Linux: the system's webview each,
-# WKWebView, WebView2, WebKitGTK): built for its desktop tests (tauri.spec.ts) and
-# tested, then, on Windows and Linux, built as released and packaged (unsigned).
-# A workflow of its own, which no release waits for (release.yml still releases
-# the Electron app). The packages are kept a week, to try.
+# The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main and
+# every pull request, on each platform it ships on (macOS, Windows, Linux: the
+# system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
+# for its desktop tests (tauri.spec.ts) and tested; then built as the Release
+# workflow builds it, but unsigned and with an updater key made for the run,
+# started once (scripts/smoke.mjs), and what the release tells installed copies
+# made from every platform's part (updater-manifest.mjs): a rehearsal of
+# release.yml's build and manifests jobs. A workflow of its own, which no release
+# waits for. The packages are kept a week, to try.
 name: Tauri
 
 on:
@@ -30,6 +33,8 @@ jobs:
             name: windows
           - os: ubuntu-22.04
             name: linux
+          - os: ubuntu-22.04-arm
+            name: linux-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     name: ${{ matrix.name }}
@@ -43,7 +48,7 @@ jobs:
       # Rust, as the runners have rustup.
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # What Tauri builds against on Linux: WebKitGTK and GTK; rpm, for its .rpm package; a display for the tests.
-      - if: matrix.name == 'linux'
+      - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
       - run: pnpm install --frozen-lockfile
       # What it carries (the web client, Node, git, pandoc and Typst), then the app the tests drive.
@@ -53,12 +58,12 @@ jobs:
       - run: node apps/tauri/scripts/build.mjs --test
       # The tests make commits: git needs someone to make them as.
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
-      - if: matrix.name != 'linux'
+      - if: runner.os != 'Linux'
         run: pnpm test:e2e --project tauri
         env:
           KURAA_TAURI_BUILT: '1'
       # Linux: the window on a display of its own, with a session bus; WebKitGTK without a GPU.
-      - if: matrix.name == 'linux'
+      - if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" pnpm test:e2e --project tauri
         env:
           KURAA_TAURI_BUILT: '1'
@@ -71,16 +76,75 @@ jobs:
           name: tauri-test-results-${{ matrix.name }}
           path: test-results/
           retention-days: 7
-      # As released (the tests' build differs only by its feature), packaged.
-      - if: matrix.name != 'macos'
+      # As the Release workflow builds it (the tests' build differs only by its feature), but unsigned, its updates
+      # signed with a key made for this run.
+      - name: An updater key for this run
+        shell: bash
+        run: |
+          pnpm --filter @kuraa/tauri exec tauri signer generate --ci -p "" -w "$RUNNER_TEMP/updater.key" > /dev/null
+          { echo 'TAURI_SIGNING_PRIVATE_KEY<<EOF'; cat "$RUNNER_TEMP/updater.key"; echo; echo EOF; } >> "$GITHUB_ENV"
+          { echo 'TAURI_UPDATER_PUBKEY<<EOF'; cat "$RUNNER_TEMP/updater.key.pub"; echo; echo EOF; } >> "$GITHUB_ENV"
+          echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
+      - name: Build as released
         run: node apps/tauri/scripts/build.mjs
-      - if: matrix.name != 'macos'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        env:
+          KURAA_UPDATES: github:${{ github.repository }}
+          KURAA_UNSIGNED: mac,win
+      - name: Start the app that was built
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            dbus-run-session -- xvfb-run -a node apps/tauri/scripts/smoke.mjs
+          else
+            node apps/tauri/scripts/smoke.mjs
+          fi
+      - name: Its parts of what the release tells installed copies
+        shell: bash
+        env:
+          KURAA_UPDATES: github:${{ github.repository }}
+        run: |
+          set -euo pipefail
+          B=apps/tauri/src-tauri/target/release/bundle
+          mkdir -p manifests
+          if [ "$RUNNER_OS" = macOS ]; then
+            cp "$B"/downloads/latest-*.json "$B"/downloads/electron-*.json manifests/
+          else
+            node apps/tauri/scripts/updater-manifest.mjs part
+            cp "$B"/latest-*.json "$B"/electron-*.json manifests/
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manifest-${{ matrix.name }}
+          path: manifests/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kuraa-tauri-${{ matrix.name }}
           path: |
+            apps/tauri/src-tauri/target/release/bundle/downloads/*.dmg
             apps/tauri/src-tauri/target/release/bundle/nsis/*.exe
             apps/tauri/src-tauri/target/release/bundle/deb/*.deb
             apps/tauri/src-tauri/target/release/bundle/rpm/*.rpm
             apps/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
           retention-days: 7
+
+  # What the release would tell installed copies, from every platform's part (as release.yml's manifests job).
+  # The Intel Mac's part is the one platform missing: release.yml builds it on a runner of its own.
+  manifests:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: manifest-*
+          path: manifests
+          merge-multiple: true
+      - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
+        env:
+          KURAA_UPDATES: github:${{ github.repository }}
+      - run: head -n 40 manifests/latest.json manifests/latest*.yml

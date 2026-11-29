@@ -9,10 +9,13 @@
 #   draft   a draft GitHub release for the tag, with notes from the commits
 #           (a pre-release for a tag like v1.2.0-beta.1, which installed apps
 #           never update to)
-#   build   macOS (Apple silicon and Intel), Windows and Linux, each signed and
-#           added to the draft, in the `release` environment, which holds the
-#           signing secrets; then the app built is started once, and the job
-#           fails if its hub does not come up
+#   build   the desktop app (apps/tauri, decision 0140) for macOS (Apple silicon,
+#           Intel), Windows and Linux (x64, Arm), each signed, in the `release`
+#           environment, which holds the signing secrets; started once (the job
+#           fails if its hub does not come up), then added to the draft
+#   manifests  what the release tells installed copies: latest.json (the app's
+#           updater) and the .yml files copies of the Electron app read, which
+#           name the same builds, so they update to this app
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
 #   publish the draft, once everything is in it: installed apps, and servers
@@ -56,9 +59,9 @@ jobs:
             echo "No version tag on $SHA: nothing to release."
             exit 0
           fi
-          v=$(node -p "require('./apps/desktop/package.json').version")
+          v=$(node -p "require('./apps/tauri/package.json').version")
           if [ "v$v" != "$tag" ]; then
-            echo "::error::The tag is $tag, but apps/desktop/package.json says $v. Make releases with pnpm release <version>."
+            echo "::error::The tag is $tag, but apps/tauri/package.json says $v. Make releases with pnpm release <version>."
             exit 1
           fi
           echo "Releasing $tag ($SHA)."
@@ -92,21 +95,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The current macOS image (GitHub retires older ones), Apple silicon; it builds for Intel too.
+          # The current macOS image (GitHub retires older ones), Apple silicon; and an Intel one.
           - os: macos-latest
-            platform: mac
+            target: mac-arm64
+          - os: macos-15-intel
+            target: mac-x64
           - os: windows-latest
-            platform: win
-          - os: ubuntu-latest
-            platform: linux
+            target: win-x64
+          # Ubuntu 22.04: the oldest glibc the Linux builds then need (WebKitGTK 4.1 is there).
+          - os: ubuntu-22.04
+            target: linux-x64
+          - os: ubuntu-22.04-arm
+            target: linux-arm64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    name: build (${{ matrix.target }})
     env:
-      # Where the app built looks for updates, and where electron-builder adds the builds. The token that lets it
-      # add them (GH_TOKEN, which can write to the repository) is given only to the steps that build and add
-      # (0136): for the whole job, pnpm install and every dependency's install script ran with it.
+      # Where the app built looks for updates (each release's latest.json). The token that adds the builds to the
+      # draft (GH_TOKEN, which can write to the repository) is given only to the step that adds them (0136): for the
+      # whole job, pnpm install and every dependency's install script ran with it.
       KURAA_UPDATES: github:${{ github.repository }}
-      # A release is signed, or its build fails (electron-builder.config.cjs, 0136). A platform to release unsigned
-      # all the same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
+      # The key installed copies take updates signed with (its public half; the private half, a secret, signs).
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      # A release is signed, or its build fails (release-inputs.mjs, 0136). A platform to release unsigned all the
+      # same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
       KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
       TAG: ${{ needs.tag.outputs.tag }}
     steps:
@@ -118,60 +130,125 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Rust, as the runners have rustup.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # What Tauri builds against on Linux: WebKitGTK and GTK; a display and a session bus to start the app once.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
       - run: pnpm install --frozen-lockfile
+      # What it carries: the web client, our Node (0135), git; the hub and its native parts.
+      - run: pnpm --filter @kuraa/tauri gather
 
+      # The Developer ID, in a keychain of the job's own, which codesign is let use without asking.
+      - name: The Developer ID certificate, in a keychain
+        if: runner.os == 'macOS'
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/kuraa.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          if [ -z "$id" ]; then echo "::error::No Developer ID Application certificate in MAC_CERTIFICATE_P12"; exit 1; fi
+          echo "KURAA_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
       - name: Apple's API key, as the file notarizing reads
-        if: matrix.platform == 'mac'
+        if: runner.os == 'macOS'
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
-      - name: Build for macOS, signed and notarized
-        if: matrix.platform == 'mac'
-        env:
-          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12 }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter @kuraa/desktop release:mac
 
-      - name: Build for Windows, signed with Azure Trusted Signing
-        if: matrix.platform == 'win'
+      # Built for release (scripts/build.mjs): on a Mac signed with the Developer ID and notarized (package-mac.mjs);
+      # each update signed for the updater with the private key.
+      - name: Build
         env:
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
-          WIN_PUBLISHER_NAME: ${{ vars.WIN_PUBLISHER_NAME }}
-          GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter @kuraa/desktop release:win
-
-      # The .rpm is made with rpmbuild (the .deb and the AppImage need nothing more).
-      - name: rpmbuild, for the .rpm
-        if: matrix.platform == 'linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q rpm
-
-      - name: Build for Linux
-        if: matrix.platform == 'linux'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter @kuraa/desktop release:linux
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && format('{0}/apple-api-key.p8', runner.temp) || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+        run: node apps/tauri/scripts/build.mjs
 
       # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0136): a
-      # release was published without ever having been started. The builds are in the draft by now; if this
-      # fails the job does, and the draft is not published. Linux needs a display.
+      # release was published without ever having been started. Before anything is added to the draft.
       - name: Start the app that was built
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get install -y -q xvfb
-            xvfb-run -a node apps/desktop/scripts/smoke.mjs
+            dbus-run-session -- xvfb-run -a node apps/tauri/scripts/smoke.mjs
           else
-            node apps/desktop/scripts/smoke.mjs
+            node apps/tauri/scripts/smoke.mjs
           fi
+
+      # The downloads, for the draft; and this platform's parts of what the release says to installed copies
+      # (updater-manifest.mjs), for the manifests job to merge: latest.json (the Tauri app's updater) and the .yml
+      # files copies of the Electron app read, which name these same builds (0140).
+      - name: What it made, gathered
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=apps/tauri/src-tauri/target/release/bundle
+          mkdir -p out manifests
+          if [ "$RUNNER_OS" = macOS ]; then
+            cp "$B"/downloads/*.dmg "$B"/downloads/*.zip "$B"/downloads/*.app.tar.gz "$B"/downloads/*.app.tar.gz.sig out/
+            cp "$B"/downloads/latest-*.json "$B"/downloads/electron-*.json manifests/
+          else
+            node apps/tauri/scripts/updater-manifest.mjs part
+            if [ "$RUNNER_OS" = Windows ]; then
+              cp "$B"/nsis/*-setup.exe "$B"/nsis/*-setup.exe.sig out/
+            else
+              cp "$B"/appimage/*.AppImage "$B"/appimage/*.AppImage.sig "$B"/deb/*.deb "$B"/deb/*.deb.sig "$B"/rpm/*.rpm "$B"/rpm/*.rpm.sig out/
+            fi
+            cp "$B"/latest-*.json "$B"/electron-*.json manifests/
+          fi
+          ls -l out manifests
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manifest-${{ matrix.target }}
+          path: manifests/
+          if-no-files-found: error
+      - name: Add the downloads to the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/*
+
+  # What the release says to installed copies, from every platform's part, once all are built: latest.json, which the
+  # app's updater reads, and latest-mac.yml, latest.yml, latest-linux.yml and latest-linux-arm64.yml, which copies of
+  # the Electron app (Kuraa before 0.14) read, naming the same builds: each takes the Tauri app as its update (0140).
+  manifests:
+    needs: [tag, build]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+      KURAA_UPDATES: github:${{ github.repository }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: manifest-*
+          path: manifests
+          merge-multiple: true
+      - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
+      - name: Add them to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/latest.json manifests/latest*.yml
 
   # The server's release key is used in jobs of its own (0112), with no checkout and nothing installed: no dependency's
   # code runs where the key is. One says the public key, which the build (no secret) puts in the server; another
@@ -278,7 +355,7 @@ jobs:
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" server/kuraa-server-*.tar.gz*
 
   publish:
-    needs: [tag, build, server-sign]
+    needs: [tag, build, manifests, server-sign]
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}

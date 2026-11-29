@@ -12,8 +12,9 @@
 //   Downloads, in target/release/bundle/downloads:
 //     Kuraa-<version>-mac-<arch>.dmg          for installing
 //     Kuraa-<version>-mac-<arch>.zip          what the Electron app's updater downloads (as electron-builder
-//                                             makes it), with latest-mac.yml: one release of the Electron app
-//                                             hands installed copies to this one (decision 0127)
+//                                             makes it), with electron-darwin-<arch>.json, this platform's part
+//                                             of the release's latest-mac.yml (updater-manifest.mjs): copies of
+//                                             the Electron app take this app as their update (decision 0140)
 //     Kuraa-<version>-mac-<arch>.app.tar.gz   what this app's updater downloads, with its .sig (Tauri's
 //                                             signer, TAURI_SIGNING_PRIVATE_KEY) and latest-darwin-<arch>.json,
 //                                             this platform's part of the release's latest.json (updater-manifest.mjs)
@@ -105,16 +106,13 @@ if (identity !== '-') sign(dmg);
 const tarball = join(out, `${base}.app.tar.gz`);
 execFileSync('tar', ['-czf', tarball, '-C', join(app, '..'), 'Kuraa.app']);
 
-// The Electron app's updater: latest-mac.yml, as electron-builder writes it, for the zip.
+// The Electron app's updater: the zip, as latest-mac.yml will list it (updater-manifest.mjs merges both processors').
+const target = `darwin-${cpu === 'arm64' ? 'aarch64' : 'x86_64'}`;
 const sha512 = (p) => createHash('sha512').update(readFileSync(p)).digest('base64');
 const now = new Date().toISOString();
-writeFileSync(
-  join(out, 'latest-mac.yml'),
-  [`version: ${version}`, 'files:', `  - url: ${base}.zip`, `    sha512: ${sha512(zip)}`, `    size: ${statSync(zip).size}`, `path: ${base}.zip`, `sha512: ${sha512(zip)}`, `releaseDate: '${now}'`, ''].join('\n'),
-);
+writeFileSync(join(out, `electron-${target}.json`), `${JSON.stringify({ version, releaseDate: now, files: [{ url: `${base}.zip`, sha512: sha512(zip), size: statSync(zip).size }] }, null, 2)}\n`);
 
 // This app's updater: the tarball's signature, and this platform's part of latest.json.
-const target = `darwin-${cpu === 'arm64' ? 'aarch64' : 'x86_64'}`;
 if (env.TAURI_SIGNING_PRIVATE_KEY) {
   execFileSync('pnpm', ['exec', 'tauri', 'signer', 'sign', tarball], { cwd: APP_DIR, stdio: 'inherit' });
   const where = (env.KURAA_UPDATES || '').trim();

@@ -1044,11 +1044,36 @@ export class Host {
       return;
     }
     this.serial(async () => {
-      // Not if it was taken up again meanwhile, or still has edits to save (they are tried again).
+      // Not if it was taken up again meanwhile.
       if (this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room) || this.records.get(rec.key) !== rec || rec.timers.drop) return;
-      if (rec.dirty || rec.uncommitted) return this.saveUnsaved(rec);
+      // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
+      // the room looked at again after a while (0135: it was kept for good, never counted among the rooms kept warm).
+      if (rec.dirty || rec.uncommitted) {
+        try {
+          await this.flushNow(rec);
+          await this.commitNow(rec);
+        } catch {
+          // Said, and tried again (saveFailed).
+        }
+        if (rec.dirty || rec.uncommitted || this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room)) {
+          await this.saveUnsaved(rec);
+          return this.dropLater(rec);
+        }
+      }
       await this.forget(rec);
     }).catch((e) => this.log(`could not close ${rec.path}'s room: ${e}`));
+  }
+
+  /**
+   * A room nobody is in that could not be closed yet (its edits are not all committed): closed after a
+   * while, when they may be. Not through scheduleDrop: past the most kept warm, that closes the one used
+   * longest ago at once, which this one would be again and again.
+   */
+  private dropLater(rec: RoomRecord): void {
+    if (this.closed || this.records.get(rec.key) !== rec || this.relay.clients(rec.room) > 0) return;
+    if (rec.timers.drop) clearTimeout(rec.timers.drop);
+    rec.usedAt = Date.now();
+    rec.timers.drop = setTimeout(() => this.drop(rec), this.timings.dropMs);
   }
 
   /** A room closed for good here: no record of it, nor of edits to keep. */
@@ -1099,7 +1124,11 @@ export class Host {
       if (!rec.dirty) rec.state = null;
       this.peers?.rooms.left(key, rec.baseCommit);
       if (rec.releasing && !this.relay.clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
-      else if (rec.dirty) await this.saveUnsaved(rec);
+      else {
+        if (rec.dirty) await this.saveUnsaved(rec);
+        // Let go of, and not all committed: closed once it is (0135).
+        if (rec.releasing) this.dropLater(rec);
+      }
     }).catch((e) => this.log(`could not leave ${rec.path}'s session: ${e}`));
   }
 
@@ -2737,7 +2766,7 @@ export class Host {
     return entry;
   }
 
-  /** The file list's entries for these paths, a few files read at a time (TREE_READS). */
+  /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */
   async treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
     const out: (TreeEntry | null)[] = new Array(paths.length).fill(null);
     let next = 0;
@@ -2748,6 +2777,9 @@ export class Host {
       }
     };
     await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
+    // What was remembered of files no longer listed goes (0135: it was kept as long as the host ran).
+    const listed = new Set(paths);
+    for (const p of this.factsCache.keys()) if (!listed.has(p)) this.factsCache.delete(p);
     return out.filter((e) => e !== null);
   }
 

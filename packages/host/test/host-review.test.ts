@@ -127,6 +127,33 @@ describe('what the review of the host found', () => {
     expect(history.commits.map((c) => c.subject)).toEqual(['Change two', 'Names']);
   });
 
+  it('a room nobody is in is let go of once its edits are committed, however long that took; and files gone are forgotten', async () => {
+    await start();
+    const c = await connect('notes.md');
+    c.write(insertAt(c.read(), 'Light rain', 'No more than '));
+    await until(() => file().includes('No more than Light rain'), 5000, 'the edit to be written');
+    // Another program holds git: the commit fails, on leaving the file and on letting go of its room.
+    writeFileSync(join(dir, '.git', 'index.lock'), '');
+    c.destroy();
+    await until(() => logged.some((m) => /saving notes\.md failed/.test(m)), 10_000, 'the commit to fail');
+    await sleep(900);
+    expect(running.host.openRooms().map((r) => r.path)).toEqual(['notes.md']);
+    rmSync(join(dir, '.git', 'index.lock'));
+    await until(() => git(dir, 'status', '--porcelain') === '', 20_000, 'the edit to be committed');
+    expect(git(dir, 'show', 'HEAD:notes.md')).toContain('No more than Light rain');
+    // Committed: no longer kept, outside the count of rooms kept warm.
+    await until(() => running.host.openRooms().length === 0, 8000, 'the room to be let go of');
+
+    // What the file list remembers of a file goes with the file.
+    const remembered = (running.host as unknown as { factsCache: Map<string, unknown> }).factsCache;
+    writeFileSync(join(dir, 'passing.md'), '# Passing\n');
+    await api('/api/tree');
+    expect(remembered.has('passing.md')).toBe(true);
+    rmSync(join(dir, 'passing.md'));
+    await api('/api/tree');
+    expect([...remembered.keys()].sort()).toEqual(['notes.md', 'other.md']);
+  });
+
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();
     const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;

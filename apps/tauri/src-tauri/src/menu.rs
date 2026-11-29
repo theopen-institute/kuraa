@@ -21,7 +21,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut menus: Vec<Submenu<Wry>> = Vec::new();
     if mac {
         let name = app.package_info().name.clone();
-        // The version of the code running: the app's own, or code downloaded since (0144).
+        // The version of the code running: the app's own, or code downloaded since (0145).
         let about = AboutMetadata { name: Some(name.clone()), version: Some(crate::code::running(app).version.clone()), ..Default::default() };
         menus.push(Submenu::with_items(
             app,

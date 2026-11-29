@@ -1,4 +1,4 @@
-# 0144 · Code-only updates
+# 0145 · Code-only updates
 
 > Follows [0051](0051-the-app-updates-itself.md) (the app updates itself), which kept updating only the
 > app's code "for later, if that is not small enough", [0127](0127-a-tauri-shell.md) (the Tauri app's

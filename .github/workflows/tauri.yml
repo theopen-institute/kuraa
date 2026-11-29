@@ -115,7 +115,7 @@ jobs:
             node apps/tauri/scripts/updater-manifest.mjs part
             cp "$B"/latest-*.json "$B"/electron-*.json manifests/
           fi
-          # Its code on its own, signed with the run's key (code-package.mjs, 0144).
+          # Its code on its own, signed with the run's key (code-package.mjs, 0145).
           cp "$B"/code/code-*.json manifests/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

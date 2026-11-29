@@ -62,7 +62,7 @@ describe('the updater manifest', () => {
     expect(Object.keys(read(win, 'latest.json').platforms).sort()).toEqual([`linux-${cpu}`, `linux-${cpu}-deb`, `linux-${cpu}-rpm`, `windows-${cpu}`]);
   });
 
-  it("gathers each platform's code on its own into latest.json's code (0144)", () => {
+  it("gathers each platform's code on its own into latest.json's code (0145)", () => {
     const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', dir, '--os', 'windows']);
     const part = (key: string, shell: string) => ({ version, code: { [key]: { shell, manifest: at(`m-${key}.json`), signature: 'sig', archive: at(`a-${key}.tar.gz`) } } });

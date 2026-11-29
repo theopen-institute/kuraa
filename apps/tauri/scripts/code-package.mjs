@@ -1,4 +1,4 @@
-// A release's code on its own (decision 0144): the host as the app carries it
+// A release's code on its own (decision 0145): the host as the app carries it
 // (src-tauri/staged/host: kuraa-desktop.mjs and web/, not its native addons,
 // which are the shell's), for copies whose shell is this one to take without
 // downloading the whole app. In target/release/bundle/code/:

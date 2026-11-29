@@ -1,4 +1,4 @@
-// Code-only updates (decision 0144). The app is a shell (this program, its
+// Code-only updates (decision 0145). The app is a shell (this program, its
 // pages, Node, git, the native addons) and code: the host and the web client it
 // serves (resources/host: kuraa-desktop.mjs and web/). A release whose changes
 // are all in the code publishes them on their own as well, for each shell they

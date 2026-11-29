@@ -62,7 +62,8 @@ read, never the values. A column taken away takes its filters and its sort with 
 then do nothing and their heading, to undo them from, is gone.
 
 **The list.** A row for each document: its title, then its columns in the set's order (as
-**Columns** arranges them), then ↗ to open it; its text on a second line (click: opened). Nothing in
+**Columns** arranges them; *revised* in 0144: the title among them, where **Columns** puts it, in
+one grid), then ↗ to open it; its text on a second line (click: opened). Nothing in
 how it is drawn takes any column to mean something (a checkbox does not strike its title through, nor
 come first): what a set is for is its own. Every value is edited in place: a checkbox at once, a field on Enter or on
 leaving it, Escape putting back what it was. A new document is added at the foot by its title: a file

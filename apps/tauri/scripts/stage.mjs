@@ -62,7 +62,7 @@ function packageDir(pkg) {
 }
 // Native addons load from native/<platform>-<arch>/ beside the bundle, as in the Electron app and the server; or
 // from where the shell says (KURAA_NATIVE_DIR): code downloaded on its own runs from elsewhere, with the shell's
-// native addons (0144).
+// native addons (0145).
 const nativeAddons = {
   name: 'native-addons',
   setup(b) {

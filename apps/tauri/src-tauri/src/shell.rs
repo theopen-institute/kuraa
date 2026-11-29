@@ -426,7 +426,7 @@ impl Shell {
         let shell = self.clone();
         let app = app.clone();
         std::thread::spawn(move || {
-            // Code alone (0144) asks for nothing: it is in place already, and runs once the app starts again.
+            // Code alone (0145) asks for nothing: it is in place already, and runs once the app starts again.
             if shell.updates.asks_password() {
                 // A package: installed first, the app running as ever (the password asked for meanwhile), so one
                 // refused or failed stops nothing, and is said; once in place, the app quits as it always does
@@ -531,7 +531,7 @@ pub async fn show_updates(app: &AppHandle) {
             .minimizable(false)
             .maximizable(false)
             .visible(!shell.hidden)
-            // The version of the code running (0144), which the bridge does not carry: the shell's fingerprint would
+            // The version of the code running (0145), which the bridge does not carry: the shell's fingerprint would
             // change at every release.
             .initialization_script(format!("window.__kuraaVersion={};\n{UPDATES_JS}", json!(crate::code::running(app).version)))
             .on_navigation(|url| is_app_url(url));

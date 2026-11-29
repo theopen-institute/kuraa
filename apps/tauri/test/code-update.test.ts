@@ -1,4 +1,4 @@
-// Code-only updates (decision 0144): the shell's fingerprint (scripts/shell-fingerprint.mjs),
+// Code-only updates (decision 0145): the shell's fingerprint (scripts/shell-fingerprint.mjs),
 // which code downloaded on its own must have been made for, changes with the shell and
 // not with the code or the version; and a release's code (scripts/code-package.mjs) is
 // the host's files without the shell's native addons, each with its size and sha256.

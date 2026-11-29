@@ -55,7 +55,7 @@ pub fn save_answer() -> Option<Option<String>> {
 
 /// Where a test serves updates from (a folder on loopback holding latest.json), and the key they are signed with
 /// (KURAA_TEST_UPDATES, KURAA_TEST_UPDATER_PUBKEY): the app then updates from there as a release updates from
-/// GitHub (0144). Only in a build with the feature.
+/// GitHub (0145). Only in a build with the feature.
 pub fn updates() -> Option<(String, String)> {
     if !cfg!(feature = "test-control") {
         return None;

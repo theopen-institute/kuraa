@@ -54,7 +54,7 @@ fn node() -> std::path::PathBuf {
 fn start_host(app: &AppHandle) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     let resources = plain(app.path().resource_dir().map_err(|e| e.to_string())?);
-    // The code the app carries, or code downloaded since for this shell (decision 0144).
+    // The code the app carries, or code downloaded since for this shell (decision 0145).
     let running = code::running(app);
     let script = running.host(app).join("kuraa-desktop.mjs");
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -144,7 +144,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Code downloaded did not start (0144): marked bad, and the app starts again with the code it carries.
+/// Code downloaded did not start (0145): marked bad, and the app starts again with the code it carries.
 fn not_started(app: &AppHandle, why: &str) {
     let running = code::running(app);
     shell::log(app, format!("[code] {} did not start ({why}): starting again with the app's own", running.version));

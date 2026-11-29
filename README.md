@@ -802,7 +802,7 @@ folder, the https URL in `KURAA_RELEASE_NOTES` when the manifests are made. It t
 signed with the key whose public half is built in (`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
 built does not update itself.
 
-**Code-only updates** ([0144](docs/decisions/0144-code-only-updates.md)): a release whose changes are
+**Code-only updates** ([0145](docs/decisions/0145-code-only-updates.md)): a release whose changes are
 all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
 Mac). Each release publishes, for each platform, its code (`Kuraa-<version>-code-<target>.tar.gz`), a
 manifest of it signed with the same key, and the fingerprint of the shell it runs on: the Rust program,

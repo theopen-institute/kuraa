@@ -401,7 +401,7 @@ async function serveCodeRelease(version: string, o: { broken?: boolean } = {}): 
   return { url, key: readFileSync(`${keyFile}.pub`, 'utf8').trim(), asked, close: () => server.close() };
 }
 
-test('updates: a release with code for this shell is taken as its code alone, run from the next start, and not if it changed since (0144)', async () => {
+test('updates: a release with code for this shell is taken as its code alone, run from the next start, and not if it changed since (0145)', async () => {
   test.setTimeout(180_000);
   const release = await serveCodeRelease('9.9.9');
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
@@ -482,7 +482,7 @@ async function attach(control: string): Promise<{ ask: <T>(r: object) => Promise
   return { ask, quit: async () => (await ask({ op: 'quit' }).catch(() => undefined), await closed) };
 }
 
-test('updates: code downloaded that does not start is marked bad, the app starts again with its own, and that code is not taken again (0144)', async () => {
+test('updates: code downloaded that does not start is marked bad, the app starts again with its own, and that code is not taken again (0145)', async () => {
   test.setTimeout(180_000);
   const release = await serveCodeRelease('9.9.9', { broken: true });
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));

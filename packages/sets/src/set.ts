@@ -14,6 +14,7 @@
 //   views:
 //     - type: list            the first list is the one shown (others are kept as written)
 //       body: true            each document's text below its title
+//       titleAt: 1            the title's place among the columns: after the first (0, unsaid: first)
 //       filter:               only the documents every condition holds for
 //         - key: done
 //           op: unchecked
@@ -74,6 +75,8 @@ export interface Sort {
 /** The list (0142): each document a row, its title and properties, its text below where `body` says. */
 export interface ListView {
   body: boolean;
+  /** How many columns come before the title (0: it comes first; more than there are: last). */
+  titleAt: number;
   filters: Filter[];
   sort: Sort | null;
 }
@@ -109,7 +112,7 @@ export function nameFor(key: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : key;
 }
 
-export const emptyList = (): ListView => ({ body: true, filters: [], sort: null });
+export const emptyList = (): ListView => ({ body: true, titleAt: 0, filters: [], sort: null });
 export const emptySet = (folder: string): DocumentSet => ({ folder, properties: [], list: emptyList() });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -149,12 +152,16 @@ export function readFilter(v: unknown): Filter | null {
   };
 }
 
+/** A title's place as said: a whole number, not below 0 (else 0, first). */
+export const titleAtOf = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0);
+
 function readList(v: unknown): ListView {
   const o = obj(v);
   const s = obj(o.sort);
   const sortKey = typeof s.key === 'string' && KEY.test(s.key.trim()) ? s.key.trim() : null;
   return {
     body: o.body !== false,
+    titleAt: titleAtOf(o.titleAt),
     filters: Array.isArray(o.filter) ? o.filter.map(readFilter).filter((f): f is Filter => !!f) : [],
     sort: sortKey ? { key: sortKey, descending: s.order === 'descending' } : null,
   };
@@ -193,6 +200,7 @@ function propertyBody(p: Property): Record<string, unknown> {
 function listBody(l: ListView): Record<string, unknown> {
   const body: Record<string, unknown> = { type: 'list' };
   if (!l.body) body.body = false;
+  if (l.titleAt > 0) body.titleAt = l.titleAt;
   if (l.filters.length) body.filter = l.filters.map((f) => (f.value === null || f.value === '' ? { key: f.key, op: f.op } : { key: f.key, op: f.op, value: f.value }));
   if (l.sort) body.sort = { key: l.sort.key, order: l.sort.descending ? 'descending' : 'ascending' };
   return body;
@@ -221,7 +229,7 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
     const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
     const at = items.findIndex((x) => obj(x).type === 'list' || obj(x).type === undefined);
     // What the list says besides ours (a name, say) stays in it.
-    const known = ['type', 'body', 'filter', 'sort'];
+    const known = ['type', 'body', 'titleAt', 'filter', 'sort'];
     const kept = at < 0 ? {} : Object.fromEntries(Object.entries(obj(items[at])).filter(([k]) => !known.includes(k)));
     const next = { ...list, ...kept };
     if (at < 0) items.unshift(next);

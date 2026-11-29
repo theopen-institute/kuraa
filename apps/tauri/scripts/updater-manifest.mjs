@@ -5,7 +5,7 @@
 //                    and its signature; and notesUrl, where the release's notes are, which
 //                    the app's update notice and updates window open (decision 0143); and code,
 //                    each platform's code on its own (code-package.mjs's code-<target>.json),
-//                    for copies whose shell it runs on (0144)
+//                    for copies whose shell it runs on (0145)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
 //                    read by the Electron app's updater (electron-updater), which copies of
 //                    Kuraa from before 0.14 still are: the same builds, by their sha512, so
@@ -103,7 +103,7 @@ if (command === 'part') {
   const parts = read(/^latest-.+\.json$/);
   if (!parts.length) throw new Error(`No latest-*.json in ${dir}`);
   const handover = read(/^electron-.+\.json$/);
-  // Each platform's code on its own (code-package.mjs, 0144), for copies whose shell it runs on.
+  // Each platform's code on its own (code-package.mjs, 0145), for copies whose shell it runs on.
   const code = read(/^code-.+\.json$/);
   const versions = new Set([...parts, ...handover, ...code].map((p) => p.version));
   if (versions.size !== 1 || !versions.has(version)) throw new Error(`The parts are of versions ${[...versions].join(', ')}, not ${version} alone`);

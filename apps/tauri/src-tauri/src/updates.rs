@@ -13,7 +13,7 @@
 // release's notes are (latest.json's notesUrl, an https address; decision 0143),
 // which the window's Release Notes and the page's notice open in the browser.
 //
-// Code-only updates (0144, code.rs): the version compared is the code's running,
+// Code-only updates (0145, code.rs): the version compared is the code's running,
 // not the shell's. A release with code for this shell (latest.json's `code`, the
 // shell's fingerprint) is taken as that alone: its manifest checked against its
 // signature, its files downloaded, unpacked and checked into <data>/code, run at
@@ -82,7 +82,7 @@ fn platform_key() -> String {
 }
 
 /// A release's code for this platform, if it is for this shell: its manifest's address, signature, and archive's
-/// address (latest.json's `code`, 0144).
+/// address (latest.json's `code`, 0145).
 fn code_for(manifest: &Value, shell: &str) -> Option<(String, String, String)> {
     let code = manifest.get("code")?.get(platform_key())?;
     let text = |k: &str| code.get(k).and_then(Value::as_str).map(String::from);
@@ -190,7 +190,7 @@ impl Updates {
     }
 
     async fn look(&self, app: &AppHandle) -> Result<Option<String>, String> {
-        // Newer than the code running (0144): the shell's own, or code downloaded since.
+        // Newer than the code running (0145): the shell's own, or code downloaded since.
         let running = semver::Version::parse(&crate::code::running(app).version).ok();
         let updater = app
             .updater_builder()
@@ -251,7 +251,7 @@ impl Updates {
         self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes }));
     }
 
-    /// A release's code alone (0144): its manifest, checked against its signature and the release's version; then its
+    /// A release's code alone (0145): its manifest, checked against its signature and the release's version; then its
     /// archive, unpacked and checked into <data>/code/<version> (code.rs).
     #[allow(clippy::too_many_arguments)]
     async fn download_code(&self, app: &AppHandle, version: &str, notes: &Option<String>, manifest: &str, signature: &str, archive: &str, shell: &str) -> Result<(), String> {

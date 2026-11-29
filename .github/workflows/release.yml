@@ -235,7 +235,7 @@ jobs:
             fi
             cp "$B"/latest-*.json "$B"/electron-*.json manifests/
           fi
-          # Its code on its own, signed (code-package.mjs, 0144): the files for the draft, its part of latest.json.
+          # Its code on its own, signed (code-package.mjs, 0145): the files for the draft, its part of latest.json.
           cp "$B"/code/Kuraa-*-code-* out/
           cp "$B"/code/code-*.json manifests/
           ls -l out manifests

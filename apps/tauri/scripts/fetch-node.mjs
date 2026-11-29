@@ -53,9 +53,12 @@ const OFFICIAL = {
  */
 const SLIM = {
   version: '24.20.0',
+  // The release's own number where the Node workflow built this version again with `rebuild`
+  // (node-v<version>-kuraa.<rebuild>): a published release does not change (0136).
+  rebuild: null,
   sha256: {},
 };
-const SLIM_RELEASE = `https://github.com/theopen-institute/kuraa/releases/download/node-v${SLIM.version}-kuraa/`;
+const SLIM_RELEASE = `https://github.com/theopen-institute/kuraa/releases/download/node-v${SLIM.version}-kuraa${SLIM.rebuild == null ? '' : `.${SLIM.rebuild}`}/`;
 const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 const BINARIES = resolve(import.meta.dirname, '../src-tauri/binaries');
 

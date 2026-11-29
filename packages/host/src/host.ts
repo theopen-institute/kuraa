@@ -1438,8 +1438,7 @@ export class Host {
       return null;
     }
     const rel = relative(this.dir, abs).split(sep).join('/');
-    const hidden = (await this.hiddenFrom(path)).map((h) => h.replace(/\/+$/, ''));
-    if (!rel || hidden.some((h) => rel === h || rel.startsWith(`${h}/`))) return null;
+    if (!rel || isHiddenPath(this.dir, rel, await this.hiddenFrom(path))) return null;
     const st = await lstat(abs).catch(() => null);
     if (!st?.isFile() || st.size > 256 * 1024 * 1024) return null;
     return readFile(abs).catch(() => null);
@@ -3266,6 +3265,31 @@ export interface TreeEntry {
   conflicts?: number;
   /** A companion (0082): the document it is kept beside, which the file list shows it with. */
   of?: string;
+}
+
+/**
+ * Whether a workspace path is one of these hidden ones, or under one (0066), however it is
+ * written (0135): where names ignore case or the form of an accent (macOS, Windows),
+ * `PRIVATE/pay.csv` is `private/pay.csv`, and is hidden as it is. Told by the file itself: the
+ * two names are the same file there, and two files where names are told apart.
+ */
+export function isHiddenPath(dir: string, rel: string, hidden: string[]): boolean {
+  const fold = (p: string) => p.normalize('NFC').toLowerCase();
+  const sameFile = (a: string, b: string) => {
+    try {
+      const x = lstatSync(a, { bigint: true });
+      const y = lstatSync(b, { bigint: true });
+      return x.dev === y.dev && x.ino === y.ino;
+    } catch {
+      return false;
+    }
+  };
+  return hidden.some((entry) => {
+    const h = entry.replace(/\/+$/, '');
+    if (rel === h || rel.startsWith(`${h}/`)) return true;
+    if (fold(rel) !== fold(h) && !fold(rel).startsWith(`${fold(h)}/`)) return false;
+    return sameFile(resolve(dir, h), resolve(dir, rel.split('/').slice(0, h.split('/').length).join('/')));
+  });
 }
 
 /** Whether something is at a path, not following a link there (a link to nothing is something). */

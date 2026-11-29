@@ -15,6 +15,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
+import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
 
 const NOTES = `---
@@ -480,6 +481,20 @@ describe('host safety', () => {
     await running.host.git.stage(['.']);
     await running.host.git.stage(['taken']);
     expect(existsSync(ran)).toBe(false);
+  });
+
+  it('a file hidden from a document’s readers is hidden under every name the file system takes for it', () => {
+    mkdirSync(join(dir, 'private'));
+    writeFileSync(join(dir, 'private', 'pay.csv'), 'a,b\n');
+    writeFileSync(join(dir, 'café.csv'.normalize('NFC')), 'a\n');
+    const hidden = ['private/pay.csv', 'café.csv'.normalize('NFC'), 'drafts/'];
+    expect(isHiddenPath(dir, 'private/pay.csv', hidden)).toBe(true);
+    expect(isHiddenPath(dir, 'drafts/a.md', hidden)).toBe(true);
+    expect(isHiddenPath(dir, 'notes.md', hidden)).toBe(false);
+    expect(isHiddenPath(dir, 'private/pay.csv.bak', hidden)).toBe(false);
+    // In another case, or another form of the accent: the same file where the file system says so (macOS, Windows), and only there.
+    expect(isHiddenPath(dir, 'PRIVATE/Pay.CSV', hidden)).toBe(existsSync(join(dir, 'PRIVATE', 'Pay.CSV')));
+    expect(isHiddenPath(dir, 'café.csv'.normalize('NFD'), hidden)).toBe(existsSync(join(dir, 'café.csv'.normalize('NFD'))));
   });
 
   it('deleting a folder closes the rooms of the files in it', async () => {

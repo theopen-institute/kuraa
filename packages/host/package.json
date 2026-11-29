@@ -39,6 +39,7 @@
     "@kuraa/import": "workspace:*",
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/search": "workspace:*",
+    "@kuraa/sets": "workspace:*",
     "@kuraa/sync-git": "workspace:*",
     "@kuraa/words": "workspace:*",
     "@types/ws": "^8.18.2",

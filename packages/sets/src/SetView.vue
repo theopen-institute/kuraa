@@ -1,0 +1,494 @@
+<script setup lang="ts">
+// A document set as a list (0142): a row for each of its documents, in the
+// folder's order (or a sort's), those every filter holds for: its title, its
+// properties in the set's order, and its text below. Each value is
+// the document's own field, else the set's default, drawn faint (taken, not
+// written); a value set here is written into the document's header, open or
+// not, and only then. A row's title opens the document; a new one is added at
+// the foot by its title. Rows are dragged to arrange them, or moved by Alt+↑/↓
+// (the folder's order, the file tree's too), while no sort is chosen.
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
+import { buildTree, placeName, type Folder } from '@kuraa/files/tree';
+import type { DocumentSet, Filter, Property } from './set.js';
+import { filtered, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
+import SetColumns from './SetColumns.vue';
+import SetFilters from './SetFilters.vue';
+import { setKnown } from './store.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: FolderViewContext }>();
+const ctx = props.ctx;
+const folder = ctx.folder();
+const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+// What navigation says (the files, their titles, the folder's order), asked again when it says they changed.
+const files = shallowRef<NavigationFile[]>(ctx.files());
+const changes = ref(0);
+const stopChange = ctx.onChange(() => {
+  files.value = ctx.files();
+  changes.value++;
+  void load();
+});
+
+/** The set and its documents, as the host says (undefined: not yet said; null: the folder is not a set). */
+const set = shallowRef<DocumentSet | null | undefined>(undefined);
+const items = shallowRef<SetItem[]>([]);
+let asked = 0;
+let first = true;
+async function load() {
+  const n = ++asked;
+  try {
+    const r = (await ctx.request('GET', `set?folder=${encodeURIComponent(folder)}`)) as unknown as { set: DocumentSet | null; items: SetItem[] };
+    if (n !== asked) return;
+    // While the set's own changes are on their way, what is shown is what was asked for.
+    if (!saving) set.value = r.set;
+    items.value = r.items;
+    // A set with no columns yet (one just made): its columns, to choose them.
+    if (first && r.set && !r.set.properties.length) showColumns.value = true;
+    first = false;
+  } catch (e) {
+    if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+const stopMessage = ctx.onMessage(() => void load());
+void load();
+onBeforeUnmount(() => {
+  stopChange();
+  stopMessage();
+  asked++;
+  clearTimeout(saveTimer);
+});
+
+// The set's own changes (its columns, filters, sort): shown at once, kept one at a time, a typed value a moment later.
+let saving = 0;
+let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']> }> = {};
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let chain: Promise<unknown> = Promise.resolve();
+function change(patch: { properties?: Property[]; list?: Partial<DocumentSet['list']> }, now = true) {
+  const s = set.value;
+  if (!s) return;
+  set.value = { ...s, ...(patch.properties ? { properties: patch.properties } : {}), list: { ...s.list, ...patch.list } };
+  pending = { ...pending, ...(patch.properties ? { properties: patch.properties } : {}), list: { ...pending.list, ...patch.list } };
+  clearTimeout(saveTimer);
+  if (now) flush();
+  else saveTimer = setTimeout(flush, 700);
+}
+function flush() {
+  const body = pending;
+  pending = {};
+  if (!body.properties && !body.list) return;
+  saving++;
+  chain = chain.then(async () => {
+    try {
+      await ctx.request('POST', 'set', { folder, ...body } as never);
+    } catch (e) {
+      ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
+    } finally {
+      saving--;
+      if (!saving) void load();
+    }
+  });
+}
+
+/** The order of the folder's files and folders, as the file tree has it. */
+const names = computed(() => {
+  void changes.value;
+  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f));
+  for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
+  return (dir?.children ?? []).map((c) => c.name);
+});
+const navTitle = computed(() => new Map(files.value.map((f) => [f.path, f.title ?? null])));
+/** A document's title: its header's, else as navigation has it, else its file's name without its extension. */
+const titleOf = (i: SetItem) => i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '');
+
+/** Its documents in the folder's order (those it does not name, after). */
+const ordered = computed(() => {
+  const at = new Map(names.value.map((n, i) => [n, i]));
+  return [...items.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
+});
+const rows = computed(() => {
+  const s = set.value;
+  if (!s) return [];
+  return sorted(filtered(ordered.value, s.list.filters, s.properties, titleOf), s.list.sort, s.properties, titleOf);
+});
+const properties = computed(() => set.value?.properties ?? []);
+/** The title, then each column in the set's order: a checkbox's narrow, a number's a little wider, the rest wider. */
+const width = (p: Property) => (p.type === 'checkbox' ? 'minmax(max-content, 0.5fr)' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
+const grid = computed(() => ({ gridTemplateColumns: ['minmax(12em, 3fr)', ...properties.value.map(width), '26px'].join(' ') }));
+
+const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+const above = computed(() => {
+  const parts = folder ? folder.split('/') : [];
+  return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
+});
+const views = computed(() => ctx.folderViews());
+const summary = computed(() => S.summary(items.value.length, rows.value.length));
+
+// The toolbar's parts, open or not.
+const showFilters = ref(false);
+const showColumns = ref(false);
+function updateFilters(filters: Filter[], now: boolean) {
+  change({ list: { filters } }, now);
+}
+/**
+ * The columns changed: a column taken away takes its filters and its sort with it (they could do nothing, and its
+ * heading, to undo them from, is gone); the documents' fields stay as they are.
+ */
+function updateColumns(p: { properties?: Property[]; body?: boolean }) {
+  const s = set.value;
+  if (!s) return;
+  const list: Partial<DocumentSet['list']> = p.body !== undefined ? { body: p.body } : {};
+  if (p.properties) {
+    const keys = new Set(['title', 'body', ...p.properties.map((x) => x.key)]);
+    if (s.list.filters.some((f) => !keys.has(f.key))) list.filters = s.list.filters.filter((f) => keys.has(f.key));
+    if (s.list.sort && !keys.has(s.list.sort.key)) list.sort = null;
+  }
+  change({ ...(p.properties ? { properties: p.properties } : {}), list });
+}
+const sortName = computed(() => {
+  const s = set.value?.list.sort;
+  if (!s) return null;
+  return s.key === 'title' ? S.title : properties.value.find((p) => p.key === s.key)?.name ?? s.key;
+});
+/** A column's heading clicked: sorted by it, the other way, then the folder's order again. */
+function sortBy(key: string) {
+  const s = set.value?.list.sort;
+  change({ list: { sort: s?.key !== key ? { key, descending: false } : !s.descending ? { key, descending: true } : null } });
+}
+const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? ' ▼' : ' ▲') : '');
+const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
+
+// A document's values: shown at once as set, the host's word following.
+async function setField(i: SetItem, key: string, value: unknown) {
+  const fields = { ...i.fields };
+  if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) delete fields[key];
+  else fields[key] = value;
+  items.value = items.value.map((x) => (x.path === i.path ? { ...x, fields, ...(key === 'title' ? { title: typeof value === 'string' && value ? value : null } : {}) } : x));
+  try {
+    await ctx.host.documents.setHeader(i.path, { [key]: value ?? null });
+  } catch (e) {
+    ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
+  }
+  void load();
+}
+
+/** What is typed in a row's fields, by `path|key`, until it is saved: drawn in place of the document's, so a redraw never takes it away. */
+const drafts = ref<Record<string, string>>({});
+const draftKey = (i: SetItem, key: string) => `${i.path}|${key}`;
+function typed(i: SetItem, key: string, text: string) {
+  drafts.value = { ...drafts.value, [draftKey(i, key)]: text };
+}
+function forgetDraft(i: SetItem, key: string) {
+  const next = { ...drafts.value };
+  delete next[draftKey(i, key)];
+  drafts.value = next;
+}
+const cell = (i: SetItem, p: Property) => valueOf(i, p);
+function fieldText(i: SetItem, p: Property): string {
+  const k = draftKey(i, p.key);
+  return k in drafts.value ? drafts.value[k]! : shown(cell(i, p).value);
+}
+function saveField(i: SetItem, p: Property, text: string) {
+  forgetDraft(i, p.key);
+  const was = cell(i, p);
+  const next = parseInput(text, p.type);
+  // Unchanged, or the default left as it was: nothing written.
+  if (JSON.stringify(next) === JSON.stringify(was.value)) return;
+  void setField(i, p.key, next);
+}
+function titleText(i: SetItem): string {
+  const k = draftKey(i, 'title');
+  return k in drafts.value ? drafts.value[k]! : titleOf(i);
+}
+function saveTitle(i: SetItem, text: string) {
+  forgetDraft(i, 'title');
+  const next = text.trim().replace(/\s+/g, ' ');
+  if (!next || next === titleOf(i)) return;
+  void setField(i, 'title', next);
+}
+function revert(e: Event, i: SetItem, key: string) {
+  forgetDraft(i, key);
+  (e.target as HTMLElement).blur();
+}
+const optionsOf = (p: Property) => (p.type === 'select' || p.type === 'tags' ? usedValues(items.value, p.key, p.type, p.options) : []);
+
+// A new document, by its title, at the foot: the field kept for the next.
+const newTitle = ref('');
+const adding = ref(false);
+async function addItem() {
+  const t = newTitle.value.trim();
+  if (!t || adding.value) return;
+  adding.value = true;
+  try {
+    await ctx.request('POST', 'item', { folder, title: t });
+    newTitle.value = '';
+    ctx.filesChanged?.();
+    await load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  } finally {
+    adding.value = false;
+  }
+}
+
+async function makeAgain() {
+  try {
+    await ctx.request('POST', 'set', { folder });
+    setKnown(ctx, folder, true);
+    await load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+
+// Arranging, while no sort is chosen: a row dragged above or below another, or moved by Alt+↑/↓ past the row shown
+// above or below it (rows filtered out keep their places among the rest).
+const arrangeable = computed(() => !set.value?.list.sort);
+const dragging = ref<string | null>(null);
+const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
+function dragStart(e: DragEvent, i: SetItem) {
+  if (!arrangeable.value || (e.target as HTMLElement).closest('input, select, textarea')) return void e.preventDefault();
+  dragging.value = i.path;
+  e.dataTransfer?.setData('text/plain', i.path);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+}
+function dragOver(e: DragEvent, i: SetItem) {
+  if (!dragging.value || dragging.value === i.path) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  dropAt.value = { path: i.path, side: e.clientY < box.top + box.height / 2 ? 'before' : 'after' };
+}
+function dragEnd() {
+  dragging.value = null;
+  dropAt.value = null;
+}
+function drop(e: DragEvent) {
+  const from = dragging.value;
+  const at = dropAt.value;
+  dragEnd();
+  if (!from || !at) return;
+  e.preventDefault();
+  void ctx.place(from, folder, placeBeside(nameOf(from), nameOf(at.path), at.side));
+}
+/** The folder's names, `name` put before or after another. */
+function placeBeside(name: string, by: string, side: 'before' | 'after'): string[] {
+  const others = names.value.filter((n) => n !== name);
+  const before = side === 'before' ? by : others[others.indexOf(by) + 1] ?? null;
+  return placeName(names.value, name, before);
+}
+function nudge(e: KeyboardEvent, i: SetItem) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  if (!arrangeable.value) return;
+  const at = rows.value.findIndex((r) => r.path === i.path);
+  const other = rows.value[at + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (!other) return;
+  void ctx.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
+}
+const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropAt.value.side}` : '');
+</script>
+
+<template>
+  <div class="set" data-testid="set-view">
+    <header class="set-head">
+      <nav class="set-crumbs" :aria-label="S.crumbs">
+        <template v-for="c in above" :key="c.path">
+          <button type="button" class="set-crumb" :data-testid="`set-crumb:${c.path}`" @click="ctx.showFolder(c.path)">{{ c.name }}</button>
+          <span class="set-crumb-sep" aria-hidden="true">›</span>
+        </template>
+        <h2 data-testid="set-title">{{ title }}</h2>
+      </nav>
+      <span v-if="set" class="set-summary" data-testid="set-summary">{{ summary }}</span>
+      <span class="set-views">
+        <button
+          v-for="v in views"
+          :key="v.key"
+          type="button"
+          :aria-pressed="v.key === ctx.viewKey()"
+          :data-testid="`set-view:${v.key}`"
+          @click="ctx.showFolder(folder, v.key)"
+        >{{ v.label }}</button>
+      </span>
+    </header>
+
+    <p v-if="set === null" class="set-muted">
+      {{ S.notASet }} <button type="button" data-testid="set-make-again" @click="makeAgain">{{ S.makeAgain }}</button>
+    </p>
+
+    <template v-else-if="set">
+      <div class="set-tools">
+        <button type="button" :aria-expanded="showFilters" :class="{ on: set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
+        <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
+        <span v-if="sortName" class="set-chip" data-testid="set-sorted">
+          {{ S.sortBy }}: {{ sortName }} · {{ set.list.sort!.descending ? S.descending : S.ascending }}
+          <button type="button" class="set-x" :title="S.folderOrder" :aria-label="S.folderOrder" data-testid="set-unsort" @click="change({ list: { sort: null } })">×</button>
+        </span>
+      </div>
+      <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
+      <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" />
+
+      <div class="set-rows" role="table" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint" @dragover.prevent @drop="drop">
+        <div class="set-row set-rows-head" role="row" :style="grid">
+          <span role="columnheader" :aria-sort="ariaSort('title')">
+            <button type="button" :title="S.sortHeader(S.title)" data-testid="set-head:title" @click="sortBy('title')">{{ S.title }}{{ sortMark('title') }}</button>
+          </span>
+          <span v-for="p in properties" :key="p.key" role="columnheader" :class="{ num: p.type === 'number', check: p.type === 'checkbox' }" :aria-sort="ariaSort(p.key)">
+            <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
+          </span>
+          <span role="columnheader" />
+        </div>
+
+        <div
+          v-for="i in rows"
+          :key="i.path"
+          :class="['set-row', dropClass(i), { dragging: dragging === i.path }]"
+          :style="grid"
+          role="row"
+          :draggable="arrangeable"
+          :data-testid="`set-row:${i.path}`"
+          :data-path="i.path"
+          @keydown="nudge($event, i)"
+          @dragstart="dragStart($event, i)"
+          @dragend="dragEnd"
+          @dragover="dragOver($event, i)"
+          @contextmenu.prevent="ctx.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
+        >
+          <span role="cell" class="set-cell set-item-title">
+            <input
+              :value="titleText(i)"
+              :aria-label="S.title"
+              :data-testid="`set-item-title:${i.path}`"
+              @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
+              @change="saveTitle(i, ($event.target as HTMLInputElement).value)"
+              @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+              @keydown.esc="revert($event, i, 'title')"
+            />
+          </span>
+          <span v-for="p in properties" :key="p.key" role="cell" :class="['set-cell', { num: p.type === 'number', 'set-check': p.type === 'checkbox', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
+            <input
+              v-if="p.type === 'checkbox'"
+              type="checkbox"
+              :checked="cell(i, p).value === true"
+              :aria-label="`${p.name}: ${titleOf(i)}`"
+              :data-testid="`set-check:${i.path}:${p.key}`"
+              @change="setField(i, p.key, ($event.target as HTMLInputElement).checked)"
+            />
+            <input
+              v-else
+              :type="p.type === 'date' ? 'date' : 'text'"
+              :value="fieldText(i, p)"
+              :inputmode="p.type === 'number' ? 'decimal' : undefined"
+              :list="optionsOf(p).length ? `set-options-${p.key}` : undefined"
+              :aria-label="`${p.name}: ${titleOf(i)}`"
+              :data-testid="`set-field:${i.path}:${p.key}`"
+              @input="typed(i, p.key, ($event.target as HTMLInputElement).value)"
+              @change="saveField(i, p, ($event.target as HTMLInputElement).value)"
+              @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+              @keydown.esc="revert($event, i, p.key)"
+            />
+            <button
+              v-if="!cell(i, p).imputed"
+              type="button"
+              class="set-x set-clear"
+              :title="S.clear(p.name, shown(p.default))"
+              :aria-label="S.clear(p.name, shown(p.default))"
+              :data-testid="`set-clear:${i.path}:${p.key}`"
+              @click="setField(i, p.key, null)"
+            >×</button>
+          </span>
+          <span role="cell" class="set-cell">
+            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="ctx.open(i.path)">↗</button>
+          </span>
+          <button
+            v-if="set.list.body"
+            type="button"
+            class="set-body"
+            :title="S.bodyOpen"
+            :data-testid="`set-body:${i.path}`"
+            @click="ctx.open(i.path)"
+          ><span v-if="i.body">{{ i.body }}</span><span v-else class="set-muted">{{ S.noBody }}</span></button>
+        </div>
+
+        <p v-if="!items.length" class="set-muted set-empty">{{ S.empty }}</p>
+        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ S.noneShown }}</p>
+
+        <form class="set-row set-new" :style="grid" @submit.prevent="addItem">
+          <input v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" />
+        </form>
+      </div>
+      <datalist v-for="p in properties.filter((x) => optionsOf(x).length)" :id="`set-options-${p.key}`" :key="p.key"><option v-for="o in optionsOf(p)" :key="o" :value="o" /></datalist>
+    </template>
+  </div>
+</template>
+
+<style>
+.set { padding: 14px 20px 30px; font-size: 13px; }
+.set-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.set-head h2 { margin: 0; font-size: 18px; }
+.set-crumbs { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.set-crumb { border: 0; background: none; padding: 0; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
+.set-crumb:hover { color: var(--text); text-decoration: underline; }
+.set-crumb-sep, .set-muted, .set-summary { color: var(--muted); }
+.set-summary { font-size: 12px; font-variant-numeric: tabular-nums; }
+.set-views { margin-left: auto; display: inline-flex; }
+.set-views button { border-radius: 0; font-size: 12px; padding: 3px 10px; }
+.set-views button:first-child { border-radius: 6px 0 0 6px; }
+.set-views button:last-child { border-radius: 0 6px 6px 0; }
+.set-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
+.set-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.set-tools > button { font-size: 12px; padding: 3px 10px; }
+.set-tools > button.on, .set-tools > button[aria-expanded='true'] { background: var(--selected); }
+.set-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 4px 2px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); cursor: default; }
+button.set-chip { cursor: pointer; padding-right: 8px; }
+.set-x { border: 0; background: none; padding: 0 4px; font: inherit; line-height: 1; color: var(--muted); cursor: pointer; }
+.set-x:hover:not(:disabled) { color: var(--text); }
+.set-x:disabled { opacity: 0.35; cursor: default; }
+.set-link { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; justify-self: start; }
+.set-filters, .set-columns { display: grid; gap: 6px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+.set-filter, .set-column { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.set-filter-word { width: 3.5em; color: var(--muted); font-size: 12px; }
+.set-filters select, .set-filters input, .set-columns select, .set-columns input:not([type='checkbox']) { font: inherit; font-size: 12px; padding: 2px 4px; }
+.set-help { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.set-column-name { width: 12em; }
+.set-column-default { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.set-column-default input { width: 9em; }
+.set-column-options { flex: 1; min-width: 10em; }
+.set-column-tools { margin-left: auto; display: inline-flex; }
+.set-column-new { padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.set-column-new button { font-size: 12px; padding: 2px 10px; }
+.set-problem { color: var(--danger, #c33); font-size: 12px; }
+.set-found { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.set-found-head { font-size: 12px; color: var(--muted); margin-right: 4px; }
+.set-body-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+
+.set-row { display: grid; column-gap: 8px; align-items: center; padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
+.set-rows-head { font-size: 11px; font-weight: 600; color: var(--muted); border-bottom-color: var(--border); }
+.set-rows-head button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.set-rows-head button:hover { color: var(--text); }
+.set-rows-head .num { text-align: right; }
+.set-rows-head .check { text-align: center; }
+.set-row[draggable='true'] { cursor: grab; }
+.set-row.dragging { opacity: 0.45; }
+.set-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.set-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.set-cell { position: relative; min-width: 0; display: flex; align-items: center; }
+.set-check { justify-content: center; }
+.set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: 2px 4px; color: var(--text); }
+.set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
+.set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
+/* A default, taken and not written: faint, until set. */
+.set-imputed input:not([type='checkbox']) { color: var(--muted); font-style: italic; }
+.set-imputed input[type='checkbox'] { opacity: 0.55; }
+.set-clear { position: absolute; right: 2px; visibility: hidden; background: var(--panel); }
+.set-cell:hover .set-clear, .set-cell:focus-within .set-clear { visibility: visible; }
+.set-open { border: 0; background: none; padding: 0 4px; font: inherit; color: var(--muted); cursor: pointer; }
+.set-open:hover { color: var(--accent); }
+.set-body { grid-row: 2; grid-column: 1 / -1; border: 0; background: none; padding: 0 4px 3px; margin: 0; text-align: left; font: inherit; font-size: 12px; line-height: 1.4; color: var(--muted); cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.set-body:hover { color: var(--text); }
+.set-empty { padding: 10px 6px; margin: 0; }
+.set-new { border-bottom: 0; }
+.set-new > input { grid-column: auto / span 1; border: 1px dashed var(--border); border-radius: 4px; background: none; font: inherit; padding: 3px 6px; }
+</style>

@@ -1,0 +1,207 @@
+// A document set's values (0142): a header field read as its property's type,
+// the property's default where a document has none, and which documents a
+// list's conditions keep and in what order. Plain functions over records, the
+// same on the host and in the page, knowing nothing of where the records come
+// from (a folder of documents today).
+import type { Filter, Op, Property, PropertyType, Sort, Value } from './set.js';
+
+/** A document of a set, as the list shows it: its own title and text, and its header's fields as YAML has them. */
+export interface SetItem {
+  path: string;
+  /** Its header's `title`, if it has one. */
+  title: string | null;
+  /** Its header's fields, every one (a property's, or not). */
+  fields: { [key: string]: unknown };
+  /** What a reader reads of it, the start of it. */
+  body: string;
+}
+
+const DATE = /^(\d{4}-\d{2}-\d{2})/;
+const TRUE = /^(true|yes|on|x|y|1)$/i;
+const FALSE = /^(false|no|off|n|0|)$/i;
+
+/** A field's value (as YAML has it) as a property of this type takes it; null where it is not one. */
+export function coerce(raw: unknown, type: PropertyType): Value {
+  if (raw === undefined || raw === null) return null;
+  switch (type) {
+    case 'checkbox':
+      if (typeof raw === 'boolean') return raw;
+      if (typeof raw === 'number') return raw !== 0;
+      if (typeof raw === 'string') return TRUE.test(raw.trim()) ? true : FALSE.test(raw.trim()) ? false : null;
+      return null;
+    case 'number': {
+      if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+      if (typeof raw === 'string' && raw.trim() && Number.isFinite(Number(raw.replace(/[,_ ]/g, '')))) return Number(raw.replace(/[,_ ]/g, ''));
+      return null;
+    }
+    case 'date': {
+      if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw.toISOString().slice(0, 10);
+      const s = String(raw).trim();
+      return DATE.exec(s)?.[1] ?? (s || null);
+    }
+    case 'tags': {
+      const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [raw];
+      const out = [...new Set(list.filter((x) => x !== null && typeof x !== 'object').map((x) => String(x).trim()).filter(Boolean))];
+      return out.length ? out : null;
+    }
+    default: {
+      if (Array.isArray(raw)) return raw.map(String).join(', ') || null;
+      if (typeof raw === 'object') return null;
+      const s = String(raw);
+      return s === '' ? null : s;
+    }
+  }
+}
+
+/** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
+export function valueOf(item: Pick<SetItem, 'fields'>, p: Property): { value: Value; imputed: boolean } {
+  if (Object.prototype.hasOwnProperty.call(item.fields, p.key) && item.fields[p.key] !== null && item.fields[p.key] !== undefined) {
+    return { value: coerce(item.fields[p.key], p.type), imputed: false };
+  }
+  return { value: p.default, imputed: true };
+}
+
+/** What a person typed into a property's field, as its value (null: nothing). */
+export function parseInput(text: string, type: PropertyType): Value {
+  const t = text.trim();
+  if (!t) return null;
+  if (type === 'number') {
+    const n = Number(t.replace(/[,_ ]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+  return coerce(t, type);
+}
+
+/** A value as a field shows it. */
+export function shown(v: Value): string {
+  if (v === null) return '';
+  if (Array.isArray(v)) return v.join(', ');
+  return String(v);
+}
+
+/** A choice's options and the values documents have for it (or tags), each once: what to offer as it is typed. */
+export function usedValues(items: readonly Pick<SetItem, 'fields'>[], key: string, type: PropertyType, options: readonly string[] = []): string[] {
+  const out = new Set(options);
+  for (const i of items) {
+    const v = coerce(i.fields[key], type);
+    for (const x of Array.isArray(v) ? v : v === null ? [] : [String(v)]) if (x) out.add(x);
+  }
+  return [...out];
+}
+
+/** What kind of value a field has, guessed from the documents that have it: for adding it to a set as a property. */
+export function guessType(values: unknown[]): PropertyType {
+  const present = values.filter((v) => v !== null && v !== undefined);
+  if (!present.length) return 'text';
+  if (present.every((v) => typeof v === 'boolean')) return 'checkbox';
+  if (present.every((v) => typeof v === 'number')) return 'number';
+  if (present.every((v) => Array.isArray(v))) return 'tags';
+  if (present.every((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()))) return 'date';
+  return 'text';
+}
+
+/** The kinds of value a condition can be on: a property's type, or the document's own title and text. */
+export type FilterKind = PropertyType | 'title' | 'body';
+
+/** The ways a condition compares, for each kind of value, in the order they are offered. */
+export function opsFor(kind: FilterKind): Op[] {
+  switch (kind) {
+    case 'checkbox':
+      return ['checked', 'unchecked'];
+    case 'number':
+      return ['is', 'is-not', 'lt', 'le', 'gt', 'ge', 'empty', 'not-empty'];
+    case 'date':
+      return ['is', 'lt', 'gt', 'le', 'ge', 'empty', 'not-empty'];
+    case 'select':
+      return ['is', 'is-not', 'empty', 'not-empty'];
+    case 'tags':
+      return ['contains', 'not-contains', 'empty', 'not-empty'];
+    default:
+      return ['contains', 'not-contains', 'is', 'is-not', 'empty', 'not-empty'];
+  }
+}
+
+/** Whether a condition compares with a value of its own (not `checked`, `empty`…). */
+export const needsValue = (op: Op): boolean => !['checked', 'unchecked', 'empty', 'not-empty'].includes(op);
+
+const isEmpty = (v: Value) => v === null || v === '' || (Array.isArray(v) && !v.length);
+const lower = (v: Value) => (Array.isArray(v) ? v.map((x) => x.toLowerCase()) : String(v ?? '').toLowerCase());
+
+/** What a condition is on, for one document: its kind and value; null where the set has no such property. */
+export function subject(item: SetItem, key: string, properties: readonly Property[], titleOf: (item: SetItem) => string): { kind: FilterKind; value: Value } | null {
+  if (key === 'title') return { kind: 'title', value: titleOf(item) };
+  if (key === 'body') return { kind: 'body', value: item.body };
+  const p = properties.find((x) => x.key === key);
+  return p ? { kind: p.type, value: valueOf(item, p).value } : null;
+}
+
+/**
+ * Whether a document holds to a condition. A condition on a property the set no longer has, one that cannot be
+ * made on its kind of value, or one waiting for its value, keeps every document: the list never empties because a
+ * condition is half made.
+ */
+export function holds(item: SetItem, f: Filter, properties: readonly Property[], titleOf: (item: SetItem) => string): boolean {
+  const s = subject(item, f.key, properties, titleOf);
+  if (!s || !opsFor(s.kind).includes(f.op)) return true;
+  const v = s.value;
+  if (f.op === 'checked') return v === true;
+  if (f.op === 'unchecked') return v !== true;
+  if (f.op === 'empty') return isEmpty(v);
+  if (f.op === 'not-empty') return !isEmpty(v);
+  if (f.value === null || f.value === '' || (Array.isArray(f.value) && !f.value.length)) return true;
+  const want = Array.isArray(f.value) ? f.value.join(', ') : f.value;
+  if (s.kind === 'number') {
+    const a = typeof v === 'number' ? v : null;
+    const b = typeof want === 'number' ? want : Number(want);
+    if (!Number.isFinite(b)) return true;
+    if (f.op === 'is') return a === b;
+    if (f.op === 'is-not') return a !== b;
+    if (a === null) return false;
+    return f.op === 'lt' ? a < b : f.op === 'le' ? a <= b : f.op === 'gt' ? a > b : f.op === 'ge' ? a >= b : true;
+  }
+  if (s.kind === 'date') {
+    const a = typeof v === 'string' ? (DATE.exec(v)?.[1] ?? null) : null;
+    const b = DATE.exec(String(want))?.[1];
+    if (!b) return true;
+    if (f.op === 'is') return a === b;
+    if (a === null) return false;
+    return f.op === 'lt' ? a < b : f.op === 'le' ? a <= b : f.op === 'gt' ? a > b : f.op === 'ge' ? a >= b : true;
+  }
+  const w = String(want).toLowerCase().trim();
+  if (s.kind === 'tags') {
+    const tags = lower(v) as string[] | string;
+    const has = Array.isArray(tags) ? tags.includes(w) : false;
+    return f.op === 'contains' ? has : f.op === 'not-contains' ? !has : true;
+  }
+  const text = lower(v) as string;
+  if (f.op === 'contains') return text.includes(w);
+  if (f.op === 'not-contains') return !text.includes(w);
+  if (f.op === 'is') return text.trim() === w;
+  if (f.op === 'is-not') return text.trim() !== w;
+  return true;
+}
+
+/** The documents every condition holds for. */
+export function filtered(items: readonly SetItem[], filters: readonly Filter[], properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
+  return items.filter((i) => filters.every((f) => holds(i, f, properties, titleOf)));
+}
+
+/** In a sort's order (those without a value last, whichever way), else as they came (the folder's order). */
+export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
+  if (!sort) return [...items];
+  const keyed = items.map((item, at) => ({ item, at, v: subject(item, sort.key, properties, titleOf)?.value ?? null }));
+  const rank = (v: Value): number | string | null => {
+    if (isEmpty(v)) return null;
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    if (typeof v === 'number') return v;
+    return Array.isArray(v) ? v.join(', ') : v;
+  };
+  keyed.sort((a, b) => {
+    const x = rank(a.v);
+    const y = rank(b.v);
+    if (x === null || y === null) return x === y ? a.at - b.at : x === null ? 1 : -1;
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
+    return (sort.descending ? -c : c) || a.at - b.at;
+  });
+  return keyed.map((k) => k.item);
+}

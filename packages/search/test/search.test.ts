@@ -31,6 +31,17 @@ describe('matches in a text (0124)', () => {
     expect(searchText('x\n'.repeat(MAX_PER_FILE), 'x', false).more).toBe(false);
   });
 
+  it('says a match’s column in the line as it is, after a character whose lower case is longer (0135)', () => {
+    // İ in lower case is two characters: found in the lower-cased line, each match after one was a column on.
+    const line = 'İzmir’de İyi bir Gelgit, gelgit';
+    const found = searchText(line, 'gelgit', false).matches;
+    expect(found.map((m) => m.at)).toEqual([line.indexOf('Gelgit'), line.indexOf('gelgit')]);
+    expect(found.map((m) => line.slice(m.at, m.at + 'gelgit'.length))).toEqual(['Gelgit', 'gelgit']);
+    // The character itself is found as it is written; other letters beside it whatever their case.
+    expect(searchText(line, 'İYI', false).matches.map((m) => m.at)).toEqual([line.indexOf('İyi')]);
+    expect(searchText('Straße und STRASSE', 'strasse', false).matches.map((m) => m.at)).toEqual([11]);
+  });
+
   it('refuses an empty phrase, a long one, or one of more than a line', () => {
     expect(badQuery('tide')).toBeNull();
     expect(badQuery('  ')).not.toBeNull();

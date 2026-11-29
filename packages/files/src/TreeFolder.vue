@@ -38,6 +38,17 @@ const tip = (f: TreeFile, marks: FileMark[]) => {
 };
 /** What a file row is called to a screen reader: its name, its marks, and its conflicts if it has any. */
 const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.map((m) => m.label), ...(f.conflicts ? [S.conflicts(f.conflicts)] : [])].join(', ');
+/**
+ * Each row's marks, asked of the features once for the folder as it is drawn (0135: a row asked for its own for
+ * each place it shows them, its name, its class, its tip, the marks themselves; four times a row at every render,
+ * every feature's marks each time). Asked again when what they are read from changes, as the rows were.
+ */
+const marks = computed(() => new Map(props.folder.children.map((c) => {
+  const path = c.folder ? `${c.folder.path}/` : c.file.path;
+  return [path, t.marksOf(path)] as const;
+})));
+const NO_MARKS: FileMark[] = [];
+const marksFor = (path: string): FileMark[] => marks.value.get(path) ?? NO_MARKS;
 const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside.value.side}` : '');
 const fileRow = (f: TreeFile) => ({ path: f.path, folder: false });
 const folderRow = (f: Folder) => ({ path: f.path, folder: true });
@@ -50,11 +61,11 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       role="treeitem"
       :aria-expanded="!collapsed.has(c.folder.path)"
       :aria-level="depth + 1"
-      :aria-label="[c.folder.name, ...t.marksOf(c.folder.path + '/').map((m) => m.label)].join(', ')"
+      :aria-label="[c.folder.name, ...marksFor(c.folder.path + '/').map((m) => m.label)].join(', ')"
       :tabindex="tabStop === c.folder.path ? 0 : -1"
       :data-path="c.folder.path"
       :style="lineAt"
-      :class="['tree-dir', dropSide(c.folder.path), { shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: t.marksOf(c.folder.path + '/').some((m) => m.muted) }]"
+      :class="['tree-dir', dropSide(c.folder.path), { shown: t.shownFolder.value === c.folder.path, 'drop-target': over === c.folder.path, dragging: dragging === c.folder.path, muted: marksFor(c.folder.path + '/').some((m) => m.muted) }]"
       @focus.self="t.focused(c.folder.path)"
       @dragover="t.dragOver($event, c.folder.path)"
       @drop="t.drop($event, c.folder.path)"
@@ -73,7 +84,7 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
         <span class="tree-row tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline). -->
           <span class="tree-fold" :title="collapsed.has(c.folder.path) ? S.unfold : S.fold" :data-testid="`fold:${c.folder.path}`" @click.stop="t.toggle(c.folder.path)"><FileIcon class="tree-icon" :icon="collapsed.has(c.folder.path) ? FOLDER : FOLDER_OPEN" /></span><span class="tree-name">{{ c.folder.name }}</span>
-          <span v-for="m in t.marksOf(c.folder.path + '/')" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
+          <span v-for="m in marksFor(c.folder.path + '/')" :key="m.label" class="tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
           <template v-if="t.folderMarks.value.has(c.folder.path)">
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
             <svg v-if="markOf(c.folder.path).writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(markOf(c.folder.path).writers ?? '')" :data-testid="`writers:${c.folder.path + '/'}`"><title>{{ S.writers(markOf(c.folder.path).writers ?? '') }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
@@ -90,12 +101,12 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       v-else
       role="treeitem"
       :aria-level="depth + 1"
-      :aria-label="fileLabel(c.file, t.marksOf(c.file.path))"
+      :aria-label="fileLabel(c.file, marksFor(c.file.path))"
       :aria-current="selected === c.file.path ? 'page' : undefined"
       :tabindex="tabStop === c.file.path ? 0 : -1"
       :data-path="c.file.path"
       :style="lineAt"
-      :class="['tree-file', dropSide(c.file.path), { selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, muted: t.marksOf(c.file.path).some((m) => m.muted) }]"
+      :class="['tree-file', dropSide(c.file.path), { selected: selected === c.file.path, untyped: !c.file.type, untitled: untitled(c.file), dragging: dragging === c.file.path, muted: marksFor(c.file.path).some((m) => m.muted) }]"
       draggable="true"
       @focus.self="t.focused(c.file.path)"
       @dragstart="t.dragStart($event, c.file.path)"
@@ -108,9 +119,9 @@ const folderRow = (f: Folder) => ({ path: f.path, folder: true });
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"
     >
-      <div class="tree-row" :style="indent" :title="tip(c.file, t.marksOf(c.file.path))" :data-testid="`file:${c.file.path}`">
+      <div class="tree-row" :style="indent" :title="tip(c.file, marksFor(c.file.path))" :data-testid="`file:${c.file.path}`">
         <FileIcon class="tree-icon" :icon="t.iconFor(c.file)" /><span class="tree-name">{{ shownName(c.file) }}</span>
-        <span v-for="m in t.marksOf(c.file.path)" :key="m.label" class="tree-mark" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
+        <span v-for="m in marksFor(c.file.path)" :key="m.label" class="tree-mark" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
         <svg v-if="c.file.readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(c.file.readers)" :data-testid="`readers:${c.file.path}`"><title>{{ S.readers(c.file.readers) }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
         <svg v-if="c.file.writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(c.file.writers)" :data-testid="`writers:${c.file.path}`"><title>{{ S.writers(c.file.writers) }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
         <span

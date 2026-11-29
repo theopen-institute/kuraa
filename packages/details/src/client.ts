@@ -10,6 +10,8 @@ import { S } from './strings.js';
 
 export const detailsClient = defineClientFeature({
   id: 'details',
+  // A document's header set by its path (0135): what was typed in the panel for a document no longer the open one.
+  uses: ['documents'],
   activate(ctx) {
     forget();
     void load(ctx);

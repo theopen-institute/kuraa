@@ -9,7 +9,7 @@
 // book's own settings (0106: subtitle, author, a table of contents, numbering,
 // a separator, a Word template, a cover; whether a folder's documents' titles
 // are headings) are kept as each is changed.
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa/feature-kit';
 import type { FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
@@ -112,6 +112,13 @@ const referenceDoc = ref('');
 const cover = ref('');
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
+/**
+ * The fields this person has changed here and that are not yet kept (0135): typed in and not yet left, or, the title
+ * and the format, not yet compiled with. Every other field shows what is kept for the folder, as it is now: someone
+ * else's change to it is shown here, and Compile does not put back what this panel showed before it.
+ */
+const edited = reactive({ title: false, format: false, subtitle: false, author: false, separator: false });
+type Edited = keyof typeof edited;
 async function keep(fields: Record<string, Json>) {
   const f = folder.value;
   if (f === null) return;
@@ -120,7 +127,9 @@ async function keep(fields: Record<string, Json>) {
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
+  for (const k of Object.keys(fields)) if (k in edited) edited[k as Edited] = false;
   await load(ctx);
+  fill(false);
 }
 
 /** What the book may take as its Word template or cover: the workspace's Word documents and images. */
@@ -166,6 +175,25 @@ const NUMBERING_CHOICES = ['none', ...NUMBERINGS] as const;
 
 const outputName = (f: CompileFormat) => `${(folder.value ? folder.value.split('/').pop() : 'book') || 'book'}.${f}`;
 
+/** The fields as kept for the folder: all of them (another folder chosen), or those this person has not changed here. */
+function fill(all: boolean) {
+  const f = folder.value;
+  if (f === null) return;
+  if (all) for (const k of Object.keys(edited) as Edited[]) edited[k] = false;
+  const s = settingsOf(f);
+  if (!edited.title) title.value = s?.title ?? shownName.value;
+  if (!edited.format) format.value = s?.format ?? 'docx';
+  if (!edited.subtitle) subtitle.value = s?.subtitle ?? '';
+  if (!edited.author) author.value = s?.author ?? '';
+  toc.value = s?.toc ?? false;
+  numbering.value = s?.numbering ?? 'none';
+  if (!edited.separator) separator.value = s?.separator ?? '';
+  referenceDoc.value = s?.referenceDoc ?? '';
+  cover.value = s?.cover ?? '';
+}
+// What is kept for the folders read again (first read after the panel opened, or someone changed it): shown (0135).
+watch(known, () => fill(false));
+
 // Another folder chosen: its title and format as last compiled, and how its renders stand.
 watch(folder, (f) => {
   asked++;
@@ -175,16 +203,7 @@ watch(folder, (f) => {
   saved.value = null;
   info.value = null;
   if (f === null) return;
-  const s = settingsOf(f);
-  title.value = s?.title ?? shownName.value;
-  format.value = s?.format ?? 'docx';
-  subtitle.value = s?.subtitle ?? '';
-  author.value = s?.author ?? '';
-  toc.value = s?.toc ?? false;
-  numbering.value = s?.numbering ?? 'none';
-  separator.value = s?.separator ?? '';
-  referenceDoc.value = s?.referenceDoc ?? '';
-  cover.value = s?.cover ?? '';
+  fill(true);
   void follow(false);
   void loadContents();
   void loadChoices();
@@ -237,8 +256,11 @@ async function compile() {
   saved.value = null;
   const t = title.value.trim() || shownName.value;
   try {
-    // Kept for the folder, for next time (and the mark by its name).
-    await ctx.request('POST', 'settings', { folder: f, title: t === shownName.value ? null : t, format: format.value });
+    // Kept for the folder, for next time (and the mark by its name): the format compiled to, and the title only where
+    // it was changed here (0135: as it stood when this panel was opened, it would undo a title someone has set since).
+    await ctx.request('POST', 'settings', { folder: f, format: format.value, ...(edited.title ? { title: t === shownName.value ? null : t } : {}) });
+    edited.title = false;
+    edited.format = false;
     void load(ctx);
   } catch (e) {
     // Not kept (someone may not change the folder): compiled all the same.
@@ -279,19 +301,19 @@ onBeforeUnmount(() => {
       <h3 class="compile-folder" data-testid="compile-folder">{{ S.compileVerb }} <strong v-if="folder" class="compile-folder-name">“{{ shownName }}”</strong><template v-else>{{ shownName }}</template></h3>
       <label class="compile-field">
         <span>{{ S.bookTitle }}</span>
-        <input v-model="title" type="text" data-testid="compile-title" :disabled="busy" />
+        <input v-model="title" type="text" data-testid="compile-title" :disabled="busy" @input="edited.title = true" />
       </label>
       <label class="compile-field">
         <span>{{ S.subtitle }}</span>
-        <input v-model="subtitle" type="text" data-testid="compile-subtitle" :disabled="busy" @change="keep({ subtitle })" />
+        <input v-model="subtitle" type="text" data-testid="compile-subtitle" :disabled="busy" @input="edited.subtitle = true" @change="keep({ subtitle })" />
       </label>
       <label class="compile-field">
         <span>{{ S.author }}</span>
-        <input v-model="author" type="text" data-testid="compile-author" :disabled="busy" @change="keep({ author })" />
+        <input v-model="author" type="text" data-testid="compile-author" :disabled="busy" @input="edited.author = true" @change="keep({ author })" />
       </label>
       <fieldset class="compile-formats" :disabled="busy">
         <legend>{{ S.format }}</legend>
-        <label v-for="f in FORMATS" :key="f"><input v-model="format" type="radio" name="compile-format" :value="f" :data-testid="`compile-format:${f}`" /> {{ S.formats[f] }}</label>
+        <label v-for="f in FORMATS" :key="f"><input v-model="format" type="radio" name="compile-format" :value="f" :data-testid="`compile-format:${f}`" @change="edited.format = true" /> {{ S.formats[f] }}</label>
       </fieldset>
       <label v-if="format === 'docx'" class="compile-field" :title="S.templateTitle">
         <span>{{ S.template }}</span>
@@ -371,7 +393,7 @@ onBeforeUnmount(() => {
       </label>
       <label class="compile-field" :title="S.separatorTitle">
         <span>{{ S.separator }}</span>
-        <input v-model="separator" type="text" :placeholder="S.separatorPlaceholder" data-testid="compile-separator" :disabled="busy" @change="keep({ separator })" />
+        <input v-model="separator" type="text" :placeholder="S.separatorPlaceholder" data-testid="compile-separator" :disabled="busy" @input="edited.separator = true" @change="keep({ separator })" />
       </label>
       <label class="compile-field compile-target">
         <span>{{ S.target }}</span>

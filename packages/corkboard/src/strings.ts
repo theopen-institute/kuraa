@@ -17,6 +17,6 @@ export const S = {
   columns: { title: 'Title', synopsis: 'Synopsis', label: 'Label', status: 'Status', words: 'Words', target: 'Target' },
   open: (title: string) => `Open ${title}`,
   openFolder: (name: string) => `Show ${name}`,
-  dragHint: 'Drag to arrange: the file tree follows',
+  dragHint: 'Drag to arrange, or press Alt+↑ or Alt+↓ on one: the file tree follows',
   saveFailed: (why: string) => `Not saved: ${why}`,
 };

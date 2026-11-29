@@ -27,6 +27,9 @@ describe('document details', () => {
     writeFileSync(join(dir, 'novel/a.md'), '---\ntitle: Arrival\nlabel: Chapter\nstatus: First draft\nkeywords: sea, night\nsynopsis: They come.\n---\n\nWe came.\n');
     writeFileSync(join(dir, 'novel/b.md'), '---\ntitle: Boats\n---\n\nBoats.\n');
     writeFileSync(join(dir, 'notes.txt'), 'label: not a header\n');
+    // A file kept beside a document (its own files, 0109): shown with it, not a document of its own (0135).
+    mkdirSync(join(dir, 'novel/a.md.files'), { recursive: true });
+    writeFileSync(join(dir, 'novel/a.md.files/aside.md'), '---\nlabel: Aside\n---\n\nKept with Arrival.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     running = await startHost({ dir, timings: FAST, features: [detailsFeature] });

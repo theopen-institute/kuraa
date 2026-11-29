@@ -69,8 +69,10 @@ export const compileFeature = defineFeature({
     return `Compile settings for ${where}`;
   },
   open(ctx) {
+    // Into the file as it is (0135): what else it says, and its comments, are kept.
     const save = async (c: FolderCompile, by?: Person | null) => {
-      await ctx.write(compileFileOf(c.folder), writeCompile(c), { by });
+      const file = compileFileOf(c.folder);
+      await ctx.write(file, writeCompile(c, await ctx.read(file)), { by });
     };
     // One change at a time: each reads a folder's settings, changes them and writes them, and two at once would lose one.
     let last: Promise<unknown> = Promise.resolve();

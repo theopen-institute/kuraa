@@ -83,10 +83,18 @@ interface Store {
   listeners: Set<() => void>;
   /** Found passages of people's files, for one document. */
   cached: { doc: Node | null; shown: Shown[] };
+  /**
+   * Everyone's, as last found for one document (0135): found once for a document and a state of the room, not by every
+   * reader at every transaction (each anchor's place costs a walk of the document). Let go (`stale`) when the room's
+   * state, the files, or whose are shown change, and when the editor has taken a change to the text.
+   */
+  all: { doc: Node; whose: Whose; shown: readonly Shown[] } | null;
   /** What is being coded while the code box is open (a passage, or a point: both ends one place): shown in the text meanwhile. */
   coding: { from: Json; to: Json } | null;
   /** How to close the code box, while it is open. */
   closeBox: (() => void) | null;
+  /** How to close the menu a tag in the margin last opened (closed already, it does nothing). */
+  closeMenu: (() => void) | null;
   /** Typing as text what the code box was given (`#`, `# `): # then is typed, not taken for a code. */
   typing: boolean;
   /** The codings pointed at: by their tag in the margin, or by their passage in the text (their groups' keys). */
@@ -174,10 +182,18 @@ const saveWhose = (w: Whose) => {
   } catch { /* for this page only */ }
 };
 
-/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. */
-function collect(store: Store, doc: Node): Shown[] {
+/** What was found is no longer so (0135): found again when next asked for; the files' passages too, where they may have changed. */
+function stale(store: Store, files = true) {
+  store.all = null;
+  if (files) store.cached = { doc: null, shown: [] };
+}
+
+/** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. Not to be changed: kept (0135). */
+function collect(store: Store, doc: Node): readonly Shown[] {
   const { ctx } = store;
   const state = ctx.state;
+  const whose: Whose = state ? loadWhose() : 'everyone';
+  if (store.all && store.all.doc === doc && store.all.whose === whose) return store.all.shown;
   const out: Shown[] = [];
   const live = new Set<string>();
   if (state) {
@@ -220,7 +236,9 @@ function collect(store: Store, doc: Node): Shown[] {
     store.cached = { doc, shown };
   }
   const all = [...out, ...store.cached.shown.filter((s) => !live.has(s.person))];
-  return state && loadWhose() === 'mine' ? all.filter((s) => s.mine) : all;
+  const shown = whose === 'mine' ? all.filter((s) => s.mine) : all;
+  store.all = { doc, whose, shown };
+  return shown;
 }
 
 const key = new PluginKey('kuraa-annotations');
@@ -233,9 +251,11 @@ function select(view: EditorView, s: Shown) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, s.from, s.to)).scrollIntoView());
 }
 
-/** Close what is open at the text: the code box, a comment's card. */
+/** Close what is open at the text: the code box, a tag's menu, a comment's card. */
 function closeOpen(store: Store) {
   store.closeBox?.();
+  store.closeMenu?.();
+  store.closeMenu = null;
   store.card?.close('away');
 }
 
@@ -762,7 +782,9 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
   const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : creatorOf(s.item) || 'someone')))];
   const quote = g.list[0]?.about?.kind === 'passage' ? g.list[0].about.exact : '';
   const label = g.code?.label ?? NO_CODE;
-  openMenu(at, {
+  // One at a time, and none left open when its document closes (0135): what it offers acts on this document's room.
+  store.closeMenu?.();
+  store.closeMenu = openMenu(at, {
     title: label,
     color: g.code?.color,
     lines: [g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`, `Coded by ${who.join(', ')}`],
@@ -784,7 +806,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
 
 function editor(ctx: FeatureEditorContext) {
   injectStyle();
-  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, card: null, cardFor: null, coding: null, closeBox: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
+  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
   const codes = codesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
@@ -794,18 +816,34 @@ function editor(ctx: FeatureEditorContext) {
   };
   // Only the live document's is its panel's (a past version's is its own).
   if (ctx.state) stores.set(ctx.path, store);
+  /** Where the pointer last was over the text, until it is looked up (at the next frame), and whether a look is due. */
+  let pointer: { left: number; top: number } | null = null;
+  let pointing = false;
+  const frame = (fn: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16));
   let liveKey = '';
   const switches = () => `${commenting(ctx)} ${coding(ctx)}`;
   let switched = switches();
   const load = async () => {
     store.files = await ctx.companions(SUFFIX).catch(() => []);
-    store.cached = { doc: null, shown: [] };
+    stale(store);
     tell(store);
+  };
+  // What it draws in the text never stops the editor (0135): a prop of a plugin that throws breaks the document it is
+  // in for as long as it is open, so where this one fails it draws nothing, and says so once (not at every keystroke).
+  const said = new Set<string>();
+  const safely = <T>(what: string, otherwise: T, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      if (!said.has(what)) console.error(`[kuraa] annotations could not ${what} (${ctx.path})`, e);
+      said.add(what);
+      return otherwise;
+    }
   };
   const plugin = new Plugin({
     key,
     props: {
-      decorations: (state) => {
+      decorations: (state) => safely('draw in the text', DecorationSet.empty, () => {
         const size = state.doc.content.size;
         const shown = collect(store, state.doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
         const decos = commenting(ctx) ? shown.filter((s) => s.kind === 'comment' && !isInline(s.item)).map((s) =>
@@ -833,7 +871,7 @@ function editor(ctx: FeatureEditorContext) {
           threads.sort((a, b) => a.at - b.at || a.from - b.from || a.created.localeCompare(b.created));
           for (const t of threads) {
             kept.add(t.id);
-            decos.push(Decoration.widget(t.at, () => threadFor(store, view, t.id).element, { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
+            decos.push(Decoration.widget(t.at, () => safely('draw a thread', null, () => threadFor(store, view, t.id).element) ?? document.createElement('span'), { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
             if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'kuraa-inline-passage' }));
           }
         }
@@ -868,22 +906,35 @@ function editor(ctx: FeatureEditorContext) {
           }
         }
         return DecorationSet.create(state.doc, decos);
-      },
+      }),
       // # over a selection, or at the caret: the code box, not a #. (Not in code, and not while typing what the box gave back.)
       handleTextInput: (view, from, to, text) => text === '#' && !store.typing && coding(ctx) && !!ctx.state && !inCode(view.state.doc.resolve(from), view.state.doc.resolve(to)) && openCoding(store, view, { from, to }),
       handleDOMEvents: {
         // A coded passage pointed at: highlighted, its tags too.
         mousemove: (view, e) => {
           if (!coding(ctx)) return false;
-          const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
-          const keys = new Set<string>();
-          if (at && at.inside >= 0) {
-            for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
-          }
-          hoverText(keys);
+          // Looked up once a frame, where the pointer then is, not at every move of it (0135).
+          pointer = { left: e.clientX, top: e.clientY };
+          if (pointing) return false;
+          pointing = true;
+          frame(() => {
+            pointing = false;
+            const where = pointer;
+            pointer = null;
+            if (!where || view.isDestroyed || !coding(ctx)) return;
+            hoverText(safely('find what is pointed at', new Set<string>(), () => {
+              const at = view.posAtCoords(where);
+              const keys = new Set<string>();
+              if (at && at.inside >= 0) {
+                for (const g of codedGroups(store, codes, view.state.doc)) if (!g.point && g.from <= at.pos && at.pos < g.to) keys.add(g.key);
+              }
+              return keys;
+            }));
+          });
           return false;
         },
         mouseleave: () => {
+          pointer = null;
           hoverText(new Set());
           return false;
         },
@@ -912,12 +963,17 @@ function editor(ctx: FeatureEditorContext) {
           liveKey = now;
           void load();
         }
-        store.cached = { doc: null, shown: [] };
+        stale(store);
         tell(store);
       });
       void load();
       return {
-        update: () => store.card?.move(),
+        update: (view, prev) => {
+          // The text changed: the room has it only now (its binding's view comes before this one), so places found
+          // while the editor drew this change were the ones before it. Found again by whoever asks next (0135).
+          if (prev.doc !== view.state.doc) stale(store, false);
+          store.card?.move();
+        },
         destroy: () => {
           off?.();
           closeOpen(store);
@@ -1070,15 +1126,24 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   const watch = () => {
     const now = stores.get(pctx.path() ?? '') ?? null;
     if (now === store) return;
-    if (store) store.listeners.delete(draw);
+    if (store) store.listeners.delete(told);
     store = now;
-    store?.listeners.add(draw);
+    store?.listeners.add(told);
   };
+
+  // The boxes to type in that the panel has (by id), and the one that had the focus when it was last drawn again
+  // (0135): a box takes the focus when it is first opened, and keeps it, with its selection, through a redraw; one
+  // already open never takes it from where the person has since gone (the text, say).
+  let composers = new Set<string>();
+  let wasOpen = new Set<string>();
+  let held: { id: string; start: number; end: number } | null = null;
 
   /** A composer: a box to type in, kept as typed whatever is drawn again, with what to do with it. */
   const composer = (id: string, placeholder: string, save: (text: string) => void, cancel: () => void, initial = '') => {
     const s = store!;
     const box = el('textarea', { testid: `annotations-text-${id.split(':')[0]}` });
+    box.dataset.composer = id;
+    composers.add(id);
     box.placeholder = placeholder;
     box.value = s.drafts.get(id) ?? initial;
     box.oninput = () => s.drafts.set(id, box.value);
@@ -1101,25 +1166,41 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       s.drafts.delete(id);
       cancel();
     };
-    queueMicrotask(() => {
-      if (!box.isConnected) return;
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    });
+    const at = held?.id === id ? held : wasOpen.has(id) ? null : { start: box.value.length, end: box.value.length };
+    if (at) {
+      queueMicrotask(() => {
+        if (!box.isConnected) return;
+        box.focus();
+        box.setSelectionRange(Math.min(at.start, box.value.length), Math.min(at.end, box.value.length));
+      });
+    }
     return el('div', { cls: 'kuraa-composer' }, box, el('div', { cls: 'kuraa-actions' }, button('Save', go, 'annotations-save'), button('Cancel', stop, 'annotations-cancel')));
   };
 
-  /** What the panel shows, in short: drawn again only when it changes (a click is not lost to a redraw as someone types). */
+  /**
+   * What the panel shows, in short: drawn again only when it changes (a click is not lost to a redraw as someone types;
+   * nor, 0135, to whatever else the document's store tells of: a passage pointed at, a card opened at the text).
+   */
   let shownAs = '';
+  const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
+    pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus,
+    all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
+  ]);
+  /** The document's store told of something: drawn again only if what is shown changed. */
+  const told = () => draw(false);
   function draw(force = true) {
     watch();
     const s = store;
     const state = pctx.state();
     const view = pctx.view();
     if (s && view && !force) {
-      const now = JSON.stringify([state?.me ?? null, loadWhose(), collect(s, view.state.doc).map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null])]);
-      if (now === shownAs) return;
+      if (sign(s, collect(s, view.state.doc)) === shownAs) return;
     }
+    const active = document.activeElement;
+    held = active instanceof HTMLTextAreaElement && body.contains(active) && active.dataset.composer ? { id: active.dataset.composer, start: active.selectionStart, end: active.selectionEnd } : null;
+    wasOpen = composers;
+    composers = new Set();
+    shownAs = '';
     body.replaceChildren();
     if (!commenting(pctx)) {
       body.append(el('p', { cls: 'kuraa-note', text: 'Comments are off for this workspace (Settings › Components, under Annotations). Those made are kept.' }));
@@ -1132,7 +1213,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     const me = state?.me ?? null;
     const doc = view.state.doc;
     const all = collect(s, doc);
-    shownAs = JSON.stringify([me, loadWhose(), all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null])]);
+    shownAs = sign(s, all);
     const name = pctx.path()!.slice(pctx.path()!.lastIndexOf('/') + 1);
 
     // What can be done here, and whose are shown.
@@ -1145,7 +1226,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     whose.value = loadWhose();
     whose.onchange = () => {
       saveWhose(whose.value as Whose);
-      s.cached = { doc: null, shown: [] };
+      stale(s);
       tell(s);
     };
     body.append(el('div', { cls: 'kuraa-bar' }, state ? button('Comment on the document', () => {
@@ -1261,7 +1342,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   const off = pctx.onDocument(() => draw(false));
   return () => {
     off();
-    if (store) store.listeners.delete(draw);
+    if (store) store.listeners.delete(told);
     body.remove();
   };
 }

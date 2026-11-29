@@ -41,6 +41,17 @@ describe('bibliographies', () => {
     expect(entryLabel(entries[2]!)).toBe('Müller & van der Berg 2019a');
   });
 
+  it('reads BibTeX names as written: particles, a suffix, others, an organisation, accents in TeX', () => {
+    const [e] = readBibliography(String.raw`@book{names,
+      author = {Smith, Jr., John and Jean de la Fontaine and {\'E}mile Zola and \v{C}apek, Karel and Ca\~{n}as, Ana
+        and {\O}stergaard, Bo and {Barnes and Noble} and others},
+      title = {Stra{\ss}e und \emph{Br{\"u}cke} --- {\AA}rhus, 50\% \& more},
+      year = {forthcoming}}`, 'refs.bib');
+    expect(e!.authors).toEqual(['Smith', 'de la Fontaine', 'Zola', 'Čapek', 'Cañas', 'Østergaard', 'Barnes and Noble']);
+    expect(e!.title).toBe('Straße und Brücke — Århus, 50% & more');
+    expect(e!.year).toBe('forthcoming');
+  });
+
   it('reads CSL JSON and CSL YAML', () => {
     const json = JSON.stringify([{ id: 'doe2001', author: [{ family: 'Doe', given: 'Jo' }], issued: { 'date-parts': [[2001, 4]] }, title: 'A Study' }]);
     expect(readBibliography(json, 'refs.json')).toEqual([{ key: 'doe2001', authors: ['Doe'], year: '2001', title: 'A Study' }]);

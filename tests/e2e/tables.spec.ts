@@ -65,6 +65,7 @@ test('a typed table is edited with Tab and the right-click menu, and written as 
   await editor.locator('table td', { hasText: 'East' }).click();
   await page.keyboard.press(MAC ? 'Meta+ArrowLeft' : 'Home');
   await editor.locator('table td', { hasText: 'Peak' }).click({ modifiers: ['Shift'] });
+  await expect(editor.locator('td.selectedCell')).toHaveText(['East', 'Peak']);
   await editor.locator('table td', { hasText: 'East' }).click({ button: 'right' });
   await expect(page.getByTestId('table:delete-row')).toHaveText('Delete 2 rows');
   await page.getByTestId('table:delete-row').click();

@@ -104,7 +104,7 @@ interface Store {
 // The codebook, as the client has it: one per workspace (per feature context), read from the host and read again
 // when it says it changed.
 
-interface Codes {
+export interface Codes {
   book: Codebook;
   path: string;
   loaded: boolean;
@@ -114,7 +114,7 @@ interface Codes {
 const codebooks = new WeakMap<object, Codes>();
 
 /** The codebook for a feature context (its workspace), loaded once and kept up to date. */
-function codesOf(ctx: FeatureClientContext): Codes {
+export function codesOf(ctx: FeatureClientContext): Codes {
   let c = codebooks.get(ctx.request);
   if (c) return c;
   const codes: Codes = {
@@ -1721,8 +1721,29 @@ function injectStyle() {
   document.head.append(style);
 }
 
+/**
+ * One workspace's codes are not another's (0135): the context, and so the codebook kept for it, lasts as long as the
+ * page, and a workspace opened after another offered the first one's codes, and coded with them. As each is opened
+ * its codebook is read afresh, and what the last one asked Retrieve for is let go of.
+ */
+function forWorkspace(ctx: FeatureClientContext): () => void {
+  const afresh = (read: boolean) => {
+    retrieveWanted = null;
+    const codes = codebooks.get(ctx.request);
+    if (!codes) return;
+    codes.book = { scheme: '', label: 'Codebook', codes: [] };
+    codes.path = CODEBOOK;
+    codes.loaded = false;
+    if (read) void codes.reload();
+    else for (const fn of [...codes.listeners]) fn();
+  };
+  afresh(true);
+  return () => afresh(false);
+}
+
 export const annotationsClient = defineClientFeature({
   id: 'annotations',
+  activate: forWorkspace,
   editor,
   helpGroup: 'Comments and coding',
   // Done in the open document, by its editor (commands, in editor()), with the focus there.

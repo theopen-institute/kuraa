@@ -1,7 +1,6 @@
 // The words the desktop app's own parts show (its menus, its dialogs), apart
-// from the client's, in the same plain words as the Electron app's
-// (apps/desktop/src/strings.ts; the updates window's are there too, drawn by
-// its page). British spelling.
+// from the client's, in the same plain words (the updates window's are in
+// src/strings.ts, drawn by its page). British spelling.
 
 pub mod menu {
     pub const PREFERENCES: &str = "Settings…";

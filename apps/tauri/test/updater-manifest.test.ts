@@ -9,7 +9,7 @@ import { arch, execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(import.meta.dirname, '../scripts/updater-manifest.mjs');
-const version = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../../desktop/package.json'), 'utf8')) as { version: string }).version;
+const version = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string }).version;
 const cpu = arch === 'arm64' ? 'aarch64' : 'x86_64';
 const run = (args: string[]) => execFileSync(execPath, [SCRIPT, ...args], { env: { ...process.env, KURAA_UPDATES: 'github:someone/kuraa' }, stdio: 'pipe' }).toString();
 

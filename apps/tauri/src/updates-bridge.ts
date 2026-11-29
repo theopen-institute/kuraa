@@ -4,7 +4,7 @@
 // The shell sends how updating stands (updates.rs, in the shape of the Electron
 // app's UpdateStatus); what that shows is worked out here, by the same pure
 // function the Electron app's window uses (update-view.ts), with its words.
-import { updateView, type UpdateChoice, type UpdateStatus, type UpdateView } from '../../desktop/src/update-view.js';
+import { updateView, type UpdateChoice, type UpdateStatus, type UpdateView } from './update-view.js';
 
 declare const __KURAA_VERSION__: string;
 

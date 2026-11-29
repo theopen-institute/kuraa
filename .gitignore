@@ -4,14 +4,13 @@ dist/
 test-results/
 playwright-report/
 .DS_Store
-apps/desktop/build/
-apps/desktop/vendor/
 .dev-workspaces/
 .try-desktop/
 # Chats' worktrees (CLAUDE.md): a checkout each, never committed here
 .claude/worktrees/
 # The Tauri app's build, and what it gathers to carry (apps/tauri/scripts); its commands' permissions, made by build.rs
 apps/tauri/build/
+apps/tauri/vendor/
 apps/tauri/src-tauri/target/
 apps/tauri/src-tauri/staged/
 apps/tauri/src-tauri/binaries/

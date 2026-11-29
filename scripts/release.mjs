@@ -1,6 +1,6 @@
 // pnpm release <version>: release the desktop app (decision 0051).
 //
-// Sets the app's version (apps/desktop/package.json), commits it, tags it
+// Sets the app's version (apps/tauri/package.json), commits it, tags it
 // v<version>, and pushes both. The push runs the Check workflow (lint,
 // typecheck, tests) on main; once it passes on the tagged commit, the Release
 // workflow (.github/workflows/release.yml) builds and signs it, and publishes
@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const APP = resolve(ROOT, 'apps/desktop/package.json');
+const APP = resolve(ROOT, 'apps/tauri/package.json');
 const LINK = 'packages/host/src/peers/link.ts';
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -86,7 +86,7 @@ if (last) {
 }
 
 const steps = [
-  `set apps/desktop/package.json version ${current} → ${version}`,
+  `set apps/tauri/package.json version ${current} → ${version}`,
   `commit "Release ${tag}" and tag it ${tag}`,
   `push main and ${tag} to origin: Check runs on it, then, once it passes, the Release workflow`,
 ];
@@ -95,7 +95,7 @@ if (dry) {
   process.exit(0);
 }
 writeFileSync(APP, text.replace(/("version":\s*")[^"]+(")/, `$1${version}$2`));
-git('commit', '-q', '-m', `Release ${tag}`, '--', 'apps/desktop/package.json');
+git('commit', '-q', '-m', `Release ${tag}`, '--', 'apps/tauri/package.json');
 git('tag', '-a', tag, '-m', `Kuraa ${version}`);
 // Both or neither: a tag without its commit on main, or the other way round, is no release.
 try {

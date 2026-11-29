@@ -2,20 +2,20 @@
 //
 //   build/bridge.js, build/updates-bridge.js   the pages' bridges (src/bridge.ts, src/updates-bridge.ts),
 //                                              which the shell puts in its windows (include_str!)
-//   build/pages/                               the app's own pages (the Electron app's static/: the
-//                                              starting page, the launcher, the closing page, the updates window's)
+//   build/pages/                               the app's own pages (pages/: the starting page, the
+//                                              launcher, the closing page, the updates window's)
 //   src-tauri/staged/host/                     the hub (src/host.ts, bundled as kuraa-desktop.mjs), the
 //                                              web client it serves, and this platform's native addons
 //                                              (native/): the app's resources, host/ (pandoc and Typst
 //                                              are fetched when first needed: 0135)
-//   src-tauri/staged/git/                      the git the Electron app ships (its scripts/fetch-git.mjs)
+//   src-tauri/staged/git/                      the git it ships (scripts/fetch-git.mjs)
 //
 //   node scripts/stage.mjs              this computer's platform
 //   node scripts/stage.mjs mac-x64      another's (its git and native addons)
 //   node scripts/stage.mjs --bridge     only the bridges and pages (enough for `cargo check`)
 //
 // Build the web client first (pnpm --filter @kuraa/web build), and fetch git
-// (node ../desktop/scripts/fetch-git.mjs <target>).
+// (node scripts/fetch-git.mjs <target>).
 import { build } from 'esbuild';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,7 +33,7 @@ const NATIVE = ['sodium-native', 'udx-native'];
 const onlyBridge = argv.includes('--bridge');
 const target = argv.slice(2).find((a) => !a.startsWith('--')) ?? `${OS[platform] ?? platform}-${arch}`;
 const [os, cpu] = target.split('-');
-const version = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 
 // The bridges, run in the pages before their own scripts: one file each, nothing loaded.
 rmSync(BUILD, { recursive: true, force: true });
@@ -41,7 +41,7 @@ const page = { bundle: true, platform: 'browser', format: 'iife', target: ['safa
 await build({ ...page, entryPoints: [join(APP, 'src/bridge.ts')], outfile: join(BUILD, 'bridge.js') });
 await build({ ...page, entryPoints: [join(APP, 'src/updates-bridge.ts')], outfile: join(BUILD, 'updates-bridge.js'), define: { __KURAA_VERSION__: JSON.stringify(version) } });
 mkdirSync(join(BUILD, 'pages'), { recursive: true });
-for (const p of ['starting.html', 'launcher.html', 'closing.html', 'updates.html']) cpSync(join(ROOT, 'apps/desktop/static', p), join(BUILD, 'pages', p));
+for (const p of ['starting.html', 'launcher.html', 'closing.html', 'updates.html']) cpSync(join(APP, 'pages', p), join(BUILD, 'pages', p));
 if (onlyBridge) {
   stdout.write(`stage: the bridges and pages, in ${BUILD}\n`);
   exit(0);
@@ -49,8 +49,8 @@ if (onlyBridge) {
 
 const web = join(ROOT, 'apps/web/dist');
 if (!existsSync(join(web, 'index.html'))) throw new Error('Build the web client first: pnpm --filter @kuraa/web build');
-const git = join(ROOT, 'apps/desktop/vendor/git', target);
-if (!existsSync(join(git, 'bin')) && !existsSync(join(git, 'cmd'))) throw new Error(`No git for ${target} at ${git}: run node apps/desktop/scripts/fetch-git.mjs ${target}`);
+const git = join(APP, 'vendor/git', target);
+if (!existsSync(join(git, 'bin')) && !existsSync(join(git, 'cmd'))) throw new Error(`No git for ${target} at ${git}: run node apps/tauri/scripts/fetch-git.mjs ${target}`);
 
 rmSync(STAGED, { recursive: true, force: true });
 const host = join(STAGED, 'host');

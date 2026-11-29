@@ -1,9 +1,9 @@
 // Kuraa's desktop app as a Tauri shell (decision 0127): the web client in the
 // system's webview, and the hub (src/host.ts, bundled as kuraa-desktop.mjs) in
-// the Node the app carries, on loopback, with the git, pandoc and Typst it
-// carries too. What the Electron app (apps/desktop) does, it does: its menus, its
-// folder dialogs, the launcher, joining a shared host, updating itself, its log;
-// with the system's spell checker throughout.
+// the Node the app carries, on loopback, with the git it carries too (pandoc and
+// Typst fetched when first needed: 0135). Its menus, its folder dialogs, the
+// launcher, joining a shared host, updating itself, its log; with the system's
+// spell checker throughout.
 //
 //   Kuraa                               your workspaces
 //   Kuraa --open <folder>               your workspaces, with <folder> added and open

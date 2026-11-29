@@ -1,0 +1,25 @@
+// The words of the updates window (pages/updates.html, drawn by update-view.ts),
+// apart from the client's (packages/client/src/strings.ts) and in the same plain
+// words. The rest of the app's own words (its menus, its dialogs) are the shell's:
+// src-tauri/src/strings.rs. British spelling.
+
+export const D = {
+  updates: {
+    title: 'Updates',
+    checking: 'Looking for a newer version of Kuraa…',
+    latest: (version: string) => `Kuraa ${version} is the latest version.`,
+    downloading: (version: string) => `Downloading Kuraa ${version}…`,
+    starting: 'Starting the download…',
+    /** How far a download has come: 12 MB of 98 MB · 4.1 MB a second. */
+    progress: (done: string, total: string, speed: string | null) => `${done} of ${total}${speed ? ` · ${speed} a second` : ''}`,
+    ready: (version: string) => `Kuraa ${version} is ready.`,
+    readyDetail: 'Restart now to use it, or it is put in place when Kuraa next starts.',
+    failedTitle: 'Could not update Kuraa.',
+    off: (why: string) => `This copy of Kuraa does not update itself${why ? ` (${why})` : ''}.`,
+    restart: 'Restart Now',
+    later: 'Later',
+    /** Closes the window; the download goes on, and the page says when it is ready. */
+    hide: 'Hide',
+    ok: 'OK',
+  },
+};

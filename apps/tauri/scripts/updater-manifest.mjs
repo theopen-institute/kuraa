@@ -18,7 +18,7 @@ import { basename, join, resolve } from 'node:path';
 import { argv, arch, env, platform, stdout } from 'node:process';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
-const version = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const [command, dir] = argv.slice(2);
 const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const BUNDLE = resolve(option('--bundle') ?? join(import.meta.dirname, '../src-tauri/target/release/bundle'));

@@ -30,7 +30,7 @@ const APP_DIR = resolve(import.meta.dirname, '..');
 const TAURI = join(APP_DIR, 'src-tauri');
 const ROOT = resolve(APP_DIR, '../..');
 const test = argv.includes('--test');
-const version = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const app = join(TAURI, 'target/release/bundle/macos/Kuraa.app');
 if (!existsSync(app)) throw new Error(`No app at ${app}: run tauri build first (scripts/build.mjs)`);
 const identity = env.KURAA_SIGN_IDENTITY || '-';

@@ -66,7 +66,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
           .replace(/\n/g, ' ')
           .replace(/#(\s*)$/, '\\#$1')
           .replace(/\{([^{}]*\}\s*)$/, '\\{$1');
-        return `${'#'.repeat(a.level as number)} ${content}${a.attrs ? ` ${a.attrs}` : ''}`.trimEnd();
+        return ['#'.repeat(a.level as number), content.trim(), String(a.attrs ?? '')].filter((part) => part !== '').join(' ');
       }
       case 'horizontal_rule':
         return '* * *';
@@ -74,7 +74,9 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return prefixLines(ctx.blocks(children(node)), '> ', '> ', '>');
       case 'code_block': {
         const fence = fenceFor(node.textContent, String(a.fence || '```'));
-        return `${fence}${a.info ? String(a.info) : ''}\n${withNewline(node.textContent)}${fence}`;
+        // A fence of backticks names no language with a backtick in it (0135): the line was no fence then, and the code a paragraph.
+        const info = String(a.info ?? '').replace(fence[0] === '`' ? /[`\n]/g : /\n/g, '');
+        return `${fence}${info}\n${withNewline(node.textContent)}${fence}`;
       }
       case 'front_matter':
         return `---\n${withNewline(node.textContent)}${a.close === '...' ? '...' : '---'}`;
@@ -242,13 +244,24 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     });
     const isAuto = (m: Mark) => autoOk.some((a) => a.eq(m));
 
-    for (const node of nodes) {
+    // Superscript or subscript, which hold no space but one escaped.
+    const scriptOf = (node: PMNode | undefined) => node?.marks.find((m) => m.type.name === 'superscript' || m.type.name === 'subscript');
+
+    for (const [idx, node] of nodes.entries()) {
       const code = node.marks.find((m) => m.type.spec.code);
       const marks = node.marks.filter((m) => !m.type.spec.code);
       let keep = 0;
       while (keep < active.length && keep < marks.length && active[keep]!.eq(marks[keep]!)) keep++;
       closeTo(keep);
       let content = oneLine && node.type.name === 'hard_break' ? ' ' : inlineContent(node, code, inTable);
+      const script = scriptOf(node);
+      if (script && node.isText && !code) {
+        // A space within one is written escaped (0135): `~a b~` is no subscript, to Pandoc or here. Those at its
+        // ends are put outside it, as with any mark.
+        const first = !scriptOf(nodes[idx - 1])?.eq(script);
+        const last = !scriptOf(nodes[idx + 1])?.eq(script);
+        content = content.replace(/[ \t\n]+/g, (space, at: number) => ((first && at === 0) || (last && at + space.length === content.length) ? space : '\\ '));
+      }
       if (marks.length > keep) {
         const leading = /^[ \t]+/.exec(content)?.[0] ?? '';
         out.push(leading);

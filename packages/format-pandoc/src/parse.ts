@@ -570,8 +570,10 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     const children = [...(node.children ?? [])];
     const last = children[children.length - 1];
     if (last?.type === 'text' && typeof last.value === 'string' && slice(last) === last.value) {
-      const m = /[ \t]+(\{[^{}\n]*\})[ \t]*$/.exec(last.value);
-      if (m?.[1]) {
+      // Attributes (an identifier, a class, a key and its value) may be all a heading has: `## {#id}`, a heading
+      // without text to Pandoc. They were its text, and escaped when written again (0135).
+      const m = /(?:^|[ \t]+)(\{[^{}\n]*\})[ \t]*$/.exec(last.value);
+      if (m?.[1] && (/^[ \t]/.test(m[0]) || (children.length === 1 && /^\{\s*(?:[#.][^\s}]|-\s*\}|[\w:-]+=)/.test(m[1])))) {
         // A closing sequence before the attributes (`## Title ## {#id}`) is not text, as in Pandoc.
         const value = last.value.slice(0, m.index).replace(/(^|[ \t]+)#+$/, '');
         children[children.length - 1] = withRange(last, value, start(last), start(last) + value.length);
@@ -731,7 +733,8 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
   function patterns(value: string, base: number, escaped: (i: number) => boolean, marks: readonly Mark[]): PMNode[] {
     const out: PMNode[] = [];
     // The last: `\ `, Pandoc's space that does not break, kept as written (0135: as text, its backslash was escaped).
-    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^([^\s^]+?)\^|~([^\s~]+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
+    // Superscript and subscript hold no space but one escaped (`H~a\ b~`, as Pandoc has it and as one with a space is written: 0135).
+    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
     let last = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
       const at = m.index + (m[1]?.startsWith('-') ? 1 : 0);
@@ -741,11 +744,16 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       // A mark's closing sign must not be escaped; a command has none (its last letter follows its backslash
       // where it has one letter, `\S`, which was so taken for escaped and written `\\S`: 0135).
       if (escaped(base + at) || (!m[1] && !m[4] && escaped(base + closeAt))) continue;
+      // The backslash of a space within one is a backslash as written, not one escaped itself.
+      const script = m[2] ?? m[3];
+      if (script && [...script.matchAll(/\\ /g)].some((x) => escaped(base + m.index + 1 + x.index))) continue;
       if (m.index > last) out.push(...text(value.slice(last, m.index), marks));
       if (m[4]) out.push(rawInline(m[4], marks));
       else if (m[1]) out.push(n.citation!.create({ text: m[1] }, null, marks));
-      else if (m[2]) out.push(...text(m[2], schema.marks.superscript!.create().addToSet(marks)));
-      else if (m[3]) out.push(...text(m[3], schema.marks.subscript!.create().addToSet(marks)));
+      else if (script) {
+        const scripted = (m[2] ? schema.marks.superscript! : schema.marks.subscript!).create().addToSet(marks);
+        for (const part of script.split(/(\\ )/)) out.push(...(part === '\\ ' ? [rawInline(part, scripted)] : text(part, scripted)));
+      }
       last = m.index + m[0].length;
     }
     if (last < value.length) out.push(...text(value.slice(last), marks));

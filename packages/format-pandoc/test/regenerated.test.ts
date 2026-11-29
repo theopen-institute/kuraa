@@ -45,6 +45,8 @@ const CASES: Record<string, string> = {
   'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
   'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
+  'subscript and superscript with a space': 'H~a\\ b~ and 2^c\\ d^ here.\n',
+  'a heading of attributes alone': '## {#id}\n\nText.\n\n# {.unnumbered}\n',
   'a figure whose caption holds a link and brackets': 'Before ![See [the site](https://example.org) and [@doe, p. 3]](a b.png "T") after.\n',
 };
 
@@ -261,6 +263,34 @@ describe('constructs written again from the document', () => {
     expect(texts('a\n\n---\n\nb\n\n---\n\n\n-------\n a    b\n---- ----\n 1    2\n-------\n\nc\n')).toEqual(['paragraph', 'horizontal_rule', 'paragraph', 'horizontal_rule', 'raw_block', 'paragraph']);
     expect(texts('::: a\n\none\n\n::: b\ntwo\n:::\n\n::: c\n\n::: d\nthree\n:::\n')).toEqual(['paragraph', 'paragraph', 'fenced_div', 'paragraph', 'fenced_div']);
     expect(texts('::: a\n::: b\ntwo\n:::\n:::\n\n::: c\nthree\n:::\n')).toEqual(['fenced_div', 'fenced_div']);
+  });
+
+  it('subscript and superscript with a space are written with the space escaped', () => {
+    const p = (...c: PMNode[]) => s.node('paragraph', null, c);
+    expect(written(p(s.text('H'), s.text('a b', [s.mark('subscript')]), s.text(' and 2'), s.text('c  d', [s.mark('superscript')])))).toBe('H~a\\ b~ and 2^c\\ d^\n');
+    const back = md.parse('H~a\\ b~\n').doc.firstChild!;
+    expect(back.childCount).toBe(4);
+    for (const i of [1, 2, 3]) expect(back.child(i).marks.map((m) => m.type.name)).toEqual(['subscript']);
+    // Spaces at its ends are outside it, as with any mark.
+    expect(written(p(s.text('H'), s.text(' a ', [s.mark('subscript')]), s.text('b')))).toBe('H ~a~ b\n');
+    // A backslash written as one, then a space: no subscript, as before.
+    expect(md.parse('H~a\\\\ b~\n').doc.firstChild!.childCount).toBe(1);
+  });
+
+  it('a heading of attributes alone, and a language with a backtick, are written as the file can hold them', () => {
+    const heading = s.node('heading', { level: 2, attrs: '{#id}' });
+    expect(written(heading)).toBe('## {#id}\n');
+    expect(md.parse('## {#id}\n').doc.eq(s.node('doc', null, [heading]))).toBe(true);
+    expect(md.parse('## Title {#id}\n').doc.firstChild!.textContent).toBe('Title');
+    expect(md.parse('## {braces}\n').doc.firstChild!.textContent).toBe('{braces}');
+    // Braces typed as a heading's text are text.
+    expect(written(s.node('heading', { level: 2 }, [s.text('{#id}')]))).toBe('## \\{#id}\n');
+    expect(md.parse('## \\{#id}\n').doc.firstChild!.attrs.attrs).toBe('');
+    // A fence of backticks cannot name a language with one in it: the line is no fence then.
+    const text = written(s.node('code_block', { info: 'a`b' }, [s.text('x')]));
+    expect(text).toBe('```ab\nx\n```\n');
+    expect(kinds(text)).toEqual(['code_block']);
+    expect(md.serialize(md.parse('~~~a`b\nx\n~~~\n').doc)).toBe('~~~a`b\nx\n~~~\n');
   });
 
   it('math that is not a block of its own does not take in what follows it', () => {

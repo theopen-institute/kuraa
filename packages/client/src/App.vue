@@ -15,7 +15,7 @@ import { dialogOpen } from './focus.js';
 import { APP_KEYS, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
-import Editor from './Editor.vue';
+import Editor, { type CarriedEdits } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -685,6 +685,8 @@ function select(next: string | null) {
   // A document opened: in place of a folder's view (0096).
   if (next !== null) mainView.value = null;
   if (next === path.value) return;
+  // What a renamed file's editor left for the editor at its new name (0135) is for that file alone.
+  if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
   liveTitle.value = null;
   liveConflicts.value = null;
   view(null);
@@ -880,6 +882,8 @@ async function followGone(to: string | null) {
   }
   select(to && files.value.some((f) => f.path === to) ? to : null);
 }
+/** Edits typed in a file's room before it was renamed or moved, which the host never had: for the editor of the file at its new path. */
+const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(null);
 
 /**
  * A link ⌘-clicked in the document: a web address (or an email's) where the
@@ -1163,12 +1167,15 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               @jumped="conflictJump = null"
               :focus-title="titleFocus === path"
               :draft="drafts.has(path)"
+              :carried="carriedEdits?.path === path ? carriedEdits.edits : null"
               @title-focused="titleFocus = null"
               @status="(s) => (status = s)"
               @title="(t) => (liveTitle = { path: path!, title: t })"
               @conflicts="(n) => (liveConflicts = { path: path!, count: n })"
               @files-changed="refreshTree()"
               @gone="followGone"
+              @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
+              @carry-taken="carriedEdits = null"
               @open-link="openLink"
               @tools-changed="toolsKey++"
               @committed="historyKey++"

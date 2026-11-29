@@ -285,6 +285,58 @@ describe('what the review of the host found', () => {
     }
   }, 60_000);
 
+  it('renaming a file keeps what is typed while its room closes', async () => {
+    await start();
+    const host = running.host;
+    const c = await connect('notes.md');
+    c.write(insertAt(c.read(), 'Light rain', 'No more than '));
+    // An edit that reaches the host while the room's last commit is being made (several git commands long).
+    const commitNow = host.commitNow.bind(host);
+    let late = 0;
+    host.commitNow = async (rec, message) => {
+      if (rec.path === 'notes.md' && !late++) {
+        c.write(insertAt(c.read(), 'The tide', 'By then '));
+        await until(() => !!host.roomText(rec.room)?.includes('By then The tide'), 5000, 'the late edit to reach the host');
+      }
+      return commitNow(rec, message);
+    };
+    const res = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
+    expect(res.status).toBe(200);
+    expect(late).toBeGreaterThan(0);
+    expect(file('renamed.md')).toContain('No more than Light rain');
+    expect(file('renamed.md')).toContain('By then The tide');
+    expect(git(dir, 'show', 'HEAD:renamed.md')).toContain('By then The tide');
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(c.messages.some((m) => m.type === 'gone' && m.to === 'renamed.md')).toBe(true);
+  });
+
+  it('renaming a file someone goes on typing in ends: they are moved on, and what the host had of theirs is kept', async () => {
+    await start();
+    const host = running.host;
+    const c = await connect('other.md');
+    // Typing that never stops: something more arrives during every commit of the room.
+    const commitNow = host.commitNow.bind(host);
+    const arrived: string[] = [];
+    host.commitNow = async (rec, message) => {
+      if (rec.path === 'other.md' && arrived.length < 40 && !c.messages.some((m) => m.type === 'gone')) {
+        const word = `word${arrived.length} `;
+        c.write(insertAt(c.read(), 'Other', word));
+        const end = Date.now() + 2000;
+        while (Date.now() < end && !host.roomText(rec.room)?.includes(word)) await sleep(10);
+        if (host.roomText(rec.room)?.includes(word)) arrived.push(word);
+      }
+      return commitNow(rec, message);
+    };
+    const res = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'other.md', to: 'moved.md' }) });
+    expect(res.status).toBe(200);
+    expect(arrived.length).toBeGreaterThan(1);
+    expect(arrived.length).toBeLessThan(40);
+    for (const word of arrived) expect(file('moved.md')).toContain(word);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(existsSync(join(dir, 'other.md'))).toBe(false);
+  });
+
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();
     const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;

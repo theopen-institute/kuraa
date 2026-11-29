@@ -148,6 +148,9 @@ const TREE_READS = 16;
 /** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
 const TREE_READ_MOST = 8 * 1024 * 1024;
 
+/** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
+const CLOSING_TRIES = 3;
+
 /** Rooms kept warm with nobody in them, at most (Host.scheduleDrop). */
 const MAX_IDLE_ROOMS = 24;
 
@@ -222,6 +225,8 @@ interface RoomRecord {
   draft?: boolean;
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
   madeInSpace?: string | null;
+  /** Closed for good, its file renamed or deleted (closeGone): never written or committed again. */
+  gone?: boolean;
   /** What this host's person did in the room's session (features.ts, Mine): their file is written with this alone. */
   mine: import('./features.js').Mine;
   timers: { flush?: NodeJS.Timeout; commit?: NodeJS.Timeout; max?: NodeJS.Timeout; drop?: NodeJS.Timeout; retry?: NodeJS.Timeout; lead?: NodeJS.Timeout; own?: NodeJS.Timeout };
@@ -1190,7 +1195,7 @@ export class Host {
   async flushNow(rec: RoomRecord): Promise<void> {
     if (rec.timers.flush) clearTimeout(rec.timers.flush);
     rec.timers.flush = undefined;
-    if (!rec.dirty || !this.leads(rec)) return;
+    if (!rec.dirty || !this.leads(rec) || rec.gone) return;
     const st = await this.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
@@ -1301,7 +1306,7 @@ export class Host {
    */
   async commitNow(rec: RoomRecord, message?: string): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
-    if (!this.leads(rec)) return null;
+    if (!this.leads(rec) || rec.gone) return null;
     const st = await this.readGitState();
     if (pausedBecause(st)) return null;
     const t = rec.timers;
@@ -2925,12 +2930,41 @@ export class Host {
     const key = `${branch}:${path}`;
     const rec = this.records.get(key);
     if (rec) {
-      await this.flushNow(rec);
-      await this.commitNow(rec);
-      this.closeGone(rec, to);
+      // Written and committed until the file holds all the room does (0135): a commit is several git commands
+      // long, and what was typed during the one before the room closed was in neither the file nor any room after.
+      // Someone who goes on typing is moved on first (told, and let go of), so that it ends; what the host has of
+      // theirs is then written, and what it has not their page carries to the file's new room.
+      let told = false;
+      for (let tries = 1; ; tries++) {
+        await this.flushNow(rec);
+        await this.commitNow(rec);
+        // Nothing is waited for between this look and the room's closing.
+        if (told || !this.holdsUnwritten(rec)) break;
+        if (tries >= CLOSING_TRIES) {
+          this.tellGone(rec, to);
+          told = true;
+          rec.dirty = true;
+        }
+      }
+      this.closeGone(rec, to, told);
     }
     this.unsaved.add(key);
     await this.removeUnsaved(key);
+  }
+
+  /**
+   * Whether a room this device writes holds something its file does not: edits said to the host (`dirty`),
+   * or in the room's document a moment before they are said (the relay says so after it has taken them).
+   */
+  private holdsUnwritten(rec: RoomRecord): boolean {
+    if (!this.leads(rec)) return false;
+    return rec.dirty || rec.type.serialize(this.current(rec), rec.previous) !== rec.previous.text;
+  }
+
+  /** Tell a room's people its file is gone (renamed to `to`, or deleted), and let go of them: nothing more comes from them. */
+  private tellGone(rec: RoomRecord, to: string | null): void {
+    this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
+    this.relay.closeRoom(rec.room);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
@@ -2946,12 +2980,14 @@ export class Host {
    * not come back from it: a room left open would write the old path again on
    * its next save, and a new file given the old name would join its session.
    */
-  private closeGone(rec: RoomRecord, to: string | null): void {
-    this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
+  private closeGone(rec: RoomRecord, to: string | null, told = false): void {
+    if (!told) this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
     this.clearTimers(rec);
     // Its session left here: the other devices are told.
     if (rec.session) this.peers?.rooms.left(this.roomKey(rec), rec.baseCommit);
-    this.relay.closeRoom(rec.room);
+    if (!told) this.relay.closeRoom(rec.room);
+    // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
+    rec.gone = true;
     this.records.delete(rec.key);
     this.byRoom.delete(rec.room);
     this.relay.release(rec.room);

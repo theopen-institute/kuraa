@@ -17,14 +17,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createConnection, type AddressInfo, type Socket } from 'node:net';
-import { createInterface } from 'node:readline';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { NOTES } from './env.js';
-import { APP_PAGES, launchTauri, TAURI_APP, TAURI_NODE, type Launched } from './tauri-app.js';
+import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, TAURI_NODE, watchApp, type Launched } from './tauri-app.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -116,6 +115,18 @@ async function typeAtEnd(app: Launched, paragraph: string, text: string): Promis
     `),
   );
 }
+
+// A test that fails carries what every app it ran said, and each one's log (0145: what failed on Windows could only be
+// read so, from the runner's report).
+// eslint-disable-next-line no-empty-pattern -- Playwright passes fixtures first: none wanted here.
+test.afterEach(async ({}, info) => {
+  const ran = takeRan();
+  if (info.status === info.expectedStatus) return;
+  for (const r of ran) {
+    await info.attach(`${r.label}: what it said`, { body: r.said() || '(nothing heard)', contentType: 'text/plain' });
+    await info.attach(`${r.label}: its log`, { body: appLog(r.data), contentType: 'text/plain' });
+  }
+});
 
 test('opens a local folder, edits and commits; a reload keeps the connection; quitting commits what is pending', async () => {
   const dir = makeRepo();
@@ -456,34 +467,13 @@ test('updates: a release with code for this shell is taken as its code alone, ru
 
 /**
  * The app that started again by itself (not the test's child), through the control file it says where it listens in
- * anew. Called once the first has gone: whatever answers at the address the file names is the one started again.
+ * anew: only once the file names another app than `before` (the line the first one wrote), which answers. Until then
+ * the file may still name the first, going (on Windows, a connection to it is reset).
  */
-async function attach(control: string): Promise<{ ask: <T>(r: object) => Promise<T>; quit: () => Promise<void> }> {
-  const connect = () =>
-    new Promise<Socket>((done, fail) => {
-      const [port] = readFileSync(control, 'utf8').trim().split(' ');
-      const s = createConnection({ host: '127.0.0.1', port: Number(port) }, () => done(s));
-      s.once('error', fail);
-    });
-  let socket: Socket | null = null;
-  const until = Date.now() + 30_000;
-  while (!socket) {
-    socket = await connect().catch(() => null);
-    if (!socket && Date.now() > until) throw new Error('The app did not start again');
-    if (!socket) await new Promise((r) => setTimeout(r, 100));
-  }
-  const [, code] = readFileSync(control, 'utf8').trim().split(' ');
-  socket.write(`${code}\n`);
-  const replies: ((v: { ok?: unknown; error?: string }) => void)[] = [];
-  createInterface({ input: socket }).on('line', (line) => replies.shift()?.(JSON.parse(line) as { ok?: unknown; error?: string }));
-  socket.on('error', () => undefined);
-  const closed = new Promise<void>((done) => socket.once('close', () => done()));
-  const ask = <T>(r: object) =>
-    new Promise<T>((done, fail) => {
-      replies.push((v) => (v.error !== undefined ? fail(new Error(v.error)) : done(v.ok as T)));
-      socket.write(`${JSON.stringify(r)}\n`);
-    });
-  return { ask, quit: async () => (await ask({ op: 'quit' }).catch(() => undefined), await closed) };
+async function attach(control: string, before: string): Promise<{ ask: <T>(r: object) => Promise<T>; quit: () => Promise<void> }> {
+  const c = await connectControl(control, { not: before, timeout: 30_000, label: 'app started again', whyGone: () => 'The app started again went away.' });
+  step('app started again: answering');
+  return { ask: (r) => c.ask(r), quit: async () => (await c.ask({ op: 'quit' }).catch(() => undefined), await c.closed) };
 }
 
 test('updates: code downloaded that does not start is marked bad, the app starts again with its own, and that code is not taken again (0145)', async () => {
@@ -502,13 +492,29 @@ test('updates: code downloaded that does not start is marked bad, the app starts
 
     // Started again: the code stops before it answers; marked bad, and the app starts again by itself, with its own.
     const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
+    step('the app started on its downloaded code, which stops at once');
     const first = spawn(TAURI_APP, ['--workspaces', mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'))], {
       env: { ...process.env, ...env, KURAA_TEST_CONTROL: control, KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1', KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-person-')), 'person.json') },
-      stdio: 'ignore',
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
+    // What it says is kept, for the report should this fail (the app it starts again says it in its log).
+    let firstSaid = '';
+    const hear = (d: Buffer) => {
+      firstSaid += d.toString();
+      if (process.env.DEBUG) process.stderr.write(d);
+    };
+    first.stdout!.on('data', hear);
+    first.stderr!.on('data', hear);
+    first.once('exit', (code, signal) => step(`the first app exited (${signal ?? `code ${code}`})`));
+    watchApp('the app on its downloaded code, and the one it started again', data, () => firstSaid);
+    // The line it writes in the control file: the app it starts again writes another.
+    await expect.poll(() => (existsSync(control) ? readFileSync(control, 'utf8') : ''), { timeout: 30_000 }).toContain('\n');
+    const before = readFileSync(control, 'utf8');
+    step(`the first app listens: ${before.trim().split(' ')[0]}`);
     await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
+    step('its code is marked bad');
     await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
-    const again = await attach(control);
+    const again = await attach(control, before);
     try {
       await expect.poll(() => again.ask<string>({ op: 'eval', js: 'location.href', window: 'main' }).catch(() => ''), { timeout: 30_000 }).toMatch(/127\.0\.0\.1/);
       // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).

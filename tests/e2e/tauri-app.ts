@@ -68,16 +68,141 @@ export interface LaunchOptions {
   person?: string;
 }
 
+/**
+ * A line saying what a test is doing, and when: on stderr, which Playwright keeps with a test that fails (and shows as
+ * it happens under DEBUG). For what goes wrong where it cannot be watched: a runner of another platform.
+ */
+const began = Date.now();
+export function step(text: string): void {
+  process.stderr.write(`[tauri-test +${((Date.now() - began) / 1000).toFixed(1)}s] ${text}\n`);
+}
+
+/** An app a test ran: what it said (where the test heard it), and where its data, and so its log, is kept. */
+export interface Ran {
+  label: string;
+  data: string;
+  said: () => string;
+}
+const ran: Ran[] = [];
+/** Note an app a test ran, for its report should it fail (launchTauri notes its own). */
+export function watchApp(label: string, data: string, said: () => string = () => ''): void {
+  ran.push({ label, data, said });
+}
+/** The apps run since last asked (each test's, asked after it), and forgotten. */
+export function takeRan(): Ran[] {
+  return ran.splice(0);
+}
+/**
+ * The app's log, kept with its data in tests (`<data>/logs/kuraa.log`): what its hub said, and what the shell said
+ * itself once the hub had stopped (an update put in place, code that did not start); its last part.
+ */
+export function appLog(data: string, most = 40_000): string {
+  const file = join(data, 'logs', 'kuraa.log');
+  return existsSync(file) ? readFileSync(file, 'utf8').slice(-most) : `(no log at ${file})`;
+}
+
+/** A connection to an app's test control (testing.rs): requests, one at a time, in order. */
+export interface Control {
+  ask<T>(r: object): Promise<T>;
+  /** Settled once the connection has closed. */
+  closed: Promise<void>;
+  ended(): boolean;
+  destroy(): void;
+}
+
+/**
+ * Connect to the app whose control file says where it listens (a line: port and code), once it answers. Patient: the
+ * file not yet written (or still `not`, the line an app before it wrote: 0145's app starting again writes its own);
+ * an app refusing the connection or resetting it (on Windows, one that is going resets what reaches it); one that does
+ * not answer yet: each tried again, said with step(), until `timeout`. `whyGone` says why, to whatever waits when the
+ * connection closes.
+ */
+export async function connectControl(control: string, o: { not?: string | null; timeout?: number; whyGone?: () => string; label?: string } = {}): Promise<Control> {
+  const until = Date.now() + (o.timeout ?? 20_000);
+  const label = o.label ?? 'app';
+  let tries = 0;
+  for (;;) {
+    const line = existsSync(control) ? readFileSync(control, 'utf8') : '';
+    if (line.includes('\n') && line !== o.not) {
+      const [port, code] = line.trim().split(' ');
+      const c = await open(Number(port), code!, o.whyGone ?? (() => 'The app went away.')).catch((e: Error) => e);
+      if (!(c instanceof Error)) {
+        // It answers: the one asked for.
+        const answered: true | Error = await withTimeout(c.ask({ op: 'windows' }), 5_000).then(() => true as const, (e: Error) => e);
+        if (!(answered instanceof Error)) {
+          if (tries) step(`${label}: control on port ${port} answers, after ${tries} ${tries === 1 ? 'try' : 'tries'} more`);
+          return c;
+        }
+        c.destroy();
+        step(`${label}: control on port ${port} did not answer (${answered.message.split('\n')[0]}); trying again`);
+      } else step(`${label}: control on port ${port}: ${(c as NodeJS.ErrnoException).code ?? c.message}; trying again`);
+      tries++;
+    }
+    if (Date.now() > until) throw new Error(`${label}: no app answered at ${control}${line ? ` (it says ${JSON.stringify(line.trim())})` : ' (not written)'}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((done, fail) => {
+    const t = setTimeout(() => fail(new Error(`no answer in ${ms} ms`)), ms);
+    p.then((v) => (clearTimeout(t), done(v)), (e: unknown) => (clearTimeout(t), fail(e)));
+  });
+}
+
+/** One connection to a control port, its code given. Every error of the socket and of its lines is heard: a reset closes it. */
+async function open(port: number, code: string, whyGone: () => string): Promise<Control> {
+  const socket: Socket = await new Promise((done, fail) => {
+    const s = createConnection({ host: '127.0.0.1', port }, () => (s.off('error', fail), done(s)));
+    s.once('error', fail);
+  });
+  socket.on('error', () => undefined);
+  socket.write(`${code}\n`);
+  const replies: ((v: { ok?: unknown; error?: string }) => void)[] = [];
+  // readline passes on the socket's errors (a reset, the app gone): heard here, as the socket closing (0145: unheard, one
+  // was thrown from nowhere as "read ECONNRESET" on Windows).
+  createInterface({ input: socket })
+    .on('line', (line) => replies.shift()?.(JSON.parse(line) as { ok?: unknown; error?: string }))
+    .on('error', () => undefined);
+  let ended = false;
+  const closed = new Promise<void>((done) =>
+    socket.once('close', () => {
+      ended = true;
+      for (const reply of replies.splice(0)) reply({ error: whyGone() });
+      done();
+    }),
+  );
+  let queue: Promise<unknown> = Promise.resolve();
+  const ask = <T>(r: object): Promise<T> => {
+    const next = queue.then(
+      () =>
+        new Promise<T>((done, fail) => {
+          if (ended) return fail(new Error(whyGone()));
+          replies.push((v) => (v.error !== undefined ? fail(new Error(v.error)) : done(v.ok as T)));
+          socket.write(`${JSON.stringify(r)}\n`);
+        }),
+    );
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  return { ask, closed, ended: () => ended, destroy: () => socket.destroy() };
+}
+
+let launches = 0;
+
 export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
   if (!existsSync(TAURI_APP)) throw new Error(`No Tauri app at ${TAURI_APP}: pnpm --filter @kuraa/tauri build:test`);
   const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
   const workspaces = mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'));
+  const data = o.data ?? mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const label = `app ${++launches}`;
+  step(`${label}: starting${o.args?.length ? ` with ${o.args.join(' ')}` : ''}`);
   const child = spawn(TAURI_APP, ['--workspaces', workspaces, ...(o.args ?? [])], {
     env: {
       ...(process.env as Record<string, string>),
       KURAA_TEST_CONTROL: control,
       KURAA_TIMINGS: JSON.stringify(o.timings ?? {}),
-      KURAA_USER_DATA: o.data ?? mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-')),
+      KURAA_USER_DATA: data,
       KURAA_PERSON: o.person ?? join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-person-')), 'person.json'),
       // Out of sight, so the tests do not take the screen; KURAA_SHOW_WINDOWS=1 to watch them.
       ...(process.env.KURAA_SHOW_WINDOWS ? {} : { KURAA_HIDDEN_WINDOWS: '1' }),
@@ -92,7 +217,13 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
   };
   child.stdout!.on('data', hear);
   child.stderr!.on('data', hear);
-  const gone = new Promise<void>((done) => child.once('exit', () => done()));
+  watchApp(label, data, () => said);
+  const gone = new Promise<void>((done) =>
+    child.once('exit', (code, signal) => {
+      step(`${label}: exited (${signal ?? `code ${code}`})`);
+      done();
+    }),
+  );
 
   // Its control file says where it listens.
   const until = Date.now() + 20_000;
@@ -101,39 +232,11 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     if (Date.now() > until) throw new Error(`The app did not start:\n${said}`);
     await new Promise((r) => setTimeout(r, 50));
   }
-  const [port, code] = readFileSync(control, 'utf8').trim().split(' ');
-  const socket: Socket = await new Promise((done, fail) => {
-    const s = createConnection({ host: '127.0.0.1', port: Number(port) }, () => done(s));
-    s.once('error', fail);
-  });
-  socket.write(`${code}\n`);
-  const replies: ((v: { ok?: unknown; error?: string }) => void)[] = [];
-  // readline passes on the socket's errors (a reset, the app gone): heard below, as the socket closing.
-  createInterface({ input: socket })
-    .on('line', (line) => replies.shift()?.(JSON.parse(line) as { ok?: unknown; error?: string }))
-    .on('error', () => undefined);
-  socket.on('error', () => undefined);
   // The app gone (it stopped, or stopped answering): whatever waits hears so, with what it said last, to tell why.
-  let ended = false;
   const lastWords = () => `The app went away${child.exitCode !== null ? ` (exit code ${child.exitCode})` : ''}. What it said last:\n${said.slice(-6000)}`;
-  socket.on('close', () => {
-    ended = true;
-    for (const reply of replies.splice(0)) reply({ error: lastWords() });
-  });
-  // One request at a time, in order.
-  let queue: Promise<unknown> = Promise.resolve();
-  const ask = <T>(r: object): Promise<T> => {
-    const next = queue.then(
-      () =>
-        new Promise<T>((done, fail) => {
-          if (ended) return fail(new Error(lastWords()));
-          replies.push((v) => (v.error !== undefined ? fail(new Error(v.error)) : done(v.ok as T)));
-          socket.write(`${JSON.stringify(r)}\n`);
-        }),
-    );
-    queue = next.catch(() => undefined);
-    return next;
-  };
+  const connection = await connectControl(control, { whyGone: lastWords, label, timeout: Math.max(1_000, until - Date.now()) });
+  step(`${label}: answering`);
+  const ask = <T>(r: object): Promise<T> => connection.ask<T>(r);
 
   const evaluate = <T>(js: string, window = 'main') => ask<T>({ op: 'eval', js, window });
   /** Quit or close the window, unless it has gone already, and wait for it to go (killed after a minute). */
@@ -142,7 +245,7 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
     await gone;
     clearTimeout(timer);
-    socket.destroy();
+    connection.destroy();
   };
   return {
     evaluate,

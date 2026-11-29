@@ -1,15 +1,18 @@
 // The release's latest.json (scripts/updater-manifest.mjs), which installed
 // copies of the Tauri app read: each platform's part names every kind of update
-// Tauri's updater asks for there, under the names it asks by.
+// Tauri's updater asks for there, under the names it asks by. And the .yml files
+// copies of the Electron app read, naming the same builds, so they take the
+// Tauri app as their update (0140).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { arch, execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(import.meta.dirname, '../scripts/updater-manifest.mjs');
-const version = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../../desktop/package.json'), 'utf8')) as { version: string }).version;
+const version = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string }).version;
 const cpu = arch === 'arm64' ? 'aarch64' : 'x86_64';
 const run = (args: string[]) => execFileSync(execPath, [SCRIPT, ...args], { env: { ...process.env, KURAA_UPDATES: 'github:someone/kuraa' }, stdio: 'pipe' }).toString();
 
@@ -57,5 +60,41 @@ describe('the updater manifest', () => {
     writeFileSync(join(win, `latest-linux-${cpu}.json`), readFileSync(join(linux, `latest-linux-${cpu}.json`)));
     run(['merge', win]);
     expect(Object.keys(read(win, 'latest.json').platforms).sort()).toEqual([`linux-${cpu}`, `linux-${cpu}-deb`, `linux-${cpu}-rpm`, `windows-${cpu}`]);
+  });
+
+  it("names the same builds for the Electron app's updater, by their sha512, in the .yml files it asks for (0140)", () => {
+    const gathered = mkdtempSync(join(tmpdir(), 'kuraa-gathered-'));
+    const sha512 = createHash('sha512').update('the update').digest('base64');
+    const parts: [string, Record<string, string[]>, string][] = [
+      ['windows', { nsis: ['Kuraa_1_x64-setup.exe'] }, 'x86_64'],
+      ['linux', { appimage: ['Kuraa_1_amd64.AppImage'], deb: ['Kuraa_1_amd64.deb'], rpm: ['Kuraa-1-1.x86_64.rpm'] }, 'x86_64'],
+      ['linux', { appimage: ['Kuraa_1_aarch64.AppImage'], deb: ['Kuraa_1_arm64.deb'], rpm: ['Kuraa-1-1.aarch64.rpm'] }, 'aarch64'],
+    ];
+    for (const [os, files, cpu] of parts) {
+      const dir = bundle(files);
+      run(['part', '--bundle', dir, '--os', os, '--cpu', cpu]);
+      for (const kind of ['latest', 'electron']) copyFileSync(join(dir, `${kind}-${os}-${cpu}.json`), join(gathered, `${kind}-${os}-${cpu}.json`));
+    }
+    // A Mac's two, as package-mac.mjs writes them.
+    for (const cpu of ['aarch64', 'x86_64']) {
+      const zip = `Kuraa-${version}-mac-${cpu === 'aarch64' ? 'arm64' : 'x64'}.zip`;
+      writeFileSync(join(gathered, `electron-darwin-${cpu}.json`), JSON.stringify({ version, releaseDate: '2026-01-01T00:00:00.000Z', files: [{ url: zip, sha512, size: 10 }] }));
+    }
+    run(['merge', gathered]);
+    const yml = (name: string) => readFileSync(join(gathered, name), 'utf8');
+    expect(yml('latest.yml')).toContain(`version: ${version}\nfiles:\n  - url: Kuraa_1_x64-setup.exe\n    sha512: ${sha512}\n    size: 10\npath: Kuraa_1_x64-setup.exe\nsha512: ${sha512}\n`);
+    // An AppImage takes the first; a package finds its own kind among them.
+    expect(yml('latest-linux.yml')).toMatch(/files:\n {2}- url: Kuraa_1_amd64\.AppImage\n[^]* {2}- url: Kuraa_1_amd64\.deb\n[^]* {2}- url: Kuraa-1-1\.x86_64\.rpm\n[^]*path: Kuraa_1_amd64\.AppImage\n/);
+    expect(yml('latest-linux-arm64.yml')).toContain('  - url: Kuraa_1_arm64.deb');
+    // Both processors in one: electron-updater picks arm64 by its name.
+    expect(yml('latest-mac.yml')).toContain(`  - url: Kuraa-${version}-mac-arm64.zip`);
+    expect(yml('latest-mac.yml')).toContain(`  - url: Kuraa-${version}-mac-x64.zip`);
+  });
+
+  it('merges nothing of another version', () => {
+    const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
+    run(['part', '--bundle', dir, '--os', 'windows']);
+    writeFileSync(join(dir, 'electron-darwin-aarch64.json'), JSON.stringify({ version: '0.0.1', releaseDate: 'x', files: [] }));
+    expect(() => run(['merge', dir])).toThrow(/versions/);
   });
 });

@@ -915,7 +915,7 @@ export const S = {
 
   openFolder: {
     choose: 'Choose a workspace folder',
-    // The same words as the desktop app's dialog (apps/desktop/src/strings.ts).
+    // The same words as the desktop app's dialog (apps/tauri/src-tauri/src/strings.rs).
     useAsk: (name: string) => `Use ${quote(name)} as a workspace?`,
     useDetail: (items: number) =>
       `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. The history is kept inside the folder (as git does), and the folder stays usable by other programs.`,

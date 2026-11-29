@@ -21,10 +21,10 @@ function repository(): { dir: string; origin: string; other: string } {
   git(base, 'init', '-q', '--bare', '-b', 'main', origin);
   git(base, 'init', '-q', '-b', 'main', dir);
   mkdirSync(join(dir, 'scripts'));
-  mkdirSync(join(dir, 'apps/desktop'), { recursive: true });
+  mkdirSync(join(dir, 'apps/tauri'), { recursive: true });
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
-  writeFileSync(join(dir, 'apps/desktop/package.json'), `${JSON.stringify({ name: 'app', version: '0.1.0' }, null, 2)}\n`);
+  writeFileSync(join(dir, 'apps/tauri/package.json'), `${JSON.stringify({ name: 'app', version: '0.1.0' }, null, 2)}\n`);
   writeFileSync(join(dir, 'packages/host/src/peers/link.ts'), 'export const PROTOCOL = 1;\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'Initial');
@@ -37,7 +37,7 @@ const release = (dir: string, ...args: string[]) => {
   const r = spawnSync(execPath, [join(dir, 'scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' });
   return { status: r.status, said: r.stdout + r.stderr };
 };
-const version = (dir: string, at = 'HEAD') => (JSON.parse(git(dir, 'show', `${at}:apps/desktop/package.json`)) as { version: string }).version;
+const version = (dir: string, at = 'HEAD') => (JSON.parse(git(dir, 'show', `${at}:apps/tauri/package.json`)) as { version: string }).version;
 
 describe('pnpm release', () => {
   it('commits, tags and pushes both to origin', () => {

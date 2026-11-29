@@ -1,32 +1,30 @@
-// Starts the packaged app once, and waits for its hub to come up and answer
-// (0136): a release was published without what was built ever being started, so
-// one that could not start (a native part missing for its platform, the archive
-// not as the app expects it, its git or its data not found) reached everyone
-// who updates. The Release workflow runs this on each platform's build (the one
-// for the computer building: Apple silicon, x64 on Windows and Linux), and the
+// Starts the app as built for release once, and waits for its hub to come up
+// and answer (0136): a release was published without what was built ever being
+// started, so one that could not start (a native part missing for its platform,
+// its Node or git not where it looks, its data not found) reached everyone who
+// updates. The Release workflow runs this on each platform's build, and the
 // release is published only if each started.
 //
-//   node scripts/smoke.mjs                         this platform's app, as electron-builder leaves it in dist/
+//   node scripts/smoke.mjs                         this platform's app, as `tauri build` leaves it
 //   node scripts/smoke.mjs <the app's executable>  another
 //
 // It runs with data of its own (never the person's), out of sight, and is
-// stopped once its hub has answered. On Linux it needs a display (xvfb-run), and
-// runs without Chromium's sandbox, which an unpacked app has not been set up for.
+// stopped once its hub has answered. On Linux it needs a display (xvfb-run) and
+// a session bus (dbus-run-session).
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { arch, argv, env, exit, platform, stderr, stdout } from 'node:process';
+import { argv, env, exit, platform, stderr, stdout } from 'node:process';
 import { setTimeout as wait } from 'node:timers/promises';
 
-const DIST = resolve(import.meta.dirname, '../dist');
+const RELEASE = resolve(import.meta.dirname, '../src-tauri/target/release');
 const WAIT_MS = 120_000;
 
-/** The app as electron-builder leaves it unpacked, for this computer. */
+/** The app as `tauri build` leaves it: a Mac's bundle; elsewhere the program, with its resources beside it. */
 function built() {
-  if (platform === 'darwin') return join(DIST, arch === 'arm64' ? 'mac-arm64' : 'mac', 'Kuraa.app', 'Contents', 'MacOS', 'Kuraa');
-  if (platform === 'win32') return join(DIST, arch === 'arm64' ? 'win-arm64-unpacked' : 'win-unpacked', 'Kuraa.exe');
-  return join(DIST, arch === 'arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked', 'kuraa');
+  if (platform === 'darwin') return join(RELEASE, 'bundle', 'macos', 'Kuraa.app', 'Contents', 'MacOS', 'Kuraa');
+  return join(RELEASE, platform === 'win32' ? 'Kuraa.exe' : 'Kuraa');
 }
 
 const exe = resolve(argv[2] ?? built());
@@ -36,10 +34,8 @@ if (!existsSync(exe)) {
 }
 const base = mkdtempSync(join(tmpdir(), 'kuraa-smoke-'));
 const data = join(base, 'data');
-// Some terminals set ELECTRON_RUN_AS_NODE, which would start the app as plain Node.
-const { ELECTRON_RUN_AS_NODE: _unused, ...clean } = env;
-const child = spawn(exe, ['--workspaces', join(base, 'workspaces'), ...(platform === 'linux' ? ['--no-sandbox'] : [])], {
-  env: { ...clean, KURAA_USER_DATA: data, KURAA_PERSON: join(base, 'person.json'), KURAA_HIDDEN_WINDOWS: '1' },
+const child = spawn(exe, ['--workspaces', join(base, 'workspaces')], {
+  env: { ...env, KURAA_USER_DATA: data, KURAA_PERSON: join(base, 'person.json'), KURAA_HIDDEN_WINDOWS: '1', ...(platform === 'linux' ? { WEBKIT_DISABLE_COMPOSITING_MODE: '1', WEBKIT_DISABLE_DMABUF_RENDERER: '1' } : {}) },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let said = '';
@@ -61,7 +57,7 @@ function heard() {
 function stop() {
   if (gone) return;
   try {
-    // On Windows, with the processes it started.
+    // With the processes it started (its Node, and what that runs).
     if (platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
     else child.kill('SIGKILL');
   } catch {
@@ -92,8 +88,10 @@ try {
   failed = e;
 }
 stop();
-// Read before its data goes.
+// Its Node, started by the shell, may outlive a killed shell on a Mac or Linux: it stops itself once the shell's
+// pipe closes. Read what it said before its data goes.
 const all = failed ? heard() : '';
+await wait(1000);
 try {
   rmSync(base, { recursive: true, force: true, maxRetries: 5 });
 } catch {

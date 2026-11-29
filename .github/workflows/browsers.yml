@@ -3,7 +3,7 @@
 # on macOS and Linux) and Firefox, on every push to main and every pull request.
 # A workflow of its own, not part of Check: a release waits only for Check
 # (release.yml), so a browser test failing here does not hold one up. The desktop
-# (Electron) and dev tests are not run here.
+# app's tests run in the Tauri workflow; the dev tests are not run here.
 name: Browsers
 
 on:

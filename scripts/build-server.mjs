@@ -8,7 +8,7 @@
 //   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>.tar.gz
 //                                         (and .sig, with SERVER_SIGNING_KEY)
 //
-// The version is the app's (apps/desktop/package.json). KURAA_UPDATES
+// The version is the app's (apps/tauri/package.json). KURAA_UPDATES
 // (github:<owner>/<repo>) is where the server looks for newer releases;
 // SERVER_SIGNING_KEY (an Ed25519 private key, PEM: scripts/server-signing-key.mjs
 // makes one) signs the archive, and its public half is built in, so the server
@@ -26,7 +26,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const NATIVE = ['sodium-native', 'udx-native'];
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
 
-const version = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const where = (process.env.KURAA_UPDATES || '').trim();
 const gh = /^github:([\w.-]+\/[\w.-]+)$/.exec(where);
 if (where && !gh) throw new Error(`KURAA_UPDATES should be github:<owner>/<repo> for the server, not "${where}"`);

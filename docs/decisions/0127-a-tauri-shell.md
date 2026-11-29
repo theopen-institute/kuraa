@@ -1,9 +1,9 @@
 # 0127 · A Tauri shell
 
-**Status: built; not yet released.** `apps/tauri` is the desktop app as a Tauri 2 shell: the web client
-in the system's webview (WKWebView on macOS, WebView2 on Windows, WebKitGTK on Linux), its hub in a Node
-the app carries. It does what the Electron app (`apps/desktop`) does. The Electron app stays the one
-released until a release hands installed copies over (below).
+**Status: released; the Electron app is gone ([0140](0140-the-tauri-app-is-the-desktop-app.md)).**
+`apps/tauri` is the desktop app as a Tauri 2 shell: the web client in the system's webview (WKWebView on
+macOS, WebView2 on Windows, WebKitGTK on Linux), its hub in a Node the app carries. It does what the
+Electron app (`apps/desktop`, now removed) did; installed copies of that become it (0140).
 
 The owner, weighing the Electron app's size (about 100 MB of Chromium in every download) against a shell
 on the system's webview, and given that the web client must work in every browser anyway
@@ -130,6 +130,8 @@ whole hub (an assertion in `fs-event.c`). The watcher takes the folder's full na
 says a page in a hidden window is visible, so the tests ask the shell whether its window is shown.)
 
 ## Not yet
+
+(As built; what of this is done since is in [0140](0140-the-tauri-app-is-the-desktop-app.md): the handover, the release workflow, the smaller Node of 0135.)
 
 - **Handing installed copies over.** One last Electron release whose update is this app: its zip and
   `latest-mac.yml` are made for that, and the same identifier, program name and data folder make it a

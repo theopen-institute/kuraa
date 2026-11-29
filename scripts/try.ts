@@ -247,9 +247,15 @@ if (chosenMode === 'dev') {
   const data = join(wt.path, '.try-desktop');
   const workspaces = join(data, 'workspaces');
   mkdirSync(workspaces, { recursive: true });
+  // The app built from the worktree (apps/tauri: the build the desktop tests drive, which needs no signing and,
+  // on a Mac, only the app's bundle; minutes the first time, less after), then started.
+  console.log('[try] building its desktop app (pnpm --filter @kuraa/tauri build:test)…');
+  execFileSync('pnpm', ['--filter', '@kuraa/tauri', 'build:test'], { cwd: wt.path, stdio: ['ignore', 'ignore', 'inherit'] });
+  const release = join(wt.path, 'apps/tauri/src-tauri/target/release');
+  const app = process.platform === 'darwin' ? join(release, 'bundle/macos/Kuraa.app/Contents/MacOS/Kuraa') : join(release, process.platform === 'win32' ? 'Kuraa.exe' : 'Kuraa');
   console.log(`[try] its desktop app, with data of its own (${data})`);
   if (!existsSync(join(data, 'preferences.json'))) console.log('[try] no workspaces yet: add one, or Open a folder…, in the app');
-  const child = spawn('pnpm', ['desktop', '--', '--workspaces', workspaces, ...extra], { cwd: wt.path, stdio: 'inherit', env: { ...process.env, KURAA_USER_DATA: data } });
+  const child = spawn(app, ['--workspaces', workspaces, ...extra], { cwd: wt.path, stdio: 'inherit', env: { ...process.env, KURAA_USER_DATA: data } });
   child.on('exit', (code) => process.exit(code ?? 0));
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
 }

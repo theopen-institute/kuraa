@@ -10,7 +10,7 @@
 // module and its glue) and <dir>/typst-fonts/.
 //
 //   node scripts/fetch-render-tools.mjs
-//   node scripts/fetch-render-tools.mjs --into apps/desktop/vendor/render
+//   node scripts/fetch-render-tools.mjs --into dist/render
 //   node scripts/fetch-render-tools.mjs --quiet-fail     as pnpm install runs it: offline, say so and go on
 //                                                        (a download with the wrong checksum fails all the same)
 //

@@ -1,24 +1,32 @@
-// The release's latest.json, which installed copies of the Tauri app read to
-// learn of a newer version (Tauri's updater: each platform's update, its
-// address and its signature), from each platform's part:
+// What a release says to installed copies about itself, made from each platform's
+// part:
+//
+//   latest.json      read by the Tauri app's updater: each platform's update, its address
+//                    and its signature
+//   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
+//                    read by the Electron app's updater (electron-updater), which copies of
+//                    Kuraa from before 0.14 still are: the same builds, by their sha512, so
+//                    each installs the Tauri app as its update (decision 0140)
 //
 //   node scripts/updater-manifest.mjs part      this computer's part, from what `tauri build` made
 //                                               (Windows: the NSIS installer; Linux: the AppImage, the
 //                                               .deb and the .rpm, each for copies installed from its
-//                                               kind), as latest-<target>.json beside it in
-//                                               target/release/bundle (a Mac's is made by package-mac.mjs)
-//   node scripts/updater-manifest.mjs part --bundle <dir> [--os linux|windows]
+//                                               kind), as latest-<target>.json and electron-<target>.json
+//                                               beside it in target/release/bundle (a Mac's are made by
+//                                               package-mac.mjs)
+//   node scripts/updater-manifest.mjs part --bundle <dir> [--os linux|windows] [--cpu aarch64|x86_64]
 //                                               the same from another folder, as another system's (the tests)
-//   node scripts/updater-manifest.mjs merge <dir>   every latest-*.json in <dir> (the release's files,
-//                                               gathered), as <dir>/latest.json
+//   node scripts/updater-manifest.mjs merge <dir>   every part in <dir> (the release's, gathered), as
+//                                               <dir>/latest.json and the Electron app's .yml files
 //
 // The addresses are where KURAA_UPDATES says (github:<owner>/<repo>: the release's own files).
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { argv, arch, env, platform, stdout } from 'node:process';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
-const version = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const [command, dir] = argv.slice(2);
 const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const BUNDLE = resolve(option('--bundle') ?? join(import.meta.dirname, '../src-tauri/target/release/bundle'));
@@ -32,34 +40,74 @@ function addressOf(file) {
   throw new Error('KURAA_UPDATES should name where the updates are');
 }
 
+/** A file as electron-updater's .yml lists it: its name (beside the .yml, in the same release), sha512, size. */
+export function electronFile(path) {
+  return { url: basename(path), sha512: createHash('sha512').update(readFileSync(path)).digest('base64'), size: statSync(path).size };
+}
+
+/**
+ * electron-updater's .yml for some files, as electron-builder writes it. The first file is the one an
+ * older electron-updater takes (path, sha512); a newer one picks among them (on a Mac by arm64 in the name; on Linux
+ * by kind: the AppImage, the .deb, the .rpm).
+ */
+export function electronYml(files, releaseDate) {
+  const lines = [`version: ${version}`, 'files:'];
+  for (const f of files) lines.push(`  - url: ${f.url}`, `    sha512: ${f.sha512}`, `    size: ${f.size}`);
+  lines.push(`path: ${files[0].url}`, `sha512: ${files[0].sha512}`, `releaseDate: '${releaseDate}'`, '');
+  return lines.join('\n');
+}
+
+/** Which .yml each platform's part goes into: the names electron-updater asks for. */
+const YML = { 'darwin-aarch64': 'latest-mac.yml', 'darwin-x86_64': 'latest-mac.yml', 'windows-x86_64': 'latest.yml', 'linux-x86_64': 'latest-linux.yml', 'linux-aarch64': 'latest-linux-arm64.yml' };
+
 if (command === 'part') {
-  const cpu = arch === 'arm64' ? 'aarch64' : 'x86_64';
+  const cpu = option('--cpu') ?? (arch === 'arm64' ? 'aarch64' : 'x86_64');
   const os = platformGiven ?? (platform === 'win32' ? 'windows' : 'linux');
-  /** The one signed update of a kind: its signature (Tauri's, beside it as <file>.sig) and where it will be. */
-  const signed = (folder, pattern) => {
+  /** The one update of a kind, its path; signed: its signature (Tauri's, beside it as <file>.sig) is there. */
+  const one = (folder, pattern) => {
     const files = existsSync(join(BUNDLE, folder)) ? readdirSync(join(BUNDLE, folder)).filter((f) => pattern.test(f) && existsSync(join(BUNDLE, folder, `${f}.sig`))) : [];
     if (files.length !== 1) throw new Error(`Expected one signed update in ${join(BUNDLE, folder)}, found ${files.length}`);
-    return { signature: readFileSync(join(BUNDLE, folder, `${files[0]}.sig`), 'utf8').trim(), url: addressOf(basename(files[0])) };
+    return join(BUNDLE, folder, files[0]);
   };
+  const signed = (path) => ({ signature: readFileSync(`${path}.sig`, 'utf8').trim(), url: addressOf(basename(path)) });
   const target = `${os}-${cpu}`;
   // Linux: a copy installed from a package asks for its own kind first (the updater's <os>-<arch>-deb, -rpm), then
   // <os>-<arch>, and installs only a package of its kind: with the AppImage alone listed, it downloaded that,
   // refused it, and started again on the old version every time (0136). Each package is listed under its kind;
   // the AppImage stays under the plain name, which an AppImage falls back to.
-  const platforms = os === 'windows'
-    ? { [target]: signed('nsis', /-setup\.exe$/) }
-    : { [target]: signed('appimage', /\.AppImage$/), [`${target}-deb`]: signed('deb', /\.deb$/), [`${target}-rpm`]: signed('rpm', /\.rpm$/) };
-  const part = { version, pub_date: new Date().toISOString(), platforms };
-  writeFileSync(join(BUNDLE, `latest-${target}.json`), `${JSON.stringify(part, null, 2)}\n`);
-  stdout.write(`updater: ${join(BUNDLE, `latest-${target}.json`)} (${Object.keys(platforms).join(', ')})\n`);
+  const files = os === 'windows' ? { nsis: one('nsis', /-setup\.exe$/) } : { appimage: one('appimage', /\.AppImage$/), deb: one('deb', /\.deb$/), rpm: one('rpm', /\.rpm$/) };
+  const platforms = os === 'windows' ? { [target]: signed(files.nsis) } : { [target]: signed(files.appimage), [`${target}-deb`]: signed(files.deb), [`${target}-rpm`]: signed(files.rpm) };
+  const now = new Date().toISOString();
+  writeFileSync(join(BUNDLE, `latest-${target}.json`), `${JSON.stringify({ version, pub_date: now, platforms }, null, 2)}\n`);
+  // The Electron app's: the same files (on Linux the AppImage first, as an AppImage takes it).
+  writeFileSync(join(BUNDLE, `electron-${target}.json`), `${JSON.stringify({ version, releaseDate: now, files: Object.values(files).map(electronFile) }, null, 2)}\n`);
+  stdout.write(`updater: ${join(BUNDLE, `latest-${target}.json`)} (${Object.keys(platforms).join(', ')}), and electron-${target}.json\n`);
 } else if (command === 'merge' && dir) {
-  const parts = readdirSync(dir).filter((f) => /^latest-.+\.json$/.test(f)).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  const read = (pattern) => readdirSync(dir).filter((f) => pattern.test(f)).sort().map((f) => ({ name: f, ...JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+  const parts = read(/^latest-.+\.json$/);
   if (!parts.length) throw new Error(`No latest-*.json in ${dir}`);
-  const versions = new Set(parts.map((p) => p.version));
-  if (versions.size !== 1) throw new Error(`The parts are of different versions: ${[...versions].join(', ')}`);
-  const merged = { version: parts[0].version, pub_date: parts.map((p) => p.pub_date).sort().at(-1), platforms: Object.assign({}, ...parts.map((p) => p.platforms)) };
+  const handover = read(/^electron-.+\.json$/);
+  const versions = new Set([...parts, ...handover].map((p) => p.version));
+  if (versions.size !== 1 || !versions.has(version)) throw new Error(`The parts are of versions ${[...versions].join(', ')}, not ${version} alone`);
+  const merged = { version, pub_date: parts.map((p) => p.pub_date).sort().at(-1), platforms: Object.assign({}, ...parts.map((p) => p.platforms)) };
   writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(merged, null, 2)}\n`);
   stdout.write(`updater: ${join(dir, 'latest.json')} (${Object.keys(merged.platforms).join(', ')})\n`);
-} else {
+  // The Electron app's, one .yml for each name it asks by (a Mac's two processors in one, as electron-builder has it).
+  const ymls = {};
+  for (const p of handover) {
+    const target = p.name.replace(/^electron-|\.json$/g, '');
+    const yml = YML[target];
+    // The Electron app was never released for it (Windows on Arm): no copy of it there asks.
+    if (!yml) {
+      stdout.write(`updater: no copy of the Electron app on ${target} to hand over\n`);
+      continue;
+    }
+    (ymls[yml] ??= []).push(p);
+  }
+  for (const [yml, ps] of Object.entries(ymls)) {
+    writeFileSync(join(dir, yml), electronYml(ps.flatMap((p) => p.files), ps.map((p) => p.releaseDate).sort().at(-1)));
+    stdout.write(`updater: ${join(dir, yml)} (${ps.flatMap((p) => p.files.map((f) => f.url)).join(', ')})\n`);
+  }
+} else if (command) {
   throw new Error('Usage: updater-manifest.mjs part | merge <dir>');
 }

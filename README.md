@@ -27,9 +27,6 @@ again if it was offline); Typst's own WebAssembly build is a dependency
 ([decisions 0107](docs/decisions/0107-rendering-without-podman.md),
 [0113](docs/decisions/0113-typst-sealed-in-webassembly.md)).
 
-If `pnpm desktop` reports that Electron failed to install, fetch its binary once with
-`node apps/desktop/node_modules/electron/install.js`.
-
 ## Run a host
 
 Build the web client once, then start the host:
@@ -686,12 +683,27 @@ URL and token in the welcome, or later in **Settings…** (You).
 
 ## Run the desktop app
 
+The desktop app is `apps/tauri` ([decisions 0127](docs/decisions/0127-a-tauri-shell.md),
+[0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.md)): the web client in the system's
+webview (WKWebView on macOS, WebView2 on Windows, WebKitGTK on Linux), its hub in a Node the app
+carries, with the git it carries. Building it needs Rust (`rustup`), and on Linux WebKitGTK's
+development files (the Tauri workflow's list):
+
 ```sh
-pnpm desktop                          # your workspaces (new ones in ~/Kuraa Workspaces)
-pnpm desktop -- --workspaces ~/research   # new workspaces in another folder
-pnpm desktop -- --open ~/research/notes
-pnpm desktop -- --open ~/research/notes --engine none --format pandoc-markdown --format text
-pnpm desktop -- --join http://192.168.1.20:4321 --token <token>
+pnpm --filter @kuraa/tauri build        # this platform's app and packages, in apps/tauri/src-tauri/target/release/bundle
+pnpm --filter @kuraa/tauri build:test   # the app the desktop tests drive
+pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
+node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
+```
+
+It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the program):
+
+```sh
+Kuraa                                   # your workspaces (new ones in ~/Kuraa Workspaces)
+Kuraa --workspaces ~/research           # new workspaces in another folder
+Kuraa --open ~/research/notes
+Kuraa --open ~/research/notes --engine none --format pandoc-markdown --format text
+Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 
 The app runs a hub inside it, on the loopback address with a random token: your workspaces,
@@ -703,71 +715,81 @@ changes appear in the editor. Quitting writes and commits any pending edits.
 Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
 
 **Settings…** is the client's dialog, as in a browser ([above](#settings)). What stays the
-desktop app's own: its native menus, the spelling suggestions in its right-click menu, the git it
-ships, the launcher and joining another host, native save dialogs (a browser downloads instead), and
-leaving out the host address and access code, which it manages itself.
+desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click
+menu on a Mac), the git it ships, the launcher and joining another host, native save dialogs (a browser
+downloads instead), and leaving out the host address and access code, which it manages itself. Its data
+is in the system's folder for apps' data (`~/Library/Application Support/kuraa` on a Mac,
+`%APPDATA%\kuraa` on Windows, `~/.config/kuraa` on Linux), where the Electron app it replaced kept it.
 
 ## Package the desktop app
 
-The app packages as one file to install or run, needing nothing else, not even git:
-
-```sh
-pnpm --filter @kuraa/desktop dist:mac     # dist/kuraa-<version>-mac-{arm64,x64}.{dmg,zip}
-pnpm --filter @kuraa/desktop dist:win     # dist/kuraa-<version>-windows-x64-setup.exe
-pnpm --filter @kuraa/desktop dist:linux   # dist/kuraa-<version>-linux-{x86_64,arm64}.AppImage, .deb and .rpm (the .rpm needs rpmbuild)
-```
+`pnpm --filter @kuraa/tauri build` makes this platform's downloads, each needing nothing else, not
+even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and the `.zip` and `.app.tar.gz` updates are made
+from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
 
 It ships its own git: GitHub Desktop's builds of it ([dugite-native](https://github.com/desktop/dugite-native)),
-fetched by `apps/desktop/scripts/fetch-git.mjs` and checked against pinned checksums, less Git
+fetched by `apps/tauri/scripts/fetch-git.mjs` and checked against pinned checksums, less Git
 Credential Manager and git-lfs. Every device then runs the same git. Its system-wide settings are
 left out, and files are always written as git stores them (no `core.autocrlf`); the person's own
 `~/.gitconfig` still applies. Git is GPLv2: distributing the app means offering git's source too (the
-script names the release). `pnpm desktop` uses this git as well once it has been fetched
-(`pnpm --filter @kuraa/desktop fetch-git`), and the computer's otherwise.
+script names the release). Its Node is a build of our own, smaller than nodejs.org's
+([0135](docs/decisions/0135-a-smaller-desktop-download.md)); pandoc and Typst are downloaded the first
+time a document is rendered.
 
 Running R still needs Podman installed; everything else works without it, and Settings says
 whether it is ready.
 
-**macOS.** Build on a Mac. electron-builder signs with the *Developer ID Application* certificate in
-the keychain (make one at developer.apple.com → Certificates; *Apple Development* and *Apple
-Distribution* certificates sign only for this Mac and the App Store). It notarizes when Apple
-credentials are in the environment, most simply a keychain profile:
+Signing and updates come from the environment, as `apps/tauri/scripts/build.mjs` says:
+
+**macOS.** Build on a Mac. `KURAA_SIGN_IDENTITY` names the *Developer ID Application* certificate in
+the keychain it is signed with (make one at developer.apple.com → Certificates; *Apple Development* and
+*Apple Distribution* certificates sign only for this Mac and the App Store); without it, it is signed ad
+hoc, and runs only on the Mac that built it. It is notarized when Apple's credentials are in the
+environment, most simply a keychain profile:
 
 ```sh
 xcrun notarytool store-credentials kuraa --apple-id <apple id> --team-id <team id>
-APPLE_KEYCHAIN_PROFILE=kuraa pnpm --filter @kuraa/desktop dist:mac
+KURAA_SIGN_IDENTITY="Developer ID Application: …" APPLE_KEYCHAIN_PROFILE=kuraa pnpm --filter @kuraa/tauri build
 ```
 
 **Windows.** An installer, x64 (it also runs on Arm under emulation), for the person installing it
-alone (no administrator), unsigned: Windows SmartScreen warns before its first run. It builds on a
-Mac as well as on Windows.
+alone (no administrator), unsigned: Windows SmartScreen warns before its first run. Signing is a
+command Tauri runs on each file, given in `KURAA_WINDOWS_SIGN_COMMAND`. Installed over the Electron app
+Kuraa was before 0.14, it uninstalls that first (`src-tauri/windows/hooks.nsh`).
 
-**Linux.** x64 and arm64, three ways, each updating itself:
+**Linux.** x64 and Arm, three ways, each updating itself:
 
 - **`.deb`** (Debian, Ubuntu, Mint, Pop!_OS, …) and **`.rpm`** (Fedora, RHEL and its rebuilds,
-  openSUSE, …): installed with the system's own tool (`sudo apt install ./kuraa-….deb`,
-  `sudo dnf install ./kuraa-….rpm`), into `/opt/kuraa`, with kuraa in the app menu and Chromium's
-  sandbox set up for the system (an AppArmor profile on Ubuntu 24 and later). An update asks for an
-  administrator's password when you choose **Restart now**, not when kuraa quits.
+  openSUSE, …): installed with the system's own tool (`sudo apt install ./Kuraa_….deb`,
+  `sudo dnf install ./Kuraa-….rpm`), with Kuraa in the app menu. An update asks for an
+  administrator's password when you choose **Restart now**, not when Kuraa quits.
 - **AppImage**, for anything else: `chmod +x` it and run it. Some distributions need FUSE
-  (`libfuse2`) for AppImages, and Ubuntu 24 and later may need it run with `--no-sandbox`; the
-  packages need neither.
+  (`libfuse2`) for AppImages; the packages do not.
 
-It needs glibc 2.33 or later (Ubuntu 22.04, Debian 12, Fedora 34, RHEL 9 and later), as its
-networking library does; not musl (Alpine).
+It needs WebKitGTK 4.1 and glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and later); not musl
+(Alpine).
+
+The app's icon is the placeholder in `apps/tauri/src-tauri/icons` (`pnpm --filter @kuraa/tauri tauri
+icon <a 1024×1024 png>` makes them all).
 
 ### Updates
 
-The app updates itself ([decision 0051](docs/decisions/0051-the-app-updates-itself.md)): it looks for
-a newer release a minute after starting and every four hours (and from **Check for Updates…** in
-its menu, which stays open and shows the download's progress, then offers **Restart Now**), downloads it in the background, only the parts that changed where it can (a code change
-is a few megabytes of a 130 MB app), and puts it in place when it quits; the page offers **Restart
-now**. It also looks at once when a device of a workspace runs a newer kuraa, as the two do not
-sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
+The app updates itself ([decisions 0051](docs/decisions/0051-the-app-updates-itself.md),
+[0127](docs/decisions/0127-a-tauri-shell.md)): it looks for a newer release a minute after starting and
+every four hours (and from **Check for Updates…** in its menu, which stays open and shows the download's
+progress, then offers **Restart Now**), downloads it in the background, and puts it in place when it
+quits; the page offers **Restart now**. It also looks at once when a device of a workspace runs a newer
+kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub
-Releases, or an https URL of a folder holding what `dist/` has. Without it, the app built does not
-update itself.
+Releases (each release's `latest.json`), or an https URL of a folder holding `latest.json` and the
+updates. It takes only updates signed with the key whose public half is built in
+(`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
+built does not update itself.
+
+Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
+`latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this
+app, with its data ([0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.md)).
 
 ### Releasing
 
@@ -775,24 +797,26 @@ update itself.
 pnpm release 0.2.0              # or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
 ```
 
-From `main`, with nothing uncommitted, it sets the app's version, commits, tags `v0.2.0`, and
-pushes both. It says so when the protocol devices speak changed since the last release: then the
-release notes should say that every device must be updated to go on syncing. The push runs the
-**Check** workflow (lint, typecheck and the unit tests) once, on `main`; once it passes on a commit
-with a version tag, the **Release** workflow (`.github/workflows/release.yml`) builds it. If Check
-fails (a flaky test, say), re-running it starts the release once it passes.
+From `main`, with nothing uncommitted, it sets the app's version (`apps/tauri/package.json`), commits,
+tags `v0.2.0`, and pushes both. It says so when the protocol devices speak changed since the last
+release: then the release notes should say that every device must be updated to go on syncing. The
+push runs the **Check** workflow (lint, typecheck and the unit tests) once, on `main`; once it passes on
+a commit with a version tag, the **Release** workflow (`.github/workflows/release.yml`) builds it. If
+Check fails (a flaky test, say), re-running it starts the release once it passes.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with notes from the commits since the last (a pre-release for
    a tag with a `-`: installed apps never update to one).
-3. **build**: builds for macOS (Apple silicon and Intel, signed and notarized), Windows (signed) and
-   Linux, and adds each to the draft; **server**: the server on its own
-   ([above](#a-server-that-updates-itself)), signed with the release key.
+3. **build**: the desktop app for macOS (Apple silicon and Intel, signed and notarized), Windows and
+   Linux (x64 and Arm), each started once, then added to the draft; **manifests**: what the release
+   tells installed copies (`latest.json`, and the Electron app's `.yml` files); **server**: the server
+   on its own ([above](#a-server-that-updates-itself)), signed with the release key.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers
    update to it within hours. If a build fails, the release stays a draft: fix, and release the next version
    (or publish the draft by hand).
 
-Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`).
+Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
+the Tauri workflow rehearses the release's build (unsigned, with an updater key made for the run).
 
 **Setting up the repository, once:**
 
@@ -806,69 +830,22 @@ Every push to `main`, and every pull request, runs the same checks (`.github/wor
   | `MAC_CERTIFICATE_PASSWORD` | The password it was exported with |
   | `APPLE_API_KEY_P8` | An App Store Connect API key (Users and Access › Integrations › Team Keys, *Developer* access): the `.p8` file's text |
   | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | That key's id, and the issuer id shown above the list |
-  | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | An Entra app registration with the *Trusted Signing Certificate Profile Signer* role on the signing account |
+  | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key installed copies take updates signed with, and its password, from `pnpm --filter @kuraa/tauri tauri signer generate -w kuraa-updater.key` (keep a copy: copies built with its public half take only updates signed with it) |
   | `SERVER_SIGNING_KEY` | The release key that signs the server's archive, from `node scripts/server-signing-key.mjs` (keep a copy: servers built with it take only updates signed with it) |
 
   | Variable | What |
   |---|---|
-  | `AZURE_SIGNING_ENDPOINT` | The Trusted Signing account's endpoint, for its region (`https://eus.codesigning.azure.net`, say) |
-  | `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` | The account's name, and its public-trust certificate profile's |
-  | `WIN_PUBLISHER_NAME` | The publisher exactly as the certificate names it (its CN): the installed app takes only updates signed by it |
+  | `TAURI_UPDATER_PUBKEY` | The updater key's public half (`kuraa-updater.key.pub`) |
+  | `RELEASE_UNSIGNED` | A platform released unsigned all the same: `win` (or `mac`, or `mac,win`) |
 
   A release is signed, or not built: a build whose signing secrets are missing fails, and the
-  release stays a draft. To release a platform unsigned all the same (Windows, before Microsoft has
-  verified its publisher), say so in the environment's variable `RELEASE_UNSIGNED`: `win` (or
-  `mac`, or `mac,win`).
+  release stays a draft, unless `RELEASE_UNSIGNED` names its platform. Windows is released unsigned
+  for now (`win`): SmartScreen warns before the app's first run.
 - **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
   delete, so no one else can start a release.
-- **Windows signing**: an Azure subscription, a *Trusted Signing* account (Basic plan) with a
-  public-trust certificate profile, after Microsoft has verified who you are (an organisation, or
-  an individual where Microsoft offers that). electron-builder signs with it from the Windows
-  runner. Until then (`RELEASE_UNSIGNED` set to `win`), Windows SmartScreen warns before the app's
-  first run, and its updates are checked only against the checksums the release lists.
 
 On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
-put in place; the first update after installing from the DMG is downloaded whole. To release from
-a computer instead, set `KURAA_UPDATES` and `GH_TOKEN`, and run `pnpm --filter @kuraa/desktop
-release:mac` (or `:win`, `:linux`) after the tag is pushed and its draft release made. With
-`KURAA_UPDATES` the build is a release, and stops if what signs it is missing (`KURAA_UNSIGNED=win`,
-`mac` or `mac,win` builds it unsigned all the same); so does the Tauri app's build.
-
-The packaged app turns off what it does not need (Electron's fuses): Node's inspector and
-`NODE_OPTIONS`, so nothing can attach to it, and loading code from outside its signed archive. It
-keeps running as Node, for `git-remote-kuraa`. The desktop tests can run against a packaged app,
-with no git on its PATH, through a copy with the inspector on (which Playwright needs):
-
-```sh
-KURAA_DESKTOP_APP=$(node apps/desktop/scripts/testable-copy.mjs apps/desktop/dist/mac-arm64/kuraa.app) \
-  npx playwright test --project desktop
-```
-
-The app has no icon of its own yet: put `icon.png` (1024×1024) in `apps/desktop/build-resources`.
-
-### The Tauri app
-
-`apps/tauri` is the desktop app as a Tauri 2 shell ([0127](docs/decisions/0127-a-tauri-shell.md)): the web
-client in the system's webview (WKWebView, WebView2, WebKitGTK), its hub in a Node the app carries, with the
-same git, pandoc and Typst. It does what the Electron app does (menus, the system's folder dialogs, the
-launcher, joining a shared host, saving rendered files, updating itself, its log) with the system's spell
-checker, and keeps its data where the Electron app does (`~/Library/Application Support/kuraa`), so moving
-from one to the other keeps everything. The Electron app is still the one released. With Rust installed
-(`rustup`):
-
-```sh
-pnpm --filter @kuraa/tauri build        # this platform's app and packages, in apps/tauri/src-tauri/target/release/bundle
-pnpm --filter @kuraa/tauri build:test   # the app the desktop tests drive
-pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
-node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
-```
-
-It takes the Electron app's flags (`Kuraa.app/Contents/MacOS/Kuraa --open <folder>`, `--join <url> --token
-<code>`, `--workspaces`, `--engine`, …). Signing and updates come from the environment, as `apps/tauri/scripts/build.mjs` says:
-`KURAA_SIGN_IDENTITY` (a Developer ID) and Apple's credentials to notarize on a Mac; `KURAA_UPDATES` with
-`TAURI_UPDATER_PUBKEY` and `TAURI_SIGNING_PRIVATE_KEY` (from `pnpm --filter @kuraa/tauri tauri signer
-generate`) for updating itself. GitHub builds it and runs its tests on macOS, Windows and Linux on every
-push to main and every pull request (the Tauri workflow).
+put in place.
 
 ## Checks
 
@@ -902,7 +879,7 @@ The desktop tests run the app with its windows hidden, so they do not take over 
 | — | `packages/host/test/runner.test.ts`, `tests/e2e/run.spec.ts`: R chunks run on the host, outputs reach every client, interrupt and restart work, files stay untouched, and code cannot see this computer (skipped without Podman) |
 | — | `packages/host/test/outputs.test.ts`, `peers.test.ts` (run outputs between devices): outputs published on a signed ref of each device's own, taken by the others (passed on only if signed by the device they came from, the newest kept), shown with where they ran, and cleared everywhere from any device; sent as they happen to devices with the document open, before any publish, believed only from the device that ran them, kept until its commit holds them, and cleared there at once; `link.test.ts`: never sent to a device whose kuraa does not open their channel |
 | — | `packages/host/test/sessions.test.ts`: one session per room and one leader (0077): a device leaving and coming back (its room warm, or closed) on either key, a commit or an outside edit arriving at a device that does not lead, the leader leaving while others type, a network split and its healing, the last device leaving; and three devices at random (`KURAA_SESSION_SEED`), each ending in one session, every room and file the same, every edit once; `seed.test.ts`: two sessions started apart would show the text twice |
-| M8 | `tests/e2e/desktop.spec.ts`: the Electron app opens a folder, edits and commits while other programs edit the folder and `git pull` into it; survives a reload; joins a shared host; the launcher initialises a plain folder and joins a host |
+| M8 | `tests/e2e/tauri.spec.ts`: the desktop app opens a folder, edits and commits while other programs edit the folder and `git pull` into it; survives a reload; joins a shared host; the launcher initialises a plain folder and joins a host |
 | — | `tests/e2e/dev.spec.ts`: `pnpm dev` serves a working client with nothing to configure, and Ctrl+C commits pending edits |
 | — | `packages/host/test/settings.test.ts`, `tests/e2e/preferences.spec.ts`: one settings model in the hub (read leniently, saved strictly, flags winning), applied by reopening every workspace at the same address; the owner's features only on loopback; Settings and Open a folder… in the browser, through the folder picker |
 
@@ -927,7 +904,7 @@ The desktop tests run the app with its windows hidden, so they do not take over 
 | `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person, headless ([decision 0099](docs/decisions/0099-servers.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
 | `packages/client` | The client (Vue): file tree, editor, menu, history, settings ([decision 0016](docs/decisions/0016-vue-client.md)) |
 | `apps/web` | Web shell for the client (Vite) |
-| `apps/desktop` | Electron shell, embedding the host |
+| `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
 | `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |
 
 ## Known limits

@@ -94,7 +94,9 @@ secrets and acknowledgements only from a device in.
 - **Hellos carry proof:** a device that may not be known to be in yet sends, with its hello, the
   records that show it is (its person's key events, its key and its vouch, the policy operations it
   signed). So a device whose join reached the others only through a third, or whose records came
-  after its first hello, is not turned away.
+  after its first hello, is not turned away. Since [0136](0136-what-a-review-of-the-whole-application-found.md)
+  the proof is only the key, its vouch, the key events and its joins, sent in a second hello to
+  a device that has shown it holds the workspace's secret and asks.
 - **A fork** meets the devices of the workspace it came from as the records of that workspace say.
 - **From before:** pairing records (`add`) are kept and say nothing; removals (`remove`) still
   count; none of either is made.

@@ -192,6 +192,23 @@ a link's proof ([0121](0121-server-review.md)) and the Tauri app ([0127](0127-a-
   so a device whose way in went offline first was turned away by the rest. Joined, it shows a
   member that word with the link (`signer`, `linkProof`) until that member has acknowledged its
   join (`Identity.holdsJoin`). One join may then have two `admit`s.
+- **A device tells whoever connects nothing of who it is.** Its first hello goes before it has
+  heard anything, and anyone who knows a device's key may connect (by the DHT, or the TCP port):
+  keys go in clear on the local network, DHT nodes see them, and those once in know them. The
+  hello carried the device's name and version, and to any device it did not know, its proof: its
+  person's name and identity, their key events, and every policy operation its key had signed
+  (for someone who runs the workspace: other people's ids, groups, paths, links). Now each hello
+  carries `belongs`, an HMAC of the two keys by the workspace's current secret
+  (`belongsFor`); the name and version go only to a device paired, one that has shown it belongs,
+  or from a device joining; and the proof only in a second hello, once, to a device that has
+  shown it belongs and says it does not know this one. The proof carries only what puts a
+  device in: the key, its vouch, the key events and its `join`s (0072). A device that shows it
+  belongs and sends no proof is waited for (the hello's time limit), not turned away; and one not
+  known to an older-built device of the same workspace now proves itself when asked, where it was
+  turned away. Not done: the workspace's id and the commit it was forked from still go to
+  anyone; two devices on different secrets (one missed a renewal) no longer let each other in by
+  proof, meeting as before where each already knows the other; and someone out who still holds
+  the current secret (no renewal followed) can still ask for proofs.
 - **What a fetch from a device brings is checked as git checks what it is handed**
   (`fetch.fsckObjects`, `transfer.fsckObjects`; `FSCK`, `fetchWithin`). A tree with an entry
   named `.git`, a `.gitmodules` naming a command, an object that is not what it says were kept as
@@ -372,7 +389,6 @@ Each of these is the owner's to decide before it is built.
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first.
-- Being worked on: the images and pak named without a digest,
-  what a device says in its first hello before it knows who asks, comment authors shown by a name
+- Being worked on: the images and pak named without a digest, comment authors shown by a name
   they chose, and the formats' cases left (math in a list item or a quote, many `$$\begin…`
   blocks, simple and multiline tables on a move, autolinks holding `*`).

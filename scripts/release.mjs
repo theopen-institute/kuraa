@@ -20,6 +20,7 @@ import console from 'node:console';
 import process from 'node:process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import semver from 'semver';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const APP = resolve(ROOT, 'apps/tauri/package.json');
@@ -34,25 +35,8 @@ const fail = (m) => {
 const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
 const version = args.find((a) => !a.startsWith('--'));
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
-if (!version || !SEMVER.test(version)) fail('give the version to release, as 1.2.3 (or 1.2.3-beta.1 for a pre-release)');
-
-/** Compare two versions as semver does (a pre-release comes before its release). */
-function compare(a, b) {
-  const [, ...x] = SEMVER.exec(a);
-  const [, ...y] = SEMVER.exec(b);
-  for (let i = 0; i < 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) - Number(y[i]);
-  if (!x[3] || !y[3]) return (x[3] ? -1 : 0) - (y[3] ? -1 : 0);
-  const p = x[3].split('.');
-  const q = y[3].split('.');
-  for (let i = 0; i < Math.max(p.length, q.length); i++) {
-    if (p[i] === undefined) return -1;
-    if (q[i] === undefined) return 1;
-    const n = /^\d+$/.test(p[i]) && /^\d+$/.test(q[i]) ? Number(p[i]) - Number(q[i]) : p[i].localeCompare(q[i]);
-    if (n) return n;
-  }
-  return 0;
-}
+// A version exactly as semver writes one (not v1.2.3, nor build metadata), compared as semver does.
+if (!version || semver.valid(version) !== version) fail('give the version to release, as 1.2.3 (or 1.2.3-beta.1 for a pre-release)');
 
 if (git('status', '--porcelain')) fail('there are uncommitted changes: commit or put them away first');
 if (git('branch', '--show-current') !== 'main') fail('release from main');
@@ -102,7 +86,7 @@ if (github && !args.includes('--untested')) {
 }
 const text = readFileSync(APP, 'utf8');
 const current = JSON.parse(text).version;
-if (compare(version, current) <= 0) fail(`${version} is not above the app's version now, ${current}: installed apps update only to a higher one`);
+if (semver.lte(version, current)) fail(`${version} is not above the app's version now, ${current}: installed apps update only to a higher one`);
 
 // What devices say to each other changed since the last release: every device must be updated to keep syncing.
 const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];

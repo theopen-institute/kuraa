@@ -1,6 +1,10 @@
 // The HTTP helpers the host and the hub share.
-import { describe, expect, it } from 'vitest';
-import type { ServerResponse } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { localUrl, sameToken, serveStaticFrom } from '../src/http.js';
 
 describe('sameToken', () => {
@@ -26,7 +30,69 @@ describe('serveStaticFrom', () => {
   it('answers a path that does not decode with 400, not an error', () => {
     let status = 0;
     const res = { writeHead: (s: number) => (status = s), end: () => undefined } as unknown as ServerResponse;
-    expect(serveStaticFrom('/nonexistent', '/%E0%A4%A', res)).toBe(true);
+    expect(serveStaticFrom('/nonexistent', { url: '/%E0%A4%A', headers: {} } as IncomingMessage, res)).toBe(true);
     expect(status).toBe(400);
+  });
+
+  // The built web client, served by sirv: its files, index.html for a page's path, nothing outside its folder.
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  async function serving(root: string): Promise<(path: string) => Promise<Response>> {
+    server = createServer((req, res) => void serveStaticFrom(root, req, res));
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    const url = localUrl(server.address() as AddressInfo);
+    // Raw, so the path is sent as written (fetch would take out `..`).
+    return (path) => new Promise((resolveAnswer, reject) => {
+      const req = request(`${url}${path}`, { path }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => resolveAnswer(new Response(res.statusCode === 304 ? null : Buffer.concat(chunks), { status: res.statusCode, headers: res.headers as Record<string, string> })));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  function webClient(): string {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-static-'));
+    writeFileSync(join(base, 'secret.txt'), 'outside');
+    const root = join(base, 'web');
+    mkdirSync(join(root, 'assets'), { recursive: true });
+    writeFileSync(join(root, 'index.html'), '<!doctype html><title>Kuraa</title>');
+    writeFileSync(join(root, 'assets', 'index-abc123.js'), 'console.log(1)');
+    writeFileSync(join(root, '.env'), 'TOKEN=1');
+    return root;
+  }
+
+  it('serves the client’s files, its pages as index.html, and hashed assets for good', async () => {
+    const get = await serving(webClient());
+    const page = await get('/w/abc/');
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(page.headers.get('cache-control')).toBe('no-cache');
+    expect(await page.text()).toContain('<title>Kuraa</title>');
+    const js = await get('/assets/index-abc123.js');
+    expect(js.status).toBe(200);
+    expect(js.headers.get('content-type')).toBe('text/javascript');
+    expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    // A file that is not there is not a page.
+    expect((await get('/assets/gone-123.js')).status).toBe(404);
+  });
+
+  it('serves nothing outside its folder, nor a dotfile in it', async () => {
+    const get = await serving(webClient());
+    for (const path of ['/../secret.txt', '/%2e%2e/secret.txt', '/assets/..%2f..%2fsecret.txt', '/.env']) {
+      const r = await get(path);
+      expect(await r.text(), path).not.toMatch(/outside|TOKEN/);
+    }
+  });
+
+  it('takes up the client built again while it runs', async () => {
+    const root = webClient();
+    const get = await serving(root);
+    expect((await get('/assets/index-abc123.js')).status).toBe(200);
+    writeFileSync(join(root, 'assets', 'index-def456.js'), 'console.log(2)');
+    writeFileSync(join(root, 'index.html'), '<!doctype html><title>Kuraa again</title>');
+    utimesSync(join(root, 'index.html'), new Date(), new Date(Date.now() + 5000));
+    expect((await get('/assets/index-def456.js')).status).toBe(200);
   });
 });

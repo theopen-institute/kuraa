@@ -31,6 +31,7 @@ import { chmodSync, closeSync, cpSync, existsSync, openSync, mkdirSync, mkdtempS
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PROTOCOL } from './peers/link.js';
+import semver from 'semver';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -50,27 +51,16 @@ export interface Release {
   checksum: string | null;
 }
 
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+/**
+ * Whether a string is a version (semver, as releases are named, without build metadata): what a device says it
+ * runs is taken only so. Exactly as written: not `v1.2.3`, which semver would read.
+ */
+export const isVersion = (v: string) => v.length <= 64 && semver.valid(v) === v;
 
-/** Whether a string is a version (semver, as releases are named): what a device says it runs is taken only so. */
-export const isVersion = (v: string) => v.length <= 64 && SEMVER.test(v);
-
-/** Compare two versions as semver does (a pre-release comes before its release). */
+/** Compare two versions as semver does (a pre-release comes before its release). Kept for peers/node.ts. */
 export function compareVersions(a: string, b: string): number {
-  const x = SEMVER.exec(a);
-  const y = SEMVER.exec(b);
-  if (!x || !y) throw new Error(`Not a version: ${!x ? a : b}`);
-  for (let i = 1; i <= 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) - Number(y[i]);
-  if (!x[4] || !y[4]) return (x[4] ? -1 : 0) - (y[4] ? -1 : 0);
-  const p = x[4].split('.');
-  const q = y[4].split('.');
-  for (let i = 0; i < Math.max(p.length, q.length); i++) {
-    if (p[i] === undefined) return -1;
-    if (q[i] === undefined) return 1;
-    const n = /^\d+$/.test(p[i]!) && /^\d+$/.test(q[i]!) ? Number(p[i]) - Number(q[i]) : p[i]!.localeCompare(q[i]!);
-    if (n) return n;
-  }
-  return 0;
+  for (const v of [a, b]) if (!isVersion(v)) throw new Error(`Not a version: ${v}`);
+  return semver.compare(a, b);
 }
 
 /** The archive's name in a release. */
@@ -83,7 +73,7 @@ export async function latestRelease(repo: string): Promise<Release | null> {
   if (!r.ok) throw new Error(`GitHub answered ${r.status} when asked for the latest release`);
   const body = (await r.json()) as { tag_name?: string; assets?: { name: string; browser_download_url: string; digest?: string | null }[] };
   const version = String(body.tag_name ?? '').replace(/^v/, '');
-  if (!SEMVER.test(version)) return null;
+  if (!isVersion(version)) return null;
   const asset = (name: string) => body.assets?.find((a) => a.name === name);
   const archive = asset(archiveName(version));
   if (!archive) return null;

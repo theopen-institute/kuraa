@@ -27,8 +27,8 @@
 // A component module exports a RunComponent, with engines, environments, tools,
 // or several: `export default defineRunComponent({ name, engines, environments })`. The host
 // refuses a component whose apiVersion differs from RUN_API_VERSION.
-import { existsSync } from 'node:fs';
-import { delimiter, isAbsolute, join, posix, win32 } from 'node:path';
+import { basename, delimiter, join, posix, win32 } from 'node:path';
+import which from 'which';
 import type { Readable, Writable } from 'node:stream';
 import type { ChunkOutput } from '@kuraa/session/model';
 
@@ -713,14 +713,16 @@ export function defineRunComponent(component: Omit<RunComponent, 'apiVersion'>):
 // ---------------------------------------------------------------------------
 // Helpers for components
 
-/** A program on PATH or in one of `dirs` (apps started from the macOS Dock get a short PATH). */
+/**
+ * A program on PATH or in one of `dirs` (apps started from the macOS Dock get a short PATH), found as `which`
+ * finds one: a file that may be run (on Windows, with one of PATHEXT's extensions); a path is taken if it is one.
+ * Only in the folders listed: on Windows `which` looks in the current folder first, as cmd.exe does, which is
+ * not where a program was asked for.
+ */
 export function findExecutable(name: string, dirs: string[] = []): string | null {
-  if (isAbsolute(name)) return existsSync(name) ? name : null;
-  const exe = process.platform === 'win32' && !name.endsWith('.exe') ? `${name}.exe` : name;
-  for (const d of [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin']) {
-    if (d && existsSync(join(d, exe))) return join(d, exe);
-  }
-  return null;
+  const listed = [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].filter(Boolean);
+  const found = which.sync(name, { path: listed.join(delimiter), all: true, nothrow: true }) ?? [];
+  return found.find((f) => /[\\/]/.test(name) || listed.some((d) => join(d, basename(f)) === f)) ?? null;
 }
 
 /**

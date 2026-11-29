@@ -44,7 +44,9 @@ import { HttpError } from './errors.js';
 import { Git, gitVersion } from './git.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, readBody, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { localUrl, readBody, readChecked, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { body, checked, opaque } from './input.js';
+import { z } from 'zod';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -137,6 +139,12 @@ const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of
 
 /** The id the app gives a join, to ask how it is going by. */
 const JOIN_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** Joining by a link (input.ts): the link, said in `missing` if it is not there, and the id the page follows the join by, if it made a good one. */
+const joinIn = (missing: string) => body({
+  invitation: z.string({ error: missing }).refine((v) => v.trim() !== '', { error: missing }),
+  progress: z.string().regex(JOIN_ID).optional().catch(undefined),
+});
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 async function shared(dir: string): Promise<boolean> {
@@ -876,7 +884,7 @@ export class Hub {
       }
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
-      serveStaticFrom(this.o.staticDir, url.pathname, res);
+      serveStaticFrom(this.o.staticDir, req, res);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (!res.headersSent) send(res, status, { error: (err as Error).message });
@@ -904,11 +912,10 @@ export class Hub {
       return void res.end(await this.serverMetrics());
     }
     if (route === 'POST /hub/api/workspaces') {
-      const b = await readBody(req);
+      const b = await readChecked(req, body({ kind: opaque }).loose());
       if (b.kind !== 'join') throw new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own');
-      if (typeof b.invitation !== 'string' || !b.invitation.trim()) throw new HttpError(400, 'Give an invite link for a server');
-      const progress = typeof b.progress === 'string' && JOIN_ID.test(b.progress) ? b.progress : undefined;
-      return send(res, 201, { workspace: await this.join(b.invitation, progress) });
+      const { invitation, progress } = checked(joinIn('Give an invite link for a server'), b);
+      return send(res, 201, { workspace: await this.join(invitation, progress) });
     }
     const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);
     if (joining && req.method === 'GET') {
@@ -1189,14 +1196,12 @@ export class Hub {
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
     if (route === 'POST /hub/api/workspaces') {
-      const b = await readBody(req);
+      const b = await readChecked(req, z.discriminatedUnion('kind', [
+        body({ kind: z.literal('new'), name: opaque }),
+        joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
+      ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
       if (b.kind === 'new') return send(res, 201, { workspace: await this.create(String(b.name ?? '')) });
-      if (b.kind === 'join') {
-        if (typeof b.invitation !== 'string' || !b.invitation.trim()) throw new HttpError(400, 'Paste an invitation or subscription link');
-        const progress = typeof b.progress === 'string' && JOIN_ID.test(b.progress) ? b.progress : undefined;
-        return send(res, 201, { workspace: await this.join(b.invitation, progress) });
-      }
-      throw new HttpError(400, 'Add a new workspace (kind: new) or join one (kind: join)');
+      return send(res, 201, { workspace: await this.join(b.invitation, b.progress) });
     }
     const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);
     if (joining && req.method === 'GET') {

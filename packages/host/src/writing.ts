@@ -17,7 +17,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { Host } from './host.js';
 import type { Context, Route } from './http.js';
+import { z } from 'zod';
 import { HttpError } from './errors.js';
+import { given, personOf, query } from './input.js';
 import { unportablePath } from './files.js';
 import { cleanImage, filesFolderOf, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa/kernel';
 
@@ -156,6 +158,9 @@ export async function historySize(host: Host): Promise<number> {
   return (kib('size') + kib('size-pack')) * 1024;
 }
 
+/** An image added: the document it is for, its name, and who added it (a name, an email), if said. */
+const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
+
 export const writingRoutes: Route[] = [
   {
     method: 'GET',
@@ -179,12 +184,10 @@ export const writingRoutes: Route[] = [
     method: 'POST',
     path: '/api/images',
     handle: async (c) => {
-      const doc = c.q.get('doc');
-      if (!doc) throw new HttpError(400, 'Missing doc');
+      // The image is the body; what it is for, and who added it, the query.
+      const { doc, name, by, email } = query(ImageQuery, c.q);
       const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
-      const name = c.q.get('name') ?? 'image';
-      const by = c.q.get('by') ? { name: c.q.get('by')!, email: c.q.get('email') ?? '', color: '#888888' } : null;
-      send(c, 201, await addImage(c.host, doc, name, bytes, by));
+      send(c, 201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
     },
   },
   {

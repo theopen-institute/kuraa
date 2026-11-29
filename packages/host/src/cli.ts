@@ -37,6 +37,8 @@
 //   --component <path or package>...   more run components; @kuraa/run-components always loads
 //   --allow-unsandboxed                an environment that is not sandboxed
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
+// A flag only, for now (0135: not yet a setting):
+//   --max-sessions N                   the most code sessions at once (default 8)
 //
 // KURAA_GIT_DIR names a git a shell ships (scripts/fetch-git.mjs's layout), run instead of the computer's.
 import { parseArgs } from 'node:util';
@@ -83,6 +85,7 @@ const { values } = parseArgs({
     env: { type: 'string' },
     component: { type: 'string', multiple: true },
     'allow-unsandboxed': { type: 'boolean', default: false },
+    'max-sessions': { type: 'string' },
     'allow-write': { type: 'boolean' },
     'allow-network': { type: 'boolean' },
     'allow-installs': { type: 'boolean' },
@@ -126,6 +129,7 @@ const flushMs = numberFlag('flush-ms', values['flush-ms'], { min: 1, whole: true
 const commitMs = numberFlag('commit-ms', values['commit-ms'], { min: 1, whole: true });
 
 const cpus = numberFlag('cpus', values.cpus, { min: 0.1, whole: false });
+const maxSessions = numberFlag('max-sessions', values['max-sessions'], { min: 1, whole: true });
 
 // The settings the flags give: they win over the saved ones, and the app says so.
 const flags: Partial<Settings> = Object.fromEntries(Object.entries({
@@ -177,6 +181,7 @@ const hub = await startHub({
       ...(values.engine ? { engines: values.engine } : {}),
       components: [...standardRunComponents, ...(values.component ?? [])],
       allowUnsandboxed: values['allow-unsandboxed'],
+      ...(maxSessions !== undefined ? { maxSessions } : {}),
       options: { podman: { podman: values.podman } },
     },
   },

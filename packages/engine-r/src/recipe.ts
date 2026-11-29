@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
 import { MANIFEST, readManifest } from './packages.js';
+import { checkedLock } from './renv-lock.js';
 
 /** The starter set: R with the tidyverse (and the system libraries most packages need). */
 export const DEFAULT_IMAGE = 'docker.io/rocker/tidyverse:4.5';
@@ -55,8 +56,18 @@ const names = (v: unknown, what: string): string[] => {
   return v as string[];
 };
 
-/** A container image with R, the driver's packages, and what the workspace asks for. */
-export function imageRecipe(requirements: unknown, workspace: string, options?: unknown): ImageRecipe {
+/**
+ * A container image with R, the driver's packages, and what the workspace asks for.
+ *
+ * What the workspace asks to have installed (r.packages, r.system, r.renv) is
+ * fetched from the network as the image is built, so it is taken only where
+ * people may install packages (`allowInstalls`: the host's --allow-installs);
+ * elsewhere a workspace that asks is refused, saying why, rather than run
+ * without what it asked for (0135). The system libraries its package manifest
+ * lists are left out there too, as its packages are: the manifest is a file of
+ * the workspace's like any other.
+ */
+export function imageRecipe(requirements: unknown, workspace: string, options?: unknown, allowInstalls = false): ImageRecipe {
   const req = (requirements ?? {}) as Requirements;
   const image = req.image === undefined ? DEFAULT_IMAGE : String(req.image);
   if (!IMAGE.test(image)) throw new Error('.kuraa/run.json: r.image is not an image name.');
@@ -65,8 +76,16 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
     throw new Error(`.kuraa/run.json asks for the image ${image}, which this host does not allow. It allows ${allowed.join(', ')}; whoever runs the host can allow more with --r-image.`);
   }
   const packages = names(req.packages, '.kuraa/run.json: r.packages');
+  const asked = names(req.system, '.kuraa/run.json: r.system');
+  const renv = req.renv === true && existsSync(join(workspace, 'renv.lock'));
+  if (!allowInstalls) {
+    const wants = [...(packages.length ? ['packages (r.packages)'] : []), ...(asked.length ? ['system libraries (r.system)'] : []), ...(renv ? ['the packages of renv.lock (r.renv)'] : [])];
+    if (wants.length) {
+      throw new Error(`.kuraa/run.json asks for ${wants.join(' and ')} to be installed where code runs, and installing packages is turned off in this host’s Settings (Let documents install packages and download tools). Turn it on, or take that out of .kuraa/run.json, to run code here.`);
+    }
+  }
   // System libraries: what the workspace asks for, and what package installs added (its manifest).
-  const system = [...new Set([...names(req.system, '.kuraa/run.json: r.system'), ...names(readManifest(workspace).system, `${MANIFEST}: system`)])];
+  const system = allowInstalls ? [...new Set([...asked, ...names(readManifest(workspace).system, `${MANIFEST}: system`)])] : [];
   // System libraries ragg needs to draw plots, then the driver's packages.
   const lines = [
     `FROM ${image}`,
@@ -81,12 +100,15 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
     TYPST,
   ];
   const context: Record<string, string> = {};
-  if (req.renv === true && existsSync(join(workspace, 'renv.lock'))) {
+  if (renv) {
     // Its content, not a placeholder: sessions and the installer must build the same image. Never through a link (0037).
-    context['renv.lock'] = readWorkspaceFileSync(workspace, 'renv.lock').toString('utf8');
+    // Not the file as it is, but what of it says which packages, from where a package may come (renv-lock.ts):
+    // a lockfile can name any repository or remote, and the build has the network.
+    context['renv.lock'] = checkedLock(readWorkspaceFileSync(workspace, 'renv.lock').toString('utf8'));
     lines.push(
       'COPY renv.lock /tmp/renv.lock',
-      `RUN R -q -e 'install.packages("renv"); renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], prompt = FALSE)'`,
+      // From the image's own repositories, whatever a lockfile says of them.
+      `RUN R -q -e 'install.packages("renv"); renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], repos = getOption("repos"), prompt = FALSE)'`,
     );
   }
   return { containerfile: `${lines.join('\n')}\n`, context };

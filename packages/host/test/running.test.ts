@@ -1,0 +1,251 @@
+// Running code on the host, as the review of 0135 found it: what a session may
+// see, how many there are, what code leaves behind, and which output is which
+// chunk's. With an engine and an environment that start no process.
+import { afterEach, describe, expect, it } from 'vitest';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
+import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa/run-kit';
+import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
+
+interface Opened { ctx: EngineContext; stopped: boolean }
+
+const roots: string[] = [];
+const runners: Runner[] = [];
+
+afterEach(async () => {
+  for (const r of runners.splice(0)) await r.close();
+  for (const d of roots.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A runner with one engine, whose sessions answer with the code they were given. */
+function setup(o: { hidden?: (path: string) => Promise<string[]>; options?: Partial<RunOptions>; reply?: (code: string) => Promise<void> } = {}) {
+  const opened: Opened[] = [];
+  const engine: Engine = {
+    id: 'fake', label: 'Fake', handles: ['fake'],
+    open(ctx) {
+      const s: Opened = { ctx, stopped: false };
+      opened.push(s);
+      const session: EngineSession = {
+        ready: Promise.resolve('fake 1'),
+        ended: new Promise(() => undefined),
+        run: async (req) => {
+          await o.reply?.(req.code);
+          return { outputs: [{ type: 'text', text: req.code }], interrupted: false };
+        },
+        interrupt: () => undefined,
+        stop: async () => void (s.stopped = true),
+      };
+      return session;
+    },
+  };
+  const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('unused'); } };
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-running-'));
+  roots.push(root);
+  const messages: RoomMessage[] = [];
+  const runner = new Runner({
+    root, stateDir: join(root, '.state'),
+    components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map() },
+    options: { engines: ['fake'], ...o.options },
+    broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+    hidden: o.hidden,
+  });
+  runners.push(runner);
+  const by = { name: 'Ada', email: '', color: '#000' };
+  const run = (code: string, c: { path?: string; index?: number; label?: string | null } = {}) =>
+    runner.run(c.path ?? 'doc.Rmd', { engine, code, header: 'fake', chunk: { label: c.label ?? null, index: c.index ?? 0, codeHash: code }, by });
+  const finished = async (record: RunRecord) => {
+    for (let i = 0; i < 300 && (record.state === 'queued' || record.state === 'running'); i++) await new Promise((r) => setTimeout(r, 10));
+    return record;
+  };
+  return { runner, run, finished, opened, messages, root, engine };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean | Promise<boolean>, ms = 3000): Promise<void> {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await cond()) return;
+    await sleep(10);
+  }
+  throw new Error('Timed out waiting');
+}
+
+describe('scratch', () => {
+  // Windows has no such modes, and root reads everything.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('that code left closed to everyone is still emptied for the next session (0135)', async () => {
+    const t = setup();
+    expect((await t.finished(t.run('a'))).state).toBe('done');
+    const scratch = t.opened[0]!.ctx.scratch;
+    // dir.create("/scratch/a/b"); Sys.chmod("/scratch/a", "000")
+    mkdirSync(join(scratch, 'a', 'b'), { recursive: true });
+    chmodSync(join(scratch, 'a'), 0o000);
+    await t.runner.restart('doc.Rmd');
+    const again = await t.finished(t.run('b'));
+    // For the test's own clearing up, had it stayed.
+    if (existsSync(join(scratch, 'a'))) chmodSync(join(scratch, 'a'), 0o700);
+    expect(again).toMatchObject({ state: 'done', outputs: [{ type: 'text', text: 'b' }] });
+    expect(readdirSync(t.opened[1]!.ctx.scratch)).toEqual([]);
+  });
+});
+
+describe('the latest run of each chunk', () => {
+  it('is kept for each of two chunks with the same code (0135)', async () => {
+    const t = setup();
+    await t.finished(t.run('summary(df)', { index: 0 }));
+    await t.finished(t.run('summary(df)', { index: 1 }));
+    await t.finished(t.run('summary(df)', { index: 2, label: 'named' }));
+    await t.finished(t.run('summary(df)', { index: 3, label: 'other' }));
+    const kept = async () => (await t.runner.outputs('doc.Rmd')).map((r) => [r.chunk.label, r.chunk.index]);
+    await until(async () => (await kept()).some(([label]) => label === 'other'));
+    expect(await kept()).toEqual([[null, 0], [null, 1], ['named', 2], ['other', 3]]);
+    // Run again, a chunk's run replaces its own: by label wherever it now is, by place without one.
+    await t.finished(t.run('summary(df)', { index: 1 }));
+    await t.finished(t.run('summary(df)', { index: 5, label: 'named' }));
+    await until(async () => (await kept()).some(([, index]) => index === 5));
+    expect(await kept()).toEqual([[null, 0], ['other', 3], [null, 1], ['named', 5]]);
+  });
+
+  it('replaces by its code the run of a chunk that has since been given a label, or lost it', async () => {
+    const t = setup();
+    await t.finished(t.run('x <- 1', { index: 0 }));
+    await t.finished(t.run('x <- 1', { index: 0, label: 'setup' }));
+    const kept = async () => (await t.runner.outputs('doc.Rmd')).map((r) => r.chunk.label);
+    await until(async () => (await kept()).includes('setup'));
+    expect(await kept()).toEqual(['setup']);
+  });
+});
+
+describe('a session', () => {
+  it('dropped while what it may not see is asked never opens (0135)', async () => {
+    let asked!: () => void;
+    const asking = new Promise<void>((r) => (asked = r));
+    let answer!: (hide: string[]) => void;
+    const t = setup({ hidden: () => { asked(); return new Promise((r) => (answer = r)); } });
+    const record = t.run('a');
+    await asking;
+    await t.runner.restart('doc.Rmd');
+    answer([]);
+    await sleep(30);
+    expect((await t.finished(record)).state).toBe('cancelled');
+    expect(t.opened).toHaveLength(0);
+  });
+
+  it('is started afresh when what it may not see has changed since it opened, the run saying so (0135)', async () => {
+    let hidden = ['private/pay.csv'];
+    const t = setup({ hidden: async () => hidden });
+    mkdirSync(join(t.root, 'private'));
+    writeFileSync(join(t.root, 'private', 'pay.csv'), '1');
+    writeFileSync(join(t.root, 'open.csv'), '1');
+    writeFileSync(join(t.root, 'review.csv'), '1');
+    const hide = (i: number) => t.opened[i]!.ctx.policy.hide;
+    expect((await t.finished(t.run('a'))).outputs).toEqual([{ type: 'text', text: 'a' }]);
+    expect(hide(0)).toEqual(['.git', 'private']);
+    // Nothing changed: the same session.
+    await t.finished(t.run('b', { index: 1 }));
+    expect(t.opened).toHaveLength(1);
+    // A file moved to a space fewer people read (or a reader added to the document, to the same end).
+    hidden = ['private/pay.csv', 'review.csv'];
+    const after = await t.finished(t.run('c', { index: 2 }));
+    expect(t.opened).toHaveLength(2);
+    expect(t.opened[0]!.stopped).toBe(true);
+    expect(hide(1)).toEqual(['.git', 'private', 'review.csv']);
+    expect(after.state).toBe('done');
+    expect(after.outputs).toEqual([{ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' }, { type: 'text', text: 'c' }]);
+    expect(after.basis!.steps).toEqual([]);
+    // A hidden file that reaches this device's disk only now is hidden from then on.
+    hidden = ['private/pay.csv', 'review.csv', 'later.csv'];
+    await t.finished(t.run('d', { index: 3 }));
+    expect(t.opened).toHaveLength(2);
+    writeFileSync(join(t.root, 'later.csv'), '1');
+    await t.finished(t.run('e', { index: 4 }));
+    expect(t.opened).toHaveLength(3);
+    expect(hide(2)).toEqual(['.git', 'later.csv', 'private', 'review.csv']);
+  });
+});
+
+describe('packages used from the environment', () => {
+  it('are passed on to be recorded once each, however many a process names (0135)', async () => {
+    const recorded: string[] = [];
+    const t = setup();
+    t.engine.packages = {
+      list: async () => [], install: async () => ({ ok: true, message: '', log: '', restart: false }),
+      remove: async () => ({ ok: true, message: '', log: '', restart: false }), restore: async () => null,
+      recordUsed: async (_ctx, packages) => void recorded.push(...packages.map((p) => p.name)),
+    };
+    await t.finished(t.run('a'));
+    const say = (names: string[]) => t.opened[0]!.ctx.usedFromEnvironment(names.map((name) => ({ name, version: '1.0' })));
+    say(['ggplot2', 'dplyr']);
+    say(['ggplot2']);
+    await until(() => recorded.length === 2);
+    // A process naming packages without end: what is remembered of them has an end, and the first are asked again.
+    for (let i = 0; i < 12; i++) say(Array.from({ length: 1000 }, (_, j) => `p${i}x${j}`));
+    await until(() => recorded.length === 12_002);
+    say(['ggplot2', 'p11x999']);
+    await until(() => recorded.length === 12_003);
+    expect(recorded.at(-1)).toBe('ggplot2');
+  });
+});
+
+describe('sessions at once', () => {
+  it('are at most so many: the one longest unused makes room, and when all are busy the run says so (0135)', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const t = setup({ options: { maxSessions: 2 }, reply: (code) => (code === 'hold' ? held : Promise.resolve()) });
+    await t.finished(t.run('1', { path: 'a.Rmd' }));
+    await t.finished(t.run('1', { path: 'b.Rmd' }));
+    await t.finished(t.run('2', { path: 'a.Rmd' }));
+    // A third document: b's session, the one longest unused, is stopped for it.
+    expect((await t.finished(t.run('1', { path: 'c.Rmd' }))).state).toBe('done');
+    expect(t.opened.map((s) => s.stopped)).toEqual([false, true, false]);
+    expect(t.messages.filter((m) => m.type === 'run-session' && m.session.state === 'stopped').map((m) => (m as { session: RunSessionInfo }).session)).toEqual([
+      expect.objectContaining({ path: 'b.Rmd', message: 'Stopped to make room: this host runs code for 2 documents at once, and another needed it. The next run starts afresh.', steps: [] }),
+    ]);
+    expect(t.runner.session('b.Rmd').state).toBe('none');
+    expect(t.runner.session('a.Rmd').state).toBe('ready');
+    // Both busy: a run for another document is refused, and they go on.
+    const a = t.run('hold', { path: 'a.Rmd' });
+    const c = t.run('hold', { path: 'c.Rmd' });
+    await sleep(30);
+    const refused = await t.finished(t.run('1', { path: 'd.Rmd' }));
+    expect(refused).toMatchObject({ state: 'failed', outputs: [{ type: 'error', text: 'This host runs code for 2 documents at once, and all are busy now. Run this again when one of them has finished.' }] });
+    expect(t.opened).toHaveLength(3);
+    release();
+    expect((await t.finished(a)).state).toBe('done');
+    expect((await t.finished(c)).state).toBe('done');
+    // A document that has a session runs in it, however many there are.
+    expect((await t.finished(t.run('3', { path: 'a.Rmd' }))).state).toBe('done');
+    expect(t.opened).toHaveLength(3);
+  });
+});
+
+describe('what is hidden from code', () => {
+  it('is only what is on this disk, and a folder whole where everything in it is hidden (0135)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-hidden-'));
+    roots.push(root);
+    for (const d of ['private/deep', 'mixed/inner', 'empty']) mkdirSync(join(root, d), { recursive: true });
+    for (const f of ['private/a.csv', 'private/deep/b.csv', 'mixed/c.csv', 'mixed/open.csv', 'mixed/inner/d.csv', 'top.csv']) writeFileSync(join(root, f), '1');
+    expect(await hiddenOnDisk(root, ['private/a.csv', 'private/deep/b.csv', 'mixed/c.csv', 'mixed/inner/d.csv', 'top.csv', 'gone/x.csv', 'private/gone.csv']))
+      .toEqual(['mixed/c.csv', 'mixed/inner', 'private', 'top.csv']);
+    // A link in a folder is something not hidden: the folder is not hidden whole.
+    symlinkSync(join(root, 'top.csv'), join(root, 'mixed', 'inner', 'link'));
+    expect(await hiddenOnDisk(root, ['mixed/inner/d.csv'])).toEqual(['mixed/inner/d.csv']);
+    expect(await hiddenOnDisk(root, [])).toEqual([]);
+  });
+});
+
+describe('what an engine is given to start with', () => {
+  it('says whether people may install here, and when the host closes (0135)', async () => {
+    const off = setup();
+    await off.finished(off.run('a'));
+    expect(off.opened[0]!.ctx.allowInstalls).toBe(false);
+    const on = setup({ options: { allowInstalls: true } });
+    await on.finished(on.run('a'));
+    const { ctx } = on.opened[0]!;
+    expect(ctx.allowInstalls).toBe(true);
+    // What an environment is still starting for it (an image being built) is told as the host closes.
+    expect(ctx.signal?.aborted).toBe(false);
+    await on.runner.close();
+    expect(ctx.signal?.aborted).toBe(true);
+  });
+});

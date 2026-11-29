@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile, type Mount, type PackageContext, type PackageInfo, type PackageManager, type PackageResult } from '@kuraa/run-kit';
+import { emptiedDir, readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile, type Mount, type PackageContext, type PackageInfo, type PackageManager, type PackageResult } from '@kuraa/run-kit';
 import { R_INSTALLER } from './install-script.js';
 import { imageRecipe } from './recipe.js';
 import { REPLY_PREFIX } from './driver.js';
-import { emptyDir, splitLines, writeIfChanged } from './lines.js';
+import { splitLines, writeIfChanged } from './lines.js';
 
 export const MANIFEST = '.kuraa/r-packages.json';
 
@@ -80,6 +80,10 @@ const isRef = (r: string) => REF.some((re) => re.test(r));
 const NAME = /^[A-Za-z][A-Za-z0-9.]*$/;
 const VERSION = /^[0-9][0-9.-]*$/;
 
+/** A package a session says it loaded from the environment, if it has a package's name and a version's shape. */
+export const isUsed = (p: { name?: unknown; version?: unknown } | null | undefined): p is { name: string; version: string } =>
+  typeof p?.name === 'string' && NAME.test(p.name) && typeof p.version === 'string' && VERSION.test(p.version);
+
 export function checkRefs(refs: string[]): string | null {
   if (!refs.length) return 'Name at least one package.';
   const bad = refs.filter((r) => !isRef(r));
@@ -134,17 +138,18 @@ const MAX_LOG = 200_000;
 /** Run the installer: the network, no workspace, the library and cache writable. */
 async function runInstaller(ctx: PackageContext, request: { refs: string[]; environment?: { name: string; version: string }[] }): Promise<{ result: InstallerResult; log: string }> {
   const where = layout(ctx);
-  // Its own scratch, per workspace (installs for one workspace run one at a time), emptied first.
-  const scratch = join(ctx.dataDir, 'tmp', ctx.workspaceKey);
-  await Promise.all([where.lib, where.cache, where.downloads, ctx.files, scratch].map((d) => mkdir(d, { recursive: true })));
-  await emptyDir(scratch);
+  // Its own scratch, per workspace (installs for one workspace run one at a time), emptied first:
+  // another beside it if what a package's build left there cannot be removed (0135).
+  const scratch = await emptiedDir(join(ctx.dataDir, 'tmp', ctx.workspaceKey));
+  await Promise.all([where.lib, where.cache, where.downloads, ctx.files].map((d) => mkdir(d, { recursive: true })));
   await writeIfChanged(join(ctx.files, 'install.R'), R_INSTALLER);
   const proc = await ctx.environment.start({
     name: 'r-install',
     workspace: ctx.workspace, scratch, files: ctx.files,
     mounts: where.mounts('read-write'),
     policy: { ...ctx.policy, workspace: 'none', network: true },
-    image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options),
+    image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options, ctx.allowInstalls === true),
+    signal: ctx.signal,
     command: (view) => ({
       argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/install.R`],
       cwd: view.inside(where.lib),
@@ -184,9 +189,15 @@ async function runInstaller(ctx: PackageContext, request: { refs: string[]; envi
     timedOut = true;
     proc.kill();
   }, INSTALL_MS);
+  // The host closing ends it: it has the network, and nobody is left to hear how it went (0135).
+  const closing = () => proc.kill();
+  if (ctx.signal?.aborted) closing();
+  ctx.signal?.addEventListener('abort', closing, { once: true });
   const { reason } = await proc.exited;
   clearTimeout(timer);
+  ctx.signal?.removeEventListener('abort', closing);
   log = log.trim();
+  if (ctx.signal?.aborted) return { result: { ok: false, message: 'The install was stopped: the host was closing.' }, log };
   if (reason) return { result: { ok: false, message: `The install was stopped. ${reason}` }, log };
   if (timedOut) return { result: { ok: false, message: `The install was stopped after ${INSTALL_MS / 60_000} minutes.` }, log };
   if (reply === null) return { result: { ok: false, message: 'The installer stopped without saying why.' }, log };
@@ -290,7 +301,9 @@ export const rPackages: PackageManager = {
   async recordUsed(ctx, packages) {
     const m = readManifest(ctx.workspace);
     const lib = libraryNow(layout(ctx).lib);
-    const fresh = packages.filter((p) => !lib[p.name] && m.environment[p.name] !== p.version);
+    // What a process said it loaded, and its code can say anything: only names and versions of
+    // their shape go into a file that is committed, and into the commit's message (0135).
+    const fresh = packages.filter(isUsed).filter((p) => !lib[p.name] && m.environment[p.name] !== p.version);
     if (!fresh.length) return;
     for (const p of fresh) m.environment[p.name] = p.version;
     await saveManifest(ctx, m, `R packages: record ${fresh.map((p) => p.name).join(', ')} from the environment`);

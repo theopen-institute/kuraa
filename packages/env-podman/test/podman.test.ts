@@ -70,11 +70,14 @@ describe('images', () => {
   });
 });
 
-/** A stand-in podman: records each call; `image exists` fails, `info` per `infoOk`, `run` echoes stdin. */
-function fakePodman(infoOk: boolean): { bin: string; dir: string; calls: () => string[] } {
+/** A build that never ends by itself, and says when it is asked to end. */
+const SLOW_BUILD = `trap 'echo "build stopped" >> "$0.calls"; exit 143' TERM; sleep 30 & wait`;
+
+/** A stand-in podman: records each call; `image exists` fails, `info` per `infoOk`, `run` echoes stdin, `build` does as told. */
+function fakePodman(infoOk: boolean, build = 'echo "STEP 1/2: FROM x"; exit 0'): { bin: string; dir: string; calls: () => string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-fakepodman-'));
-  const log = join(dir, 'calls');
   const bin = join(dir, 'podman');
+  const log = `${bin}.calls`;
   writeFileSync(bin, `#!/bin/sh
 echo "$*" >> "${log}"
 case "$1" in
@@ -82,7 +85,7 @@ case "$1" in
   rm|kill) exit 0 ;;
   info) ${infoOk ? 'echo arm64; exit 0' : 'echo "Cannot connect to Podman: is the machine running?" >&2; exit 125'} ;;
   image) exit 1 ;;
-  build) echo "STEP 1/2: FROM x"; exit 0 ;;
+  build) ${build} ;;
   run) exec cat ;;
 esac
 `);
@@ -129,10 +132,70 @@ describe('podman environment', () => {
     expect(info).toBe('info --format {{.Host.Arch}}');
     expect(exists).toMatch(/^image exists localhost\/kuraa-env:[0-9a-f]{16}$/);
     expect(build).toMatch(/^build --tag localhost\/kuraa-env:[0-9a-f]{16} --file .*Containerfile /);
+    // With no more memory or CPU than the process it is for (0135).
+    expect(build).toContain(' --memory=4g --cpu-period=100000 --cpu-quota=200000 ');
     expect(run).toContain('--workdir=/work/reports');
     expect(run).toMatch(/--entrypoint=\["Rscript"\] localhost\/kuraa-env:[0-9a-f]{16} \/kuraa\/driver\.R$/);
     expect(statuses).toEqual(['Building the environment. The first time takes a few minutes.']);
     expect(proc.view.outside('/scratch/plots/a.png')).toBe(join(ws, 'scratch/plots/a.png'));
+  });
+});
+
+describe('building an image (0135)', () => {
+  const request = (containerfile: string, signal?: AbortSignal): StartRequest => {
+    const ws = mkdtempSync(join(tmpdir(), 'kuraa-ws-'));
+    return {
+      name: 'r', workspace: ws, scratch: join(ws, 'scratch'), files: join(ws, 'files'), policy: { ...DEFAULT_POLICY, memory: '1g', cpus: 0.5 },
+      image: { containerfile },
+      command: () => ({ argv: ['Rscript', '/kuraa/driver.R'], cwd: '/work' }),
+      log: () => undefined, status: () => undefined, ...(signal ? { signal } : {}),
+    };
+  };
+  const outcome = (p: Promise<unknown>) => p.then(() => 'started', (e: Error) => e.message);
+
+  it('has a time limit, and the build is ended at it', async () => {
+    const { bin, calls } = fakePodman(true, SLOW_BUILD);
+    const started = Date.now();
+    await expect(podmanEnvironment.start(request('FROM slow-one\n'), { podman: bin, buildTimeoutMs: 300 }))
+      .rejects.toThrow('Building the environment took longer than 1 minute, the most this host allows, and was stopped.');
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(calls().find((c) => c.startsWith('build '))).toContain(' --memory=1g --cpu-period=100000 --cpu-quota=50000 ');
+    expect(calls()).toContain('build stopped');
+    expect(calls().some((c) => c.startsWith('run '))).toBe(false);
+  });
+
+  it('is ended once nobody who waited for it wants it, and not before', async () => {
+    const { bin, calls } = fakePodman(true, SLOW_BUILD);
+    const one = new AbortController();
+    const two = new AbortController();
+    const first = outcome(podmanEnvironment.start(request('FROM slow-two\n', one.signal), { podman: bin }));
+    const second = outcome(podmanEnvironment.start(request('FROM slow-two\n', two.signal), { podman: bin }));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(calls().filter((c) => c.startsWith('build '))).toHaveLength(1);
+    // One session stopped: the other still waits for the image.
+    one.abort();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls()).not.toContain('build stopped');
+    // The host closing: nobody does.
+    two.abort();
+    const stopped = 'Building the environment was stopped: what it was for is no longer wanted.';
+    expect(await Promise.all([first, second])).toEqual([stopped, stopped]);
+    expect(calls()).toContain('build stopped');
+    expect(calls().some((c) => c.startsWith('run '))).toBe(false);
+  });
+
+  it('starts nothing for one who stopped wanting it while others waited the build out', async () => {
+    const { bin, calls } = fakePodman(true, 'sleep 1; exit 0');
+    const gone = new AbortController();
+    const first = outcome(podmanEnvironment.start(request('FROM slow-three\n', gone.signal), { podman: bin }));
+    const second = podmanEnvironment.start(request('FROM slow-three\n'), { podman: bin });
+    await new Promise((r) => setTimeout(r, 300));
+    gone.abort();
+    expect(await first).toBe('Stopped before it started.');
+    const proc = await second;
+    proc.stdin.end();
+    await proc.exited;
+    expect(calls().filter((c) => c.startsWith('run '))).toHaveLength(1);
   });
 });
 

@@ -201,6 +201,8 @@ export const versionNews = new EventEmitter();
 
 /** The version of kuraa this process runs, as released (setKuraaVersion); null: not a release (pnpm dev, tests). */
 let ownVersion: string | null = null;
+/** The release this process runs (setKuraaVersion), or null: shown beside the other devices' (0155). */
+export const kuraaVersion = (): string | null => ownVersion;
 
 /**
  * Say which version of kuraa this is (the desktop app's, a release's: 0099), in
@@ -349,6 +351,11 @@ export class PeerNode {
   private presenceTimer: NodeJS.Timeout | undefined;
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated. */
   readonly versions = new Map<string, number>();
+  /**
+   * The release of kuraa each member's device last said it runs (0155), as its hello said it: shown, never
+   * acted on but as versionNews says. A member's alone (anyone can say hello), so it is as long as the members.
+   */
+  readonly releases = new Map<string, string>();
   /** The relay this device offers the other members (relay.ts): the process's, shared by its workspaces. */
   private relay: Relay | null = null;
   private releaseRelay: (() => Promise<void>) | null = null;
@@ -1608,6 +1615,11 @@ export class PeerNode {
     // a server's address and say anything), and once an hour at most, whatever it says.
     const inWorkspace = (await this.identity.members()).some((m) => m.key === link.key);
     // A device on a newer release: told, so this one may update sooner (speaking the same protocol, it need not).
+    // Which release it runs, to show (0155): a member's, kept while this runs; one that says none (not a release) has none.
+    if (inWorkspace) {
+      if (typeof h.version === 'string' && isVersion(h.version)) this.releases.set(link.key, h.version);
+      else this.releases.delete(link.key);
+    }
     if (inWorkspace && ownVersion && typeof h.version === 'string' && isVersion(h.version) && compareVersions(h.version, ownVersion) > 0 && Date.now() - releaseToldAt > NEWS_MS) {
       releaseToldAt = Date.now();
       versionNews.emit('release', h.version);

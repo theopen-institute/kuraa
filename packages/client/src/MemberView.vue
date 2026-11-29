@@ -155,17 +155,20 @@ async function rename(current: string) {
         <li v-if="you && m.kind === 'person'" data-testid="device-self">
           <span class="device-dot online" aria-hidden="true" />
           <span class="device-who">{{ i.device.name }}</span>
+          <span v-if="i.device.release" class="device-tag" :title="S.devices.ownReleaseTitle(i.device.release)" data-testid="release-self">{{ i.device.release }}</span>
           <span class="device-state">{{ S.devices.thisComputer }}</span>
           <button v-if="i.canInvite && !i.removed" type="button" :disabled="busy" data-testid="rename-device" @click="rename(i.device.name)">{{ S.devices.renameShort }}</button>
         </li>
         <li v-if="you && m.kind === 'server'">
           <span class="device-dot online" aria-hidden="true" />
           <span class="device-who">{{ i.device.name }}</span>
+          <span v-if="i.device.release" class="device-tag" :title="S.devices.ownReleaseTitle(i.device.release)">{{ i.device.release }}</span>
           <span class="device-state">{{ S.devices.thisComputer }}</span>
         </li>
         <li v-for="d in devices" :key="d.key" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who">{{ d.name }}</span>
+          <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
           <span v-if="d.related" class="device-tag" :title="S.devices.separateTitle">{{ S.devices.separate }}</span>
           <span v-if="d.thisComputer" class="device-tag" :title="S.devices.sameComputerTitle" :data-testid="`same-computer:${d.name}`">{{ S.devices.sameComputer }}</span>
           <span v-if="d.otherVersion" class="device-tag" :title="S.devices.otherVersionTitle">{{ S.devices.otherVersion }}</span>

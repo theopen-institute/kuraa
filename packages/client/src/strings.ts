@@ -470,6 +470,8 @@ export const S = {
     newerTitle: 'It runs a newer version of Kuraa, and the two do not sync until this one is updated. The desktop app updates itself: restart it when it says an update is ready.',
     older: 'older Kuraa',
     olderTitle: 'It runs an older version of Kuraa, and the two do not sync until it is updated. Restarting Kuraa there updates it.',
+    releaseTitle: (version: string) => `Kuraa ${version}, as it said when it last connected`,
+    ownReleaseTitle: (version: string) => `This computer runs Kuraa ${version}`,
     through: (via: string) => `online, through ${via}`,
     throughTitle: (via: string) => `Online, but not connected to this computer yet. Its saved work reaches you through ${via}; if the two computers cannot connect directly, they connect through ${via} in a few seconds.`,
     viaLan: 'online, on this network',

@@ -9,6 +9,8 @@ describe('counting words (0094)', () => {
     expect(countWords('  \n ')).toBe(0);
     // Written without spaces: a word a character.
     expect(countWords('東京へ行く')).toBe(5);
+    // Thai, Lao, Khmer, Burmese: a run is one word, the same in the hub and the page, until the hub can tell their words (0156).
+    expect(countWords('ภาษาไทย เป็นภาษาที่สวยงาม')).toBe(2);
   });
 
   it('counts a document’s words as its type reads them, and none for a type without prose (0123)', () => {

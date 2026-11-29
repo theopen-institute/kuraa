@@ -131,8 +131,6 @@ export interface RulesInfo {
   permissions?: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
   /** Changes made at the same time of which the one giving less counted (0078), the latest first: in words, and whether you may make the one that lost again. */
   clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
-  /** A workspace from before 0066, to be founded again (0078): its owner's name (null: any admin may), and whether you may. Null: founded. */
-  refound?: { owner: string | null; may: boolean } | null;
 }
 
 /** The workspace's people, by its policy (0066). */
@@ -320,7 +318,6 @@ export class HostApi {
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
-  refound() { return this.json<RulesInfo>('/api/peers/refound', { method: 'POST' }); }
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
   setAudience(path: string, audience: string[] | null) { return this.json<FileAccess>('/api/audience', { method: 'POST', body: JSON.stringify({ path, audience }) }); }
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */

@@ -859,18 +859,12 @@ const peerRoutes: Route[] = [
     send(res, 200, await peers.access(path));
   }),
   route('GET', '/api/rules', async ({ host, res }) => {
-    send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [], refound: null });
+    send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });
   }),
   // A clash's losing change made again, on purpose, after both (0078): an admin's (as the change needs).
   route('POST', /^\/api\/clashes\/([0-9a-f]{64})\/redo$/, async ({ host, res, params }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.redo(params[0]!));
-    send(res, 200, await peers.rules());
-  }),
-  // A workspace from before 0066 founded again (0078), by its owner (or, with none, an admin).
-  route('POST', '/api/peers/refound', async ({ host, res }) => {
-    const peers = await host.peersForInvites();
-    await allowed(() => peers.refound());
     send(res, 200, await peers.rules());
   }),
   route('POST', '/api/rules', async ({ host, req, res }) => {

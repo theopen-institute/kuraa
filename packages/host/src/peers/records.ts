@@ -38,8 +38,10 @@
 // kuraa.revokedlinks) stays: it is what the records taken say, applied.
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
-import { eventHash, eventIdentity, readEvent, type KeyEvent } from './kel.js';
-import { entrySigned, readOp, type PolicyEntry, type PolicyOp } from './policy.js';
+import { z } from 'zod';
+import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
+import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
+import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 
 export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack';
 
@@ -81,8 +83,6 @@ export interface MemberRecord {
   /** `by`'s signature over the rest, hex. */
   sig: string;
 }
-
-const hexKey = /^[0-9a-f]{64}$/;
 
 function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   // A link's topic and expiry only where there are any: records made before them are signed as they were.
@@ -144,59 +144,40 @@ export const shortKey = (r: MemberRecord) => createHash('sha256').update(recordK
  */
 export const FUTURE_MS = 10 * 60_000;
 
+const linkId = z.string().regex(/^[0-9a-f]{16}$/);
+const policyHeads = z.array(hexKey).max(1000);
+/** What every record carries; and fields only some kinds do (below), refused on others. Attestations (`attest`) are no longer taken (0078). */
+const anyRecord = z.object({
+  v: z.literal(1), workspace: z.string(), subject: hexKey, by: hexKey, at: z.number(), sig: signature,
+  name: z.string().optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent,
+});
+
+/** A record as it travels (0161), checked for shape, each kind with what it carries; its signatures are checked after. */
+const memberRecord = z.discriminatedUnion('kind', [
+  anyRecord.extend({ kind: z.literal('add') }),
+  anyRecord.extend({ kind: z.literal('remove') }),
+  anyRecord.extend({ kind: z.literal('secret') }),
+  anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
+  anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
+  anyRecord.extend({ kind: z.literal('signs'), proof: signature }),
+  // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
+  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: z.string(), keyProof: signature }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: hexKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),
+  anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
+  anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
+  anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
+]);
+
 /** A record from another device, checked for shape and signature; null if it is not one. */
 export function readRecord(v: unknown): MemberRecord | null {
-  if (!v || typeof v !== 'object') return null;
-  const r = v as Record<string, unknown>;
-  // Attestations (`attest`) are no longer taken (0078): refused, as any kind not known.
-  const kinds: RecordKind[] = ['add', 'remove', 'revoke-link', 'signs', 'vouch', 'revoke-key', 'link', 'secret', 'key-event', 'policy', 'ack'];
-  if (r.v !== 1 || !kinds.includes(r.kind as RecordKind) || typeof r.workspace !== 'string' || typeof r.subject !== 'string'
-    || typeof r.by !== 'string' || !hexKey.test(r.by) || typeof r.at !== 'number' || typeof r.sig !== 'string' || !/^[0-9a-f]{128}$/.test(r.sig)) return null;
-  if (r.name !== undefined && typeof r.name !== 'string') return null;
-  if (r.proof !== undefined && (typeof r.proof !== 'string' || !/^[0-9a-f]{128}$/.test(r.proof))) return null;
-  if (r.person !== undefined && (typeof r.person !== 'string' || !hexKey.test(r.person))) return null;
-  if (r.keyProof !== undefined && (typeof r.keyProof !== 'string' || !/^[0-9a-f]{128}$/.test(r.keyProof))) return null;
-  const kind = r.kind as RecordKind;
-  if (r.personKey !== undefined && (!byPerson(kind) || typeof r.personKey !== 'string' || !hexKey.test(r.personKey))) return null;
-  // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
-  if (byPerson(kind) && r.personKey === undefined) return null;
-  const event = r.event !== undefined ? readEvent(r.event) : null;
-  if ((kind === 'key-event') !== (event !== null) || (r.event !== undefined && !event)) return null;
-  if (event && eventIdentity(event) !== r.subject) return null;
-  const op = r.op !== undefined ? readOp(r.op) : null;
-  if ((kind === 'policy') !== (op !== null) || (r.op !== undefined && !op)) return null;
-  if (op && (!Array.isArray(r.parents) || !r.parents.every((p) => typeof p === 'string') || typeof r.signer !== 'string' || typeof r.proof !== 'string')) return null;
-  if (!op && (r.parents !== undefined || r.signer !== undefined)) return null;
-  if (r.attestation !== undefined) return null;
-  if (r.heads !== undefined && (kind !== 'revoke-key' || !Array.isArray(r.heads) || r.heads.length > 1000 || !r.heads.every((h) => typeof h === 'string' && /^[0-9a-f]{40,64}$/.test(h)))) return null;
-  if (kind === 'ack' && r.policyHeads === undefined) return null;
-  if (r.policyHeads !== undefined && ((kind !== 'revoke-key' && kind !== 'ack') || !Array.isArray(r.policyHeads) || r.policyHeads.length > 1000 || !r.policyHeads.every((h) => typeof h === 'string' && hexKey.test(h)))) return null;
-  const aboutLink = kind === 'revoke-link' || kind === 'link';
-  if (!aboutLink && !hexKey.test(r.subject)) return null;
-  if (aboutLink && !/^[0-9a-f]{16}$/.test(r.subject)) return null;
-  if (r.topic !== undefined && (kind !== 'link' || typeof r.topic !== 'string' || !hexKey.test(r.topic))) return null;
-  if (r.expires !== undefined && (kind !== 'link' || typeof r.expires !== 'number' || !Number.isSafeInteger(r.expires) || r.expires < 0)) return null;
-  if (kind === 'link' && r.topic === undefined) return null;
-  if ((kind === 'signs' || byPerson(kind)) && typeof r.proof !== 'string') return null;
-  if (byPerson(kind) && typeof r.person !== 'string') return null;
-  if (kind === 'vouch' && (typeof r.name !== 'string' || typeof r.keyProof !== 'string')) return null;
-  const rec: MemberRecord = {
-    v: 1, kind, workspace: r.workspace, subject: r.subject, by: r.by, at: r.at, sig: r.sig,
-    ...(r.name !== undefined ? { name: r.name as string } : {}),
-    ...(r.proof !== undefined ? { proof: r.proof as string } : {}),
-    ...(r.person !== undefined ? { person: r.person as string } : {}),
-    ...(r.personKey !== undefined ? { personKey: r.personKey as string } : {}),
-    ...(event ? { event } : {}),
-    ...(op ? { op, parents: r.parents as string[], signer: r.signer as string } : {}),
-    ...(r.heads !== undefined ? { heads: r.heads as string[] } : {}),
-    ...(r.policyHeads !== undefined ? { policyHeads: r.policyHeads as string[] } : {}),
-    ...(r.keyProof !== undefined ? { keyProof: r.keyProof as string } : {}),
-    ...(r.topic !== undefined ? { topic: r.topic as string, expires: (r.expires as number | undefined) ?? 0 } : {}),
-  };
+  const rec: MemberRecord | null = parsed(memberRecord, v);
+  if (!rec) return null;
   const { sig, ...body } = rec;
   if (!crypto.verify(message(body), Buffer.from(sig, 'hex'), Buffer.from(rec.by, 'hex'))) return null;
   // Each says what only the key it is about could say.
   const proven = (message: Buffer, key: string, proof = rec.proof!) => crypto.verify(message, Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'));
+  const kind = rec.kind;
   if (kind === 'signs' && !proven(signsMessage(rec.by), rec.subject)) return null;
   // Whether the key that signed is the identity's (and counts) is for whoever reads the records with the identity's log (identity.ts).
   if (kind === 'vouch') {

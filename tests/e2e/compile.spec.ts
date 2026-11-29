@@ -81,6 +81,17 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
   await page.getByTestId('context:sort-by-name').click();
   await expect.poll(rowsIn(page, folder)).toBe('a.md b.md c.md tide.md');
+
+  // Someone else sets the book's title while this panel is open (0135): shown here; and Compile, which keeps the
+  // format compiled to, does not put back the title this panel had (it sends a title only where it was changed here).
+  const elsewhere = { body: { folder, title: 'Set elsewhere' }, by: { name: 'Editor', email: 'e@example.org', color: '#654321' } };
+  expect((await api('/api/features/compile/settings', { method: 'POST', body: JSON.stringify(elsewhere) })).status).toBe(200);
+  await expect(page.getByTestId('compile-title')).toHaveValue('Set elsewhere');
+  const kept = page.waitForRequest((r) => r.url().includes('/api/features/compile/settings') && r.method() === 'POST');
+  await page.getByTestId('compile-button').click();
+  expect(JSON.parse((await kept).postData()!).body).toEqual({ folder, format: 'docx' });
+  await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('format: docx\n');
+  expect(readIn(`${folder}/.kuraa-compile.yml`)).toContain('title: Set elsewhere\n');
 });
 
 test('a folder compiled to HTML: in the tree’s order, how deep each is its heading’s level, without what is left out', async ({ page }) => {

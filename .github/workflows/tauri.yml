@@ -58,7 +58,7 @@ jobs:
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
       - if: runner.os != 'Linux'
         # DEBUG (reverted before merging): the code-fallback test alone, what the app says streamed.
-        run: pnpm test:e2e --project tauri -g "code" --repeat-each 3
+        run: pnpm test:e2e --project tauri -g "marked bad" --repeat-each 2
         env:
           KURAA_TAURI_BUILT: '1'
           DEBUG: '1'

@@ -93,6 +93,8 @@ interface Store {
   coding: { from: Json; to: Json } | null;
   /** How to close the code box, while it is open. */
   closeBox: (() => void) | null;
+  /** How to close the menu a tag in the margin last opened (closed already, it does nothing). */
+  closeMenu: (() => void) | null;
   /** Typing as text what the code box was given (`#`, `# `): # then is typed, not taken for a code. */
   typing: boolean;
   /** The codings pointed at: by their tag in the margin, or by their passage in the text (their groups' keys). */
@@ -249,9 +251,11 @@ function select(view: EditorView, s: Shown) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, s.from, s.to)).scrollIntoView());
 }
 
-/** Close what is open at the text: the code box, a comment's card. */
+/** Close what is open at the text: the code box, a tag's menu, a comment's card. */
 function closeOpen(store: Store) {
   store.closeBox?.();
+  store.closeMenu?.();
+  store.closeMenu = null;
   store.card?.close('away');
 }
 
@@ -778,7 +782,9 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
   const who = [...new Set(g.list.map((s) => (s.mine ? 'you' : creatorOf(s.item) || 'someone')))];
   const quote = g.list[0]?.about?.kind === 'passage' ? g.list[0].about.exact : '';
   const label = g.code?.label ?? NO_CODE;
-  openMenu(at, {
+  // One at a time, and none left open when its document closes (0135): what it offers acts on this document's room.
+  store.closeMenu?.();
+  store.closeMenu = openMenu(at, {
     title: label,
     color: g.code?.color,
     lines: [g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`, `Coded by ${who.join(', ')}`],
@@ -800,7 +806,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
 
 function editor(ctx: FeatureEditorContext) {
   injectStyle();
-  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
+  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null };
   const codes = codesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {

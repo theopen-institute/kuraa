@@ -160,7 +160,9 @@ async function leftIn(previous: string, schema: Schema): Promise<{ base: PMNode;
     cache = new IndexeddbPersistence(previous, old);
     await cache.whenSynced;
     const acked = (await cache.get(ACKED)) as unknown;
-    return acked instanceof Uint8Array ? unsentSince(acked, old, schema) : null;
+    // Kept as its bytes (an ArrayBuffer, as the cache takes one).
+    const bytes = acked instanceof ArrayBuffer ? new Uint8Array(acked) : acked instanceof Uint8Array ? acked : null;
+    return bytes ? unsentSince(bytes, old, schema) : null;
   } catch {
     return null;
   } finally {
@@ -200,7 +202,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   const acked = trackAcknowledged(ydoc, () => unsynced, (state) => {
     if (held) return;
     held = true;
-    void cache?.set(ACKED, state).catch(() => undefined);
+    void cache?.set(ACKED, state.slice().buffer as ArrayBuffer).catch(() => undefined);
   });
   let settle: ReturnType<typeof setTimeout> | undefined;
   const arrived = () => {

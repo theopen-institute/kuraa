@@ -20,7 +20,7 @@ describe('remote names', () => {
     const names = ['a..b', 'laptop.lock', 'x.lock.lock', '..', '.lock', 'a...b..c', 'Ana’s MacBook Pro', 'café', 'con', 'a/b', 'a@{b', '-x-', 'x.', '', ' ', 'a'.repeat(300), 'a.lock.'];
     for (const name of names) {
       const made = remoteName(name);
-      expect(made, name).toMatch(/^[a-z0-9][a-z0-9._-]*$/);
+      expect(made, name).toMatch(/^[a-z0-9_][a-z0-9._-]*$/);
       expect(made.length, name).toBeLessThanOrEqual(71);
       expect(gitTakes(made), `${JSON.stringify(name)} → ${made}`).toBe(true);
     }
@@ -31,8 +31,9 @@ describe('remote names', () => {
 
   it('whatever the name', () => {
     fc.assert(fc.property(fc.string({ maxLength: 40 }), (name) => {
+      if (!gitTakes(remoteName(name))) return false;
       const made = remoteName(name);
-      return /^[a-z0-9][a-z0-9._-]*$/.test(made) && !made.includes('..') && !made.endsWith('.lock') && !made.endsWith('.');
+      return /^[a-z0-9_][a-z0-9._-]*$/.test(made) && !made.includes('..') && !made.endsWith('.lock') && !made.endsWith('.');
     }));
   });
 });

@@ -18,7 +18,7 @@
 // - A workspace from before policies, until it is founded again (legacy.ts,
 //   0078): the last working out of its legacy policy here, .git/kuraa/legacy-last.json.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -160,6 +160,16 @@ export class Identity {
     }
   }
 
+  /**
+   * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
+   * from), for this computer's user alone (0135): git makes it readable by everyone on the computer, while the records
+   * beside it never were (writeWhole). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
+   */
+  private async closeConfig(): Promise<void> {
+    if (process.platform === 'win32') return;
+    await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
+  }
+
   /** The workspace's identity, or null if this repository is not yet a peer workspace. */
   async workspace(): Promise<WorkspaceIdentity | null> {
     const id = await this.get('kuraa.workspace');
@@ -186,6 +196,7 @@ export class Identity {
     const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
     await this.adopt(ws);
     await this.write(['config', 'kuraa.originsecret', old.secret]);
+    await this.closeConfig();
     return ws;
   }
 
@@ -198,6 +209,8 @@ export class Identity {
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
     await this.write(['config', 'kuraa.workspace', ws.id]);
+    // For this user alone before the secret is in it (0135).
+    await this.closeConfig();
     await this.write(['config', 'kuraa.secret', ws.secret]);
     if (ws.forkedFrom) await this.write(['config', 'kuraa.forkedfrom', ws.forkedFrom]);
     else await this.write(['config', '--unset', 'kuraa.forkedfrom'], { allowFail: true });
@@ -1326,6 +1339,8 @@ export class Identity {
     const list = await this.records();
     const ws = await this.workspace();
     if (!ws) return;
+    // A workspace from before 0135: its config, which holds the secret, was readable by everyone on the computer.
+    await this.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
     // Removals from before (0072: none made now).
     const removed = new Set(await this.getAll('kuraa.removed'));
@@ -1350,7 +1365,10 @@ export class Identity {
     if (!ws) return;
     let latest: MemberRecord | undefined;
     for (const r of await this.records()) if (r.kind === 'secret' && r.workspace === ws.id && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
-    if (latest && latest.subject !== ws.secret) await this.write(['config', 'kuraa.secret', latest.subject]);
+    if (latest && latest.subject !== ws.secret) {
+      await this.closeConfig();
+      await this.write(['config', 'kuraa.secret', latest.subject]);
+    }
   }
 
   /**

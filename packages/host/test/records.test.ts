@@ -2,7 +2,7 @@
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -634,6 +634,35 @@ describe('a device and its records', () => {
     await id.takeRecords([later, older]);
     expect((await git.out(['config', 'kuraa.secret']))).toBe('cd'.repeat(32));
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
+  });
+
+  // 0135: the secret is in the repository's config, which git makes readable by everyone on the computer.
+  it.skipIf(process.platform === 'win32')('keeps the config that holds its secret from other users of the computer: made, at its start, its secret made anew, forked', async () => {
+    const { dir, git, id } = repo();
+    const config = join(dir, '.git', 'config');
+    const open = () => statSync(config).mode & 0o077;
+    expect(open()).not.toBe(0);
+    const { ws } = await founded(id);
+    expect(open()).toBe(0);
+    // A workspace from before, its config as git made it: closed when the device starts (reconcile).
+    chmodSync(config, 0o644);
+    await id.reconcile();
+    expect(open()).toBe(0);
+    // Written again by git (a setting, a remote, the secret made anew): still closed.
+    await id.setDeviceName('laptop');
+    await id.newSecret();
+    expect((await id.workspace())!.secret).not.toBe(ws.secret);
+    expect(open()).toBe(0);
+    // Forked: the secret of the one it came from is kept there too.
+    chmodSync(config, 0o644);
+    await git.run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
+    await id.fork(await git.out(['rev-parse', 'HEAD']));
+    expect(await id.originSecret()).toMatch(/^[0-9a-f]{64}$/);
+    expect(open()).toBe(0);
+    // A device joining: closed before the secret is written.
+    const other = repo();
+    await other.id.adopt({ id: WS, secret: 'cd'.repeat(32), forkedFrom: null });
+    expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
   });
 
   it('puts the links it makes on record, with their topic, announced while they let people in', async () => {

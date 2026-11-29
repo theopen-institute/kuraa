@@ -64,6 +64,11 @@ const props = defineProps<{
   featureItems?: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
   /** The shell's spell checker, for the format's own menus (a table's), where it has one. */
   spelling?: Spelling;
+  /**
+   * What was typed in this file's room under the name it had before it was renamed or moved, and the
+   * host never had (0135): made again here as the document opens, as for a room replaced (carry.ts).
+   */
+  carried?: CarriedEdits | null;
 }>();
 const emit = defineEmits<{
   status: [status: EditorStatus];
@@ -76,6 +81,10 @@ const emit = defineEmits<{
   filesChanged: [];
   /** The file was renamed (to this path) or deleted (null), here or on another device: its room is closed. */
   gone: [to: string | null];
+  /** As this editor goes, its file renamed or moved to `to`: what was typed here that the host never had, for the editor of the file there (0135). */
+  carry: [to: string, edits: CarriedEdits];
+  /** What was given as `carried` is taken up, once: not to be given to an editor of this file again. */
+  carryTaken: [];
   /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
   openLink: [href: string];
   /** A tool (TeX) is being downloaded, changed or removed: whoever shows tools asks again. */
@@ -256,6 +265,8 @@ function reportConflicts(doc: EditorView['state']['doc'], now = false) {
 
 /** Edits made in a room that was replaced before the host had them: carried into the next (carry.ts). */
 type Carried = { base: EditorView['state']['doc']; ours: EditorView['state']['doc'] };
+/** The same, from the room of a file since renamed or moved, for the editor of the file where it went: with its document type's id. */
+export type CarriedEdits = Carried & { type: string };
 
 /**
  * Where the person was in a document that is opened again under them (the workspace's features
@@ -339,6 +350,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
   view.value = null;
   preview.value = null;
   slow.value = false;
+  wentTo = null;
   status = fresh();
   emit('status', status);
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
@@ -417,7 +429,10 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
           setTimeout(() => void replaced(m.why ?? null), 50);
         } else if (m.type === 'files-changed') emit('filesChanged');
         // Closed for good: the app opens where it went, if anywhere (which lets go of this room).
-        else if (m.type === 'gone') emit('gone', m.to);
+        else if (m.type === 'gone') {
+          wentTo = m.to;
+          emit('gone', m.to);
+        }
         else if (m.type === 'tools') emit('toolsChanged');
         else if (m.type === 'feature') emit('featureMessage', m.feature, m.message, m.path);
         else if (m.type === 'save-status') {
@@ -634,8 +649,26 @@ function reopen(carried: Carried | null = null) {
   close?.();
   close = open(carried, place);
 }
+/** Where the host said this room's file went, when it closed the room (`gone`: renamed or moved there). */
+let wentTo: string | null = null;
+/**
+ * This document is left, its file renamed or moved and its room here closed: what was typed here that
+ * the host never had is given to the app, for the editor of the file where it went (`carried`), and
+ * this room's cache is let go of (nothing opens it again). Done as the editor goes, not when the room
+ * is told, so it holds what was typed up to then (0135).
+ */
+function handOver() {
+  const conn = connection;
+  if (!conn || !wentTo) return;
+  const unsent = conn.unsent(props.type.schema);
+  conn.forget();
+  if (unsent) emit('carry', wentTo, { type: props.type.id, ...unsent });
+}
 onMounted(() => {
-  close = open();
+  // Of the same kind of file only: a document renamed into another kind (notes.md to notes.txt) is read differently.
+  const given = props.carried && props.carried.type === props.type.id ? { base: props.carried.base, ours: props.carried.ours } : null;
+  if (props.carried) emit('carryTaken');
+  close = open(given);
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0135).
@@ -650,6 +683,7 @@ watch([() => props.api, () => props.path, () => props.type, () => props.settings
 });
 watch(runKey, () => runInfoChanged?.(runInfo()));
 onBeforeUnmount(() => {
+  handOver();
   close?.();
   close = null;
 });

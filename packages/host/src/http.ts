@@ -12,6 +12,8 @@ import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import type { ChunkRef, PresenceUser } from '@kuraa/session/server';
 import type { Host } from './host.js';
+import { killGroup, LITERAL_PATHS } from './git.js';
+import { oneLine } from './messages.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
@@ -36,7 +38,17 @@ export function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+/**
+ * A request's body, as JSON. Only one that says it is JSON (0135): a page anywhere can send a body as
+ * a form's or as plain text without the browser asking this host first, and one that is JSON only
+ * when it says so is never such a request. A request with no body need not say what it is.
+ */
 export async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
+    const none = req.headers['transfer-encoding'] === undefined && (req.headers['content-length'] === undefined || Number(req.headers['content-length']) === 0);
+    if (none) return {};
+    throw new HttpError(415, 'A request with a body says it is JSON (content-type: application/json)');
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -59,10 +71,15 @@ export function localUrl(addr: AddressInfo): string {
   return `http://${hostname === '0.0.0.0' ? '127.0.0.1' : hostname}:${addr.port}`;
 }
 
-export function tokenOf(req: IncomingMessage): string | null {
+/**
+ * The token a request gives. As a password (`git`: HTTP basic auth) only where git's clients ask,
+ * under /git (0135): a browser keeps a name and password once given and sends them by itself, with
+ * requests a page elsewhere makes too, so the API takes the token only as a header a page must set.
+ */
+export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string | null {
   const auth = req.headers.authorization ?? '';
   if (auth.startsWith('Bearer ')) return auth.slice(7);
-  if (auth.startsWith('Basic ')) {
+  if (o.git && auth.startsWith('Basic ')) {
     // git sends the token as the password of HTTP basic auth.
     const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
     return decoded.slice(decoded.indexOf(':') + 1);
@@ -101,9 +118,10 @@ function str(v: unknown, name: string): string {
 /** Who asked, as the client says: a name, an email (for credit) and a colour. Null without a name, unless `anonymous` stands in. */
 export function personOf(v: unknown, anonymous?: string): PresenceUser | null {
   const by = (v && typeof v === 'object' ? v : {}) as { name?: unknown; email?: unknown; color?: unknown };
-  const name = typeof by.name === 'string' ? by.name : anonymous;
+  // Each one line (0135): a name is said in the messages of commits made for them.
+  const name = typeof by.name === 'string' ? oneLine(by.name) : anonymous;
   if (name === undefined) return null;
-  return { name, email: typeof by.email === 'string' ? by.email : '', color: typeof by.color === 'string' ? by.color : '#888888' };
+  return { name, email: typeof by.email === 'string' ? oneLine(by.email) : '', color: typeof by.color === 'string' ? oneLine(by.color) : '#888888' };
 }
 
 /** A chunk a request names, to clear its outputs; absent (or null) for every chunk. Anything else is refused. */
@@ -360,9 +378,8 @@ const fileRoutes: Route[] = [
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, content, { flag: 'wx' });
-      return space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`);
+      // Written whole and committed, or not left there (0135).
+      return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
     send(res, 201, { path, commit });
   }),
@@ -379,9 +396,10 @@ const fileRoutes: Route[] = [
     const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      await mkdir(abs, { recursive: true });
-      await writeFile(join(abs, '.gitkeep'), '');
-      return space ? host.commitIntoSpace(space, [`${path}/.gitkeep`], `Create folder ${path}`) : host.commitPaths([`${path}/.gitkeep`], `Create folder ${path}`);
+      if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
+      const keep = `${path}/.gitkeep`;
+      // Made and committed, or not left there (0135).
+      return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     send(res, 201, { path, commit });
   }),
@@ -540,7 +558,8 @@ const historyRoutes: Route[] = [
     const ref = host.refFor(path);
     const log = await host.git.run(
       ['log', ...(ref === 'HEAD' ? [] : [ref]), '--follow', '-n', '200', '--name-only', '--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1d', '--', path],
-      { allowFail: true },
+      // The file of this name alone (0135): `a*.md` is not every file beginning with a.
+      { allowFail: true, env: LITERAL_PATHS },
     );
     const commits = log.stdout.split('\x1e').filter((s) => s.trim()).map((entry) => {
       const [header = '', names = ''] = entry.split('\x1d');
@@ -982,7 +1001,7 @@ export function createRequestHandler(host: Host) {
     }
     if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, path, res);
 
-    if (!sameToken(tokenOf(req), host.token)) {
+    if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
       if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
       send(res, 401, { error: 'Unauthorized' });
       return true;
@@ -1039,6 +1058,10 @@ async function pushHooks(host: Host): Promise<string> {
   return dir;
 }
 
+/** How long a git request may go with nothing passing either way, and how long at all (a first clone of a large workspace over a slow line). */
+const GIT_HTTP_QUIET_MS = 5 * 60_000;
+const GIT_HTTP_MOST_MS = 2 * 60 * 60_000;
+
 /** The repository over git's smart HTTP protocol, through `git http-backend`. */
 async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
@@ -1060,10 +1083,33 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     REMOTE_ADDR: req.socket.remoteAddress ?? '',
     GIT_HTTP_MAX_REQUEST_BUFFER: '100M',
   });
+  // Stopped (git, and what it started) when whoever asked has gone, when nothing has passed either way
+  // for a while, or after a long time whatever it is doing (0135): a clone left in the middle had its
+  // backend waiting for good to write to nobody, and this request never done.
+  let over = false;
+  const stop = () => {
+    if (!over) killGroup(child);
+  };
+  const limit = setTimeout(stop, GIT_HTTP_MOST_MS);
+  let quiet: NodeJS.Timeout | undefined;
+  const stillGoing = () => {
+    clearTimeout(quiet);
+    quiet = setTimeout(stop, GIT_HTTP_QUIET_MS);
+  };
+  stillGoing();
+  res.on('close', stop);
+  req.on('aborted', stop);
+  req.on('error', stop);
+  req.on('data', stillGoing);
+  res.on('drain', stillGoing);
+  // A backend that answers and leaves before it has read all it was sent (a path it does not serve) closes
+  // its input under what is still being written to it: its answer is the answer, not an error nobody catches.
+  child.stdin.on('error', () => req.unpipe(child.stdin));
   req.pipe(child.stdin);
   let headerDone = false;
   let buf = Buffer.alloc(0);
   child.stdout.on('data', (chunk: Buffer) => {
+    stillGoing();
     if (headerDone) {
       // Wait for the client when it reads slower than git writes (a large clone).
       if (!res.write(chunk)) {
@@ -1095,15 +1141,25 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   let stderr = '';
   child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
   await new Promise<void>((resolveDone) => {
-    child.on('close', (code) => {
-      if (!headerDone) send(res, 500, { error: `git http-backend failed (${code}): ${stderr}` });
+    const done = (why: string) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      clearTimeout(quiet);
+      if (res.destroyed) return resolveDone();
+      if (!headerDone) send(res, 500, { error: `git http-backend failed (${why}): ${stderr}` });
       else res.end();
       resolveDone();
-    });
+    };
+    // Not started at all (no git to run): said, as any failure of it.
+    child.on('error', (e) => done(e.message));
+    child.on('close', (code, signal) => done(String(signal ?? code)));
   });
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
     await host.serial(() => host.checkAll());
+    // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0135).
+    host.refsChanged();
   }
 }
 

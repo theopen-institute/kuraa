@@ -8,10 +8,12 @@
 // What is never a setting, because it decides what code runs with the owner's
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, open, readdir, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';
 import { HttpError } from './errors.js';
+import { renameOver } from './files.js';
 import type { HostTimings } from './host.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
 
@@ -187,11 +189,27 @@ export function readSettings(file: string): Settings {
   }
 }
 
+/**
+ * Keep the settings: whole or not at all (0135). Written to a file of this write's own (two writes at
+ * once, in one program or two, never share one), on the disk for sure before it takes the settings'
+ * name: a computer that stops just after is left with the old settings or the new, never an empty file.
+ */
 export async function writeSettings(file: string, s: Settings): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, `${JSON.stringify(s, null, 2)}\n`);
-  await rename(tmp, file);
+  const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    const fh = await open(tmp, 'wx');
+    try {
+      await fh.writeFile(`${JSON.stringify(s, null, 2)}\n`);
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await renameOver(tmp, file);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
 }
 
 /**

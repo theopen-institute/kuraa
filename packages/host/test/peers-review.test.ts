@@ -17,7 +17,7 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { Git } from '../src/git.js';
 import { Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
-import { admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { WORKSPACE, admittedGrantMessage, evaluate, linkGrantMessage, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { evaluateLegacy, type LegacyContext, type LegacySnapshot } from '../src/peers/legacy.js';
@@ -292,6 +292,25 @@ describe('what a device not known to be in sends', () => {
     expect(kept.some((r) => other.records.some((o) => o.sig === r.sig))).toBe(false);
     await id.takeRecords(kept);
     expect((await id.members()).map((m) => m.key)).toContain(hex(dee.device));
+  });
+
+  // 0136: a device's proof carried every policy operation its key signed: an admin's grants, revokes and rules, with
+  // the people and paths they name.
+  it('of this device, shows only what puts it in: its key, vouched for, its person, its joins', async () => {
+    const { id, ws, adaKey } = await workspace();
+    const dee = deviceOf(ws.id, identity(), 'Dee');
+    const deeId = dee.records.find((r) => r.kind === 'vouch')!.person!;
+    await id.takeRecords(dee.records);
+    const grant = makeOp(ws.id, { t: 'grant', group: WORKSPACE, who: deeId, role: 'member' }, (await id.policy()).heads, adaKey);
+    await id.decide('policy', grant.id, { op: grant.op, parents: grant.parents, signer: grant.signer, proof: grant.proof });
+    const rule = makeOp(ws.id, { t: 'perm', path: 'plans/secret.md', read: [deeId] }, [grant.id], adaKey);
+    await id.decide('policy', rule.id, { op: rule.op, parents: rule.parents, signer: rule.signer, proof: rule.proof });
+    expect((await id.policy()).role(deeId)).toBe('member');
+    const proof = await id.proof();
+    expect(proof.filter((r) => r.kind === 'policy')).toEqual([]);
+    expect(new Set(proof.map((r) => r.kind))).toEqual(new Set(['signs', 'vouch', 'key-event']));
+    expect(JSON.stringify(proof)).not.toContain(deeId);
+    expect(JSON.stringify(proof)).not.toContain('plans/secret.md');
   });
 
   it('revoking a link unlinks it in the policy, so its grant lets no one in, wherever it is checked', async () => {

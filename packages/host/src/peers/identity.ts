@@ -379,9 +379,14 @@ export class Identity {
     return [signs, ...vouches, ...events, ...ops];
   }
 
-  /** The records that show this device to be in (0072), for a device that may not know yet. */
+  /**
+   * The records that show this device to be in (0072), for a device that may not know yet: of the policy
+   * operations its key signed, only its joins (0136). The rest (an admin's grants and revokes, naming others, rules
+   * with their paths) show nothing of whether it is in, and reach that device as every member's records do.
+   */
   async proof(): Promise<MemberRecord[]> {
-    return this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records()).slice(0, MAX_PROOF);
+    const mine = this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records());
+    return mine.filter((r) => r.kind !== 'policy' || r.op?.t === 'join').slice(0, MAX_PROOF);
   }
 
   /**

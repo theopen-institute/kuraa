@@ -173,8 +173,8 @@ export type ControlMessage =
       /**
        * To a device that may not know it is in (0072): the records that show it
        * is, each signed in itself: its person's key events, the key it signs
-       * with, that key vouched for, and the policy operations that key signed
-       * (its join).
+       * with, that key vouched for, and of the policy operations that key
+       * signed, its joins alone (0136).
        */
       proof?: unknown[];
       /**

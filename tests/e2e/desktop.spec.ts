@@ -332,6 +332,13 @@ test('flags set what runs and which formats are on; the window shows only the ap
     expect(page.url()).toBe(home);
     expect(await page.evaluate(() => window.open('file:///etc/hosts') === null)).toBe(true);
     expect(app.windows()).toHaveLength(1);
+
+    // A page is given only what the app uses (0135): copying to the clipboard; not the camera, the microphone,
+    // where the computer is, notifications or reading the clipboard, which Electron grants unless told otherwise.
+    const state = (name: string) => page.evaluate(async (n) => (await navigator.permissions.query({ name: n as PermissionName })).state, name);
+    expect(await state('clipboard-write')).toBe('granted');
+    for (const name of ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read']) expect(await state(name), name).toBe('denied');
+    expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied');
   } finally {
     await app.close();
   }

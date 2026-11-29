@@ -548,6 +548,22 @@ app.on('second-instance', (_event, _argv, _cwd, data) => {
   if (typeof open === 'string') void openFolder(open).catch((e: Error) => dialog.showErrorBox(D.folder.couldNotOpen, e.message));
 });
 
+/** What a page may ask Chromium for: copying to the clipboard (links, invitations, keys) and the page's full screen. */
+const PERMITTED = new Set(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * The app's own pages get what the app uses, and nothing else gets anything (0135): with no handler Electron
+ * grants whatever a page asks (the camera, the microphone, where the computer is, notifications, reading the
+ * clipboard, USB and serial devices), and a rendered document in the Preview is a page. Cut, copy and paste from
+ * the keyboard and the menus ask nothing; spell checking is the platform's.
+ */
+function permitOnlyWhatIsUsed(): void {
+  const { session } = window!.webContents;
+  session.setPermissionRequestHandler((_contents, permission, answer, details) => answer(PERMITTED.has(permission) && isOwnPage(details.requestingUrl)));
+  session.setPermissionCheckHandler((contents, permission, _origin, details) => PERMITTED.has(permission) && isOwnPage(details.requestingUrl ?? contents?.getURL() ?? ''));
+  session.setDevicePermissionHandler(() => false);
+}
+
 app.whenReady().then(async () => {
   // A second launch has given what it had to the first, and is going.
   if (!FIRST) return;
@@ -580,6 +596,7 @@ app.whenReady().then(async () => {
     app.quit();
   });
   window.on('closed', () => (window = null));
+  permitOnlyWhatIsUsed();
   // At once, while this app's hub starts: never a blank window, however slow the network makes starting.
   void loadPage(STARTING).catch(() => undefined);
 

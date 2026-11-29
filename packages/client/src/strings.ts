@@ -97,6 +97,8 @@ export const S = {
     title: 'Kuraa',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** Opens the update's release notes in the browser (0141). */
+    releaseNotes: 'Release notes',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
     workspaceIs: 'A workspace is a folder of documents, with every version kept. Make a new one, or join one someone shared with you with their invite link.',

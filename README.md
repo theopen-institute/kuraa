@@ -778,13 +778,15 @@ The app updates itself ([decisions 0051](docs/decisions/0051-the-app-updates-its
 [0127](docs/decisions/0127-a-tauri-shell.md)): it looks for a newer release a minute after starting and
 every four hours (and from **Check for Updates…** in its menu, which stays open and shows the download's
 progress, then offers **Restart Now**), downloads it in the background, and puts it in place when it
-quits; the page offers **Restart now**. It also looks at once when a device of a workspace runs a newer
-kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
+quits; the page offers **Restart now**. Both offer the release's notes, in the browser
+([0141](docs/decisions/0141-an-updates-release-notes.md)). It also looks at once when a device of a
+workspace runs a newer kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub
 Releases (each release's `latest.json`), or an https URL of a folder holding `latest.json` and the
-updates. It takes only updates signed with the key whose public half is built in
-(`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
+updates. Its `latest.json` says where the release's notes are: the GitHub release's page, or, for a
+folder, the https URL in `KURAA_RELEASE_NOTES` when the manifests are made. It takes only updates
+signed with the key whose public half is built in (`TAURI_UPDATER_PUBKEY`; `TAURI_SIGNING_PRIVATE_KEY` signs them). Without `KURAA_UPDATES`, the app
 built does not update itself.
 
 Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's

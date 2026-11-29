@@ -26,6 +26,14 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'off', why: 'run from the repository' }, '0.1.6').message).toBe('This copy of Kuraa does not update itself (run from the repository).');
   });
 
+  it('offers Release Notes while downloading and once ready, when the release says where its notes are (0141)', () => {
+    const notes = 'https://github.com/someone/kuraa/releases/tag/v0.1.7';
+    expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, notes }, '0.1.6').notes).toBe('Release Notes');
+    expect(updateView({ kind: 'ready', version: '0.1.7', notes }, '0.1.6')).toMatchObject({ notes: 'Release Notes', buttons: [{ choice: 'restart' }, { choice: 'later' }] });
+    expect(updateView({ kind: 'ready', version: '0.1.7', notes: null }, '0.1.6').notes).toBeUndefined();
+    expect(updateView({ kind: 'ready', version: '0.1.7' }, '0.1.6').notes).toBeUndefined();
+  });
+
   it('says sizes as people read them', () => {
     expect([bytes(512), bytes(840_000), bytes(1_250_000), bytes(98_100_000), bytes(2_400_000_000)]).toEqual(['512 B', '840 KB', '1.3 MB', '98 MB', '2.4 GB']);
   });

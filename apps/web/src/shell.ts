@@ -36,8 +36,8 @@ export function resolveShell(): ResolvedShell {
         ...(bridge.onPreferences ? { onPreferences: (show: () => void) => bridge.onPreferences!(show) } : {}),
         ...(bridge.onOpenFolder ? { onOpenFolder: (show: () => void) => bridge.onOpenFolder!(show) } : {}),
         ...(bridge.onHelp ? { onHelp: (show: () => void) => bridge.onHelp!(show) } : {}),
-        // The app updating itself (decision 0051): Restart now, once an update is downloaded.
-        ...(bridge.onUpdateReady ? { onUpdateReady: (show: (version: string) => void) => bridge.onUpdateReady!(show) } : {}),
+        // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0141).
+        ...(bridge.onUpdateReady ? { onUpdateReady: (show: (version: string, notes: string | null) => void) => bridge.onUpdateReady!(show) } : {}),
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),
         // Its spell checker, for the editor's own menus (a table's), which take the place of its own.
         ...(bridge.spellingSuggestions && bridge.addToDictionary

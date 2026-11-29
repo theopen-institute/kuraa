@@ -84,9 +84,14 @@ if (isAppPage || config) {
     ...(own
       ? {
           chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
-          onUpdateReady: (show: (version: string) => void) => {
-            listen('update-ready', (v) => show(String(v)));
-            void invoke<string | null>('update_ready').then((v) => v && show(v), () => undefined);
+          // An update downloaded: its version, and where its release notes are (0141), or null.
+          onUpdateReady: (show: (version: string, notes: string | null) => void) => {
+            const said = (u: unknown) => {
+              const { version, notes } = (u ?? {}) as { version?: unknown; notes?: unknown };
+              if (typeof version === 'string') show(version, typeof notes === 'string' ? notes : null);
+            };
+            listen('update-ready', said);
+            void invoke<unknown>('update_ready').then(said, () => undefined);
           },
           restartToUpdate: () => void invoke('restart_to_update'),
         }

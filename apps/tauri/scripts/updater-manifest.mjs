@@ -2,7 +2,8 @@
 // part:
 //
 //   latest.json      read by the Tauri app's updater: each platform's update, its address
-//                    and its signature
+//                    and its signature; and notesUrl, where the release's notes are, which
+//                    the app's update notice and updates window open (decision 0141)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
 //                    read by the Electron app's updater (electron-updater), which copies of
 //                    Kuraa from before 0.14 still are: the same builds, by their sha512, so
@@ -20,6 +21,8 @@
 //                                               <dir>/latest.json and the Electron app's .yml files
 //
 // The addresses are where KURAA_UPDATES says (github:<owner>/<repo>: the release's own files).
+// The notes are the GitHub release's page, or where KURAA_RELEASE_NOTES says (an https URL);
+// updates in a folder of their own have none unless it says.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -38,6 +41,17 @@ function addressOf(file) {
   if (gh) return `https://github.com/${gh[1]}/${gh[2]}/releases/download/v${version}/${file}`;
   if (/^https:\/\//.test(where)) return `${where.replace(/\/$/, '')}/${file}`;
   throw new Error('KURAA_UPDATES should name where the updates are');
+}
+
+/** Where the release's notes are: KURAA_RELEASE_NOTES, else the GitHub release's page; undefined: nowhere. */
+function notesUrl() {
+  const given = (env.KURAA_RELEASE_NOTES || '').trim();
+  if (given) {
+    if (!/^https:\/\//.test(given)) throw new Error(`KURAA_RELEASE_NOTES should be an https URL, not "${given}"`);
+    return given;
+  }
+  const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec((env.KURAA_UPDATES || '').trim());
+  return gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/tag/v${version}` : undefined;
 }
 
 /** A file as electron-updater's .yml lists it: its name (beside the .yml, in the same release), sha512, size. */
@@ -89,7 +103,8 @@ if (command === 'part') {
   const handover = read(/^electron-.+\.json$/);
   const versions = new Set([...parts, ...handover].map((p) => p.version));
   if (versions.size !== 1 || !versions.has(version)) throw new Error(`The parts are of versions ${[...versions].join(', ')}, not ${version} alone`);
-  const merged = { version, pub_date: parts.map((p) => p.pub_date).sort().at(-1), platforms: Object.assign({}, ...parts.map((p) => p.platforms)) };
+  const notes = notesUrl();
+  const merged = { version, ...(notes ? { notesUrl: notes } : {}), pub_date: parts.map((p) => p.pub_date).sort().at(-1), platforms: Object.assign({}, ...parts.map((p) => p.platforms)) };
   writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(merged, null, 2)}\n`);
   stdout.write(`updater: ${join(dir, 'latest.json')} (${Object.keys(merged.platforms).join(', ')})\n`);
   // The Electron app's, one .yml for each name it asks by (a Mac's two processors in one, as electron-builder has it).

@@ -15,14 +15,15 @@ export interface UpdateProgress {
 export type UpdateStatus =
   | { kind: 'checking' }
   | { kind: 'none' }
-  | { kind: 'downloading'; version: string; progress: UpdateProgress | null }
-  | { kind: 'ready'; version: string }
+  /** notes: where the release's notes are (an https address), if it says (0141). */
+  | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null }
+  | { kind: 'ready'; version: string; notes?: string | null }
   | { kind: 'failed'; message: string }
   /** This copy does not update itself, and why. */
   | { kind: 'off'; why: string };
 
 /** A button of the window, by what it does. */
-export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok';
+export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok' | 'notes';
 
 export interface UpdateView {
   message: string;
@@ -32,6 +33,8 @@ export interface UpdateView {
   tone: 'info' | 'warning';
   /** The first is the default (Return). */
   buttons: { choice: UpdateChoice; label: string }[];
+  /** Release Notes (choice 'notes'), apart from the buttons: the release being downloaded, or downloaded, has notes. */
+  notes?: string;
 }
 
 /** A number of bytes as people read it: 840 KB, 12.4 MB. */
@@ -48,6 +51,7 @@ export function bytes(n: number): string {
 }
 
 export function updateView(s: UpdateStatus, current: string): UpdateView {
+  const notes = (s.kind === 'downloading' || s.kind === 'ready') && s.notes ? { notes: D.updates.notes } : {};
   const ok = [{ choice: 'ok' as const, label: D.updates.ok }];
   switch (s.kind) {
     case 'checking':
@@ -62,10 +66,11 @@ export function updateView(s: UpdateStatus, current: string): UpdateView {
         progress: p && p.total > 0 ? Math.min(1, Math.max(0, p.percent / 100)) : null,
         tone: 'info',
         buttons: [{ choice: 'hide', label: D.updates.hide }],
+        ...notes,
       };
     }
     case 'ready':
-      return { message: D.updates.ready(s.version), detail: D.updates.readyDetail, progress: 1, tone: 'info', buttons: [{ choice: 'restart', label: D.updates.restart }, { choice: 'later', label: D.updates.later }] };
+      return { message: D.updates.ready(s.version), detail: D.updates.readyDetail, progress: 1, tone: 'info', buttons: [{ choice: 'restart', label: D.updates.restart }, { choice: 'later', label: D.updates.later }], ...notes };
     case 'failed':
       return { message: D.updates.failedTitle, detail: s.message, tone: 'warning', buttons: ok };
     case 'off':

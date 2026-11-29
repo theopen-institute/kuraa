@@ -320,7 +320,7 @@ test('flags set what runs and which formats are on; the window shows only the ap
   }
 });
 
-test('updates: Check for Updates… says this copy does not update itself; a ready update shows Restart now', async () => {
+test('updates: Check for Updates… says this copy does not update itself; a ready update shows Restart now and its release notes', async () => {
   const dir = makeRepo();
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
@@ -329,14 +329,20 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await expect.poll(() => app.windows()).toContain('updates');
     await app.waitFor(`document.getElementById('message')?.textContent === 'This copy of Kuraa does not update itself (built without a place to look for updates (KURAA_UPDATES)).'`, { window: 'updates' });
     expect(await app.evaluate(`document.getElementById('bar').hidden`, 'updates')).toBe(true);
+    expect(await app.evaluate(`document.getElementById('notes').hidden`, 'updates')).toBe(true);
+    // A release that says where its notes are, ready (as updates.rs tells the window): Release Notes beside its buttons (0141).
+    await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes' }), true`, 'updates');
+    await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
+    await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
     // OK closes it.
     // Pressed a moment later: the window it closes would not answer.
     await app.evaluate(`setTimeout(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'OK').click(), 50), true`, 'updates');
     await expect.poll(() => app.windows()).toEqual(['main']);
-    // An update downloaded (as updates.rs tells the page): the page says so, with Restart now.
-    await app.emit('update-ready', '9.9.9');
+    // An update downloaded (as updates.rs tells the page): the page says so, with Restart now and its release notes (0141).
+    await app.emit('update-ready', { version: '9.9.9', notes: 'https://example.com/notes' });
     await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.9 is ready');`));
     expect((await textOf(app, 'update-restart')).trim()).toBe('Restart now');
+    expect((await textOf(app, 'update-notes')).trim()).toBe('Release notes');
   } finally {
     await app.quit();
   }

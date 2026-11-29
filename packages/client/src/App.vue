@@ -712,9 +712,12 @@ onMounted(() => {
     if (!settingsOpen.value) openSettings();
   });
   props.shell.onOpenFolder?.(() => void openFolder());
-  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now.
-  props.shell.onUpdateReady?.((version) => {
-    notice.value = { kind: 'info', text: S.app.updateReady(version), actions: [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }] };
+  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
+  // is in its release notes, which open in the browser (0141).
+  props.shell.onUpdateReady?.((version, notes) => {
+    const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
+    if (notes && /^https:\/\//i.test(notes)) actions.push({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
+    notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
   });
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));

@@ -512,7 +512,7 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     }
     if kind == "ready" {
         if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-ready", status["version"].clone());
+            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"] }));
         }
     }
 }

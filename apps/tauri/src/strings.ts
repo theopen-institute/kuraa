@@ -17,6 +17,8 @@ export const D = {
     failedTitle: 'Could not update Kuraa.',
     off: (why: string) => `This copy of Kuraa does not update itself${why ? ` (${why})` : ''}.`,
     restart: 'Restart Now',
+    /** Opens the release's notes in the browser; the window stays. */
+    notes: 'Release Notes',
     later: 'Later',
     /** Closes the window; the download goes on, and the page says when it is ready. */
     hide: 'Hide',

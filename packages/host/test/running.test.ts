@@ -233,3 +233,19 @@ describe('what is hidden from code', () => {
     expect(await hiddenOnDisk(root, [])).toEqual([]);
   });
 });
+
+describe('what an engine is given to start with', () => {
+  it('says whether people may install here, and when the host closes (0135)', async () => {
+    const off = setup();
+    await off.finished(off.run('a'));
+    expect(off.opened[0]!.ctx.allowInstalls).toBe(false);
+    const on = setup({ options: { allowInstalls: true } });
+    await on.finished(on.run('a'));
+    const { ctx } = on.opened[0]!;
+    expect(ctx.allowInstalls).toBe(true);
+    // What an environment is still starting for it (an image being built) is told as the host closes.
+    expect(ctx.signal?.aborted).toBe(false);
+    await on.runner.close();
+    expect(ctx.signal?.aborted).toBe(true);
+  });
+});

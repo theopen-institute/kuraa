@@ -148,7 +148,8 @@ async function runInstaller(ctx: PackageContext, request: { refs: string[]; envi
     workspace: ctx.workspace, scratch, files: ctx.files,
     mounts: where.mounts('read-write'),
     policy: { ...ctx.policy, workspace: 'none', network: true },
-    image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options),
+    image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options, ctx.allowInstalls === true),
+    signal: ctx.signal,
     command: (view) => ({
       argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/install.R`],
       cwd: view.inside(where.lib),
@@ -188,9 +189,15 @@ async function runInstaller(ctx: PackageContext, request: { refs: string[]; envi
     timedOut = true;
     proc.kill();
   }, INSTALL_MS);
+  // The host closing ends it: it has the network, and nobody is left to hear how it went (0135).
+  const closing = () => proc.kill();
+  if (ctx.signal?.aborted) closing();
+  ctx.signal?.addEventListener('abort', closing, { once: true });
   const { reason } = await proc.exited;
   clearTimeout(timer);
+  ctx.signal?.removeEventListener('abort', closing);
   log = log.trim();
+  if (ctx.signal?.aborted) return { result: { ok: false, message: 'The install was stopped: the host was closing.' }, log };
   if (reason) return { result: { ok: false, message: `The install was stopped. ${reason}` }, log };
   if (timedOut) return { result: { ok: false, message: `The install was stopped after ${INSTALL_MS / 60_000} minutes.` }, log };
   if (reply === null) return { result: { ok: false, message: 'The installer stopped without saying why.' }, log };

@@ -127,6 +127,45 @@ describe('the R session', () => {
     await expect(session.ready).rejects.toThrow('Stopped before R started.');
   });
 
+  it('starts nothing for a workspace that asks for installs where they are off, saying why (0135)', async () => {
+    const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }));
+    const session = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] } }));
+    await expect(session.ready).rejects.toThrow('.kuraa/run.json asks for packages (r.packages) to be installed where code runs, and installing packages is turned off');
+    expect(stand.started()).toBe(false);
+    // Where they are on, it starts.
+    const allowed = rEngine.open(context(stand.environment, { requirements: { packages: ['dplyr'] }, allowInstalls: true }));
+    expect(await allowed.ready).toBe('R');
+    await allowed.stop();
+  });
+
+  it('tells the environment still starting it that it is not wanted: stopped, or the host closing (0135)', async () => {
+    const waiting = (): { environment: Environment; signal: () => AbortSignal | undefined } => {
+      let signal: AbortSignal | undefined;
+      const environment: Environment = {
+        id: 'stand-in', label: 'here', sandboxed: true,
+        check: async () => ({ available: true, message: '' }),
+        // As one building an image: until told it is not wanted.
+        start: (req) => new Promise<SandboxProcess>((_, reject) => {
+          signal = req.signal;
+          req.signal?.addEventListener('abort', () => reject(new Error('Building was stopped.')), { once: true });
+        }),
+      };
+      return { environment, signal: () => signal };
+    };
+    const one = waiting();
+    const stopped = rEngine.open(context(one.environment));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(one.signal()?.aborted).toBe(false);
+    await stopped.stop();
+    expect(await stopped.ended).toBe('Building was stopped.');
+    const two = waiting();
+    const host = new AbortController();
+    const closed = rEngine.open(context(two.environment, { signal: host.signal }));
+    await new Promise((r) => setTimeout(r, 20));
+    host.abort();
+    expect(await closed.ended).toBe('Building was stopped.');
+  });
+
   it('does not answer install.packages() once R has been stopped', async () => {
     let finish!: () => void;
     const installing = new Promise<void>((r) => (finish = r));

@@ -132,6 +132,13 @@ export interface StartRequest {
   log(message: string): void;
   /** Progress the user should see, e.g. while an image builds. */
   status(message: string): void;
+  /**
+   * Aborted when the process is no longer wanted while the environment is still
+   * starting it (its session was stopped, the host is closing): what was begun
+   * for it alone (building an image nobody else waits for) is ended, and
+   * start() rejects. Once started, the process is ended through its own kill().
+   */
+  signal?: AbortSignal;
 }
 
 export interface SandboxProcess {
@@ -208,6 +215,14 @@ export interface ComponentContext {
   requirements: unknown;
   /** The operator's options for this engine. */
   options: unknown;
+  /**
+   * Whether people here may install packages (the host's --allow-installs).
+   * What a workspace's requirements would have fetched from the network (packages
+   * in its image, say) is taken only then: elsewhere, refuse what asks for it.
+   */
+  allowInstalls?: boolean;
+  /** Aborted when the host closes: pass it on to start(), and end what was started. */
+  signal?: AbortSignal;
   log(message: string): void;
   /** Progress people should see. */
   status(message: string): void;

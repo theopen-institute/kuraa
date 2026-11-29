@@ -185,6 +185,8 @@ export class Runner {
   private readonly idle = new Map<string, NodeJS.Timeout>();
   private readonly checked = new Map<string, { at: number; status: EnvironmentStatus }>();
   private closed = false;
+  /** Aborted as the host closes: given to engines and environments with what they start. */
+  private readonly closing = new AbortController();
   /** The engines that are on. */
   private readonly on: string[];
 
@@ -356,6 +358,8 @@ export class Runner {
       policy: this.policy(config),
       requirements: config[engine.id],
       options: this.o.options?.options?.[engine.id],
+      allowInstalls: !!this.o.options?.allowInstalls,
+      signal: this.closing.signal,
       log: (m) => this.o.log(`${engine.id}: ${m}`),
       status: (m) => this.o.broadcastAll({ type: 'packages', engine: engine.id, message: m }),
     };
@@ -1057,6 +1061,8 @@ export class Runner {
 
   async close(): Promise<void> {
     this.closed = true;
+    // What is being started for this host (an image being built, an installer) is not wanted now (0135).
+    this.closing.abort();
     this.unsubscribeTools();
     for (const t of this.idle.values()) clearTimeout(t);
     this.idle.clear();

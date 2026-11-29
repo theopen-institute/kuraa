@@ -605,7 +605,10 @@ file whose format is off opens as a Text file
 ```
 
 Write access and the network are granted only where Settings (or `--allow-write`,
-`--allow-network`) allow them.
+`--allow-network`) allow them. What `r.packages`, `r.system` and `r.renv` ask for is installed as
+the image is built, with the network, so only where installs are allowed: elsewhere code does not
+run for a workspace that asks, saying why. `renv.lock` is restored only from CRAN, Bioconductor and
+GitHub, from the image's own repositories whatever the lockfile names.
 
 **Packages.** The environment starts with the tidyverse. Install more with `install.packages()` in
 a chunk, or **Packages…** in the menu (CRAN names, `name@version`, `bioc::name`, or

@@ -48,6 +48,8 @@ class RSession implements EngineSession {
   private proc: SandboxProcess | null = null;
   private started = false;
   private stopped = false;
+  /** Aborted by stop(): told to the environment while it is still starting R. */
+  private readonly stopping = new AbortController();
   private readonly stray = new Capped(MAX_STRAY);
   private waiting: { id: string; resolve: (r: Reply) => void; reject: (e: Error) => void } | null = null;
   private failure: string | null = null;
@@ -76,11 +78,13 @@ class RSession implements EngineSession {
       name: 'r',
       workspace: ctx.workspace, scratch: ctx.scratch, files: ctx.files, policy: ctx.policy,
       mounts: where.mounts('read-only'),
-      image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options),
+      image: imageRecipe(ctx.requirements, ctx.workspace, ctx.options, ctx.allowInstalls === true),
       // In the workspace root, so a project's .Rprofile (renv, for instance) applies.
       command: (view) => ({ argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/driver.R`], cwd: view.workspace, env: { R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib) } }),
       log: ctx.log,
       status: ctx.status,
+      // Stopped, or the host closing, while its image is still being built: the build is not waited out (0135).
+      signal: ctx.signal ? AbortSignal.any([ctx.signal, this.stopping.signal]) : this.stopping.signal,
     }, ctx.environmentOptions);
     // Stopped while the environment was starting it (building an image, say): it is not wanted.
     if (this.stopped) {
@@ -262,6 +266,7 @@ class RSession implements EngineSession {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.stopping.abort();
     const proc = this.proc;
     if (!proc) return;
     proc.stdin.end();

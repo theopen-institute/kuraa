@@ -1,0 +1,64 @@
+// Which files a few typed letters mean (0156): fuzzysort, as editors' "go to file" match, by a document's title, a
+// file's name and its path. The letters need only come in order (qo finds QuickOpen), words in any order, accents
+// not minded (cafe finds Café); the best first.
+import fuzzysort from 'fuzzysort';
+import type { NavigationFile } from '@kuraa/feature-kit/client';
+
+/** The most files listed. */
+export const MAX_LISTED = 50;
+
+interface Candidate {
+  path: string;
+  title: string | null;
+  name: string;
+}
+
+export interface Listed {
+  path: string;
+  /** A document's title, else the file's name. */
+  shown: string;
+  /** The characters of `shown` matched, by index. */
+  shownAt: number[];
+  /** Where it is: its path. */
+  where: string;
+  whereAt: number[];
+}
+
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+/** The files the query matches, best first; without a query, all of them by what they are shown as. At most MAX_LISTED. */
+export function find(files: readonly NavigationFile[], query: string): Listed[] {
+  const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path) }));
+  const q = query.trim();
+  if (!q) {
+    return all
+      .map((c) => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [] }))
+      .sort((a, b) => a.shown.localeCompare(b.shown) || a.path.localeCompare(b.path))
+      .slice(0, MAX_LISTED);
+  }
+  // Every match, however weak, is listed (the letters were all there, in order): the best come first.
+  return fuzzysort.go(q, all, { keys: ['title', 'name', 'path'], limit: MAX_LISTED, threshold: 0 }).map((r) => {
+    const [title, name, path] = r;
+    const c = r.obj;
+    return {
+      path: c.path,
+      shown: c.title ?? c.name,
+      shownAt: [...((c.title ? title : name)?.indexes ?? [])],
+      where: c.path,
+      whereAt: [...(path?.indexes ?? [])],
+    };
+  });
+}
+
+/** A text in parts, each matched or not. */
+export function parts(text: string, at: readonly number[]): { text: string; matched: boolean }[] {
+  const hit = new Set(at);
+  const out: { text: string; matched: boolean }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const matched = hit.has(i);
+    const last = out[out.length - 1];
+    if (last && last.matched === matched) last.text += text[i];
+    else out.push({ text: text[i]!, matched });
+  }
+  return out;
+}

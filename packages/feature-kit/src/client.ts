@@ -300,6 +300,13 @@ export interface FeatureClientContext {
   onPageAlone(fn: (on: boolean) => void): () => void;
   /** Open a file, at a range of its text (offsets in the file's text), if given. */
   openFile(path: string, at?: { from: number; to: number }): void;
+  /**
+   * The workspace's files, as the file tree has them (0156): documents with their titles. Absent in a core from
+   * before it.
+   */
+  files?(): NavigationFile[];
+  /** Be told when the files may have changed (0156). Returns how to stop. */
+  onFilesChange?(fn: () => void): () => void;
   /** Be told what its host half tells (FeatureContext.tell): with the path it was about, if any. Returns how to stop. */
   onMessage(fn: (message: Json, path: string | null) => void): () => void;
   /** Open a file at a match (0089): a line, where on it, and the words, found again in an open document as it has been typed since. */

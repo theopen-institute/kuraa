@@ -19,6 +19,7 @@
     "@kuraa/import": "workspace:*",
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",
+    "@kuraa/quickopen": "workspace:*",
     "@kuraa/onetext": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",

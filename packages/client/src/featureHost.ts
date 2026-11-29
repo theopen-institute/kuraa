@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureStatus, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -39,6 +39,9 @@ export interface FeatureHostOptions {
   ui: EditorUi;
   openFile(path: string, at?: { from: number; to: number }): void;
   openMatch(path: string, target: MatchTarget): void;
+  /** The workspace's files, as the file tree has them (0156), and being told when they change. */
+  files?(): NavigationFile[];
+  onFilesChange?(fn: () => void): () => void;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string): boolean;
@@ -164,6 +167,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     },
     openFile: (p, at) => o.openFile(p, at),
     openMatch: (p, target) => o.openMatch(p, target),
+    files: () => o.files?.() ?? [],
+    onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,
     explain,
     keyLabel,

@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   browser:
+    # Not on a release commit (pnpm release: the version alone changed): the commit before it passed this
+    # workflow, which pnpm release asks GitHub before making it; Check runs on it, and the Release workflow builds it.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

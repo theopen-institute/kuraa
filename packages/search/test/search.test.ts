@@ -1,12 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { searchFeature } from '../src/index.js';
 import { S } from '../src/strings.js';
-import { badQuery, MAX_PER_FILE, searchText } from '../src/search.js';
+import { badQuery, linesOf, MAX_LINES, occurrences, type Mark } from '../src/search.js';
+import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer } from '../src/analyze.js';
+import { parseQuery } from '../src/query.js';
+import { WordIndex } from '../src/words.js';
+
+const terms = (text: string, lang: string | null = null, query = false) => analyze(text, lang, query).map((t) => t.term);
 
 describe('search, as a component (0089)', () => {
   it('says its counts with the plural rules', () => {
     expect(S.summary(1, 1, false)).toBe('1 match in 1 file.');
     expect(S.summary(3, 2, true)).toBe('3 matches in 2 files (only the first are shown).');
+    expect(S.found(1, false)).toBe('Found in 1 file.');
+    expect(S.found(2, false)).toBe('Found in 2 files, the best first.');
+    expect(S.found(30, true)).toBe('Found in more than 30 files, the best first.');
   });
 
   it('is on by default', () => {
@@ -14,35 +22,194 @@ describe('search, as a component (0089)', () => {
   });
 });
 
-describe('matches in a text (0124)', () => {
-  it('finds each match on each line, and says where there were more than it lists', () => {
-    expect(searchText('a tide\nno\nTide, tide', 'tide', false)).toEqual({
-      matches: [
-        { line: 1, at: 2, column: 2, text: 'a tide' },
-        { line: 3, at: 0, column: 0, text: 'Tide, tide' },
-        { line: 3, at: 6, column: 6, text: 'Tide, tide' },
-      ],
-      more: false,
-    });
-    expect(searchText('Tide, tide', 'Tide', true).matches).toHaveLength(1);
-    const many = searchText('x\n'.repeat(MAX_PER_FILE + 5), 'x', false);
-    expect(many.matches).toHaveLength(MAX_PER_FILE);
-    expect(many.more).toBe(true);
-    expect(searchText('x\n'.repeat(MAX_PER_FILE), 'x', false).more).toBe(false);
+describe('words, in any language (0154)', () => {
+  beforeAll(async () => {
+    for (const l of ['en', 'de', 'fr', 'ru', 'tr']) await loadStemmer(l);
+    await loadDetector();
   });
 
-  it('says a match’s column in the line as it is, after a character whose lower case is longer (0136)', () => {
-    // İ in lower case is two characters: found in the lower-cased line, each match after one was a column on.
+  it('cuts words as the system’s word breaker does, and keeps where each is', () => {
+    const text = 'The tide—at 6:40, in Ålesund.';
+    const tokens = analyze(text, null);
+    expect(tokens.map((t) => t.term)).toEqual(['the', 'tide', 'at', '6', '40', 'in', 'alesund']);
+    expect(tokens.map((t) => text.slice(t.start, t.end))).toEqual(['The', 'tide', 'at', '6', '40', 'in', 'Ålesund']);
+  });
+
+  it('takes accents off where they are accents, never where marks are letters', () => {
+    expect(fold('café')).toBe('cafe');
+    expect(fold('straße')).toBe('strasse');
+    expect(fold('ελληνικά')).toBe('ελληνικα');
+    expect(fold('йогурт')).toBe('иогурт');
+    // Devanagari's vowel signs are letters: kept.
+    expect(fold('किनारे')).toBe('किनारे');
+    // Width and compatibility forms made one (NFKC), and Turkish's dotted capital İ found as i.
+    expect(terms('ＫＥＬＰ ﬁsh İzmir')).toEqual(['kelp', 'fish', 'izmir']);
+  });
+
+  it('stems in a document’s language, keeping words with digits whole', () => {
+    expect(terms('Tides running', 'en')).toEqual(['tide', 'run']);
+    expect(terms('Häuser', 'de')).toEqual(['haus']);
+    expect(terms('maisons', 'fr')).toEqual(['maison']);
+    expect(terms('домами', 'ru')).toEqual(['дом']);
+    expect(terms('evlerden', 'tr')).toEqual(['ev']);
+    expect(terms('covid19 tides', 'en')).toEqual(['covid19', 'tide']);
+    // A language without a stemmer: words as they are.
+    expect(terms('Przypływy', 'pol')).toEqual(['przyplywy']);
+  });
+
+  it('indexes Chinese and Japanese by pairs of characters, and Thai by the system’s words', () => {
+    expect(terms('北京大学')).toEqual(['北京', '京大', '大学', '学']);
+    // In a query, a run is its pairs alone; one character is itself.
+    expect(terms('北京大学', null, true)).toEqual(['北京', '京大', '大学']);
+    expect(terms('学', null, true)).toEqual(['学']);
+    expect(terms('カニを探す')).toEqual(['カニ', 'ニを', 'を探', '探す', 'す']);
+    const thai = analyze('ทะเลสาบ', null);
+    expect(thai.length).toBeGreaterThanOrEqual(1);
+    expect(thai.map((t) => 'ทะเลสาบ'.slice(t.start, t.end)).join('')).toBe('ทะเลสาบ');
+    // Scripts mixed in one run: each as its own is cut.
+    expect(terms('kelp北京')).toEqual(['kelp', '北京', '京']);
+  });
+
+  it('cuts words the word breaker keeps whole at what is not a letter or digit', () => {
+    const text = "l’eau don't 13.45 U.S.";
+    const tokens = analyze(text, null);
+    expect(tokens.map((t) => t.term)).toEqual(['l', 'eau', 'don', 't', '13', '45', 'u', 's']);
+    expect(tokens.map((t) => text.slice(t.start, t.end))).toEqual(['l', 'eau', 'don', 't', '13', '45', 'U', 'S']);
+  });
+
+  it('takes a header’s language, or tells it from the words', () => {
+    expect(declaredLanguage('en-GB')).toBe('en');
+    expect(declaredLanguage('nb')).toBe('no');
+    expect(declaredLanguage('')).toBeUndefined();
+    expect(declaredLanguage(3)).toBeUndefined();
+    expect(detectLanguage('The tide came back in the evening and we walked along the shore looking for crabs.')).toBe('en');
+    expect(detectLanguage('Tidevandet kom tilbage om aftenen, og vi gik langs stranden for at lede efter krabber.')).toBe('da');
+    expect(detectLanguage('Vuorovesi palasi illalla ja kävelimme rantaa pitkin etsimässä rapuja.')).toBe('fi');
+    expect(detectLanguage('Too short.')).toBeNull();
+  });
+});
+
+describe('a query (0154)', () => {
+  beforeAll(async () => {
+    for (const l of ['en', 'de']) await loadStemmer(l);
+  });
+
+  it('searches for each word in every form: as it is, and stemmed in each language searched', () => {
+    const q = parseQuery('Tides ', ['en', 'de', 'pol']);
+    expect(q.phrases).toEqual([]);
+    expect(q.clauses).toEqual([{ terms: ['tides', 'tide', 'tid'], prefix: false, typos: 1 }]);
+  });
+
+  it('takes the last word as still being typed, and allows a typo in longer words', () => {
+    expect(parseQuery('kelp surv', ['en']).clauses.map((c) => c.prefix)).toEqual([false, true]);
+    expect(parseQuery('kelp surv ', ['en']).clauses.map((c) => c.prefix)).toEqual([false, false]);
+    expect(parseQuery('survey', []).clauses[0]!.typos).toBe(1);
+    expect(parseQuery('temperatures', []).clauses[0]!.typos).toBe(2);
+    expect(parseQuery('b12x', []).clauses[0]!.typos).toBe(0);
+  });
+
+  it('finds phrases in quotes as written, typed or typographic, closed or not', () => {
+    expect(parseQuery('"kelp forest" urchins', ['en'])).toMatchObject({ phrases: ['kelp forest'], clauses: [{ terms: ['kelp'] }, { terms: ['forest'] }, { terms: ['urchins', 'urchin'], prefix: true }] });
+    expect(parseQuery('“kelp forest”', []).phrases).toEqual(['kelp forest']);
+    expect(parseQuery('"kelp fo', []).phrases).toEqual(['kelp fo']);
+    expect(parseQuery('"kelp fo', []).clauses.every((c) => !c.prefix)).toBe(true);
+  });
+
+  it('takes a query of no words as a phrase', () => {
+    expect(parseQuery('->', [])).toEqual({ clauses: [], phrases: ['->'] });
+  });
+});
+
+describe('the index of words (0154)', () => {
+  const index = () => {
+    const w = new WordIndex();
+    w.add(1, ['tide', 'came', 'back', 'tide'], ['field', 'note']);
+    w.add(2, ['kelp', 'forest', 'tide', ...Array(40).fill('filler')], ['kelp', 'survey']);
+    w.add(3, ['kelp', 'survey', 'count'], ['count']);
+    return w;
+  };
+
+  it('finds documents with every clause, rarer and title words weighing more', () => {
+    const w = index();
+    expect(w.search([{ terms: ['tide'] }]).map((h) => h.id)).toEqual([1, 2]);
+    expect(w.search([{ terms: ['tide'] }, { terms: ['kelp'] }]).map((h) => h.id)).toEqual([2]);
+    // In the title, and in a short text: above a long one.
+    expect(w.search([{ terms: ['kelp'] }]).map((h) => h.id)).toEqual([2, 3]);
+    expect(w.search([{ terms: ['survey'] }]).map((h) => h.id)).toEqual([2, 3]);
+    expect(w.search([{ terms: ['nothing'] }])).toEqual([]);
+  });
+
+  it('finds terms by their start and with typos, below the term itself, and says which matched', () => {
+    const w = index();
+    const hits = w.search([{ terms: ['for'], prefix: true }]);
+    expect(hits.map((h) => h.id)).toEqual([2]);
+    expect([...hits[0]!.matched[0]!]).toEqual(['forest']);
+    expect(w.search([{ terms: ['survay'], typos: 1 }]).map((h) => h.id).sort()).toEqual([2, 3]);
+    expect(w.search([{ terms: ['survay'], typos: 0 }])).toEqual([]);
+  });
+
+  it('forgets a document taken away', () => {
+    const w = index();
+    w.remove(2);
+    expect(w.search([{ terms: ['kelp'] }]).map((h) => h.id)).toEqual([3]);
+    expect(w.search([{ terms: ['forest'], prefix: true }])).toEqual([]);
+    w.add(4, ['forest'], []);
+    expect(w.search([{ terms: ['forest'] }]).map((h) => h.id)).toEqual([4]);
+  });
+
+  it('is kept as a plain object and taken back as it was', () => {
+    const w = index();
+    const back = new WordIndex(JSON.parse(JSON.stringify(w.save())));
+    expect(back.size).toBe(3);
+    expect(back.search([{ terms: ['kelp'] }])).toEqual(w.search([{ terms: ['kelp'] }]));
+  });
+
+  it('puts each term found with the word of the query it answers', () => {
+    const w = index();
+    const [hit] = w.search([{ terms: ['kelp'] }, { terms: ['forst'], typos: 1 }]);
+    expect(hit!.matched.map((m) => [...m])).toEqual([['kelp'], ['forest']]);
+  });
+});
+
+describe('lines with what was found', () => {
+  it('lists each line once with all it found, the lines with most of the words first', () => {
+    const text = 'a tide\nno\nTide and kelp, tide\n';
+    const marks: Mark[] = [[2, 6, 0], [10, 14, 0], [19, 23, 1], [25, 29, 0]];
+    const { lines, more } = linesOf(text, marks, true);
+    expect(more).toBe(false);
+    expect(lines).toEqual([
+      { line: 3, text: 'Tide and kelp, tide', marks: [[0, 4], [9, 13], [15, 19]], at: 0, found: 'Tide' },
+      { line: 1, text: 'a tide', marks: [[2, 6]], at: 2, found: 'tide' },
+    ]);
+    expect(linesOf(text, marks, false).lines.map((l) => l.line)).toEqual([1, 3]);
+  });
+
+  it('joins marks that overlap, and cuts a long line around its first', () => {
+    expect(linesOf('北京大学', [[0, 2, 0], [1, 3, 0], [2, 4, 0]], true).lines[0]!.marks).toEqual([[0, 4]]);
+    const long = `${'x'.repeat(500)} tide ${'y'.repeat(500)}`;
+    const [l] = linesOf(long, [[501, 505, 0]], true).lines;
+    expect(l!.text.startsWith('…') && l!.text.endsWith('…')).toBe(true);
+    expect(l!.text.slice(l!.marks[0]![0], l!.marks[0]![1])).toBe('tide');
+    expect(l!.at).toBe(501);
+  });
+
+  it('lists at most a number of lines, and says there were more', () => {
+    const text = 'x\n'.repeat(MAX_LINES + 5);
+    const marks = occurrences(text, 'x', false).map(([s, e]) => [s, e, 0] as Mark);
+    const { lines, more } = linesOf(text, marks, false);
+    expect(lines).toHaveLength(MAX_LINES);
+    expect(more).toBe(true);
+  });
+
+  it('finds a phrase whatever its case, its columns as in the text after a character whose lower case is longer (0136)', () => {
     const line = 'İzmir’de İyi bir Gelgit, gelgit';
-    const found = searchText(line, 'gelgit', false).matches;
-    expect(found.map((m) => m.at)).toEqual([line.indexOf('Gelgit'), line.indexOf('gelgit')]);
-    expect(found.map((m) => line.slice(m.at, m.at + 'gelgit'.length))).toEqual(['Gelgit', 'gelgit']);
-    // The character itself is found as it is written; other letters beside it whatever their case.
-    expect(searchText(line, 'İYI', false).matches.map((m) => m.at)).toEqual([line.indexOf('İyi')]);
-    expect(searchText('Straße und STRASSE', 'strasse', false).matches.map((m) => m.at)).toEqual([11]);
+    expect(occurrences(line, 'gelgit', false).map(([s]) => s)).toEqual([line.indexOf('Gelgit'), line.indexOf('gelgit')]);
+    expect(occurrences(line, 'İYI', false).map(([s]) => s)).toEqual([line.indexOf('İyi')]);
+    expect(occurrences('Straße und STRASSE', 'strasse', false).map(([s]) => s)).toEqual([11]);
+    expect(occurrences('Tide, tide', 'Tide', true)).toEqual([[0, 4]]);
   });
 
-  it('refuses an empty phrase, a long one, or one of more than a line', () => {
+  it('refuses an empty query, a long one, or one of more than a line', () => {
     expect(badQuery('tide')).toBeNull();
     expect(badQuery('  ')).not.toBeNull();
     expect(badQuery('x'.repeat(501))).not.toBeNull();

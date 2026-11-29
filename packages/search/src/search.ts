@@ -1,31 +1,32 @@
-// Searching the workspace's text files for a phrase (0042, 0124), through the
-// feature contract alone: the files this device holds (as .gitignore leaves
-// them, and the spaces it holds), read as text (UTF-8, never through a link,
-// large files left out); documents someone has open as their rooms have them
-// now, so what was typed a moment ago is found before it reaches the file.
-// What is kept beside a document (a feature's companions, its own files) and
-// the app's own files in folders are not searched.
+// What a search finds (0042, 0124, 0154), and the search for exact text (Match case): the workspace's text files read
+// through the feature contract alone, as this device holds them (as .gitignore leaves them, and the spaces it holds),
+// read as text (UTF-8, never through a link, large files left out); documents someone has open as their rooms have
+// them now, so what was typed a moment ago is found before it reaches the file. What is kept beside a document (a
+// feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
+// an index, is workspace.ts's.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;
-/** The most matches returned, and per file. */
+/** Exact text: the most matches returned in all. */
 export const MAX_MATCHES = 1000;
-export const MAX_PER_FILE = 100;
-/** A matching line is cut to this many characters around the match. */
+/** The most lines returned for a file. */
+export const MAX_LINES = 100;
+/** A line is cut to this many characters around what was found. */
 const MAX_LINE = 240;
 /** Files read at once. */
-const READ_AT_ONCE = 32;
+export const READ_AT_ONCE = 32;
 
-export interface SearchMatch {
+export interface SearchLine {
   /** 1-based. */
   line: number;
-  /** Where the match starts in `text` (0-based, in characters). */
-  column: number;
-  /** The line, cut around the match if it is long. */
+  /** The line, cut around what was found if it is long. */
   text: string;
-  /** Where the match starts in the whole line, for finding it again. */
+  /** What was found in `text`: [start, end) each, in order. */
+  marks: [number, number][];
+  /** Where the first of them starts in the whole line, and what it is as written: to find it again. */
   at: number;
+  found: string;
 }
 
 export interface SearchFile {
@@ -36,13 +37,20 @@ export interface SearchFile {
   title?: string | null;
   /** Found in the document's open room (what is being edited now), not the file. */
   live: boolean;
-  matches: SearchMatch[];
+  /** Its lines with what was found: by words, those with the most of the query's words first; else in order. */
+  lines: SearchLine[];
+  /** More lines had something than are listed. */
+  more: boolean;
 }
 
 export interface SearchResult {
+  /** `words`: documents with every word, in any form, best first. `exact`: the text exactly as typed. */
+  mode: 'words' | 'exact';
   files: SearchFile[];
-  /** More matched than are listed. */
+  /** More was found than is listed (by words: on the next page, `from` the files listed so far). */
   truncated: boolean;
+  /** By words: how many files were found in all, where that is known without reading them (not with a phrase). */
+  total?: number | null;
 }
 
 /**
@@ -50,90 +58,131 @@ export interface SearchResult {
  * lower case is two characters) is left as it is, so a column in what is folded is the same column in the text.
  * (Lower-cased whole, every match after such a character was shown, and found again, a column further on.)
  */
-export function fold(text: string): string {
-  const lower = text.toLowerCase();
-  if (lower.length === text.length) return lower;
+export function lower(text: string): string {
+  const l = text.toLowerCase();
+  if (l.length === text.length) return l;
   let out = '';
   for (const ch of text) {
-    const l = ch.toLowerCase();
-    out += l.length === ch.length ? l : ch;
+    const c = ch.toLowerCase();
+    out += c.length === ch.length ? c : ch;
   }
   return out;
 }
 
-/** The matches of `query` in a line, as columns: at most `max`. */
-function columnsIn(line: string, query: string, caseSensitive: boolean, max: number): number[] {
-  const hay = caseSensitive ? line : fold(line);
-  const needle = caseSensitive ? query : fold(query);
-  const out: number[] = [];
-  for (let i = hay.indexOf(needle); i >= 0 && out.length < max; i = hay.indexOf(needle, i + Math.max(needle.length, 1))) out.push(i);
+/** Where a phrase is in a text: [start, end) each, at most `max`. */
+export function occurrences(text: string, phrase: string, caseSensitive: boolean, max = Infinity): [number, number][] {
+  const hay = caseSensitive ? text : lower(text);
+  const needle = caseSensitive ? phrase : lower(phrase);
+  const out: [number, number][] = [];
+  if (!needle) return out;
+  for (let i = hay.indexOf(needle); i >= 0 && out.length < max; i = hay.indexOf(needle, i + needle.length)) out.push([i, i + needle.length]);
   return out;
 }
 
-/** A line as shown, cut around a match. */
-function shown(line: string, at: number, length: number): { text: string; column: number } {
-  if (line.length <= MAX_LINE) return { text: line, column: at };
-  const start = Math.max(0, Math.min(at - Math.floor((MAX_LINE - length) / 2), line.length - MAX_LINE));
-  const prefix = start > 0 ? '…' : '';
-  const text = prefix + line.slice(start, start + MAX_LINE) + (start + MAX_LINE < line.length ? '…' : '');
-  return { text, column: at - start + prefix.length };
-}
+/** A found range, and which of the query's words or phrases it is (to rank lines by how many they have). */
+export type Mark = [start: number, end: number, of: number];
 
-/** Matches in a whole text, line by line: at most MAX_PER_FILE, and whether there were more. */
-export function searchText(text: string, query: string, caseSensitive: boolean): { matches: SearchMatch[]; more: boolean } {
-  const matches: SearchMatch[] = [];
-  // Most files hold no match: said at once, without going through their lines.
-  if (!(caseSensitive ? text.includes(query) : fold(text).includes(fold(query)))) return { matches, more: false };
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!.replace(/\r$/, '');
-    for (const at of columnsIn(line, query, caseSensitive, MAX_PER_FILE + 1 - matches.length)) {
-      if (matches.length >= MAX_PER_FILE) return { matches, more: true };
-      matches.push({ line: i + 1, at, ...shown(line, at, query.length) });
+/**
+ * The lines of a text with what was found in them, each cut around its first mark. `ranked`: those with the most of
+ * the query's words first (then in order); else in order. At most `max`, and whether there were more.
+ */
+export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_LINES): { lines: SearchLine[]; more: boolean } {
+  if (!found.length) return { lines: [], more: false };
+  const marks = [...found].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const byLine: { line: number; start: number; end: number; marks: [number, number][]; of: Set<number> }[] = [];
+  let line = 1;
+  let start = 0;
+  let end = text.indexOf('\n');
+  if (end < 0) end = text.length;
+  for (const [s, e, of] of marks) {
+    while (s > end) {
+      line++;
+      start = end + 1;
+      end = text.indexOf('\n', start);
+      if (end < 0) end = text.length;
     }
+    let cur = byLine[byLine.length - 1];
+    if (!cur || cur.line !== line) byLine.push((cur = { line, start, end: text[end - 1] === '\r' ? end - 1 : end, marks: [], of: new Set() }));
+    const last = cur.marks[cur.marks.length - 1];
+    const e2 = Math.min(e, cur.end);
+    // Marks that overlap (pairs of characters) are one.
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e2);
+    else cur.marks.push([s, e2]);
+    cur.of.add(of);
   }
-  return { matches, more: false };
+  if (ranked) byLine.sort((a, b) => b.of.size - a.of.size || a.line - b.line);
+  const lines = byLine.slice(0, max).map((l) => {
+    const full = text.slice(l.start, l.end);
+    const first = l.marks[0]!;
+    const at = first[0] - l.start;
+    const length = first[1] - first[0];
+    const cut = full.length <= MAX_LINE ? 0 : Math.max(0, Math.min(at - Math.floor((MAX_LINE - length) / 2), full.length - MAX_LINE));
+    const prefix = cut > 0 ? '…' : '';
+    const shown = prefix + full.slice(cut, cut + MAX_LINE) + (cut + MAX_LINE < full.length ? '…' : '');
+    const shift = prefix.length - cut - l.start;
+    const top = prefix.length + Math.min(MAX_LINE, full.length - cut);
+    const marks = l.marks
+      .map(([s, e]) => [Math.max(s + shift, prefix.length), Math.min(e + shift, top)] as [number, number])
+      .filter(([s, e]) => e > s);
+    return { line: l.line, text: shown, marks, at, found: text.slice(first[0], first[1]) };
+  });
+  return { lines, more: byLine.length > max };
 }
 
-/** Whether a phrase can be searched for: what is wrong with it, or null. */
+/** Whether a query can be searched for: what is wrong with it, or null. */
 export function badQuery(query: string): string | null {
-  return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for a phrase of up to 500 characters, on one line' : null;
+  return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for words or a phrase of up to 500 characters, on one line' : null;
 }
 
 /** The app's own files in folders (0093: a folder's order, a manuscript's): about the folder, not in it. */
 const appFile = (path: string) => path.slice(path.lastIndexOf('/') + 1).startsWith('.kuraa-');
 
-/** The workspace searched for a phrase, as this device holds it and its open documents are now. */
-export async function searchWorkspace(ctx: FeatureContext, query: string, caseSensitive: boolean): Promise<SearchResult> {
-  const paths = (await ctx.list()).filter((p) => !appFile(p) && ctx.belongsTo(p) === null).sort();
-  const found: { path: string; text: string; matches: SearchMatch[]; live: boolean }[] = [];
-  let truncated = false;
-  for (let i = 0; i < paths.length; i += READ_AT_ONCE) {
-    const batch = paths.slice(i, i + READ_AT_ONCE);
-    const read = await Promise.all(batch.map(async (path) => {
-      const live = await ctx.live(path);
-      return { path, text: live ?? (await ctx.read(path, { maxBytes: MAX_FILE })), live: live !== null };
-    }));
-    for (const r of read) {
-      // Not text: binary files git would not search either.
-      if (r.text === null || r.text.includes('\0')) continue;
-      const { matches, more } = searchText(r.text, query, caseSensitive);
-      if (more) truncated = true;
-      if (matches.length) found.push({ path: r.path, text: r.text, matches, live: r.live });
-    }
-  }
+/** The files searched: those this device holds, not the app's own nor what is kept beside a document. */
+export async function searchable(ctx: FeatureContext): Promise<string[]> {
+  return (await ctx.list()).filter((p) => !appFile(p) && ctx.belongsTo(p) === null).sort();
+}
+
+/** A file's text as searched: its open room's, else its file's; null where it is not text. */
+export async function textOf(ctx: FeatureContext, path: string, room = true): Promise<{ text: string; live: boolean } | null> {
+  const live = room ? await ctx.live(path) : null;
+  const text = live ?? (await ctx.read(path, { maxBytes: MAX_FILE }));
+  // Not text: binary files git would not search either.
+  if (text === null || text.includes('\0')) return null;
+  return { text, live: live !== null };
+}
+
+/** A file's type and title, as the result lists it. */
+export function described(ctx: FeatureContext, path: string, text: string): Pick<SearchFile, 'type' | 'title'> {
+  const type = ctx.typeOf(path);
+  return { type: type?.id ?? null, ...(type?.title ? { title: type.title.read(text) } : {}) };
+}
+
+/** The workspace searched for exact text (its case too), as this device holds it and its open documents are now. */
+export async function searchExact(ctx: FeatureContext, query: string): Promise<SearchResult> {
+  const paths = await searchable(ctx);
   const files: SearchFile[] = [];
   let total = 0;
-  for (const f of found) {
-    if (total >= MAX_MATCHES) {
-      truncated = true;
-      break;
+  let truncated = false;
+  for (let i = 0; i < paths.length && !truncated; i += READ_AT_ONCE) {
+    const read = await Promise.all(paths.slice(i, i + READ_AT_ONCE).map(async (path) => ({ path, got: await textOf(ctx, path) })));
+    for (const { path, got } of read) {
+      if (!got) continue;
+      // Most files hold no match: said at once, without going through their lines.
+      if (!got.text.includes(query)) continue;
+      if (total >= MAX_MATCHES) {
+        truncated = true;
+        break;
+      }
+      const found = occurrences(got.text, query, true, MAX_MATCHES - total + 1);
+      if (found.length > MAX_MATCHES - total) {
+        found.length = MAX_MATCHES - total;
+        truncated = true;
+      }
+      const { lines, more } = linesOf(got.text, found.map(([s, e]) => [s, e, 0]), false);
+      total += lines.reduce((n, l) => n + l.marks.length, 0);
+      if (more) truncated = true;
+      files.push({ path, ...described(ctx, path, got.text), live: got.live, lines, more });
     }
-    const kept = f.matches.slice(0, MAX_MATCHES - total);
-    if (kept.length < f.matches.length) truncated = true;
-    total += kept.length;
-    const type = ctx.typeOf(f.path);
-    files.push({ path: f.path, type: type?.id ?? null, ...(type?.title ? { title: type.title.read(f.text) } : {}), live: f.live, matches: kept });
   }
-  return { files, truncated };
+  return { mode: 'exact', files, truncated };
 }

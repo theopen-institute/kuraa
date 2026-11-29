@@ -1,5 +1,6 @@
-// Searching every file (⇧⌘F): results grouped by file, documents by their title,
-// what is being typed found at once, and a result opens its file at the match.
+// Searching every file (⇧⌘F): by words, in any of their forms, the best files first
+// (0154), documents by their title, what is being typed found at once, and a result
+// opens its file at what was found; Match case for the text exactly as typed.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';
 
@@ -7,7 +8,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 
-test('search finds a phrase in every file and opens the file at the match', async ({ page }) => {
+test('search finds words in every file and opens the file where they are', async ({ page }) => {
   const id = Date.now().toString(36);
   const word = `kelp${id}`;
   const doc = `runs/search-${id}.md`;
@@ -21,14 +22,24 @@ test('search finds a phrase in every file and opens the file at the match', asyn
   await page.keyboard.press(`${MOD}+Shift+F`);
   const panel = page.getByTestId('search-panel');
   await expect(panel.getByTestId('search-input')).toBeFocused();
+  await expect(panel.getByTestId('search-hint')).toBeVisible();
   await page.keyboard.type(word);
-  await expect(panel.getByTestId('search-summary')).toHaveText('2 matches in 2 files.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
   // The document by its title, the script by its name.
   await expect(panel.getByTestId(`search-file:${doc}`)).toContainText(`Kelp survey ${id}`);
   await expect(panel.getByTestId(`search-file:${script}`)).toContainText(`search-${id}.R`);
   await expect(panel.getByTestId(`search-file:${doc}`).locator('mark')).toHaveText(word);
 
-  // Opening a result: the file, with the phrase selected (and scrolled to).
+  // In another form, and with words in any order.
+  await panel.getByTestId('search-input').fill(`forests ${word}`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId(`search-file:${doc}`).locator('mark')).toHaveText([word, 'forest']);
+
+  // Opening a result: the file, with what was found selected (and scrolled to); ↓ from the field goes to the results.
+  await panel.getByTestId('search-input').fill(word);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await panel.getByTestId('search-input').press('ArrowDown');
+  await expect(panel.getByTestId('search-file-open').first()).toBeFocused();
   await panel.getByTestId(`search-file:${doc}`).getByTestId('search-match').click();
   await expect(page.getByTestId('editor')).toContainText('dense');
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(word);
@@ -38,7 +49,30 @@ test('search finds a phrase in every file and opens the file at the match', asyn
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
   await page.keyboard.type(` Urchins${id} too.`);
   await panel.getByTestId('search-input').fill(`urchins${id}`);
-  await expect(panel.getByTestId('search-summary')).toHaveText('1 match in 1 file.');
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
   await panel.getByTestId('search-case').check();
   await expect(panel.getByTestId('search-summary')).toHaveText(`Nothing found for “urchins${id}”.`);
+  await panel.getByTestId('search-input').fill(`Urchins${id}`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('1 match in 1 file.');
+});
+
+test('search lists the best files first, and more of them when asked', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const word = `limpet${id}`;
+  for (let i = 0; i < 32; i++) {
+    const path = `runs/limpets-${id}/n${String(i).padStart(2, '0')}.txt`;
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${`${word} `.repeat(i + 1)}\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const panel = page.getByTestId('search-panel');
+  await panel.getByTestId('search-input').fill(word);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 32 files, the best first.');
+  const files = panel.locator('[data-testid^="search-file:"]');
+  await expect(files).toHaveCount(30);
+  // The file with the word most often first.
+  await expect(files.first()).toHaveAttribute('data-testid', `search-file:runs/limpets-${id}/n31.txt`);
+  await panel.getByTestId('search-more-files').click();
+  await expect(files).toHaveCount(32);
+  await expect(panel.getByTestId('search-more-files')).toHaveCount(0);
 });

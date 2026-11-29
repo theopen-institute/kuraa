@@ -1,15 +1,18 @@
-// Search (docs/decisions/0089-preview-search-and-outline-are-components.md,
-// 0124): every text file of the workspace, and open documents as they are being
-// typed. Its host half searches (./search.ts), through the feature contract
-// alone: the workspace's files, read as text, and open documents as their rooms
-// have them now.
+// Search (docs/decisions/0089-preview-search-and-outline-are-components.md, 0124, 0154): every text file of the
+// workspace, and open documents as they are being typed. Its host half searches, through the feature contract alone:
+// by words, from an index it keeps of them (./workspace.ts), or for exact text, read from the files (./search.ts).
 //
-//   its routes   GET search?q=<phrase>&case=1
+//   its routes   GET search?q=<words, "phrases">&from=<n>   by words: a page of files, after the first n
+//                GET search?q=<text>&case=1                    the text exactly as typed (Match case)
 //   it writes    nothing
 import { defineFeature, type Json } from '@kuraa/feature-kit/host';
-import { badQuery, searchWorkspace } from './search.js';
+import { badQuery, searchExact } from './search.js';
+import { WorkspaceIndex } from './workspace.js';
 
-export type { SearchFile, SearchMatch, SearchResult } from './search.js';
+export type { SearchFile, SearchLine, SearchResult } from './search.js';
+
+/** The index is built this long after a workspace opens: not in the way of its opening. */
+const BUILD_AFTER_MS = 2000;
 
 export const searchFeature = defineFeature({
   id: 'search',
@@ -17,6 +20,15 @@ export const searchFeature = defineFeature({
   description: 'Search every file of the workspace (⇧⌘F).',
   onByDefault: true,
   open(ctx) {
+    const index = new WorkspaceIndex(ctx);
+    const stops = [
+      ctx.on('open', ({ path }) => index.opened(path)),
+      ctx.on('save', ({ path, text }) => index.saved(path, text)),
+      ctx.on('merge', ({ paths }) => index.changed(paths)),
+      ctx.on('disk', ({ paths, all }) => index.changed(paths, all)),
+    ];
+    const timer = setTimeout(() => void index.build().catch((e: unknown) => ctx.log(`could not index the workspace: ${(e as Error).message}`)), BUILD_AFTER_MS);
+    timer.unref?.();
     return {
       routes: [{
         method: 'GET',
@@ -25,9 +37,16 @@ export const searchFeature = defineFeature({
           const query = req.query.get('q') ?? '';
           const bad = badQuery(query);
           if (bad) return { status: 400, body: { message: bad } };
-          return { body: (await searchWorkspace(ctx, query, req.query.get('case') === '1')) as unknown as Json };
+          const from = Math.max(0, Number.parseInt(req.query.get('from') ?? '0', 10) || 0);
+          const result = req.query.get('case') === '1' ? await searchExact(ctx, query) : await index.search(query, from);
+          return { body: result as unknown as Json };
         },
       }],
+      async close() {
+        clearTimeout(timer);
+        for (const stop of stops) stop();
+        await index.close();
+      },
     };
   },
 });

@@ -1,14 +1,19 @@
 <script setup lang="ts">
-// Search across the workspace (⇧⌘F): every text file, and open documents as
-// they are being edited. Results are grouped by file, documents by their title;
-// choosing one opens the file at the match (the core's openMatch). Asked for
-// again while open, the field takes focus (0089). Its host half searches (0124).
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+// Search across the workspace (⇧⌘F): every text file, and open documents as they are being edited (0042, 0124).
+// By words (0154): files with every word, in any of its forms, best first, a page at a time, each with its best lines
+// (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
+// as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
+// found by its title or name alone opens at its start. ↓ and ↑ go through the results. Asked for again while open,
+// the field takes focus (0089).
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
-import type { SearchMatch, SearchResult } from './search.js';
+import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
+
+/** Lines shown for a file by words, until more are asked for. */
+const FIRST_LINES = 3;
 
 const query = ref('');
 const caseSensitive = ref(false);
@@ -16,7 +21,11 @@ const result = shallowRef<SearchResult | null>(null);
 const searched = ref('');
 const error = shallowRef<{ text: string; details: string | null } | null>(null);
 const searching = ref(false);
+const loadingMore = ref(false);
 const field = ref<HTMLInputElement | null>(null);
+const list = ref<HTMLElement | null>(null);
+/** Files whose every line is shown. */
+const open = reactive(new Set<string>());
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -35,6 +44,7 @@ async function search() {
     if (n !== asked) return;
     result.value = r;
     searched.value = q;
+    open.clear();
     error.value = null;
   } catch (e) {
     if (n === asked) error.value = props.ctx.explain(e);
@@ -46,7 +56,7 @@ async function search() {
 // As people type, after a pause; at once on Enter, or when the case choice changes.
 watch(query, () => {
   clearTimeout(timer);
-  timer = setTimeout(() => void search(), 300);
+  timer = setTimeout(() => void search(), 250);
 });
 watch(caseSensitive, () => void search());
 const focusField = () => {
@@ -60,11 +70,54 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 
-const count = computed(() => result.value?.files.reduce((n, f) => n + f.matches.length, 0) ?? 0);
+const words = computed(() => result.value?.mode === 'words');
+
+/** The next page of files found by words, after those listed. */
+async function more() {
+  const r = result.value;
+  if (!r || loadingMore.value) return;
+  const n = asked;
+  loadingMore.value = true;
+  try {
+    const next = (await props.ctx.request('GET', `search?q=${encodeURIComponent(searched.value)}&from=${r.files.length}`)) as unknown as SearchResult;
+    if (n !== asked) return;
+    const listed = new Set(r.files.map((f) => f.path));
+    result.value = { ...r, files: [...r.files, ...next.files.filter((f) => !listed.has(f.path))], truncated: next.truncated };
+  } catch (e) {
+    if (n === asked) error.value = props.ctx.explain(e);
+  } finally {
+    loadingMore.value = false;
+  }
+}
+const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-/** A match's line, in three parts: before, the phrase, after. */
-const parts = (m: SearchMatch) => [m.text.slice(0, m.column), m.text.slice(m.column, m.column + searched.value.length), m.text.slice(m.column + searched.value.length)];
-const open = (path: string, m: SearchMatch) => props.ctx.openMatch(path, { line: m.line, at: m.at, query: searched.value, caseSensitive: caseSensitive.value });
+const shown = (f: SearchFile) => (words.value && !open.has(f.path) ? f.lines.slice(0, FIRST_LINES) : f.lines);
+const hidden = (f: SearchFile) => (words.value && !open.has(f.path) ? f.lines.length - FIRST_LINES : 0);
+/** A line in parts, each found or not. */
+function parts(l: SearchLine): { text: string; found: boolean }[] {
+  const out: { text: string; found: boolean }[] = [];
+  let at = 0;
+  for (const [s, e] of l.marks) {
+    if (s > at) out.push({ text: l.text.slice(at, s), found: false });
+    out.push({ text: l.text.slice(s, e), found: true });
+    at = e;
+  }
+  if (at < l.text.length) out.push({ text: l.text.slice(at), found: false });
+  return out;
+}
+const openLine = (path: string, l: SearchLine) => props.ctx.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
+const openFile = (path: string) => props.ctx.openFile(path);
+
+/** ↓ and ↑ from the field and between results. */
+function move(e: KeyboardEvent, by: 1 | -1) {
+  const items = [...(list.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+  if (!items.length) return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) items[by === 1 ? 0 : items.length - 1]!.focus();
+  else if (i + by < 0) field.value?.focus();
+  else items[Math.min(i + by, items.length - 1)]!.focus();
+}
 </script>
 
 <template>
@@ -78,8 +131,9 @@ const open = (path: string, m: SearchMatch) => props.ctx.openMatch(path, { line:
         :aria-label="S.field"
         spellcheck="false"
         data-testid="search-input"
+        @keydown.down="move($event, 1)"
       >
-      <label class="search-case"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
+      <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
     </form>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">
       <span>{{ error.text }}</span>
@@ -90,23 +144,29 @@ const open = (path: string, m: SearchMatch) => props.ctx.openMatch(path, { line:
     </div>
     <p v-if="result && searched" class="muted pad search-summary" data-testid="search-summary">
       <template v-if="!result.files.length">{{ S.nothing(searched) }}</template>
-      <template v-else>{{ S.summary(count, result.files.length, result.truncated) }}</template>
+      <template v-else-if="words">{{ S.found(result.total ?? result.files.length, result.total == null && result.truncated) }}</template>
+      <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
     </p>
-    <p v-else-if="searching" class="muted pad">{{ S.searching }}</p>
-    <ol v-if="result" class="search-results" data-testid="search-results">
+    <p v-else-if="searching" class="muted pad search-summary">{{ S.searching }}</p>
+    <p v-else-if="!query.trim()" class="muted pad search-summary" data-testid="search-hint">{{ caseSensitive ? S.hintExact : S.hint }}</p>
+    <ol v-if="result" ref="list" class="search-results" data-testid="search-results" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
       <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
-        <div class="search-file-name" :title="f.path">
+        <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path)">
           <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>
-        </div>
+        </button>
         <ol class="search-matches">
-          <li v-for="(m, i) in f.matches" :key="i">
-            <button type="button" data-testid="search-match" @click="open(f.path, m)">
-              <span class="search-line">{{ m.line }}</span>
-              <span class="search-text">{{ parts(m)[0] }}<mark>{{ parts(m)[1] }}</mark>{{ parts(m)[2] }}</span>
+          <li v-for="l in shown(f)" :key="l.line">
+            <button type="button" data-testid="search-match" @click="openLine(f.path, l)">
+              <span class="search-line">{{ l.line }}</span>
+              <span class="search-text"><template v-for="(p, i) in parts(l)" :key="i"><mark v-if="p.found">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
             </button>
           </li>
         </ol>
+        <button v-if="hidden(f) > 0" type="button" class="search-more" data-testid="search-more" @click="open.add(f.path)">{{ S.moreLines(hidden(f), f.more) }}</button>
+      </li>
+      <li v-if="words && result.truncated" class="search-file">
+        <button type="button" class="search-more-files" :disabled="loadingMore" data-testid="search-more-files" @click="more">{{ loadingMore ? S.searching : S.moreFiles }}</button>
       </li>
     </ol>
   </div>
@@ -120,13 +180,15 @@ const open = (path: string, m: SearchMatch) => props.ctx.openMatch(path, { line:
 .search-summary { font-size: 12px; margin: 0; }
 .search-results { list-style: none; margin: 0; padding: 0 6px 12px; overflow: auto; flex: 1; }
 .search-file { margin-top: 8px; }
-.search-file-name { display: grid; padding: 2px 6px; }
+.search-file-name { display: grid; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 2px 6px; background: none; }
 .search-file-title { font-weight: 600; font-size: 13px; }
 .search-file-path { font-size: 11px; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
-.search-matches button:hover { background: var(--selected); }
+.search-results button:hover, .search-results button:focus-visible { background: var(--selected); }
 .search-line { color: var(--muted); min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .search-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
 .search-text mark { background: var(--accent-soft); color: inherit; border-radius: 2px; }
+.search-more { border: 0; background: none; padding: 2px 6px 2px calc(2.5em + 14px); font-size: 12px; color: var(--accent); }
+.search-more-files { width: 100%; font-size: 12px; padding: 4px 6px; }
 </style>

@@ -14,7 +14,8 @@ describe('R image recipe', () => {
     const { containerfile, context } = imageRecipe(undefined, ws());
     expect(containerfile).toContain(`FROM ${DEFAULT_IMAGE}\n`);
     expect(containerfile).toContain('RUN install2.r --error --skipinstalled evaluate jsonlite knitr ragg rmarkdown\n');
-    expect(context).toEqual({});
+    // pak's, as pinned (pak.test.ts).
+    expect(Object.keys(context!)).toEqual(['pak.sha256', 'install-pak.sh']);
   });
 
   it('can render documents: rmarkdown, pandoc, and Typst for PDFs (its release checked)', () => {
@@ -38,7 +39,7 @@ describe('R image recipe', () => {
     const { containerfile, context } = imageRecipe({ renv: true }, dir, undefined, true);
     expect(containerfile).toContain('COPY renv.lock /tmp/renv.lock');
     expect(containerfile).toContain('renv::restore(lockfile = "/tmp/renv.lock"');
-    expect(Object.keys(context!)).toEqual(['renv.lock']);
+    expect(Object.keys(context!)).toEqual(['pak.sha256', 'install-pak.sh', 'renv.lock']);
   });
 
   it('installs what the workspace asks for only where people may install packages (0136)', () => {

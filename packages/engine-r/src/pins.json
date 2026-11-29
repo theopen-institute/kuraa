@@ -1,4 +1,37 @@
 {
-  "$comment": "What the R image is built from (decision 0136): the default base image by the digest of its multi-architecture index, the tag kept to be read. node scripts/pin-images.mjs says what it points to now; --write pins it to that.",
-  "image": "docker.io/rocker/tidyverse:4.5@sha256:595cc85b8e8a59a23e224a241ea4289bf607d8e0d15e5a91490da684b7fdeacc"
+  "$comment": "What the R image is built from (decision 0136): the default base image by the digest of its multi-architecture index, the tag kept to be read; and pak, CRAN's release, with the SHA-256 of its source and of each Linux build pak's repository has of it, by architecture and R version (pak.ts). node scripts/pin-images.mjs says what they are now; --write pins them to that.",
+  "image": "docker.io/rocker/tidyverse:4.5@sha256:595cc85b8e8a59a23e224a241ea4289bf607d8e0d15e5a91490da684b7fdeacc",
+  "pak": {
+    "version": "0.11.2",
+    "source": {
+      "file": "pak_0.11.2.tar.gz",
+      "sha256": "7474043d33073a459ad5e7da1c0c066920a26707c5dc7d4c6c103a209d0a87a5"
+    },
+    "binaries": {
+      "x86_64": {
+        "3.5": "574faa41b3fc70645ab0c0abe6e8e9ddcc167ad38ae581be46c64b49629e0d11",
+        "3.6": "2e986527aeb097e59008060110e854f22c4fe202e17faa5d32d764dfade66a47",
+        "4.0": "111326a6920e70ff73278b2f307337bcff9ab8cd96e17b9edb60800b79d6cf31",
+        "4.1": "027f7bc6ba680506a8d33c3d6c352835a70682070818635c49b068e547cae646",
+        "4.2": "fdb09f2fafb3bebb34ea388684eff4b09228bdf1bef0ae16d34ce921cd3d1b8a",
+        "4.3": "0eb6a69c0a913646af9fac79bc2651f3260e311d1fcae074fd412de34e747f3a",
+        "4.4": "d9aa36262b7d34e59b87b241eec5c478e8c429027c57b9517fc6a1eff68829c8",
+        "4.5": "cd004d4c89612da151e0a6a8b72b5145667ace8b79f7dd8d1eedbb1578dd821e",
+        "4.6": "21db0b9bc1e7592ea57eee7b3c82161f8e9b38c504f6b34b62b921983dfd2d41",
+        "4.7": "5464370dfcf9ea1d3ed1216c7f236f3c7b01414475e8b22560b87a22cc503900"
+      },
+      "aarch64": {
+        "3.5": "38007ee814c344a8fdb59a9a270066652fbd957bc857d4350b15c13c8cdc7424",
+        "3.6": "854b32f0a03920dafbe64ea6a044b240cc339cb74db13993d4475bd318c7e05f",
+        "4.0": "a9432f054e6788968e397c6332d749ae555b06c2c6a8f3b675285f5fcbab3472",
+        "4.1": "4b0a9a2d31981fd446bb4627a16048a4c61f363d807277ec66091df34e1c5df2",
+        "4.2": "cc40dc16144e143492793aad65e943ce6e8b0605c07d2651a7b2bdf3f7e19d9a",
+        "4.3": "a4257a12f455e841ee66c30f510d2dd9d8bbc979c068e5a457d2605704d6a11e",
+        "4.4": "d222870e724256e8e0c1456aa57f9a7064e5de7a39b6f4ec00d364d8a4af6fc2",
+        "4.5": "7bcc554a2661fae1d02092e9826bb0f3ee455b16e284b5af8c14e88af4c034cd",
+        "4.6": "8993bc304aa4aab2165ad1f9acb33986c9f754c1f985bc9a186348cf57280035",
+        "4.7": "0ece7c5054390d97d67a763bd0f2ce3e75778d6faaf21f40ba76e567394457b2"
+      }
+    }
+  }
 }

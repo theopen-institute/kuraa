@@ -1,14 +1,15 @@
 // Pins what the app pulls when code first runs (0136): the base images of the R
 // engine and of TinyTeX's installer, each by the digest of its multi-architecture
-// index (so arm64 and amd64 both take it). Each pin is in a pins.json beside the
-// code that uses it; without one, whatever a registry published under a name
-// next would be taken silently.
+// index (so arm64 and amd64 both take it), and pak, by version and SHA-256. Each
+// pin is in a pins.json beside the code that uses it; without one, whatever a
+// registry published under a name next would be taken silently.
 //
 // Updating them is a step taken on purpose: this asks each registry what the
-// names point to now, checks what it is handed (a digest is the SHA-256 of the
-// index it names, which lists both architectures), and says what would change;
-// --write writes it. Then build an image with it (the Podman tests do) before
-// committing.
+// names point to now, and CRAN which pak is released, checks what it is handed
+// (a digest is the SHA-256 of the index it names, which lists both
+// architectures; each pak file is downloaded and summed), and says what would
+// change; --write writes it. Then build an image with it (the Podman tests do)
+// before committing.
 //
 //   node scripts/pin-images.mjs            what each pin is, and what it would be now
 //   node scripts/pin-images.mjs --write    pin to what the names point to now
@@ -22,7 +23,7 @@ import { fileURLToPath, URL } from 'node:url';
 const fetch = globalThis.fetch;
 
 const ROOT = join(import.meta.dirname, '..');
-/** The files with pins: each pins `image`, an image name with its digest. */
+/** The files with pins, and what each pins: `image` (an image name with its digest), `pak`. */
 export const PIN_FILES = ['packages/engine-r/src/pins.json', 'packages/tool-tinytex/src/pins.json'];
 
 const INDEX_TYPES = ['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json'];
@@ -76,6 +77,45 @@ export async function currentDigest(ref) {
   return digest;
 }
 
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+async function get(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** An R repository's PACKAGES, as records. */
+const records = (text) => text.split(/\n\s*\n/).filter((r) => r.trim()).map((r) => Object.fromEntries(r.split('\n').filter((l) => /^\S+:/.test(l)).map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()])));
+
+/**
+ * pak as pinned: CRAN's release and its source's SHA-256, and the SHA-256 of
+ * each Linux build pak's own repository has of it, by architecture and R
+ * version (packages/engine-r/src/pak.ts names the files as that repository
+ * does). Each file is downloaded and summed here; a build whose sum is not what
+ * the repository's index says stops this.
+ */
+export async function currentPak() {
+  const cran = records((await get('https://cloud.r-project.org/src/contrib/PACKAGES')).toString('utf8')).find((r) => r.Package === 'pak');
+  if (!cran) throw new Error('CRAN lists no pak');
+  const version = cran.Version;
+  const source = { file: `pak_${version}.tar.gz`, sha256: sha256(await get(`https://cloud.r-project.org/src/contrib/pak_${version}.tar.gz`)) };
+  const binaries = {};
+  for (const arch of ['x86_64', 'aarch64']) {
+    binaries[arch] = {};
+    const index = records((await get(`https://r-lib.github.io/p/pak/stable/source/linux-gnu/${arch}/src/contrib/PACKAGES`)).toString('utf8'));
+    for (const r of index) {
+      const m = /^pak_(.+)_R-(\d+)-(\d+)_(.+)-linux-gnu\.tar\.gz$/.exec(r.File ?? '');
+      if (!m || m[1] !== version || m[4] !== arch) continue;
+      const got = sha256(await get(`https://r-lib.github.io/p/pak/stable/linux-gnu/${arch}/${r.File}`));
+      if (got !== r.Sha256) throw new Error(`${r.File}: its sum is ${got}, and pak's repository says ${r.Sha256}`);
+      binaries[arch][`${m[2]}.${m[3]}`] = got;
+    }
+    if (!Object.keys(binaries[arch]).length) stderr.write(`pak's repository has no build of pak ${version} for ${arch}: images will build it from its source\n`);
+  }
+  return { version, source, binaries };
+}
+
 async function main() {
   const write = argv.includes('--write');
   let changed = 0;
@@ -89,6 +129,17 @@ async function main() {
       else {
         stdout.write(`${file}: ${name} is pinned to ${digest ?? 'nothing'}; now ${now}\n`);
         pins.image = `${name}@${now}`;
+        changed++;
+      }
+    }
+    if (pins.pak) {
+      const now = await currentPak();
+      const was = { version: pins.pak.version, source: pins.pak.source, binaries: pins.pak.binaries };
+      const builds = Object.values(now.binaries).reduce((n, b) => n + Object.keys(b).length, 0);
+      if (JSON.stringify(now) === JSON.stringify(was)) stdout.write(`${file}: pak ${was.version} is pinned, CRAN's release (its source and ${builds} builds as they are now)\n`);
+      else {
+        stdout.write(`${file}: pak ${was.version} is pinned; now ${now.version} (source ${now.source.sha256}, ${builds} builds)\n`);
+        pins.pak = now;
         changed++;
       }
     }

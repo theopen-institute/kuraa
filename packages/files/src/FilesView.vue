@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
 // it there (in that folder, moved if it was elsewhere), onto a folder to put
 // it in at the end, or onto the space below the files for the top level.
 // A move is a rename; a place, the folder's order (both saved, as everything is).
-// The drag itself is Pragmatic drag and drop's (0159): what is dragged is kept in
+// The drag itself is Pragmatic drag and drop's (0161): what is dragged is kept in
 // the page (`{ kind: DRAGGED, path }`), never in the drag's data, so a drag from
 // another window is not one of ours; where a row would land is its tree-item
 // hitbox's, and the rows are attached as they are drawn (TreeFolder's `v-drag`).

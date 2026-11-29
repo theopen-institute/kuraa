@@ -6,7 +6,7 @@
 // without spaces (Chinese, Japanese), each character is one, as word
 // processors count them. A run of Thai, Lao, Khmer or Burmese is one word for
 // now: telling their words apart takes a dictionary, which the hub's Node does
-// not have, and counts must be the same in the hub and the page (0156).
+// not have, and counts must be the same in the hub and the page (0158).
 import type { Node as PMNode } from 'prosemirror-model';
 
 /** Letters or digits, with apostrophes and hyphens inside; or one character of a script written without spaces. */

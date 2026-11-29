@@ -1,4 +1,4 @@
-# 0157 · Tables on prosemirror-tables
+# 0159 · Tables on prosemirror-tables
 
 > Follows [0040](0040-writing-in-the-editor.md) (tables in the editor, and why prosemirror-tables
 > was not used then), [0102](0102-grid-tables.md) (grid tables) and

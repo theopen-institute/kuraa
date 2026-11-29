@@ -269,7 +269,7 @@ test('a single document rendered to EPUB too, Markdown and R Markdown (0106)', a
   }
 });
 
-test('the last row in a folder, dragged left of its indent, lands after the folder (0159)', async ({ page }) => {
+test('the last row in a folder, dragged left of its indent, lands after the folder (0161)', async ({ page }) => {
   const folder = `out-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/inner/x.md`, 'Ex')).status).toBe(201);
   expect((await doc(`${folder}/inner/y.md`, 'Why')).status).toBe(201);

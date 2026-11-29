@@ -1,4 +1,4 @@
-// What devices send each other is checked for shape by zod schemas (0161): the pieces they share.
+// What devices send each other is checked for shape by zod schemas (0163): the pieces they share.
 // Signatures cover bodies built from the fields (records.ts, kel.ts, policy.ts), never the JSON as
 // sent, so a schema says only what is taken; what it does not know of is left out.
 import { z } from 'zod';

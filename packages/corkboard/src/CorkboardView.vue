@@ -137,7 +137,7 @@ const statuses = computed(() => [...new Set([...DEFAULT_STATUSES, ...Object.valu
 const labels = computed(() => [...new Set(Object.values(cards.value.documents).map((c) => c.label).filter((s): s is string => !!s))]);
 
 // Arranging: dragged between cards (before or after one, by the side the pointer is on) or rows (above or below).
-// The drag is Pragmatic drag and drop's (0159): what is dragged is kept in the page, by this board, so only this
+// The drag is Pragmatic drag and drop's (0161): what is dragged is kept in the page, by this board, so only this
 // board's cards and rows are taken; the one last pointed at stays where it lands while the pointer is between two
 // (sticky), as long as it is on the board (a drop target itself, for that).
 const board = Symbol('board');

@@ -525,7 +525,7 @@ describe('what a feature keeps on this device (0125)', () => {
   });
 });
 
-// The contract's shape as a zod schema (0160): each way a feature can be wrong, in the words it is refused with.
+// The contract's shape as a zod schema (0162): each way a feature can be wrong, in the words it is refused with.
 describe('the feature contract, checked', () => {
   const room = marksFeature.room!;
   const wrong: [string, unknown, string][] = [

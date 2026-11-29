@@ -192,7 +192,7 @@ describe('records a device makes about itself', () => {
 });
 
 describe('a workspace’s policy, on a device (0066)', () => {
-  it('none, with no genesis pinned: nothing about it is changed (0161: workspaces from before 0066 are no longer read)', async () => {
+  it('none, with no genesis pinned: nothing about it is changed (0163: workspaces from before 0066 are no longer read)', async () => {
     const { id } = repo();
     const ws = await id.found();
     const [adaP, cyP] = [identity(), identity()];
@@ -238,7 +238,7 @@ describe('clashes, on a device (0078)', () => {
   });
 });
 
-describe('records of kinds no longer made (0078, 0161)', () => {
+describe('records of kinds no longer made (0078, 0163)', () => {
   it('are refused cleanly: an attestation, a trustee rotation, a rotation from before naming trustees', () => {
     // An attestation, as an older device would pass one on.
     const attestation = { v: 1, id: 'aa'.repeat(32), claim: 'email:bo@uni.edu', verifier: hex(cy), at: 1, expires: 2, sig: 'ab'.repeat(64) };
@@ -250,7 +250,7 @@ describe('records of kinds no longer made (0078, 0161)', () => {
     const next = crypto.keyPair();
     const trot = { ...rotate(p.events, p.recovery, next, []), t: 'trot', vouches: [] };
     expect(readEvent(trot)).toBeNull();
-    // A rotation that named trustees (with the recovery key, before 0078): no longer read (0161).
+    // A rotation that named trustees (with the recovery key, before 0078): no longer read (0163).
     const r = rotate(p.events, p.recovery, next, []);
     const trustees = { threshold: 1, ids: ['bb'.repeat(32)] };
     const body = ['kuraa-identity', 1, 'rot', r.id, r.seq, r.prior, r.key, r.next, '', 'trustees', 1, trustees.ids.join(','), r.at].join('\0');

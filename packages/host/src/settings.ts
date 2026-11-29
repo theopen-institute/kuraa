@@ -96,7 +96,7 @@ export const isSize = (s: string) => (parseSize(s) ?? 0) > 0;
 /** host:port, as Hyperswarm's bootstrap nodes are named. */
 export const isHostPort = (s: string) => /^[^\s:/]+:\d{1,5}$/.test(s) && Number(s.split(':')[1]) <= 65535;
 
-// Settings as zod schemas (0160), one for each field, made two ways: strictly (what the app saves), where a value
+// Settings as zod schemas (0162), one for each field, made two ways: strictly (what the app saves), where a value
 // that is there but wrong is refused in plain words; and leniently (a file on disk), where it is the default, and a
 // list's wrong items are passed over. Either way, what is not of the right kind at all (a word for a flag, a number
 // for a folder) is as if not said, and empty text or an empty field is none.

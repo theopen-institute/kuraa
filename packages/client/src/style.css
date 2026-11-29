@@ -198,7 +198,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
 .prose table { border-collapse: collapse; margin: 0 0 1em; }
 .prose td, .prose th { border: 1px solid var(--border); padding: 4px 8px; }
-/* Cells selected together (prosemirror-tables' cell selection: 0157); the text's own selection is hidden meanwhile. */
+/* Cells selected together (prosemirror-tables' cell selection: 0159); the text's own selection is hidden meanwhile. */
 .prose .selectedCell { background: var(--accent-soft); }
 .prose img { max-width: 100%; }
 .prose a { color: var(--accent); }

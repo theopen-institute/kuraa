@@ -43,7 +43,7 @@ describe('merging documents', () => {
       .toBe(doc('The samples were collected in early spring. They were frozen.'));
   });
 
-  it('merges two changes to one paragraph written without spaces, not as a conflict (0156)', () => {
+  it('merges two changes to one paragraph written without spaces, not as a conflict (0158)', () => {
     // Both in one sentence, between the same punctuation.
     const p = '潮の満ち引きを一年間測った。';
     expect(merge(doc(p), doc(p.replace('一年間', '二年間')), doc(p.replace('測った', '記録した')))).toEqual({

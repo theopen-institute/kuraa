@@ -25,7 +25,7 @@ describe('filenames from titles', () => {
     expect(slugify('😀 🌊')).toBe('untitled');
   });
 
-  it('writes a title in another script in Latin letters (0156)', () => {
+  it('writes a title in another script in Latin letters (0158)', () => {
     expect(slugify('Война и мир')).toBe('voyna-i-mir');
     expect(slugify('Ελληνική ιστορία')).toBe('elliniki-istoria');
     expect(slugify('中文标题')).toBe('zhongwenbiaoti');

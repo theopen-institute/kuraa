@@ -1,4 +1,4 @@
-# 0161 · Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries
+# 0163 · Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries
 
 > Supersedes in part [0078](0078-restrictive-wins.md) (workspaces from before 0066 founded again,
 > and the operations retired then read so a history that has them stays whole) and

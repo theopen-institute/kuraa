@@ -84,7 +84,7 @@ describe('settings', () => {
     expect(() => settingsFrom({ dataDir: 'data' }, true)).toThrow(/whole path/);
   });
 
-  // Each field's schema (0160): strictly, what is wrong said in its own words; leniently, the default.
+  // Each field's schema (0162): strictly, what is wrong said in its own words; leniently, the default.
   const wrong: [Record<string, unknown>, string, Partial<typeof DEFAULT_SETTINGS>][] = [
     [{ memory: '4 apples' }, 'The memory limit should be a size such as 4g or 512m, not “4 apples”.', { memory: null }],
     [{ disk: '-1g' }, 'The disk limit should be a size such as 2g or 500m, not “-1g”.', { disk: null }],
@@ -102,7 +102,7 @@ describe('settings', () => {
     expect(settingsFrom(given)).toEqual({ ...DEFAULT_SETTINGS, ...lenient });
   });
 
-  // What is not of the right kind at all is as if not said, strictly too (as before 0160).
+  // What is not of the right kind at all is as if not said, strictly too (as before 0162).
   it.each([
     [{ runCode: 'no' }, { runCode: true }],
     [{ allowInstalls: 0 }, { allowInstalls: true }],

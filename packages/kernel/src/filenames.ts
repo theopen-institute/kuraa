@@ -17,7 +17,7 @@
 // - Unique in its folder whatever the extension (notes.md and notes.Rmd would
 //   both render to notes.html): a number is added, notes-2.
 // - Other scripts written in Latin letters first (any-ascii: Война и мир →
-//   voyna-i-mir, 東京 → dongjing; 0156), so a title in any script names its file.
+//   voyna-i-mir, 東京 → dongjing; 0158), so a title in any script names its file.
 // - A title with no letters or digits at all (or only emoji) gets "untitled".
 import anyAscii from 'any-ascii';
 

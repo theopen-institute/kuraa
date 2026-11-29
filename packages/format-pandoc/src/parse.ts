@@ -624,7 +624,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
   function table(node: MdNode): PMNode {
     const align = ((node.align as (string | null)[] | undefined) ?? []).map((a) => (a ? a[0] : '-')).join('');
     const cells = (node.children ?? []).map((row) => (row.children ?? []).map((cell) => convertInlines(cell, [])));
-    // Every row as wide as the widest, as it is written (a short row's cells empty), so the editor's tables are whole (0157).
+    // Every row as wide as the widest, as it is written (a short row's cells empty), so the editor's tables are whole (0159).
     const cols = Math.max(1, ...cells.map((r) => r.length));
     const rows = cells.map((row, ri) =>
       n.table_row!.create(null, Array.from({ length: cols }, (_, c) => n.table_cell!.create({ header: ri === 0 }, row[c] ?? []))),

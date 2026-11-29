@@ -131,7 +131,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
   dl_term: { content: 'inline*', defining: true, parseDOM: [{ tag: 'dt' }], toDOM: () => ['dt', 0] },
   dl_def: { attrs: { loose: { default: false } }, content: 'block+', defining: true, parseDOM: [{ tag: 'dd' }], toDOM: () => ['dd', 0] },
 
-  // tableRole: what each is to prosemirror-tables, which edits them (0157).
+  // tableRole: what each is to prosemirror-tables, which edits them (0159).
   table: {
     // widths: a grid table's columns' widths as written (their dashes), kept for writing it again (0102); '' for a pipe table.
     attrs: { align: { default: '' }, caption: { default: '' }, captionBefore: { default: false }, widths: { default: '' } },

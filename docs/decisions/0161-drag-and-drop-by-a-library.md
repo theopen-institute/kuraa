@@ -1,4 +1,4 @@
-# 0159 · Drag and drop by a library
+# 0161 · Drag and drop by a library
 
 > Follows [0093](0093-order-and-compile-over-folders.md) (arranging in the file tree),
 > [0096](0096-corkboard-and-outline.md) (the corkboard and the outline),

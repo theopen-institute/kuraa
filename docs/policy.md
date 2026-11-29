@@ -31,7 +31,7 @@ person's, whatever vouches for it).
 | `rules` | the version of these rules the workspace is judged by (13; none: 12) | the owner ([0121](decisions/0121-server-review.md)) |
 
 Operations made before [0078](decisions/0078-restrictive-wins.md) are no longer read
-([0161](decisions/0161-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
+([0163](decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
 genesis, an operation naming someone by email (`email:`), and a join by a grant from before links
 were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`), trustee rotations
 (`trot`), or rotations naming trustees. Each is refused as a record of no known kind.
@@ -245,7 +245,7 @@ when it does (`admit`), and a link revoked is unlinked.
 
 A workspace with no genesis pinned has no policy: it counts no operation, and none can be made in
 it. Workspaces from before 0066 were such, and were founded again by their owners (0078); since
-[0161](decisions/0161-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
+[0163](decisions/0163-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
 not founded again.
 
 ## What it does not decide

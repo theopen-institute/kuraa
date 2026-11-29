@@ -20,7 +20,7 @@ import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { admittedGrantMessage, evaluate, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
 
-/** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0161). */
+/** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
   Buffer.from(['kuraa-grant/2', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
 
@@ -178,7 +178,7 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, server?: number): Po
       const g = spec.role === 'server' ? WORKSPACE : GROUPS[spec.group]!;
       // A server's link: of its own (shared with admit-server's); a person's join by a link for a server, one of the people's.
       const link = server !== undefined ? SERVER_LINKS[spec.link]! : LINKS[spec.link % LINKS.length]!;
-      // A grant since links are let in by (counting only for whom a device in let in), or one from before (no longer read: 0161).
+      // A grant since links are let in by (counting only for whom a device in let in), or one from before (no longer read: 0163).
       const message = spec.admitted ? admittedGrantMessage : grantBefore;
       const grant = crypto.sign(message(WS, ctx.pin, link, g, spec.role, spec.once, 0, ISSUER), people[spec.granter]!.key.secretKey).toString('hex');
       return { t: 'join', group: g, role: spec.role, link, once: spec.once, granter: people[spec.granter]!.key.publicKey.toString('hex'), grant, expires: 0, issuer: ISSUER };

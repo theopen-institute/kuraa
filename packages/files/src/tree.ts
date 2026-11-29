@@ -155,12 +155,12 @@ export interface TreeContext {
   folderMarks: Ref<Map<string, { readers?: string; writers?: string }>>;
   /** The right-click menu for a file, a folder, or the top level (''). */
   contextMenu(e: MouseEvent, path: string, kind: 'file' | 'folder' | 'top'): void;
-  /** An element of a row attached to the drag (0159), as it is drawn: its cleanup, as it goes. */
+  /** An element of a row attached to the drag (0161), as it is drawn: its cleanup, as it goes. */
   attachRow(el: HTMLElement, get: () => DropAt): () => void;
 }
 
 /**
- * What a drag of the tree carries (0159: Pragmatic drag and drop's, kept in the page, never in the drag's data):
+ * What a drag of the tree carries (0161: Pragmatic drag and drop's, kept in the page, never in the drag's data):
  * `{ kind: DRAGGED, path }`. The sidebar's header takes it too (to the top level), by this kind.
  */
 export const DRAGGED = 'kuraa-path';

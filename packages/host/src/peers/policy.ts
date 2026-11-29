@@ -88,7 +88,7 @@ export type Role = 'admin' | 'member';
 export type JoinRole = Role | 'server';
 
 export type PolicyOp =
-  /** `legacy`: always false, as every genesis has said since 0066 (0161: workspaces from before are no longer read). */
+  /** `legacy`: always false, as every genesis has said since 0066 (0163: workspaces from before are no longer read). */
   | { t: 'genesis'; admins: string[]; legacy: false }
   | { t: 'grant'; group: string; who: string; role: Role }
   | { t: 'revoke'; group: string; who: string; cutoff?: string[] }
@@ -201,7 +201,7 @@ export const opHash = (workspace: string, op: PolicyOp, parents: string[], signe
  * saying that a join by it counts only for whom a device in the workspace let in
  * by the link. Whether the link had expired is that device's to say, as it lets
  * them in. (The two grants before it, `kuraa-grant` and `kuraa-grant/2`, are no
- * longer read: 0161.)
+ * longer read: 0163.)
  */
 export const admittedGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
   Buffer.from(['kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
@@ -305,7 +305,7 @@ const cutoff = sortedUnique(commit).optional();
 const who = z.string().regex(whoTest);
 const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
 
-/** A policy operation as it travels (0161), checked for shape (not for who may make it). */
+/** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
   z.object({ t: z.literal('grant'), group, who, role }),

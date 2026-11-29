@@ -144,7 +144,7 @@ describe('invites and pairing, under a policy', () => {
     // Made never to expire, or by another device: the grant no longer holds.
     expect(await id.refuseGrant({ ...l, expires: 0 })).toBe('the link is not signed by the person it names');
     expect(await id.refuseGrant({ ...l, issuer: { key: 'cd'.repeat(32), name: 'x' } })).toBe('the link is not signed by the person it names');
-    // A grant from before 0071, which signed neither, is no longer read (0161); a link with none, made by an older kuraa: ask for a new one.
+    // A grant from before 0071, which signed neither, is no longer read (0163); a link with none, made by an older kuraa: ask for a new one.
     const g = l.grant!;
     const { linkKey: _key, ...before } = g;
     void _key;

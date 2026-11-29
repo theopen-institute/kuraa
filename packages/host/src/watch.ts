@@ -1,6 +1,6 @@
 // Watching a workspace's folder for changes made outside the app (host.ts's
 // startWatcher): every file and folder in it, by its path from the top. Through
-// chokidar (0160), which watches as this did by hand before:
+// chokidar (0162), which watches as this did by hand before:
 //
 // On macOS and Windows, the system's own recursive watching (fs.watch with
 // `recursive`: FSEvents, ReadDirectoryChangesW), which follows paths. Not on

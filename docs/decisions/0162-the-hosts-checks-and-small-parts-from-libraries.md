@@ -1,4 +1,4 @@
-# 0160 · The host's checks, and small parts, from libraries
+# 0162 · The host's checks, and small parts, from libraries
 
 > Follows [0136](0136-what-a-review-of-the-whole-application-found.md) (what a request may send, and
 > the static files' folder), [0127](0127-a-tauri-shell.md) (watching each folder on Linux) and

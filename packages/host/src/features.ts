@@ -77,7 +77,7 @@ export function nameMatches(pattern: string, name: string): boolean {
 const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
 
 /**
- * One feature's own shape, as the contract says it (0160): each message what follows the feature's name, said as
+ * One feature's own shape, as the contract says it (0162): each message what follows the feature's name, said as
  * `the feature "marks"` (or `a feature`, without a good id). What depends on other features (an id or a suffix
  * taken, what requires what) is checked by checkFeatures.
  */

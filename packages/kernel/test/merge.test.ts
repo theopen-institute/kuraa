@@ -1,4 +1,4 @@
-// Prose merged word by word, in any script (0025, 0156).
+// Prose merged word by word, in any script (0025, 0158).
 import { describe, expect, it } from 'vitest';
 import { mergeWords, wordTokens } from '../src/index.js';
 

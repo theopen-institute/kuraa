@@ -178,7 +178,7 @@ export function mergeLines(base: string, a: string, b: string, sides: [MergeSide
 export const countMarkers = (text: string): number => (text.match(/^<<<<<<< /gm) ?? []).length;
 
 /**
- * Scripts written without spaces between words (0156): Chinese, Japanese, Yi;
+ * Scripts written without spaces between words (0158): Chinese, Japanese, Yi;
  * Thai, Lao, Khmer, Burmese and the other scripts of South-East Asia that put no
  * space between words. (Korean, Tibetan and Ethiopic mark their words.) With
  * Japanese's long-vowel mark, which is in no script of its own.

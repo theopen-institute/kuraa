@@ -153,7 +153,7 @@ const anyRecord = z.object({
   personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent,
 });
 
-/** A record as it travels (0161), checked for shape, each kind with what it carries; its signatures are checked after. */
+/** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('add') }),
   anyRecord.extend({ kind: z.literal('remove') }),

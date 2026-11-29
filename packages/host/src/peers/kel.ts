@@ -107,7 +107,7 @@ export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publi
 const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: hexKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
 const rotation = inception.extend({ t: z.literal('rot'), id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });
 
-/** An event as it travels (0161): of a kind known, signed by the key it names. A trustee rotation (`trot`, before 0078) is none. */
+/** An event as it travels (0163): of a kind known, signed by the key it names. A trustee rotation (`trot`, before 0078) is none. */
 export const keyEvent = z.discriminatedUnion('t', [inception, rotation])
   .refine(({ sig, ...rest }) => crypto.verify(Buffer.from(body(rest)), Buffer.from(sig, 'hex'), Buffer.from(rest.key, 'hex')));
 

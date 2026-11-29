@@ -94,7 +94,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md');
   await page.getByTestId('set-filter-remove:0').click();
   await expect.poll(rowsIn(page)).toBe('milk.md call-the-plumber.md report.md');
-  // Dragged, while no sort is chosen (0159): Call the plumber onto the top of Buy milk's row, above it, kept in the
+  // Dragged, while no sort is chosen (0161): Call the plumber onto the top of Buy milk's row, above it, kept in the
   // folder's order.
   await page.getByTestId(`set-row:${folder}/call-the-plumber.md`).dragTo(page.getByTestId(`set-row:${folder}/milk.md`), { sourcePosition: { x: 2, y: 6 }, targetPosition: { x: 2, y: 2 } });
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md milk.md report.md');

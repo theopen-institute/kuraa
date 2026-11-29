@@ -13,7 +13,7 @@
 // page can ask the spell checker (the desktop app), as the menu it takes the
 // place of would have had them. ⌥⌘T (or Insert table) makes an empty table.
 //
-// The editing is prosemirror-tables' (0157): selecting cells, the arrows between
+// The editing is prosemirror-tables' (0159): selecting cells, the arrows between
 // them, clearing selected cells, pasting cells, and adding and deleting rows and
 // columns as steps on the rows and cells they touch, so a collaborator typing in
 // another cell keeps what they type. What is Pandoc's is ours: the first row is

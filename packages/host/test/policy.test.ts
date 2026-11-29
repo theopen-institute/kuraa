@@ -153,7 +153,7 @@ describe('a workspace’s policy', () => {
     }
   });
 
-  it('reads no legacy genesis, seal, verifier, witness, email entry or join from before links were let in by (0161)', () => {
+  it('reads no legacy genesis, seal, verifier, witness, email entry or join from before links were let in by (0163)', () => {
     const admins = [ada.id];
     expect(readOp({ t: 'genesis', admins, legacy: false })).toEqual({ t: 'genesis', admins, legacy: false });
     expect(readOp({ t: 'genesis', admins, legacy: true })).toBeNull();

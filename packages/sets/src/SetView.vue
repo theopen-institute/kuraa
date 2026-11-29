@@ -260,7 +260,7 @@ async function makeAgain() {
 // Arranging, while no sort is chosen: a row dragged above or below another, or moved by Alt+↑/↓ past the row shown
 // above or below it (rows filtered out keep their places among the rest).
 const arrangeable = computed(() => !set.value?.list.sort);
-// The drag is Pragmatic drag and drop's (0159): what is dragged is kept in the page, by this list, so only its own
+// The drag is Pragmatic drag and drop's (0161): what is dragged is kept in the page, by this list, so only its own
 // rows are taken; the row last pointed at stays where it lands while the pointer is between two (sticky), as long as
 // it is on the list (a drop target itself, for that).
 const list = Symbol('set');

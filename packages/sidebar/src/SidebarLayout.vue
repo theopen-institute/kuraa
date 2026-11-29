@@ -104,7 +104,7 @@ function clear() {
   input.value?.focus();
 }
 
-// A file or folder dragged onto the header: to the top level. A drag of the file tree's (0159: Pragmatic drag and
+// A file or folder dragged onto the header: to the top level. A drag of the file tree's (0161: Pragmatic drag and
 // drop's) carries `{ kind: 'kuraa-path', path }`, kept in this page: a drag from another window of the app, whose path
 // would name a file of the workspace it came from (0136), is not one, and is not taken.
 const DRAGGED = 'kuraa-path';

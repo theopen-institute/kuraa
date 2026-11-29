@@ -1,4 +1,4 @@
-// What the shape checks of what devices send each other accept and refuse (0161): policy operations
+// What the shape checks of what devices send each other accept and refuse (0163): policy operations
 // (readOp), identity events (readEvent), records (readRecord), branches and run outputs (readHeads,
 // readOutputs). Written against the hand-written checks before they became zod schemas, so the two
 // accept and refuse the same. Inputs are as JSON carries them. Where a check is followed by a

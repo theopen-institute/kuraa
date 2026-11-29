@@ -5,6 +5,7 @@ import { movedBy, rewriteReferences } from '@kuraa/kernel';
 import { pandocReferences } from '../src/references.js';
 import { pandocMarkdown as md } from '../src/index.js';
 import { displayWidth, writeGrid } from '../src/grid.js';
+import { hasPandoc, pandocAst } from '../../../tests/format-helpers.js';
 
 const targets = (text: string) => pandocReferences(text).map((r) => [r.kind, r.target, text.slice(r.from, r.to)]);
 
@@ -97,5 +98,83 @@ describe('pandoc references', () => {
     const pipe = '| a | b |\n|---|---|\n| ![x](f/a.png) | 2 |\n';
     expect(pandocReferences(pipe)[0]!.column).toBeUndefined();
     expect(rewriteReferences(pipe, pandocReferences(pipe), 'd.md', 'd.md', moved)).toBe(pipe.replace('f/a.png', 'figures/2024/a.png'));
+  });
+
+  describe('within a simple or a multiline table, whose columns are where their dashes are (0136)', () => {
+    const simple = [
+      '  Name    Link                  Note',
+      '-------  --------------------  -----',
+      '  one    [a](f/a.md)           x',
+      '  two    ![b](f/b.png) and c   y',
+      '  three                        z',
+      '  four   [d](f/d.md)',
+      '',
+      'Table: With a [caption](f/c.md).',
+      '',
+    ].join('\n');
+    // What is wide (a character of Chinese is two columns) counts as it is shown.
+    const wide = 'Name     Link          Note\n-------  ------------  -----\none      [a](f/a.md)   x\n湾       [b](f/b.md)   y\n湾湾湾湾 [c](f/c.md)   湾\n';
+    const multiline = [
+      '--------------------------------------',
+      'Name     Link             Note',
+      '-------  ---------------  -----------',
+      'one      [a](f/a.md)      x and',
+      '         more             words',
+      '',
+      'two      ![b](f/b.png)    y',
+      '--------------------------------------',
+      '',
+    ].join('\n');
+    const inDiv = `::: note\n${wide}:::\n`;
+    const last = '  a     b\n-----  -----\n  1    [l](f/a.md) more\n';
+    /** What Pandoc reads, the targets as they will be once moved, and without the widths of columns (a multiline table's change as it widens). */
+    const read = (text: string, from: string, to: string) => JSON.parse(JSON.stringify(pandocAst(text), (key, value: unknown) => {
+      if (value && typeof value === 'object' && (value as { t?: string }).t === 'ColWidth') return 'width';
+      return from && typeof value === 'string' && value.startsWith(from) ? to + value.slice(from.length) : value;
+    }));
+    const moving = (text: string, from: string, to: string) => {
+      const out = rewriteReferences(text, pandocReferences(text), 'd.md', 'd.md', movedBy([[from, to]]))!;
+      expect(out).not.toBeNull();
+      expect(md.serialize(md.parse(out).doc)).toBe(out.replace(/\n*$/, '\n'));
+      if (hasPandoc) expect(read(out, '', '')).toEqual(read(text, `${from}/`, `${to}/`));
+      return out;
+    };
+
+    it('keeps each cell in its column as a target grows or shrinks: room in the cell first, then the column widened before the next', () => {
+      for (const text of [simple, wide, multiline, inDiv, last]) {
+        const longer = moving(text, 'f', 'figures/2024');
+        moving(longer, 'figures/2024', 'f');
+        moving(text, 'f', 'g');
+      }
+      expect(moving(simple, 'f', 'figures/2024').split('\n')).toEqual([
+        '  Name    Link                           Note',
+        '-------  --------------------           -----',
+        '  one    [a](figures/2024/a.md)         x',
+        '  two    ![b](figures/2024/b.png) and c y',
+        '  three                                 z',
+        '  four   [d](figures/2024/d.md)',
+        '',
+        'Table: With a [caption](figures/2024/c.md).',
+        '',
+      ]);
+      // A rule of dashes alone is longer by as much; what has room keeps its width.
+      expect(moving(multiline, 'f', 'figures/2024').split('\n')[0]).toBe('-'.repeat(46));
+      expect(moving(multiline, 'f', 'g').split('\n')).toEqual([
+        '--------------------------------------',
+        'Name     Link             Note',
+        '-------  ---------------  -----------',
+        'one      [a](g/a.md)      x and',
+        '         more             words',
+        '',
+        'two      ![b](g/b.png)    y',
+        '--------------------------------------',
+        '',
+      ]);
+    });
+
+    it('says nothing of a column for a target in the last, which ends where its line does', () => {
+      expect(pandocReferences(last)[0]!.column).toBeUndefined();
+      expect(pandocReferences(simple).map((r) => r.column === undefined)).toEqual([false, false, false, true]);
+    });
   });
 });

@@ -21,9 +21,11 @@ export interface Reference {
    * which must stay as wide as the others): where the column ends on each line of the table, in
    * order (the place at which it is made wider), and what fills the column there (a space on a
    * line of cells, a dash on a border). A target written again longer or shorter is made up for
-   * at these places (0136).
+   * at these places (0136). `room`, where a line ends before the place (a row of a simple or a
+   * multiline table whose later cells are empty): how many columns are free there, and the line,
+   * which has nothing after to keep in place, is left as it is.
    */
-  column?: { at: number; fill: string }[];
+  column?: { at: number; fill: string; room?: number }[];
 }
 
 /** The folder of a document's own files (0109): `report.md` → `report.md.files`, beside it. */
@@ -121,13 +123,15 @@ export function rewriteReferences(text: string, refs: Reference[], oldDoc: strin
   // that grows takes the spaces its cell has to spare (all but one); the column is widened on every line by
   // what the longest still lacks, and a line that grew less is filled to that.
   for (const { ends, grown } of columns.values()) {
+    const room = new Map(ends.map((end) => [end.at, end.room]));
     const spare = (at: number) => {
       let spaces = 0;
       while (text[at - 1 - spaces] === ' ') spaces++;
-      return Math.max(0, spaces - 1);
+      return room.get(at) ?? Math.max(0, spaces - 1);
     };
     const wider = Math.max(0, ...[...grown].map(([at, by]) => by - spare(at)));
     for (const end of ends) {
+      if (end.room !== undefined) continue;
       const by = wider - (grown.get(end.at) ?? 0);
       if (by > 0) edits.push({ from: end.at, to: end.at, text: end.fill.repeat(by) });
       else if (by < 0) edits.push({ from: end.at + by, to: end.at, text: '' });

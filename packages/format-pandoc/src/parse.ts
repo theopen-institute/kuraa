@@ -50,7 +50,119 @@ const CITES = new RegExp(String.raw`(^|[\s;])-?@${CITATION_KEY}`, 'u');
 /** An in-text citation and a space, just before a bracket: `@smith2020 [p. 3]` is one citation with a locator. */
 const IN_TEXT_BEFORE = new RegExp(String.raw`(?<![\p{L}\p{N}_@\\-])@${CITATION_KEY} $`, 'u');
 
-const micromarkExts = [gfmTable(), gfmStrikethrough({ singleTilde: false }), gfmTaskListItem(), gfmFootnote(), math()];
+type Construct = Exclude<NonNullable<ReturnType<typeof math>['flow']>[number], unknown[] | undefined>;
+type State = ReturnType<Construct['tokenize']>;
+type Code = Parameters<State>[0];
+const DOLLAR = 36;
+const isSpace = (code: Code) => code === -2 || code === -1 || code === 32;
+const isLineEnd = (code: Code) => code !== null && code < -2;
+
+/**
+ * Whether a block of math starts here as Pandoc reads one and as the editor writes one: `$$` alone
+ * on its line, closed by `$$` alone, within its container (a list item, a quote), with no line
+ * between that starts `$$` and goes on.
+ *
+ * micromark takes any line starting `$$` for the start of a block of math, which ends only at a
+ * line of `$$` alone: `$$\begin{aligned}`, closed by `\end{aligned}$$`, or a block closed by
+ * `$$ {#eq:one}`, took in the rest of the file, or of its list item (0136). To Pandoc these are math
+ * within a paragraph, which a blank line ends; and no block, here, so they are read as Pandoc reads
+ * them, in a paragraph, wherever they are. The lines are looked at once, as the block takes them:
+ * a line that opens none is not looked past, and one that does stops at the next line of `$$`.
+ */
+const blockOfMath: Construct = {
+  partial: true,
+  tokenize(effects, ok, nok) {
+    let open = 0;
+    let indent = 0;
+    let size = 0;
+    const opening: State = (code) => {
+      if (code === DOLLAR) {
+        open++;
+        effects.consume(code);
+        return opening;
+      }
+      return openingEnd(code);
+    };
+    const openingEnd: State = (code) => {
+      if (isSpace(code)) {
+        effects.consume(code);
+        return openingEnd;
+      }
+      effects.exit('mathFlowFence');
+      // Anything after the dollars (`$$\begin{aligned}`), or the file's end: no block.
+      return isLineEnd(code) ? lineEnd(code) : nok(code);
+    };
+    const lineEnd: State = (code) => {
+      effects.enter('lineEnding');
+      effects.consume(code);
+      effects.exit('lineEnding');
+      return lineStart;
+    };
+    const lineStart: State = (code) => {
+      // The end of its container (the line is another's, or lazy: not the block's), or of the file.
+      if (code === null || this.parser.lazy[this.now().line]) return nok(code);
+      if (isLineEnd(code)) return lineEnd(code);
+      effects.enter('mathFlowValue');
+      indent = 0;
+      size = 0;
+      return prefix(code);
+    };
+    const prefix: State = (code) => {
+      if (isSpace(code) && indent < 3) {
+        indent++;
+        effects.consume(code);
+        return prefix;
+      }
+      return sequence(code);
+    };
+    const sequence: State = (code) => {
+      if (code === DOLLAR) {
+        size++;
+        effects.consume(code);
+        return sequence;
+      }
+      return size < 2 ? rest(code) : closing(code);
+    };
+    const closing: State = (code) => {
+      if (isSpace(code)) {
+        effects.consume(code);
+        return closing;
+      }
+      if (code !== null && !isLineEnd(code)) return nok(code); // `$$ {#eq:one}`: Pandoc's math ends here.
+      effects.exit('mathFlowValue');
+      return size >= open ? ok(code) : nok(code);
+    };
+    const rest: State = (code) => {
+      if (code === null) return nok(code);
+      if (isLineEnd(code)) {
+        effects.exit('mathFlowValue');
+        return lineEnd(code);
+      }
+      effects.consume(code);
+      return rest;
+    };
+    return (code) => {
+      effects.enter('mathFlowFence');
+      return opening(code);
+    };
+  },
+};
+
+/** micromark's math, its blocks only those that are blocks to Pandoc (`blockOfMath`). */
+function pandocMath() {
+  const syntax = math();
+  const flow = (syntax.flow as Record<number, Construct>)[DOLLAR]!;
+  const block: Construct = {
+    ...flow,
+    tokenize(effects, ok, nok) {
+      const real = flow.tokenize.call(this, effects, ok, nok);
+      return (code) => effects.check(blockOfMath, real, nok)(code);
+    },
+  };
+  return { ...syntax, flow: { [DOLLAR]: block } };
+}
+
+const micromarkExts = [gfmTable(), gfmStrikethrough({ singleTilde: false }), gfmTaskListItem(), gfmFootnote(), pandocMath()];
 const mdastExts = [gfmTableFromMarkdown(), gfmStrikethroughFromMarkdown(), gfmTaskListItemFromMarkdown(), gfmFootnoteFromMarkdown(), mathFromMarkdown()];
 const body = { extensions: micromarkExts, mdastExtensions: mdastExts };
 const withHeader = { extensions: [...micromarkExts, frontmatter(['yaml'])], mdastExtensions: [...mdastExts, frontmatterFromMarkdown(['yaml'])] };
@@ -58,42 +170,8 @@ const withHeader = { extensions: [...micromarkExts, frontmatter(['yaml'])], mdas
 /** Parse a fragment of the source, shifting every offset by `offset`. */
 export function parseFragment(text: string, offset: number, withFrontMatter = false): MdNode {
   const root = fromMarkdown(text, withFrontMatter ? withHeader : body) as unknown as MdNode;
-  unfenceMath(root, text);
   if (offset) shift(root, offset);
   return root;
-}
-
-/** As `body`, without display math as a block of its own: `$$` is read within paragraphs, as Pandoc reads it. */
-const mathInText = { extensions: [...micromarkExts, { disable: { null: ['mathFlow'] } }], mdastExtensions: mdastExts };
-/** A display math block as the editor writes one, and as it holds one: `$$` alone on its first and its last line. */
-const MATH_FENCED = /^ {0,3}\${2,}[ \t]*\n(?:[\s\S]*\n)? {0,3}\${2,}[ \t]*$/;
-
-/**
- * micromark takes any line starting `$$` for the start of a block of math, which ends only at a
- * line of `$$` alone: `$$\begin{aligned}`, closed by `\end{aligned}$$`, or a block closed by
- * `$$ {#eq:one}`, took in the rest of the file (0136). To Pandoc these are math within a
- * paragraph, which a blank line ends. What is not fenced as a block is read again that way, in
- * its place (at the top level of the fragment, where the source has no container's prefixes).
- */
-function unfenceMath(root: MdNode, text: string): void {
-  const children = root.children ?? [];
-  const at = children.findIndex((c) => {
-    const from = c.position?.start.offset;
-    const to = c.position?.end.offset;
-    return c.type === 'math' && from !== undefined && to !== undefined && (from === 0 || text[from - 1] === '\n') && !MATH_FENCED.test(text.slice(from, to));
-  });
-  if (at < 0) return;
-  // Its paragraph (to the first blank line, which ends math for Pandoc) with `$$` read in the text.
-  // Everything after is read afresh: from here on micromark paired each `$$` with the wrong one.
-  const from = children[at]!.position!.start.offset!;
-  const blank = /\n[ \t]*\n/.exec(text.slice(from));
-  const head = fromMarkdown(blank ? text.slice(from, from + blank.index) : text.slice(from), mathInText) as unknown as MdNode;
-  shift(head, from);
-  const rest = blank ? from + blank.index + blank[0].length : text.length;
-  const tail = rest < text.length ? parseFragment(text.slice(rest), rest).children ?? [] : [];
-  root.children = [...children.slice(0, at), ...(head.children ?? []), ...tail];
-  const last = root.children[root.children.length - 1]?.position?.end.offset;
-  if (root.position && last !== undefined) root.position.end.offset = Math.max(root.position.end.offset ?? 0, last);
 }
 
 function shift(node: MdNode, by: number): void {
@@ -323,6 +401,22 @@ function scanRegions(text: string, from: number, to: number): Region[] {
   }
   if (mdStart < to) regions.push({ kind: 'md', from: mdStart, to });
   return regions;
+}
+
+/**
+ * Where the simple and multiline tables of a text are (each from its first line to its last, a caption
+ * after it included), as the parser finds them: at the top and within fenced divs (0136).
+ */
+export function positionalTables(text: string, from = 0): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  const visit = (start: number, end: number) => {
+    for (const r of scanRegions(text, start, end)) {
+      if (r.kind === 'raw') out.push({ from: r.from, to: r.to });
+      else if (r.kind === 'div') visit(r.innerFrom!, r.innerTo!);
+    }
+  };
+  visit(from, text.length);
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -690,6 +784,14 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     for (let i = 0; i < value.length; i++) {
       // A backslash escape maps to the escaped character, not the backslash.
       if (source[p] === '\\' && source[p + 1] === value[i] && /[!-/:-@[-`{-~]/.test(value[i]!)) p++;
+      // A character by its number (`&#50;`, as a digit after math is written: 0136) maps to the reference.
+      const ref = source[p] === '&' ? /^&#(?:(\d{1,7})|[xX]([0-9A-Fa-f]{1,6}));/.exec(source.slice(p, p + 12)) : null;
+      const code = ref ? (ref[1] ? Number(ref[1]) : parseInt(ref[2]!, 16)) : -1;
+      if (ref && code < 0x10000 && String.fromCharCode(code) === value[i]) {
+        map[i] = p;
+        p += ref[0].length;
+        continue;
+      }
       while (p < e && source[p] !== value[i]) p++;
       if (p >= e) return null;
       map[i] = p++;
@@ -734,9 +836,22 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     const out: PMNode[] = [];
     // The last: `\ `, Pandoc's space that does not break, kept as written (0136: as text, its backslash was escaped).
     // Superscript and subscript hold no space but one escaped (`H~a\ b~`, as Pandoc has it and as one with a space is written: 0136).
-    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )`, 'gu');
+    // Strikeout micromark does not take, beside punctuation (`x~~(a)~~b`), as Pandoc does: its `~~` were read as a
+    // subscript's `~` and text (0136).
+    const re = new RegExp(String.raw`(?<![\p{L}\p{N}_@])(-?@${CITATION_KEY})|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^\s~])+?)~|(\\[A-Za-z]+(?:\{[^{}\n]*\}|\[[^\]\n]*\])*|\\ )|(?<!~)~~(?![\s~])([^~]+?)~~(?!~)`, 'gu');
     let last = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
+      if (m[5] !== undefined) {
+        const end = m.index + m[0].length;
+        if ([m.index, m.index + 1, end - 2, end - 1].some((i) => escaped(base + i))) {
+          re.lastIndex = m.index + 1;
+          continue;
+        }
+        if (m.index > last) out.push(...text(value.slice(last, m.index), marks));
+        out.push(...patterns(m[5], base + m.index + 2, escaped, schema.marks.strike!.create().addToSet(marks)));
+        last = end;
+        continue;
+      }
       const at = m.index + (m[1]?.startsWith('-') ? 1 : 0);
       // A TeX command's backslash must itself be literal source, not an escape.
       if (m[4] && escaped(base + m.index)) continue;
@@ -777,7 +892,10 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       case 'delete': return sub(m.strike!.create());
       case 'link': {
         const src = slice(node);
-        return sub(m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') }));
+        const link = m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') });
+        // An autolink's text is its address as written: nothing in it is a subscript, a citation or a command (0136).
+        if (link.attrs.auto) return text((node.children ?? []).map((c) => String(c.value ?? '')).join(''), link.addToSet(marks));
+        return sub(link);
       }
       case 'inlineCode':
         return text(String(node.value ?? ''), m.code!.create().addToSet(marks));

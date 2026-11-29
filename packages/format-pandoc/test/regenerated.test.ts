@@ -27,6 +27,11 @@ const CASES: Record<string, string> = {
   'display math with a label after its closing fence': '$$\nx = 1\n$$ {#eq:one}\n\nAfter one.\n',
   'display math so written, then a block of math as the editor writes one': '$$\\begin{aligned}\na\n\\end{aligned}$$\n\n$$\nz\n$$\n\nEnd.\n',
   'a block of math as the editor writes one': 'a\n\n$$\nx = 1\n$$\n\nb\n',
+  'display math opened and closed on lines of LaTeX, within a list item': '- $$\\begin{aligned}\n  a &= b\n  \\end{aligned}$$\n- next\n\n  more\n',
+  'display math opened and closed on lines of LaTeX, within a quote and a note': '> $$\\begin{aligned}\n> a\n> \\end{aligned}$$\n\n> after\n\nSee[^1].\n\n[^1]: $$\\begin{aligned}\n    b\n    \\end{aligned}$$\n\n    More.\n',
+  'display math with a label, then a block of math': '$$\nx\n$$ {#eq:one}\n\n$$\ny\n$$\n',
+  'a block of math within a list item, and a fence its item ends': '- a\n\n  $$\n  x\n  $$\n- $$\n  y\n- c\n',
+  'display math after a line of text, and a quote’s lazy line': 'Text\n$$\\begin{aligned}\na\n\\end{aligned}$$\n\n> $$\nx\n> $$\n',
   'display math within a line, with spaces inside': 'The energy is $$ E = mc^2 $$ as known.\n',
   'display math within a line': 'So $$x^2$$ it is.\n',
   'prices beside math': 'It costs $5 and $10, where $x$ is small.\n',
@@ -44,6 +49,9 @@ const CASES: Record<string, string> = {
   'a definition list within a list item': '- item\n\n  Term\n  :   definition\n\n- next\n',
   'a definition list within a quote': '> Term\n> :   definition\n\nAfter.\n',
   'lines of colons within a block of math': 'Before.\n\n$$\n::: {.x}\na\n:::\n$$\n\nAfter.\n',
+  'autolinks holding what text would have escaped': 'See <http://e.org/a*(b)*c>, <http://e.org/a_b_c>, <http://e.org/~a~b>, <http://e.org/a`b`c>, <http://e.org/$x$2> and <me_x@x.org>.\n',
+  'strikeout beside punctuation': 'x~~(a)~~b, (~~a~~) and H~2~O.\n\nx~~(a) b (c)~~d.\n\nx~~(@doe)~~.\n\nx\\~~(a)~~b.\n',
+  'math before a digit, written by its number': 'So $x$&#50; and $y$&#51;0 apples, as @doe has it; $5 and $6 are prices.\n',
   'a grid table with escaped brackets in a cell': '+--------------+-----+\n| a            | b   |\n+==============+=====+\n| see \\[1\\] ok | 2   |\n+--------------+-----+\n',
   'subscript and superscript with a space': 'H~a\\ b~ and 2^c\\ d^ here.\n',
   'a heading of attributes alone': '## {#id}\n\nText.\n\n# {.unnumbered}\n',
@@ -116,6 +124,52 @@ describe('constructs written again from the document', () => {
     expect(back.child(1).childCount).toBe(2);
     expect(back.child(1).child(0).firstChild!.text).toBe('x|y');
     expect(back.child(1).child(0).lastChild!.marks[0]!.attrs.href).toBe('u|v');
+  });
+
+  it('math before a digit is written so that it is still math, the digit by its number (0136)', () => {
+    const p = (...c: PMNode[]) => s.node('paragraph', null, c);
+    const math = (tex: string, marks: ReturnType<typeof s.mark>[] = []) => s.node('math_inline', { tex }, undefined, marks);
+    const doc = s.node('doc', null, [p(math('x'), s.text('2 apples, as '), s.node('citation', { text: '@doe' }), s.text(' has it'))]);
+    const text = written(...doc.content.content);
+    expect(text).toBe('$x$&#50; apples, as @doe has it\n');
+    expect(md.parse(text).doc.eq(doc)).toBe(true);
+    // Within emphasis alike; not where a mark ends or starts between them, nor after display math.
+    const em = s.mark('em');
+    expect(written(p(math('x', [em]), s.text('2', [em])))).toBe('*$x$&#50;*\n');
+    expect(written(p(math('x'), s.text('2', [s.mark('strong')])))).toBe('$x$**2**\n');
+    expect(written(p(s.node('math_inline', { tex: 'x', display: true }), s.text('2')))).toBe('$$x$$2\n');
+    if (hasPandoc) {
+      const inlines = (pandocAst(text) as { blocks: { c: { t: string }[] }[] }).blocks[0]!.c.map((i) => i.t);
+      expect(inlines.slice(0, 2)).toEqual(['Math', 'Str']);
+    }
+  });
+
+  it('strikeout beside punctuation is strikeout, as to Pandoc (0136)', () => {
+    const marked = (text: string) => {
+      const out: string[] = [];
+      md.parse(text).doc.descendants((node) => { if (node.isInline) out.push(`${node.marks.map((m) => m.type.name).join('+')}:${node.isText ? node.text : node.type.name}`); });
+      return out;
+    };
+    expect(marked('x~~(a)~~b\n')).toEqual([':x', 'strike:(a)', ':b']);
+    expect(marked('x~~(@doe)~~\n')).toEqual([':x', 'strike:(', 'strike:citation', 'strike:)']);
+    // A tilde escaped is none, as before: a subscript in the text.
+    expect(marked('x\\~~(a)~~b\n')).toEqual([':x~', 'subscript:(a)', ':~b']);
+    const p = s.node('paragraph', null, [s.text('x'), s.text('(a)', [s.mark('strike')]), s.text('b')]);
+    expect(written(p)).toBe('x~~(a)~~b\n');
+  });
+
+  it('an autolink is written as it is, and is one only while it can be (0136)', () => {
+    const text = CASES['autolinks holding what text would have escaped']!;
+    expect(md.serialize(md.parse(text).doc)).toBe(text);
+    const p = (...c: PMNode[]) => s.node('paragraph', null, c);
+    const auto = (href: string, t = href) => s.text(t, [s.mark('link', { href, auto: true })]);
+    // An address with a space, or without a scheme, is no autolink: written as a link.
+    expect(written(p(auto('a b')))).toBe('[a b](<a b>)\n');
+    expect(written(p(auto('notes.md')))).toBe('[notes.md](notes.md)\n');
+    // A bar in a table's cell is escaped, which it cannot be in an autolink.
+    const cell = (...c: PMNode[]) => s.node('table_cell', null, c);
+    expect(written(s.node('table', { align: '-' }, [s.node('table_row', null, [cell(s.text('a'))]), s.node('table_row', null, [cell(auto('http://e.org/a|b'))])])))
+      .toBe('| a |\n|---|\n| [http://e.org/a\\|b](http://e.org/a\\|b) |\n');
   });
 
   it('a pipe table with a bar in code or math, one cell to Pandoc and two by GFM’s rule, stays as it is written', () => {
@@ -265,6 +319,23 @@ describe('constructs written again from the document', () => {
     expect(texts('::: a\n::: b\ntwo\n:::\n:::\n\n::: c\nthree\n:::\n')).toEqual(['fenced_div', 'fenced_div']);
   });
 
+  it('a long file of display math so written is read in time that grows with its length', () => {
+    // Each was read again with the rest of the file after it (0136): the time grew as its square, the stack
+    // with each, and a long file was kept as one raw block. The lines are now looked at once, as read.
+    const units = ['Para.\n\n$$\\begin{aligned}\na\n\\end{aligned}$$\n\n', '$$\nx\n$$ {#eq:a}\n\n', '- $$\\begin{aligned}\n  a\n  \\end{aligned}$$\n', '> $$\n> a\n'];
+    for (const unit of units) {
+      const text = unit.repeat(20000);
+      const t = Date.now();
+      const parsed = md.parse(text);
+      expect(Date.now() - t).toBeLessThan(10000);
+      expect(parsed.doc.firstChild!.type.name).not.toBe('raw_block');
+      let maths = 0;
+      parsed.doc.descendants((node) => { if (node.type.name === 'math_inline') maths++; });
+      expect(maths).toBe(unit.endsWith('> a\n') ? 0 : 20000);
+      expect(md.serialize(parsed.doc, parsed)).toBe(text);
+    }
+  });
+
   it('subscript and superscript with a space are written with the space escaped', () => {
     const p = (...c: PMNode[]) => s.node('paragraph', null, c);
     expect(written(p(s.text('H'), s.text('a b', [s.mark('subscript')]), s.text(' and 2'), s.text('c  d', [s.mark('superscript')])))).toBe('H~a\\ b~ and 2^c\\ d^\n');
@@ -298,5 +369,16 @@ describe('constructs written again from the document', () => {
     expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);
     expect(kinds(CASES['display math so written, then a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
     expect(kinds(CASES['a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
+    expect(kinds(CASES['display math with a label, then a block of math']!)).toEqual(['paragraph', 'math_display']);
+    // Within a list item, a quote or a note, as at the top (0136): math in a paragraph, its item ended where it ends.
+    const blocks = (text: string) => {
+      const out: string[] = [];
+      md.parse(text).doc.descendants((node) => { if (node.isBlock) out.push(node.type.name); });
+      return out;
+    };
+    expect(blocks(CASES['display math opened and closed on lines of LaTeX, within a list item']!)).toEqual(['bullet_list', 'list_item', 'paragraph', 'list_item', 'paragraph', 'paragraph']);
+    expect(md.parse(CASES['display math opened and closed on lines of LaTeX, within a list item']!).doc.firstChild!.firstChild!.firstChild!.firstChild!.attrs.tex).toBe('\\begin{aligned}\na &= b\n\\end{aligned}');
+    expect(blocks(CASES['display math opened and closed on lines of LaTeX, within a quote and a note']!)).toEqual(['blockquote', 'paragraph', 'blockquote', 'paragraph', 'paragraph', 'footnote_def', 'paragraph', 'paragraph']);
+    expect(blocks(CASES['a block of math within a list item, and a fence its item ends']!)).toEqual(['bullet_list', 'list_item', 'paragraph', 'math_display', 'list_item', 'paragraph', 'list_item', 'paragraph']);
   });
 });

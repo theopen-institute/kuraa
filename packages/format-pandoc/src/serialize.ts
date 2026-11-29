@@ -239,7 +239,10 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         let t = '';
         for (let k = idx; k < nodes.length && m.isInSet(nodes[k]!.marks); k++) t += nodes[k]!.isText && nodes[k]!.marks.length === 1 ? nodes[k]!.text : '\u0000';
         const href = String(m.attrs.href);
-        if (t === href || `mailto:${t}` === href) autoOk.push(m);
+        // And only while it is one: an address with a scheme, or one of mail, with no space or angle bracket in it
+        // (nor, in a table, a bar, which is not escaped in it: 0136).
+        if (inTable && t.includes('|')) continue;
+        if ((t === href && AUTOLINK.test(t)) || (`mailto:${t}` === href && MAIL.test(t))) autoOk.push(m);
       }
     });
     const isAuto = (m: Mark) => autoOk.some((a) => a.eq(m));
@@ -253,7 +256,16 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       let keep = 0;
       while (keep < active.length && keep < marks.length && active[keep]!.eq(marks[keep]!)) keep++;
       closeTo(keep);
-      let content = oneLine && node.type.name === 'hard_break' ? ' ' : inlineContent(node, code, inTable);
+      // An autolink's address is written as it is (0136): within `<…>` nothing is escaped, and a backslash is
+      // part of the address (`<http://e.org/a*(b)*c>` was written with its asterisks escaped, another address).
+      const verbatim = node.isText && !code && marks.length === 1 && isAuto(marks[0]!);
+      let content = oneLine && node.type.name === 'hard_break' ? ' ' : verbatim ? node.text! : inlineContent(node, code, inTable);
+      // A digit straight after `$…$` makes it no math to Pandoc (`$x$2` is text), and so here: one pasted or put
+      // there is written as a character reference, `$x$&#50;`, which both read as the math and the digit (0136).
+      const before = nodes[idx - 1];
+      if (before?.type.name === 'math_inline' && !before.attrs.display && node.isText && !code && before.marks.length === node.marks.length && before.marks.every((m, i) => m.eq(node.marks[i]!)) && /^\d/.test(content)) {
+        content = `&#${content.charCodeAt(0)};${content.slice(1)}`;
+      }
       const script = scriptOf(node);
       if (script && node.isText && !code) {
         // A space within one is written escaped (0136): `~a b~` is no subscript, to Pandoc or here. Those at its
@@ -459,6 +471,10 @@ function codeSpan(text: string): string {
   const pad = text.startsWith('`') || text.endsWith('`') || /^ .* $/.test(text) ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 }
+
+/** What an autolink holds, as CommonMark and Pandoc read one: a scheme, then no space, control or angle bracket. */
+const AUTOLINK = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>\p{Cc}]*$/u;
+const MAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
 function destination(url: string): string {
   return /[\s()<>]/.test(url) ? `<${url.replace(/>/g, '%3E')}>` : url;

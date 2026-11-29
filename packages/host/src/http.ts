@@ -12,6 +12,7 @@ import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import type { ChunkRef, PresenceUser } from '@kuraa/session/server';
 import type { Host } from './host.js';
+import { LITERAL_PATHS } from './git.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
@@ -528,7 +529,8 @@ const historyRoutes: Route[] = [
     const ref = host.refFor(path);
     const log = await host.git.run(
       ['log', ...(ref === 'HEAD' ? [] : [ref]), '--follow', '-n', '200', '--name-only', '--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1d', '--', path],
-      { allowFail: true },
+      // The file of this name alone (0135): `a*.md` is not every file beginning with a.
+      { allowFail: true, env: LITERAL_PATHS },
     );
     const commits = log.stdout.split('\x1e').filter((s) => s.trim()).map((entry) => {
       const [header = '', names = ''] = entry.split('\x1d');

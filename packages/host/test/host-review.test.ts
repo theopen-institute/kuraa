@@ -1,0 +1,129 @@
+// What the review of the host found (docs/decisions/0135-what-a-review-of-the-whole-application-found.md),
+// each as it was before it was fixed: work from elsewhere that stopped at a file changed on the disk,
+// a conflict that set the other side's file aside, keystrokes lost to a rename, and what a request
+// or a name could do that it should not.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Transform } from 'prosemirror-transform';
+import type { Node as PMNode } from 'prosemirror-model';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { startHost, type RunningHost, type HostTimings } from '../src/index.js';
+
+const NOTES = `---
+title: Field notes
+---
+
+# Day one
+
+The tide was already on the turn when we arrived.
+
+## Day two
+
+Light rain all morning.
+`;
+
+const ALICE = { name: 'Alice Ng', email: 'alice@example.org', color: '#d33' };
+const FAST: Partial<HostTimings> = { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400, gitPollMs: 100 };
+const schema = pandocMarkdown.schema;
+
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function makeRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-review-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.name', 'Test Host');
+  git(dir, 'config', 'user.email', 'host@example.org');
+  writeFileSync(join(dir, 'notes.md'), NOTES);
+  writeFileSync(join(dir, 'other.md'), '# Other\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'Initial');
+  return dir;
+}
+
+async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what = 'condition'): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await sleep(25);
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+function insertAt(doc: PMNode, anchor: string, text: string): PMNode {
+  let pos = -1;
+  doc.descendants((node, p) => {
+    if (pos < 0 && node.isTextblock && node.textContent.includes(anchor)) pos = p + 1 + node.textContent.indexOf(anchor);
+    return pos < 0;
+  });
+  if (pos < 0) throw new Error(`anchor not found: ${anchor}`);
+  return new Transform(doc).insert(pos, schema.text(text)).doc;
+}
+
+describe('what the review of the host found', () => {
+  let dir: string;
+  let running: RunningHost;
+  const clients: HeadlessClient[] = [];
+  const dirs: string[] = [];
+  const logged: string[] = [];
+
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json', ...(init.headers ?? {}) } });
+  const connect = async (path: string, user = ALICE) => {
+    const res = await api(`/api/rooms?path=${encodeURIComponent(path)}`);
+    if (res.status !== 200) throw new Error(`room ${path}: ${res.status}`);
+    const { room } = (await res.json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user, schema });
+    clients.push(c);
+    await c.ready;
+    return c;
+  };
+  const file = (name = 'notes.md') => readFileSync(join(dir, name), 'utf8');
+  /** The host's record of a room (private): to save it now, or to see that an edit reached it. */
+  const record = (path = 'notes.md') => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get(`main:${path}`)!;
+  const start = async (timings: Partial<HostTimings> = FAST) => {
+    running = await startHost({ dir, timings, run: { engines: [] }, log: (m) => logged.push(m) });
+  };
+
+  beforeEach(() => {
+    dir = makeRepo();
+    logged.length = 0;
+  });
+
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
+    await running?.close().catch(() => undefined);
+    for (const d of [dir, ...dirs.splice(0)]) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('a name with [ ] * or ? in it names that file alone: no other is staged or committed with it', async () => {
+    writeFileSync(join(dir, 'notes[1].md'), '# One\n');
+    writeFileSync(join(dir, 'notes1.md'), '# Other one\n');
+    writeFileSync(join(dir, 'a*.md'), '# Star\n');
+    writeFileSync(join(dir, 'ab.md'), '# Ab\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Names');
+    await start();
+    writeFileSync(join(dir, 'notes[1].md'), '# One, changed\n');
+    writeFileSync(join(dir, 'notes1.md'), '# Other one, changed outside and not yet anyone’s to commit\n');
+    writeFileSync(join(dir, 'a*.md'), '# Star, changed\n');
+    writeFileSync(join(dir, 'ab.md'), '# Ab, changed\n');
+    await running.host.serial(() => running.host.commitPaths(['notes[1].md', 'a*.md'], 'Change two'));
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['a*.md', 'notes[1].md']);
+    // The others: still changed, and not staged either.
+    expect(git(dir, 'diff', '--name-only').split('\n').sort()).toEqual(['ab.md', 'notes1.md']);
+    expect(git(dir, 'diff', '--cached', '--name-only')).toBe('');
+    // Gone: taken out by name too.
+    rmSync(join(dir, 'notes[1].md'));
+    await running.host.serial(() => running.host.commitPaths(['notes[1].md'], 'Delete one'));
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toBe('notes[1].md');
+    expect(git(dir, 'ls-files', 'notes1.md')).toBe('notes1.md');
+    // Its history is its own.
+    const history = (await (await api(`/api/history?path=${encodeURIComponent('a*.md')}`)).json()) as { commits: { subject: string }[] };
+    expect(history.commits.map((c) => c.subject)).toEqual(['Change two', 'Names']);
+  });
+});

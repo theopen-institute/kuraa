@@ -10,7 +10,7 @@ import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
-import { Git, NON_INTERACTIVE } from './git.js';
+import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -1318,7 +1318,7 @@ export class Host {
           const abs = this.resolvePath(c);
           const own = existsSync(abs) ? await readFile(abs, 'utf8') : null;
           if (own !== null) committed = (await this.commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.policyTrailer())]))) ?? committed;
-          if ((await this.git.run(['cat-file', '-e', `HEAD:${c}`], { allowFail: true })).code === 0) await this.git.run(['checkout', 'HEAD', '--', c], { allowFail: true });
+          if ((await this.git.run(['cat-file', '-e', `HEAD:${c}`], { allowFail: true })).code === 0) await this.git.run(['checkout', 'HEAD', '--', c], { allowFail: true, env: LITERAL_PATHS });
           else await this.features.removeOwn(c);
           rec.companions.delete(c);
         }
@@ -1542,7 +1542,7 @@ export class Host {
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
     const here = (p: string) => existsSync(this.resolvePath(p, { link: 'self' }));
     const gone = paths.filter((p) => !here(p));
-    const listed = async (args: string[]) => new Set(gone.length ? (await this.git.run([...args, '--', ...gone], { allowFail: true })).stdout.split('\0').filter(Boolean) : []);
+    const listed = async (args: string[]) => new Set(gone.length ? (await this.git.run([...args, '--', ...gone], { allowFail: true, env: LITERAL_PATHS })).stdout.split('\0').filter(Boolean) : []);
     // A folder (a folder moved) is known by the files in it.
     const known = (p: string, set: Set<string>) => set.has(p) || [...set].some((x) => x.startsWith(`${p}/`));
     const inHead = await listed(['ls-tree', '-r', '--name-only', '-z', 'HEAD']);
@@ -1550,7 +1550,7 @@ export class Host {
     paths = paths.filter((p) => here(p) || known(p, inIndex) || known(p, inHead));
     if (!paths.length) return spaced.commit;
     await this.git.stage(paths);
-    const diff = await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true });
+    const diff = await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS });
     if (diff.code === 0) return spaced.commit;
     const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
     // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
@@ -2168,7 +2168,7 @@ export class Host {
    */
   private async takenByCommit(path: string): Promise<string | null | undefined> {
     if ((await this.git.run(['cat-file', '-e', `HEAD:${path}`], { allowFail: true })).code === 0) return undefined;
-    const commit = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=D', 'HEAD', '--', path], { allowFail: true })).stdout.trim();
+    const commit = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=D', 'HEAD', '--', path], { allowFail: true, env: LITERAL_PATHS })).stdout.trim();
     if (!commit) return undefined;
     const out = await this.git.run(['diff', '--name-status', '-z', '-M', '--diff-filter=R', `${commit}^`, commit], { allowFail: true });
     const parts = out.code === 0 ? out.stdout.split('\0') : [];
@@ -2631,7 +2631,7 @@ export class Host {
     const raw = (await this.git.run(['cat-file', 'commit', unsigned])).bytes;
     const commit = await this.git.out(['hash-object', '-t', 'commit', '-w', '--stdin'], { input: await this.signRaw(raw) });
     await this.git.run(['update-ref', '-m', `commit: ${message.split('\n')[0]}`, 'HEAD', commit, head]);
-    await this.git.run(['rm', '--cached', '-q', '--ignore-unmatch', '--', path], { allowFail: true });
+    await this.git.run(['rm', '--cached', '-q', '--ignore-unmatch', '--', path], { allowFail: true, env: LITERAL_PATHS });
     this.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]}`);
   }
 

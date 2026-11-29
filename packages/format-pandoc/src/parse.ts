@@ -403,6 +403,22 @@ function scanRegions(text: string, from: number, to: number): Region[] {
   return regions;
 }
 
+/**
+ * Where the simple and multiline tables of a text are (each from its first line to its last, a caption
+ * after it included), as the parser finds them: at the top and within fenced divs (0136).
+ */
+export function positionalTables(text: string, from = 0): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  const visit = (start: number, end: number) => {
+    for (const r of scanRegions(text, start, end)) {
+      if (r.kind === 'raw') out.push({ from: r.from, to: r.to });
+      else if (r.kind === 'div') visit(r.innerFrom!, r.innerTo!);
+    }
+  };
+  visit(from, text.length);
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 
 /**

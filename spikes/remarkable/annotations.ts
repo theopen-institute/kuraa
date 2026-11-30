@@ -92,6 +92,7 @@ mkdirSync(join(HERE, 'out'), { recursive: true });
 writeFileSync(join(HERE, 'out', 'annotated.pdf'), out);
 console.log(`annotated: ${refs.length} annotations, ${out.length} bytes (out/annotated.pdf)`);
 
+if (process.env.SEND === '0') process.exit(0);
 const token = readFileSync(join(homedir(), '.config/kuraa-spike/remarkable-token'), 'utf8').trim();
 const cacheDir = mkdtempSync(join(tmpdir(), 'kuraa-rm-annot-'));
 const c2 = remarkableDevice().open(token, { cacheDir, log: (m) => console.log('log:', m) });

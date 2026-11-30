@@ -819,6 +819,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+      '@pdf-lib/standard-fonts':
+        specifier: 1.0.0
+        version: 1.0.0
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0

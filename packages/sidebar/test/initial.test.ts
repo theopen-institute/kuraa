@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { workspaceInitial } from '../src/initial.js';
 
-describe("the workspace's tile (0183): its initial", () => {
+describe("the workspace's tile (0187): its initial", () => {
   it('is the first letter, in capitals', () => {
     expect(workspaceInitial('thesis')).toBe('T');
     expect(workspaceInitial('  Field notes')).toBe('F');

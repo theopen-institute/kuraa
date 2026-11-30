@@ -1,4 +1,4 @@
-// The workspace's tile, the sidebar put away (0183): the first character of its name, as one sees it (a grapheme: an
+// The workspace's tile, the sidebar put away (0187): the first character of its name, as one sees it (a grapheme: an
 // accented letter, an emoji, a syllable of a script written in clusters), in capitals where its script has them. The
 // first letter or digit where the name has one, past a leading mark ("_drafts", "(old) thesis"); else its first
 // character; with none, nothing.

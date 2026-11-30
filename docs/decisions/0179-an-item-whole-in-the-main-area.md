@@ -40,7 +40,7 @@ The main area showed a document, or a folder in a component's folder view
 - **Files**: each of its attachments: one kept at the library (a PDF or an image **Shown**, any of them
   **Saved…** by its name), a web page (**Open**), or one on the disk of whoever added it, said to be
   out of reach from here.
-- **The PDF**, its first, shown at once beside the rest (the details in a column of their own, the PDF
+- *(Revised by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md): the PDF opens in a tab of its own when asked for, and is fetched only then.)* **The PDF**, its first, shown at once beside the rest (the details in a column of their own, the PDF
   the rest of the width; one above the other in a narrow window).
 
 The sidebar's list goes on as it is scrolled: the next page of items (fifty at a time) is asked for as its end

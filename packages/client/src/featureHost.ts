@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
@@ -48,8 +48,10 @@ export interface FeatureHostOptions {
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string): boolean;
   /** A feature's page in the main area (0179), and the one shown. */
-  showPage?(feature: string, page: string, arg: Json): boolean;
+  showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
+  /** Settings, opened at a place (0183). */
+  openSettings?(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
@@ -167,7 +169,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       citeInDocument: (id) => citeInOpenDocument(id),
       notes: (item) => api.value.referenceNotes(item),
       libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
-      file: (item, key) => api.value.referenceFile(item, key),
+      file: (item, key, opts) => api.value.referenceFile(item, key, opts),
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
@@ -234,8 +236,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     keyLabel,
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view) => o.showFolder?.(folder, view) ?? false,
-    showPage: (feature, page, arg) => o.showPage?.(feature, page, arg) ?? false,
+    showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
+    openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
     typeOf: (p) => o.typeOf(p),

@@ -34,8 +34,8 @@ interface PickerState {
 
 interface PickerMeta {
   dismiss?: number | null;
-  pending?: { token: number; at: number };
-  settled?: number;
+  pending?: { token: number; at: number } | { token: number; at: number }[];
+  settled?: number | number[];
 }
 
 export interface PickerDeps {
@@ -48,6 +48,48 @@ export interface PickerDeps {
 }
 
 const key = new PluginKey<PickerState>('kuraa-links-picker');
+
+let tokens = 0;
+
+/** Places in the document kept (mapped through what is typed meanwhile) while something is chosen: their tokens. */
+export function keep(view: EditorView, ...at: number[]): number[] {
+  const kept = at.map((a) => ({ token: ++tokens, at: a }));
+  view.dispatch(view.state.tr.setMeta(key, { pending: kept }).setMeta('addToHistory', false));
+  return kept.map((k) => k.token);
+}
+
+/** Where kept places are now (null for one not kept), and they are no longer kept. */
+export function kept(view: EditorView, keptTokens: number[]): (number | null)[] {
+  const pending = key.getState(view.state)?.pending ?? [];
+  const at = keptTokens.map((t) => pending.find((p) => p.token === t)?.at ?? null);
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, { settled: keptTokens }).setMeta('addToHistory', false));
+  return at;
+}
+
+/** What a document is shown as in a list: its title, else its filename. */
+export const titleOf = (file: NavigationFile): string => file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
+
+/**
+ * The id to link to a document by: the one it carries, else one given it now (in its header, by the core, a change of
+ * its own); null where it may not be given one (not this person's to change, or a header not to be read as fields),
+ * and then the link is by its path, which works until it is moved, and the person is told so.
+ */
+export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: NavigationFile): Promise<string | null> {
+  const known = deps.knownId(file.path);
+  if (known) return known;
+  try {
+    // The document as it is now: the lookup may be a moment behind, and an id it has must never be written over.
+    const has = await deps.idOf(file.path);
+    if (has) return has;
+    const id = newDocumentId();
+    await ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
+    void deps.reload();
+    return id;
+  } catch {
+    ctx.notify(S.byPath(titleOf(file)), 'info');
+    return null;
+  }
+}
 const pickers = new WeakMap<EditorView, PickerView>();
 
 function openAt(state: EditorState, dismissed: number | null): Open | null {
@@ -88,8 +130,6 @@ class PickerView {
   private items: NavigationFile[] = [];
   private active = 0;
   private shown: Open | null = null;
-  /** Links chosen, counted: each one's place is kept until it is put there. */
-  private made = 0;
 
   constructor(private readonly view: EditorView, private readonly ctx: FeatureEditorContext, private readonly deps: PickerDeps) {
     this.dom = document.createElement('div');
@@ -189,11 +229,11 @@ class PickerView {
     const file = this.items[i];
     const open = this.shown;
     if (!file || !open) return;
-    const title = file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
+    const title = titleOf(file);
     const { doc_link: docLink } = this.view.state.schema.nodes;
     const { link } = this.view.state.schema.marks;
     // What was typed goes; where the link goes is kept (mapped through what is typed meanwhile: the id may take a moment).
-    const token = ++this.made;
+    const token = ++tokens;
     this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null, pending: { token, at: open.from } }));
     const put = (make: (state: EditorState) => PMNode) => {
       if (this.view.isDestroyed) return;
@@ -202,25 +242,9 @@ class PickerView {
       this.view.dispatch(state.tr.insert(Math.min(at, state.doc.content.size), make(state)).setMeta(key, { settled: token }));
     };
     const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) })] : []));
-    if (!docLink) return byPath();
-    let id = this.deps.knownId(file.path);
-    if (!id) {
-      try {
-        // The document as it is now: the lookup may be a moment behind, and an id it has must never be written over.
-        id = await this.deps.idOf(file.path);
-        if (!id) {
-          id = newDocumentId();
-          await this.ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
-          void this.deps.reload();
-        }
-      } catch {
-        // Not theirs to change (or its header not to be read as fields): a link by its path, which works until it is moved.
-        this.ctx.notify(S.byPath(title), 'info');
-        return byPath();
-      }
-    }
-    const made = id;
-    put(() => docLink.create({ id: made }));
+    const id = docLink ? await idFor(this.ctx, this.deps, file) : null;
+    if (!id || !docLink) return byPath();
+    put(() => docLink.create({ id }));
   }
 
   destroy(): void {
@@ -239,8 +263,9 @@ export function pickerPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugi
         let dismissed = meta && 'dismiss' in meta ? (meta.dismiss ?? null) : prev.dismissed === null ? null : tr.mapping.map(prev.dismissed);
         // The `[[` dismissed is gone: the next one opens the list again.
         if (dismissed !== null && state.doc.textBetween(dismissed, Math.min(dismissed + 2, state.doc.content.size), '\n', '\ufffc') !== '[[') dismissed = null;
-        const pending = [...prev.pending.map((p) => ({ token: p.token, at: tr.mapping.map(p.at, -1) })), ...(meta?.pending ? [meta.pending] : [])]
-          .filter((p) => p.token !== meta?.settled);
+        const settled = meta?.settled === undefined ? [] : ([] as number[]).concat(meta.settled);
+        const pending = [...prev.pending.map((p) => ({ token: p.token, at: tr.mapping.map(p.at, -1) })), ...(meta?.pending ? ([] as { token: number; at: number }[]).concat(meta.pending) : [])]
+          .filter((p) => !settled.includes(p.token));
         return { open: ctx.readOnly ? null : openAt(state, dismissed), dismissed, pending };
       },
     },

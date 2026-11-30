@@ -15,6 +15,10 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prose
 import { docHref, ID_FIELD, type IdLookup } from './contract.js';
 import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
+import { chooseDocument } from './chooser.js';
+
+/** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
+const LINK_DOCUMENT = 'link-document';
 import { S } from './strings.js';
 
 /** This component's context while it is in use. */
@@ -182,8 +186,15 @@ export const linksClient = defineClientFeature({
       },
       reload: () => load(ctx),
     };
-    return { plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)] };
+    return {
+      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)],
+      commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
+      // Beside selected words: made a link to a document.
+      selectionActions: (view) => (ctx.readOnly || view.state.selection.empty ? [] : [{ command: LINK_DOCUMENT }]),
+    };
   },
+  commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],
+  helpGroup: S.label,
   // The documents that link to the open one (0182).
   panels: [linkedFromPanel],
   documentMenu: (ctx) => [{ label: `${S.linkedFrom}…`, testid: 'menu-linked-from', run: () => ctx.openPanel(LINKED_FROM) }],
@@ -215,6 +226,8 @@ function addStyles(): void {
 .kuraa-link-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kuraa-link-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
 .kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
+.kuraa-link-chooser { padding: 6px; }
+.kuraa-link-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
 .kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
 .kuraa-linked-note { margin: 0; color: var(--muted, #666); }
 .kuraa-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

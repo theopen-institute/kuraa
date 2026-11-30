@@ -23,6 +23,9 @@ interface Entry {
 
 const entries = new Map<string, Entry>();
 
+/** A DHT node, from `host:port` or as given: as every user of the process's DHT node names them, so they share it. */
+export const bootstrapNode = (b: unknown) => (typeof b === 'string' ? { host: b.slice(0, b.lastIndexOf(':')), port: Number(b.slice(b.lastIndexOf(':') + 1)) } : b);
+
 /** Where the DHT nodes this computer knows are kept between runs. */
 export function dhtNodesFile(): string {
   return process.env.KURAA_DHT_NODES || join(homedir(), '.kuraa', 'dht-nodes.json');

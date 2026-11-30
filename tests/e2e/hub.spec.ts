@@ -214,6 +214,48 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
   }
 });
 
+test('an invite link shown as words, typed in another app’s Add workspace, which joins by it (0171)', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const testnet = await createTestnet(3);
+  const peers = { bootstrap: testnet.bootstrap as never };
+  const mine = await startHub({ root: mkdtempSync(join(tmpdir(), 'kuraa-e2e-words-a-')), staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, peers });
+  const theirs = await startHub({ root: mkdtempSync(join(tmpdir(), 'kuraa-e2e-words-b-')), staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, peers });
+  try {
+    await fetch(`${mine.url}/hub/api/workspaces`, { method: 'POST', headers: { authorization: `Bearer ${mine.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name: 'Field notes' }) });
+    await page.goto(`${mine.url}/?token=${mine.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Field notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-workspace').click();
+    await page.getByTestId('invite-button').click();
+    const invite = page.getByTestId('invite');
+    await invite.getByTestId('invite-create').click();
+    await invite.getByTestId('invite-words').click();
+    const words = invite.getByTestId('pairing-code');
+    await expect(words).toHaveText(/^[a-z]+ [a-z]+ [a-z]+$/);
+    await expect(invite.getByTestId('pairing-state')).toHaveAttribute('data-state', 'waiting');
+    const code = (await words.textContent())!;
+
+    // Bo, in their own app: Add a workspace › Join from an invite link, the words typed there.
+    const bo = await (await browser.newContext()).newPage();
+    await bo.goto(`${theirs.url}/?token=${theirs.token}&name=Bo`);
+    await bo.getByTestId('add-workspace-button').click();
+    const add = bo.getByTestId('add-workspace');
+    await add.getByTestId('add-workspace-join').click();
+    await add.getByTestId('add-workspace-invitation').fill(code);
+    await add.getByTestId('add-workspace-submit').click();
+    await expect(add).toHaveCount(0, { timeout: 60_000 });
+    await expect(bo.getByTestId('workspace-name')).toHaveText('Field notes');
+
+    // Ada's dialog says the code was taken.
+    await expect(invite.getByTestId('pairing-state')).toHaveAttribute('data-state', 'paired', { timeout: 15_000 });
+    await expect(invite.getByTestId('pairing-state')).toContainText('the other computer has it');
+  } finally {
+    await theirs.close();
+    await mine.close();
+    await testnet.destroy();
+  }
+});
+
 test('a workspace whose folder is gone is listed as such, and taken off the list from it', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-gone-'));
   const first = await startHub({ root, hosts: { features: standardFeatures, timings: TIMINGS } });

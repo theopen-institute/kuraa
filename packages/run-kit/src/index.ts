@@ -361,6 +361,61 @@ export type ToolUse =
  */
 export type RenderLinks = { [href: string]: { to: string | null; text: string | null } };
 
+/** A string as Lua writes one: in double quotes, its backslashes, quotes and control characters escaped. */
+function luaString(s: string): string {
+  return `"${s.replace(/[\\"]/g, (c) => `\\${c}`).replace(/[\u0000-\u001f\u007f]/g, (c) => `\\${c.charCodeAt(0)}`)}"`;
+}
+
+/**
+ * Links a host resolved (RenderLinks), as a pandoc Lua filter that does what pandoc.wasm's render does with them
+ * (0182): for renderers whose pandoc runs elsewhere (R Markdown, through rmarkdown). A link whose address is one of
+ * them goes where it says, or is its words alone; one whose words are its address reads as the text given; an
+ * autolink pandoc read as raw HTML (`<doc:…>`, a scheme it does not know) as the link it is.
+ */
+export function linksLuaFilter(links: RenderLinks): string {
+  const entries = Object.entries(links).map(([href, l]) => `  [${luaString(href)}] = { to = ${l.to === null ? 'nil' : luaString(l.to)}, text = ${l.text === null ? 'nil' : luaString(l.text)} },`);
+  return `-- Links resolved by Kuraa for this render (0182).
+local links = {
+${entries.join('\n')}
+}
+
+local function words(text)
+  local out = {}
+  for w in text:gmatch('%S+') do
+    if #out > 0 then out[#out + 1] = pandoc.Space() end
+    out[#out + 1] = pandoc.Str(w)
+  end
+  return out
+end
+
+local function resolved(target, content)
+  local to = links[target]
+  if not to then return nil end
+  if to.text and pandoc.utils.stringify(content) == target then content = words(to.text) end
+  if not to.to then return content end
+  return pandoc.Link(content, to.to)
+end
+
+function Link(el)
+  if not links[el.target] then return nil end
+  local out = resolved(el.target, el.content)
+  if out and out.t == 'Link' then
+    el.content = out.content
+    el.target = out.target
+    return el
+  end
+  return out
+end
+
+function RawInline(el)
+  if el.format ~= 'html' then return nil end
+  local href = el.text:match('^<([^<>%s]+)>$')
+  if not href or not links[href] then return nil end
+  return resolved(href, { pandoc.Str(href) })
+end
+`;
+}
+
 export interface RenderRequest {
   /**
    * The document, on the host: inside the workspace, or, joined from several

@@ -36,6 +36,8 @@ local({
   format <- args[[2]]
   scratch <- args[[3]]
   resources <- if (length(args) >= 4 && nzchar(args[[4]])) strsplit(args[[4]], ":", fixed = TRUE)[[1]] else character()
+  # Links the host resolved (0182), as a Lua filter for pandoc; none where there are none.
+  links_filter <- if (length(args) >= 5 && nzchar(args[[5]])) args[[5]] else NULL
   out_dir <- file.path(scratch, "out")
   tmp_dir <- file.path(scratch, "tmp")
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
@@ -171,6 +173,12 @@ local({
         pandoc = rmarkdown::pandoc_options(to = "typst", ext = ".pdf", args = c("--pdf-engine=typst", if (toc) "--toc", if (numbered) "--number-sections")),
         keep_md = FALSE, clean_supporting = TRUE)
     }
+    if (!is.null(links_filter)) {
+      filter_arg <- paste0("--lua-filter=", links_filter)
+      if (is.character(output_format)) {
+        if ("pandoc_args" %in% format_function(output_format)) output_options$pandoc_args <- c(output_options$pandoc_args, filter_arg)
+      } else output_format$pandoc$args <- c(output_format$pandoc$args, filter_arg)
+    }
     rmarkdown::render(input, output_format = output_format, output_options = if (length(output_options)) output_options else NULL,
       output_file = out_name, output_dir = out_dir, intermediates_dir = tmp_dir, knit_root_dir = dirname(input),
       envir = new.env(parent = globalenv()), quiet = FALSE)
@@ -210,6 +218,7 @@ local({
     if (format == "pdf") args <- c(args, if (pdf_engine == "typst") c("-t", "typst"), paste0("--pdf-engine=", pdf_engine))
     if (toc) args <- c(args, "--toc")
     if (numbered) args <- c(args, "--number-sections")
+    if (!is.null(links_filter)) args <- c(args, paste0("--lua-filter=", links_filter))
     if (!reads_files) args <- c(args, "--sandbox")
     cat("pandoc", args, "\n")
     said <- suppressWarnings(system2("pandoc", shQuote(args), stdout = TRUE, stderr = TRUE))

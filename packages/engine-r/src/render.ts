@@ -10,9 +10,9 @@
 // answers with `needs` (the app offers the download, then renders again);
 // where they may not, the PDF is made with Typst, saying why. Packages LaTeX
 // finds missing are the host's to add (it reads the log through the tool).
-import { mkdir, open as openFile } from 'node:fs/promises';
+import { mkdir, open as openFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DocumentRenderer, RenderContext, RenderFormat, RenderRequest, RenderResult, SandboxProcess } from '@kuraa/run-kit';
+import { linksLuaFilter, type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
 import { RENDER_PREFIX, RENDER_SCRIPT } from './render-script.js';
 import { imageRecipe } from './recipe.js';
 import { layout } from './packages.js';
@@ -71,6 +71,9 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   }
   await Promise.all([ctx.files, ctx.scratch, where.lib, where.cache].map((d) => mkdir(d, { recursive: true })));
   await writeIfChanged(join(ctx.files, 'render.R'), RENDER_SCRIPT);
+  // Links the host resolved (0182: documents by their ids), as a Lua filter rmarkdown's pandoc runs.
+  const links = req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null;
+  if (links) await writeFile(join(ctx.files, 'links.lua'), links);
   const log = new Capped(MAX_LOG);
   let proc: SandboxProcess;
   try {
@@ -82,7 +85,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
       signal: ctx.signal,
       command: (view) => ({
         // Folders where what it refers to is found, besides its own (a compiled folder's documents': 0093), as pandoc's resource path.
-        argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(req.input), req.format, view.scratch, (req.resources ?? []).map((r) => view.inside(r)).join(':')],
+        argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(req.input), req.format, view.scratch, (req.resources ?? []).map((r) => view.inside(r)).join(':'), links ? `${view.files}/links.lua` : ''],
         // In scratch: pandoc writes beside where it runs, and the workspace is read-only.
         cwd: view.scratch,
         env: { ...env, R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib) },

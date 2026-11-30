@@ -7,7 +7,8 @@
 //
 // Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
 // replacing anything (folder.ts keeps the component to that folder), and says
-// when the tablet has synced. Reading the marks made on what was sent is step 2.
+// when the tablet has synced. Step 2 reads the highlights made on what was sent;
+// ink is step 3's.
 import { readFileSync } from 'node:fs';
 import { chmod, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
@@ -16,7 +17,7 @@ import { auth, AuthError, register, RegisterError, remarkable, ResponseError, ty
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 
-export { KuraaFolder, TOP, LIMITS, TimedOut, type Cloud, type Limits, type Remarkable } from './folder.js';
+export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 
 export interface RemarkableHosts {
   /** Where pairing and sessions are asked for (reMarkable's own, unless a test's). */
@@ -173,6 +174,17 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return await (await folder()).file(item);
             } catch (e) {
               throw inWords(e, `when reading ${item.name}`);
+            }
+          },
+        },
+        marks: {
+          async marks(item) {
+            try {
+              return await (await folder()).marks(item);
+            } catch (e) {
+              throw inWords(e, `when reading the marks on ${item.name}`);
+            } finally {
+              void keep();
             }
           },
         },

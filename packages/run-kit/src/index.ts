@@ -886,7 +886,8 @@ export interface ReferenceSource {
 // computer, never in a workspace). One connection, with abilities a component
 // offers or not, each optional: step 1 is being sent a document, and saying when
 // the device changed; the marks made on what was sent, and captures (new material
-// made on the device), are later steps, added as optional members.
+// made on the device), are later steps, added as optional members: marks are
+// step 2's (highlights; ink is step 3's).
 
 /** What the host gives a device's component: a folder of its own for what it remembers, and a log. */
 export interface DeviceContext {
@@ -928,9 +929,38 @@ export interface DeviceSend {
   file(item: SentItem): Promise<Uint8Array>;
 }
 
+/** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */
+export interface DeviceHighlight {
+  kind: 'highlight';
+  /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first fragment). */
+  id: string;
+  /** The text highlighted, its fragments (one per line on the device) joined. */
+  text: string;
+  /** Its colour, as people name it ('yellow'). */
+  colour: string;
+  /** Where in the page's text the device says it starts, if it says. */
+  start?: number;
+}
+
+/** A page of what was sent, with the marks made on it. */
+export interface MarkedPage {
+  /** The page's id on the device. */
+  id: string;
+  /** Its page in the file sent, from 0; null for a page added on the device. */
+  page: number | null;
+  marks: DeviceHighlight[];
+}
+
+/** Giving back the marks made on what was sent (step 2: highlights). */
+export interface DeviceMarks {
+  /** The marks on an item sent, page by page (only pages with marks). Throws, in words for people. */
+  marks(item: SentItem): Promise<MarkedPage[]>;
+}
+
 /** A device opened with a credential: the abilities it has. */
 export interface DeviceConnection {
   send?: DeviceSend;
+  marks?: DeviceMarks;
   /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
   changes?(onChange: () => void): () => void;
   close(): void;

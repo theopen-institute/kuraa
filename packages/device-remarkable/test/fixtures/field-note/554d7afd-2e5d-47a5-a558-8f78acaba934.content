@@ -1,0 +1,151 @@
+{
+    "cPages": {
+        "lastOpened": {
+            "timestamp": "1:3",
+            "value": "e8bccd87-80bc-45e3-bdd3-6c114892b4ba"
+        },
+        "original": {
+            "timestamp": "1:2",
+            "value": 2
+        },
+        "pages": [
+            {
+                "id": "1b5e91d2-bad6-466e-a753-18c778a4f47e",
+                "idx": {
+                    "timestamp": "1:2",
+                    "value": "ba"
+                },
+                "modifed": "1796025691515",
+                "redir": {
+                    "timestamp": "1:2",
+                    "value": 0
+                },
+                "template": {
+                    "timestamp": "1:2",
+                    "value": "Blank"
+                }
+            },
+            {
+                "id": "e8bccd87-80bc-45e3-bdd3-6c114892b4ba",
+                "idx": {
+                    "timestamp": "1:3",
+                    "value": "bab"
+                },
+                "modifed": "1796031813069",
+                "scrollTime": {
+                    "timestamp": "1:1",
+                    "value": "2026-11-30T08:02:32Z"
+                },
+                "template": {
+                    "timestamp": "1:2",
+                    "value": "Blank"
+                },
+                "verticalScroll": {
+                    "timestamp": "1:1",
+                    "value": 1985
+                }
+            },
+            {
+                "id": "a99aa84b-a417-406a-b8dc-820f6f12e223",
+                "idx": {
+                    "timestamp": "1:2",
+                    "value": "bb"
+                },
+                "redir": {
+                    "timestamp": "1:2",
+                    "value": 1
+                }
+            }
+        ],
+        "uuids": [
+            {
+                "first": "7ba07077-d5f7-5871-a7a5-2e19bff6f0fd",
+                "second": 1
+            }
+        ]
+    },
+    "coverPageNumber": -1,
+    "customZoomCenterX": 0,
+    "customZoomCenterY": 936,
+    "customZoomOrientation": "portrait",
+    "customZoomPageHeight": 1872,
+    "customZoomPageWidth": 1404,
+    "customZoomScale": 1,
+    "documentMetadata": {
+        "authors": [
+            "Kuraa spike"
+        ],
+        "title": "A Field Note on Flooded Councils"
+    },
+    "extraMetadata": {
+        "LastActiveTool": "primary",
+        "LastBallpointColor": "Black",
+        "LastBallpointSize": "2",
+        "LastBallpointv2Color": "Black",
+        "LastBallpointv2Size": "1",
+        "LastCalligraphyColor": "Black",
+        "LastCalligraphySize": "2",
+        "LastClearPageColor": "Black",
+        "LastClearPageSize": "2",
+        "LastEraseSectionColor": "Black",
+        "LastEraseSectionSize": "2",
+        "LastEraserColor": "Black",
+        "LastEraserSize": "2",
+        "LastEraserTool": "Eraser",
+        "LastFinelinerColor": "Black",
+        "LastFinelinerSize": "2",
+        "LastFinelinerv2Color": "Black",
+        "LastFinelinerv2Size": "1",
+        "LastHighlighterColor": "Black",
+        "LastHighlighterSize": "2",
+        "LastHighlighterv2Color": "ArgbCode",
+        "LastHighlighterv2ColorCode": "4294962549",
+        "LastHighlighterv2Size": "1",
+        "LastMarkerColor": "Black",
+        "LastMarkerSize": "2",
+        "LastMarkerv2Color": "Black",
+        "LastMarkerv2Size": "2",
+        "LastPaintbrushColor": "Black",
+        "LastPaintbrushSize": "2",
+        "LastPaintbrushv2Color": "Black",
+        "LastPaintbrushv2Size": "1",
+        "LastPen": "Ballpointv2",
+        "LastPencilColor": "Black",
+        "LastPencilSize": "2",
+        "LastPencilv2Color": "Black",
+        "LastPencilv2Size": "2",
+        "LastReservedPenColor": "Black",
+        "LastReservedPenSize": "2",
+        "LastSelectionToolColor": "Black",
+        "LastSelectionToolSize": "2",
+        "LastShadingMarkerColor": "ArgbCode",
+        "LastShadingMarkerColorCode": "1075912220",
+        "LastShadingMarkerSize": "2",
+        "LastSharpPencilColor": "Black",
+        "LastSharpPencilSize": "2",
+        "LastSharpPencilv2Color": "Black",
+        "LastSharpPencilv2Size": "2",
+        "LastSolidPenColor": "Black",
+        "LastSolidPenSize": "2",
+        "LastZoomToolColor": "Black",
+        "LastZoomToolSize": "2",
+        "SecondaryHighlighterv2Color": "HighlighterGreen",
+        "SecondaryHighlighterv2Size": "1",
+        "SecondaryPen": "Highlighterv2"
+    },
+    "fileType": "pdf",
+    "fontName": "",
+    "formatVersion": 2,
+    "lineHeight": -1,
+    "margins": 125,
+    "orientation": "portrait",
+    "pageCount": 3,
+    "pageTags": [
+    ],
+    "sizeInBytes": "173223",
+    "tags": [
+    ],
+    "textAlignment": "justify",
+    "textScale": 1,
+    "zoomMode": "bestFit"
+}

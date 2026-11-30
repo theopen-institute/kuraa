@@ -16,14 +16,14 @@
 // nothing, so it is tried again; adding, which might have gone through, is not.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ItemRef, remarkable } from 'rmapi-js';
-import type { SentItem } from '@kuraa/run-kit';
+import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
+import type { DeviceHighlight, MarkedPage, SentItem } from '@kuraa/run-kit';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
 
 /** What of rmapi-js the folder uses: reading, making a folder, adding a document. No call that changes or removes. */
-export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
+export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'getRmPages' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
 
 /** The folder at the top of the library Kuraa keeps to. */
 export const TOP = 'Kuraa';
@@ -42,6 +42,22 @@ export interface Limits {
 export const LIMITS: Limits = { listMs: 30_000, callMs: 120_000, tries: 3, concurrency: 32 };
 
 export class TimedOut extends Error {}
+
+/**
+ * Highlight fragments joined into passages: a fragment that starts where the one before it ends (give or take the
+ * space between lines), in the same colour, goes on it. In the page's order where they say where they start.
+ */
+export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number }>(fragments: T[]): T[] {
+  const placed = fragments.every((f) => f.start !== undefined) ? [...fragments].sort((a, b) => a.start! - b.start!) : fragments;
+  const out: T[] = [];
+  for (const f of placed) {
+    const last = out[out.length - 1];
+    if (last && last.colour === f.colour && last.start !== undefined && f.start !== undefined && f.start >= last.start + last.length - 1 && f.start <= last.start + last.length + 3) {
+      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start };
+    } else out.push({ ...f });
+  }
+  return out;
+}
 
 /** `p`, or a TimedOut after `ms` (whose timer also keeps the process waiting for it). */
 async function within<T>(ms: number, what: string, p: Promise<T>): Promise<T> {
@@ -186,6 +202,35 @@ export class KuraaFolder {
       const format = type === 'pdf' || type === 'epub' ? type : 'notebook';
       return { id: e.id, version: e.hash, name: e.name, folder, format };
     });
+  }
+
+  /**
+   * The highlights made on a document sent, page by page: read from each page's own file (a Paper Pro keeps them
+   * there, as glyph items of the page's scene, not in files of their own). A passage over several lines is one
+   * fragment a line; fragments that follow on, in one colour, are joined.
+   */
+  async marks(item: SentItem): Promise<MarkedPage[]> {
+    const doc = (await this.documents()).find((d) => d.id === item.id);
+    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    const ref = { id: doc.id, hash: doc.version };
+    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
+    const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
+    const out: MarkedPage[] = [];
+    for (const p of content.cPages?.pages ?? []) {
+      if (p.deleted?.value) continue;
+      const page = pages.get(p.id);
+      if (!page || page.version !== 6) continue;
+      const fragments: { id: string; text: string; colour: string; start?: number; length: number }[] = [];
+      for (const b of page.blocks) {
+        if (b.type !== 'sceneGlyphItem' || !b.item.value || b.item.deletedLength) continue;
+        const g = b.item.value;
+        if (!g.text.trim()) continue;
+        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length });
+      }
+      const marks = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
+    }
+    return out;
   }
 
   /** A document's file, as sent; only one under the top folder. */

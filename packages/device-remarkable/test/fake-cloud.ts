@@ -13,6 +13,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export interface Request { method: string; path: string; file: string | null }
 
@@ -53,6 +55,41 @@ export class FakeCloud {
     const empty = Buffer.from('4\n0:.:0:0\n');
     this.root = sha(empty);
     this.files.set(this.root, empty);
+  }
+
+  /**
+   * A document put in the library as a tablet leaves it (its files as the cloud holds them, from `dir`: `<id>.content`,
+   * `<id>.metadata`, `<id>.pdf`, `<id>/<page>.rm`…), in the folder `parent`: its id.
+   */
+  seed(dir: string, parent: string): string {
+    const doc = readdirSync(dir).find((f) => f.endsWith('.content'))!.replace(/\.content$/, '');
+    const lines: string[] = [];
+    let size = 0;
+    const add = (name: string, bytes: Buffer) => {
+      const h = sha(bytes);
+      this.files.set(h, bytes);
+      lines.push(`${h}:0:${name}:0:${bytes.length}`);
+      size += bytes.length;
+    };
+    for (const f of readdirSync(dir, { withFileTypes: true })) {
+      if (!f.isFile()) continue;
+      let bytes = readFileSync(join(dir, f.name));
+      if (f.name.endsWith('.metadata')) bytes = Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString('utf8')), parent }));
+      add(f.name, bytes);
+    }
+    for (const f of readdirSync(join(dir, doc))) add(`${doc}/${f}`, readFileSync(join(dir, doc, f)));
+    lines.sort((a, b) => a.split(':')[2]!.localeCompare(b.split(':')[2]!));
+    const index = Buffer.from(`4\n0:${doc}:${lines.length}:${size}\n${lines.join('\n')}\n`);
+    this.files.set(sha(index), index);
+    // The root's list, with the document in it.
+    const [, , ...entries] = this.files.get(this.root)!.toString('utf8').trimEnd().split('\n');
+    const all = [...entries.filter((l) => l.split(':')[2] !== doc), `${sha(index)}:0:${doc}:${lines.length}:${size}`].sort((a, b) => a.split(':')[2]!.localeCompare(b.split(':')[2]!));
+    const total = all.reduce((n, l) => n + Number(l.split(':')[4]), 0);
+    const root = Buffer.from(`4\n0:.:${all.length}:${total}\n${all.join('\n')}\n`);
+    this.files.set(sha(root), root);
+    this.root = sha(root);
+    this.generation++;
+    return doc;
   }
 
   async start(): Promise<this> {

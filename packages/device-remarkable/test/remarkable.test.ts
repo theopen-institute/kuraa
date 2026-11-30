@@ -4,6 +4,7 @@
 // what was sent listed and read back, and a listing that never finishes tried again.
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { register, remarkable } from 'rmapi-js';
@@ -41,7 +42,8 @@ describe('reMarkable, as a device (0178)', () => {
   afterEach(async () => {
     for (const c of opened.splice(0)) c.close();
     await cloud.stop();
-    rmSync(dir, { recursive: true, force: true });
+    // A copy of the library's list may still be being written, in the background.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
   it('pairs with a one-time code, saying whose account it is, and refuses a code in words', async () => {
@@ -161,6 +163,32 @@ describe('reMarkable, as a device (0178)', () => {
     expect(cloud.peak).toBeLessThanOrEqual(8);
     expect(cloud.peak).toBeGreaterThan(1);
   }, 20_000);
+
+  it('reads the highlights made on a Paper Pro from each page’s own file, a passage over two lines joined', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    // The owner's document, highlighted and written on, as their tablet left it in the cloud.
+    const doc = cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), top);
+    const item = (await c.send!.sent()).find((x) => x.id === doc)!;
+    expect(item.name).toBe('A Field Note · 30 Nov, 13:43');
+    const pages = await c.marks!.marks(item);
+    // The first page of the PDF: five fragments, two of them one passage over two lines; the page added on the tablet
+    // (handwriting and typing, no highlight) is not among them.
+    expect(pages.map((p) => [p.page, p.marks.length])).toEqual([[0, 4]]);
+    const marks = pages[0]!.marks;
+    expect(marks.map((m) => [m.text, m.colour])).toEqual([
+      ['I never trusted the council', 'yellow'],
+      ['reached the affluent streets first', 'green'],
+      ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
+      ['described the same sequence:', 'green'],
+    ]);
+    // Each by the page's id and the first fragment's own, which never change.
+    expect(new Set(marks.map((m) => m.id)).size).toBe(4);
+    for (const m of marks) expect(m.id.startsWith(`${pages[0]!.id}:`)).toBe(true);
+    // Reading marks writes nothing.
+    expect(cloud.requests.filter((r) => r.method === 'PUT' && (r.file ?? '').startsWith(doc))).toEqual([]);
+  });
 
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();

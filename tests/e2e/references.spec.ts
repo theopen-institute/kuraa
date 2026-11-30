@@ -1,4 +1,4 @@
-// Reference libraries (decision 0172): your key added in Settings › You (kept on
+// Reference libraries (decision 0173): your key added in Settings › You (kept on
 // this computer, never shown again), the library the workspace cites from chosen
 // in Settings › Workspace, and typing @ offering that library's items below the
 // document's own bibliography; taking one copies its entry into references.json,

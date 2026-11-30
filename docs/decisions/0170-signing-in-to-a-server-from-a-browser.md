@@ -128,7 +128,7 @@ password's reset is a way to take someone's identity, and email checks were remo
 ([0078](0078-restrictive-wins.md)). Passkeys are found by the browser itself (no name to type).
 
 - **Someone with the desktop app** (their identity on a computer). The sign-in page shows a short code
-  (eight letters and numbers, `ABCD-EFGH`, for ten minutes); in the app, **Settings › You › Sign in on
+  (four words, `maple guitar sunset ocean`, for ten minutes: [0172](0172-sign-in-codes-as-words.md)); in the app, **Settings › You › Sign in on
   a server** (`SignInOnServer.vue`) takes the server's address and the code, asks the server which key
   to vouch for (`/api/person/server/ask`, its host asking the server's `/auth/api/approve/<code>`),
   shows the server's name, domain and key, says what approving means, and, approved, its identity

@@ -244,7 +244,7 @@ async function account(): Promise<void> {
     await call('/passkeys/finish', { ask, response });
     await account();
   });
-  const code = el('input', { id: 'code', placeholder: 'ABCD-EFGH', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
+  const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
   const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
   approve.onclick = busy(approve, err, async () => {
     await call('/approve-here', { code: code.value });

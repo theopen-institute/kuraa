@@ -23,6 +23,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
 import { writingRoutes } from './writing.js';
+import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { ownerOf } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
@@ -655,11 +656,11 @@ async function askServer(address: string, code: string, query: string, body?: un
   } catch {
     throw new HttpError(400, 'The server’s address, as the page there shows it (https://…)');
   }
-  const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (c.length !== 8) throw new HttpError(400, 'The code has eight letters and numbers (ABCD-EFGH)');
+  const words = parseWords(code, SIGN_IN_WORDS);
+  if (!words) throw new HttpError(400, `The code is ${SIGN_IN_WORDS} words, as the server’s page shows them`);
   let r: Response;
   try {
-    r = await fetch(`${origin}/auth/api/approve/${c}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+    r = await fetch(`${origin}/auth/api/approve/${words.join('-')}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
@@ -682,7 +683,9 @@ const personRoutes: Route[] = [
   }),
   route('POST', '/api/person/import', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { line } = await readChecked(req, LineIn);
+    const { line: typed } = await readChecked(req, LineIn);
+    // The line, or a pairing code's words (0171): the line fetched from the computer showing them.
+    const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
     await keysDo(async () => (await personKeys()).importPerson(line));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
@@ -810,6 +813,72 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
     throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) ? 403 : 400, (e as Error).message);
   }
 }
+
+// Pairing words (0171): a line shown as a code of three words for another computer to type, while both are online,
+// instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
+// taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, /api/person/import).
+const pairing = () => import('./peers/pairing.js');
+/** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
+const bootstrapOf = (host: Host) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
+
+interface Offered { offer: import('./peers/pairing.js').PairOffer; state: 'waiting' | import('./peers/pairing.js').OfferEnd; at: number }
+/** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */
+const offers = new Map<string, Offered>();
+const OFFER_KEPT_MS = 15 * 60_000;
+
+/** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
+export async function redeemed(host: Host | { bootstrap?: unknown[] }, typed: string, kind: 'invite' | 'identity'): Promise<string> {
+  const { PairError, redeemPairing } = await pairing();
+  let got;
+  try {
+    got = await redeemPairing(typed, { bootstrap: 'options' in host ? bootstrapOf(host) : host.bootstrap });
+  } catch (e) {
+    throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
+  }
+  if (got.kind !== kind) {
+    throw new HttpError(400, got.kind === 'identity'
+      ? 'Those words carried an identity, not an invite link: on the other computer, show a code under Settings › You › Sign in from another device, and type it there on this one'
+      : 'Those words carried an invite link, not an identity: type a code for a link in Add workspace › Join');
+  }
+  return got.line;
+}
+
+const pairingRoutes: Route[] = [
+  route('POST', '/api/pair', async ({ host, req, res }) => {
+    const { kind, line } = await readChecked(req, body({ kind: z.enum(['invite', 'identity'], { error: 'An invite link or your identity' }), line: z.string().optional() }));
+    let shown: string;
+    if (kind === 'identity') {
+      await hostPerson(host);
+      const keys = await personKeys();
+      const p = await keys.readPerson();
+      if (!p) throw new HttpError(404, 'Your identity is not on this computer');
+      shown = keys.exportPerson(p);
+    } else {
+      // A link made here, by whoever may make them.
+      if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');
+      if (!line?.startsWith('kuraa-invite:')) throw new HttpError(400, 'The invite link to show as a code (kuraa-invite:…)');
+      shown = line;
+    }
+    const now = Date.now();
+    for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
+    const { OFFER_MS, offerPairing } = await pairing();
+    const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host) });
+    const id = randomBytes(16).toString('base64url');
+    const entry: Offered = { offer, state: 'waiting', at: now };
+    offers.set(id, entry);
+    void offer.done.then((end) => Object.assign(entry, { state: end, at: Date.now() }));
+    send(res, 201, { id, code: offer.code, expires: now + OFFER_MS });
+  }),
+  route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
+    const o = offers.get(params[0]!);
+    if (!o) throw new HttpError(404, 'No such code here');
+    send(res, 200, { state: o.state });
+  }),
+  route('DELETE', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
+    await offers.get(params[0]!)?.offer.cancel();
+    send(res, 200, { ok: true });
+  }),
+];
 
 const peerRoutes: Route[] = [
   route('GET', '/api/peers', async ({ host, res }) => {
@@ -1015,7 +1084,7 @@ const featureRoutes: Route[] = [
   })),
 ];
 
-const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...syncRoutes, ...referenceRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

@@ -1,4 +1,4 @@
-// Reference libraries (decision 0172): what a person cites from (Zotero), reached
+// Reference libraries (decision 0173): what a person cites from (Zotero), reached
 // with their own credential, and what citing from one puts in the workspace.
 //
 // - The credential is the person's, kept on this computer beside their key

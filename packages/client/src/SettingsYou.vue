@@ -64,7 +64,7 @@ defineExpose({ pending });
         <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
     </section>
-    <!-- Your keys for reference libraries (0172): kept on this computer, never shown again. -->
+    <!-- Your keys for reference libraries (0173): kept on this computer, never shown again. -->
     <div v-show="!sub" class="settings-references" data-testid="you-references">
       <ReferencesSection :api="api" part="you" :workspace-name="null" />
     </div>

@@ -9,7 +9,7 @@
 // Escape closes. Citations show as chips naming what they cite ("Smith 2020");
 // a key the bibliography does not have is marked. Below the document's own
 // entries, the picker offers the reference library the workspace cites from
-// (0172: Zotero), whose entries are copied into the bibliography when taken.
+// (0173: Zotero), whose entries are copied into the bibliography when taken.
 import { DELIBERATE_EDIT, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
@@ -81,7 +81,7 @@ export class Bibliography {
     for (const fn of this.listeners) fn();
   }
 
-  /** The bibliography an entry cited from a reference library goes into (0172): the first CSL JSON one the header names, else the workspace's (null). */
+  /** The bibliography an entry cited from a reference library goes into (0173): the first CSL JSON one the header names, else the workspace's (null). */
   citeFile(): string | null {
     return this.files.find((f) => /\.json$/i.test(f)) ?? null;
   }
@@ -269,7 +269,7 @@ export function citationRules(schema: Schema): InputRule[] {
 // The picker
 //
 // The document's own bibliography first; then, below a line, the matches of the
-// reference library the workspace cites from (0172: Zotero, through the host,
+// reference library the workspace cites from (0173: Zotero, through the host,
 // searched in this computer's copy). Taking one of those puts its entry in the
 // bibliography (the host's, as the workspace's file), then the citation in the
 // text, with `bibliography:` added to the header if it did not name that file.
@@ -516,7 +516,7 @@ class PickerView {
   private cite(tr: Transaction, p: { from: number; to: number; bracketed: boolean }, key: string): Transaction {
     const type = tr.doc.type.schema.nodes[CITE]!;
     const dash = tr.doc.textBetween(p.from, p.from + 1) === '-' ? '-' : '';
-    // Only this replacement maps `to`: steps already in the transaction (the header, 0172) were before it was found.
+    // Only this replacement maps `to`: steps already in the transaction (the header, 0173) were before it was found.
     const start = tr.steps.length;
     if (p.bracketed) {
       tr.insertText(`${dash}${citeKey(key)}`, p.from, p.to);

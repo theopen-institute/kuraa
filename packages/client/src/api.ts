@@ -154,7 +154,7 @@ export interface PeopleInfo {
   removals?: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
 }
 
-/** One library a reference key reaches (0172), and what it may do there. */
+/** One library a reference key reaches (0173), and what it may do there. */
 export interface ReferenceLibraryInfo { id: string; name: string; read: boolean; notes: boolean; write: boolean }
 /** Whose a reference key is, and what it reaches: never the key itself. */
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
@@ -351,6 +351,12 @@ export class HostApi {
   removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  /** Show an invite link made here, or your identity, as a pairing code (0171): its id, its words, and when it ends. */
+  offerPairing(kind: 'invite' | 'identity', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  /** How a pairing code shown here is going. */
+  pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
+  /** Stop showing a pairing code. */
+  cancelPairing(id: string) { return this.json(`/api/pair/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => undefined); }
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
@@ -363,7 +369,7 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
-  /** Reference libraries (0172): the sources, whose key each has here (never the key), what the workspace cites from. */
+  /** Reference libraries (0173): the sources, whose key each has here (never the key), what the workspace cites from. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
@@ -450,6 +456,16 @@ export interface HubWorkspace {
   cloud?: string;
 }
 
+/** A pairing code shown (0171): waiting for the other computer, or how it ended. */
+export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
+export interface PairingOffer { id: string; code: string; expires: number }
+/** Where a pairing code comes from and is watched: for an invite link, or your identity. */
+export interface PairingSource {
+  start(): Promise<PairingOffer>;
+  state(id: string): Promise<PairingState>;
+  cancel(id: string): Promise<void>;
+}
+
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to
  * finish adding another workspace; looking for a computer the workspace is on;
@@ -457,7 +473,7 @@ export interface HubWorkspace {
  * `slowNetwork`: this computer's network makes direct connections take a few tries.
  */
 export interface JoinStatus {
-  step: 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening';
+  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening';
   slowNetwork: boolean;
   from?: string;
 }

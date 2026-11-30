@@ -15,7 +15,7 @@
 //                code, but loaded the same way, so it lives in this contract.
 //   ReferenceSource  a place outside the workspace a person keeps what they
 //                cite, reached with their own credential (references-zotero:
-//                Zotero, by an API key; decision 0172). Loaded the same way.
+//                Zotero, by an API key; decision 0173). Loaded the same way.
 //
 // The two never know each other's implementation. They meet only through this
 // contract: an engine asks the environment it is given to start a process
@@ -692,7 +692,7 @@ export interface Sync {
 }
 
 // ---------------------------------------------------------------------------
-// Reference libraries (decision 0172)
+// Reference libraries (decision 0173)
 //
 // A place outside the workspace where a person keeps what they cite (Zotero),
 // reached with that person's own credential (an API key), which the host keeps
@@ -718,7 +718,7 @@ export interface ReferenceLibraryInfo {
   id: string;
   /** What people call it: 'My Library', a group's name. */
   name: string;
-  /** Whether its items may be read, its notes read (0172, step 3), and it changed. */
+  /** Whether its items may be read, its notes read (0173, step 3), and it changed. */
   read: boolean;
   notes: boolean;
   write: boolean;
@@ -787,7 +787,7 @@ export interface RunComponent {
   syncs?: Sync[];
   /** Renderers of documents that need no environment (decision 0107). */
   renderers?: Renderer[];
-  /** Reference libraries people cite from, by their own credential (decision 0172). */
+  /** Reference libraries people cite from, by their own credential (decision 0173). */
   references?: ReferenceSource[];
 }
 

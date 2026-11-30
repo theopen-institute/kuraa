@@ -36,6 +36,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     import: (line) => attempt(() => api.importPerson(line)),
     revoke: (key) => attempt(() => api.revokeKey(key)),
     copy: () => copied(() => api.exportPerson()),
+    pairing: { start: () => api.offerPairing('identity'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     copyRecovery: () => copied(() => api.recoveryLine()),
     recoverySaved: () => attempt(() => api.recoverySaved()),
     previewRecovery: async (line) => {

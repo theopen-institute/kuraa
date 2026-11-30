@@ -69,7 +69,7 @@ export interface EditorContext {
   path?: string;
   /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
   files?: WorkspaceFiles;
-  /** The reference library the workspace cites from (decision 0172): absent where there is no host to ask. */
+  /** The reference library the workspace cites from (decision 0173): absent where there is no host to ask. */
   references?: EditorReferences;
 }
 
@@ -86,7 +86,7 @@ export interface ReferenceMatch {
 }
 
 /**
- * The reference library the workspace cites from (0172: Zotero), through the host, with this person's own
+ * The reference library the workspace cites from (0173: Zotero), through the host, with this person's own
  * key. `file` is the bibliography a document cites from (a CSL JSON file, from the workspace's top); null
  * for the workspace's own (`references.json`, unless its settings name another).
  */

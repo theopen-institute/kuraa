@@ -129,7 +129,7 @@ marked. With your Zotero API key added in Settings › You and a library chosen 
 Workspace, `@` offers that library too (*From Zotero*): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
 with or without Zotero; the key stays on your computer
-([decision 0172](docs/decisions/0172-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+([decision 0173](docs/decisions/0173-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -353,7 +353,10 @@ pnpm host --workspaces ~/research --static apps/web/dist
 In the app, the workspace's name at the top of the sidebar switches between them and adds new
 ones: a new folder (made a git repository, inside `~/research`), or a workspace someone shared,
 joined with their invite link. **Invite people…** (there, and in the menu) makes an invite link
-for the open workspace, to send to whoever should join it. The desktop app works this way by itself:
+for the open workspace, to send to whoever should join it, or to show as three words (**Show as
+words**) for someone with Kuraa open now to type in Add a workspace
+([0171](docs/decisions/0171-pairing-words.md)); your identity goes to another computer of yours the
+same way (Settings › You › Sign in from another device). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
@@ -996,7 +999,7 @@ apps say as they say it.
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
-| `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0172](docs/decisions/0172-reference-libraries.md)) |
+| `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0173](docs/decisions/0173-reference-libraries.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |

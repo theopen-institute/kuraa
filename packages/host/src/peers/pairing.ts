@@ -17,14 +17,14 @@
 // itself (the record never leaves it), and each computer that connects is a client
 // logging in. A try is spent when the server answers a login, since the client can
 // tell from that answer alone whether its words were right.
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { wordlist } from '@scure/bip39/wordlists/english.js';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import * as opaque from '@serenity-kit/opaque';
 import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
-import { useDht } from './dht.js';
+import { PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from '../words.js';
+import { bootstrapNode, useDht } from './dht.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/1';
 
@@ -33,7 +33,7 @@ export type PairKind = 'invite' | 'identity';
 const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:' };
 
 /** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
-export const WORDS = 2;
+export const WORDS = PAIR_CODE_WORDS - 1;
 /** Answers to logins an offer gives before it gives up: a guesser's tries, and an honest joiner's typos. */
 export const ATTEMPTS = 3;
 /** How long an offer stands, unless told otherwise. */
@@ -53,30 +53,18 @@ const USER = 'kuraa-pair';
 /** A code: its nameplate (the first word, where the two meet) and its secret words. */
 export interface PairCode { nameplate: string; words: string[] }
 
-const word = () => wordlist[randomInt(wordlist.length)]!;
-
 /** A new code. */
 export function makeCode(): PairCode {
-  return { nameplate: word(), words: Array.from({ length: WORDS }, word) };
+  const [nameplate, ...words] = randomWords(WORDS + 1);
+  return { nameplate: nameplate!, words };
 }
 
-export const formatCode = (code: PairCode) => [code.nameplate, ...code.words].join(' ');
+export const formatCode = (code: PairCode) => formatWords([code.nameplate, ...code.words]);
 
-/**
- * A code as typed: its words in any case, by spaces, hyphens or commas. A word
- * may be given by its first four letters, which no other word in the list
- * shares. Null if it is not one.
- */
+/** A code as typed (as words.ts reads words), or null if it is not one. */
 export function parseCode(typed: string): PairCode | null {
-  const parts = typed.trim().toLowerCase().split(/[\s,.-]+/).filter(Boolean);
-  if (parts.length !== WORDS + 1) return null;
-  const words: string[] = [];
-  for (const p of parts) {
-    const w = wordlist.includes(p) ? p : p.length >= 4 ? wordlist.find((x) => x.startsWith(p.slice(0, 4))) : undefined;
-    if (!w) return null;
-    words.push(w);
-  }
-  return { nameplate: words[0]!, words: words.slice(1) };
+  const words = parseWords(typed, WORDS + 1);
+  return words ? { nameplate: words[0]!, words: words.slice(1) } : null;
 }
 
 const topicOf = (nameplate: string) => crypto.hash(Buffer.from(`${PAIR_PROTOCOL}\0topic\0${nameplate}`));
@@ -129,7 +117,7 @@ function channelOn(conn: SwarmConnection, onmessage: (m: Message) => void, onclo
 }
 
 export interface PairOptions {
-  /** DHT bootstrap servers (none: the public network). */
+  /** DHT bootstrap servers, as `host:port` or nodes (none: the public network); the process's DHT node for them. */
   bootstrap?: unknown[];
 }
 
@@ -178,7 +166,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
     const reg = opaque.client.startRegistration({ password });
     const { registrationResponse } = opaque.server.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
     const { registrationRecord } = opaque.client.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH });
-    const dht = await useDht(o.bootstrap);
+    const dht = await useDht(o.bootstrap?.map(bootstrapNode));
     if (ended) return void (await dht.destroy());
     swarm = new Hyperswarm({ dht });
     swarm.on('connection', (conn) => {
@@ -244,7 +232,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
   await opaque.ready;
   const password = passwordOf(code);
-  const dht = await useDht(o.bootstrap);
+  const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const swarm = new Hyperswarm({ dht });
   try {
     return await new Promise<{ kind: PairKind; line: string }>((resolve, reject) => {

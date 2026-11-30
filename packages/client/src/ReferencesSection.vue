@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Reference libraries (decision 0172): for each source the host's components
+// Reference libraries (decision 0173): for each source the host's components
 // bring (Zotero), your key, and what the open workspace cites from. The key is
 // yours, kept on this computer by the host, and never shown again: the page is
 // told only whose it is and which libraries it reaches. What the workspace

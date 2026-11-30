@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { personKeys, readInviteLink, serveStaticFrom, type Hub, type KeyPair } from '@kuraa/host';
+import { SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
 import type { Seats, SeatEntry } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -52,8 +52,6 @@ export interface WebOptions {
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
-/** Codes are read aloud or typed: no letters that look like others. */
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 /** Requests to the sign-in API, from one address, a minute. */
 const TRIES_A_MINUTE = 60;
 
@@ -180,10 +178,11 @@ export class Web {
     const changes = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
     // Asked by a person's own Kuraa app, not a page: no cookie is read, so no page elsewhere can use it for them.
-    const approve = /^\/auth\/api\/approve\/([A-Z0-9-]{8,9})$/.exec(path);
+    // The code's words by hyphens, as the app sends them.
+    const approve = /^\/auth\/api\/approve\/([A-Za-z-]{1,80})$/.exec(path);
     if (approve) {
       if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.approveFromApp(req, res, approve[1]!.replace('-', ''), method);
+      return this.approveFromApp(req, res, approve[1]!, method);
     }
 
     // Anything that changes something, from this server's own pages alone.
@@ -280,10 +279,10 @@ export class Web {
       // Someone with the Kuraa app: a code for it to approve.
       if (path === '/pair' && method === 'POST') {
         const id = randomBytes(16).toString('base64url');
-        let code = '';
-        for (const b of randomBytes(8)) code += CODE_LETTERS[b % CODE_LETTERS.length];
+        // Words, read aloud or typed (0172): as pairing words are (words.ts).
+        const code = formatWords(randomWords(SIGN_IN_WORDS));
         this.pairings.set(id, { id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair() });
-        return send(res, 201, { id, code: `${code.slice(0, 4)}-${code.slice(4)}`, expires: Date.now() + PENDING_MS });
+        return send(res, 201, { id, code, expires: Date.now() + PENDING_MS });
       }
       if (pair && !pair[2] && method === 'GET') {
         const p = this.pairings.get(pair[1]!);
@@ -450,8 +449,11 @@ export class Web {
     }
   }
 
+  /** The browser waiting with the code typed (read as words.ts reads words), if one is. */
   private pairingByCode(code: string): Pairing | null {
-    const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const words = parseWords(code, SIGN_IN_WORDS);
+    if (!words) return null;
+    const c = formatWords(words);
     for (const p of this.pairings.values()) if (p.code === c && Date.now() - p.created < PENDING_MS) return p;
     return null;
   }

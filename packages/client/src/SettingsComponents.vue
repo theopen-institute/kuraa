@@ -96,7 +96,7 @@ watch(() => props.api, (api) => {
 }, { immediate: true });
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
-// ── Reference libraries (0172): your key for each, and what the open workspace cites from, in a subpanel.
+// ── Reference libraries (0173): your key for each, and what the open workspace cites from, in a subpanel.
 const references = shallowRef<ReferencesInfo | null>(null);
 function loadReferences() {
   const api = props.api;
@@ -579,7 +579,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </tr>
             </tbody>
 
-            <!-- Reference libraries (0172): your key, and what the workspace cites from, in a subpanel. -->
+            <!-- Reference libraries (0173): your key, and what the workspace cites from, in a subpanel. -->
             <tbody v-else-if="shown === 'references'">
               <tr v-for="x in references?.sources ?? []" :key="x.id" class="component-row" :data-testid="`component-references:${x.id}`">
                 <td class="component-text">

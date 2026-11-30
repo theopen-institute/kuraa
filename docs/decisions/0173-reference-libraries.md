@@ -1,4 +1,4 @@
-# 0172 · Reference libraries
+# 0173 · Reference libraries
 
 **Status: step 1 built** (citing from Zotero: see *Step 1, as built*); steps 2 and 3 proposed.
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a

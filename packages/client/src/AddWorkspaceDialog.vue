@@ -2,7 +2,8 @@
 // Adding a workspace to a hub: a new one (a folder of its own, made a git
 // repository), named here for everyone who joins it later, or one someone
 // shared, joined with the invite link they gave (kuraa-invite:…), which is
-// called what it calls itself (0061); or, where the host can open folders of
+// called what it calls itself (0061), or the three words of a pairing code
+// read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder).
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue';
@@ -24,7 +25,8 @@ const invitation = ref('');
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
 
-const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:'));
+/** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
+const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
 
 // While joining: how it is going, asked of the hub every second, and for how long it has been looking.
 const status = shallowRef<JoinStatus | null>(null);
@@ -56,6 +58,7 @@ function watch(id: string) {
 const stepText = computed(() => {
   const p = S.addWorkspace.progress;
   switch (status.value?.step) {
+    case 'pairing': return p.pairing;
     case 'waiting': return p.waiting;
     case 'letting-in': return p.lettingIn;
     case 'copying': return p.copying(status.value.from);
@@ -129,7 +132,7 @@ async function submit() {
           name="invitation"
           rows="3"
           spellcheck="false"
-          placeholder="kuraa-invite:…"
+          :placeholder="S.addWorkspace.linkPlaceholder"
           data-testid="add-workspace-invitation"
           :disabled="busy"
           @input="error = null"

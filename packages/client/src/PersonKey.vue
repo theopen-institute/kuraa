@@ -17,11 +17,16 @@ import type { PersonInfo, PersonShell } from './shell.js';
 import { ensureIdentity } from './hostPerson.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
+import PairingCode from './PairingCode.vue';
 
 const props = defineProps<{ person: PersonShell; displayName: string; view: 'summary' | 'devices' | 'recovery' }>();
 
 const me = shallowRef<PersonInfo | null>(null);
 const line = ref('');
+/** Your identity shown as a pairing code's words (0171), for your other computer to type. */
+const words = ref(false);
+/** Fetching your identity from the other computer by its words: can take a few seconds. */
+const importing = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
 const load = async () => {
@@ -31,8 +36,11 @@ onMounted(async () => {
   await ensureIdentity(props.person, props.displayName).catch(() => undefined);
   await load();
 });
-// What was said belongs to where it was done.
-watch(() => props.view, () => (message.value = null));
+// What was said, and a code shown, belong to where they were.
+watch(() => props.view, () => {
+  message.value = null;
+  words.value = false;
+});
 
 async function done(error: string | null, what: string) {
   if (error) {
@@ -44,7 +52,15 @@ async function done(error: string | null, what: string) {
 }
 
 async function importIdentity() {
-  if (line.value.trim()) await done(await props.person.import(line.value.trim()), S.person.imported(props.person.afterChange));
+  if (!line.value.trim() || importing.value) return;
+  importing.value = true;
+  try {
+    const error = await props.person.import(line.value.trim());
+    if (!error) line.value = '';
+    await done(error, S.person.imported(props.person.afterChange));
+  } finally {
+    importing.value = false;
+  }
 }
 
 async function copy() {
@@ -110,14 +126,18 @@ const short = (k: string) => `${k.slice(0, 8)}…`;
       <div v-if="me.identity" class="pref-group subpanel-group">
         <h4>{{ S.person.toAnother }}</h4>
         <p class="menu-facts">{{ S.person.toUseAnother }}</p>
-        <div class="menu-actions"><button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button></div>
+        <div class="menu-actions">
+          <button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button>
+          <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWords }}</button>
+        </div>
+        <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
       </div>
       <form class="pref-group subpanel-group" @submit.prevent="importIdentity">
         <h4>{{ S.person.fromAnother }}</h4>
         <p class="menu-facts">{{ S.person.second }}</p>
         <div class="person-row">
           <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" :aria-label="S.person.lineLabel" data-testid="person-line">
-          <button type="submit" :disabled="!line.trim()" data-testid="person-import">{{ S.person.import }}</button>
+          <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
         </div>
       </form>
       <div v-if="me.identity && me.keys.length > 1" class="pref-group subpanel-group">

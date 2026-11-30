@@ -1,4 +1,4 @@
-// Reference libraries on a host (docs/decisions/0172-reference-libraries.md):
+// Reference libraries on a host (docs/decisions/0173-reference-libraries.md):
 // a person's key kept on this computer and never shown, the library a workspace
 // cites from in its settings, and citing putting the entry (only what citing
 // needs) in the workspace's bibliography, committed and credited, its key never

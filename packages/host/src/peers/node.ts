@@ -23,7 +23,7 @@ import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import { gitEnv, gitPath, spawnGit, type Git } from '../git.js';
 import { GitBridge } from './bridge.js';
-import { useDht } from './dht.js';
+import { bootstrapNode, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
 import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
 import { joinLan } from './lan.js';
@@ -301,8 +301,6 @@ interface Hints {
   seen: Record<string, number>;
 }
 
-/** A DHT node, from `host:port` or as given. */
-const bootstrapNode = (b: unknown) => (typeof b === 'string' ? { host: b.slice(0, b.lastIndexOf(':')), port: Number(b.slice(b.lastIndexOf(':') + 1)) } : b);
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

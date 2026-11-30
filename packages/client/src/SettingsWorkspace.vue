@@ -78,7 +78,7 @@ async function leave() {
       <div v-show="!member" class="workspace-main">
       <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
-      <!-- What it cites from (0172): the workspace's, chosen from the libraries your key reaches. -->
+      <!-- What it cites from (0173): the workspace's, chosen from the libraries your key reaches. -->
       <div class="settings-references" data-testid="workspace-references">
         <ReferencesSection :api="api" part="workspace" :workspace-name="workspace.name" />
       </div>

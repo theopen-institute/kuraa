@@ -11,7 +11,7 @@
 //   @kuraa/sync-git     the online copy: a git server the workspace is kept on
 //                       and synced with (decisions 0039, 0059)
 //   @kuraa/references-zotero  Zotero, a reference library people cite from
-//                       with their own API key (decision 0172)
+//                       with their own API key (decision 0173)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being

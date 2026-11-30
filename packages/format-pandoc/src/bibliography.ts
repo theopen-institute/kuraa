@@ -24,7 +24,7 @@ export function bibliographyPaths(meta: unknown): string[] {
 }
 
 /**
- * A header's YAML with `path` among its bibliographies (0172: an entry cited from a reference library put in a file
+ * A header's YAML with `path` among its bibliographies (0173: an entry cited from a reference library put in a file
  * the header did not name): `bibliography: path`, or added to those named. The same text if it names it already;
  * null where the header cannot be read as fields, rather than write over it.
  */

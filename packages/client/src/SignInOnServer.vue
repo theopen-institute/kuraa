@@ -62,7 +62,7 @@ function cancel(): void {
       </label>
       <label class="field">
         <span>{{ S.person.serverCode }}</span>
-        <input v-model="code" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" data-testid="server-code" @keydown.enter="ask" />
+        <input v-model="code" placeholder="maple guitar sunset ocean" autocomplete="off" spellcheck="false" data-testid="server-code" @keydown.enter="ask" />
       </label>
       <div class="menu-actions">
         <button type="button" class="primary" :disabled="busy || !address.trim() || !code.trim()" data-testid="server-continue" @click="ask">{{ S.person.serverContinue }}</button>

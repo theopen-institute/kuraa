@@ -4,9 +4,10 @@
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
 the workspace's bibliography file, so a document stays ordinary Pandoc that anyone in the workspace
-can render. Browsing a whole library comes next. Last, a document may be **linked to a Zotero note**
-and kept in step both ways: the note's text in Zotero and in git, merged through git's history, never
-overwritten unseen, and stopped (saying why) wherever the two cannot hold the same thing.
+can render. Browsing a whole library comes next. Last, Zotero's notes, in two ways: **edited in
+place**, the note only in Zotero and Kuraa its editor, or a document **linked to a note** and kept in
+step both ways, the note's text in Zotero and in git. Either way a note is never overwritten unseen,
+and wherever Kuraa and Zotero cannot hold the same thing, Kuraa stops and says why.
 
 The owner:
 
@@ -50,6 +51,7 @@ absent in a core from before them, and absent where the host has no reference li
 | The API key | the person | this computer's app data, a file only its owner can read (`writePrivate`, as keys are). **You** in Settings |
 | Which library a workspace cites from (`My Library`, or a group by its id) | the workspace | `.kuraa/references.json` in the workspace (no secret in it). **Workspace** in Settings |
 | A copy of the library, for searching and browsing | the person, on this computer | the app's cache folder, never in the workspace |
+| A note edited in place: the text last read, and what Zotero has not yet taken | the person, on this computer | the app's data, beside the copy of the library, until Zotero takes it |
 | The entries cited | the workspace | its bibliography file, in git, as any file |
 
 A workspace names a library and never holds a key. That keeps [0018](0018-untrusted-users.md)'s rule
@@ -133,13 +135,66 @@ export interface ReferenceLibrary {
 the workspace. Writing into the workspace's bibliography is the core's, the same whichever library an
 entry came from.
 
-### A document linked to a Zotero note, kept in step both ways
+### Zotero's notes, in two ways
 
 The owner, asked what "note files" meant:
 
 > "Zotero allows creating note files inside items. I would like to be able to link a document to a
 > zotero note file and (if it can be done well) allow two-way sync (so the file is in both zotero and
 > git)"
+
+and then:
+
+> "I'd like to be able to *both* link documents (note exists in both zotero and git) and edit in place
+> (note exists only on zotero, with only an editing interface)."
+
+| | Edited in place | A linked document |
+| --- | --- | --- |
+| Where the note is | in Zotero only | in Zotero, and a file in the workspace |
+| History | Zotero's | git's, as any file's |
+| Who can see it | whoever the library is shared with | that, and everyone in the workspace |
+| What it may hold | only what a note can: the editor offers nothing else | anything; changes not sent to Zotero while it holds what a note cannot |
+| Comments, Preview, Compile, sets | no: they work on files | yes |
+| Saved | to Zotero, a few seconds after typing stops | to the file as any document, then to Zotero after each commit |
+
+One can become the other. A note edited in place gets **Keep in the workspace too…**, which makes a
+document linked to it. A linked document's ⋯ menu has **Unlink**, which leaves the document in the
+workspace and the note in Zotero, each on its own. Both ways share the conversion, the version
+precondition and the merge below. Only the linked document involves git.
+
+### Editing a note in place
+
+From the browsing panel, an item's note → **Edit**, or **New note** on an item. The note opens in the
+main pane in Kuraa's editor, as a document does, but it is not a file. It is not in the file tree. Its
+heading names the note and its item, marked *In Zotero*. Search, comments, history, Preview and
+Compile, which work on the workspace's files, are not offered for it. Opening it needs no workspace
+to cite from: any library the key reaches will do.
+
+**It is edited as what a note can hold.** It is a document kind of its own, a Zotero note, made from
+the Pandoc type with its schema narrowed to what Zotero's note editor saves (the extension point R
+Markdown uses, [0003](0003-pandoc-extension-point.md)). The editor offers no footnotes, fenced divs,
+definition lists or raw code, and what is pasted is brought into what a note can hold. So nothing typed
+can fail to reach Zotero, which a linked document cannot promise. Images already in the note are shown,
+read from Zotero. Adding images waits for uploads, as for linked documents. `@` cites from the note's
+own library, as Zotero's citations of its items: no workspace bibliography is involved.
+
+**It runs on the host as a document does.** It has a room on this computer's host (its editor, undo
+and redo, the room's state, as any document's: [0077](0077-one-leader-per-room.md)). The room's text is
+written to Zotero in place of a file, a few seconds after typing stops, and again when it is closed.
+Writing works as for a linked document: sent with the version it was read at, and if the note changed
+in Zotero meanwhile, fetched and merged against the text last read, by the same merge as files. A real
+conflict shows in the editor, and is sent once resolved. The text last read from Zotero, and anything
+typed that Zotero has not yet taken, are kept on this computer (the app's data, beside the copy of
+the library). So going offline or closing the window loses nothing: it is sent when Zotero can next be
+reached, and the heading says so meanwhile (*Not yet in Zotero*).
+
+**It is one person's editor.** Two people with Kuraa editing the same note in place, each on their own
+computer, meet at Zotero by the merge above, as with someone typing in Zotero's own editor. They do not
+co-edit live: the note has no room both can join. A note to co-edit live is a linked document's.
+
+A key with notes access but no write access opens a note to read, not to edit, and says why.
+
+### A document linked to a Zotero note, kept in step both ways
 
 A Markdown document in the workspace may be **linked** to a note in Zotero, one of an item's notes or
 a standalone one. The note's text is then the document's text, in both places: edited in Kuraa, it
@@ -270,18 +325,23 @@ says why, rather than guessing.
      each schema version), converted to Markdown and back unchanged, and the Pandoc format's documents
      the same the other way;
    - **reading** an item's notes in the panel, where the key may read notes;
-   - **Open in the workspace**, one way, as a copy (no link): the conversion used before anything is
-     written to Zotero;
-   - **linking**, both ways, as above: **A new note** first (it only adds), then linking an existing
-     note.
+   - **editing in place**: the Zotero note kind, its room written to Zotero, the version precondition,
+     the merge against the text last read, and what Zotero has not yet taken kept on this computer.
+     **New note** first (it only adds), then editing an existing note. It builds every part of writing
+     to Zotero that linking needs, with no git;
+   - **Open in the workspace**, one way, as a copy (no link);
+   - **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
+     too…** and **Unlink** between the two ways.
 
    Writing needs a key with write access, which **You** says plainly: *This key can change your Zotero
-   library*. Kuraa asks for it only when a link is first made.
+   library*. Kuraa asks for it only when a note is first edited or linked.
 
 ## Not decided
 
 - Images added to a linked document in Kuraa, uploaded to Zotero as the note's attachments (Zotero's
   file uploads, which need the key's file access). Until then such a document's changes are not sent.
+- Live co-editing of a note edited in place, a room people reach by the note's address rather than
+  by a workspace. For now, a note to co-edit live is linked into a workspace.
 - Who keeps a note in step once that person leaves the workspace: for now someone takes it over by
   hand, as Document settings offers.
 - Whether a person's key goes with them to their other computers (with their identity, sealed) or is

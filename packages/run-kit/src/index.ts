@@ -16,6 +16,9 @@
 //   ReferenceSource  a place outside the workspace a person keeps what they
 //                cite, reached with their own credential (references-zotero:
 //                Zotero, by an API key; decision 0177). Loaded the same way.
+//   Device       what a person reads, writes or records on away from Kuraa,
+//                reached with their own pairing (device-remarkable: a
+//                reMarkable, through its cloud; decision 0178). Loaded the same way.
 //
 // The two never know each other's implementation. They meet only through this
 // contract: an engine asks the environment it is given to start a process
@@ -878,6 +881,79 @@ export interface ReferenceSource {
 }
 
 // ---------------------------------------------------------------------------
+// Devices (decision 0178): what a person reads, writes or records on away from
+// Kuraa, reached with their own pairing (kept with their settings on this
+// computer, never in a workspace). One connection, with abilities a component
+// offers or not, each optional: step 1 is being sent a document, and saying when
+// the device changed; the marks made on what was sent, and captures (new material
+// made on the device), are later steps, added as optional members.
+
+/** What the host gives a device's component: a folder of its own for what it remembers, and a log. */
+export interface DeviceContext {
+  /** A folder of its own on this computer (made before it is given), removed with the pairing. Never in a workspace. */
+  cacheDir: string;
+  log(message: string): void;
+}
+
+/** Whose device a pairing reaches, as people know them; and what their plan keeps, in words, where that matters. */
+export interface DeviceAccount {
+  name: string;
+  limits?: string;
+}
+
+/** A file sent to a device, as it holds it. */
+export interface SentItem {
+  /** Its id on the device, which never changes. */
+  id: string;
+  /** Its version there: another once something on the device changed it (a mark made). */
+  version: string;
+  /** Its name there, as people see it. */
+  name: string;
+  /** The folders below the component's own place it is in. */
+  folder: string[];
+}
+
+/** Being sent a document. */
+export interface DeviceSend {
+  /** The formats it takes. */
+  formats: ('pdf' | 'epub')[];
+  /**
+   * Add a file in the component's own place on the device, `folder` below it (made if not there), named `name`.
+   * Never replaces, moves or changes anything already there. Throws, in words for people.
+   */
+  send(file: Uint8Array, format: 'pdf' | 'epub', name: string, folder: string[]): Promise<SentItem>;
+  /** What is in its own place, each item with its current version. */
+  sent(): Promise<SentItem[]>;
+  /** An item's file, as sent: the core reads where it came from in it. */
+  file(item: SentItem): Promise<Uint8Array>;
+}
+
+/** A device opened with a credential: the abilities it has. */
+export interface DeviceConnection {
+  send?: DeviceSend;
+  /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
+  changes?(onChange: () => void): () => void;
+  close(): void;
+}
+
+export interface Device {
+  /** Its id, which the API names it by and its pairing's file: 'remarkable'. */
+  id: string;
+  /** What people call it: 'reMarkable'. */
+  label: string;
+  /** A sentence on what it is. */
+  description?: string;
+  /** What is entered to pair ('One-time code'), an example of one, and how to get one. */
+  pairing: { label: string; placeholder?: string; help?: string };
+  /** What a pairing lets Kuraa do there, said before pairing ('read and change everything in your reMarkable cloud'), and what Kuraa does with it. */
+  reach: string;
+  /** Pair with what was entered: the credential to keep, and whose account it is. Throws, in words for people. */
+  pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
+  /** Open it with a kept credential. */
+  open(credential: string, ctx: DeviceContext): DeviceConnection;
+}
+
+// ---------------------------------------------------------------------------
 // Components
 
 export interface RunComponent {
@@ -895,6 +971,8 @@ export interface RunComponent {
   renderers?: Renderer[];
   /** Reference libraries people cite from, by their own credential (decision 0177). */
   references?: ReferenceSource[];
+  /** Devices people send documents to, by their own pairing (decision 0178). */
+  devices?: Device[];
 }
 
 export function defineRunComponent(component: Omit<RunComponent, 'apiVersion'>): RunComponent {

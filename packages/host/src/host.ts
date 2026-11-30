@@ -29,7 +29,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
-import type { ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
+import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -316,6 +316,8 @@ export class Host {
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
   /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
   readonly referenceSources = new Map<string, ReferenceSource>();
+  /** Devices people send documents to (0178), by id: those the run components bring (reMarkable). */
+  readonly devices = new Map<string, Device>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -413,6 +415,7 @@ export class Host {
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
+    for (const [id, device] of components.devices) this.devices.set(id, device);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({

@@ -1,0 +1,164 @@
+// Devices (decision 0178): what a person reads, writes or records on away from
+// Kuraa (a reMarkable), reached with their own pairing, and what sending a
+// document to one puts there.
+//
+// - The pairing is the person's: a setting of theirs, not workspace data, kept on
+//   this computer beside their key (`devices/<device>.json`, readable only by its
+//   owner: credentials.ts), never in a workspace, a commit, a log or a page. The
+//   page is told only whose account it reaches.
+// - A device's data stays with the device. Sending adds a document there; nothing
+//   of the device comes into the workspace by sending, and the workspace keeps no
+//   record of what was sent: the PDF itself says where it came from (its document
+//   information, `KuraaOrigin`), so any of the person's computers paired with the
+//   device can tell.
+import { dirname, join } from 'node:path';
+import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { readWorkspaceFile, type Device, type DeviceAccount, type DeviceConnection, type SentItem } from '@kuraa/run-kit';
+import { PersonCredentials } from './credentials.js';
+import { personFile } from './peers/person.js';
+import { bookName } from './renders.js';
+import type { Host } from './host.js';
+
+interface Kept {
+  credential: string;
+  account: DeviceAccount;
+}
+
+/** This computer's person's pairings, and each device opened once, shared by every workspace a process serves. */
+export class PersonDevices {
+  private readonly store: PersonCredentials<Kept>;
+  private readonly open = new Map<string, DeviceConnection>();
+
+  constructor(dir: string, private readonly log: (m: string) => void = () => undefined) {
+    this.store = new PersonCredentials<Kept>(dir, (v) => !!v.account && typeof v.account.name === 'string');
+  }
+
+  /** The device's pairing and account, as kept here; null if it is not paired. */
+  paired(device: string): Promise<Kept | null> {
+    return this.store.read(device);
+  }
+
+  /** Pair with what the person entered, and keep the pairing: whose account it reaches. */
+  async pair(device: Device, secret: string): Promise<DeviceAccount> {
+    const { credential, account } = await device.pair(secret, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
+    this.forget(device.id);
+    await this.store.keep(device.id, { credential, account });
+    return account;
+  }
+
+  /** The pairing removed from this computer, with what the component remembered. */
+  async unpair(device: string): Promise<void> {
+    this.forget(device);
+    await this.store.remove(device);
+  }
+
+  private forget(device: string): void {
+    this.open.get(device)?.close();
+    this.open.delete(device);
+  }
+
+  /** The device opened with its pairing, once; null if it is not paired. */
+  async connection(device: Device): Promise<DeviceConnection | null> {
+    const have = this.open.get(device.id);
+    if (have) return have;
+    const k = await this.paired(device.id);
+    if (!k) return null;
+    const c = device.open(k.credential, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
+    this.open.set(device.id, c);
+    return c;
+  }
+}
+
+const people = new Map<string, PersonDevices>();
+/** This computer's person's devices, shared by every workspace a process serves (beside their key). */
+export function personDevices(log?: (m: string) => void): PersonDevices {
+  const dir = join(dirname(personFile()), 'devices');
+  let p = people.get(dir);
+  if (!p) people.set(dir, (p = new PersonDevices(dir, log)));
+  return p;
+}
+
+// ---------------------------------------------------------------------------
+// Where a document sent came from, in the PDF itself
+
+/** The key in a PDF's document information that says where Kuraa made it from. */
+export const ORIGIN_KEY = 'KuraaOrigin';
+
+export interface Origin {
+  /** The workspace, by its first commit: the same in every copy of it, shared or not. */
+  workspace: string;
+  /** What it is called, for people reading the PDF's properties. */
+  name: string;
+  /** The document, or the folder compiled (ending in `/`, the top level `/`: 0093). */
+  path: string;
+  /** The commit it was rendered at (null: none yet); files that differed from it are in the render's own record (0081). */
+  commit: string | null;
+  /** When it was sent (ISO). */
+  sent: string;
+}
+
+/** A PDF's document information (pdf-lib's own, made where there is none: private in its types, public in its code). */
+const infoOf = (doc: PDFDocument): PDFDict => (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
+
+/** The PDF with where it came from in its document information. Nothing else of it is changed. */
+export async function withOrigin(pdf: Uint8Array, origin: Origin): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+  infoOf(doc).set(PDFName.of(ORIGIN_KEY), PDFString.of(JSON.stringify(origin)));
+  return doc.save();
+}
+
+/** Where a PDF says it came from; null where it says nothing Kuraa wrote. */
+export async function originOf(pdf: Uint8Array): Promise<Origin | null> {
+  try {
+    const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+    const v = infoOf(doc).lookup(PDFName.of(ORIGIN_KEY));
+    if (!(v instanceof PDFString)) return null;
+    const o = JSON.parse(v.decodeText()) as Partial<Origin>;
+    return typeof o.workspace === 'string' && typeof o.path === 'string' ? (o as Origin) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
+export async function workspaceOrigin(host: Host): Promise<string | null> {
+  const r = await host.git.run(['rev-list', '--max-parents=0', 'HEAD'], { allowFail: true });
+  return r.code === 0 ? (r.stdout.trim().split('\n').pop() ?? null) || null : null;
+}
+
+/** A document's title (its header's, as its type reads it), else its file's name; a folder compiled, by its name. */
+export async function titleOf(host: Host, path: string): Promise<string> {
+  if (path.endsWith('/')) return path === '/' ? host.name : bookName(path);
+  const file = path.split('/').pop() ?? path;
+  try {
+    const title = host.typeFor(path)?.title?.read((await readWorkspaceFile(host.dir, path)).toString('utf8'));
+    if (title && title.trim()) return title.trim();
+  } catch { /* the file's name, then */ }
+  return file.replace(/\.[^.]*$/, '');
+}
+
+/** When something was sent, as its name on the device says it: `30 Nov 14:05`. */
+export const sentStamp = (d: Date) =>
+  `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** A name a device can hold: no folder separators or control characters, not too long. */
+const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
+
+/**
+ * Send a document's latest PDF to a device: into `<workspace name>/` in the device's own place, named by its title
+ * and when, with where it came from written into it. Throws, in words, where it cannot be.
+ */
+export async function sendDocument(host: Host, device: Device, path: string): Promise<SentItem> {
+  const connection = await personDevices((m) => host.log(m)).connection(device);
+  if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
+  if (!connection.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
+  if (!connection.send.formats.includes('pdf')) throw new Error(`A ${device.label} does not take PDFs.`);
+  const pdf = await host.renders.output(path, 'pdf');
+  if (!pdf) throw new Error('Render it as a PDF first.');
+  const workspace = await workspaceOrigin(host);
+  const now = new Date();
+  const made = await host.renders.madeFrom(path, 'pdf');
+  const stamped = await withOrigin(new Uint8Array(pdf), { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: now.toISOString() });
+  const name = `${nameable(await titleOf(host, path))} · ${sentStamp(now)}`;
+  return connection.send.send(stamped, 'pdf', name, [nameable(host.name)]);
+}

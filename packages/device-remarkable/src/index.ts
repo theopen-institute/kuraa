@@ -1,0 +1,192 @@
+// reMarkable, as a device (decision 0178): a person's tablet, reached through
+// reMarkable's cloud with a pairing they make once from a one-time code, by
+// rmapi-js (reMarkable publishes no API; the protocol is worked out by others).
+// The host keeps the pairing with the person's settings on this computer and
+// knows reMarkable only through the Device contract in @kuraa/run-kit; whoever
+// starts the host passes it (with @kuraa/run-components).
+//
+// Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
+// replacing anything (folder.ts keeps the component to that folder), and says
+// when the tablet has synced. Reading the marks made on what was sent is step 2.
+import { platform } from 'node:os';
+import { auth, AuthError, register, RegisterError, remarkable, ResponseError, type RemarkableOptions } from 'rmapi-js';
+import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
+import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
+
+export { KuraaFolder, TOP, LIMITS, TimedOut, type Cloud, type Limits, type Remarkable } from './folder.js';
+
+export interface RemarkableHosts {
+  /** Where pairing and sessions are asked for (reMarkable's own, unless a test's). */
+  authHost?: string;
+  /** Where the library is read and written. */
+  rawHost?: string;
+  uploadHost?: string;
+}
+
+export interface DeviceOptions extends RemarkableHosts {
+  limits?: Limits;
+  /** How long a session is used before another is asked for (they expire; a day, as reMarkable's are now). */
+  sessionMs?: number;
+}
+
+/** A one-time code as my.remarkable.com shows it: eight letters. */
+const CODE = /^[a-z]{8}$/;
+const CONNECT_AT = 'my.remarkable.com/device/desktop/connect';
+
+/** This computer, as reMarkable lists the devices paired with an account. */
+function deviceDesc(): 'desktop-macos' | 'desktop-windows' | 'desktop-linux' {
+  const p = platform();
+  return p === 'darwin' ? 'desktop-macos' : p === 'win32' ? 'desktop-windows' : 'desktop-linux';
+}
+
+/** The claims of a session token (a JWT): whose account it is, and its plan ('connect'). */
+function claimsOf(token: string): { email?: string; name?: string; level?: string } {
+  try {
+    const c = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { 'auth0-profile'?: { Email?: unknown; Name?: unknown }; level?: unknown };
+    const p = c['auth0-profile'] ?? {};
+    return {
+      ...(typeof p.Email === 'string' && p.Email ? { email: p.Email } : {}),
+      ...(typeof p.Name === 'string' && p.Name ? { name: p.Name } : {}),
+      ...(typeof c.level === 'string' ? { level: c.level } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** Whose account a session is, as people know it, and what their plan keeps where that matters. */
+function accountOf(session: string): DeviceAccount {
+  const c = claimsOf(session);
+  return {
+    name: c.email ?? c.name ?? 'your reMarkable account',
+    ...(c.level && c.level !== 'connect' ? { limits: 'Your reMarkable account is not on Connect, so its cloud may keep what Kuraa sends only for a while.' } : {}),
+  };
+}
+
+/** A failure said in words: rmapi-js's own errors name status codes. */
+function inWords(e: unknown, what: string): Error {
+  const m = e instanceof Error ? e.message : String(e);
+  if (e instanceof AuthError || (e instanceof ResponseError && (e.status === 401 || e.status === 403)) || /\b(401|403)\b/.test(m)) return new Error(`reMarkable no longer accepts this pairing (${what}). Remove it, and pair again with a new code.`, { cause: e });
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(m)) return new Error(`reMarkable’s cloud could not be reached (${what}). Check the connection to the internet.`, { cause: e });
+  return e instanceof Error ? e : new Error(m);
+}
+
+export function remarkableDevice(o: DeviceOptions = {}): Device {
+  const { authHost, rawHost, uploadHost } = o;
+  const sessionMs = o.sessionMs ?? 60 * 60_000;
+  return {
+    id: 'remarkable',
+    label: 'reMarkable',
+    description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
+    pairing: {
+      label: 'One-time code',
+      placeholder: 'abcdefgh',
+      help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
+    },
+    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and reads only what is in it.',
+
+    async pair(secret: string, _ctx: DeviceContext) {
+      const code = secret.trim().toLowerCase();
+      if (!CODE.test(code)) throw new Error(`A one-time code is eight letters, as ${CONNECT_AT} shows it.`);
+      let token: string;
+      try {
+        token = await register(code, { deviceDesc: deviceDesc(), ...(authHost ? { authHost } : {}) });
+      } catch (e) {
+        if (e instanceof RegisterError) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
+        throw inWords(e, 'when pairing');
+      }
+      let session: string;
+      try {
+        session = await auth(token, authHost ? { authHost } : {});
+      } catch (e) {
+        throw inWords(e, 'when pairing');
+      }
+      return { credential: token, account: accountOf(session) };
+    },
+
+    open(credential: string, ctx: DeviceContext): DeviceConnection {
+      let made: { at: number; api: Promise<Remarkable> } | null = null;
+      /** A session, asked for again once it is old (they expire). */
+      const api = (): Promise<Remarkable> => {
+        if (!made || Date.now() - made.at > sessionMs) {
+          const opts: RemarkableOptions = { ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}), maxCachedBytes: 256 * 1024 };
+          const p = remarkable(credential, opts).catch((e: unknown) => {
+            made = null;
+            throw inWords(e, 'when signing in');
+          });
+          made = { at: Date.now(), api: p };
+        }
+        return made.api;
+      };
+      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS);
+      const stops = new Set<() => void>();
+      return {
+        send: {
+          formats: ['pdf'],
+          async send(file, format, name, path) {
+            try {
+              return await (await folder()).add(file, format, name, path);
+            } catch (e) {
+              throw inWords(e, `when sending ${name}`);
+            }
+          },
+          async sent() {
+            try {
+              return (await (await folder()).documents()).filter((d) => d.format !== 'notebook').map(({ format: _f, ...d }) => d);
+            } catch (e) {
+              throw inWords(e, 'when listing what was sent');
+            }
+          },
+          async file(item) {
+            try {
+              return await (await folder()).file(item);
+            } catch (e) {
+              throw inWords(e, `when reading ${item.name}`);
+            }
+          },
+        },
+        changes(onChange) {
+          // reMarkable tells, over a websocket, of each device that finished syncing; this computer's own syncs are not
+          // news. Made again when it drops, waiting longer each time (at most five minutes).
+          let stopped = false;
+          let wait = 5_000;
+          let it: AsyncGenerator<unknown> | null = null;
+          const run = async () => {
+            while (!stopped) {
+              try {
+                const a = await api();
+                it = a.listen() as AsyncGenerator<unknown>;
+                wait = 5_000;
+                for await (const ev of it) {
+                  if (stopped) break;
+                  const source = (ev as { attributes?: { sourceDeviceID?: string } }).attributes?.sourceDeviceID;
+                  if (source !== a.deviceId) onChange();
+                }
+              } catch (e) {
+                if (!stopped) ctx.log(`reMarkable: the news of syncs dropped: ${(e as Error).message}`);
+              }
+              if (stopped) break;
+              await new Promise((r) => setTimeout(r, wait));
+              wait = Math.min(wait * 2, 5 * 60_000);
+            }
+          };
+          void run();
+          const stop = () => {
+            stopped = true;
+            void it?.return?.(undefined);
+          };
+          stops.add(stop);
+          return () => {
+            stops.delete(stop);
+            stop();
+          };
+        },
+        close() {
+          for (const s of [...stops]) s();
+        },
+      };
+    },
+  };
+}
+
+export default defineRunComponent({ name: '@kuraa/device-remarkable', devices: [remarkableDevice()] });

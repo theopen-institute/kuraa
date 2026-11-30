@@ -1,0 +1,174 @@
+// Devices on a host (docs/decisions/0178-devices.md): a person's pairing kept
+// with their settings on this computer and never shown, only where the host
+// manages its person; and a document's latest PDF sent to the device, named by its
+// title and when, with where it came from written into the PDF, and nothing
+// written to the workspace. A device of the tests' own stands in for a
+// reMarkable, and a renderer of their own makes the PDF.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { PDFDocument } from 'pdf-lib';
+import { defineRunComponent, type Device, type Renderer, type SentItem } from '@kuraa/run-kit';
+import { startHost, type RunningHost } from '../src/index.js';
+import { originOf, sentStamp, withOrigin } from '../src/devices.js';
+import { personFile } from '../src/peers/person.js';
+
+const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
+const CODE = 'abcdefgh';
+const TOKEN = 'device-token-not-for-pages';
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+
+/** What the test device was sent. */
+const SENT: { item: SentItem; file: Uint8Array }[] = [];
+let cacheSeen: string | null = null;
+
+function testDevice(): Device {
+  return {
+    id: 'tablet',
+    label: 'Tablet',
+    pairing: { label: 'One-time code' },
+    reach: 'Pairing lets Kuraa change everything on the tablet.',
+    async pair(secret, ctx) {
+      cacheSeen = ctx.cacheDir;
+      if (secret !== CODE) throw new Error('Tablet did not accept this code.');
+      return { credential: TOKEN, account: { name: 'ana@example.org', limits: 'Kept for a month.' } };
+    },
+    open(credential) {
+      if (credential !== TOKEN) throw new Error('not paired');
+      return {
+        send: {
+          formats: ['pdf'],
+          async send(file, _format, name, folder) {
+            const item = { id: `doc-${SENT.length}`, version: 'v1', name, folder };
+            SENT.push({ item, file });
+            return item;
+          },
+          async sent() { return SENT.map((s) => s.item); },
+          async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
+        },
+        close() {},
+      };
+    },
+  };
+}
+
+/** A renderer of the tests' own: any Markdown, a one-page PDF. */
+const testRenderer: Renderer = {
+  id: 'pdfs',
+  label: 'PDFs',
+  extensions: ['.md'],
+  formats: ['pdf'],
+  async unavailable() { return null; },
+  async render(ctx) {
+    const doc = await PDFDocument.create();
+    doc.addPage().drawText('A field note');
+    mkdirSync(join(ctx.scratch, 'out'), { recursive: true });
+    writeFileSync(join(ctx.scratch, 'out', 'document.pdf'), await doc.save());
+    return { ok: true, output: 'out/document.pdf', message: 'Rendered.', log: '' };
+  },
+};
+
+describe('devices on a host', () => {
+  let dir: string;
+  let running: RunningHost;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const post = (path: string, b: object) => api(path, { method: 'POST', body: JSON.stringify(b) });
+  const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+  };
+  type Listed = { canPair: boolean; devices: { id: string; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
+
+  beforeEach(async () => {
+    SENT.length = 0;
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: A Field Note / on councils\n---\n\nAfter the flood.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+  });
+
+  afterEach(async () => {
+    await api('/api/devices/pair?device=tablet', { method: 'DELETE' }).catch(() => undefined);
+    await running?.close().catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps a pairing with the person’s settings on this computer, readable by its owner, never shown or in the workspace', async () => {
+    await start();
+    const before = await (await api('/api/devices')).json() as Listed;
+    expect(before.canPair).toBe(true);
+    expect(before.devices).toEqual([expect.objectContaining({ id: 'tablet', account: null, send: null, reach: expect.stringContaining('everything') })]);
+    expect((await post('/api/devices/pair', { device: 'tablet', code: 'wrong' })).status).toBe(422);
+    const r = await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    expect(r.status).toBe(200);
+    const after = await (await api('/api/devices')).json() as Listed;
+    expect(after.devices[0]!.account).toEqual({ name: 'ana@example.org', limits: 'Kept for a month.' });
+    expect(after.devices[0]!.send).toEqual({ formats: ['pdf'] });
+    expect(JSON.stringify(after)).not.toContain(TOKEN);
+    const file = join(dirname(personFile()), 'devices', 'tablet.json');
+    expect(readFileSync(file, 'utf8')).toContain(TOKEN);
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
+    // The component's own folder is beside it, never in the workspace.
+    expect(cacheSeen).toBe(join(dirname(personFile()), 'devices', 'cache', 'tablet'));
+    expect(git(dir, 'log', '-p', '--all')).not.toContain(TOKEN);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+
+    expect((await api('/api/devices/pair?device=tablet', { method: 'DELETE' })).status).toBe(200);
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(cacheSeen!)).toBe(false);
+  }, 30_000);
+
+  it('pairs and sends nothing on a host open to the network', async () => {
+    await start({ managePerson: false });
+    expect(((await (await api('/api/devices')).json()) as Listed).canPair).toBe(false);
+    expect((await post('/api/devices/pair', { device: 'tablet', code: CODE })).status).toBe(404);
+    expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(404);
+  }, 30_000);
+
+  it('sends the latest PDF, named by its title and when, saying in it where it came from, and writes nothing to the workspace', async () => {
+    await start();
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    // Nothing rendered yet.
+    const early = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
+    expect(early.status).toBe(422);
+    expect(((await early.json()) as { error: string }).error).toMatch(/Render it as a PDF first/);
+
+    expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
+    for (let i = 0; i < 100; i++) {
+      const info = await (await api('/api/renders?path=paper.md')).json() as { renders: { format: string; state: string }[] };
+      if (info.renders.find((x) => x.format === 'pdf')?.state === 'done') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const r = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
+    expect(r.status).toBe(200);
+    const said = await r.json() as { name: string; folder: string[]; device: string };
+    expect(said.device).toBe('Tablet');
+    // Its title, with nothing a device would take for a folder, and when.
+    expect(said.name).toMatch(/^A Field Note on councils · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/);
+    expect(said.folder).toEqual([running.host.name]);
+    expect(SENT).toHaveLength(1);
+    expect(await originOf(SENT[0]!.file)).toEqual({ workspace: head, name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
+    // The PDF is otherwise the one rendered: its page and its text.
+    expect((await PDFDocument.load(SENT[0]!.file)).getPageCount()).toBe(1);
+    // Nothing of it in the workspace: no commit, no file.
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    const plain = await doc.save();
+    expect(await originOf(plain)).toBeNull();
+    const origin = { workspace: 'abc', name: 'Fieldwork', path: 'book/', commit: null, sent: '2026-11-30T14:05:00.000Z' };
+    expect(await originOf(await withOrigin(plain, origin))).toEqual(origin);
+    expect(await originOf(new TextEncoder().encode('not a pdf'))).toBeNull();
+    expect(sentStamp(new Date(2026, 10, 30, 9, 5))).toBe('30 Nov 09:05');
+  });
+});

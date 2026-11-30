@@ -8,7 +8,9 @@
 // The DHT nodes it knows are kept between runs (~/.kuraa/dht-nodes.json), so
 // the public bootstrap servers are needed only the first time, or when none of
 // those answer. Not with bootstrap servers given (a private network, tests).
+import { lookup } from 'node:dns/promises';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isIPv4, isIPv6 } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import HyperDHT from 'hyperdht';
@@ -25,6 +27,30 @@ const entries = new Map<string, Entry>();
 
 /** A DHT node, from `host:port` or as given: as every user of the process's DHT node names them, so they share it. */
 export const bootstrapNode = (b: unknown) => (typeof b === 'string' ? { host: b.slice(0, b.lastIndexOf(':')), port: Number(b.slice(b.lastIndexOf(':') + 1)) } : b);
+
+/** How long a name's address, looked up for a DHT node, is kept. */
+const NAME_MS = 10 * 60_000;
+const named = new Map<string, { at: number; host: Promise<string | null> }>();
+
+/**
+ * A DHT node another device names (a server's, by its --public-address), as
+ * the DHT takes one: by its IPv4 address. A name is looked up (and kept a
+ * while, as each hello names it again); an IPv6 address, or a name with no IPv4
+ * address, is no node for it: null, never thrown.
+ */
+export async function dhtNodeAt(at: { host: string; port: number }): Promise<{ host: string; port: number } | null> {
+  if (isIPv4(at.host)) return at;
+  if (isIPv6(at.host) || !at.host) return null;
+  const now = Date.now();
+  let seen = named.get(at.host);
+  if (!seen || now - seen.at > NAME_MS) {
+    seen = { at: now, host: lookup(at.host, { family: 4 }).then((r) => r.address, () => null) };
+    named.set(at.host, seen);
+    for (const [k, v] of named) if (now - v.at > NAME_MS) named.delete(k);
+  }
+  const host = await seen.host;
+  return host ? { host, port: at.port } : null;
+}
 
 /** Where the DHT nodes this computer knows are kept between runs. */
 export function dhtNodesFile(): string {

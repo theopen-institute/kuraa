@@ -19,7 +19,8 @@ const shown = computed(() => explain(props.error));
 <template>
   <div :class="inline ? 'error-line' : 'banner warn'" role="alert" data-testid="error">
     <span>
-      <template v-if="lead">{{ lead }} </template>{{ shown.text }}
+      <!-- The space in the expression: Vue drops one left in the template, after the last thing in it. -->
+      <template v-if="lead">{{ `${lead} ` }}</template>{{ shown.text }}
     </span>
     <slot />
     <details v-if="shown.details" class="error-details">

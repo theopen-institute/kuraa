@@ -78,8 +78,8 @@ async function server(): Promise<RunningServer> {
 }
 
 /** A seat: a hub of its own, for one person, no owner's features, making no workspace (0170). */
-async function seat(name: string, peers: Record<string, unknown>): Promise<RunningHub> {
-  const h = await startHub({ root: tmp(`seat-${name}`), owner: false, create: false, deviceName: `${name}'s seat`, hosts: { timings }, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[seat-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `seat-${name}`, ...peers } as never });
+async function seat(name: string, peers: Record<string, unknown>, o: { deviceKey?: ReturnType<typeof crypto.keyPair> } = {}): Promise<RunningHub> {
+  const h = await startHub({ root: tmp(`seat-${name}`), owner: false, create: false, deviceName: `${name}'s seat`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[seat-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `seat-${name}`, ...peers } as never });
   running.push(h);
   return h;
 }
@@ -141,4 +141,32 @@ describe('a seat on a server (0170)', () => {
     // And Bo's seat still has nothing of it.
     expect(spacesIn(boW.path)).toBe('');
   }, 180_000);
+
+  it('is copied from a server whose public address is a name: its DHT node, named so, looked up, not thrown on', async () => {
+    // A name, as a server's --public-address is; with a DHT node of its own on a fixed port, which members are told of
+    // by that name. The DHT takes an IPv4 address alone: taken as it was, the name stopped each member's first hello
+    // with the server (`value must be between 0 and 255`), so the seat never heard from it and could not copy.
+    const dhtPort = 40_000 + Math.floor(Math.random() * 20_000);
+    const { h: a, person: ada } = await desktop('Ada');
+    const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort, publicAddress: 'localhost', bootstrap: testnet.bootstrap as never, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server] ${m}`) } : {}) });
+    running.push(s);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    writeFileSync(join(a.host.dir, 'later.md'), '# Later\n');
+    await a.host.serial(() => a.host.commitPaths(['later.md'], 'Later'));
+    await until(() => existsSync(join(w.path, 'later.md')), 30_000, 'Ada’s later file on the server');
+
+    // Ada's seat, its device key kept (as seats.ts keeps it): a device the server knows, once copied, so its hello
+    // to it names the DHT node from the first (to a device it does not yet know, only later).
+    const signing = crypto.keyPair();
+    const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'));
+    const adaSeat = await seat('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
+    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(ada.id))[0]!.workspace);
+    const first = await adaSeat.hub.copyFrom(src!);
+    expect(readFileSync(join(first.path, 'later.md'), 'utf8')).toBe('# Later\n');
+    // Its copy gone (a copy that failed, say), and copied again: as the same device.
+    await adaSeat.hub.remove(first.id);
+    rmSync(first.path, { recursive: true, force: true });
+    const again = await adaSeat.hub.copyFrom(src!);
+    expect(readFileSync(join(again.path, 'later.md'), 'utf8')).toBe('# Later\n');
+  }, 120_000);
 });

@@ -328,3 +328,36 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 });
+
+test('a note edited in place, in a window over the page: what is typed reaches Zotero, nothing in the workspace (step 3)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
+  await hall.getByRole('button', { name: /Hall/ }).click();
+  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
+  await note.getByRole('button', { name: /Reading notes/ }).click();
+  await note.getByTestId('library-note-edit').click();
+
+  // The note in the core's editor, in Zotero only.
+  const win = page.getByTestId('note-window');
+  await expect(win.getByRole('heading', { name: 'Reading notes', level: 2 })).toBeVisible();
+  await expect(win.getByTestId('note-state')).toHaveText('In Zotero');
+  const editor = win.getByTestId('text-editor');
+  await expect(editor).toContainText('refuge');
+  await editor.locator('p').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Typed in place.');
+  await expect(win.getByTestId('note-state')).toHaveText('Not yet in Zotero');
+  // Saved once typing rests: in Zotero.
+  await expect.poll(() => ZOTERO_NOTE.html, { timeout: 15_000 }).toContain('Typed in place.');
+  await expect(win.getByTestId('note-state')).toHaveText('In Zotero');
+  // Nothing of it in the workspace.
+  expect(execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' })).toBe(filesBefore);
+  await win.getByTestId('note-close').click();
+  await expect(win).toBeHidden();
+});

@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { browserStorage } from '@kuraa/feature-kit/client';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
+import { editing } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -342,6 +343,31 @@ async function linkNote(id: string) {
   }
 }
 
+/** The note a document of the workspace is linked to, if it is. */
+const linkedDoc = (path: string) => links.value.find((l) => l.path === path) ?? null;
+
+/** The note itself edited in place (0177, step 3), in the Library's window. */
+function editInPlace(id: string) {
+  editing.value = id;
+  props.ctx.openPanel('note');
+}
+
+/** The document open linked to a note there is already: it takes the note's text (asked first). */
+async function linkOpen(id: string, title: string) {
+  const path = openDocument.value;
+  if (!path || !refs) return;
+  if (!(await props.ctx.ui.askConfirm(S.linkOpenAsk(path, title || S.untitledNote), S.linkOpenOk))) return;
+  linking.value = true;
+  try {
+    await refs.linkDocument(id, path);
+    await loadLinks();
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    linking.value = false;
+  }
+}
+
 async function syncNow() {
   syncing.value = true;
   try {
@@ -486,7 +512,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
                             <button type="button" class="primary" :disabled="linking || !!noteRead.why?.length" :title="S.linkTitle" data-testid="library-note-link" @click="linkNote(n.id)">{{ S.linkNote }}</button>
                             <button type="button" :disabled="copying" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
                           </div>
+                          <button v-if="openDocument && !linkedDoc(openDocument) && !noteRead.why?.length" type="button" class="library-link" :disabled="linking" :title="S.linkOpenTitle" data-testid="library-link-open" @click="linkOpen(n.id, n.title)">{{ S.linkOpen }}</button>
                         </template>
+                        <!-- The note itself edited, in Zotero: in a window over the page. -->
+                        <button type="button" class="library-link" :title="S.editTitle" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
                       </template>
                       <p v-else class="muted">{{ S.loading }}</p>
                     </div>

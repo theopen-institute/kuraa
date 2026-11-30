@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -70,6 +70,8 @@ export interface FeatureApp {
   deleteFile(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
   mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  /** Text that is not a file edited (0177). */
+  mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
 
 /** What hosts tell features' client halves, passed on to whoever listens (Editor.vue hears it from rooms). */
@@ -252,6 +254,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     newFile: (folder) => app.newFile(folder),
     deleteFile: (path) => app.deleteFile(path),
     mountEditor: (element, path, o) => app.mountEditor(element, path, o),
+    mountTextEditor: (element, o) => app.mountTextEditor(element, o),
   };
 }
 

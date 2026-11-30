@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorUi, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -440,6 +440,36 @@ export interface FeatureClientContext {
    * before it.
    */
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  /**
+   * An editor of the core's for text that is not a workspace file (0177: a note in a reference library, edited in
+   * place): the type's own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own
+   * and no room, so one person's, never co-edited live; the text is the component's to load and keep. Absent in a
+   * core from before it.
+   */
+  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+}
+
+/** What an editor of text that is not a file is given (`mountTextEditor`, 0177). */
+export interface TextEditorOptions {
+  /** The document type whose editor it is ('pandoc-markdown'). */
+  type: string;
+  text: string;
+  readOnly?: boolean;
+  /** Citing from reference libraries, as a document's editor does (`@`), where the text cites. */
+  references?: EditorReferences;
+  /** The text, as the type writes it, after each change. */
+  onChange(text: string): void;
+}
+
+/** An editor of text that is not a file. */
+export interface TextEditorHandle {
+  /** The text as it is now, as the type writes it. */
+  text(): string;
+  /** Its text replaced (a merge come back): its undo begins again. */
+  setText(text: string): void;
+  setReadOnly(on: boolean): void;
+  focus(): void;
+  destroy(): void;
 }
 
 /** A document's editor drawn by a component (`mountEditor`, 0148). */
@@ -650,6 +680,30 @@ export interface ReferenceNoteReadView {
   why?: string[];
 }
 
+/** A note to edit in place (0177, step 3). */
+export interface ReferenceNoteEditing {
+  note: ReferenceNoteView;
+  markdown: string;
+  /** Why it may not be edited here (a key that may not write, what the editor cannot keep the same); none where it may. */
+  why: string[];
+  label: string;
+  library: string;
+  /** The title of the item it belongs to, if it belongs to one. */
+  item: string | null;
+  /** What was typed here and not yet taken by the library: the text, the text it began from, that text's version. */
+  draft: { text: string; base: string; version: number } | null;
+}
+
+/** A note edited in place, saved: in the library (saved), merged with a conflict to resolve (conflict), not sent and why (not-sent), or changed meanwhile, sent next time (waiting). */
+export interface ReferenceNoteSaved {
+  state: 'saved' | 'conflict' | 'not-sent' | 'waiting';
+  /** The text now (the merge, where there was one), the text it begins from, that text's version. */
+  text: string;
+  base: string;
+  version: number;
+  why?: string[];
+}
+
 /** A document linked to a note, and how it stands (0177, step 3). */
 export interface ReferenceLinkView {
   path: string;
@@ -707,6 +761,16 @@ export interface ReferenceService {
   links(now?: boolean): Promise<ReferenceLinkView[]>;
   /** A document unlinked from its note: the field taken out of its header; both stay. */
   unlink(path: string): Promise<void>;
+  /** A note to edit in place (0177): its text and version, why it may not be edited here (if not), and what was typed here and not yet taken. */
+  editNote(id: string): Promise<ReferenceNoteEditing>;
+  /** What was typed in a note sent from the version it was read at (merged where it changed meanwhile, kept on this computer until taken). */
+  saveNote(id: string, text: string, base: string, version: number): Promise<ReferenceNoteSaved>;
+  /** Items matching what was typed, from every library switched on: for citing in a note edited in place. */
+  search(text: string): Promise<{ label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[] }>;
+  /** A key for an item cited in a note edited in place, nothing written into the workspace. */
+  noteKey(item: string): Promise<string>;
+  /** A Markdown document of the workspace linked to a note there is already: the note's text the document's (the note never overwritten; the document's own in its history). */
+  linkDocument(id: string, path: string): Promise<{ path: string }>;
   /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

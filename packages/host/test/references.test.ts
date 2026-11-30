@@ -334,6 +334,74 @@ describe('reference libraries on a host', () => {
     expect(await links()).toEqual([]);
   }, 60_000);
 
+  it('edits a note in place: citations keyed without touching the workspace, sent from the version read at, merged, a conflict never sent, what is typed kept until taken', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    type Editing = { note: { version: number }; markdown: string; why: string[]; draft: { text: string; base: string; version: number } | null };
+    type Saved = { state: string; text: string; base: string; version: number; why?: string[] };
+    const open = async () => (await api(`/api/references/note/edit?id=${encodeURIComponent(NOTE)}`)).json() as Promise<Editing>;
+    const save = async (text: string, base: string, version: number) => (await post('/api/references/note/save', { id: NOTE, text, base, version })).json() as Promise<Saved>;
+
+    // Its citation given a key for the editor (the item's own, or one made), nothing written into the workspace.
+    const e = await open();
+    expect(e).toMatchObject({ markdown: '# Reading notes\n\nAs argued [@okafor2020].\n', why: [], draft: null });
+    expect(existsSync(join(dir, 'references.json'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+
+    // Typed and saved: sent from the version read at.
+    const r1 = await save('# Reading notes\n\nAs argued [@okafor2020], plainly.\n', e.markdown, e.note.version);
+    expect(r1).toMatchObject({ state: 'saved', version: 10 });
+    expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nAs argued [@okafor2020], plainly.\n']);
+    expect((await open()).draft).toBeNull();
+
+    // Changed in Zotero meanwhile, elsewhere in it: merged, and the merge sent.
+    NOTE_NOW.text = '# Reading notes\n\nAs argued [@okafor2020], plainly.\n\nFrom Zotero.\n';
+    NOTE_NOW.version = 11;
+    const r2 = await save('# Reading notes\n\nIn Kuraa.\n\nAs argued [@okafor2020], plainly.\n', r1.base, r1.version);
+    expect(r2).toMatchObject({ state: 'saved', text: '# Reading notes\n\nIn Kuraa.\n\nAs argued [@okafor2020], plainly.\n\nFrom Zotero.\n', version: 12 });
+
+    // Changed on both sides in the same place: a conflict to resolve here, nothing sent, what is typed kept.
+    NOTE_NOW.text = '# Reading notes\n\nIn Zotero instead.\n\nAs argued [@okafor2020], plainly.\n\nFrom Zotero.\n';
+    NOTE_NOW.version = 13;
+    const sent = NOTE_NOW.sent.length;
+    const r3 = await save('# Reading notes\n\nIn Kuraa, changed.\n\nAs argued [@okafor2020], plainly.\n\nFrom Zotero.\n', r2.base, r2.version);
+    expect(r3.state).toBe('conflict');
+    expect(r3.text).toContain('In Kuraa, changed.');
+    expect(r3.text).toContain('In Zotero instead.');
+    expect(NOTE_NOW.sent).toHaveLength(sent);
+    expect((await open()).draft).toMatchObject({ version: 13 });
+    // Sent again with the conflict still in it: still not sent.
+    expect((await save(r3.text, r3.base, r3.version)).state).toBe('conflict');
+    // Resolved: sent.
+    expect(await save('# Reading notes\n\nIn Kuraa, and in Zotero.\n\nAs argued [@okafor2020], plainly.\n\nFrom Zotero.\n', r3.base, r3.version)).toMatchObject({ state: 'saved', version: 14 });
+    expect((await open()).draft).toBeNull();
+    // What a note cannot hold: not sent, and why; kept.
+    expect(await save('A footnote.[^1]\n\n[^1]: Here.\n', NOTE_NOW.text!, 14)).toMatchObject({ state: 'not-sent', why: ['It holds a footnote, which a note cannot.'] });
+    expect((await open()).draft).toMatchObject({ text: 'A footnote.[^1]\n\n[^1]: Here.\n' });
+    // Nothing of it in the workspace.
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 60_000);
+
+  it('links a document of the workspace to a note there is already: the note’s text the document’s, the note unchanged', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nMy own text.\n');
+    git(dir, 'commit', '-q', '-am', 'Mine');
+    const r = await post('/api/references/note/link-document', { id: NOTE, path: 'paper.md', by: ANA });
+    expect(r.status).toBe(200);
+    const text = readFileSync(join(dir, 'paper.md'), 'utf8');
+    expect(text).toContain(`zotero-note: ${NOTE}`);
+    expect(text).toContain('As argued [@okafor2020].');
+    expect(text).toMatch(/title: "?Reading notes"?/);
+    expect(git(dir, 'log', '-2', '--format=%s')).toContain('Link paper.md to a note in Refs');
+    // Its own text in its history; nothing sent to the note.
+    expect(git(dir, 'show', 'HEAD~1:paper.md')).toContain('My own text.');
+    expect(NOTE_NOW.sent).toEqual([]);
+    const links = ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string }[] }).links;
+    expect(links).toEqual([expect.objectContaining({ path: 'paper.md', state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual([]);
+  }, 30_000);
+
   it('adds a new note on an item from a document (it only adds), its title first, its citations by address; refused where it cannot be', async () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });

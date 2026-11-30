@@ -22,9 +22,9 @@
 //   stays in the library, the document in the workspace.
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { z } from 'zod';
-import { pandocMarkdown, pandocTitle, withHeaderFields } from '@kuraa/format-pandoc';
+import { countConflicts, pandocMarkdown, pandocTitle, withHeaderFields } from '@kuraa/format-pandoc';
 import { pathForTitle, relativeTarget } from '@kuraa/kernel';
 import type { CslItem } from '@kuraa/run-kit';
 import type { Context, Route } from './http.js';
@@ -34,7 +34,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import type { Host } from './host.js';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
-import { DEFAULT_BIBLIOGRAPHY, entriesText, readEntries, withItem } from './references.js';
+import { DEFAULT_BIBLIOGRAPHY, entriesText, makeKey, readEntries, withItem } from './references.js';
 import { bibliographyPath, citedIn, findItem, personal, refs, textOf } from './reference-routes.js';
 
 /** The header field naming the note a document is linked to. */
@@ -389,6 +389,175 @@ export const referenceLinkRoutes: Route[] = [
         const message = `Link a note from ${l.source.label}: ${name}`;
         return space ? host.commitIntoSpace(space, [path], message, coAuthors) : host.commitPaths([path], message, coAuthors);
       });
+    });
+    await keepLink(host, b.id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });
+    said(host, { path, note: b.id, state: 'in-step' });
+    send(res, 200, { path });
+  }),
+];
+
+// ---------------------------------------------------------------------------
+// Notes edited in place (decision 0177, step 3): the note in Zotero only, Kuraa
+// its editor (the core's editor of text that is not a file, in the Library's
+// window). Every citation in it is given a key for the editor (the workspace's,
+// else the item's own, else one made as Pandoc makes them) without writing
+// anything into the workspace; what is typed is kept on this computer
+// (`references/drafts/`) until Zotero has taken it, and sent only from the
+// version it was read at: changed meanwhile, merged against the text last read,
+// a conflict shown in the editor and never sent.
+
+/** The keys notes edited in place cite their items by, while this process runs: key → item's address. */
+const noteKeys = new Map<string, string>();
+
+/** A key for an item, for a note edited in place: the workspace's, else its own, else one made; kept for writing it back. */
+async function keyForItem(host: Host, libs: Libs, uri: string): Promise<string | null> {
+  for (const [k, u] of noteKeys) if (u === uri) return k;
+  const all = await citedIn(host);
+  const cited = all.find((c) => c.id === uri);
+  const found = cited ? null : await findItem(libs, uri);
+  if (!cited && !found) return null;
+  const taken = new Set([...noteKeys.keys(), ...all.map((c) => c.key)]);
+  const own = found?.item.citationKey;
+  const key = cited?.key ?? (own && !taken.has(own) && /^[\p{L}\p{N}_][\p{L}\p{N}_:.#$%&+?<>~/-]*$/u.test(own) ? own : makeKey(found!.item.csl, taken));
+  noteKeys.set(key, uri);
+  return key;
+}
+
+/** The note read for editing in place: each item it cites given a key first. */
+async function readForEditing(host: Host, libs: Libs, uri: string) {
+  for (const l of libs) {
+    const first = await l.lib.note?.(uri, () => null);
+    if (!first) continue;
+    const keys = new Map<string, string>();
+    for (const u of first.cites) {
+      const k = await keyForItem(host, libs, u);
+      if (k) keys.set(u, k);
+    }
+    return { l, read: (await l.lib.note!(uri, (u) => keys.get(u) ?? null))! };
+  }
+  return null;
+}
+
+/** The writing for a note edited in place: the keys given here, and the workspace's. */
+async function noteWriting(host: Host, libs: Libs, markdown: string) {
+  const w = await writingFor(host, libs, markdown);
+  const data = new Map<string, CslItem>();
+  for (const [key, uri] of noteKeys) {
+    if (!markdown.includes(`@${key}`) && !markdown.includes(`@{${key}}`)) continue;
+    const f = await findItem(libs, uri);
+    if (f) data.set(uri, f.item.csl);
+  }
+  return { uriOf: (key: string) => noteKeys.get(key) ?? w.uriOf(key), itemData: (uri: string) => data.get(uri) ?? w.itemData(uri) };
+}
+
+interface Draft {
+  text: string;
+  base: string;
+  version: number;
+}
+const draftFile = (uri: string) => join(dirname(personFile()), 'references', 'drafts', `${createHash('sha256').update(uri).digest('hex').slice(0, 32)}.json`);
+async function readDraft(uri: string): Promise<Draft | null> {
+  try {
+    return JSON.parse(await readFile(draftFile(uri), 'utf8')) as Draft;
+  } catch {
+    return null;
+  }
+}
+async function keepDraft(uri: string, d: Draft): Promise<void> {
+  await mkdir(dirname(draftFile(uri)), { recursive: true });
+  await writePrivate(draftFile(uri), JSON.stringify(d));
+}
+const dropDraft = (uri: string) => rm(draftFile(uri), { force: true });
+
+const ending = (s: string) => `${s.replace(/\s+$/, '')}\n`;
+
+export const noteEditingRoutes: Route[] = [
+  // The note to edit: its text, its version, why it may not be edited here (if not), and what was typed and not yet taken.
+  route('GET', '/api/references/note/edit', async ({ host, res, q }) => {
+    personal(host);
+    const uri = q.get('id') ?? '';
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await readForEditing(host, libs, uri);
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that note.');
+    const { l, read } = found;
+    const why = [
+      ...(l.info.write ? [] : [`Your ${l.source.label} key may not change ${l.info.name}.`]),
+      ...(read.why ?? []).map((w) => `It holds ${w}, which the editor cannot keep the same.`),
+    ];
+    const parent = read.note.parent ? await findItem(libs, read.note.parent) : null;
+    send(res, 200, {
+      note: read.note, markdown: read.markdown, why, label: l.source.label, library: l.info.name,
+      item: parent ? String(parent.item.csl.title ?? '') : null, draft: await readDraft(uri),
+    });
+  }),
+
+  // What was typed, sent from the version it was read at (merged where the note changed meanwhile).
+  route('POST', '/api/references/note/save', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ id: given('id'), text: z.string(), base: z.string(), version: z.number().int() }));
+    await keepDraft(b.id, { text: b.text, base: b.base, version: b.version });
+    if (countConflicts(b.text)) return send(res, 200, { state: 'conflict', text: b.text, base: b.base, version: b.version });
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    // The note as it is now: the copies brought up to date first.
+    for (const l of libs) await refs(host).refresh(l.source, l.lib, l.info.id, { now: true });
+    const found = await readForEditing(host, libs, b.id);
+    if (!found) throw new HttpError(404, 'The note is not in your libraries switched on: what was typed is kept on this computer.');
+    const { l, read } = found;
+    const theirs = ending(read.markdown);
+    let text = ending(b.text);
+    let base = ending(b.base);
+    let at = b.version;
+    if (read.note.version !== b.version) {
+      const merged = pandocMarkdown.merge!(base, text, theirs, [{ by: 'Kuraa' }, { by: l.source.label }]);
+      text = merged.text;
+      base = theirs;
+      at = read.note.version;
+      await keepDraft(b.id, { text, base, version: at });
+      if (merged.conflicts) return send(res, 200, { state: 'conflict', text, base, version: at });
+    }
+    if (text === theirs) {
+      await dropDraft(b.id);
+      return send(res, 200, { state: 'saved', text, base: theirs, version: at });
+    }
+    if (!l.info.write || !l.lib.updateNote) return send(res, 200, { state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`], text, base, version: at });
+    const r = await l.lib.updateNote(b.id, text, at, await noteWriting(host, libs, text));
+    if ('cannot' in r) return send(res, 200, { state: 'not-sent', why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`), text, base, version: at });
+    if ('changed' in r) return send(res, 200, { state: 'waiting', text, base, version: at });
+    await dropDraft(b.id);
+    send(res, 200, { state: 'saved', text, base: text, version: r.version });
+  }),
+
+  // A key for an item cited in a note edited in place (by @): nothing written into the workspace.
+  route('GET', '/api/references/note/key', async ({ host, res, q }) => {
+    personal(host);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const key = await keyForItem(host, libs, q.get('item') ?? '');
+    if (!key) throw new HttpError(404, 'None of your libraries switched on has that item.');
+    send(res, 200, { key });
+  }),
+
+  // A document of the workspace linked to a note there is already: the note's text the document's (the note is never
+  // overwritten by linking; the document's own stays in its history).
+  route('POST', '/api/references/note/link-document', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ id: given('id'), path: given('path'), by: opaque }));
+    const path = host.relPath(b.path);
+    if (!/\.(md|markdown)$/i.test(path)) throw new HttpError(400, 'Only a Markdown document can be linked to a note.');
+    if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
+    const by = personOf(b.by);
+    const who = by?.email ? { name: by.name, email: by.email } : undefined;
+    const other = (await linkedDocs(host)).find((d) => d.note === b.id);
+    if (other && other.path !== path) throw new HttpError(409, `The note is linked to ${other.path} already.`);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await readNote(host, libs, b.id, path, who);
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that note.');
+    const { l, read } = found;
+    if (read.why?.length) throw new HttpError(409, `This note cannot be kept in step with a document: ${read.why.join('; ')}.`);
+    const { title, body: text, titled } = docOfNote(read.markdown);
+    await host.serial(async () => {
+      await host.requireWritable();
+      await host.changeText(path, (t) => withHeaderFields(withBody(t, text, title), { [LINK_FIELD]: b.id }));
+      return host.commitPaths([path], `Link ${path} to a note in ${l.source.label}`, who ? [{ ...who, color: '' }] : []);
     });
     await keepLink(host, b.id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });
     said(host, { path, note: b.id, state: 'in-step' });

@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -69,6 +69,8 @@ export interface FeatureHostOptions {
   deleteFile?(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  /** Text that is not a file edited (0177: a note in place). */
+  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -166,6 +168,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
       linkNote: (id, folder) => api.value.linkReferenceNote(id, folder ?? '', o.person()),
       links: (now) => api.value.referenceLinks(now),
       unlink: (path) => api.value.unlinkReferenceNote(path, o.person()),
+      editNote: (id) => api.value.editReferenceNote(id),
+      saveNote: (id, text, base, version) => api.value.saveReferenceNote(id, text, base, version),
+      search: async (text) => {
+        const r = await api.value.searchReferences(text, null);
+        return { label: r.label ?? '', items: r.items };
+      },
+      noteKey: (item) => api.value.referenceNoteKey(item),
+      linkDocument: (id, path) => api.value.linkDocumentToNote(id, path, o.person()),
       onChange: (fn) => {
         window.addEventListener(REFERENCES_CHANGED, fn);
         return () => window.removeEventListener(REFERENCES_CHANGED, fn);
@@ -241,6 +251,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     mountEditor: (element, path, opts) => {
       if (!o.mountEditor) throw new Error('Documents cannot be edited from here.');
       return o.mountEditor(element, path, opts);
+    },
+    mountTextEditor: (element, opts) => {
+      if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
+      return o.mountTextEditor(element, opts);
     },
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */

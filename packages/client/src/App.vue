@@ -48,6 +48,7 @@ import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
+import { mountTextEditor as mountText } from './textEditor.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
 
@@ -178,6 +179,12 @@ const fh = useFeatureHost({
   },
   // A document's editor drawn by a component (0148): the app's own, embedded.
   mountEditor: (element, p, o) => mountEmbedded(element, p, o),
+  // Text that is not a file (0177: a note in place): the type's own editor module, its own undo, no room.
+  mountTextEditor: (element, o) => {
+    const t = registry.value.get(o.type);
+    if (!t) throw new Error(S.editor.cannotEmbed(o.type));
+    return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
+  },
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).

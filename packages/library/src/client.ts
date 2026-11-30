@@ -5,6 +5,7 @@
 import { createApp } from 'vue';
 import { defineClientFeature, type NavigationContext } from '@kuraa/feature-kit/client';
 import LibraryView from './LibraryView.vue';
+import NoteEditor from './NoteEditor.vue';
 import { S } from './strings.js';
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
@@ -27,4 +28,17 @@ export const libraryClient = defineClientFeature({
   id: 'library',
   uses: ['references'],
   views: [view],
+  // A note edited in place (0177, step 3): in a window over the page, the core's editor of text that is not a file.
+  panels: [{
+    id: 'note',
+    label: S.noteWindow,
+    about: 'workspace',
+    place: 'dialog',
+    help: false,
+    mount(element, ctx) {
+      const app = createApp(NoteEditor, { ctx });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  }],
 });

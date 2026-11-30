@@ -1,6 +1,6 @@
 # 0177 · Reference libraries
 
-**Status: steps 1 and 2 built, step 3 in part** (citing from Zotero, browsing it in the sidebar, and its notes read, copied into the workspace, added from a document, and linked to documents kept in step both ways: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built so far*); editing a note in place proposed.
+**Status: built** (citing from Zotero, browsing it in the sidebar, and its notes: read, copied into the workspace, added from a document, linked to documents kept in step both ways, and edited in place: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built*, and what is *Still open* there).
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
@@ -243,7 +243,7 @@ compiles against either.
   takes it as Cite takes the cursor); dropped anywhere else, it is its citation where the workspace has
   one, else how it reads.
 
-### Step 3, as built so far
+### Step 3, as built
 
 The owner: *"add drag and drop from the panel, then move on to step 3"*. Built in the order below,
 each its own commit: the conversion, reading, a copy, and the first writing to Zotero, which only adds.
@@ -336,6 +336,56 @@ linked, and opens that document rather than offering a copy.
   in different places, merged and sent; a footnote not sent, saying why; unlinked), and a browser test
   in every engine (a note linked into the workspace; a change in Zotero in the document once synced;
   what is typed here sent once committed).
+
+**Then editing in place, and the rest.** The owner: *"Great, keep going with whatever remains"*.
+
+- **Editing in place, without a room.** The record has the note a room on this computer's host,
+  written to Zotero in place of a file. It also says the note is *one person's editor*, never co-edited
+  live: and a room is what co-editing needs. So it has none. The core gives components an editor of
+  text that is not a file (`FeatureClientContext.mountTextEditor`, the client's `textEditor.ts`): the
+  type's own editor module, its node views and keys, as a document's editor has them, with
+  ProseMirror's own undo in place of a room's. The Library opens it in a window over the page (its
+  panel `note`, `dialog`): **Edit in place** on a note; the note's title, *In Zotero*, its item and
+  library at the top, how it stands at the top right (*In Zotero*, *Not yet in Zotero*, *Saving…*, *A
+  conflict to resolve*, *Not sent to Zotero*). The core's host changes nothing for it.
+- **Saved** three seconds after typing stops, and as the window closes (`POST /api/references/note/
+  save`): what is typed is kept on this computer first (`references/drafts/`, beside the person's
+  key), then sent from the version it was read at. Changed in Zotero meanwhile: merged by the format's
+  three-way merge against the text last read, the merge sent (and shown); a conflict shown in the
+  editor, as a document's, and never sent until resolved. Taken by Zotero, the draft goes; not, it is
+  found again on opening (*Not yet in Zotero*) and sent. Nothing a note cannot hold is sent, and the
+  window says why.
+- **Its citations** are given keys for the editor, without writing anything into the workspace: the
+  workspace's key for the item where it cites it, else the item's own, else one made as Pandoc makes
+  them, kept while the host runs (`noteKeys`) to name the items again when the note is sent. `@` in the
+  note searches every library switched on, and cites by such a key: no workspace bibliography is
+  involved, as the record has it.
+- **Who may edit it**: where the key may write in its library and the note goes both ways unchanged;
+  else it opens to read, saying why (a key that may not write; what the editor cannot keep the same).
+- **Keep in the workspace too…** in the window links a document of the workspace to the note (as
+  **Link into the workspace** does), and opens it.
+- **A document linked to a note there is already** (**Link the open document to it**, on a note in the
+  Library, asked first): the document takes the note's text, and its own stays in its history. The
+  note is never overwritten by linking. That is how a document made a note before linking was built
+  (*Hi there*) is linked to it.
+- **Tests**: the host's (a note's citations keyed with nothing written into the workspace; sent from
+  the version read at; changed meanwhile, merged and the merge sent; a conflict not sent, even sent
+  again, and sent once resolved; what a note cannot hold not sent, and kept; a document linked to a
+  note there is already, the note unchanged, the document's own text in its history), and a browser
+  test in every engine (a note edited in place in its window: typed, saved once typing rests, in
+  Zotero, nothing in the workspace).
+
+**Still open**, of what the record proposed for notes:
+
+- Zotero's streaming API (a websocket telling of each new version): links are kept in step every
+  minute and on **Sync now** instead.
+- Another computer taking a link over: the text last in step is on the computer that linked it (above).
+- **Link to a Zotero note…** in a document's ⋯ menu: the Library's buttons do it instead (**New note
+  from this document**, **Link the open document to it**).
+- Images, either way (a note's attachments; images added in Kuraa, which need Zotero's file uploads):
+  a note with one cannot be linked or edited in place, only copied.
+- A note on its own (not an item's): read, edited and linked as any, where something names it; the
+  Library lists only an item's notes.
 
 ### Zotero's notes, in two ways
 
@@ -528,13 +578,13 @@ says why, rather than guessing.
      each schema version), converted to Markdown and back unchanged, and the Pandoc format's documents
      the same the other way;
    - *Built.* **reading** an item's notes in the panel, where the key may read notes;
-   - **editing in place**: the Zotero note kind, its room written to Zotero, the version precondition,
+   - *Built* (without a room: the core's editor of text that is not a file, in a window; see *Step 3, as built*). **editing in place**: the Zotero note kind, its room written to Zotero, the version precondition,
      the merge against the text last read, and what Zotero has not yet taken kept on this computer.
-     **New note** first (it only adds: *built*, made from a document, see *Step 3, as built so far*),
+     **New note** first (it only adds: *built*, made from a document, see *Step 3, as built*),
      then editing an existing note. It builds every part of writing to Zotero that linking needs, with
      no git;
    - *Built.* **Open in the workspace**, one way, as a copy (no link);
-   - *Built* (before editing in place, the text last in step kept on this computer: see *Step 3, as built so far*). **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
+   - *Built* (before editing in place, the text last in step kept on this computer: see *Step 3, as built*). **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
      too…** and **Unlink** between the two ways.
 
    Writing needs a key with write access, which the subpanel says plainly: *This key can change your Zotero

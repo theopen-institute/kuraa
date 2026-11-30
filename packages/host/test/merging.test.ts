@@ -92,6 +92,29 @@ describe('mergeCommits', () => {
     expect(git(dir, 'ls-tree', '--name-only', r.commit).split('\n')).toEqual(['gone.md', 'notes.md', 'plot.conflict-' + second.slice(0, 7) + '.png', 'plot.png']);
   });
 
+  it('merges the files about features as JSON: two devices turning on different features leave both on, and no conflict', async () => {
+    const dir = repo();
+    mkdirSync(join(dir, '.kuraa'));
+    writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "search": {\n    "on": false\n  }\n}\n');
+    writeFileSync(join(dir, '.kuraa/companions.json'), '{\n  "suffixes": []\n}\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Features');
+    const ada = branch(dir, 'ada', 'Ada', {
+      '.kuraa/features.json': '{\n  "marks": {\n    "on": true\n  },\n  "search": {\n    "on": false\n  }\n}\n',
+      '.kuraa/companions.json': '{\n  "suffixes": [\n    ".marks"\n  ]\n}\n',
+    });
+    const bo = branch(dir, 'bo', 'Bo', {
+      '.kuraa/features.json': '{\n  "annotations": {\n    "on": true\n  },\n  "search": {\n    "on": false\n  }\n}\n',
+      '.kuraa/companions.json': '{\n  "suffixes": [\n    ".annotations"\n  ]\n}\n',
+    });
+    const g = new Git(dir);
+    const one = await mergeCommits(g, ada, bo, opts(dir));
+    expect(one.conflicts).toEqual([]);
+    expect((await mergeCommits(g, bo, ada, opts(dir))).commit).toBe(one.commit);
+    expect(JSON.parse(show(dir, `${one.commit}:.kuraa/features.json`))).toEqual({ annotations: { on: true }, marks: { on: true }, search: { on: false } });
+    expect(JSON.parse(show(dir, `${one.commit}:.kuraa/companions.json`))).toEqual({ suffixes: ['.annotations', '.marks'] });
+  });
+
   it('fast-forwards when one contains the other', async () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n' });

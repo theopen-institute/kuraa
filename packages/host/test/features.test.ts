@@ -476,6 +476,20 @@ describe('features', () => {
     git(dir, 'commit', '-q', '-m', 'Spy again');
     expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
     expect(file('.kuraa/spy.json')).toBe('{"kept": true}\n');
+    // Something there that is not text: not moved over either (0189).
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 0xff]);
+    writeFileSync(join(dir, '.kuraa/spy.json'), bytes);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Bytes');
+    expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
+    expect(readFileSync(join(dir, '.kuraa/spy.json'))).toEqual(bytes);
+    // Open in a room: the room's, never moved from under it (0189).
+    git(dir, 'rm', '-q', '.kuraa/spy.json');
+    git(dir, 'commit', '-q', '-m', 'No bytes');
+    await connect('spy.json');
+    expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
+    expect(file('spy.json')).toBe('{"again": true}\n');
+    expect(file('.kuraa/spy.json')).toBeNull();
   });
 
   it('writes into your file only what you did: what a sync put in your map is shown, never signed as yours', async () => {

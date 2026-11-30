@@ -17,7 +17,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
@@ -337,21 +337,35 @@ export function useFeatureHost(o: FeatureHostOptions) {
     saveHiddenFeatures(ids);
   }
 
-  // Features in use are started (activate), and stopped when they go out of use or another workspace opens.
-  const activated = new Map<string, (() => void) | void>();
-  const stop = (id: string, fn: (() => void) | void) => {
-    try { fn?.(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
+  // Features in use are started (activate), and stopped when they go out of use or another workspace opens: their
+  // own stop, then every subscription made through the context they were started with (0189).
+  const activated = new Map<string, () => void>();
+  /** Those whose activate threw: not started again (at every change) until they go out of use and come back. */
+  const failedToStart = new Set<string>();
+  const stop = (id: string, fn: () => void) => {
+    try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
   };
   watch(features, (list) => {
     const keep = new Set<string>();
     for (const f of list) {
       if (!f.feature.activate) continue;
-      keep.add(f.feature.id);
-      if (activated.has(f.feature.id)) continue;
+      const id = f.feature.id;
+      keep.add(id);
+      if (activated.has(id) || failedToStart.has(id)) continue;
+      const tracked = trackedContext(f.ctx);
       try {
-        activated.set(f.feature.id, f.feature.activate(f.ctx));
+        const own = f.feature.activate(tracked.ctx);
+        activated.set(id, () => {
+          try {
+            if (typeof own === 'function') own();
+          } finally {
+            tracked.undo();
+          }
+        });
       } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not start`, e);
+        console.error(`[kuraa] the feature ${id} could not start`, e);
+        tracked.undo();
+        failedToStart.add(id);
       }
     }
     for (const [id, fn] of [...activated]) {
@@ -359,11 +373,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
       activated.delete(id);
       stop(id, fn);
     }
+    for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
   }, { immediate: true });
   function dispose() {
     clearTimeout(retry);
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
+    failedToStart.clear();
   }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
@@ -666,8 +682,15 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const layouts = navFeatures.value.filter((f) => f.feature.layout);
     return layouts.find((f) => f.feature.layout!.id === storedLayout) ?? layouts[0] ?? null;
   });
-  /** No layout gives navigation: the core's own menu at the upper left. */
-  const fallback = computed(() => !layout.value?.feature.layout?.navigation);
+  /** The layout that could not draw itself (its `feature:layout`), if one could not (0189): taken as none. */
+  const layoutFailed = ref<string | null>(null);
+  const layoutKey = (l: ActiveFeature | null) => (l?.feature.layout ? `${l.feature.id}:${l.feature.layout.id}` : '');
+  /** A layout's mount threw: navigation is the core's menu, as with no layout, rather than an empty column. */
+  function layoutCouldNotDraw(key: string) {
+    layoutFailed.value = key;
+  }
+  /** No layout gives navigation (or the one there is could not draw itself): the core's own menu at the upper left. */
+  const fallback = computed(() => !layout.value?.feature.layout?.navigation || layoutFailed.value === layoutKey(layout.value));
   const views = computed(() => (ready.value ? navFeatures.value.flatMap((f) => (f.feature.views ?? []).map((view) => ({ active: f, view }))) : []));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.folderViews ?? []).map((view) => ({ active: f, view, key: `${f.feature.id}:${view.id}` }))) : []));
@@ -681,7 +704,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps,
-    layout, fallback, views, folderViews, pages,
+    layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }
 

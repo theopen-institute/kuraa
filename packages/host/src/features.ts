@@ -16,7 +16,7 @@
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
 import { constants } from 'node:fs';
-import { mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
@@ -166,6 +166,17 @@ async function readPlain(abs: string, maxBytes = Infinity): Promise<string | nul
     return isUtf8(bytes) ? bytes.toString('utf8') : null;
   } finally {
     await fh.close();
+  }
+}
+
+/** Whether anything is at a path: a file of any kind, a folder, a link. */
+async function present(abs: string): Promise<boolean> {
+  try {
+    await lstat(abs);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT' || (e as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
+    throw e;
   }
 }
 
@@ -662,11 +673,16 @@ export class HostFeatures {
       write: async (path, text, o) => {
         const mine = own(path);
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
-        if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
-        if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
-        if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
+        const check = async () => {
+          if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
+          if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
+          if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
+          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        };
+        await check();
         await this.port.serial(async () => {
+          await check();
           await this.port.requireWritable();
           const abs = this.port.resolvePath(path);
           const before = await readPlain(abs);
@@ -686,12 +702,19 @@ export class HostFeatures {
           if (own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${p}`);
         }
         if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
-        for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
+        const check = async () => {
+          for (const p of [from, to]) if (this.port.roomOpen(p)) throw new HttpError(409, `${p} is open: close it to move it`);
+          for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        };
+        await check();
         await this.port.serial(async () => {
+          await check();
           await this.port.requireWritable();
           const text = await readPlain(this.port.resolvePath(from));
           if (text === null) throw new HttpError(404, `No ${from} to move`);
-          if ((await readPlain(this.port.resolvePath(to))) !== null) throw new HttpError(409, `${to} is there already: ${from} not moved`);
+          // Anything there at all, text or not (a picture, a folder): never written over.
+          if (await present(this.port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
           await this.port.writeAtomic(this.port.resolvePath(to), text);
           await this.removeOwn(from);
           await this.port.commitPaths([from, to], `Move ${from} to ${to}`);

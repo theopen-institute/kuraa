@@ -63,4 +63,57 @@ describe('the features in use, as the host says', () => {
     expect(asked).toBe(settled);
     host.dispose();
   });
+
+  it('do not start again at every change after their activate throws, until they go out of use and come back (0189)', async () => {
+    let attempts = 0;
+    const a = defineClientFeature({
+      id: 'a',
+      activate: (ctx) => {
+        attempts++;
+        // Undone with it, though it never got to say how to stop.
+        ctx.onMessage(() => undefined);
+        throw new Error('cannot start');
+      },
+    });
+    const b = defineClientFeature({ id: 'b' });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let list = [status('a')];
+    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const host = useFeatureHost({
+      clients: () => ({ a, b }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    const settle = async (now: FeatureStatus[]) => {
+      list = now;
+      await host.load();
+      await nextTick();
+    };
+    await settle([status('a')]);
+    expect(attempts).toBe(1);
+    // Another feature turned on: not started again.
+    await settle([status('a'), status('b')]);
+    expect(attempts).toBe(1);
+    // Out of use and back: tried again.
+    await settle([status('b')]);
+    await settle([status('a'), status('b')]);
+    expect(attempts).toBe(2);
+    expect(errors).toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('give the core’s own menu where the layout could not draw itself, not an empty column (0189)', async () => {
+    const nav = defineClientFeature({ id: 'nav', layout: { id: 'side', label: 'Side', navigation: true, mount: () => { throw new Error('cannot draw'); } } });
+    const api = shallowRef<HostApi>({ features: async () => [status('nav')] } as unknown as HostApi);
+    const host = useFeatureHost({
+      clients: () => ({ nav }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await host.load();
+    await nextTick();
+    expect(host.layout.value?.feature.id).toBe('nav');
+    expect(host.fallback.value).toBe(false);
+    host.layoutCouldNotDraw('nav:side');
+    expect(host.fallback.value).toBe(true);
+    host.dispose();
+  });
 });

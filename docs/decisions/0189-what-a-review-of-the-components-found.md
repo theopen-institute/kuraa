@@ -3,13 +3,15 @@
 > Changes how two versions of `.kuraa/features.json` and `.kuraa/companions.json` are merged
 > ([0025](0025-merging.md), [0082](0082-annotations.md)): `MERGE_VERSION` is now 6, so devices on an
 > older kuraa leave merges they share to one of them (as any change to merging does). Changes what the
-> client does with a feature's plugins and with no answer from the host ([0082](0082-annotations.md),
-> [0091](0091-the-feature-runtime-commands-and-places.md)).
+> client does with a feature's plugins, with no answer from the host, and with an answer that comes
+> once another workspace is open ([0082](0082-annotations.md),
+> [0091](0091-the-feature-runtime-commands-and-places.md)); and what a feature's host half may move
+> or write ([0082](0082-annotations.md)).
 
 **Status: built, in part.** The owner asked for a review of the component architecture: whether it is
 robust, what bugs there are, and what would make it easier for others to extend Kuraa. Three reviews
 (the host's side of features, the client's, and the bundled components against their contracts)
-found what follows. The four worst are fixed here, each with a test; the rest are listed, to be taken
+found what follows. The eight worst are fixed here, each with a test; the rest are listed, to be taken
 up.
 
 ## Fixed
@@ -47,23 +49,35 @@ up.
   open document was opened again, and so it stayed until something else asked. Now what is drawn
   stays as it is (or as assumed, until the host has first said), and the host is asked again after a
   second, then two, then four, up to thirty.
+- **A feature moves only what no room holds, and nothing over anything.** `ctx.move` did not ask, as
+  `write` does, whether either file was open in a room: the room wrote the file back where it was, so
+  it was in both places. It now refuses (409) while either is open. Its test of something being there
+  already read text only, so a picture or any file not in UTF-8 was written over; anything there at all
+  is now refused.
+- **A feature's write is checked again in its turn.** `ctx.write` asked whether the document was open
+  in a room, and whether this person may write, before waiting its turn behind a merge or a commit; a
+  room opened meanwhile seeded from the file as it was, and wrote those values back at its next save,
+  over the feature's. Both `write` and `move` now check again once it is their turn.
+- **A layout that cannot draw itself is none.** A layout whose `mount` threw left an empty column and
+  no menu (the core's menu is drawn only where no layout gives navigation, by what the layout says, not
+  by whether it drew): only ⌥⌘, still worked. It is now taken as no layout, the core's menu in its
+  place.
+- **A feature's context belongs to the workspace open now.** A feature has one context for as long as
+  the page is open (0091: what is drawn stays drawn), so nothing told it which workspace an answer was
+  for: one asked of a workspace could come once another was open, and be taken as that one's (Links
+  looked one workspace's links up in another's ids). An answer to a feature's request, its people, or
+  any of the host's services that comes once another workspace is open is now refused
+  (`WorkspaceChanged`), never given as the open one's. What an `activate` subscribes to through its
+  context (messages, files, contributions, the page alone, the host's services' `on…`) is undone with
+  it, after its own stop, whether or not the feature undid it, so none outlives the workspace. An
+  `activate` that throws is not run again at every change, only once the feature has gone out of use
+  and come back. A context of its own for each workspace was not made: the layout, drawn once, holds
+  the context it was drawn with, and would have to be drawn again at every change of workspace.
 
 ## Found, not yet changed
 
 Bugs, worst first:
 
-- `ctx.move` does not check whether either file is open in a room, as `write` does: a declared file
-  open in a room is written back at its old path, so it ends up at both. Its "already there" test
-  reads text only, so a binary file at the destination is written over.
-- `ctx.write` checks whether the document is open in a room, and whether the person may write,
-  before waiting its turn; a room opened meanwhile seeds from the file as it was, and writes those
-  values back at its next save, over the feature's.
-- A layout whose `mount` throws leaves no navigation and no fallback menu: the fallback follows what
-  the layout says it does, not whether it drew.
-- A feature's context is the same for every workspace in a page: an answer to a request made in one
-  can land after another is opened (Links can resolve a workspace's links with another's ids), and
-  what a feature forgot to unsubscribe outlives the workspace. An `activate` that throws is run again
-  at every change.
 - A host half's `open()` (and `newDocument`) is taken to be synchronous: one written `async` has no
   routes and is never closed, saying nothing; one that throws keeps receiving events.
 - `compileFolder` and `newDocument` ask features in the order they were opened (which changes as one

@@ -89,8 +89,8 @@ async function openNotes(app: Launched): Promise<void> {
 }
 
 async function openSettings(app: Launched): Promise<void> {
-  await click(app, 'workspace-switcher');
-  await click(app, 'workspace-settings');
+  await click(app, 'new-menu-more');
+  await click(app, 'context:settings');
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */

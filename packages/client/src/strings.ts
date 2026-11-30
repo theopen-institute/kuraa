@@ -1070,7 +1070,6 @@ export const S = {
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
-    settings: 'Workspace settings',
     allSettings: 'Settings…',
     syncNow: 'Sync now',
     syncPending: (n: number) => `Sync now (${count(n, 'save', 'saves')} not in your backup yet)`,

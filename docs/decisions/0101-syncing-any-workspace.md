@@ -21,4 +21,4 @@ workspace syncs, a line each, in the words the connection light uses for the ope
 1 of 2 devices*, *Online copy: up to date*). A workspace that cannot open has none.
 
 **Clicked, it syncs that workspace** (`POST /w/<id>/api/sync`), and says how it went, with the
-workspace's name. The open workspace's is as before. ⚙ stays on the open workspace's row alone.
+workspace's name. The open workspace's is as before. ⚙ stays on the open workspace's row alone (gone from it since [0156](0156-the-sidebars-header.md): Settings is at the foot of ＋'s menu).

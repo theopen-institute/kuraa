@@ -41,8 +41,8 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
 
     // The workspaces are in it, and Settings.
     await page.getByTestId('fallback-menu').click();
-    await expect(page.getByTestId('context-menu').getByRole('menuitem', { name: /kuraa-e2e-workspace/ })).toBeVisible();
-    await page.getByTestId('workspace-settings').first().click();
+    await expect(page.getByTestId('context-menu').getByRole('menuitemcheckbox', { name: /kuraa-e2e-workspace/ })).toBeVisible();
+    await page.getByTestId('fallback-settings').click();
     await expect(page.getByTestId('settings-window')).toBeVisible();
   } finally {
     expect((await turn('sidebar', true)).status).toBe(200);

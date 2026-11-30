@@ -27,9 +27,9 @@ function menu(synced: string[] = []) {
 }
 
 describe('the workspaces menu', () => {
-  it('gives each workspace that syncs a sync icon of its own, the open one ⚙ too', () => {
+  it('gives each workspace that syncs a sync icon of its own, and no ⚙ (Settings are in ＋\'s menu, 0156)', () => {
     const items = menu();
-    expect(items[0]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync', 'workspace-settings']);
+    expect(items[0]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync']);
     expect(items[1]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync:b']);
     // Syncing with nothing: no icon; one that cannot open: none either.
     expect(items[2]!.icons).toBeUndefined();

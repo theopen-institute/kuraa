@@ -946,6 +946,8 @@ function showMoved(from: string, folder: string, names: string[] | null) {
   if (names) next[folder] = names;
   else if (next[folder] && !next[folder].includes(name)) next[folder] = [...next[folder], name];
   orders.value = next;
+  // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
+  treeShown = ++treeAsked;
 }
 
 /**
@@ -990,7 +992,9 @@ function openDocumentSettings(next: string) {
 
 // Refreshes overlap (a file made here, work arriving from another device): an
 // answer is shown only if no later one has been, and only for the workspace
-// still open.
+// still open. A move shown at once (showMoved) counts as a later one: an answer
+// asked before it would put back the order it changed (the next key on the
+// moved row then working from that), and the move's own refresh follows it.
 let treeAsked = 0;
 let treeShown = 0;
 /** The file opened as this tab remembered it, until the file list has said whether it is still there. */

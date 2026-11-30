@@ -113,7 +113,7 @@ const publicKeyOf = (hex: string): { publicKey: Buffer } => {
 };
 
 /**
- * A new identity whose recovery key was made somewhere else (0164: in the
+ * A new identity whose recovery key was made somewhere else (0170: in the
  * browser of someone who only uses one), of which only the public half is given:
  * the identity commits to it, and nothing of it is kept here.
  */
@@ -249,7 +249,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
 }
 
 /**
- * Recover an identity kept here with its recovery key (0164: a seat's, for
+ * Recover an identity kept here with its recovery key (0170: a seat's, for
  * someone who only uses a browser), the next recovery key made somewhere else,
  * of which only the public half is given: the key used becomes the identity's,
  * kept here as before; the next is theirs alone. Only the identity kept at
@@ -267,7 +267,7 @@ export async function recoverPersonFor(line: string, keep: string[], nextRecover
   return p;
 }
 
-// A computer approved from another (0164) ---------------------------------------
+// A computer approved from another (0170) ---------------------------------------
 //
 // A computer whose person's identity is on another computer, which vouched for
 // its signing key without the identity being copied to it (0035: "approving a
@@ -288,7 +288,7 @@ export interface Vouched {
   proof: string;
 }
 
-/** Vouch, as this identity, for a signing key another computer holds (0164): what that computer keeps. */
+/** Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. */
 export function vouchFor(p: Person, key: string, name = p.name): Vouched {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name), p.secretKey).toString('hex') };

@@ -98,6 +98,8 @@ export const S = {
 
   app: {
     title: 'Kuraa',
+    /** Above a document in a set (0167): the folders it is in, to go back to. */
+    documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
     /** Opens the update's release notes in the browser (0143). */
@@ -108,6 +110,8 @@ export const S = {
     noneOpen: 'None of this host’s workspaces can be opened now.',
     addWorkspace: 'Add a workspace…',
     openFolder: 'Open a folder…',
+    /** The quiet button where the sidebar was, while it is hidden (0168). */
+    showNavigation: 'Show the sidebar',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
     noType: (path: string) => `Kuraa cannot open ${path}: no kind of document it knows uses this name.`,
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
@@ -225,6 +229,7 @@ export const S = {
     find: 'Find and replace',
     findNext: 'Next match',
     newDocument: 'New document',
+    navigation: 'Hide or show the sidebar',
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
@@ -766,10 +771,10 @@ export const S = {
       workspaceAbout: 'On for everyone in the open workspace, wherever they open it. Saved in the workspace at once.',
       you: 'You',
       youWho: 'this browser',
-      youAbout: 'Shown for you alone, in this browser. Hidden, it still works for everyone else.',
+      youAbout: 'Shown for you alone, on this device. Hidden, it still works for everyone else.',
       editing: 'Formatting',
       editingWho: 'as you type',
-      editingAbout: 'Formatting as you type, for you alone, in this browser. Off, you edit the file’s text as written.',
+      editingAbout: 'Formatting as you type, for you alone, on this device. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
@@ -792,10 +797,10 @@ export const S = {
         ? `Written for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} does not offer (it offers ${list(offered.map(String))}): not used.`
         : `Adds to ${point}, which no component here offers: not used.`,
     /** A feature its owner hid for themselves (a You column they no longer have). */
-    hiddenHere: 'Hidden for you in this browser.',
+    hiddenHere: 'Hidden for you on this device.',
     showIt: 'Show it',
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
-    featureSettingsYou: 'For you alone, in this browser.',
+    featureSettingsYou: 'For you alone, on this device.',
     kindsLabel: 'Kinds of component',
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
@@ -984,13 +989,13 @@ export const S = {
     document: 'Document',
     workspace: 'Workspace',
     host: 'Host',
-    /** Each section's first line: who it applies to, and where it is kept. */
-    youScope: 'Only you, in this browser.',
+    /** Each section's first line: who its settings apply to, and where they are kept (0169). */
+    youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
-    documentScope: (name: string) => `Everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Everyone in ${quote(name)}. Kept in the workspace.`,
-    hostScope: 'Everyone using it, and every workspace on it.',
-    hostElsewhere: 'Everyone using it. Only whoever runs it can change it.',
+    documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
+    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Kept in the workspace.`,
+    hostScope: 'Applies to everyone using this host, in every workspace on it.',
+    hostElsewhere: 'Applies to everyone using this host. Only whoever runs it can change it.',
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */
     componentsScope: 'What the app can do, and where each part is on.',
     componentsElsewhere: 'What the app can do, and where each part is on.',
@@ -1088,7 +1093,6 @@ export const S = {
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
-    settings: 'Workspace settings',
     allSettings: 'Settings…',
     syncNow: 'Sync now',
     syncPending: (n: number) => `Sync now (${count(n, 'save', 'saves')} not in your backup yet)`,

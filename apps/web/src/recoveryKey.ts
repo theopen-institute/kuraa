@@ -1,4 +1,4 @@
-// A recovery key made in the browser (docs/decisions/0164-signing-in-to-a-server-from-a-browser.md),
+// A recovery key made in the browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md),
 // for someone who only uses one: their identity, kept on the server, commits to it, and only its
 // public half is ever sent there. Shown once, as the line the app shows on a computer
 // (`kuraa-recovery:…`, peers/person.ts recoveryLine), to keep somewhere safe; with it, a lost

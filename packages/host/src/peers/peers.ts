@@ -89,7 +89,7 @@ export interface PeerOptions {
   person?: Person | null;
   /**
    * A person whose identity is on another computer, which vouched for this
-   * computer's signing key (0164: a seat on a server, approved from their own
+   * computer's signing key (0170: a seat on a server, approved from their own
    * computer): who this computer is for, without the identity's key. Not with `person`.
    */
   vouched?: Vouched;

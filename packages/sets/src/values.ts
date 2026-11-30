@@ -4,6 +4,19 @@
 // same on the host and in the page, knowing nothing of where the records come
 // from (a folder of documents today).
 import type { Filter, Op, Property, PropertyType, Sort, Value } from './set.js';
+import { isInnate } from './innate.js';
+
+/** A moment in a document's history (0166): when (ISO 8601, UTC) and who was credited with it, by name. */
+export interface Stamp {
+  date: string;
+  by: string[];
+}
+
+/** A document's history as the list shows it: its first change (made) and its last; null where it has none (never committed). */
+export interface FileHistory {
+  created: Stamp | null;
+  modified: Stamp | null;
+}
 
 /** A document of a set, as the list shows it: its own title and text, and its header's fields as YAML has them. */
 export interface SetItem {
@@ -14,6 +27,8 @@ export interface SetItem {
   fields: { [key: string]: unknown };
   /** What a reader reads of it, the start of it. */
   body: string;
+  /** Its history (0166), where the set shows a column from it. */
+  history?: FileHistory;
 }
 
 const DATE = /^(\d{4}-\d{2}-\d{2})/;
@@ -54,11 +69,21 @@ export function coerce(raw: unknown, type: PropertyType): Value {
 }
 
 /** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
-export function valueOf(item: Pick<SetItem, 'fields'>, p: Property): { value: Value; imputed: boolean } {
+export function valueOf(item: Pick<SetItem, 'fields' | 'history'>, p: Property): { value: Value; imputed: boolean } {
+  if (isInnate(p.key)) {
+    const stamp = p.key.startsWith('file.created') ? item.history?.created : item.history?.modified;
+    const value = !stamp ? null : p.key.endsWith('-by') ? stamp.by.join(', ') || null : stamp.date;
+    return { value, imputed: false };
+  }
   if (Object.prototype.hasOwnProperty.call(item.fields, p.key) && item.fields[p.key] !== null && item.fields[p.key] !== undefined) {
     return { value: coerce(item.fields[p.key], p.type), imputed: false };
   }
   return { value: p.default, imputed: true };
+}
+
+/** Whether a document is finished (0165): a checkbox that `finishes` is checked for it, written or by default. */
+export function isFinished(item: Pick<SetItem, 'fields'>, properties: readonly Property[]): boolean {
+  return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
 }
 
 /** What a person typed into a property's field, as its value (null: nothing). */
@@ -124,6 +149,15 @@ export function opsFor(kind: FilterKind): Op[] {
 /** Whether a condition compares with a value of its own (not `checked`, `empty`…). */
 export const needsValue = (op: Op): boolean => !['checked', 'unchecked', 'empty', 'not-empty'].includes(op);
 
+/** A date's day: a moment's (an innate column's, 0166) as it is here, else the date as written. */
+function dayOf(v: string): string | null {
+  if (v.includes('T') && !Number.isNaN(Date.parse(v))) {
+    const d = new Date(v);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return DATE.exec(v)?.[1] ?? null;
+}
+
 const isEmpty = (v: Value) => v === null || v === '' || (Array.isArray(v) && !v.length);
 const lower = (v: Value) => (Array.isArray(v) ? v.map((x) => x.toLowerCase()) : String(v ?? '').toLowerCase());
 
@@ -160,7 +194,7 @@ export function holds(item: SetItem, f: Filter, properties: readonly Property[],
     return f.op === 'lt' ? a < b : f.op === 'le' ? a <= b : f.op === 'gt' ? a > b : f.op === 'ge' ? a >= b : true;
   }
   if (s.kind === 'date') {
-    const a = typeof v === 'string' ? (DATE.exec(v)?.[1] ?? null) : null;
+    const a = typeof v === 'string' ? dayOf(v) : null;
     const b = DATE.exec(String(want))?.[1];
     if (!b) return true;
     if (f.op === 'is') return a === b;

@@ -6,8 +6,8 @@
 // scrolling; not by focus going elsewhere on its own (a document's title taking it
 // as it opens). Choosing, Escape or Tab gives focus back to what had it (the row it
 // was opened on), before what was chosen runs.
-import { onBeforeUnmount, onMounted } from 'vue';
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
 
 export interface ContextItem {
   label: string;
@@ -18,11 +18,16 @@ export interface ContextItem {
   divided?: boolean;
   /** Actions on what the item is, as icons at the right of its row. */
   icons?: ContextIcon[];
+  /**
+   * Checked or not (the open workspace, say): ✓ in a column of its own at the left,
+   * which every item of the menu then has, so their words stay aligned.
+   */
+  checked?: boolean;
 }
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
 export interface ContextIcon {
-  icon: 'gear' | 'sync';
+  icon: 'sync';
   label: string;
   run: () => void;
   testid?: string;
@@ -37,6 +42,8 @@ export interface ContextIcon {
 const props = defineProps<{ x: number; y: number; items: ContextItem[] }>();
 /** Closed: by a press elsewhere (`outside`, what was pressed), choosing, Escape, Tab or scrolling. */
 const emit = defineEmits<{ close: [outside?: Event] }>();
+/** Some item can be checked: every item has the check's column. */
+const checks = computed(() => props.items.some((i) => i.checked !== undefined));
 
 /** Where it opens: the point, for its placing (a virtual element, as Floating UI has them). */
 const at = { getBoundingClientRect: () => new DOMRect(props.x, props.y, 0, 0) };
@@ -104,8 +111,19 @@ onBeforeUnmount(() => {
       <template v-for="item in items" :key="item.label">
         <DropdownMenuSeparator v-if="item.divided" class="context-divider" />
         <div :class="item.icons?.length ? 'context-row' : 'context-item'">
-          <DropdownMenuItem as="button" type="button" :class="{ danger: item.danger }" :data-testid="item.testid" @select="choose($event, item)">
-            {{ item.label }}
+          <DropdownMenuCheckboxItem
+            v-if="item.checked !== undefined"
+            as="button"
+            type="button"
+            :model-value="item.checked"
+            :class="{ danger: item.danger }"
+            :data-testid="item.testid"
+            @select="choose($event, item)"
+          >
+            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>{{ item.label }}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuItem v-else as="button" type="button" :class="{ danger: item.danger }" :data-testid="item.testid" @select="choose($event, item)">
+            <span v-if="checks" class="context-check" aria-hidden="true" />{{ item.label }}
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"
@@ -119,8 +137,7 @@ onBeforeUnmount(() => {
             :data-testid="icon.testid"
             @select="choose($event, icon)"
           >
-            <svg v-if="icon.icon === 'gear'" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.9 1.5h2.2l.4 1.9 1.2.5 1.6-1.1 1.6 1.6-1.1 1.6.5 1.2 1.9.4v2.2l-1.9.4-.5 1.2 1.1 1.6-1.6 1.6-1.6-1.1-1.2.5-.4 1.9H6.9l-.4-1.9-1.2-.5-1.6 1.1-1.6-1.6 1.1-1.6-.5-1.2-1.9-.4V6.9l1.9-.4.5-1.2-1.1-1.6 1.6-1.6 1.6 1.1 1.2-.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
-            <svg v-else viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M11.8 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M11.8 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <span v-if="icon.count" class="context-count">{{ icon.count }}</span>
           </DropdownMenuItem>
         </div>

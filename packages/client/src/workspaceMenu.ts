@@ -3,10 +3,10 @@
 // workspaces to switch between, each with its icons at the right: sync, where
 // it syncs with other devices or an online copy (with how many saves the online
 // copy lacks, and how it stands when pointed at), for any of them, open or not
-// (0101); and on the open one's, ⚙, Workspace settings. Apart below them, where the
-// host allows it, Add a workspace… (a new one, one joined from an invite link,
-// or a folder opened); with none open, Settings…. A host of one folder shows
-// just that one. A workspace still opening says so, and one whose folder a
+// (0101). Workspace settings are not here but at the foot of ＋'s menu (0156).
+// Apart below them, where the host allows it, Add a workspace… (a new one, one
+// joined from an invite link, or a folder opened); with none open, Settings….
+// A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 import type { HubWorkspace } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
@@ -38,7 +38,7 @@ export interface WorkspaceSync {
 export interface WorkspaceMenuActions {
   switch(id: string): void;
   add(): void;
-  /** Settings: the workspace's, or (none open) where you left them. */
+  /** Settings, with none open (at You). */
   settings(): void;
   /** Sync a workspace now, the open one or another. */
   sync(id: string): void;
@@ -61,13 +61,13 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       warn: sync.failed,
     }];
   };
-  const gear: ContextIcon = { icon: 'gear', label: S.workspaceSwitcher.settings, run: () => act.settings(), testid: 'workspace-settings' };
   return [
     // The names, and only what stops one opening (it is otherwise found only by choosing it).
     ...s.workspaces.map((w) => {
-      const icons = [...(w.error ? [] : syncIcon(w)), ...(w.id === s.current ? [gear] : [])];
+      const icons = w.error ? [] : syncIcon(w);
       return {
-        label: `${w.id === s.current ? '✓ ' : ''}${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        checked: w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,
         ...(icons.length ? { icons } : {}),

@@ -106,7 +106,7 @@ section changes them. In the app the URL and token are the **host address** and 
 **Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](docs/decisions/0060-one-settings-window.md)). **You**:
-your name, email and cursor colour, kept in this browser and saved as each is changed; your key
+your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer; and, where the app does not run the host itself, the host address and access
 code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
@@ -179,7 +179,7 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 
 The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
 opens a panel to set a target for the document (kept in its header as
-`target-words`) and one for a day (yours, in this browser), and to see everyone's words today and
+`target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
 counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
 book's total, and a target for the book. **Details…** in the ⋯ menu gives each document a synopsis, a
@@ -259,16 +259,16 @@ CSV files are not searched. **⌘P** goes to a file by a few letters of its titl
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
 
-Settings are in one window of four sections, each saying who it applies to and where it is kept
-([decision 0064](docs/decisions/0064-four-kinds-of-settings.md)): **You** (your name, email and
-colour, your key, and how each kind of document is edited for you; in this browser), **Document**
+Settings are in one window of four sections, each saying first who it applies to and where it is kept
+([decision 0064](docs/decisions/0064-four-kinds-of-settings.md), [0169](docs/decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
+colour, your key, and how each kind of document is edited for you; on this device), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, and removing it from the
 list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
-it has, the personal backup among them, with its settings for the open workspace). ⚙, at the
-right of the open workspace's row in the menu of its name, opens it at the workspace (with none
-open, **Settings…** there, at You); beside it, where the workspace syncs, ⟳ syncs it now (with how
-many saves your backup lacks); ⌘, (Ctrl+,) at the open document
+it has, the personal backup among them, with its settings for the open workspace). **Settings…** at
+the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
+menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
+syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
 (else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
 left it. Commit ids and branch names are behind **Details**. A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
@@ -451,7 +451,7 @@ service per computer: installing one as a server replaces a host's.
 
 With `--web-domain`, people in the server's workspaces sign in from a browser at that address, with a
 passkey, and use the app there as on a computer of their own
-([decision 0164](docs/decisions/0164-signing-in-to-a-server-from-a-browser.md)). Each has a **seat**
+([decision 0170](docs/decisions/0170-signing-in-to-a-server-from-a-browser.md)). Each has a **seat**
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
 workspaces, holding only what they may read. There is no open sign-up and no password:
 
@@ -1000,7 +1000,7 @@ apps say as they say it.
 | `packages/formats` | `standardTypes`, which the host and the web client both load; `/editor`: their editor modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |
-| `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](docs/decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0164](docs/decisions/0164-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
+| `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](docs/decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](docs/decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
 | `packages/client` | The client (Vue): file tree, editor, menu, history, settings ([decision 0016](docs/decisions/0016-vue-client.md)) |
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |

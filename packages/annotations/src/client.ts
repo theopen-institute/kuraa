@@ -1303,7 +1303,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     const name = pctx.path()!.slice(pctx.path()!.lastIndexOf('/') + 1);
 
     // What can be done here, and whose are shown.
-    const whose = el('select', { testid: 'annotations-whose', title: 'Whose comments are shown: yours to choose, in this browser' }) as HTMLSelectElement;
+    const whose = el('select', { testid: 'annotations-whose', title: 'Whose comments are shown: yours to choose, on this device' }) as HTMLSelectElement;
     for (const [v, label] of [['everyone', 'Everyone’s'], ['mine', 'Only yours']] as const) {
       const o = el('option', { text: label });
       o.value = v;

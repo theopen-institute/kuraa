@@ -1,4 +1,4 @@
-// Signing in to a Kuraa server from a browser (docs/decisions/0164-signing-in-to-a-server-from-a-browser.md):
+// Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md):
 // with a passkey; the first time, approved by the person's Kuraa app (a short code), or joining from
 // an invite link (their identity made on the server, their recovery key made here and kept by them);
 // a lost passkey replaced with that recovery key. And, signed in (/auth/account), their passkeys,

@@ -1,4 +1,4 @@
-// A passkey authenticator in software, for tests (0164): makes passkeys (ES256, no attestation, found by the browser
+// A passkey authenticator in software, for tests (0170): makes passkeys (ES256, no attestation, found by the browser
 // itself) and signs in with them, as a browser's WebAuthn would answer, for SimpleWebAuthn to check.
 import { createHash, createSign, generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto';
 import { isoCBOR } from '@simplewebauthn/server/helpers';

@@ -1,4 +1,4 @@
-// A server's web side (0164): signing in from a browser, to a seat of one's own. Passkeys from a software
+// A server's web side (0170): signing in from a browser, to a seat of one's own. Passkeys from a software
 // authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
 // that changes something, as a browser sends it.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -123,7 +123,7 @@ class Browser {
   }
 }
 
-describe('a server’s web side (0164)', () => {
+describe('a server’s web side (0170)', () => {
   it('signs in someone with the Kuraa app, approved from it, to a seat holding what they read', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();

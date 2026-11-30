@@ -1,4 +1,4 @@
-// A server's web side (docs/decisions/0164-signing-in-to-a-server-from-a-browser.md): people in its
+// A server's web side (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md): people in its
 // workspaces sign in from a browser with a passkey, and work in the app as on a computer of their
 // own, their seat (seats.ts). Always on wherever the web side is (`--web-domain`): there is no open
 // sign-up, only people a workspace has in, or who open an invite link.
@@ -457,7 +457,7 @@ export class Web {
   }
 
   /**
-   * A person's own Kuraa app, approving the code a browser shows (0164): asked
+   * A person's own Kuraa app, approving the code a browser shows (0170): asked
    * first (GET) which server this is and which key to vouch for, for its person;
    * then given their identity's word for it (POST). Only someone a workspace here
    * has in.

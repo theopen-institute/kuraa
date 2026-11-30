@@ -122,20 +122,20 @@ export interface HubOptions {
    */
   deviceKeyFor?: (workspace: string) => Promise<KeyPair>;
   /**
-   * false: no owner's features, though it listens on this computer alone (0164:
+   * false: no owner's features, though it listens on this computer alone (0170:
    * a seat, used from a browser through its server, whose settings, folders and
    * identity are not its person's to change from the app).
    */
   owner?: boolean;
-  /** false: no new workspace is made here (0164: a seat holds what its person is in, or joins by a link). */
+  /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
-  /** What this hub's devices are called in workspaces they join or copy (0164: a seat, not the computer's own name, which its server has). */
+  /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
   deviceName?: string;
   log?: (m: string) => void;
 }
 
 /**
- * A workspace as a device of it on this computer knows it (0164), for a seat to
+ * A workspace as a device of it on this computer knows it (0170), for a seat to
  * copy (copyFrom): what copyFromDevice is given.
  */
 export interface DeviceSource {
@@ -233,7 +233,7 @@ export interface FolderListing {
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
 export const OWNER_OFF = 'This host is open to other computers on the network, so Preferences, opening folders and your identity are not available from the app. Start it without --host (listening only on this computer) to use them.';
 
-/** Why they are off for someone signed in to a server (0164): the server, its settings and its folders are its owner's. */
+/** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
 export const SEAT_OWNER_OFF = 'You are signed in to a server: its settings and folders are for whoever runs it, and your identity is managed on your own computer.';
 
 /** An id and folder name from a name: lowercase letters, digits and hyphens. */
@@ -529,7 +529,7 @@ export class Hub {
   }
 
   list(): HubWorkspace[] {
-    // Copies under way (0164: a seat's, from its server): listed as opening, so the app asks again until they are here.
+    // Copies under way (0170: a seat's, from its server): listed as opening, so the app asks again until they are here.
     const copying = [...this.copying.values()].filter((c) => !this.entries.some((e) => e.id === c.id)).map((c) => ({ id: c.id, name: c.name, path: c.dir, peers: true, opening: true }));
     return [...this.entries.map((e) => ({
       id: e.id, name: e.name, path: e.dir, peers: !!this.hosts.get(e.id)?.host.peers,
@@ -568,7 +568,7 @@ export class Hub {
   create(name: string): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
     if (this.o.server) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
-    // A seat (0164): a workspace made here would be on the server alone, held by no device of its own.
+    // A seat (0170): a workspace made here would be on the server alone, held by no device of its own.
     if (this.o.create === false) return Promise.reject(new HttpError(403, 'New workspaces are made in the Kuraa app on your own computer: a server holds the workspaces shared with it'));
     return this.serial(async () => {
       this.mayAdd();
@@ -645,7 +645,7 @@ export class Hub {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
           const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, computer, revokedFile, lan } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
-          // A seat's (0164): its own person, or their word for its key, never this computer's; and which computer it is.
+          // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
           const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
           joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
@@ -695,7 +695,7 @@ export class Hub {
   }
 
   /**
-   * The workspaces this hub holds whose policy has this person in (0164: what a
+   * The workspaces this hub holds whose policy has this person in (0170: what a
    * server offers someone signed in to it), each by the hub's id, the
    * workspace's own id and its name.
    */
@@ -712,7 +712,7 @@ export class Hub {
     return out;
   }
 
-  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0164). */
+  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0170). */
   async keyDropped(key: string): Promise<boolean> {
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
@@ -722,7 +722,7 @@ export class Hub {
   }
 
   /**
-   * A workspace this hub holds, by its own id, as its device here knows it (0164):
+   * A workspace this hub holds, by its own id, as its device here knows it (0170):
    * for a seat on this computer to copy (copyFrom). Null if not held, or not open.
    */
   async source(workspace: string): Promise<DeviceSource | null> {
@@ -741,7 +741,7 @@ export class Hub {
   }
 
   /**
-   * A workspace copied from a device of it on this computer (0164: a seat, from
+   * A workspace copied from a device of it on this computer (0170: a seat, from
    * its server's copy), into a new folder here, as this hub's person's device; its
    * host goes on with the connection the copy made. Held already: that one.
    */

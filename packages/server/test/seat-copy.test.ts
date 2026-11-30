@@ -1,4 +1,4 @@
-// Seats (0164): a person's computer on a server, as a hub of its own, in the server's process. One
+// Seats (0170): a person's computer on a server, as a hub of its own, in the server's process. One
 // joins by an invite link, as any new computer does; one is copied from the server's own copy, its
 // key vouched for from its person's own computer. Each holds what its person reads, and no more:
 // the server's device sends it what it would send any device of theirs.
@@ -77,7 +77,7 @@ async function server(): Promise<RunningServer> {
   return s;
 }
 
-/** A seat: a hub of its own, for one person, no owner's features, making no workspace (0164). */
+/** A seat: a hub of its own, for one person, no owner's features, making no workspace (0170). */
 async function seat(name: string, peers: Record<string, unknown>): Promise<RunningHub> {
   const h = await startHub({ root: tmp(`seat-${name}`), owner: false, create: false, deviceName: `${name}'s seat`, hosts: { timings }, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[seat-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `seat-${name}`, ...peers } as never });
   running.push(h);
@@ -86,7 +86,7 @@ async function seat(name: string, peers: Record<string, unknown>): Promise<Runni
 
 const spacesIn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/', 'refs/kuraa/peer-spaces/');
 
-describe('a seat on a server (0164)', () => {
+describe('a seat on a server (0170)', () => {
   it('holds what its person reads: joined by a link, or copied from the server with its key vouched for from their computer', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();

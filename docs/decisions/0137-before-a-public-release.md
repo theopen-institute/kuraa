@@ -70,7 +70,7 @@ What else is found to belong here is added.
 
 ## A server keeps keys that sign as the people signed in to it
 
-- **What is wrong.** Signing in to a server from a browser ([0164](0164-signing-in-to-a-server-from-a-browser.md))
+- **What is wrong.** Signing in to a server from a browser ([0170](0170-signing-in-to-a-server-from-a-browser.md))
   gives each person a seat there: a computer of theirs on the server, with a signing key their
   identity vouches for, kept on the server; for someone who only uses a browser, their identity too.
   Whoever has a copy of the server's folder (a break-in, a backup that leaked, a disk not wiped) can

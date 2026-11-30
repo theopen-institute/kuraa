@@ -1,4 +1,4 @@
-// A server's certificates for its web side (docs/decisions/0164-signing-in-to-a-server-from-a-browser.md),
+// A server's certificates for its web side (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md),
 // as whoever runs it chooses: its own files (`--tls-cert`, `--tls-key`), read again when they change;
 // or, with neither, from Let's Encrypt (ACME, acme-client), kept in its folder and renewed a month
 // before they end. Let's Encrypt asks over plain HTTP on port 80 (its http-01 challenge), where the

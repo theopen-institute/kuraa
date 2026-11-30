@@ -60,6 +60,40 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // Checked: into its header, the field alone.
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
+  // Set, yet no × over the box to clear it (0164): a checkbox is changed by clicking it.
+  await page.getByTestId(`set-check:${folder}/milk.md:done`).hover();
+  await expect(page.getByTestId(`set-clear:${folder}/milk.md:done`)).toHaveCount(0);
+
+  // Done said to finish a document (0165): both checked, both faint; hidden from the list's foot, and shown again.
+  await expect(page.getByTestId('set-finished')).toHaveCount(0);
+  await page.getByTestId('set-column-finishes:done').check();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    default: false\n    finishes: true\n');
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId('set-finished')).toContainText('2 finished');
+  await page.getByTestId('set-finished-toggle').click();
+  await expect.poll(rowsIn(page)).toBe('');
+  await expect(page.getByTestId('set-none-shown')).toHaveText('Every document here is finished.');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    hideFinished: true\n');
+  await page.getByTestId('set-finished-toggle').click();
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('hideFinished');
+  // Not said any more: nothing finished, nothing to hide.
+  await page.getByTestId('set-column-finishes:done').uncheck();
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId('set-finished')).toHaveCount(0);
+
+  // Innate columns (0166): Modified and Modified by, from each document's history; milk last changed by its box,
+  // checked by Writer here. Kept by key alone; taken away again, gone from the set's file.
+  await page.getByTestId('set-innate-add:file.modified').click();
+  await page.getByTestId('set-innate-add:file.modified-by').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: file.modified\n  - key: file.modified-by\n');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toContainText('Writer');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified`)).not.toBeEmpty();
+  await expect(page.getByTestId('set-innate-add:file.modified')).toHaveCount(0);
+  await page.getByTestId('set-column-remove:file.modified').click();
+  await page.getByTestId('set-column-remove:file.modified-by').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('file.modified');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toHaveCount(0);
 
   // A document added by its title: its title alone in its header, in the list (not in the tree, 0149).
   await page.getByTestId('set-new').fill('Call the plumber');
@@ -116,7 +150,25 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   // Its set's row marked as the open document is, the document not in the tree.
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
+  // The way back at its top left (0167): its set, the workspace not with it; clicked, the set's list.
+  await expect(page.getByTestId('document-crumbs')).toHaveText(folder);
+  // With the sidebar put away (0168), beside the button that shows it again, not under it.
+  await page.getByTestId('editor').locator('p').first().click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Backslash`);
+  const shown = (await page.getByTestId('show-navigation').boundingBox())!;
+  const crumbs = (await page.getByTestId('document-crumbs').boundingBox())!;
+  expect(crumbs.x).toBeGreaterThanOrEqual(shown.x + shown.width);
+  await page.getByTestId('show-navigation').click();
+  await page.getByTestId(`document-crumb:${folder}`).click();
+  await expect(page.getByTestId('set-view')).toBeVisible();
+  // A set at the top level has no folders above it; the workspace is not one (0167).
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+  await expect(page.locator('[data-testid^="set-crumb:"]')).toHaveCount(0);
+  // Opened again, and the folder clicked in the tree: its list too.
+  await page.getByTestId(`set-open:${folder}/milk.md`).click();
+  await expect(page.getByTestId('set-view')).toHaveCount(0);
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();
-  await expect(page.getByTestId(`set-view:sets:list`)).toHaveAttribute('aria-pressed', 'true');
+  // Its list alone (0164): no corkboard, outline or text to switch to, so no switch.
+  await expect(page.locator('[data-testid^="set-view:"]')).toHaveCount(0);
 });

@@ -15,8 +15,8 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
-import type { DocumentSet, Filter, Property } from './set.js';
-import { filtered, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
+import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
+import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import { setKnown } from './store.js';
@@ -112,11 +112,19 @@ const ordered = computed(() => {
   const at = new Map(names.value.map((n, i) => [n, i]));
   return [...items.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
 });
-const rows = computed(() => {
+/** Those every filter holds for, in order, finished or not. */
+const kept = computed(() => {
   const s = set.value;
   if (!s) return [];
   return sorted(filtered(ordered.value, s.list.filters, s.properties, titleOf), s.list.sort, s.properties, titleOf);
 });
+/** Whether a document is finished (0165): a checkbox that says so checked. */
+const finished = (i: SetItem) => isFinished(i, set.value?.properties ?? []);
+/** How many of those kept are finished: said at the list's foot, to show or hide them. */
+const finishedCount = computed(() => kept.value.filter(finished).length);
+const hideFinished = computed(() => set.value?.list.hideFinished === true);
+/** The rows shown: those kept, the finished ones too unless the list hides them. */
+const rows = computed(() => (hideFinished.value ? kept.value.filter((i) => !finished(i)) : kept.value));
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
 const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
@@ -126,15 +134,16 @@ const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * a checkbox's as wide as its heading, a number's a little wider, the title widest, then ↗.
  */
-const width = (p: Property | null) => (!p ? 'minmax(12em, 3fr)' : p.type === 'checkbox' ? 'max-content' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
+const width = (p: Property | null) => (!p ? 'minmax(12em, 3fr)' : isInnate(p.key) ? 'minmax(7em, max-content)' : p.type === 'checkbox' ? 'max-content' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
 const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width), '26px'].join(' ') }));
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
 
 const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+/** The folders above it, each to show here instead; not the whole workspace (0167): navigation is the way to that. */
 const above = computed(() => {
   const parts = folder ? folder.split('/') : [];
-  return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
+  return parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
 });
 const views = computed(() => ctx.folderViews());
 const summary = computed(() => S.summary(items.value.length, rows.value.length));
@@ -203,6 +212,12 @@ const cell = (i: SetItem, p: Property) => valueOf(i, p);
 function fieldText(i: SetItem, p: Property): string {
   const k = draftKey(i, p.key);
   return k in drafts.value ? drafts.value[k]! : shown(cell(i, p).value);
+}
+/** An innate column's value as it reads (0166): a moment here, as this place writes one, or who; '' for none. */
+function innateText(i: SetItem, p: Property): string {
+  const v = cell(i, p).value;
+  if (typeof v !== 'string' || !v) return '';
+  return p.type === 'date' ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : v;
 }
 function saveField(i: SetItem, p: Property, text: string) {
   forgetDraft(i, p.key);
@@ -356,7 +371,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         <h2 data-testid="set-title">{{ title }}</h2>
       </nav>
       <span v-if="set" class="set-summary" data-testid="set-summary">{{ summary }}</span>
-      <span class="set-views">
+      <span v-if="views.length > 1" class="set-views">
         <button
           v-for="v in views"
           :key="v.key"
@@ -401,7 +416,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           v-for="i in rows"
           :key="i.path"
           v-arrange="i.path"
-          :class="['set-row', dropClass(i), { dragging: dragging === i.path }]"
+          :class="['set-row', dropClass(i), { dragging: dragging === i.path, finished: finished(i) }]"
           role="row"
           :data-testid="`set-row:${i.path}`"
           :data-path="i.path"
@@ -422,8 +437,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
               />
             </span>
             <span v-else role="cell" :class="['set-cell', { num: p.type === 'number', 'set-check': p.type === 'checkbox', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
+              <span
+                v-if="isInnate(p.key)"
+                class="set-innate"
+                :title="innateText(i, p) ? undefined : S.notCommitted"
+                :data-testid="`set-innate:${i.path}:${p.key}`"
+              >{{ innateText(i, p) }}</span>
               <input
-                v-if="p.type === 'checkbox'"
+                v-else-if="p.type === 'checkbox'"
                 type="checkbox"
                 :checked="cell(i, p).value === true"
                 :aria-label="`${p.name}: ${titleOf(i)}`"
@@ -444,7 +465,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
                 @keydown.esc="revert($event, i, p.key)"
               />
               <button
-                v-if="!cell(i, p).imputed"
+                v-if="!cell(i, p).imputed && p.type !== 'checkbox' && !isInnate(p.key)"
                 type="button"
                 class="set-x set-clear"
                 :title="S.clear(p.name, shown(p.default))"
@@ -469,12 +490,16 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         </div>
 
         <p v-if="!items.length" class="set-muted set-empty">{{ S.empty }}</p>
-        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ S.noneShown }}</p>
+        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
         <form class="set-row set-new" @submit.prevent="addItem">
           <input v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" />
         </form>
       </div>
+      <p v-if="finishedCount" class="set-finished" data-testid="set-finished">
+        {{ S.finishedCount(finishedCount) }} ·
+        <button type="button" class="set-link" data-testid="set-finished-toggle" @click="change({ list: { hideFinished: !hideFinished } })">{{ hideFinished ? S.showFinished : S.hideFinished }}</button>
+      </p>
       <datalist v-for="p in properties.filter((x) => optionsOf(x).length)" :id="`set-options-${p.key}`" :key="p.key"><option v-for="o in optionsOf(p)" :key="o" :value="o" /></datalist>
     </template>
   </div>
@@ -521,7 +546,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-problem { color: var(--danger, #c33); font-size: 12px; }
 .set-found { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .set-found-head { font-size: 12px; color: var(--muted); margin-right: 4px; }
-.set-body-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+.set-body-toggle, .set-column-finishes { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 
 .set-rows { display: grid; column-gap: 8px; }
 .set-rows > .set-row, .set-rows > .set-empty { grid-column: 1 / -1; }
@@ -542,6 +567,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
 .set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: 2px 4px; color: var(--text); }
 .set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
+.set-innate { padding: 2px 5px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
 /* A default, taken and not written: faint, until set. */
 .set-imputed input:not([type='checkbox']) { color: var(--muted); font-style: italic; }
@@ -554,5 +580,9 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-body:hover { color: var(--text); }
 .set-empty { padding: 10px 6px; margin: 0; }
 .set-new { border-bottom: 0; }
+/* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
+.set-row.finished > .set-cell:not(.set-check), .set-row.finished > .set-body { opacity: 0.5; }
+.set-row.finished .set-item-title input { text-decoration: line-through; }
+.set-finished { margin: 8px 6px 0; font-size: 12px; color: var(--muted); }
 .set-new > input { border: 1px dashed var(--border); border-radius: 4px; background: none; font: inherit; padding: 3px 6px; }
 </style>

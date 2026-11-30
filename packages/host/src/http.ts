@@ -641,7 +641,7 @@ const keysDo = async (fn: () => Promise<unknown>) => {
 };
 
 /**
- * Ask a server's web side about a code a browser there shows (0164): GET, or POST
+ * Ask a server's web side about a code a browser there shows (0170): GET, or POST
  * with `body`. Only over HTTPS (or to this computer, for trying it out); its answer,
  * or why not, in its words.
  */
@@ -726,7 +726,7 @@ const personRoutes: Route[] = [
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
-  // Signing in on a server (0164): the code a browser there shows, asked about, then approved: this identity vouches
+  // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches
   // for the key of its seat there (person.ts, vouchFor), never leaving this computer.
   route('POST', '/api/person/server/ask', async ({ host, req, res }) => {
     await hostPerson(host);

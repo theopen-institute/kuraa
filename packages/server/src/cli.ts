@@ -11,7 +11,7 @@
 //                                      (open TCP and UDP 5872 in the firewall; 0 for either: any free port)
 //   [--bootstrap host:port]... [--relay <key>]...   a private network's DHT nodes; relays
 //   [--port 4322] [--host 127.0.0.1] [--token T]   its own API, for join and list
-//   [--web-domain docs.example.org]    its web side (0164): people in its workspaces sign in from a browser,
+//   [--web-domain docs.example.org]    its web side (0170): people in its workspaces sign in from a browser,
 //                                      each to a seat of their own; without it, headless
 //     [--tls-cert <file> --tls-key <file>]   certificates of its own (read again when they change); with
 //                                      neither, from Let's Encrypt ([--acme-email a@b] [--acme-staging];
@@ -192,7 +192,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const peerPort = whole('peer-port', values['peer-port'], 0) ?? PEER_PORT;
   const dhtPort = whole('dht-port', values['dht-port'], 0) ?? PEER_PORT;
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
-  // Its web side (0164), where asked for: the web client it came with (from the repository, the one built in apps/web).
+  // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
   const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static'] as const;
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);

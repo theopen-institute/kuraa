@@ -23,7 +23,7 @@ export type RoomSeed = { doc: PMNode; features?: { person: string; seed: Feature
 
 export interface RelayHooks {
   /** Throw to reject. Returns the user recorded for the connection. */
-  /** `authorization`: the upgrade request's Authorization header (0164: a server's web side puts a seat's access code there, which no page can). */
+  /** `authorization`: the upgrade request's Authorization header (0170: a server's web side puts a seat's access code there, which no page can). */
   authenticate(token: string, params: URLSearchParams, room: string, authorization?: string | null): PresenceUser | Promise<PresenceUser>;
   /** Only the host creates room content. Return null to refuse an unknown or stale room. */
   load(room: string): RoomSeed | null | Promise<RoomSeed | null>;

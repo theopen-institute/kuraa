@@ -59,7 +59,7 @@ export function resolveShell(): ResolvedShell {
     };
   }
 
-  // Signed in to a server from this browser (0164): this page is the person's seat there, the server keeping its
+  // Signed in to a server from this browser (0170): this page is the person's seat there, the server keeping its
   // access code (it puts its own in each request); the page says who, in a tag the server adds to it.
   const signedIn = document.querySelector<HTMLMetaElement>('meta[name="kuraa-signed-in"]');
   if (signedIn) {

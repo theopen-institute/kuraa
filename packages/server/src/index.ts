@@ -10,7 +10,7 @@
 //   here: each comes by a link for a server (join);
 // - no code run;
 // - headless: its own port answers only what `kuraa-server join` and `list` ask
-//   (the hub's serverApi); with a web side (0164: web.ts), people in its
+//   (the hub's serverApi); with a web side (0170: web.ts), people in its
 //   workspaces sign in from a browser, each to a seat of their own (seats.ts),
 //   a computer of theirs on the server;
 // - where it is reached (`server.json`: its address and access code, readable by
@@ -69,14 +69,14 @@ export interface ServerOptions {
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
   updates?: 'off' | 'compatible' | 'all';
-  /** Its web side (0164): people in its workspaces sign in from a browser. None: headless (0099). */
+  /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
 export const WEB_PROXIED_PORT = 4323;
 
-/** A server's web side (0164), as whoever runs it chooses. */
+/** A server's web side (0170), as whoever runs it chooses. */
 export interface WebSideOptions {
   /** The domain people reach it at (`--web-domain`): what passkeys are made for. */
   domain: string;
@@ -106,7 +106,7 @@ export interface WebSideOptions {
   seatTimings?: Record<string, number>;
 }
 
-/** Where a web side's pages are, as a browser sees them (0164). */
+/** Where a web side's pages are, as a browser sees them (0170). */
 export function webOrigin(w: WebSideOptions, port: number): string {
   if (w.origin) return new URL(w.origin).origin;
   if (w.behindProxy) return w.domain === 'localhost' ? `http://localhost:${port}` : `https://${w.domain}`;
@@ -115,7 +115,7 @@ export function webOrigin(w: WebSideOptions, port: number): string {
 
 export interface RunningServer {
   hub: RunningHub;
-  /** Its web side, if it has one (0164): where people sign in, and their seats. */
+  /** Its web side, if it has one (0170): where people sign in, and their seats. */
   web?: { origin: string; url: string; seats: Seats; web: Web };
   /** Its signing key, hex: what workspaces know it by. */
   key: string;
@@ -191,7 +191,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     await unlock();
     throw e;
   }
-  // The web side (0164): seats, certificates, then the listener. Not started: the server stops, saying why.
+  // The web side (0170): seats, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;
   let seats: Seats | null = null;

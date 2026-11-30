@@ -40,9 +40,9 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     await page.getByTestId('settings-tab-you').click();
     // One window of four sections (decision 0064): opened at You; this computer's host is a section of its own.
     await expect(page.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('Owner');
-    await expect(page.getByTestId('settings-scope')).toContainText('Only you');
+    await expect(page.getByTestId('settings-scope')).toContainText('Applies to you alone. Kept on this device');
     await page.getByTestId('settings-tab-host').click();
-    await expect(page.getByTestId('settings-scope')).toContainText('Everyone using it, and every workspace on it');
+    await expect(page.getByTestId('settings-scope')).toContainText('Applies to everyone using this host, in every workspace on it');
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
     // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083).

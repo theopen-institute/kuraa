@@ -63,7 +63,7 @@ defineExpose({ pending });
         <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
     </section>
-    <!-- Signed in to a server from this browser (0164): who, and their sign-in there. -->
+    <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
     <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">
       <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
       <p class="menu-facts">{{ S.person.signedInAbout }}</p>

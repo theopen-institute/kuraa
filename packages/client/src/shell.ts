@@ -49,7 +49,7 @@ export interface Shell {
    */
   unsent?(count: number): void;
   /**
-   * Signed in to a server from a browser (0164): this page is the person's seat
+   * Signed in to a server from a browser (0170): this page is the person's seat
    * there, the server keeping its access code. Who, which server, and how to see
    * their sign-in (passkeys, other browsers) or sign out.
    */
@@ -96,7 +96,7 @@ export interface PersonShell {
   previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[] } | string>;
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
   recover(line: string, drop: string[]): Promise<string | null>;
-  /** A code a browser on a server shows (0164): which server, and the key to vouch for; or an error message. */
+  /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
   askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
   /** Approve it, vouching for that key; an error message, or null. */
   approveServer(address: string, code: string, key: string): Promise<string | null>;

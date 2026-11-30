@@ -58,7 +58,7 @@ export interface JoinOptions {
   /** Who joins, and this computer's signing key for them: the ones this computer keeps, unless given (tests). */
   person?: PeerOptions['person'];
   signing?: PeerOptions['signing'];
-  /** A seat's (0164): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
+  /** A seat's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
   vouched?: PeerOptions['vouched'];
   computer?: string;
   revokedFile?: string;
@@ -235,7 +235,7 @@ export interface CopyOptions {
   /** Where the workspace goes: a folder that is empty or does not exist. */
   dir: string;
   /**
-   * The workspace, as a device in it on this computer knows it (0164): its id,
+   * The workspace, as a device in it on this computer knows it (0170): its id,
    * secret, what it was forked from, its genesis, the branch it is on, and its
    * records (each signed in itself, every member's to hold).
    */
@@ -262,7 +262,7 @@ export interface CopyOptions {
 }
 
 /**
- * A copy of a workspace for another computer of a person already in it (0164: a
+ * A copy of a workspace for another computer of a person already in it (0170: a
  * seat, their computer on a server), from a device of the workspace on the same
  * computer, which tells it the workspace's id, secret and records. No invite
  * link: the device is in as its person is (0072), once its key is said to be

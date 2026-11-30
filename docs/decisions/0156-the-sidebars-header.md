@@ -31,8 +31,8 @@ of the file tree)."*
   right-click on ＋ still opens it too. The workspace's panels that have an icon, if any, are buttons
   before ＋.
 - **＋'s menu**: New file…, New folder…, what components add to the top level (Compile…, Import…), and
-  **Settings…** at its foot (at the workspace; at You with none open). There is no ⚙ in the header;
-  the workspace menu keeps its own. **New document set…** is no longer in it (or in the menu of the
+  **Settings…** at its foot (at the workspace; at You with none open). There is no ⚙ in the header,
+  nor, since, on the open workspace's row of the workspace menu: Settings is here alone. **New document set…** is no longer in it (or in the menu of the
   space below the files, the same top-level menu): a set is made from a folder's menu, **Make a
   document set**.
 - **The search field**, the header's width, while a workspace is open and a component offers a search.

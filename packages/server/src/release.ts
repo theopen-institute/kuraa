@@ -63,7 +63,7 @@ try {
 await setKuraaVersion(build.version);
 const role = roleOf(process.argv.slice(2));
 if (role.role === 'server') {
-  // A server (0099): the web client it came with is served only behind signing in, where it has a web side (0164).
+  // A server (0099): the web client it came with is served only behind signing in, where it has a web side (0170).
   await runServerCli(role.args, { autoUpdate: role.autoUpdate, autoUpdateAll: role.autoUpdateAll, released: { here, build } });
 } else {
   // A host, with the web client it came with unless told otherwise (not for a command: invite, devices…).

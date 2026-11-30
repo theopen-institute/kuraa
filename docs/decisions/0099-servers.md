@@ -313,5 +313,5 @@ Asked three things the audit left open, the owner chose:
 - **Many workspaces on one server**: each still keeps its topic on the DHT and its timers (a server
   watches no folder). A server should wake a workspace when a member connects, and need not announce what its
   members reach by its address.
-- ~~**Signing in from the web**~~ (built: [0164](0164-signing-in-to-a-server-from-a-browser.md)), and the other things a server can do because it is always there.
-- ~~**Signing in**, and with it any page a server serves~~ (0164: the app, to people signed in).
+- ~~**Signing in from the web**~~ (built: [0170](0170-signing-in-to-a-server-from-a-browser.md)), and the other things a server can do because it is always there.
+- ~~**Signing in**, and with it any page a server serves~~ (0170: the app, to people signed in).

@@ -1,4 +1,4 @@
-// Seats (docs/decisions/0164-signing-in-to-a-server-from-a-browser.md): each person signed in to a
+// Seats (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md): each person signed in to a
 // server has a seat there, a computer of theirs on the server. Its signing key is theirs, as their
 // identity says: vouched for from their own computer (Vouched), or, for someone who only uses a
 // browser, by their identity, which the seat keeps (its recovery key never here). Its workspaces are
@@ -57,7 +57,7 @@ export interface Session {
   label: string;
 }
 
-/** How long a session lasts unused, and at most (0164). */
+/** How long a session lasts unused, and at most (0170). */
 export const SESSION_IDLE_MS = 14 * 24 * 3600_000;
 export const SESSION_MOST_MS = 60 * 24 * 3600_000;
 /** How long a seat's hub runs after its last request, with no room open. */
@@ -157,7 +157,7 @@ export class Seats {
   }
 
   /**
-   * A person's seat approved from their own computer (0164): their identity's word
+   * A person's seat approved from their own computer (0170): their identity's word
    * for its key. Made, with `pending` as its key, if they have none; else its vouch
    * is replaced (their name, or their identity's key, changed). Running, it is
    * started again, to say so in each workspace.
@@ -183,7 +183,7 @@ export class Seats {
   }
 
   /**
-   * A seat for someone who only uses a browser (0164): their identity made here,
+   * A seat for someone who only uses a browser (0170): their identity made here,
    * committed to a recovery key made in their browser (only its public half
    * given). Removed again if what follows fails (`undo`).
    */
@@ -210,7 +210,7 @@ export class Seats {
   }
 
   /**
-   * Recover the identity a seat keeps, with its recovery key (0164), the next one
+   * Recover the identity a seat keeps, with its recovery key (0170), the next one
    * made in the browser; every passkey and session of the seat dropped (whoever had
    * the lost one is signed out). The seat's own key is kept, still theirs.
    */
@@ -397,7 +397,7 @@ export class Seats {
 
   /**
    * The server's workspaces its person is in, copied into a running seat where it
-   * has none (0164): from the server's own copy, on this computer.
+   * has none (0170): from the server's own copy, on this computer.
    */
   async copyIn(id: string): Promise<void> {
     const r = this.running.get(id);

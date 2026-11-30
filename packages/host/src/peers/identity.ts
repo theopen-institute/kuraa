@@ -828,7 +828,7 @@ export class Identity {
 
   /**
    * Say, in this workspace, that a signing key is a person's whose identity is on
-   * another computer, which signed it there (0164: person.ts, vouchFor); with the
+   * another computer, which signed it there (0170: person.ts, vouchFor); with the
    * key's own signature, and the identity's log first.
    */
   async vouchFrom(v: Vouched, key: KeyPair): Promise<void> {

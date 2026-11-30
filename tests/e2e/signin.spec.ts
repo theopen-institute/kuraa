@@ -1,4 +1,4 @@
-// Signing in to a server from a browser (0164), in Chromium, whose virtual authenticator (DevTools' WebAuthn) makes
+// Signing in to a server from a browser (0170), in Chromium, whose virtual authenticator (DevTools' WebAuthn) makes
 // and uses passkeys as a phone's or laptop's would: someone who only uses a browser joins from an invite link, saves
 // their recovery key, works in the app, signs out and in; someone with the Kuraa app approves a browser from it.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You › Sign in on a server (0164): the code a server's sign-in page shows, approved here.
+// Settings › You › Sign in on a server (0170): the code a server's sign-in page shows, approved here.
 // Asked first (which server, its key, as whom), then approved: your identity, on this computer,
 // vouches for the key of your seat there, and never leaves it. The browser then makes its passkey.
 import { ref } from 'vue';

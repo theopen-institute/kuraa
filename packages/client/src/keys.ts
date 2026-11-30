@@ -19,6 +19,8 @@ export const APP_KEYS = {
   help: 'Mod-/',
   /** A new document (0156): in a browser, which keeps ⌘N (Ctrl+N) for a window of its own; the desktop app has ⌘N too (DESKTOP_NEW_DOCUMENT). */
   newDocument: 'Mod-Alt-n',
+  /** The sidebar (navigation) hidden or shown again (0168). */
+  navigation: 'Mod-\\',
   find: 'Mod-f',
   findNext: 'Mod-g',
   undo: 'Mod-z',
@@ -73,7 +75,7 @@ export function keyLabel(spec: string, mac = isMac()): string {
 function codeFor(key: string): string | null {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
-  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight' } as Record<string, string>)[key] ?? null;
+  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash' } as Record<string, string>)[key] ?? null;
 }
 
 /**

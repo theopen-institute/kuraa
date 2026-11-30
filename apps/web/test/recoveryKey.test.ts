@@ -1,4 +1,4 @@
-// A recovery key made in the browser (0164) is one the host takes: an identity made on the server
+// A recovery key made in the browser (0170) is one the host takes: an identity made on the server
 // commits to its public half; the line the browser shows recovers it there, once.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,7 +12,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-describe('a recovery key made in the browser (0164)', () => {
+describe('a recovery key made in the browser (0170)', () => {
   it('is committed to by an identity made elsewhere, and recovers it, once', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-recovery-'));
     dirs.push(dir);

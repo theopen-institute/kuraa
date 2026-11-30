@@ -354,7 +354,7 @@ export class HostApi {
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
   recover(line: string, drop: string[]) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop }) }); }
-  /** A code a browser on a server shows (0164): which server, and the key its seat for you would sign with. */
+  /** A code a browser on a server shows (0170): which server, and the key its seat for you would sign with. */
   askServer(address: string, code: string) { return this.json<ServerAsk>('/api/person/server/ask', { method: 'POST', body: JSON.stringify({ address, code }) }); }
   /** Approve it: your identity vouches for that key, there. */
   approveServer(address: string, code: string, key: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key }) }); }
@@ -580,7 +580,7 @@ export class HubApi extends HostApi {
   }
 }
 
-/** What a server says of a code its sign-in page shows (0164), asked from your computer. */
+/** What a server says of a code its sign-in page shows (0170), asked from your computer. */
 export interface ServerAsk {
   /** What it is called, its domain and its own key. */
   name: string;

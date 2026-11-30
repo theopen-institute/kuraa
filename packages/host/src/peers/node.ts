@@ -68,7 +68,7 @@ export interface NodeOptions {
   merges?: string;
   /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
   person?: Person | null;
-  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0164): not with `person`. */
+  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
@@ -604,7 +604,7 @@ export class PeerNode {
     this.nextLookup();
   }
 
-  /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0164). */
+  /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */
   get tcpPort(): number | null {
     return this.tcp?.port ?? null;
   }
@@ -1120,7 +1120,7 @@ export class PeerNode {
    */
   async person(): Promise<Person | null> {
     if (this.o.person !== undefined) return this.o.person;
-    // Approved from another computer (0164): its person's identity is not here, nor is this computer's own read.
+    // Approved from another computer (0170): its person's identity is not here, nor is this computer's own read.
     if (this.o.vouched) return null;
     const file = personFile();
     let stamp = '';
@@ -1179,7 +1179,7 @@ export class PeerNode {
 
   /**
    * Whom this computer is for, by their identity: the one it keeps (person), or
-   * one on another computer that vouched for its key (0164); null for a server,
+   * one on another computer that vouched for its key (0170); null for a server,
    * or a computer with no identity.
    */
   async me(): Promise<{ id: string; name: string } | null> {
@@ -1212,7 +1212,7 @@ export class PeerNode {
     const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.identity.signsWith(key);
-    // Approved from another computer (0164): its person's word, as that computer signed it, with this key's own.
+    // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) await this.identity.vouchFrom(vouched, key);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.

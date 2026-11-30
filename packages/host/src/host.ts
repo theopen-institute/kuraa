@@ -465,7 +465,7 @@ export class Host {
     const handler = createRequestHandler(this);
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
-        // The access code in the room's messages; or, from a server's web side (0164), in the upgrade request's
+        // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
         // Authorization header, which no page can set: the seat's, put there for whoever signed in.
         const byHeader = typeof authorization === 'string' && authorization.startsWith('Bearer ') && sameToken(authorization.slice(7), this.token);
         if (!byHeader && !sameToken(token, this.token)) throw new Error('Invalid token');

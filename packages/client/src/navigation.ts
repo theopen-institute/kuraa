@@ -19,6 +19,8 @@ export interface NavigationApp {
   newMenuOpen(): boolean;
   newDocument(): void;
   newDocumentKeys(): string;
+  hideNavigation(): void;
+  navigationKeys(): string;
   search: LayoutContext['search'];
   mountSearch: LayoutContext['mountSearch'];
   onSearchAsked: LayoutContext['onSearchAsked'];
@@ -96,6 +98,8 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     askPanel: (feature, id) => app.askPanel(feature, id),
     views: () => app.views(),
     move: (path, folder) => app.move(path, folder),
+    hideNavigation: () => app.hideNavigation(),
+    navigationKeys: () => app.navigationKeys(),
   };
 }
 

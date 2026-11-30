@@ -46,6 +46,11 @@ export const S = {
   compile: 'Compile',
   compiling: 'Compiling…',
   saveAgain: 'Save again',
+  /** Devices (0178): the book compiled as a PDF, sent to a device the person has paired. */
+  sendTo: (label: string) => `Send to ${label}`,
+  sendToTitle: (label: string) => `Send the book just compiled, as a PDF, to your ${label}`,
+  sending: (label: string) => `Sending to your ${label}…`,
+  sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   saved: (name: string) => `Saved ${name}.`,
   details: 'Details',
   about: 'In the file tree’s order (drag there to change it). Folders’ names and documents’ titles become headings, one level deeper for each folder down. What is left out shows faded in the file tree too.',

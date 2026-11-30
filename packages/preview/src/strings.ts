@@ -28,6 +28,11 @@ export const S = {
   madeFromTitle: 'Save the workspace’s files as they were when this was rendered (a zip), to make it again or keep with it',
   madeFromUnsaved: (n: number) => `${count(n, 'file', 'files')} had changes not yet saved in the history when it was rendered: those are in the zip as last saved.`,
   details: 'Details',
+  /** Devices (0178): a paired device the document is sent to, as a PDF. */
+  sendTo: (label: string) => `Send to ${label}`,
+  sendToTitle: (label: string) => `Render the document as it is now to PDF, and send it to your ${label}`,
+  sending: (label: string) => `Sending to your ${label}…`,
+  sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   /** The group it is listed under on the Markdown and shortcuts sheet: the client's own, to sit with Find and Search. */
   helpGroup: 'Finding your way',
 };

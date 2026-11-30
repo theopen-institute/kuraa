@@ -19,7 +19,7 @@ import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -181,6 +181,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
       onChange: (fn) => {
         window.addEventListener(REFERENCES_CHANGED, fn);
         return () => window.removeEventListener(REFERENCES_CHANGED, fn);
+      },
+    },
+    // The person's paired devices (0178), through the host, with their own pairing.
+    devices: {
+      list: async () => {
+        const r = await api.value.pairedDevices();
+        return r.devices.filter((d) => d.account && d.send).map((d) => ({ id: d.id, label: d.label, formats: d.send!.formats }));
+      },
+      send: (device, path) => api.value.sendToDevice(device, path),
+      onChange: (fn) => {
+        window.addEventListener(DEVICES_CHANGED, fn);
+        return () => window.removeEventListener(DEVICES_CHANGED, fn);
       },
     },
     tools: {

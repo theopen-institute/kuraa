@@ -34,7 +34,7 @@ for (const p of content.cPages.pages) {
     const pg = await doc.getPage(redir + 1);
     height = pg.view[3]!;
     const tc = await pg.getTextContent();
-    items = tc.items.filter((i) => 'str' in i && i.str).map((i: any) => ({ str: i.str, x: i.transform[4], y: height - i.transform[5] }));
+    items = tc.items.flatMap((i) => ('str' in i && i.str ? [{ str: i.str, x: i.transform[4] as number, y: height - (i.transform[5] as number) }] : []));
     pdfText = items.map((i) => i.str).join(' ');
   }
   for (const b of page.blocks) {

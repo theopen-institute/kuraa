@@ -4,10 +4,11 @@
 // files to save. It renders when asked (Render, ⇧⌘R, Export… on the ⋯ menu, 0114), and, if chosen, each
 // time the document is written to its file. A render that needs a tool this
 // computer lacks (LaTeX, for a PDF) offers to download it, and renders again
-// once it is there (decision 0045). A component (0089): the rendering is the
-// host's, asked through the core.
+// once it is there (decision 0045). And sent, as a PDF, to a device the person
+// has paired (decision 0178: a reMarkable), rendered first. A component (0089):
+// the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
+import { browserStorage, type DeviceView, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
 import { megabytes, outputName, previewDocument, saveFile, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
@@ -53,8 +54,42 @@ onBeforeUnmount(() => {
   stopDocument();
   stopTools();
   stopAsk();
+  stopDevices?.();
   clearTimeout(exportTimer);
 });
+
+// ── Devices (0178): those paired here that take a PDF, each a button beside the formats. A core from before them has none.
+const devices = shallowRef<DeviceView[]>([]);
+async function loadDevices() {
+  try {
+    devices.value = ctx.host.devices ? (await ctx.host.devices.list()).filter((d) => d.formats.includes('pdf')) : [];
+  } catch {
+    devices.value = [];
+  }
+}
+void loadDevices();
+const stopDevices = ctx.host.devices?.onChange(() => void loadDevices());
+/** The device a PDF being rendered is to be sent to, once done. */
+let sendAfter: DeviceView | null = null;
+/** What sending says: under way, or where it went. */
+const delivery = ref<string | null>(null);
+
+async function sendTo(d: DeviceView) {
+  sendAfter = d;
+  delivery.value = null;
+  await render('pdf');
+}
+
+async function deliver(d: DeviceView, p: string) {
+  delivery.value = S.sending(d.label);
+  try {
+    const r = await ctx.host.devices!.send(d.id, p);
+    delivery.value = S.sent(d.label, r.name, ['Kuraa', ...r.folder].join(' / '));
+  } catch (e) {
+    delivery.value = null;
+    error.value = e;
+  }
+}
 
 /** A tool being downloaded for a render: which, what it is doing, and the render to make once it is there. */
 const fetching = shallowRef<{ tool: string; label: string; progress: string | null; format: RenderFormat; save: boolean } | null>(null);
@@ -127,6 +162,11 @@ async function refresh(first = false) {
         toSave.delete(r.format);
         if (r.state === 'done') void save(r.format);
       }
+      if (finished && !first && r.format === 'pdf' && sendAfter) {
+        const d = sendAfter;
+        sendAfter = null;
+        if (r.state === 'done') void deliver(d, p);
+      }
       if (shown.value?.format === r.format) shown.value = r;
     }
     if (first && !shown.value) shown.value = next.renders.find((r) => r.format === 'html') ?? null;
@@ -155,6 +195,7 @@ function synced(ms = 3000): Promise<void> {
 
 async function render(format: RenderFormat, thenSave = false) {
   if (thenSave) toSave.add(format);
+  if (format !== 'html' || thenSave) delivery.value = null;
   try {
     await synced();
     const state = await ctx.host.renders.render(path.value, format);
@@ -206,6 +247,8 @@ watch(path, () => {
   html.value = null;
   shown.value = null;
   toSave.clear();
+  sendAfter = null;
+  delivery.value = null;
   known = refresh(true);
 }, { immediate: true });
 // Asked for (opened by ⇧⌘R or Export…, or asked again while open): render now, once what is there is known.
@@ -232,6 +275,7 @@ watch(writtenAt, (at, before) => {
 const status = computed(() => {
   const s = shown.value;
   if (fetching.value) return S.downloading(fetching.value.label, fetching.value.progress);
+  if (delivery.value && s?.state !== 'rendering') return delivery.value;
   if (!s) return null;
   if (s.state === 'rendering') return S.rendering(LABELS[s.format]!, s.progress);
   if (s.state === 'failed') return s.message;
@@ -262,6 +306,16 @@ const status = computed(() => {
         data-export
         @click="render(f, true)"
       >{{ LABELS[f] }}…</button>
+      <button
+        v-for="d in info.formats.includes('pdf') ? devices : []"
+        :key="`device:${d.id}`"
+        type="button"
+        :disabled="!!info.unavailable"
+        :title="info.unavailable ?? S.sendToTitle(d.label)"
+        :data-testid="`send-to-${d.id}`"
+        data-export
+        @click="sendTo(d)"
+      >{{ S.sendTo(d.label) }}</button>
       <label class="render-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>

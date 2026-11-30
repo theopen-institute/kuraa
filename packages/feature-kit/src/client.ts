@@ -621,6 +621,34 @@ export interface CoreHost {
   documents: DocumentService;
   /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
   references?: ReferenceService;
+  /** The person's paired devices (0178: a reMarkable), to send documents to. Absent in a core from before it. */
+  devices?: DeviceService;
+}
+
+/** A device paired here that documents can be sent to (0178). */
+export interface DeviceView {
+  id: string;
+  /** What people call it: 'reMarkable'. */
+  label: string;
+  /** The formats it takes: 'pdf'. */
+  formats: string[];
+}
+
+/**
+ * The person's paired devices (0178): what a document can be sent to, with
+ * their own pairing, kept with their settings on this computer. Nothing of a
+ * device comes into the workspace by sending.
+ */
+export interface DeviceService {
+  /** The devices paired here that can be sent a document (none where nothing is paired, or pairing is not here). */
+  list(): Promise<DeviceView[]>;
+  /**
+   * Send a document's latest PDF (render it first), or a folder's compiled (its path ending in `/`, the top level
+   * `/`), to a device: what it is called there, in which folder. Rejects, saying why, where it cannot be.
+   */
+  send(device: string, path: string): Promise<{ name: string; folder: string[]; device: string }>;
+  /** Be told when a device is paired or its pairing removed. Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /** A reference source (Zotero) as the person has it: whose key is added, and the libraries switched on. */

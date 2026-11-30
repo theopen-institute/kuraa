@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { DeviceMark, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -390,7 +390,9 @@ export class HostApi {
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
-  sendToDevice(device: string, path: string) { return this.json<{ name: string; folder: string[]; device: string }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path }) }); }
+  sendToDevice(device: string, path: string, comments?: SentComment[]) {
+    return this.json<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path, ...(comments ? { comments } : {}) }) });
+  }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }

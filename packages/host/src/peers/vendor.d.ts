@@ -6,7 +6,12 @@ declare module 'hyperswarm' {
   import type { EventEmitter } from 'node:events';
   export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
   export interface SwarmConnection extends Duplex { remotePublicKey: Buffer; publicKey: Buffer }
-  export interface PeerInfo { publicKey: Buffer; topics: Buffer[] }
+  export interface PeerInfo {
+    publicKey: Buffer;
+    topics: Buffer[];
+    /** Never connect to it again (true), from this swarm. */
+    ban(banned: boolean): void;
+  }
   export interface Discovery { flushed(): Promise<void>; destroy(): Promise<void>; /** Look the topic up (and announce it) again now. */ refresh(): Promise<void> }
   export default class Hyperswarm extends EventEmitter {
     constructor(opts?: {

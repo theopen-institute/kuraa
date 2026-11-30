@@ -135,12 +135,24 @@ test('Open a folder… in the browser: chosen in the folder picker, asked before
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId('workspace-add').click();
     await page.getByTestId('add-workspace-folder').click();
+    // Home's folders slow to come: a path typed meanwhile is not held up by them.
+    let homeListed!: () => void;
+    const home = new Promise<void>((resolve) => (homeListed = resolve));
+    await page.route(/\/hub\/api\/folders/, async (route) => {
+      if (!new URL(route.request().url()).searchParams.has('path')) await home;
+      await route.continue();
+    });
     await page.getByTestId('add-workspace-submit').click();
     const picker = page.getByTestId('folder-picker');
     await expect(picker).toBeVisible();
-    // It starts at home; a path goes straight there.
+    // It starts at home; a path goes straight there, home's late answer passed over.
     await picker.getByTestId('folder-picker-path').fill(parent);
     await picker.getByTestId('folder-picker-path').press('Enter');
+    await expect(picker.getByTestId('folder:Field trip')).toBeVisible();
+    const homeAnswered = page.waitForResponse((r) => r.url().includes('/hub/api/folders') && !new URL(r.url()).searchParams.has('path'));
+    homeListed();
+    await homeAnswered;
+    await expect(picker.getByTestId('folder-picker-path')).toHaveValue(parent);
     await expect(picker.getByTestId('folder:Field trip')).toBeVisible();
     await expect(picker.getByTestId('folder:.hidden')).toHaveCount(0);
     await picker.getByTestId('folder-picker-hidden').check();

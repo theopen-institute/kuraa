@@ -90,6 +90,35 @@ test('tabs: a preview from the file tree, kept once written in; a pane split, wr
   await expect(page.getByTestId('pane-divider')).toHaveCount(0);
 });
 
+test('each tab where it was left: scrolled as it was when shown again, and after a reload', async ({ page }) => {
+  const folder = `panes-place-${Date.now().toString(36)}`;
+  const long = Array.from({ length: 80 }, (_, i) => `Paragraph ${i + 1} of the long one.`).join('\n\n');
+  expect((await doc(`${folder}/long.md`, 'Long', long)).status).toBe(201);
+  expect((await doc(`${folder}/short.md`, 'Short', 'Only this.')).status).toBe(201);
+  await page.setViewportSize({ width: 1200, height: 600 });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const scroller = () => page.getByTestId('pane').first().locator('.editor-scroll').first();
+  const scrolled = () => scroller().evaluate((e) => Math.round(e.scrollTop));
+
+  await page.getByTestId(`file:${folder}/long.md`).click();
+  await page.getByTestId(`tab:${folder}/long.md`).dblclick();
+  await expect(page.getByTestId('pane').first().getByText('Paragraph 80 of the long one.')).toBeAttached();
+  await scroller().evaluate((e) => (e.scrollTop = 900));
+  await expect.poll(scrolled).toBe(900);
+  // Another tab shown, then this one again: where it was.
+  await page.getByTestId(`file:${folder}/short.md`).click();
+  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Short');
+  await page.getByTestId(`tab:${folder}/long.md`).click();
+  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Long');
+  await expect.poll(scrolled).toBe(900);
+  // Reloaded: still.
+  await scroller().evaluate((e) => (e.scrollTop = 1200));
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Long');
+  await expect.poll(scrolled).toBe(1200);
+});
+
 test('tabs and files dragged into a pane or to a new pane at its side; dividers dragged; all as it was after a reload; a deleted file’s tabs closed', async ({ page }) => {
   const folder = `panes-drag-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);

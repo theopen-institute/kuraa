@@ -79,6 +79,8 @@ const props = defineProps<{
    * only while it has the focus. Absent: the only one.
    */
   active?: boolean;
+  /** Where the person was in it when it was last shown here (0178: a tab shown again, or the page loaded again): put back once it is open. */
+  place?: Place | null;
 }>();
 const emit = defineEmits<{
   status: [status: EditorStatus];
@@ -107,6 +109,8 @@ const emit = defineEmits<{
   outsideConflict: [savedAs: string];
   /** A feature's host half told its client halves something (0082). */
   featureMessage: [feature: string, message: Json, path: string | null];
+  /** Where the person is in it (0178): as it is scrolled, and as it goes, for it to be put back when shown again. */
+  place: [place: Place];
 }>();
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
@@ -285,7 +289,7 @@ export type CarriedEdits = Carried & { type: string };
  * the same one, so they are put back once it is shown again (0136: it opened at the top, with
  * no cursor, and what was typed next went nowhere).
  */
-interface Place {
+export interface Place {
   selection: unknown;
   focus: 'text' | 'title' | null;
   /** The caret in the title, as characters from its start. */
@@ -630,7 +634,10 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
-    if (place) restorePlace(pmView, place);
+    // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
+    const back = place ?? firstPlace;
+    firstPlace = null;
+    if (back) restorePlace(pmView, back);
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -684,6 +691,26 @@ function handOver() {
   conn.forget();
   if (unsent) emit('carry', wentTo, { type: props.type.id, ...unsent });
 }
+/** Where the person was when it was last shown (0178), put back as it first opens. */
+let firstPlace: Place | null = props.place ?? null;
+/** Where the person is, told as it is scrolled (a moment after) and as it goes, for the tab to keep (0178). */
+let placeTimer: ReturnType<typeof setTimeout> | undefined;
+function tellPlace() {
+  clearTimeout(placeTimer);
+  const p = placeNow();
+  if (p) emit('place', p);
+}
+function onScrolled() {
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(tellPlace, 250);
+}
+onMounted(() => scroller.value?.addEventListener('scroll', onScrolled, { passive: true }));
+onBeforeUnmount(() => {
+  scroller.value?.removeEventListener('scroll', onScrolled);
+  // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
+  if (!firstPlace) tellPlace();
+  clearTimeout(placeTimer);
+});
 onMounted(() => {
   // Of the same kind of file only: a document renamed into another kind (notes.md to notes.txt) is read differently.
   const given = props.carried && props.carried.type === props.type.id ? { base: props.carried.base, ours: props.carried.ours } : null;

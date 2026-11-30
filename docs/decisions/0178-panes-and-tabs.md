@@ -58,6 +58,13 @@ while they have the focus, and given equal shares by a double click.
 yet is not kept (0097). Tabs of files gone since close when the file list says so. Before panes, a browser tab kept
 its open file: that file is the first tab, once.
 
+**Each tab where it was left.** The owner: *"remember scroll position for all tabs."* A document's tab keeps the
+person's place in it (the selection, and how far it is scrolled: the editor's own place, as it keeps it for a document
+opened again under them, 0136), told as it is scrolled and as its editor goes; a folder view's tab, how far it is
+scrolled. Shown again, in its pane or after a reload, it is put back: a folder's view once what it shows is tall
+enough. The focus goes back only in the active pane. Kept beside the panes (`kuraa:tab-places:<workspace>`), only for
+tabs there are.
+
 **Files moved, renamed, deleted.** A file's tabs follow it, in every pane. A tab shown follows its editor, which is
 told and carries what was typed on its way to the host (0136); the others follow at once where the move was made here
 (navigation, components, the file menu), or close where the file went elsewhere.
@@ -91,4 +98,4 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
 - A component's own kind of tab (research files: PDFs, web pages, images, beside the writing).
-- Each pane's scrolling and selection kept for its hidden tabs, and across a reload.
+- The Source view's place, and where a document was in a past version shown in its tab.

@@ -19,7 +19,7 @@ import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
-import Editor, { type CarriedEdits } from './Editor.vue';
+import Editor, { type CarriedEdits, type Place } from './Editor.vue';
 import EmbeddedEditor from './EmbeddedEditor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -1329,6 +1329,71 @@ watch(() => workspace.value?.name, (now, was) => {
   if (now && was && now !== was) void loadHub();
 });
 
+/**
+ * Where you were in each tab (0178), by tab: a document's place (its selection, and how far it was scrolled), or how
+ * far a folder's view was scrolled. Put back as the tab is shown again, in its pane or after a reload; kept for you
+ * in this browser, per workspace, beside the panes.
+ */
+type TabPlace = { editor?: Place; scroll?: number };
+const PLACES_KEY = 'kuraa:tab-places';
+let tabPlaces = new Map<string, TabPlace>();
+function readPlaces(key: string): Map<string, TabPlace> {
+  try {
+    const kept = JSON.parse(browserStorage().local.get(key) ?? '{}') as Record<string, TabPlace>;
+    return new Map(Object.entries(kept));
+  } catch {
+    return new Map();
+  }
+}
+let placesTimer: ReturnType<typeof setTimeout> | undefined;
+/** A tab's place, as told; kept a moment later (only the tabs there still are). */
+function keepPlace(tab: string, place: TabPlace) {
+  tabPlaces.set(tab, { ...tabPlaces.get(tab), ...place });
+  clearTimeout(placesTimer);
+  placesTimer = setTimeout(() => {
+    if (layoutOf !== layoutKey()) return;
+    const ids = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.map((t) => t.id)));
+    for (const id of [...tabPlaces.keys()]) if (!ids.has(id)) tabPlaces.delete(id);
+    browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
+  }, 400);
+}
+onBeforeUnmount(() => clearTimeout(placesTimer));
+/** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
+function placeOf(tab: L.Tab | null, active: boolean): Place | null {
+  const p = tab ? tabPlaces.get(tab.id)?.editor : undefined;
+  return p ? (active ? p : { ...p, focus: null }) : null;
+}
+/** A folder view's scroll put back as its tab is shown (0178): once what it shows is tall enough, or after a second and a half. */
+function restoreFolderScroll(group: string, tab: string) {
+  const want = tabPlaces.get(tab)?.scroll;
+  if (!want) return;
+  const started = Date.now();
+  const tryIt = () => {
+    if (layout.value.groups[group]?.shown !== tab) return;
+    const el = document.querySelector<HTMLElement>(`[data-group="${group}"] .folder-view`);
+    if (el && el.scrollHeight - el.clientHeight >= want) el.scrollTop = want;
+    else if (Date.now() - started < 1500) requestAnimationFrame(tryIt);
+    else if (el) el.scrollTop = want;
+  };
+  requestAnimationFrame(tryIt);
+}
+// A pane shows a folder's view: its scroll as it was.
+watch(() => Object.values(layout.value.groups).map((g) => `${g.id}:${g.shown ?? ''}`).join('\n'), (now, was) => {
+  const before = new Set((was ?? '').split('\n'));
+  for (const line of now.split('\n')) {
+    if (before.has(line)) continue;
+    const [g, t] = line.split(':');
+    if (g && t && tabOf(g)?.kind === 'folder') void nextTick(() => restoreFolderScroll(g, t));
+  }
+}, { immediate: true });
+/** A folder view scrolled: kept for its tab. */
+function folderScrolled(group: string, e: Event) {
+  const el = e.target as HTMLElement | null;
+  const t = tabOf(group);
+  if (!el?.classList?.contains('folder-view') || t?.kind !== 'folder') return;
+  keepPlace(t.id, { scroll: el.scrollTop });
+}
+
 // The panes, per workspace, kept for you in this browser (0178): a reload, or the app opened again, shows them as
 // they were left. Before there were panes, a tab kept its open file: that is the first tab, once.
 const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
@@ -1344,6 +1409,7 @@ watch(api, () => {
   layout.value = kept;
   layoutOf = key;
   restored = true;
+  tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
 }, { immediate: true });
 // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
 watch([layout, drafts], ([l]) => {
@@ -1726,6 +1792,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             :class="['pane-group', { active: v.active, alone: paneViews.length === 1, 'at-left': v.atLeft }]"
             :style="paneStyle(v.id)"
             data-testid="pane"
+            :data-group="v.id"
             :data-active="v.active || undefined"
             :data-shown="v.path ?? (v.tab?.kind === 'folder' ? v.tab.folder : '')"
             @pointerdown.capture="activateGroup(v.id)"
@@ -1748,7 +1815,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               <!-- Where a drop would land: this pane, or a new one at its side. -->
               <div v-if="drops.zone.value?.group === v.id" :class="['drop-zone', drops.zone.value.side]" data-testid="drop-zone" />
               <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
-              <div v-if="v.tab?.kind === 'folder' && ready && v.folderMount" class="folder-view-pane">
+              <div v-if="v.tab?.kind === 'folder' && ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
                 <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
               </div>
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
@@ -1798,6 +1865,8 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                     :feature-items="fh.menuItems"
                     :spelling="shell.spelling"
                     :active="v.active"
+                    :place="placeOf(v.tab, v.active)"
+                    @place="(p) => v.tab && keepPlace(v.tab.id, { editor: p })"
                     :jump-to-conflict="v.active && conflictJump === v.path"
                     @jumped="conflictJump = null"
                     :focus-title="v.active && titleFocus === v.path"

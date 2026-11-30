@@ -216,7 +216,7 @@ working in, as a preview (its tab's title in italics) that the next click takes 
 double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
 **Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
 pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
-document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes are kept in this browser,
+document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes, and where you were in each tab, are kept in this browser,
 for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown

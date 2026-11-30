@@ -24,6 +24,7 @@ export interface NavigationApp {
   search: LayoutContext['search'];
   mountSearch: LayoutContext['mountSearch'];
   onSearchAsked: LayoutContext['onSearchAsked'];
+  onViewAsked: LayoutContext['onViewAsked'];
   blank(): void;
   panelButtons(): ReturnType<LayoutContext['panelButtons']>;
   askPanel(feature: string, id: string): void;
@@ -94,6 +95,7 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     search: () => app.search(),
     mountSearch: (element, field) => app.mountSearch(element, field),
     onSearchAsked: (fn) => app.onSearchAsked(fn),
+    onViewAsked: (fn) => app.onViewAsked(fn),
     panelButtons: () => app.panelButtons(),
     askPanel: (feature, id) => app.askPanel(feature, id),
     views: () => app.views(),

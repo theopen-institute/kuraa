@@ -3,6 +3,12 @@
 const rules = new Intl.PluralRules('en');
 const count = (n: number, one: string, other: string) => `${n.toLocaleString()} ${rules.select(n) === 'one' ? one : other}`;
 
+/** Its keys, as key bindings write them. */
+export const KEYS = {
+  /** The files shown, in the sidebar's strip (0173). */
+  show: 'Mod-Shift-e',
+} as const;
+
 export const S = {
   label: 'Files',
   newFileIn: (name: string) => `New file in ${name}`,
@@ -20,6 +26,7 @@ export const S = {
   /** The group of its keys on the Markdown and shortcuts sheet: the client's own. */
   helpGroup: 'File list',
   help: {
+    show: 'Show the files',
     move: 'Move through files',
     folder: 'Open or close a folder',
     open: 'Open the file',

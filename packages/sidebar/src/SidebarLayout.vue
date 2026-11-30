@@ -34,7 +34,8 @@ const stop = ctx.onChange(() => {
   buttons.value = ctx.panelButtons();
   search.value = ctx.search();
   const next = ctx.views();
-  if (next.map((v) => v.key).join('|') !== views.value.map((v) => v.key).join('|')) views.value = next;
+  const sig = (list: typeof next) => list.map((v) => `${v.key} ${v.keys ?? ''}`).join('|');
+  if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = ctx.newMenuOpen();
 });
 onBeforeUnmount(stop);
@@ -42,11 +43,11 @@ onBeforeUnmount(stop);
 // The strip (0173): the views, and Search second (after the first view, the file tree), as a code editor has them.
 // Views are keyed `feature:view`; Search's key has no colon, so it is never a view's.
 const SEARCH = 'search';
-type Item = { key: string; label: string; icon?: FileIconType; search?: true };
+type Item = { key: string; label: string; icon?: FileIconType; keys?: string; search?: true };
 const items = computed<Item[]>(() => {
   if (!workspace.value.open) return [];
-  const list: Item[] = views.value.map((v) => ({ key: v.key, label: v.label, icon: v.icon }));
-  if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, search: true });
+  const list: Item[] = views.value.map((v) => ({ key: v.key, label: v.label, icon: v.icon, keys: v.keys }));
+  if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, keys: search.value.keys, search: true });
   return list;
 });
 /** Search's icon in the strip: a magnifier, as in its field. */
@@ -74,6 +75,26 @@ function choose(key: string) {
 // The strip's keys, as a list of tabs: ↑ and ↓ (and Home, End) go from one to the next, showing it; the strip takes
 // the focus once, at the one shown.
 const strip = useTemplateRef<HTMLElement>('strip');
+/** An icon clicked: its view shown; the one already shown, the sidebar put away (0168), as code editors do. */
+function clicked(key: string) {
+  if (key === current.value?.key) ctx.hideNavigation();
+  else choose(key);
+}
+/** An icon's tooltip: its name, and its keys. */
+const tip = (it: Item) => (it.keys ? `${it.label} (${ctx.keyLabel(it.keys)})` : it.label);
+// A view asked for by its keys (⇧⌘E, the files'): shown, with the focus in it (the tree's row that takes it, else the
+// first thing that does). After the page is drawn again: the sidebar, put away, is shown again for it first.
+const files = useTemplateRef<HTMLElement>('files');
+const stopViewAsked = ctx.onViewAsked((key) => {
+  if (!views.value.some((v) => v.key === key)) return;
+  choose(key);
+  void nextTick(() => {
+    const el = files.value;
+    const to = el?.querySelector<HTMLElement>('[tabindex="0"]') ?? el?.querySelector<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
+    to?.focus();
+  });
+});
+onBeforeUnmount(stopViewAsked);
 function stripKey(e: KeyboardEvent) {
   const list = items.value;
   const at = list.findIndex((i) => i.key === current.value?.key);
@@ -244,11 +265,12 @@ onBeforeUnmount(() => stopDrop());
           role="tab"
           :aria-selected="it.key === current?.key"
           :aria-label="it.label"
+          :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
           :tabindex="it.key === current?.key ? 0 : -1"
-          :title="it.search && search?.keys ? `${it.label} (${ctx.keyLabel(search.keys)})` : it.label"
+          :title="tip(it)"
           :class="{ active: it.key === current?.key }"
           :data-testid="`sidebar-view:${it.key}`"
-          @click="choose(it.key)"
+          @click="clicked(it.key)"
         >
           <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
           <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
@@ -279,7 +301,7 @@ onBeforeUnmount(() => stopDrop());
           </label>
           <ViewMount v-if="searching" class="sidebar-view sidebar-results" :mount="mountResults" />
         </div>
-        <div v-show="!searchShown" class="sidebar-files" role="tabpanel" :aria-label="shown?.label">
+        <div v-show="!searchShown" ref="files" class="sidebar-files" role="tabpanel" :aria-label="shown?.label">
           <ViewMount v-if="shown" :key="shown.key" class="sidebar-view" :mount="shown.mount" />
           <div v-else class="sidebar-view" />
         </div>

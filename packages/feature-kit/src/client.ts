@@ -175,8 +175,16 @@ export interface LayoutContext extends FeatureClientContext {
   mountSearch(element: HTMLElement, field: SearchField): () => void;
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
   onSearchAsked(fn: () => void): () => void;
-  /** The navigation views that are on, from every feature, each to draw where the layout chooses. */
-  views(): { key: string; label: string; icon?: FileIcon; mount(element: HTMLElement): () => void }[];
+  /**
+   * The navigation views that are on, from every feature, each to draw where the layout chooses; `keys`: those
+   * that show it, where it has any it was given (0173).
+   */
+  views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * Be told when a view is asked for by its keys (0173), by its key (`feature:view`): the layout shows it, with the
+   * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
+   */
+  onViewAsked(fn: (key: string) => void): () => void;
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
   move(path: string, folder: string): void;
   /**
@@ -216,6 +224,14 @@ export interface NavigationView {
    * icons (the sidebar's strip down its left, 0173). Without one, a layout draws the label's first letter.
    */
   icon?: FileIcon;
+  /**
+   * Keys that show it (0173), as key bindings write them ('Mod-Shift-e'): a command of its own
+   * (`view:<id>`), which the client binds while the feature is in use (the first to claim keys has
+   * them) and lists on the shortcuts sheet. Without keys it is still a command, to be given keys.
+   */
+  keys?: string;
+  /** What the shortcuts sheet says its keys do: "Show <label>", if not said. */
+  help?: string;
   mount(element: HTMLElement, ctx: NavigationContext): () => void;
   /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
   newItems?(ctx: NavigationContext): FeatureMenuEntry[];

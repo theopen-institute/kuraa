@@ -222,8 +222,8 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files, Search, and what other
-components add ([0173](docs/decisions/0173-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files (⇧⌘E), Search (⇧⌘F), and what other
+components add; the icon of what is shown, clicked, puts the sidebar away ([0173](docs/decisions/0173-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
 another kind, a new folder, or Settings ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
 Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,

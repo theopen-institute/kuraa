@@ -255,8 +255,9 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
-// The search asked for (⇧⌘F) is in the sidebar: shown for it.
+// The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0173): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
+onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
 watch(toolsKey, () => fh.toolsChanged());
 
 // Navigation (0087): a layout places it, views show the files; the core draws
@@ -353,6 +354,7 @@ const navApp: NavigationApp = {
   },
   mountSearch: (element, field) => fh.mountSearch(element, field),
   onSearchAsked: (fn) => fh.onSearchAsked(fn),
+  onViewAsked: (fn) => fh.onViewAsked(fn),
   blank: () => blankPage(),
   panelButtons: () => fh.panelButtons.value,
   askPanel: (feature, id) => fh.askPanel(feature, id),
@@ -360,6 +362,7 @@ const navApp: NavigationApp = {
     key: `${active.feature.id}:${view.id}`,
     label: view.label,
     icon: view.icon,
+    keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
     mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,

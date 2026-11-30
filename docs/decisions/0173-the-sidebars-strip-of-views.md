@@ -24,6 +24,14 @@ the order of the features that bring them. With one item alone there is no strip
 
 - **A list of tabs, to the keyboard**: the strip is reached once with Tab, at the one shown; ↑ and ↓
   go to the next and show it (round at the ends), Home and End to the first and last.
+- **The icon of the view shown, clicked, puts the sidebar away** ([0168](0168-the-sidebar-put-away.md)),
+  as code editors do; the owner asked for it on seeing the strip. The strip goes with it, so the
+  sidebar comes back by ⌘\\, the quiet button where it was, or a view's keys.
+- **Each view has keys of its own, where it is given them**: **⇧⌘E** (Ctrl+Shift+E) the files, as code
+  editors have it; **⇧⌘F** Search (0156). They show the view, with the focus in it (the file tree's
+  row that takes the focus; Search's field, what is in it selected), and the sidebar first if it was
+  put away. The icon's tooltip names them, and Markdown and shortcuts lists them (*Show the files*,
+  under the file tree's keys).
 - **Kept** for you in this browser, by workspace (`kuraa:sidebar-view:<id>`). It is kept by the
   workspace's id, not its name: a workspace's name settles as it opens (a placeholder first), and a
   choice made then was read again under the name it settled on, and lost. A layout is given the id,
@@ -42,9 +50,17 @@ is kept as it was while Search is shown (its folders open, its scroll).
   tree back, since Search is a view of its own now: the strip does.
 
 **A component adds to the strip with a navigation view**, the published contract it already was
-(`ClientFeature.views`, 0087), which may now carry an **icon** (`NavigationView.icon`, a `FileIcon`).
-A view without one is drawn as its label's first letter. A layout is given each view's icon with
-`views()`. The file tree's icon is two pages, one before the other; the example's view (0082) has a
+(`ClientFeature.views`, 0087), which may now carry an **icon** (`NavigationView.icon`, a `FileIcon`)
+and **keys** (`NavigationView.keys`, with `help`, what the sheet says: *Show <label>* if not said).
+A view without an icon is drawn as its label's first letter. A layout is given each view's icon and
+keys with `views()`, and `onViewAsked(fn)`, told a view's key (`feature:view`) when its keys are
+pressed.
+
+**A view is a command** ([0091](0091-the-feature-runtime-commands-and-places.md)), `view:<id>`, as a panel is
+(`panel:<id>`) and a search (`search`), with keys or without. The core binds a view's keys as it binds
+any command's: the first feature to claim keys has them, and keys the app or an editor has are never
+taken. So when keys can be chosen in Settings (the owner: *"later to be configurable"*), a view's are
+chosen as any command's are, and a view without keys of its own can be given some. The file tree's icon is two pages, one before the other; the example's view (0082) has a
 list. Search is still a component's search (`ClientFeature.search`, 0156), not a view: the layout
 draws its field and its icon (the magnifier), so another layout may place the field elsewhere.
 
@@ -53,7 +69,6 @@ the files keep their width beside the strip.
 
 ## What is not decided here
 
-Whether a click on the icon of the view shown puts the sidebar away, as code editors do. The strip
-goes with the sidebar when it is put away (0168), so it could not bring it back. Keys of their own
-for each view (⇧⌘E for the files, say). Whether components may put things in the strip other than
-views (a panel's button, as the header's are). Whether its order may be changed.
+Keys chosen in Settings, for views and every other command. Whether a view's keys pressed while it
+is shown, with the focus in it, put the sidebar away. Whether components may put things in the strip
+other than views (a panel's button, as the header's are). Whether its order may be changed.

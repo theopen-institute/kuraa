@@ -48,6 +48,12 @@ export interface Shell {
    * of this: nothing keeps their window from closing.
    */
   unsent?(count: number): void;
+  /**
+   * Signed in to a server from a browser (0164): this page is the person's seat
+   * there, the server keeping its access code. Who, which server, and how to see
+   * their sign-in (passkeys, other browsers) or sign out.
+   */
+  signedIn?: { name: string; server: string; account(): void; signOut(): void };
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */
@@ -90,6 +96,10 @@ export interface PersonShell {
   previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[] } | string>;
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
   recover(line: string, drop: string[]): Promise<string | null>;
+  /** A code a browser on a server shows (0164): which server, and the key to vouch for; or an error message. */
+  askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
+  /** Approve it, vouching for that key; an error message, or null. */
+  approveServer(address: string, code: string, key: string): Promise<string | null>;
 }
 
 export const webShell: Shell = { managesHost: false };

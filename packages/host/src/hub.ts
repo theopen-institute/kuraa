@@ -707,6 +707,15 @@ export class Hub {
     return out;
   }
 
+  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0164). */
+  async keyDropped(key: string): Promise<boolean> {
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.policy()).policy.dropped.has(key)) return true;
+    }
+    return false;
+  }
+
   /**
    * A workspace this hub holds, by its own id, as its device here knows it (0164):
    * for a seat on this computer to copy (copyFrom). Null if not held, or not open.

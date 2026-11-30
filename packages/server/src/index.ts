@@ -9,9 +9,10 @@
 // - a hub of its workspaces (`workspaces/`), each host with no person, none made
 //   here: each comes by a link for a server (join);
 // - no code run;
-// - headless: no app, no workspace's files, history or people over HTTP, until
-//   people can sign in to one; its port answers only what `kuraa-server join`
-//   and `list` ask (the hub's serverApi);
+// - headless: its own port answers only what `kuraa-server join` and `list` ask
+//   (the hub's serverApi); with a web side (0164: web.ts), people in its
+//   workspaces sign in from a browser, each to a seat of their own (seats.ts),
+//   a computer of theirs on the server;
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { randomBytes } from 'node:crypto';
@@ -22,7 +23,12 @@ import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
 import { standardRunComponents } from '@kuraa/run-components';
-import { keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
+import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
+import { Seats } from './seats.js';
+export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
+export { Web } from './web.js';
+import { fromAcme, fromFiles, type Certificates } from './tls.js';
+import { Web } from './web.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -63,10 +69,54 @@ export interface ServerOptions {
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
   updates?: 'off' | 'compatible' | 'all';
+  /** Its web side (0164): people in its workspaces sign in from a browser. None: headless (0099). */
+  web?: WebSideOptions;
+}
+
+/** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
+export const WEB_PROXIED_PORT = 4323;
+
+/** A server's web side (0164), as whoever runs it chooses. */
+export interface WebSideOptions {
+  /** The domain people reach it at (`--web-domain`): what passkeys are made for. */
+  domain: string;
+  /** Certificates of its own (`--tls-cert`, `--tls-key`); with neither, and not behind a proxy, from Let's Encrypt. */
+  tlsCert?: string;
+  tlsKey?: string;
+  /** Plain HTTP on this computer, behind a proxy that does HTTPS (`--behind-proxy`). */
+  behindProxy?: boolean;
+  /** Where it listens: 443 on every address; behind a proxy, 4323 on this computer alone. */
+  port?: number;
+  host?: string;
+  /** Let's Encrypt's port (80): it asks there, and anything else there is sent to HTTPS. */
+  httpPort?: number;
+  /** Where its pages are, as a browser sees them, when not `https://<domain>` (with its port): a proxy's elsewhere, or `http://localhost:<port>`. */
+  origin?: string;
+  /** The proxy's addresses, whose word for the client's address is taken (default: this computer). */
+  trustProxy?: string[];
+  /** The built web client (released: web/ beside the program). */
+  staticDir: string;
+  /** For Let's Encrypt: an address it writes to before a certificate ends; its staging service, to try it out. */
+  email?: string;
+  staging?: boolean;
+  /** What the server is called to people (default: the domain). */
+  name?: string;
+  /** Tests: how soon a seat stops unused, and its hosts' timings. */
+  seatIdleMs?: number;
+  seatTimings?: Record<string, number>;
+}
+
+/** Where a web side's pages are, as a browser sees them (0164). */
+export function webOrigin(w: WebSideOptions, port: number): string {
+  if (w.origin) return new URL(w.origin).origin;
+  if (w.behindProxy) return w.domain === 'localhost' ? `http://localhost:${port}` : `https://${w.domain}`;
+  return `https://${w.domain}${port === 443 ? '' : `:${port}`}`;
 }
 
 export interface RunningServer {
   hub: RunningHub;
+  /** Its web side, if it has one (0164): where people sign in, and their seats. */
+  web?: { origin: string; url: string; seats: Seats; web: Web };
   /** Its signing key, hex: what workspaces know it by. */
   key: string;
   /** Its folder. */
@@ -141,6 +191,40 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     await unlock();
     throw e;
   }
+  // The web side (0164): seats, certificates, then the listener. Not started: the server stops, saying why.
+  let web: RunningServer['web'];
+  let certs: Certificates | null = null;
+  let seats: Seats | null = null;
+  let site: Web | null = null;
+  if (o.web) {
+    const w = o.web;
+    try {
+      if (!/^[a-z0-9.-]+$/i.test(w.domain)) throw new Error(`--web-domain takes a domain name (docs.example.org), not "${w.domain}"`);
+      if (!!w.tlsCert !== !!w.tlsKey) throw new Error('--tls-cert and --tls-key go together');
+      if (w.behindProxy && w.tlsCert) throw new Error('Behind a proxy, the proxy has the certificates: --behind-proxy, or --tls-cert and --tls-key, not both');
+      const port = w.port ?? (w.behindProxy ? WEB_PROXIED_PORT : 443);
+      const host = w.host ?? (w.behindProxy ? '127.0.0.1' : '::');
+      if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
+      const origin = webOrigin(w, port);
+      const name = w.name ?? w.domain;
+      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, log: o.log });
+      await seats.start();
+      if (!w.behindProxy) {
+        certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
+      }
+      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, name, log: o.log });
+      const at = await site.start();
+      certs?.onChange((tls) => site!.setTls(tls));
+      web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };
+    } catch (e) {
+      await site?.close().catch(() => undefined);
+      await certs?.close().catch(() => undefined);
+      await seats?.close().catch(() => undefined);
+      await hub.close().catch(() => undefined);
+      await unlock();
+      throw e;
+    }
+  }
   const address: ServerAddress = { url: hub.url, token: hub.token, key, pid: process.pid, version: o.version ?? null, updates: o.updates ?? 'off' };
   const file = join(data, 'server.json');
   // Readable only by whoever runs it: it holds the access code. Written whole (a command reading it meanwhile finds
@@ -151,9 +235,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     o.log?.(`could not write ${file} (${(e as Error).message}): kuraa-host server join and list cannot find this server until it can`);
   }
   return {
-    hub, key, data,
+    hub, key, data, ...(web ? { web } : {}),
     close: async () => {
       try {
+        // The web side first: no one signed in, every seat stopped (each its edits written and committed), then the server.
+        await site?.close().catch(() => undefined);
+        await certs?.close().catch(() => undefined);
+        await seats?.close().catch(() => undefined);
         await hub.close();
       } finally {
         // Only its own: another started since in the same folder keeps its.

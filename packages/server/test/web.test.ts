@@ -1,0 +1,243 @@
+// A server's web side (0164): signing in from a browser, to a seat of one's own. Passkeys from a software
+// authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
+// that changes something, as a browser sends it.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa/host';
+import { joinServer, startServer, type RunningServer } from '../src/index.js';
+import { SoftAuthenticator } from './softAuthenticator.js';
+
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+let testnet: Testnet;
+const dirs: string[] = [];
+const running: { close(): Promise<void> }[] = [];
+const log = process.env.PEER_LOG ? (m: string) => console.log(m) : undefined;
+
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+afterEach(async () => {
+  for (const r of running.splice(0).reverse()) await r.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  delete process.env.KURAA_PERSON;
+});
+
+const tmp = (name: string) => {
+  const d = mkdtempSync(join(tmpdir(), `kuraa-web-${name}-`));
+  dirs.push(d);
+  return d;
+};
+
+async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'condition'): Promise<NonNullable<T>> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    const v = await cond();
+    if (v) return v as NonNullable<T>;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+const freePort = () => new Promise<number>((done) => {
+  const s = createServer();
+  s.listen(0, '127.0.0.1', () => {
+    const { port } = s.address() as { port: number };
+    s.close(() => done(port));
+  });
+});
+
+const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
+
+async function desktop(name: string, invitation?: string): Promise<{ h: RunningHost; person: Person; file: string }> {
+  const file = join(tmp('person'), 'person.json');
+  const person = await (await personKeys()).createPerson(name, file);
+  const signing = crypto.keyPair();
+  let dir: string;
+  if (invitation) {
+    dir = join(tmp(name.toLowerCase()), 'w');
+    await joinWorkspace({ dir, invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing });
+  } else {
+    dir = tmp(name.toLowerCase());
+    git(dir, 'init', '-q', '-b', 'main');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git(dir, 'add', '-A');
+    git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
+  }
+  // managePerson: its owner's identity, as the desktop app's host has it (read from KURAA_PERSON, set where used).
+  const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+  running.push(h);
+  await h.host.peersForInvites();
+  return { h, person, file };
+}
+
+/** A built web client, as small as will do: the app's page and the sign-in page. */
+function webClient(): string {
+  const d = tmp('static');
+  mkdirSync(join(d, 'assets'));
+  writeFileSync(join(d, 'index.html'), '<!doctype html><html><head><title>Kuraa</title></head><body>app</body></html>');
+  writeFileSync(join(d, 'auth.html'), '<!doctype html><html><head><title>Sign in</title></head><body>sign in</body></html>');
+  return d;
+}
+
+async function server(): Promise<RunningServer & { origin: string }> {
+  const port = await freePort();
+  const s = await startServer({
+    data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings },
+  });
+  running.push(s);
+  return Object.assign(s, { origin: s.web!.origin });
+}
+
+/** A browser: its cookie, and requests from the server's own page. */
+class Browser {
+  cookie = '';
+  readonly passkeys = new SoftAuthenticator();
+  constructor(readonly origin: string) {}
+
+  async call<T = Record<string, unknown>>(path: string, body?: unknown, o: { method?: string; origin?: string | null } = {}): Promise<{ status: number; body: T; headers: Headers }> {
+    const method = o.method ?? (body === undefined ? 'GET' : 'POST');
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (this.cookie) headers.cookie = this.cookie;
+    if (method !== 'GET' && o.origin !== null) headers.origin = o.origin ?? this.origin;
+    const r = await fetch(this.origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
+    const set = r.headers.get('set-cookie');
+    if (set) this.cookie = /Max-Age=0/.test(set) ? '' : set.split(';')[0]!;
+    const text = await r.text();
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch { /* a page */ }
+    return { status: r.status, body: parsed as T, headers: r.headers };
+  }
+}
+
+describe('a server’s web side (0164)', () => {
+  it('signs in someone with the Kuraa app, approved from it, to a seat holding what they read', async () => {
+    const { h: a, person: ada } = await desktop('Ada');
+    const s = await server();
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const { h: c, person: cy, file: cyFile } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
+    const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
+    expect((await api(a, '/api/audience', { path: 'plan.md', audience: [ada.id, cy.id] })).status).toBe(200);
+    await until(() => s.hub.hub.list().length && execFileSync('git', ['for-each-ref', 'refs/spaces/'], { cwd: w.path, encoding: 'utf8' }).trim(), 30_000, 'the plan’s space on the server');
+
+    const browser = new Browser(s.origin);
+    // Nothing without signing in: the app's page is the sign-in page's, its API refused.
+    expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
+    const page = await fetch(`${s.origin}/`, { headers: { accept: 'text/html' }, redirect: 'manual' });
+    expect(page.status).toBe(303);
+    expect(page.headers.get('location')).toBe('/auth/');
+    expect((await browser.call('/auth/api/info')).body).toMatchObject({ name: 'Test server', domain: 'localhost', key: s.key, signedIn: false });
+
+    // The page asks for a code; Cy's app (her host, with her identity here) asks which server and key, then approves.
+    const pair = await browser.call<{ id: string; code: string }>('/auth/api/pair', {});
+    expect(pair.body.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    process.env.KURAA_PERSON = cyFile;
+    const ask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.toLowerCase() })).json()) as { name: string; key: string; server: string; you: string };
+    expect(ask).toMatchObject({ name: 'Test server', domain: 'localhost', server: s.key, you: 'Cy' });
+    expect((await browser.call<{ state: string }>(`/auth/api/pair/${pair.body.id}`)).body.state).toBe('waiting');
+    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: pair.body.code, key: ask.key })).status).toBe(200);
+    // Approved: the browser makes its passkey, and is signed in.
+    const approved = await browser.call<{ state: string; options: never; name: string }>(`/auth/api/pair/${pair.body.id}`);
+    expect(approved.body).toMatchObject({ state: 'approved', name: 'Cy' });
+    const made = await browser.call(`/auth/api/pair/${pair.body.id}/passkey`, { response: browser.passkeys.create(approved.body.options, s.origin) });
+    expect(made.status).toBe(200);
+    expect(made.headers.get('set-cookie')).toMatch(/^__Host-kuraa=[0-9a-f]{16}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
+    // A code is good once.
+    const again = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code });
+    expect(again.status).toBe(404);
+
+    // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
+    const app = await browser.call<string>('/');
+    expect(app.status).toBe(200);
+    expect(app.body).toContain('<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;}" />');
+    const list = await until(async () => {
+      const r = await browser.call<{ workspaces: { id: string; opening?: boolean }[] }>('/hub/api/workspaces');
+      return r.body.workspaces?.length && !r.body.workspaces[0]!.opening ? r.body.workspaces : null;
+    }, 30_000, 'the workspace in Cy’s seat');
+    const tree = await until(async () => {
+      const r = await browser.call<{ files: { path: string }[] }>(`/w/${list[0]!.id}/api/tree`);
+      return r.body.files?.some((f) => f.path === 'plan.md') ? r.body.files : null;
+    }, 30_000, 'the plan in Cy’s seat');
+    expect(tree.map((f) => f.path)).toContain('notes.md');
+    // Her seat is one of her computers, to Ada.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'on-test-server'), 20_000, 'Cy’s seat, on Ada’s computer');
+    // No owner's features in a seat; no workspace made there.
+    expect((await browser.call('/hub/api/settings')).status).toBe(403);
+    expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
+
+    // From this server's page alone: a request from another origin, or none, changes nothing.
+    expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'X' }, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await browser.call('/auth/api/pair', {}, { origin: null })).status).toBe(403);
+
+    // Another browser: her passkey (the first browser's, synced) signs in there.
+    const other = new Browser(s.origin);
+    other.passkeys.credentials.push(...browser.passkeys.credentials);
+    const q = await other.call<{ ask: string; options: never }>('/auth/api/signin', {});
+    expect((await other.call('/auth/api/signin/finish', { ask: q.body.ask, response: other.passkeys.get(q.body.options, s.origin) })).status).toBe(200);
+    expect((await other.call<{ name: string; sessions: number }>('/auth/api/me')).body).toMatchObject({ name: 'Cy', sessions: 2 });
+    // Signing out everywhere else: the first browser is out.
+    expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
+    expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
+
+    // Blocked under her computers, by Ada: the seat is removed, and signed out.
+    const seatDevice = (await a.host.peers!.status()).devices.find((d) => d.name === 'on-test-server')!;
+    await a.host.peers!.removeDevice(seatDevice.key);
+    await until(async () => {
+      await s.web!.seats.sweepNow();
+      return !s.web!.seats.list().length;
+    }, 30_000, 'the blocked seat removed');
+    expect((await other.call('/hub/api/workspaces')).status).toBe(401);
+  }, 240_000);
+
+  it('lets someone with only a browser join from a link, with a recovery key their browser keeps, and recover with it', async () => {
+    const { h: a } = await desktop('Ada');
+    const s = await server();
+    await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const browser = new Browser(s.origin);
+
+    // A link for a workspace the server does not hold, or none: refused.
+    expect((await browser.call('/auth/api/join', { invitation: 'nonsense', name: 'Bo' })).status).toBe(400);
+    const invitation = await a.host.peers!.inviteLink({ hours: 24, once: true });
+    const start = await browser.call<{ ask: string; options: never }>('/auth/api/join', { invitation, name: 'Bo' });
+    expect(start.status).toBe(200);
+    const recovery = crypto.keyPair();
+    const joined = await browser.call<{ name: string; events: unknown[] }>('/auth/api/join/finish', { ask: start.body.ask, response: browser.passkeys.create(start.body.options, s.origin), recovery: recovery.publicKey.toString('hex') });
+    expect(joined.status).toBe(200);
+    expect(joined.body.name).toBe('Bo');
+    await until(async () => (await a.host.peers!.people()).people.some((p) => p.name === 'Bo'), 20_000, 'Bo in the workspace');
+    const list = await browser.call<{ workspaces: { id: string }[] }>('/hub/api/workspaces');
+    expect(list.body.workspaces.length).toBe(1);
+    expect((await browser.call<{ name: string; kind: string }>('/auth/api/me')).body).toMatchObject({ name: 'Bo', kind: 'held' });
+
+    // His passkey lost: his recovery key (made by his browser; the server only ever had its public half) replaces it.
+    const line = `kuraa-recovery:${Buffer.from(JSON.stringify({ name: 'Bo', secretKey: recovery.secretKey.toString('hex'), events: joined.body.events })).toString('base64url')}`;
+    const fresh = new Browser(s.origin);
+    const next = crypto.keyPair();
+    const r = await fresh.call<{ ask: string; options: never; name: string; events: unknown[] }>('/auth/api/recover', { line, next: next.publicKey.toString('hex') });
+    expect(r.status).toBe(200);
+    expect(r.body.events.length).toBe(2);
+    expect((await fresh.call('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) })).status).toBe(200);
+    expect((await fresh.call<{ name: string }>('/auth/api/me')).body.name).toBe('Bo');
+    // Everywhere he was signed in is signed out, and the old passkey no longer signs in.
+    expect((await browser.call('/auth/api/me')).status).toBe(401);
+    const q = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
+    expect((await browser.call('/auth/api/signin/finish', { ask: q.body.ask, response: browser.passkeys.get(q.body.options, s.origin) })).status).toBe(403);
+    // The recovery key, used, does not work again.
+    expect((await new Browser(s.origin).call('/auth/api/recover', { line, next: crypto.keyPair().publicKey.toString('hex') })).status).toBe(400);
+  }, 240_000);
+});

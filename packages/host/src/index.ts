@@ -14,6 +14,8 @@ export { autoUpdate, currentVersion, defaultServerRoot, installServer, installed
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
+/** The built web client, served from a folder (0164: a server's sign-in page and its assets). */
+export { serveStaticFrom } from './http.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
@@ -52,6 +54,11 @@ export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {
 /** Copy a workspace for another computer of a person in it, from a device of it on this computer (0164: a seat). */
 export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
   return (await import('./peers/join.js')).copyFromDevice(o);
+}
+
+/** An invite link, read (its workspace, expiry, grant), unchecked: refused if it is not one (0164: joining from a browser). */
+export async function readInviteLink(code: string) {
+  return (await import('./peers/identity.js')).decodeLink(code);
 }
 
 export interface RunningHost {

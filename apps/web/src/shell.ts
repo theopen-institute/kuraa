@@ -59,6 +59,30 @@ export function resolveShell(): ResolvedShell {
     };
   }
 
+  // Signed in to a server from this browser (0164): this page is the person's seat there, the server keeping its
+  // access code (it puts its own in each request); the page says who, in a tag the server adds to it.
+  const signedIn = document.querySelector<HTMLMetaElement>('meta[name="kuraa-signed-in"]');
+  if (signedIn) {
+    let who: { name?: string; server?: string } = {};
+    try {
+      who = JSON.parse(signedIn.content) as typeof who;
+    } catch { /* said nothing readable: no name */ }
+    return {
+      shell: {
+        managesHost: true,
+        unsent: leaveGuard(),
+        signedIn: {
+          name: who.name ?? '',
+          server: who.server ?? location.host,
+          account: () => location.assign('/auth/account'),
+          signOut: () => void fetch('/auth/api/signout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.replace('/auth/')),
+        },
+      },
+      overrides: { hostUrl: location.origin, token: 'signed-in' },
+      defaults: { name: who.name ?? '' },
+    };
+  }
+
   // Host and token from the link override stored settings; name and email only
   // fill gaps. They leave the address bar so the token does not linger in history.
   const url = new URL(location.href);

@@ -106,6 +106,27 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   return p;
 }
 
+/** A public key as hex: 32 bytes. */
+const publicKeyOf = (hex: string): { publicKey: Buffer } => {
+  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error('Not a key');
+  return { publicKey: Buffer.from(hex, 'hex') };
+};
+
+/**
+ * A new identity whose recovery key was made somewhere else (0164: in the
+ * browser of someone who only uses one), of which only the public half is given:
+ * the identity commits to it, and nothing of it is kept here.
+ */
+export async function createPersonFor(name: string, recoveryPublic: string, file: string): Promise<Person> {
+  if (!name.trim()) throw new Error('A person needs a name');
+  const recovery = publicKeyOf(recoveryPublic);
+  const k = crypto.keyPair();
+  const events = [incept(k, recovery)];
+  const p: Person = { name: name.trim(), ...k, ...checkLog(events, k)! };
+  if (!(await createOnly(file, keyJson(p, { name: p.name, id: p.id, events: p.events })))) throw new Error(`There is a person's key already: ${file}`);
+  return p;
+}
+
 /** The identity as one line, to take to another computer: anyone who has it can act as this person (until they recover it). */
 export function exportPerson(p: Person): string {
   return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: p.secretKey.toString('hex'), events: p.events })).toString('base64url')}`;
@@ -224,6 +245,25 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // A recovery key left here by another identity: kept aside (replace). This identity's was the key just used.
   await rm(recoveryFile(file), { force: true });
   await createOnly(recoveryFile(file), keyJson(nextRecovery));
+  return p;
+}
+
+/**
+ * Recover an identity kept here with its recovery key (0164: a seat's, for
+ * someone who only uses a browser), the next recovery key made somewhere else,
+ * of which only the public half is given: the key used becomes the identity's,
+ * kept here as before; the next is theirs alone. Only the identity kept at
+ * `file`: another's recovery key is refused, and nothing here changes.
+ */
+export async function recoverPersonFor(line: string, keep: string[], nextRecoveryPublic: string, file: string): Promise<Person> {
+  const { name, key } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
+  const now = await readPerson(file);
+  if (!now) throw new Error('No identity is kept here to recover');
+  const state = resolve(now.events);
+  if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
+  const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now())];
+  const p: Person = { name: now.name || name, ...key, ...checkLog(log, key)! };
+  await write(file, p);
   return p;
 }
 

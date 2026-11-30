@@ -739,6 +739,39 @@ export interface ReferenceItem {
   citationKey: string | null;
   /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
   csl: CslItem;
+  /** For browsing (0173, step 2), where the source keeps them: the collections it is in (their ids). */
+  collections?: string[];
+  /** Its type at the source ('journalArticle'), where that says more than CSL's. */
+  kind?: string;
+  /** When it was added to the library (ISO). */
+  added?: string;
+  /** How many notes and attachments it has. */
+  notes?: number;
+  attachments?: number;
+  /** An address that shows it in the source's own app (`zotero://select/…`). */
+  openIn?: string;
+}
+
+/** A collection of a library (0173, step 2): a folder of items, in a tree. */
+export interface ReferenceCollection {
+  id: string;
+  name: string;
+  /** The collection it is in; null at the top. */
+  parent: string | null;
+  /** How many items are in it (not counting those in collections inside it). */
+  size: number;
+}
+
+/** How a page of a library's items is chosen (0173, step 2). */
+export interface ReferenceQuery {
+  /** Only those in this collection; null or absent: the whole library. */
+  collection?: string | null;
+  /** Only those matching these words, as `search` matches them. */
+  text?: string;
+  /** In this order: by first author (the default), year (newest first), title, or when added (newest first). */
+  sort?: 'author' | 'year' | 'title' | 'added';
+  start: number;
+  limit: number;
 }
 
 /** A library opened, kept as a copy on this computer. */
@@ -753,6 +786,10 @@ export interface ReferenceLibrary {
   item(id: string): Promise<ReferenceItem | null>;
   /** How many items the copy holds. */
   size(): number;
+  /** Its collections, from the copy (0173, step 2: browsing). Absent in a source written before it. */
+  collections?(): Promise<ReferenceCollection[]>;
+  /** A page of its items, from the copy, and how many there are in all (0173, step 2). Absent in a source written before it. */
+  items?(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }>;
   close(): void;
 }
 

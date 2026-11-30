@@ -115,6 +115,74 @@ describe('the copy of a library', () => {
   });
 });
 
+describe('browsing a library (0173, step 2)', () => {
+  const open = (library = 'users/4242') => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, library, ctx());
+
+  it('keeps its collections as a tree, each with how many items are in it, and follows changes and deletions', async () => {
+    z.putCollection('users/4242', { key: 'COLL0001', name: 'Refuge' });
+    z.putCollection('users/4242', { key: 'COLL0002', name: 'Cities', parentCollection: 'COLL0001' });
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', collections: ['COLL0001', 'COLL0002'], csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'BBBB2222', itemType: 'book', collections: ['COLL0001'], csl: article('Okafor', 2020, 'Borders') });
+    const lib = open();
+    await lib.update();
+    expect(await lib.collections!()).toEqual([
+      { id: 'COLL0002', name: 'Cities', parent: 'COLL0001', size: 1 },
+      { id: 'COLL0001', name: 'Refuge', parent: null, size: 2 },
+    ]);
+    z.putCollection('users/4242', { key: 'COLL0002', name: 'Towns', parentCollection: 'COLL0001' });
+    z.removeCollection('users/4242', 'COLL0001');
+    await lib.update();
+    // A collection whose parent went is at the top.
+    expect(await lib.collections!()).toEqual([{ id: 'COLL0002', name: 'Towns', parent: null, size: 1 }]);
+  });
+
+  it('gives a page of items, of a collection or matching words, in the order asked, with how many in all', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', collections: ['COLL0001'], dateAdded: '2021-01-01T00:00:00Z', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'BBBB2222', itemType: 'book', collections: ['COLL0001'], dateAdded: '2023-01-01T00:00:00Z', csl: article('Okafor', 2020, 'Borders') });
+    z.put('users/4242', { key: 'CCCC3333', itemType: 'book', dateAdded: '2022-01-01T00:00:00Z', csl: article('Ames', 2019, 'Atlases') });
+    const lib = open();
+    await lib.update();
+    const keys = async (q: Parameters<NonNullable<typeof lib.items>>[0]) => {
+      const r = await lib.items!(q);
+      return { total: r.total, keys: r.items.map((i) => i.id.slice(-8)) };
+    };
+    expect(await keys({ start: 0, limit: 10 })).toEqual({ total: 3, keys: ['CCCC3333', 'AAAA1111', 'BBBB2222'] });
+    expect(await keys({ start: 1, limit: 1 })).toEqual({ total: 3, keys: ['AAAA1111'] });
+    expect(await keys({ sort: 'year', start: 0, limit: 10 })).toEqual({ total: 3, keys: ['BBBB2222', 'CCCC3333', 'AAAA1111'] });
+    expect(await keys({ sort: 'added', start: 0, limit: 10 })).toEqual({ total: 3, keys: ['BBBB2222', 'CCCC3333', 'AAAA1111'] });
+    expect(await keys({ sort: 'title', start: 0, limit: 10 })).toEqual({ total: 3, keys: ['CCCC3333', 'BBBB2222', 'AAAA1111'] });
+    expect(await keys({ collection: 'COLL0001', start: 0, limit: 10 })).toEqual({ total: 2, keys: ['AAAA1111', 'BBBB2222'] });
+    expect(await keys({ collection: 'COLL0001', text: 'borders', start: 0, limit: 10 })).toEqual({ total: 1, keys: ['BBBB2222'] });
+  });
+
+  it('says of an item its collections, type, when added, its notes and attachments, and where Zotero shows it', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', collections: ['COLL0001'], dateAdded: '2021-01-01T00:00:00Z', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111' });
+    z.put('users/4242', { key: 'NOTE0002', itemType: 'note', parentItem: 'AAAA1111' });
+    z.put('users/4242', { key: 'ATCH0001', itemType: 'attachment', parentItem: 'AAAA1111' });
+    z.put('groups/7', { key: 'GGGG0001', itemType: 'book', csl: article('Ames', 2019, 'Atlases') });
+    const lib = open();
+    await lib.update();
+    expect(await lib.item('http://zotero.org/users/4242/items/AAAA1111')).toMatchObject({
+      collections: ['COLL0001'], kind: 'journalArticle', added: '2021-01-01T00:00:00Z', notes: 2, attachments: 1,
+      openIn: 'zotero://select/library/items/AAAA1111',
+    });
+    const group = open('groups/7');
+    await group.update();
+    expect((await group.item('http://zotero.org/groups/7/items/GGGG0001'))?.openIn).toBe('zotero://select/groups/7/items/GGGG0001');
+  });
+
+  it('makes a copy kept before collections were again, from the start', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', collections: ['COLL0001'], csl: article('Hall', 2017, 'The City as a Refuge') });
+    const { writeFile, mkdir } = await import('node:fs/promises');
+    await mkdir(cacheDir, { recursive: true });
+    await writeFile(join(cacheDir, 'users-4242.json'), JSON.stringify({ version: z.version, updated: '2026-01-01T00:00:00Z', items: { AAAA1111: { v: z.version, csl: article('Hall', 2017, 'Old') } } }));
+    const lib = open();
+    await lib.update();
+    expect((await lib.item('http://zotero.org/users/4242/items/AAAA1111'))?.collections).toEqual(['COLL0001']);
+  });
+});
+
 describe('an item’s own citation key', () => {
   it('is Zotero’s field, else Better BibTeX’s line in Extra, else none', () => {
     expect(ownCitationKey({ citationKey: 'smith2020' })).toBe('smith2020');

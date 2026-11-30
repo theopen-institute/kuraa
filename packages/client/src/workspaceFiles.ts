@@ -8,9 +8,30 @@ import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
 
+/** Told on the window when the person's reference keys or libraries change (Settings), to whatever shows them. */
+export const REFERENCES_CHANGED = 'kuraa:references-changed';
+
+/** The editors open that can cite an item at their cursor (0173, step 2), each with when it last had focus. */
+const inserters = new Set<{ insert: (id: string) => Promise<boolean>; lastFocused: () => number; at: number }>();
+let registered = 0;
+
+/**
+ * Cite an item in the document last written in (the editor last in focus; of those never in focus, the last
+ * opened), at its cursor: whether there was one. Rejects, saying why, if citing failed.
+ */
+export async function citeInOpenDocument(id: string): Promise<boolean> {
+  const best = [...inserters].sort((a, b) => b.lastFocused() - a.lastFocused() || b.at - a.at)[0];
+  return best ? best.insert(id) : false;
+}
+
 /** This person's reference libraries (0173), through the host, with their own key. */
 export function workspaceReferences(api: HostApi, by: () => { name: string; email: string }): EditorReferences {
   return {
+    onInsert(insert, lastFocused) {
+      const it = { insert, lastFocused, at: ++registered };
+      inserters.add(it);
+      return () => inserters.delete(it);
+    },
     async search(text, file) {
       const r = await api.searchReferences(text, file).catch(() => ({ items: [], label: undefined, reason: undefined }));
       return { label: r.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };

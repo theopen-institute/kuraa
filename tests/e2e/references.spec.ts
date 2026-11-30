@@ -19,7 +19,7 @@ import { openComponents } from './settings.js';
 const KEY = 'good-key-1234';
 const MINE: ReferenceItem[] = [
   { id: 'http://refs.test/items/HALL', citationKey: null, csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
-  { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
+  { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', collections: ['C1'], csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
 ];
 const GROUP: ReferenceItem[] = [
   { id: 'http://refs.test/items/HALE', citationKey: null, csl: { type: 'book', title: 'Harbours', author: [{ family: 'Hale', given: 'Bo' }], issued: { 'date-parts': [[2019]] } } },
@@ -50,6 +50,12 @@ const source: ReferenceSource = {
         return items.filter((i) => JSON.stringify(i.csl).toLowerCase().includes(t)).slice(0, limit);
       },
       async item(id) { return items.find((i) => i.id === id) ?? null; },
+      async collections() { return library === 'lib/1' ? [{ id: 'C1', name: 'Borderlands', parent: null, size: 1 }] : []; },
+      async items(q) {
+        const t = (q.text ?? '').toLowerCase();
+        const found = items.filter((i) => (!q.collection || i.collections?.includes(q.collection)) && JSON.stringify(i.csl).toLowerCase().includes(t));
+        return { total: found.length, items: found.slice(q.start, q.start + q.limit) };
+      },
       close() {},
     };
   },
@@ -65,6 +71,7 @@ test.beforeAll(async () => {
   git('config', 'user.name', 'Owner');
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
+  writeFileSync(join(dir, 'notes.md'), '---\ntitle: Notes\n---\n\nOn borders.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   host = await startHost({
@@ -155,4 +162,55 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.waitForTimeout(400); // past the wait before the library is asked
   await expect(picker.getByTestId('citation-library-heading')).toHaveCount(0);
   await page.keyboard.press('Escape');
+});
+
+test('the Library in the sidebar: a collection chosen, an item’s details, Cite at the cursor, and entries changed in Zotero updated when asked (step 2)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  await call('/api/references/key', { source: 'refs', key: KEY });
+  await call('/api/references/library', { source: 'refs', library: 'lib/2', on: true });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:notes.md').click();
+  const editor = page.getByTestId('editor');
+  await editor.getByText('On borders.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' See ');
+
+  // The Library: one library at a time, its collections, its items.
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await expect(library.getByTestId('library-total')).toHaveText('2 items');
+  await library.getByTestId('library-collections-toggle').click();
+  await library.getByTestId('library-collection:C1').click();
+  await expect(library.getByTestId('library-total')).toHaveText('1 item');
+  const okafor = library.getByTestId('library-item:http://refs.test/items/OKAF');
+  await expect(okafor).toContainText('Okafor (2020)');
+  await okafor.getByRole('button', { name: /Okafor/ }).click();
+  const details = okafor.getByTestId('library-details');
+  await expect(details).toContainText('Ngozi Okafor');
+  await expect(details).toContainText('In Borderlands');
+
+  // Cite: in the document last written in, where its cursor was; the entry copied, the header naming the file.
+  await details.getByTestId('library-cite').click();
+  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\nbibliography: references.json\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
+  await expect(editor.getByTestId('citation').last()).toHaveText('(Okafor 2020)');
+  await expect(okafor.getByTestId('library-cited')).toHaveText('@okafor2020borders');
+  await expect(details.getByTestId('library-cited-in')).toContainText('Cited as @okafor2020borders in references.json');
+
+  // Changed in Zotero: said at the foot, written only when asked, its key kept.
+  const was = MINE[1]!.csl;
+  MINE[1]!.csl = { ...was, title: 'Borders, Revised' };
+  try {
+    await page.getByTestId('sidebar-view:files:files').click();
+    await page.getByTestId('sidebar-view:library:library').click();
+    await expect(library.getByTestId('library-changed')).toContainText('A cited entry differs from Refs now.');
+    expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
+    await library.getByTestId('library-update').click();
+    await expect.poll(() => readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"title": "Borders, Revised"');
+    expect(readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"id": "okafor2020borders"');
+    await expect(library.getByTestId('library-changed')).toHaveCount(0);
+  } finally {
+    MINE[1]!.csl = was;
+  }
 });

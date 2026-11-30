@@ -11,6 +11,7 @@ import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { time } from './labels.js';
 import { S } from './strings.js';
+import { REFERENCES_CHANGED } from './workspaceFiles.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -37,7 +38,7 @@ async function load() {
   poll = copying(info.value) ? setTimeout(() => void load(), 2000) : null;
 }
 // The component's row under Settings › Components says whose key is here: it hears of a change by this event.
-const CHANGED = 'kuraa:references-changed';
+const CHANGED = REFERENCES_CHANGED;
 const reload = () => void load();
 onMounted(() => {
   void load();

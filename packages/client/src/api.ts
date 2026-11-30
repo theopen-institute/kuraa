@@ -2,6 +2,7 @@
 import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { PersonInfo } from './shell.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceListItem } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -378,6 +379,22 @@ export class HostApi {
     return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
   }
   cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>('/api/references/cite', { method: 'POST', body: JSON.stringify({ item, file: file ?? '', by }) }); }
+  /** Browsing a library (0173, step 2): its collections, a page of its items, one item, what the workspace cites. */
+  referenceCollections(source: string, library: string) {
+    return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`/api/references/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
+  }
+  referenceItems(source: string, library: string, q: { collection?: string | null; text?: string; sort?: string; start: number; limit: number }) {
+    const p = new URLSearchParams({ source, library, start: String(q.start), limit: String(q.limit) });
+    if (q.collection) p.set('collection', q.collection);
+    if (q.text) p.set('q', q.text);
+    if (q.sort) p.set('sort', q.sort);
+    return this.json<{ total: number; items: ReferenceListItem[] }>(`/api/references/items?${p}`);
+  }
+  referenceItem(id: string) { return this.json<ReferenceItemView>(`/api/references/item?id=${encodeURIComponent(id)}`); }
+  citedReferences() { return this.json<{ cited: CitedEntryView[] }>('/api/references/cited'); }
+  updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
+    return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });
+  }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
   revokeKey(key: string) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key }) }); }

@@ -128,7 +128,9 @@ bibliography the header names, and citations show as "Smith 2020", a key the bib
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
-with or without Zotero; the key stays on your computer
+with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections,
+an item's details, **Cite** at the cursor, **Open in Zotero**) and offers to update cited entries that have
+changed in Zotero
 ([decision 0173](docs/decisions/0173-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
@@ -1000,6 +1002,7 @@ apps say as they say it.
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0173](docs/decisions/0173-reference-libraries.md)) |
+| `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0173](docs/decisions/0173-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |

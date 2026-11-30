@@ -97,6 +97,13 @@ export interface EditorReferences {
   search(text: string, file: string | null): Promise<{ label: string; items: ReferenceMatch[]; reason?: string }>;
   /** Put an item in the bibliography: the key it has there (kept if it was there already), and that file. Rejects with words to show. */
   cite(id: string, file: string | null): Promise<{ key: string; file: string }>;
+  /**
+   * Be asked to cite an item where the cursor is (from a panel browsing a library, 0173 step 2): `insert` does it,
+   * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
+   * had focus (ms; 0 never), so the one last written in is asked. Returns how to stop. Absent in a core from
+   * before it.
+   */
+  onInsert?(insert: (id: string) => Promise<boolean>, lastFocused: () => number): () => void;
 }
 
 /**

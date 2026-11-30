@@ -10,6 +10,16 @@ export interface FakeItem {
   citationKey?: string;
   extra?: string;
   csl?: CslItem;
+  collections?: string[];
+  dateAdded?: string;
+  parentItem?: string;
+}
+
+export interface FakeCollection {
+  key: string;
+  version: number;
+  name: string;
+  parentCollection?: string;
 }
 
 export class FakeZotero {
@@ -19,6 +29,9 @@ export class FakeZotero {
   /** Items by library (`users/4242`, `groups/7`). */
   readonly libraries = new Map<string, Map<string, FakeItem>>([['users/4242', new Map()]]);
   readonly deleted = new Map<string, { key: string; version: number }[]>();
+  /** Collections by library. */
+  readonly collections = new Map<string, Map<string, FakeCollection>>();
+  readonly deletedCollections = new Map<string, { key: string; version: number }[]>();
   readonly groups: { id: number; name: string; write: boolean }[] = [];
   access = { library: true, notes: false, write: false };
   /** Each request's path and query, in order. */
@@ -31,6 +44,19 @@ export class FakeZotero {
     this.version++;
     if (!this.libraries.has(library)) this.libraries.set(library, new Map());
     this.libraries.get(library)!.set(item.key, { ...item, version: this.version });
+  }
+
+  /** Add or change a collection: the library's version goes up. */
+  putCollection(library: string, col: Omit<FakeCollection, 'version'>): void {
+    this.version++;
+    if (!this.collections.has(library)) this.collections.set(library, new Map());
+    this.collections.get(library)!.set(col.key, { ...col, version: this.version });
+  }
+
+  removeCollection(library: string, key: string): void {
+    this.version++;
+    this.collections.get(library)?.delete(key);
+    this.deletedCollections.set(library, [...(this.deletedCollections.get(library) ?? []), { key, version: this.version }]);
   }
 
   remove(library: string, key: string): void {
@@ -56,12 +82,28 @@ export class FakeZotero {
       return json({ key: this.key, userID: this.userID, username: 'ana', access: { user: this.access, groups } });
     }
     if (path === `/users/${this.userID}/groups`) return json(this.groups.map((g) => ({ id: g.id, data: { name: g.name } })), { 'total-results': String(this.groups.length) });
-    const m = /^\/((?:users|groups)\/\d+)\/(items|deleted)$/.exec(path);
+    const m = /^\/((?:users|groups)\/\d+)\/(items|deleted|collections)$/.exec(path);
     const lib = m ? this.libraries.get(m[1]!) : undefined;
     if (!m || !lib) return new Response('Not found', { status: 404 });
     const since = Number(q.get('since') ?? 0);
     const ifSince = headers.get('if-modified-since-version');
-    if (m[2] === 'deleted') return json({ items: (this.deleted.get(m[1]!) ?? []).filter((d) => d.version > since).map((d) => d.key) });
+    if (m[2] === 'deleted') {
+      const after = (list: { key: string; version: number }[] | undefined) => (list ?? []).filter((d) => d.version > since).map((d) => d.key);
+      return json({ items: after(this.deleted.get(m[1]!)), collections: after(this.deletedCollections.get(m[1]!)) });
+    }
+    if (m[2] === 'collections') {
+      const cols = this.collections.get(m[1]!) ?? new Map<string, FakeCollection>();
+      if (q.get('format') === 'versions') {
+        const out: Record<string, number> = {};
+        for (const c of cols.values()) if (c.version > since) out[c.key] = c.version;
+        return json(out);
+      }
+      const keys = (q.get('collectionKey') ?? '').split(',').filter(Boolean);
+      return json(keys.flatMap((k) => {
+        const c = cols.get(k);
+        return c ? [{ key: c.key, version: c.version, data: { key: c.key, name: c.name, parentCollection: c.parentCollection ?? false } }] : [];
+      }));
+    }
     if (ifSince !== null && Number(ifSince) >= this.version) return new Response(null, { status: 304, headers: { 'last-modified-version': String(this.version) } });
     if (q.get('format') === 'versions') {
       const out: Record<string, number> = {};
@@ -75,7 +117,11 @@ export class FakeZotero {
       return [{
         key: it.key,
         version: it.version,
-        data: { key: it.key, itemType: it.itemType, ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}) },
+        data: {
+          key: it.key, itemType: it.itemType, collections: it.collections ?? [], dateAdded: it.dateAdded ?? '2020-01-01T00:00:00Z',
+          ...(it.parentItem ? { parentItem: it.parentItem } : {}),
+          ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}),
+        },
         ...(it.csl ? { csljson: { id: `${this.userID}/${it.key}`, ...it.csl } } : {}),
       }];
     }));

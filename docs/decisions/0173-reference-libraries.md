@@ -1,6 +1,6 @@
 # 0173 · Reference libraries
 
-**Status: step 1 built** (citing from Zotero: see *Step 1, as built*); steps 2 and 3 proposed.
+**Status: steps 1 and 2 built** (citing from Zotero, and browsing it in the sidebar: see *Step 1, as built* and *Step 2, as built*); step 3 proposed.
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
@@ -139,7 +139,7 @@ export interface ReferenceLibrary {
 export interface ReferenceItem { id: string; citationKey: string | null; csl: CslItem }
 ```
 
-Step 2 adds collections and items by page (`collections()`, `items(q)`), and step 3 an item's notes
+Step 2 added collections and items by page (`collections()`, `items(q)`: see *Step 2, as built*), and step 3 adds an item's notes
 and writing them, each as optional members, so a source written for step 1 goes on working.
 
 `ReferenceContext` gives the component a cache folder of its own and a log, and nothing of the
@@ -188,6 +188,56 @@ entry came from.
   citing committed and credited, a key kept once written, a bibliography the document names, a broken
   one refused, no key used on a host open to the network), the header's, and a browser test
   (`references.spec.ts`, every engine) driving the subpanel and `@` against a source of its own.
+
+### Step 2, as built
+
+The owner: *"Okay, move on to phase 2. In another branch, I'm currently building a new sidebar
+activity column. Zotero may want to use this."* So the library is browsed in a **navigation view**
+([0087](0087-navigation-is-made-of-components.md)), the contract that strip shows: with its own icon
+(`NavigationView.icon`, which the strip's branch adds) where a layout offers views as icons, its label
+in a row of names where one does not. The view is set without being written into the type, so it
+compiles against either.
+
+- **The contract** (`@kuraa/run-kit`), optional members, so a source written for step 1 goes on
+  working: `ReferenceLibrary.collections()` (each `{ id, name, parent, size }`) and `items(q)` (a page:
+  of a collection, matching words, by author, year, title or date added, and how many in all);
+  `ReferenceItem` may say its collections, its type at the source, when it was added, how many notes
+  and attachments it has, and an address that shows it in the source's own app (`openIn`).
+- **Zotero's copy** keeps collections too (`/collections`, by versions as items are, deletions from
+  `/deleted`), and of each item its collections, type, date added and, for notes and attachments, the
+  item they belong to (still not their text). A copy kept before (no `format: 2`) is made again from the
+  start, once. *Open in Zotero* is `zotero://select/library/items/<key>` (a group's:
+  `zotero://select/groups/<id>/items/<key>`); the desktop app lets those through to the system, and no
+  other `zotero:` address.
+- **The host**: `GET /api/references/collections`, `/items` (each item with the key the workspace
+  cites it by), `/item` (the item whole, the abstract too, since it is the person's own library on their
+  own computer; and where the workspace cites it), `/cited` (every entry in the workspace's CSL JSON
+  files that says where it came from, read again only when a file changes, and whether the item says
+  other than it now), and `POST /api/references/cited/update` (those entries, or every one that
+  differs, made as the item is now, keys kept, committed as *Update 3 entries from Zotero*, credited).
+- **The core service** `references` (`CoreHost`, for a feature that `uses: ['references']`; absent in
+  a core from before it): the sources and libraries switched on, collections, items, an item, what is
+  cited, updating it, and **`citeInDocument(id)`**: cite in the document last written in, at its
+  cursor, as `@` does. An editor module offers that through `EditorReferences.onInsert` (with when it
+  last had focus); the client asks the one last in focus, so a document drawn inside another view
+  (0148) is reached too. The Pandoc editor puts `[@key]` at the cursor (in place of what was selected),
+  or the key alone, after a `;`, inside brackets already open; the entry first, the header naming the
+  file in the same change, as `@` does.
+- **The Library** (`@kuraa/library`, a feature on by default, its client half alone): one library at a
+  time (chosen at the top where more than one is switched on, kept in this browser), searched as you
+  type, its collections as a tree (folded under the name of the one shown), its items fifty at a time
+  in the order chosen, each marked `@key` where the workspace cites it. An item chosen opens below
+  itself: its authors, editors, where it was published, its DOI or address, its collections, its notes
+  and attachments counted, when it was added, the abstract folded, where the workspace cites it (and
+  **Update** where that entry differs), **Cite** and **Open in Zotero**. Cited entries that differ from
+  the library now are counted at the foot, with **Update**: never on their own, as a changed entry
+  changes the rendered documents. Without a key, or with every library switched off, it says where to
+  go: Settings › Components › Reference libraries.
+- **Tests**: the component's browsing (collections as a tree, followed through changes and deletions;
+  pages in each order; an item's details; an old copy made again), the host's (collections, a page
+  marked where cited, an item whole, an entry that differs said and updated only when asked, its key
+  kept), and a browser test in every engine (a collection chosen, an item's details, Cite at the cursor
+  of the document last written in, an entry changed in the library updated from the foot).
 
 ### Zotero's notes, in two ways
 
@@ -370,7 +420,7 @@ says why, rather than guessing.
    searched in the source's subpanel under Components. `@` offers their matches and writes cited entries into the workspace. Tests against a
    Zotero of their own (no network in the test run). A run against the real API, by hand, waits for a
    key: it was not made while building.
-2. **Browsing.** A feature's panel (it `uses: ['references']`): collections as a tree, search, an item's
+2. *Built.* **Browsing.** A navigation view (it `uses: ['references']`): collections as a tree, search, an item's
    details, *Cite* (as `@` does), *Open in Zotero* (`zotero://select/…`), and which items this
    workspace already cites. Entries cited in the workspace that have changed in Zotero can be updated,
    when asked for (*3 cited entries changed in Zotero: Update*). Never on their own, as a change to the

@@ -25,7 +25,7 @@ const article = (family: string, year: number, title: string, more: CslItem = {}
 const item = (id: string, csl: CslItem, citationKey: string | null = null): ReferenceItem => ({ id: `http://refs.test/items/${id}`, citationKey, csl });
 
 const ITEMS = [
-  item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'),
+  { ...item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'), collections: ['C1'] },
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
 /** The group's: one item. */
@@ -60,6 +60,13 @@ function testSource(): ReferenceSource {
         },
         async item(id) {
           return items.find((i) => i.id === id) ?? null;
+        },
+        async collections() {
+          return library === 'lib/1' ? [{ id: 'C1', name: 'Refuge', parent: null, size: 1 }] : [];
+        },
+        async items(q) {
+          const found = items.filter((i) => (!q.collection || i.collections?.includes(q.collection)) && JSON.stringify(i.csl).toLowerCase().includes((q.text ?? '').toLowerCase()));
+          return { total: found.length, items: found.slice(q.start, q.start + q.limit) };
         },
         close() {},
       };
@@ -166,6 +173,56 @@ describe('reference libraries on a host', () => {
     // What the bibliography holds is not offered again from the libraries.
     expect((await search('a', 'references.json')).items).toEqual([]);
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('browses a library: its collections, a page of items marked where cited, an item whole and where it is cited (step 2)', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const cols = await (await api('/api/references/collections?source=refs&library=lib/1')).json() as { collections: unknown[] };
+    expect(cols.collections).toEqual([{ id: 'C1', name: 'Refuge', parent: null, size: 1 }]);
+    expect((await api('/api/references/collections?source=refs&library=lib/9')).status).toBe(404);
+
+    await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', by: ANA });
+    const page = await (await api('/api/references/items?source=refs&library=lib/1&start=0&limit=1')).json() as { total: number; items: { id: string; cited: string | null }[] };
+    expect(page.total).toBe(2);
+    expect(page.items).toHaveLength(1);
+    const all = await (await api('/api/references/items?source=refs&library=lib/1&start=0&limit=10')).json() as { items: { id: string; cited: string | null }[] };
+    expect(all.items.map((i) => [i.id.slice(-4), i.cited])).toEqual([['HALL', null], ['OKAF', 'okafor2020']]);
+    const inCollection = await (await api('/api/references/items?source=refs&library=lib/1&collection=C1&start=0&limit=10')).json() as { items: { id: string }[] };
+    expect(inCollection.items.map((i) => i.id.slice(-4))).toEqual(['HALL']);
+
+    const one = await (await api(`/api/references/item?id=${encodeURIComponent('http://refs.test/items/HALL')}`)).json() as { library: { name: string }; csl: { abstract?: string }; collections: string[]; cited: unknown[] };
+    // Your own library, to you: the abstract too.
+    expect(one).toMatchObject({ library: { name: 'My Library' }, csl: { abstract: 'Private reading notes.' }, collections: ['Refuge'], cited: [] });
+    const okaf = await (await api(`/api/references/item?id=${encodeURIComponent('http://refs.test/items/OKAF')}`)).json() as { cited: unknown[] };
+    expect(okaf.cited).toEqual([{ file: 'references.json', key: 'okafor2020', changed: false }]);
+  }, 30_000);
+
+  it('says which cited entries differ from the library now, and updates them only when asked, keys kept', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', by: ANA });
+    const cited = async () => ((await (await api('/api/references/cited')).json()) as { cited: { key: string; changed: boolean | null }[] }).cited;
+    expect(await cited()).toEqual([expect.objectContaining({ file: 'references.json', key: 'okafor2020', id: 'http://refs.test/items/OKAF', title: 'Borders', changed: false })]);
+
+    // Changed in the library: said, not written.
+    const okaf = ITEMS[1]!;
+    const was = okaf.csl;
+    okaf.csl = { ...was, title: 'Borders, Revised' };
+    try {
+      expect((await cited())[0]!.changed).toBe(true);
+      expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
+      const r = await (await post('/api/references/cited/update', { by: ANA })).json() as { updated: number };
+      expect(r.updated).toBe(1);
+      const entries = JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[];
+      expect(entries).toEqual([expect.objectContaining({ id: 'okafor2020', title: 'Borders, Revised', custom: { refs: 'http://refs.test/items/OKAF' } })]);
+      expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Update an entry from Refs[\s\S]*Co-authored-by: Ana Lima/);
+      expect((await cited())[0]!.changed).toBe(false);
+      // Nothing to update: nothing written.
+      expect(((await (await post('/api/references/cited/update', { by: ANA })).json()) as { updated: number }).updated).toBe(0);
+    } finally {
+      okaf.csl = was;
+    }
   }, 30_000);
 
   it('adds to the bibliography a document names, and refuses one that is not a CSL JSON list', async () => {

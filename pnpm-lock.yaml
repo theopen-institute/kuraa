@@ -589,6 +589,9 @@ importers:
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/library':
+        specifier: workspace:*
+        version: link:../library
       '@kuraa/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -952,6 +955,15 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
+
+  packages/library:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
 
   packages/onetext:
     dependencies:

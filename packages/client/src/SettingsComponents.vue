@@ -40,6 +40,7 @@ import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import SyncsSection from './SyncsSection.vue';
 import ReferencesSection from './ReferencesSection.vue';
+import { REFERENCES_CHANGED } from './workspaceFiles.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -109,8 +110,8 @@ watch(() => props.api, () => {
   loadReferences();
 }, { immediate: true });
 // A key added or a library switched in the subpanel (ReferencesSection says so) shows in its row.
-onMounted(() => window.addEventListener('kuraa:references-changed', loadReferences));
-onBeforeUnmount(() => window.removeEventListener('kuraa:references-changed', loadReferences));
+onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
+onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
 const subTitle = computed(() => subSync.value?.label ?? subReferences.value?.label ?? subPanel.value?.label ?? '');
 /** What a source's row says: whose key is here, and how many of its libraries are searched. */

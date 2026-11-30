@@ -19,6 +19,7 @@ import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { keyLabel, keyMatches } from './keys.js';
+import { citeInOpenDocument, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -139,6 +140,28 @@ export function useFeatureHost(o: FeatureHostOptions) {
       onSession: (fn) => {
         codeListeners.add(fn);
         return () => codeListeners.delete(fn);
+      },
+    },
+    // The person's reference libraries (0173, step 2), through the host, with their own key.
+    references: {
+      sources: async () => {
+        const r = await api.value.references();
+        return r.sources.map((s) => ({
+          id: s.id,
+          label: s.label,
+          account: s.account?.name ?? null,
+          libraries: (s.account?.libraries ?? []).filter((l) => l.on).map((l) => ({ id: l.id, name: l.name, size: l.copy?.size ?? 0, updated: l.copy?.updated ?? null })),
+        }));
+      },
+      collections: (source, library) => api.value.referenceCollections(source, library),
+      items: (source, library, q) => api.value.referenceItems(source, library, q),
+      item: (id) => api.value.referenceItem(id),
+      cited: async () => (await api.value.citedReferences()).cited,
+      updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
+      citeInDocument: (id) => citeInOpenDocument(id),
+      onChange: (fn) => {
+        window.addEventListener(REFERENCES_CHANGED, fn);
+        return () => window.removeEventListener(REFERENCES_CHANGED, fn);
       },
     },
     tools: {

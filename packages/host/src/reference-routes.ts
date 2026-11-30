@@ -14,16 +14,28 @@
 //   GET    /api/references/search    ?q=&file=&limit=: items of the libraries switched on, less those `file` cites
 //   POST   /api/references/cite      { item, file, by }: the item put in the bibliography `file` (or
 //                                    references.json): its key there
+//
+// Browsing (step 2):
+//
+//   GET    /api/references/collections   ?source=&library=: its collections, and how its copy stands
+//   GET    /api/references/items         ?source=&library=&collection=&q=&sort=&start=&limit=: a page of
+//                                        its items, each with the key the workspace cites it by, if it does
+//   GET    /api/references/item          ?id=: one item, whole, and where the workspace cites it
+//   GET    /api/references/cited         the entries the workspace's CSL JSON files cite from a library,
+//                                        and whether each says other than the item does now
+//   POST   /api/references/cited/update  { entries?, by }: those (else every one that does) made as the
+//                                        item is now, their keys kept; committed and credited
 import { existsSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { z } from 'zod';
-import { readWorkspaceFile, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
+import { readWorkspaceFile, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
-import { citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
+import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
@@ -63,6 +75,85 @@ async function whyNone(host: Host): Promise<string> {
   const labels = [...host.referenceSources.values()].map((s) => s.label);
   for (const s of host.referenceSources.values()) if (await refs(host).credential(s.id)) return 'Every library your key reaches is switched off, in Settings › Components › Reference libraries.';
   return labels.length ? `Add your ${labels.join(' or ')} key in Settings › Components › Reference libraries to cite from your library.` : 'This host has no reference libraries.';
+}
+
+/** A library switched on, opened: by its source and id, from a request; 404 otherwise. */
+async function onLibrary(host: Host, source: string | null, library: string | null) {
+  personal(host);
+  const l = (await refs(host).onOpened(host.referenceSources.values())).find((x) => x.source.id === source && x.info.id === library);
+  if (!l) throw new HttpError(404, 'That library is not one of yours switched on.');
+  return l;
+}
+
+// ---------------------------------------------------------------------------
+// What the workspace cites (step 2): the entries of its CSL JSON files that say where they came from
+
+interface Cited {
+  file: string;
+  key: string;
+  source: string;
+  /** The item's address at its source. */
+  id: string;
+  entry: CslItem;
+}
+
+/** The entries read from each file, while it is as it was (its size and time). */
+const citedCache = new Map<string, { stamp: string; cited: Cited[] }>();
+/** The most a bibliography is read at: larger .json files are not bibliographies to look into. */
+const BIBLIOGRAPHY_MAX = 8 * 1024 * 1024;
+
+/** Every entry in the workspace's CSL JSON files cited from a source (`custom.<source>`), by file. */
+async function citedIn(host: Host): Promise<Cited[]> {
+  const sources = [...host.referenceSources.keys()];
+  const out: Cited[] = [];
+  for (const path of await host.listFiles()) {
+    if (!/\.json$/i.test(path) || /^(\.kuraa|\.git|node_modules)\//.test(path) || path.includes('/node_modules/')) continue;
+    let st;
+    try {
+      st = await stat(host.resolvePath(path));
+    } catch {
+      continue;
+    }
+    if (!st.isFile() || st.size > BIBLIOGRAPHY_MAX) continue;
+    const stamp = `${st.size}:${st.mtimeMs}`;
+    const key = `${host.dir}\0${path}`;
+    let have = citedCache.get(key);
+    if (have?.stamp !== stamp) {
+      let entries: CslItem[] = [];
+      try {
+        entries = readEntries(await textOf(host, path), path);
+      } catch { /* not a bibliography */ }
+      const cited: Cited[] = [];
+      for (const e of entries) {
+        const custom = (e.custom ?? {}) as Record<string, unknown>;
+        for (const s of sources) if (typeof custom[s] === 'string' && typeof e.id === 'string') cited.push({ file: path, key: e.id, source: s, id: custom[s], entry: e });
+      }
+      citedCache.set(key, (have = { stamp, cited }));
+    }
+    out.push(...have.cited);
+  }
+  return out;
+}
+
+/** Two entries the same, whatever the order of their fields. */
+function sameEntry(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown): unknown => (Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => [k, norm(x)])) : v);
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+
+/** An item from whichever library switched on has it. */
+async function findItem(libs: Awaited<ReturnType<ReturnType<typeof refs>['onOpened']>>, id: string, source?: string) {
+  for (const l of libs) {
+    if (source && l.source.id !== source) continue;
+    const item = await l.lib.item(id);
+    if (item) return { item, source: l.source, library: l.info };
+  }
+  return null;
+}
+
+/** What a list shows of an item, with the key it is cited by in the workspace, if it is. */
+function listed(item: ReferenceItem, cited: Map<string, string>) {
+  return { ...summary(item), cited: cited.get(item.id) ?? null, notes: item.notes ?? 0, attachments: item.attachments ?? 0 };
 }
 
 /** Lists taken in turns, so that each library's best matches come first. */
@@ -211,5 +302,117 @@ export const referenceRoutes: Route[] = [
       });
     }
     send(res, 200, { key, file: path, entry: { ...summary(item), key }, commit });
+  }),
+
+  // ── Browsing (step 2): a library's collections, a page of its items, one item, and what the workspace cites
+
+  route('GET', '/api/references/collections', async ({ host, res, q }) => {
+    const l = await onLibrary(host, q.get('source'), q.get('library'));
+    void refs(host).refresh(l.source, l.lib, l.info.id, { background: true });
+    const collections = l.lib.collections ? await l.lib.collections() : [];
+    send(res, 200, { collections, updated: l.lib.updated(), size: l.lib.size(), problem: refs(host).problem(l.source.id, l.info.id) });
+  }),
+
+  route('GET', '/api/references/items', async ({ host, res, q }) => {
+    const l = await onLibrary(host, q.get('source'), q.get('library'));
+    const asked = q.get('sort');
+    const sort = asked === 'year' || asked === 'title' || asked === 'added' ? asked : 'author';
+    const start = Math.max(0, Number(q.get('start')) || 0);
+    const limit = Math.min(200, Math.max(1, Number(q.get('limit')) || 50));
+    const text = q.get('q') ?? '';
+    let page: { total: number; items: ReferenceItem[] };
+    if (l.lib.items) page = await l.lib.items({ collection: q.get('collection') || null, text, sort, start, limit });
+    else {
+      // A source written before browsing: its search, as far as it goes.
+      const all = await l.lib.search(text, start + limit);
+      page = { total: all.length, items: all.slice(start) };
+    }
+    const cited = new Map((await citedIn(host)).filter((c) => c.source === l.source.id).map((c) => [c.id, c.key]));
+    send(res, 200, { total: page.total, items: page.items.map((i) => listed(i, cited)) });
+  }),
+
+  route('GET', '/api/references/item', async ({ host, res, q }) => {
+    personal(host);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await findItem(libs, q.get('id') ?? '');
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
+    const { item, source, library } = found;
+    const lib = libs.find((l) => l.source.id === source.id && l.info.id === library.id)!.lib;
+    const names = new Map((lib.collections ? await lib.collections() : []).map((c) => [c.id, c.name]));
+    const cited = (await citedIn(host)).filter((c) => c.source === source.id && c.id === item.id);
+    send(res, 200, {
+      ...summary(item),
+      source: { id: source.id, label: source.label },
+      library: { id: library.id, name: library.name },
+      // Your own library, on your own computer, to you: the whole of it (the abstract too), not what citing writes.
+      csl: item.csl,
+      kind: item.kind ?? null,
+      added: item.added ?? null,
+      notes: item.notes ?? 0,
+      attachments: item.attachments ?? 0,
+      openIn: item.openIn ?? null,
+      collections: (item.collections ?? []).map((id) => names.get(id)).filter((n): n is string => !!n),
+      cited: cited.map((c) => ({ file: c.file, key: c.key, changed: !sameEntry(c.entry, citedEntry(item, source.id, c.key)) })),
+    });
+  }),
+
+  route('GET', '/api/references/cited', async ({ host, res }) => {
+    const libs = host.options.managePerson ? await refs(host).onOpened(host.referenceSources.values()) : [];
+    const out = [];
+    for (const c of await citedIn(host)) {
+      const found = libs.length ? await findItem(libs, c.id, c.source) : null;
+      out.push({
+        file: c.file, key: c.key, source: c.source, id: c.id, title: String(c.entry.title ?? ''),
+        // Whether Zotero's item says other than the entry: null where none of your libraries switched on has it.
+        changed: found ? !sameEntry(c.entry, citedEntry(found.item, c.source, c.key)) : null,
+      });
+    }
+    send(res, 200, { cited: out });
+  }),
+
+  route('POST', '/api/references/cited/update', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ entries: z.array(z.object({ file: z.string(), key: z.string() })).optional(), by: opaque }));
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const chosen = b.entries ? new Set(b.entries.map((e) => `${e.file}\0${e.key}`)) : null;
+    // Each entry asked for (else every one) whose item says other than it now: by file.
+    const byFile = new Map<string, Map<string, CslItem>>();
+    for (const c of await citedIn(host)) {
+      if (chosen && !chosen.has(`${c.file}\0${c.key}`)) continue;
+      const found = await findItem(libs, c.id, c.source);
+      if (!found) continue;
+      const fresh = citedEntry(found.item, c.source, c.key);
+      if (sameEntry(c.entry, fresh)) continue;
+      if (!byFile.has(c.file)) byFile.set(c.file, new Map());
+      byFile.get(c.file)!.set(c.key, fresh);
+    }
+    const by = personOf(b.by);
+    const coAuthors = by && by.email ? [by] : [];
+    let updated = 0;
+    const commits: string[] = [];
+    for (const [file, fresh] of byFile) {
+      const path = bibliographyPath(host, file);
+      if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
+      const labels = new Set<string>();
+      const commit = await host.serial(async () => {
+        await host.requireWritable();
+        let n = 0;
+        await host.changeText(path, (text) => {
+          const next = readEntries(text, path).map((e) => {
+            const f = typeof e.id === 'string' ? fresh.get(e.id) : undefined;
+            if (!f) return e;
+            n++;
+            labels.add(Object.keys(f.custom as object)[0] ?? '');
+            return f;
+          });
+          return n ? entriesText(next) : text;
+        });
+        updated += n;
+        const from = [...labels].map((s) => host.referenceSources.get(s)?.label ?? s).join(', ');
+        return n ? host.commitPaths([path], `Update ${n === 1 ? 'an entry' : `${n} entries`} from ${from}`, coAuthors) : null;
+      });
+      if (commit) commits.push(commit);
+    }
+    send(res, 200, { updated, commits });
   }),
 ];

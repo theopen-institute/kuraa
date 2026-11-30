@@ -564,6 +564,86 @@ export interface CoreHost {
   tools: ToolService;
   code: CodeService;
   documents: DocumentService;
+  /** The person's reference libraries (0173, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
+  references?: ReferenceService;
+}
+
+/** A reference source (Zotero) as the person has it: whose key is added, and the libraries switched on. */
+export interface ReferenceSourceView {
+  id: string;
+  label: string;
+  /** Whose key is added here; null where none is (or keys are not added here). */
+  account: string | null;
+  /** The libraries the key reaches that are switched on (searched and browsed), each with its copy on this computer. */
+  libraries: { id: string; name: string; size: number; updated: string | null }[];
+}
+
+export interface ReferenceCollectionView { id: string; name: string; parent: string | null; size: number }
+
+/** An item as a list shows it, with the key the workspace cites it by, if it does. */
+export interface ReferenceListItem {
+  id: string;
+  key: string | null;
+  authors: string[];
+  year: string;
+  title: string;
+  cited: string | null;
+  notes: number;
+  attachments: number;
+}
+
+/** One item, whole. */
+export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
+  source: { id: string; label: string };
+  library: { id: string; name: string };
+  /** The item as CSL JSON, whole: the person's own library, to them. */
+  csl: { [field: string]: unknown };
+  /** Its type at the source ('journalArticle'), when it was added (ISO), where the source's own app shows it. */
+  kind: string | null;
+  added: string | null;
+  openIn: string | null;
+  /** The names of the collections it is in. */
+  collections: string[];
+  /** Where the workspace cites it, and whether the entry there says other than the item now. */
+  cited: { file: string; key: string; changed: boolean }[];
+}
+
+/** An entry of the workspace's bibliography cited from a library. */
+export interface CitedEntryView {
+  file: string;
+  key: string;
+  source: string;
+  id: string;
+  title: string;
+  /** Whether the item says other than the entry now; null where none of the person's libraries switched on has it. */
+  changed: boolean | null;
+}
+
+/**
+ * The person's reference libraries (0173): their own, reached with their own key, never the workspace's. What is
+ * cited is copied into the workspace's bibliography, so a document never depends on them.
+ */
+export interface ReferenceService {
+  /** The sources the host has, whose key is added, and the libraries switched on. */
+  sources(): Promise<ReferenceSourceView[]>;
+  /** A library's collections, and how its copy on this computer stands. */
+  collections(source: string, library: string): Promise<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>;
+  /** A page of a library's items: of a collection, matching words, in an order. */
+  items(source: string, library: string, q: { collection?: string | null; text?: string; sort?: 'author' | 'year' | 'title' | 'added'; start: number; limit: number }): Promise<{ total: number; items: ReferenceListItem[] }>;
+  /** One item, whole (from whichever library switched on has it). */
+  item(id: string): Promise<ReferenceItemView>;
+  /** The entries the workspace's CSL JSON files cite from a library. */
+  cited(): Promise<CitedEntryView[]>;
+  /** Those entries (else every one whose item says other than it now) made as the item is now, keys kept: how many were. */
+  updateCited(entries?: { file: string; key: string }[]): Promise<number>;
+  /**
+   * Cite an item in the open document (the one last in focus) at its cursor, as typing @ does: its entry put in the
+   * bibliography, the citation in the text. Whether there was a document to cite it in; rejects, saying why, if
+   * citing failed.
+   */
+  citeInDocument(id: string): Promise<boolean>;
+  /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /** A service of the host's (CoreHost), by name. */

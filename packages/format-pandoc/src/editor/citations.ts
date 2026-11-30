@@ -364,6 +364,13 @@ class PickerView {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextPending = 0;
 
+  /** When the editor last had focus (ms), so a panel's Cite goes to the one last written in. */
+  private lastFocus: number;
+  private readonly offInsert: () => void;
+  private readonly onFocus = () => {
+    this.lastFocus = Date.now();
+  };
+
   constructor(private readonly view: EditorView, private readonly bib: Bibliography, private readonly ctx: EditorContext) {
     this.dom = document.createElement('div');
     this.dom.className = 'citation-picker';
@@ -373,6 +380,9 @@ class PickerView {
     document.body.append(this.dom);
     this.off = bib.subscribe(() => this.update(view));
     void bib.refresh(view.state.doc);
+    this.lastFocus = view.hasFocus() ? Date.now() : 0;
+    view.dom.addEventListener('focus', this.onFocus);
+    this.offInsert = ctx.references?.onInsert?.((id) => this.insertFromLibrary(id), () => this.lastFocus) ?? (() => undefined);
   }
 
   update(view: EditorView, prev?: EditorState): void {
@@ -562,10 +572,65 @@ class PickerView {
     });
   }
 
+  /**
+   * An item of a library cited at the cursor, as a panel asks (0173, step 2): its entry put in the bibliography first,
+   * then `[@key]` where the cursor was (in place of what was selected), or the key alone, after a `;` where another
+   * is before it, inside brackets already open. Whether it was; rejects, saying why, where it cannot be.
+   */
+  async insertFromLibrary(id: string): Promise<boolean> {
+    const refs = this.ctx.references;
+    const view = this.view;
+    if (!refs || view.isDestroyed || !view.editable) return false;
+    const { state } = view;
+    const { from, to, $from } = state.selection;
+    if (!$from.parent.inlineContent || $from.parent.type.spec.code || inCode(state, from, to) || !$from.sameParent(state.selection.$to)) {
+      throw new Error('Put the cursor in the text (not in code) to cite there.');
+    }
+    const pending: Pending = { id: ++this.nextPending, from, to, typed: state.doc.textBetween(from, to), bracketed: insideBrackets(textBefore(state, from)) };
+    view.dispatch(state.tr.setMeta(pickerKey, { pending } satisfies PickerMeta));
+    const settle = (tr: Transaction) => tr.setMeta(pickerKey, { settled: pending.id } satisfies PickerMeta);
+    let got: { key: string; file: string };
+    try {
+      got = await refs.cite(id, this.bib.citeFile());
+    } catch (e) {
+      if (!view.isDestroyed) view.dispatch(settle(view.state.tr));
+      throw e;
+    }
+    if (view.isDestroyed) return false;
+    const { key, file } = got;
+    const now = pickerKey.getState(view.state)?.pending.find((x) => x.id === pending.id);
+    if (!now || now.from > now.to || view.state.doc.textBetween(now.from, now.to) !== now.typed) {
+      view.dispatch(settle(view.state.tr));
+      throw new Error(`@${key} is in ${file}, but the text where it was to go changed meanwhile.`);
+    }
+    const tr = view.state.tr;
+    if (!this.bib.files.includes(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
+      this.ctx.ui.notify?.(`${key} is in ${file}: add it to the header’s bibliography to cite it.`, 'warn');
+    }
+    const a = tr.mapping.map(now.from, -1);
+    const b = Math.max(a, tr.mapping.map(now.to, -1));
+    if (now.bracketed) {
+      const $a = tr.doc.resolve(a);
+      const before = tr.doc.textBetween($a.start(), a).trimEnd();
+      const sep = !before || /[[;]$/.test(before) ? '' : '; ';
+      tr.insertText(`${sep}${citeKey(key)}`, a, b);
+    } else {
+      const type = tr.doc.type.schema.nodes[CITE]!;
+      tr.replaceWith(a, b, type.create({ text: `[${citeKey(key)}]` }, null, tr.doc.resolve(a).marks()));
+      tr.setSelection(TextSelection.create(tr.doc, a + 1));
+    }
+    view.dispatch(settle(tr).setMeta(DELIBERATE_EDIT, true).scrollIntoView());
+    view.focus();
+    void this.bib.refresh(view.state.doc, 0);
+    return true;
+  }
+
   destroy() {
     if (this.timer) clearTimeout(this.timer);
     this.asking++;
     this.off();
+    this.offInsert();
+    this.view.dom.removeEventListener('focus', this.onFocus);
     this.dom.remove();
   }
 }
@@ -585,7 +650,8 @@ export function citationPlugins(ctx: EditorContext): Plugin[] {
           if (meta?.dismiss !== undefined) dismissed = meta.dismiss;
           else if (dismissed !== null && tr.docChanged) dismissed = tr.mapping.map(dismissed);
           // Picks waiting for the library, followed through every edit (what is typed just before or after them stays out).
-          let pending = tr.docChanged ? prev.pending.map((x) => ({ ...x, from: tr.mapping.map(x.from, 1), to: tr.mapping.map(x.to, -1) })) : prev.pending;
+          // A point (a citation asked for from a panel, at the cursor) stays before what is typed at it.
+          let pending = tr.docChanged ? prev.pending.map((x) => ({ ...x, from: tr.mapping.map(x.from, x.from === x.to ? -1 : 1), to: tr.mapping.map(x.to, -1) })) : prev.pending;
           if (meta?.pending) pending = [...pending, meta.pending];
           if (meta?.settled !== undefined) pending = pending.filter((x) => x.id !== meta.settled);
           // Opened by one's own typing, and kept open while the typed key goes on.

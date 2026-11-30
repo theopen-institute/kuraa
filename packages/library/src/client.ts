@@ -1,0 +1,30 @@
+// The Library's client half (0173, step 2): a navigation view (0087), drawn
+// where the layout puts views (the sidebar's strip down its left, with its own
+// icon, where the layout has one). It asks the core's reference libraries
+// (`uses: ['references']`), which are the person's own, with their own key.
+import { createApp } from 'vue';
+import { defineClientFeature, type NavigationContext } from '@kuraa/feature-kit/client';
+import LibraryView from './LibraryView.vue';
+import { S } from './strings.js';
+
+/** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
+const ICON = { paths: ['M2.75 2.75h2.5v10.5h-2.5z', 'M6.25 2.75h2.5v10.5h-2.5z', 'M9.6 3.4l2.4-.65 2.7 10.1-2.4.65z'] };
+
+// The view's icon is read by a layout that offers views as icons (0173, the sidebar's strip); one from before it
+// reads its label alone.
+const view = {
+  id: 'library',
+  label: S.title,
+  icon: ICON,
+  mount(element: HTMLElement, ctx: NavigationContext) {
+    const app = createApp(LibraryView, { ctx });
+    app.mount(element);
+    return () => app.unmount();
+  },
+};
+
+export const libraryClient = defineClientFeature({
+  id: 'library',
+  uses: ['references'],
+  views: [view],
+});

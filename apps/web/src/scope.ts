@@ -14,6 +14,8 @@ export interface SignedIn {
   seat?: string;
   /** Signed in as a shared or public computer: nothing kept past the page. */
   shared?: boolean;
+  /** Their identity and present key are in their browser (0174, step 2): changes to the workspace signed here. */
+  keys?: boolean;
 }
 
 export function signedInHere(): SignedIn | null {

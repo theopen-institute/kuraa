@@ -17,6 +17,7 @@ import type { Capability, Policy } from './policy.js';
 import { SPACES } from '../spaces.js';
 import crypto from 'hypercore-crypto';
 import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import type { PresentOptions } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { stat, statfs } from 'node:fs/promises';
 import { pipeline, type Duplex } from 'node:stream';
@@ -72,6 +73,8 @@ export interface NodeOptions {
   vouched?: Vouched;
   /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
   heldByServer?: boolean;
+  /** A seat's person's present key (0174, step 2): changes to the workspace signed by it, in their browser. */
+  present?: PresentOptions;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
@@ -109,7 +112,7 @@ export interface NodeOptions {
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
 
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'signing' | 'revokedFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile'>;
 
 /**
  * How long a device is dialled for (Hyperswarm's own tries, backing off) when
@@ -390,6 +393,7 @@ export class PeerNode {
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
+    this.identity.present = o.present?.signer ?? null;
     this.maxFetchBytes = o.maxFetchBytes ?? DEFAULT_FETCH_BYTES;
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1217,6 +1221,8 @@ export class PeerNode {
     if (this.o.heldByServer) await this.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) await this.identity.vouchFrom(vouched, key);
+    // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
+    if (this.o.present) await this.identity.passVouch(this.o.present.vouch);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.identity.identityState(person.id));

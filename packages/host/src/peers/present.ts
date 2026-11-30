@@ -14,6 +14,41 @@ export interface PresentSigner {
   sign(message: Buffer, what: string): Promise<string>;
 }
 
+/** A present key's vouch, as its person's identity and the key itself signed it (a vouch record's fields). */
+export interface PresentVouch {
+  key: string;
+  person: string;
+  personKey: string;
+  name: string;
+  proof: string;
+  keyProof: string;
+}
+
+/** A seat's person's present key: who signs for it (the page, once they confirm), and their identity's word for it. */
+export interface PresentOptions {
+  signer: WaitingSigner;
+  vouch: PresentVouch;
+}
+
+/** A change to the workspace in words, for its person to confirm: `nameOf` a person's ID (or null), `group:` names kept. */
+export function describeChange(op: { t: string; who?: string; role?: string; group?: string; path?: string }, nameOf: (id: string) => string | null): string {
+  const who = (w = '') => (w.startsWith('group:') ? `the group ${w.slice(6)}` : nameOf(w) ?? 'someone');
+  const group = (g = '') => (g === 'workspace' ? 'the workspace' : `the group ${g}`);
+  const path = (p = '') => (p.startsWith('h:') ? 'a private file or folder' : p ? p : 'the whole workspace');
+  switch (op.t) {
+    case 'grant': return `Make ${who(op.who)} ${op.role === 'admin' ? 'an admin' : 'a member'} of ${group(op.group)}`;
+    case 'revoke': return `Take ${who(op.who)} out of ${group(op.group)}`;
+    case 'owner': return `Make ${who(op.who)} the workspace’s owner`;
+    case 'rule': return `Change who may change ${path(op.path)}`;
+    case 'perm': return `Change who reads and changes ${path(op.path)}`;
+    case 'space': return 'Change who reads a file or folder';
+    case 'unlink': return 'Stop an invite link letting anyone in';
+    case 'drop': return 'Block a computer in the workspace';
+    case 'invite': return 'Make an invite link';
+    default: return 'Change the workspace';
+  }
+}
+
 /** A signature asked for and not yet given. */
 export interface Asked {
   id: string;

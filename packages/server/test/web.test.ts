@@ -3,7 +3,7 @@
 // that changes something, as a browser sends it.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,9 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa/host';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { SoftAuthenticator } from './softAuthenticator.js';
+// What a browser does (0174, step 2), as the sign-in page does it.
+import * as web from '../../../apps/web/src/identity.js';
+import { recoveryLine } from '../../../apps/web/src/recoveryKey.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -31,6 +34,15 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   delete process.env.KURAA_PERSON;
 });
+
+/** The files under a folder holding `text` (none: nothing found). */
+const filesWith = (text: string, dir: string): string[] => {
+  try {
+    return execFileSync('grep', ['-rl', text, dir], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
 
 const tmp = (name: string) => {
   const d = mkdtempSync(join(tmpdir(), `kuraa-web-${name}-`));
@@ -89,10 +101,10 @@ function webClient(): string {
   return d;
 }
 
-async function server(): Promise<RunningServer & { origin: string }> {
+async function server(data = tmp('data')): Promise<RunningServer & { origin: string }> {
   const port = await freePort();
   const s = await startServer({
-    data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
+    data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
     web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings },
   });
   running.push(s);
@@ -244,8 +256,8 @@ describe('a server’s web side (0170)', () => {
     expect((await other.call('/hub/api/workspaces')).status).toBe(401);
   }, 240_000);
 
-  it('lets someone with only a browser join from a link, with a recovery key their browser keeps, and recover with it', async () => {
-    const { h: a } = await desktop('Ada');
+  it('lets someone with only a browser join from a link, their identity and keys made and sealed in it, sign changes there, and recover there', async () => {
+    const { h: a, person: ada } = await desktop('Ada');
     const s = await server();
     await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
     const browser = new Browser(s.origin);
@@ -253,37 +265,126 @@ describe('a server’s web side (0170)', () => {
     // A link for a workspace the server does not hold, or none: refused.
     expect((await browser.call('/auth/api/join', { invitation: 'nonsense', name: 'Bo' })).status).toBe(400);
     const invitation = await a.host.peers!.inviteLink({ hours: 24, once: true });
-    const start = await browser.call<{ ask: string; options: { hints?: string[]; authenticatorSelection: { authenticatorAttachment?: string } } }>('/auth/api/join', { invitation, name: 'Bo' });
+    const start = await browser.call<{ ask: string; seatKey: string; options: { hints?: string[]; authenticatorSelection: { authenticatorAttachment?: string } } }>('/auth/api/join', { invitation, name: 'Bo' });
     expect(start.status).toBe(200);
     // Not on a shared computer: the passkey may be kept on this one.
     expect(start.body.options.authenticatorSelection.authenticatorAttachment).toBeUndefined();
-    const recovery = crypto.keyPair();
-    const joined = await browser.call<{ name: string; events: unknown[] }>('/auth/api/join/finish', { ask: start.body.ask, response: browser.passkeys.create(start.body.options as never, s.origin), recovery: recovery.publicKey.toString('hex') });
+    // His browser (0174, step 2): his identity, recovery key and present key made there; the seat's key vouched for, marked.
+    const identity = await web.newKey();
+    const recovery = await web.newKey();
+    const present = await web.newKey();
+    const icp = await web.incept(identity, recovery.publicKey);
+    const id = await web.identityId(icp);
+    const seatVouch = await web.vouchFor(identity, id, [icp], 'Bo', start.body.seatKey, true);
+    const pv = await web.vouchPresent(identity, id, [icp], 'Bo', present);
+    const presentWord = { key: pv.key, proof: pv.proof, keyProof: pv.keyProof };
+    const response = browser.passkeys.create(start.body.options as never, s.origin);
+    // Not marked held: refused.
+    const { held: _held, ...unmarked } = seatVouch;
+    expect((await browser.call('/auth/api/join/finish', { ask: start.body.ask, response, events: [icp], seatVouch: unmarked, present: presentWord })).status).toBe(400);
+    const again = await browser.call<{ ask: string; seatKey: string; options: never }>('/auth/api/join', { invitation, name: 'Bo' });
+    const seatVouch2 = await web.vouchFor(identity, id, [icp], 'Bo', again.body.seatKey, true);
+    const joined = await browser.call<{ name: string; credential: string }>('/auth/api/join/finish', { ask: again.body.ask, response: browser.passkeys.create(again.body.options, s.origin), events: [icp], seatVouch: seatVouch2, present: presentWord });
     expect(joined.status).toBe(200);
     expect(joined.body.name).toBe('Bo');
+    // The server never had a secret half: no identity of his kept there.
+    const seat = s.web!.seats.list().find((e) => e.person === id)!;
+    expect(seat.kind).toBe('browser');
+    expect(existsSync(join(s.data, 'seats', seat.id, 'person.json'))).toBe(false);
+    for (const secret of [identity.secretKey, recovery.secretKey, present.secretKey]) expect(filesWith(secret.slice(0, 64), join(s.data, 'seats'))).toEqual([]);
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.name === 'Bo'), 20_000, 'Bo in the workspace');
     const list = await browser.call<{ workspaces: { id: string }[] }>('/hub/api/workspaces');
     expect(list.body.workspaces.length).toBe(1);
-    expect((await browser.call<{ name: string; kind: string }>('/auth/api/me')).body).toMatchObject({ name: 'Bo', kind: 'held' });
+    const wid = list.body.workspaces[0]!.id;
+    expect((await browser.call<{ name: string; kind: string }>('/auth/api/me')).body).toMatchObject({ name: 'Bo', kind: 'browser' });
+    expect((await browser.call<string>('/')).body).toContain('&quot;keys&quot;:true');
+    // His keys, sealed by his passkey in his browser: kept, unread, for that passkey alone.
+    const prf = globalThis.crypto.getRandomValues(new Uint8Array(32));
+    const sealed = await web.seal(await web.sealingKey(prf), { v: 1, id, identity: identity.secretKey, present: present.secretKey });
+    expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(400);
+    expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(200);
+    expect((await browser.call('/auth/api/vault')).body).toEqual({ present: present.publicKey, sealed: { [joined.body.credential]: sealed } });
 
-    // His passkey lost: his recovery key (made by his browser; the server only ever had its public half) replaces it.
-    const line = `kuraa-recovery:${Buffer.from(JSON.stringify({ name: 'Bo', secretKey: recovery.secretKey.toString('hex'), events: joined.body.events })).toString('base64url')}`;
+    // A change to the workspace: built by his seat, signed in his browser by his present key once he confirms it.
+    await until(async () => (await browser.call<{ present?: boolean }>(`/w/${wid}/api/rules`)).body.present === true, 30_000, 'Bo’s seat held, his present key signing');
+    const audience = [ada.id, id].sort();
+    const asking = browser.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
+    const asked = await until(async () => (await browser.call<{ asked: { id: string; message: string; what: string }[] }>('/hub/api/signing')).body.asked[0], 10_000, 'the change waiting for his key');
+    expect(asked.what).toBe('Change who reads a file or folder');
+    // Another key's signature: refused; his: the change made.
+    const wrong = await web.newKey();
+    expect((await browser.call(`/hub/api/signing/${asked.id}`, { signature: await web.sign(Buffer.from(asked.message, 'hex'), wrong) })).status).toBe(400);
+    expect((await browser.call(`/hub/api/signing/${asked.id}`, { signature: await web.sign(Buffer.from(asked.message, 'hex'), present) })).status).toBe(200);
+    expect((await asking).status).toBe(200);
+    await until(async () => {
+      const r = (await (await fetch(`${a.url}/api/access?path=notes.md`, { headers: { authorization: `Bearer ${a.token}` } })).json()) as { readers?: { audience: string[] } | null };
+      return JSON.stringify([...(r.readers?.audience ?? [])].sort()) === JSON.stringify(audience);
+    }, 30_000, 'who reads notes.md, as Bo said, on Ada’s computer');
+    // Cancelled: nothing changed.
+    const cancelled = browser.call<{ error: string }>(`/w/${wid}/api/audience`, { path: 'notes.md', audience: [...audience, 'admins'] });
+    const second = await until(async () => (await browser.call<{ asked: { id: string }[] }>('/hub/api/signing')).body.asked[0], 10_000, 'the second change waiting');
+    expect((await browser.call(`/hub/api/signing/${second.id}`, { refuse: true })).status).toBe(200);
+    expect((await cancelled).body.error).toContain('Not confirmed with your passkey');
+
+    // His passkey lost: his recovery key, in his browser (it never comes here), makes a new identity key of itself.
+    const line = recoveryLine('Bo', recovery, [icp]);
     const fresh = new Browser(s.origin);
-    const next = crypto.keyPair();
+    const was = JSON.parse(Buffer.from(line.slice('kuraa-recovery:'.length), 'base64url').toString('utf8')) as { secretKey: string; events: web.KeyEvent[] };
+    const key = await web.keyFromSecret(was.secretKey);
+    const { seatKey } = (await fresh.call<{ seatKey: string }>('/auth/api/recover/seat', { id })).body;
+    expect(seatKey).toBe(again.body.seatKey);
+    const next = await web.newKey();
+    const present2 = await web.newKey();
+    const events = [...was.events, await web.rotate(was.events, key, next.publicKey, [seatKey])];
+    const pv2 = await web.vouchPresent(key, id, events, 'Bo', present2);
     // On a shared computer (0173): the new passkey asked for on a phone or a security key, not kept on it.
-    const r = await fresh.call<{ ask: string; options: never; name: string; events: unknown[] }>('/auth/api/recover', { line, next: next.publicKey.toString('hex'), shared: true });
+    const r = await fresh.call<{ ask: string; options: never; name: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, id, events, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof }, shared: true });
     expect(r.status).toBe(200);
     expect(r.body.options).toMatchObject({ hints: ['hybrid'], authenticatorSelection: { authenticatorAttachment: 'cross-platform' } });
-    expect(r.body.events.length).toBe(2);
-    const finished = await fresh.call('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) });
+    const finished = await fresh.call<{ credential: string }>('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) });
     expect(finished.status).toBe(200);
     expect(finished.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
-    expect((await fresh.call('/auth/api/me')).body).toMatchObject({ name: 'Bo', shared: true });
+    expect((await fresh.call('/auth/api/me')).body).toMatchObject({ name: 'Bo', shared: true, kind: 'browser' });
+    // Its new present key; the old sealings gone with the old passkeys.
+    expect((await fresh.call('/auth/api/vault')).body).toEqual({ present: present2.publicKey, sealed: {} });
     // Everywhere he was signed in is signed out, and the old passkey no longer signs in.
     expect((await browser.call('/auth/api/me')).status).toBe(401);
     const q = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await browser.call('/auth/api/signin/finish', { ask: q.body.ask, response: browser.passkeys.get(q.body.options, s.origin) })).status).toBe(403);
-    // The recovery key, used, does not work again.
-    expect((await new Browser(s.origin).call('/auth/api/recover', { line, next: crypto.keyPair().publicKey.toString('hex') })).status).toBe(400);
+    // The recovery key, used, does not work again: the log here has gone on past it.
+    const stale = [...was.events, await web.rotate(was.events, key, (await web.newKey()).publicKey, [seatKey])];
+    expect((await new Browser(s.origin).call('/auth/api/recover', { events: stale, seatVouch: await web.vouchFor(key, id, stale, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof } })).status).toBe(400);
   }, 240_000);
+
+  it('takes an identity a server kept (0170) into the browser with its recovery key, the server’s copy gone (0174)', async () => {
+    // A seat from 0.15: its person's identity made and kept on the server, committed to a recovery key the browser made.
+    const data = tmp('data');
+    const seatId = 'ab12cd34ef56ab78';
+    const dir = join(data, 'seats', seatId);
+    mkdirSync(dir, { recursive: true });
+    const recovery = await web.newKey();
+    const keys = await personKeys();
+    const kept = await keys.createPersonFor('Dee', recovery.publicKey, join(dir, 'person.json'));
+    const seatKey = crypto.keyPair();
+    writeFileSync(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey.publicKey.toString('hex'), secretKey: seatKey.secretKey.toString('hex') }));
+    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: seatId, person: kept.id, name: 'Dee', kind: 'held', created: Date.now() }]));
+    const s = await server(data);
+    const browser = new Browser(s.origin);
+    // Her recovery key, in her browser: a new identity key of itself, the server's copy no longer hers.
+    const line = recoveryLine('Dee', recovery, kept.events);
+    const was = JSON.parse(Buffer.from(line.slice('kuraa-recovery:'.length), 'base64url').toString('utf8')) as { secretKey: string; events: web.KeyEvent[] };
+    const key = await web.keyFromSecret(was.secretKey);
+    const { seatKey: found } = (await browser.call<{ seatKey: string }>('/auth/api/recover/seat', { id: kept.id })).body;
+    expect(found).toBe(seatKey.publicKey.toString('hex'));
+    const present = await web.newKey();
+    const events = [...was.events, await web.rotate(was.events, key, (await web.newKey()).publicKey, [found])];
+    const pv = await web.vouchPresent(key, kept.id, events, 'Dee', present);
+    const r = await browser.call<{ ask: string; options: never }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, kept.id, events, 'Dee', found, true), present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
+    expect(r.status).toBe(200);
+    expect((await browser.call('/auth/api/recover/finish', { ask: r.body.ask, response: browser.passkeys.create(r.body.options, s.origin) })).status).toBe(200);
+    expect((await browser.call('/auth/api/me')).body).toMatchObject({ name: 'Dee', kind: 'browser' });
+    expect(existsSync(join(dir, 'person.json'))).toBe(false);
+    expect(filesWith(kept.secretKey.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
+    expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
+  }, 120_000);
 });

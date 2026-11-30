@@ -38,7 +38,8 @@ async function kept(page: Page): Promise<{ keys: string[]; databases: string[] }
 async function withPasskeys(context: BrowserContext, page: Page): Promise<void> {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  // With PRF (0174, step 2): the secret its passkeys give, which seals their keys.
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: true } as never });
 }
 
 test('someone with only a browser joins from a link, and someone with the app approves a browser from it', async ({ browser }) => {
@@ -89,6 +90,8 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.getByTestId('auth-invitation').fill(await a.host.peers!.inviteLink({ hours: 1, once: true }));
     await page.getByTestId('auth-name').fill('Bo');
     await page.getByTestId('auth-join-continue').click();
+    // His identity and keys made in his browser (0174, step 2), sealed with his passkey for the server to keep unread.
+    await page.getByTestId('auth-lock-keys').click({ timeout: 60_000 });
     // His recovery key, shown once: made in his browser.
     await expect(page.getByTestId('auth-recovery-key')).toContainText('kuraa-recovery:', { timeout: 60_000 });
     await expect(page.getByTestId('auth-open')).toBeDisabled();
@@ -125,6 +128,27 @@ test('someone with only a browser joins from a link, and someone with the app ap
     }).toEqual([]);
     await page.getByTestId('auth-passkey').click();
     await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+
+    // Once the workspace is judged by rules 14 (Ada's computer says so), a change to who reads what, from his seat, is
+    // signed by his present key here: he confirms it with his passkey, which opens his keys (0174, step 2).
+    await expect.poll(() => page.evaluate(async () => {
+      const { workspaces } = (await (await fetch('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
+      return ((await (await fetch(`/w/${workspaces[0]!.id}/api/rules`)).json()) as { present?: boolean }).present === true;
+    }), { timeout: 30_000 }).toBe(true);
+    await page.getByTestId('file:plan.md').click();
+    await expect(page.getByTestId('editor')).toContainText('Bo counts birds.');
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-permissions').click();
+    const permissions = page.getByTestId('permissions-dialog');
+    await permissions.getByTestId('read-chosen').check();
+    await permissions.getByTestId('read-person:Ada').check();
+    await permissions.getByTestId('permissions-save').click();
+    const confirm = page.getByTestId('present-sign');
+    await expect(confirm.getByTestId('present-sign-what')).toHaveText('Change who reads a file or folder');
+    await confirm.getByTestId('present-sign-confirm').click();
+    await expect(confirm).toBeHidden();
+    await expect(permissions).toBeHidden();
+    await expect(page.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.');
 
     // Ada, at a browser of her own: the page shows a code, which her app approves (Settings › You › Sign in on a server).
     const adaWeb = await browser.newContext();

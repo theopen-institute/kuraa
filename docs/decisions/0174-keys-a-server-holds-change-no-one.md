@@ -4,7 +4,7 @@
 > in to it*, as [0170](0170-signing-in-to-a-server-from-a-browser.md) left room for. Changes what counts:
 > rules 14 ([docs/policy.md](../policy.md)), `PROTOCOL` 15.
 
-**Status: step 1 built; step 2 proposed.** Asked how the server and browser would hold keys, the owner
+**Status: built (steps 1 and 2).** Asked how the server and browser would hold keys, the owner
 was shown: a key a server holds marked as one, and only keys that need the person present (in the
 browser, unlocked by their passkey; on their own computer) able to change the workspace itself. *"If this
 is all set, move ahead with the server+browser key architecture."*
@@ -94,32 +94,70 @@ once the seat has marked itself, likewise).
 - **A seat made before this whose server never runs a version that marks it**: unmarked, it changes the
   workspace as before. The person approving the server again from the app marks it.
 
-## Step 2: the browser's keys, unlocked by the passkey (proposed)
+## Step 2: the browser's keys, unlocked by the passkey (built)
 
-For people who only use a browser, so their identity and a key that changes the workspace are never on
-the server in the clear:
+For people who only use a browser: their identity, and a key that changes the workspace, are never on the
+server in the clear.
 
-- **Their identity made in the browser**, as the recovery key is now (noble's Ed25519), its log's
-  inception signed there; the server keeps only its public log. The browser vouches for the seat's key,
-  marked.
-- **A present key**, made in the browser too: an ordinary signing key, vouched for unmarked, which signs
-  the operations that change the workspace.
-- **Both locked by the passkey** (WebAuthn's PRF extension: a secret only the authenticator can give,
-  through HKDF to an AES-GCM key), kept on the server as a sealed vault, one sealing per passkey. A
-  synced passkey gives the same secret wherever it is, so the vault opens in each browser it is in.
-  Adding a passkey needs one already unlocked. A passkey without PRF signs in, but cannot unlock: changes
-  to the workspace are then made from a browser whose passkey can.
-- **Signing at the browser.** A change to the workspace made on a seat is built by the seat (its
-  parents, as now), its bytes sent to the page (`428`, what to sign and with which key), signed there
-  with the present key after the passkey is used, and sent back: the seat checks it and makes it. The
-  unlocked keys are kept in the page's memory alone, never in storage (0173), and go with it.
-- **Recovering in the browser**: the rotation made there with the recovery key, which never leaves it;
-  the new identity key locked as above.
-- **Moving off the server**: someone whose identity a server keeps now (since 0170) is offered to move
-  it: their recovery key, in the browser, rotates it to a key made there, and the server's copy no longer
-  counts for anything new.
-- People with the desktop app make such changes there (as above), or later, the app approving a
-  browser could vouch for a present key made in it.
+### Made in the browser
+
+**Joining** from an invite link (the sign-in page, `apps/web/src/identity.ts`): the browser makes the
+identity's key, its recovery key and a **present key** (noble's Ed25519), and the identity's inception,
+exactly as the host makes one (`kel.ts`: the same bytes, its ID the same hash). The server, asked to join,
+gives the key its place there will have (`seatKey`, kept pending as an approval's is); the browser vouches
+for it **marked held**, and for the present key unmarked (the identity's signature and the key's own), and
+sends the server those, and the log: no secret half. The seat is of a third kind, `browser`
+(`seats/<id>/vouch.json`, `present.json`; no `person.json`): it says its key is theirs as a seat approved
+from the app does, and passes the present key's vouch on in each workspace (`Identity.passVouch`).
+
+### Sealed by the passkey
+
+Every passkey is made asking for WebAuthn's **PRF** extension (`extensions: { prf: {} }`: a security key
+gives a secret only to a passkey made asking). Right after joining, one more touch (**Keep my keys with
+this passkey**: a separate gesture, as Safari asks) gets the passkey's PRF secret for a fixed input
+(`PRF_SALT`), through HKDF-SHA-256 to an AES-GCM key, which seals the identity's key and the present key;
+the server keeps the sealing for that passkey's credential (`seats/<id>/vault.json`, `/auth/api/vault`),
+unread. A synced passkey gives the same secret wherever it is, so the keys open in each browser it is in.
+**Add a passkey** (Your sign-in…) opens them with one that has them and seals them again for the new one.
+Removing a passkey removes its sealing. A passkey without PRF signs in, and says it cannot keep keys:
+**Go on without** leaves that person able to write, not to change the workspace, until they recover with a
+passkey that can.
+
+### Signing a change there
+
+A change to the workspace made on such a seat (`makePolicy`, and an invite link's grant) is built by the
+seat as any (its parents) and signed by the present key, which only the page holds: the seat's
+`WaitingSigner` (`peers/present.ts`) holds it, with the change in words (`describeChange`: *Change who
+reads a file or folder*, *Make Bo a member of the workspace*…), at `GET /hub/api/signing`; the page, while
+it asks for a change (a request that is not a GET), looks there; finding one, it shows **Confirm with your
+passkey** (`PresentSign.vue`) and, confirmed, opens the keys with the passkey (`userVerification:
+required`), signs, and answers (`POST /hub/api/signing/<id>`), the signature checked against the key before
+the seat goes on. Cancelled, or two minutes passing: *Not confirmed with your passkey, so nothing was
+changed*. Opened keys are kept in the page's memory for five minutes, so changes in a row ask once, never
+in the browser's storage (0173). Background work (unlinking expired links) never asks: a held key leaves it
+to the others. `/api/rules` says `present` where this is how changes are made, `held` where they cannot be.
+
+### Recovering there
+
+The recovery key never leaves the browser: it reads the line, asks the server for the place's key
+(`/auth/api/recover/seat`), rotates the identity there (the recovery key becoming its key, a new recovery
+key committed to, the place's key kept), makes a new present key, and sends the log and the vouches. The
+server checks the log goes on from its own and keeps the place's key, drops every passkey, session and
+sealing, and a new passkey is made and sealed as on joining.
+
+**An identity a server kept** (0170, a `held` seat from 0.15) moves the same way: **Take it into my
+browser** (Your sign-in…), or recovering from a lost passkey. Its copy on the server is deleted, and, the
+identity rotated past it, counts for nothing new. Until its person does, such a seat is protected by step 1
+against a careless server, not a stolen disk.
+
+### Still so
+
+- **Someone with the Kuraa app** makes changes to the workspace there: their seat has no present key (the
+  app approving a browser could vouch for one made in it, later).
+- **A browser approved by four words** from another signed in (not with a passkey of its own that has the
+  keys) writes, but changes the workspace only from a browser whose passkey opens the keys.
+- **A server run against its people while they are signed in** serves the page that unlocks the keys.
+  This guards against a stolen disk, a leaked backup, or a later operator; not a hostile one at the time.
 
 ## Tests
 
@@ -131,3 +169,13 @@ switched off, they find it); `records.test.ts` (a seat from before marking itsel
 vouch, the mark not taken off, another key's mark not one, refused before made, made anyway counting for
 nothing); `web.test.ts` (a seat approved from the app held once its workspace is on rules 14, refused who
 reads what, its edit reaching the owner's computer).
+
+Step 2: `apps/web/test/identity.test.ts` (a log made in the browser resolves on the host, its ID the host's,
+rotated by its recovery key; its vouches, marked and not, read as the host's; sealed keys open with that
+passkey's secret alone); `web.test.ts` (joining with an identity made in the browser, refused unmarked, no
+secret half on the server; sealing kept for the seat's own passkeys only; a change to who reads what waiting
+for the present key, another key's signature refused, signed and made, on the owner's computer too;
+cancelled, nothing changed; recovering in the browser, old passkeys and sealings gone, the spent recovery
+key refused; a 0.15 seat keeping its person's identity taken into the browser, its copy gone);
+`signin.spec.ts`, in Chromium with a virtual authenticator with PRF: joining, the keys sealed, signing in
+again, changing who reads the plan, confirmed with the passkey.

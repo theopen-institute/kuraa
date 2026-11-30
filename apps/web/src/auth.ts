@@ -5,7 +5,8 @@
 // approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
-import { newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { identityId, incept, keyFromSecret, newKey, rotate, seal, sealingKey, unlock, unseal, vouchFor, vouchPresent, type KeyEvent, type Sealed, type Unsealed } from './identity.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
@@ -148,6 +149,10 @@ function makePasskey(pairing: string, name: string, options: PublicKeyCredential
 }
 
 // --- Joining from an invite link (someone who only uses a browser) -----------
+//
+// Their identity is made here (0174, step 2): its key, a recovery key kept by them, and a present key that signs
+// changes to the workspace; the server is given only their public halves and what they sign, and keeps the keys
+// only as this browser seals them with the passkey.
 
 function join(): void {
   const err = errorLine();
@@ -155,15 +160,22 @@ function join(): void {
   const name = el('input', { id: 'name', autocomplete: 'name', dataset: { testid: 'auth-name' } });
   const go = button('Continue', () => undefined, { primary: true, testid: 'auth-join-continue' });
   go.onclick = busy(go, err, async () => {
-    if (!link.value.trim() || !name.value.trim()) throw new Error('Your invite link and your name, please.');
-    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/join', { invitation: link.value.trim(), name: name.value.trim(), shared });
+    const who = name.value.trim();
+    if (!link.value.trim() || !who) throw new Error('Your invite link and your name, please.');
+    const { ask, options, seatKey } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; seatKey: string }>('/join', { invitation: link.value.trim(), name: who, shared });
     const response = await startRegistration({ optionsJSON: options });
-    // Made here, kept by you: only its public half goes to the server.
-    const key = await newRecoveryKey();
+    // Made here, kept by you: only their public halves, and what they sign, go to the server.
+    const identity = await newKey();
+    const recovery = await newKey();
+    const present = await newKey();
+    const icp = await incept(identity, recovery.publicKey);
+    const id = await identityId(icp);
+    const seatVouch = await vouchFor(identity, id, [icp], who, seatKey, true);
+    const pv = await vouchPresent(identity, id, [icp], who, present);
     show(el('h1', { textContent: 'Joining…' }), el('p', { className: 'muted', textContent: 'Copying the workspace to your place on this server. This can take a moment.' }));
     try {
-      const done = await call<{ name: string; events: unknown[] }>('/join/finish', { ask, response, recovery: key.publicKey });
-      saveRecoveryKey(done.name, key, done.events, 'Joined');
+      const done = await call<{ name: string; credential: string }>('/join/finish', { ask, response, events: [icp], seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
+      lockKeys(done.credential, { v: 1, id, identity: identity.secretKey, present: present.secretKey }, () => saveRecoveryKey(done.name, recovery, [icp], 'Joined'));
     } catch (e) {
       join();
       document.querySelector('.error')!.textContent = (e as Error).message;
@@ -176,6 +188,33 @@ function join(): void {
     el('label', { htmlFor: 'name', textContent: 'Your name, as others will see it' }), name,
     el('div', { className: 'stack' }, go, err),
     button('Back', start, { link: true }),
+  );
+}
+
+/**
+ * Your keys sealed by the passkey just made (0174, step 2): its PRF secret, given with one more touch, so the
+ * server keeps them only as it cannot read them. A passkey without PRF cannot: then changes to who is in the
+ * workspace and who reads what wait for one that can (or the Kuraa app).
+ */
+function lockKeys(credential: string, keys: Unsealed, then: () => void): void {
+  const err = errorLine();
+  const go = button('Keep my keys with this passkey', () => undefined, { primary: true, testid: 'auth-lock-keys' });
+  go.onclick = busy(go, err, async () => {
+    const got = await unlock([credential]);
+    if (!got) {
+      err.textContent = 'This passkey cannot keep keys here (it has no PRF). You can still sign in and write; changing who is in the workspace or who reads what needs a passkey that can, or the Kuraa app.';
+      skip.hidden = false;
+      return;
+    }
+    await call('/vault', { credential: got.credential, sealed: await seal(await sealingKey(got.prf), keys) });
+    then();
+  });
+  const skip = button('Go on without', then, { link: true, testid: 'auth-lock-skip' });
+  skip.hidden = true;
+  show(
+    el('h1', { textContent: 'Keep your keys with your passkey' }),
+    el('p', { textContent: 'Changes to who is in a workspace and who reads what are signed by a key of yours, made in this browser. Your passkey locks it, so this server keeps it without being able to use it.' }),
+    el('div', { className: 'stack' }, go, err, skip),
   );
 }
 
@@ -208,22 +247,44 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 }
 
 // --- A lost passkey, replaced with the recovery key --------------------------
+//
+// Recovered here (0174, step 2): the recovery key, which never leaves this browser, becomes the identity's key, a
+// new recovery key and present key are made, and the server is given the identity's log and what they sign. An
+// identity the server kept before (0170) leaves it so.
 
-function recover(): void {
+/** A recovery key's line: whose identity, the key, the identity's log. */
+function readLine(text: string): { name: string; secretKey: string; events: KeyEvent[] } {
+  const m = /^kuraa-recovery:([A-Za-z0-9_-]+)$/.exec(text.trim());
+  if (!m) throw new Error('Your recovery key starts with kuraa-recovery:');
+  try {
+    const v = JSON.parse(atob(m[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { name?: unknown; secretKey?: unknown; events?: unknown };
+    if (typeof v.name === 'string' && typeof v.secretKey === 'string' && Array.isArray(v.events) && v.events.length) return { name: v.name, secretKey: v.secretKey, events: v.events as KeyEvent[] };
+  } catch { /* below */ }
+  throw new Error('This recovery key is damaged');
+}
+
+function recover(o: { heading?: string; about?: string } = {}): void {
   const err = errorLine();
   const line = el('textarea', { id: 'line', placeholder: 'kuraa-recovery:…', spellcheck: false, dataset: { testid: 'auth-recovery-line' } });
   const go = button('Continue', () => undefined, { primary: true, testid: 'auth-recover-continue' });
   go.onclick = busy(go, err, async () => {
-    if (!line.value.trim().startsWith('kuraa-recovery:')) throw new Error('Your recovery key starts with kuraa-recovery:');
-    // The next one, made here like the first: only its public half is sent.
-    const next = await newRecoveryKey();
-    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string; events: unknown[] }>('/recover', { line: line.value.trim(), next: next.publicKey, shared });
+    const was = readLine(line.value);
+    const key = await keyFromSecret(was.secretKey);
+    const id = await identityId(was.events[0] as Extract<KeyEvent, { t: 'icp' }>);
+    const { seatKey } = await call<{ seatKey: string }>('/recover/seat', { id });
+    // The next recovery key, and a new present key, made here like the first: only their public halves are sent.
+    const next = await newKey();
+    const present = await newKey();
+    const events = [...was.events, await rotate(was.events, key, next.publicKey, [seatKey])];
+    const seatVouch = await vouchFor(key, id, events, was.name, seatKey, true);
+    const pv = await vouchPresent(key, id, events, was.name, present);
+    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string }>('/recover', { events, seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof }, shared });
     const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
     const err2 = errorLine();
     make.onclick = busy(make, err2, async () => {
       const response = await startRegistration({ optionsJSON: r.options });
-      await call('/recover/finish', { ask: r.ask, response });
-      saveRecoveryKey(r.name, next, r.events, 'Recovered');
+      const done = await call<{ credential: string }>('/recover/finish', { ask: r.ask, response });
+      lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, () => saveRecoveryKey(r.name, next, events, 'Recovered'));
     });
     show(
       el('h1', { textContent: `Recovered, ${r.name}` }),
@@ -232,8 +293,8 @@ function recover(): void {
     );
   });
   show(
-    el('h1', { textContent: 'Use your recovery key' }),
-    el('p', { className: 'muted', textContent: 'For someone whose identity this server keeps (you joined here from an invite link). If you use the Kuraa app, recover your identity there, then sign in from it.' }),
+    el('h1', { textContent: o.heading ?? 'Use your recovery key' }),
+    el('p', { className: 'muted', textContent: o.about ?? 'For someone who joined this server from an invite link. It stays in this browser: the server never sees it. If you use the Kuraa app, recover your identity there, then sign in from it.' }),
     el('label', { htmlFor: 'line', textContent: 'Recovery key' }), line,
     el('div', { className: 'stack' }, go, err),
     button('Back', start, { link: true }),
@@ -244,6 +305,22 @@ function recover(): void {
 
 interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean }
 
+/** Give a new passkey your keys (0174): opened with one that has them, then sealed with the new one's PRF secret. */
+async function keysFor(credential: string, err: HTMLElement): Promise<void> {
+  const { sealed } = await call<{ sealed: Record<string, Sealed> }>('/vault');
+  const ids = Object.keys(sealed);
+  if (!ids.length) return;
+  const old = await unlock(ids);
+  if (!old) throw new Error('That passkey cannot open your keys here: use one that does');
+  const keys = await unseal(await sealingKey(old.prf), sealed[old.credential]!);
+  const fresh = await unlock([credential]);
+  if (!fresh) {
+    err.textContent = 'The new passkey signs you in, but cannot keep keys here (it has no PRF).';
+    return;
+  }
+  await call('/vault', { credential, sealed: await seal(await sealingKey(fresh.prf), keys) });
+}
+
 async function account(): Promise<void> {
   const me = await call<Me>('/me');
   const err = errorLine();
@@ -252,7 +329,9 @@ async function account(): Promise<void> {
   add.onclick = busy(add, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {});
     const response = await startRegistration({ optionsJSON: options });
-    await call('/passkeys/finish', { ask, response });
+    const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask, response });
+    // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
+    if (me.kind === 'browser') await keysFor(credential, err);
     await account();
   });
   const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
@@ -275,6 +354,12 @@ async function account(): Promise<void> {
     ))),
     // Not on a shared computer: a passkey made here would be left on it.
     me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add passkeys from a computer or phone of your own.' }) : add,
+    // An identity this server kept (0170), taken into the browser with the recovery key (0174, step 2).
+    ...(me.kind === 'held' ? [
+      el('h2', { textContent: 'Your identity' }),
+      el('p', { className: 'muted', textContent: 'This server keeps your identity, so whoever runs it could change who is in your workspaces in your name. Take it into your browser with your recovery key: it never comes here.' }),
+      button('Take it into my browser', () => recover({ heading: 'Take your identity into your browser', about: 'Your recovery key stays in this browser. Afterwards your keys are locked by your passkey, and this server cannot change who is in a workspace in your name. You are signed out everywhere, and make a new passkey.' }), { testid: 'auth-take-identity' }),
+    ] : []),
     el('h2', { textContent: 'Approve a browser' }),
     el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
     el('div', { className: 'row' }, code, approve),

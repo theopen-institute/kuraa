@@ -12,6 +12,7 @@ import { browserStorage } from '@kuraa/feature-kit/storage';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
+import { signPresent } from './present.js';
 
 export interface ResolvedShell {
   shell: Shell;
@@ -81,6 +82,8 @@ export function resolveShell(): ResolvedShell {
           shared,
           account: () => location.assign('/auth/account'),
           signOut: out,
+          // Their identity in this browser (0174, step 2): changes to the workspace signed here, opened by the passkey.
+          ...(who.keys ? { signPresent } : {}),
         },
       },
       overrides: { hostUrl: location.origin, token: 'signed-in' },

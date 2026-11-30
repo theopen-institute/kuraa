@@ -24,9 +24,10 @@ import type { Git } from '../git.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
+import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
 
 export interface Member {
@@ -1135,12 +1136,38 @@ export class Identity {
     const policy = op.t === 'genesis' ? null : await this.policy();
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
-    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: not made.
-    if (policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.isHeld(key.publicKey.toString('hex')))) throw new Error(HELD_HERE);
     const parents = policy?.heads ?? [];
-    const e = makeOp(ws.id, op, parents, key);
+    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: signed instead
+    // by its person's present key, in their browser, once they confirm it (step 2); with none, not made.
+    const held = !!policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.isHeld(key.publicKey.toString('hex')));
+    if (held && !this.present) throw new Error(HELD_HERE);
+    const e = held ? await this.presentEntry(ws.id, op, parents) : makeOp(ws.id, op, parents, key);
     await this.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;
+  }
+
+  /**
+   * A seat's person's present key (0174, step 2): what this device's own key, held by a server, may not sign of the
+   * workspace's changes, it asks their browser to, once they confirm. Null: none (signed in from the Kuraa app).
+   */
+  present: PresentSigner | null = null;
+
+  /** An operation signed by the present key: its message sent to the person's page, the signature checked. */
+  private async presentEntry(workspace: string, op: PolicyOp, parents: string[]): Promise<PolicyEntry> {
+    const present = this.present!;
+    const sorted = [...new Set(parents)].sort();
+    const message = policyMessage(workspace, op, sorted, present.key);
+    const names = new Map((await this.people()).map((p) => [p.key, p.name]));
+    const proof = await present.sign(message, describeChange(op, (id) => names.get(id) ?? null));
+    if (!crypto.verify(message, Buffer.from(proof, 'hex'), Buffer.from(present.key, 'hex'))) throw new Error(NOT_CONFIRMED);
+    return { id: opHash(workspace, op, sorted, present.key), op, parents: sorted, signer: present.key, proof };
+  }
+
+  /** Say in this workspace that a present key is its person's (0174, step 2): their identity's word and the key's own, given. */
+  async passVouch(v: PresentVouch): Promise<void> {
+    if (!(await this.workspace())) return;
+    if ((await this.records()).some((r) => r.kind === 'vouch' && r.subject === v.key && r.person === v.person && r.personKey === v.personKey && r.name === v.name && !r.held)) return;
+    await this.decide('vouch', v.key, { person: v.person, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: v.keyProof });
   }
 
   /**
@@ -1612,10 +1639,12 @@ export class Identity {
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
       if (!isGroupName(group)) throw new Error('Not a group');
-      const signer = grant.key.publicKey.toString('hex');
+      // A link a key a server holds granted (0174) would let no one in: granted by the person's present key, in their
+      // browser, once they confirm it (step 2); with none, not made.
+      const heldGrant = policy.rulesVersion >= 14 && (await this.isHeld(grant.key.publicKey.toString('hex')));
+      if (heldGrant && !this.present) throw new Error(HELD_HERE);
+      const signer = heldGrant ? this.present!.key : grant.key.publicKey.toString('hex');
       const who = this.who(await this.records()).personOf.get(signer)?.key ?? null;
-      // A link a key a server holds made (0174) would let no one in.
-      if (policy.rulesVersion >= 14 && (await this.isHeld(signer))) throw new Error(HELD_HERE);
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
@@ -1629,7 +1658,10 @@ export class Identity {
       // carries, signs the joiner's signing key. One who only sees the link (a device it is shown to) cannot.
       linkKeys = crypto.keyPair();
       const linkKey = linkKeys.publicKey.toString('hex');
-      granted = { group, role, genesis, granter: signer, linkKey, signature: crypto.sign(boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : ''), grant.key.secretKey).toString('hex') };
+      const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
+      const signature = heldGrant ? await this.present!.sign(granting, describeChange({ t: 'invite' }, () => null)) : crypto.sign(granting, grant.key.secretKey).toString('hex');
+      if (heldGrant && !crypto.verify(granting, Buffer.from(signature, 'hex'), Buffer.from(signer, 'hex'))) throw new Error(NOT_CONFIRMED);
+      granted = { group, role, genesis, granter: signer, linkKey, signature };
     }
     const through = await this.cameInThrough();
     // Its own topic, not the workspace's secret: whoever holds the link finds the members by it
@@ -1756,6 +1788,8 @@ export class Identity {
    */
   async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
     if (!(await this.workspace()) || !(await this.pin()) || !(await this.policy()).founded) return;
+    // Not by a key a server holds (0174): it would ask its person to confirm what they never asked for.
+    if ((await this.policy()).rulesVersion >= 14 && (await this.isHeld(key.publicKey.toString('hex')))) return;
     const records = await this.records();
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));

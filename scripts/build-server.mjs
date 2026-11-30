@@ -98,6 +98,8 @@ for (const pkg of NATIVE) {
   }
 }
 cpSync(web, join(dir, 'web'), { recursive: true });
+// The host's own files read at run time (its font for what it draws into PDFs: 0181), beside the bundle.
+cpSync(join(ROOT, 'packages/host/assets'), join(dir, 'assets'), { recursive: true });
 // pandoc.wasm, with its licence, and Typst's (typst.ts) with its fonts, where @kuraa/render-pandoc looks
 // beside the bundle (render/): Markdown rendered without Podman (0107, 0113), the same on every platform.
 const fetched = (p) => !p.endsWith('.kuraa-fetched');

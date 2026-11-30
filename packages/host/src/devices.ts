@@ -18,6 +18,7 @@ import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';
+import { withComments, type SentComment } from './device-comments.js';
 
 interface Kept {
   credential: string;
@@ -187,9 +188,10 @@ const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').rep
 
 /**
  * Send a document's latest PDF to a device: into `<workspace name>/` in the device's own place, named by its title
- * and when, with where it came from written into it. Throws, in words, where it cannot be.
+ * and when, with where it came from written into it; with its comments drawn in, where they are given (step 4:
+ * device-comments.ts). Throws, in words, where it cannot be.
  */
-export async function sendDocument(host: Host, device: Device, path: string): Promise<SentItem> {
+export async function sendDocument(host: Host, device: Device, path: string, comments?: SentComment[]): Promise<SentItem & { inMargin?: number; atEnd?: number }> {
   const connection = await personDevices((m) => host.log(m)).connection(device);
   if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
   if (!connection.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
@@ -200,6 +202,8 @@ export async function sendDocument(host: Host, device: Device, path: string): Pr
   const now = new Date();
   const made = await host.renders.madeFrom(path, 'pdf');
   const stamped = await withOrigin(new Uint8Array(pdf), { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: now.toISOString() });
-  const name = `${nameable(await titleOf(host, path))} · ${sentStamp(now)}`;
-  return connection.send.send(stamped, 'pdf', name, [nameable(host.name)]);
+  const drawn = comments?.length ? await withComments(stamped, comments) : null;
+  const name = `${nameable(await titleOf(host, path))}${drawn ? ' (with comments)' : ''} · ${sentStamp(now)}`;
+  const item = await connection.send.send(drawn?.pdf ?? stamped, 'pdf', name, [nameable(host.name)]);
+  return drawn ? { ...item, inMargin: drawn.inMargin, atEnd: drawn.atEnd } : item;
 }

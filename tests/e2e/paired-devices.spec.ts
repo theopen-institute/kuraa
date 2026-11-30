@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type Device, type Renderer, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { originOf } from '../../packages/host/src/devices.js';
+import { lineText, pdfText } from '../../packages/host/src/pdf-text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 
@@ -243,4 +244,28 @@ test('a sync on the device brings its new marks into the open document, unasked'
   for (const fn of [...HEARING]) fn();
   await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
   await expect(marks).toContainText('After the “flood”');
+});
+
+test('the document sent again with its comments: rendered, the comments drawn in, said where it went', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await page.getByTestId('editor').locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const before = SENT.length;
+  await panel.getByTestId('annotations-send-to-tablet').click();
+  await expect(panel.getByTestId('annotations-send-status')).toContainText(/Sent to your Tablet: Field Note \(with comments\) · .*, with 2 comments \(1 on a page at the end\)\./);
+  expect(SENT).toHaveLength(before + 1);
+  // This PDF (a page with no text) has no passage to place them by: the comment on the document on a page at the end,
+  // the highlight kept with nothing written left out (it has nothing to say there).
+  const sent = SENT.at(-1)!;
+  expect(sent.item.name).toMatch(/^Field Note \(with comments\) · /);
+  const pages = await pdfText(sent.file);
+  const end = pages.at(-1)!.lines.map((l) => lineText(l));
+  expect(end[0]).toBe('Comments');
+  expect(end).toContain('[1] On the document');
+  expect(end).toContain('Ana Lima: Page 1');
+  expect((await originOf(sent.file))?.path).toBe('paper.md');
 });

@@ -35,7 +35,9 @@
 //   (motivation `highlighting`), drawn and replied to as a comment is. Ink made
 //   there (step 3) the same: its drawing shown; kept, a comment of yours whose
 //   body is the drawing, on the words it is over or beside, or on the document,
-//   saying where it was.
+//   saying where it was. Send to reMarkable with comments (step 4) renders the
+//   document as a PDF and sends it with the comments shown here drawn in: on the
+//   tablet, highlights on their passages and the comments beside them.
 //
 // Yours are in the room, changed live; everyone else's are in the room while a
 // device of theirs is, else read from their files and found again by quote.
@@ -43,7 +45,7 @@
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { browserStorage, defineClientFeature, type DeviceMark, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, defineClientFeature, type DeviceMark, type DeviceView, type SentComment, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, imageOf, isInline, isPoint, kindOf, readPage, shownText, textOf, type About, type Item } from './format.js';
 import { S } from './strings.js';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
@@ -198,6 +200,25 @@ function keepMark(store: Store, mark: DeviceMark): boolean {
   state.update({ set: { [mark.id]: (p ? { item, from: state.anchorAt(p.from, 1), to: state.anchorAt(p.to, -1) } : { item }) as unknown as Json } });
   store.marksPlaced = null;
   return true;
+}
+
+/**
+ * The document's threads as they are sent with it to a device (step 4): each comment or highlight kept, on its
+ * passage or the document, with its replies; one whose passage is gone goes too, and is said to be not found.
+ */
+function threadsToSend(ctx: FeatureClientContext, all: readonly Shown[]): SentComment[] {
+  const replies = new Map<string, Shown[]>();
+  for (const a of all) if (a.kind === 'reply' && a.about?.kind === 'annotation') replies.set(a.about.id, [...(replies.get(a.about.id) ?? []), a]);
+  return all.filter((a) => threaded(a.kind)).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
+    const text = textOf(a.item);
+    return {
+      quote: a.about?.kind === 'passage' && a.about.exact ? { exact: a.about.exact, prefix: a.about.prefix, suffix: a.about.suffix } : null,
+      by: whoMade(ctx, a).name,
+      text: text || shownText(a.item),
+      ...(a.kind === 'highlight' && !text ? { highlightOnly: true } : {}),
+      replies: (replies.get(a.id) ?? []).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))).map((r) => ({ by: whoMade(ctx, r).name, text: shownText(r.item) })),
+    };
+  });
 }
 
 /** An annotation's drawing, shown as an image under its text, where it has one. */
@@ -1394,10 +1415,53 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
    * nor, 0136, to whatever else the document's store tells of: a passage pointed at, a card opened at the text).
    */
   let shownAs = '';
+  // Devices to send the document to with its comments (step 4): those paired here that take a PDF.
+  let sendable: DeviceView[] = [];
+  let sending: string | null = null;
+  const loadSendable = () => {
+    let devices: FeaturePanelContext['host']['devices'];
+    try {
+      devices = pctx.host.devices;
+    } catch {
+      devices = undefined;
+    }
+    void devices?.list().then((l) => {
+      sendable = l.filter((d) => d.formats.includes('pdf'));
+      draw();
+    }, () => undefined);
+    return devices?.onChange(loadSendable);
+  };
+  const stopSendable = loadSendable();
+  /** Render the document as a PDF (as Export does), then send it with its comments drawn in. */
+  async function sendWithComments(d: DeviceView) {
+    const s = store;
+    const view = pctx.view();
+    const path = pctx.path();
+    if (!s || !view || !path) return;
+    sending = `Rendering ${path.slice(path.lastIndexOf('/') + 1)} as a PDF…`;
+    draw();
+    try {
+      let state = await pctx.host.renders.render(path, 'pdf');
+      for (let i = 0; state.state === 'rendering' && i < 600; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'pdf') ?? state;
+      }
+      if (state.state !== 'done') throw new Error(state.message || 'The PDF could not be made.');
+      const comments = threadsToSend(pctx, collect(s, view.state.doc));
+      sending = `Sending to your ${d.label}…`;
+      draw();
+      const r = await pctx.host.devices!.send(d.id, path, comments);
+      const n = comments.length;
+      sending = `Sent to your ${d.label}: ${r.name}, in ${['Kuraa', ...r.folder].join(' / ')}, ${n === 1 ? 'with its comment' : `with ${n} comments`}${r.atEnd ? ` (${r.atEnd} on a page at the end)` : ''}.`;
+    } catch (e) {
+      sending = pctx.explain(e).text;
+    }
+    draw();
+  }
   const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
     pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
-    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote,
+    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending,
   ]);
   /** The document's store told of something: drawn again only if what is shown changed. */
   const told = () => draw(false);
@@ -1447,6 +1511,18 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       tell(s);
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
+
+    // Send the document to a device with its comments (step 4).
+    if (sendable.length && state) {
+      const row = el('div', { cls: 'kuraa-bar kuraa-send', testid: 'annotations-send' });
+      for (const d of sendable) {
+        const b = button(`Send to ${d.label} with comments`, () => void sendWithComments(d), `annotations-send-to-${d.id}`);
+        b.title = `Render the document as a PDF and send it to your ${d.label}, with the comments shown here drawn in: highlights on their passages, the comments beside them`;
+        row.append(b);
+      }
+      body.append(row);
+      if (sending) body.append(el('p', { cls: 'kuraa-note', text: sending, testid: 'annotations-send-status' }));
+    }
 
     // Marks made on a device on what was sent of this document (0181): yours alone, in no file, until kept.
     const keptIds = new Set(all.map((a) => a.id));
@@ -1607,6 +1683,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   const off = pctx.onDocument(() => draw(false));
   return () => {
     off();
+    stopSendable?.();
     if (store) store.listeners.delete(told);
     body.remove();
   };
@@ -2112,8 +2189,9 @@ function forWorkspace(ctx: FeatureClientContext): () => void {
 
 export const annotationsClient = defineClientFeature({
   id: 'annotations',
-  // Marks made on a device (0181), shown as the person's own layer and kept as highlights.
-  uses: ['devices'],
+  // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
+  // with its comments (rendered first).
+  uses: ['devices', 'renders'],
   activate: forWorkspace,
   editor,
   helpGroup: 'Comments and coding',

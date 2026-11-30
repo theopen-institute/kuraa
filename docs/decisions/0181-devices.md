@@ -1,7 +1,7 @@
 # 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
-**Status: steps 1 to 3 built** (sending; highlights shown and kept; ink shown and kept: see *Step 1, as
-built*, *Step 2, as built* and *Step 3, as built*); steps 4 and 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
+**Status: steps 1 to 4 built** (sending; highlights shown and kept; ink shown and kept; comments sent with
+a document: see *Step 1, as built* to *Step 4, as built*); step 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
 *"let's do what we can before filing a bug report. Keep moving forward with whatever else is missing."* The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
@@ -519,6 +519,49 @@ long; and a notebook's files, for captures.
   page), and the browser test (ink listed with its drawing, kept on the document, its drawing in the
   person's file as sent).
 
+## Step 4, as built
+
+The owner, asked how comments should appear in the PDF (footnotes at the passage, numbers in the margin
+with a list at the end, or PDF sticky-note annotations): *PDF sticky-note annotations*. Tried first on
+their tablet (`spikes/remarkable/annotations.ts`: a sticky note, a highlight with a comment, a text box,
+each with its appearance drawn), they said: the sticky note's box shows, *"but nothing happens if I click
+on it"*; the highlight shows (*"tapping doesn't do anything"*); the text box's words show. So a
+reMarkable draws an annotation's appearance and opens nothing. The comments are PDF annotations, as
+chosen, of the kinds whose appearance says it all:
+
+- **Each comment on a passage**: a Highlight annotation on it (one rectangle a line, see-through) and a
+  FreeText annotation beside it in the margin, its appearance the comment and its replies written
+  (*Ana: …*, *↳ Ben: …*), in the right margin unless the left is clearly wider, as near its passage's
+  top as the boxes above it let it be. Each also holds the comment whole as its text (`Contents`), so a
+  desktop reader shows it as a comment too.
+- **Where the margin is full**, a number in the margin by the passage, the comment on a page of comments
+  added at the end, saying where it was. **A comment on the whole document**, or one whose passage is
+  not in this version, goes there too (*On "…" (not found in this version)*, *On the document*). A
+  highlight kept with nothing written is only highlighted.
+- **Finding a passage in the PDF**: the reverse of placing a highlight (both read as a reader sees
+  them, exactly or approximately). Where characters are in the PDF is now guessed by a serif font's
+  widths across each run of text (Times Roman's, from pdf-lib's own metrics), not all alike, so a
+  passage's highlight starts and ends where it does (and ink is placed a little better).
+- **The writing's font**: DejaVu Sans (`packages/host/assets/fonts`, with its licence: Latin, Greek,
+  Cyrillic, Armenian, Georgian and more), embedded as far as used (pdf-lib with `@pdf-lib/fontkit`),
+  copied beside the bundled host by the desktop app's and the server's builds. What it cannot draw
+  faithfully is drawn as *[…]*: a character it has no glyph for (Chinese, say), and writing from right to
+  left (Arabic, Hebrew), which a PDF drawn glyph by glyph neither joins nor turns. The comment is whole
+  in the annotation's text. (Footnotes, rendered by Typst, would draw every script; they were not chosen.)
+- **Sending**: `POST /api/devices/send` takes the comments (bounded), and the host draws them into the PDF
+  after writing its origin; the name on the tablet says *(with comments)*. The Comments panel, whose the
+  comments are, offers **Send to reMarkable with comments** for each device paired that takes a PDF: it
+  renders the document as a PDF (as Export does), gathers its threads as the panel shows them (each
+  comment and highlight kept, with its replies; one whose passage is gone too), sends them, and says
+  where it went and how many are on the page at the end. Export's own **Send** sends the document alone.
+- **pdf.js bundled**: its worker is now imported by the host (pdf.js uses one already loaded), as pdf.js
+  in Node otherwise imports it from beside its own file, which is gone once the host is bundled into one
+  (the desktop app, the server). Shown by bundling the reading of a PDF's text with esbuild and running it.
+- **Tests**: the drawing's (5: highlights and boxes on the field note, each comment whole in its
+  annotation, the page at the end, a full margin, what is drawn as […]), a browser test sending from the
+  Comments panel (its comments on the page at the end of a PDF with no text to place them by), and the
+  owner's tablet: the field note with seven comments sent to `Kuraa/Spike`.
+
 ## The build order
 
 1. *Built.* **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
@@ -534,7 +577,7 @@ long; and a notebook's files, for captures.
    feature (shown, listed, replied to), ids from the tablet's.
 3. *Built.* **Ink shown, and kept when chosen.** Grouping strokes, the units turned into points, SVG, placing
    by the PDF's text, the whole-document fallback; kept, a comment with an image body.
-4. **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
+4. *Built.* **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
    PDF's margins (or as PDF annotations) when it is sent again, so the thread goes on, on the tablet.
 5. **Captures: notebooks into the workspace, one way.** A notebook in a folder chosen becomes a new
    document: its typed text as Markdown (headings, bold, lists, from the text's format codes), its

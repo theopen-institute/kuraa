@@ -8,12 +8,14 @@
 //   GET    /api/devices          the devices, whose account each reaches (never the pairing), and what each can do
 //   POST   /api/devices/pair     { device, code }: paired, and kept on this computer
 //   DELETE /api/devices/pair     ?device=: the pairing removed, with what the component remembered
-//   POST   /api/devices/send     { device, path }: the document's latest PDF (a folder compiled: its path ending
-//                                in `/`) sent to the device: where it went
+//   POST   /api/devices/send     { device, path, comments? }: the document's latest PDF (a folder compiled: its path
+//                                ending in `/`) sent to the device, with the comments given drawn in (step 4):
+//                                where it went
 //   GET    /api/devices/marks    ?path=&fresh=: the marks made on what was sent of a document (step 2: highlights),
 //                                each placed in its text as it is now; read from the devices, written nowhere
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
+import { z } from 'zod';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
@@ -25,6 +27,15 @@ const route = (method: Route['method'], path: string, handle: Route['handle']): 
 const NOT_HERE = 'Devices are paired with your own account, only on the computer running this host, while it is not open to the network.';
 
 const devices = (host: Host) => personDevices((m) => host.log(m));
+
+/** Comments to draw into what is sent (step 4), as the annotations feature gives them: bounded, as any request is. */
+const Comments = z.array(z.object({
+  quote: z.object({ exact: z.string().min(1).max(20_000), prefix: z.string().max(200).optional(), suffix: z.string().max(200).optional() }).nullable(),
+  by: z.string().max(200),
+  text: z.string().max(20_000),
+  highlightOnly: z.boolean().optional(),
+  replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000) })).max(500),
+})).max(2_000).optional();
 
 function personal(host: Host): void {
   if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
@@ -83,12 +94,12 @@ export const deviceRoutes: Route[] = [
 
   route('POST', '/api/devices/send', async ({ host, req, res }) => {
     personal(host);
-    const b = await readChecked(req, body({ device: given('device'), path: given('path') }));
+    const b = await readChecked(req, body({ device: given('device'), path: given('path'), comments: Comments }));
     const device = deviceOf(host, b.device);
     const path = pathOf(host, b.path);
     try {
-      const item = await sendDocument(host, device, path);
-      send(res, 200, { name: item.name, folder: item.folder, device: device.label });
+      const item = await sendDocument(host, device, path, b.comments);
+      send(res, 200, { name: item.name, folder: item.folder, device: device.label, ...(item.inMargin !== undefined ? { inMargin: item.inMargin, atEnd: item.atEnd } : {}) });
     } catch (e) {
       throw new HttpError(422, (e as Error).message);
     }

@@ -194,7 +194,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const r = await api.value.pairedDevices();
         return r.devices.filter((d) => d.account && d.send).map((d) => ({ id: d.id, label: d.label, formats: d.send!.formats }));
       },
-      send: (device, path) => api.value.sendToDevice(device, path),
+      send: (device, path, comments) => api.value.sendToDevice(device, path, comments),
       marks: (path, fresh) => api.value.deviceMarks(path, fresh),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);

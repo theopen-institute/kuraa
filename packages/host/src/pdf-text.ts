@@ -3,6 +3,10 @@
 // read with pdf.js (6: it evaluates nothing of a PDF). Only the text's positions: nothing of the PDF is shown or run
 // (no fonts fetched, no scripts evaluated).
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+// pdf.js's worker, loaded here rather than by pdf.js (which, in Node, imports it by a path beside its own file: gone
+// once the host is bundled into one, as the desktop app's is). pdf.js uses a worker it finds already loaded.
+import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker ??= pdfjsWorker;
 import { Encodings, Font, FontNames } from '@pdf-lib/standard-fonts';
 
 /** A character's width in Times Roman's metrics (thousandths of the size), or an average one's where it has none. */

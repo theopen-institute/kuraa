@@ -686,6 +686,18 @@ export interface DeviceView {
   formats: string[];
 }
 
+/**
+ * A comment to draw into what is sent (0181, step 4): on a passage (as an annotation names it) or the document, by
+ * whom, its text, its replies. A highlight kept with nothing written: `highlightOnly`.
+ */
+export interface SentComment {
+  quote: { exact: string; prefix?: string; suffix?: string } | null;
+  by: string;
+  text: string;
+  highlightOnly?: boolean;
+  replies: { by: string; text: string }[];
+}
+
 /** A mark made on a device on what was sent of a document (0181, step 2). */
 export interface DeviceMark {
   /** Its id, the same on every computer: what an annotation made of it is called. */
@@ -718,7 +730,7 @@ export interface DeviceService {
    * Send a document's latest PDF (render it first), or a folder's compiled (its path ending in `/`, the top level
    * `/`), to a device: what it is called there, in which folder. Rejects, saying why, where it cannot be.
    */
-  send(device: string, path: string): Promise<{ name: string; folder: string[]; device: string }>;
+  send(device: string, path: string, comments?: SentComment[]): Promise<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>;
   /**
    * The marks made on what was sent of a document (0181, step 2: highlights), from every device paired that gives
    * them, each placed in the document's text as it is now: the person's alone, read from the devices, written

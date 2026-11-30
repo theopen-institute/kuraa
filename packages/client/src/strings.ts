@@ -98,6 +98,8 @@ export const S = {
 
   app: {
     title: 'Kuraa',
+    /** Above a document in a set (0167): the folders it is in, to go back to. */
+    documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
     /** Opens the update's release notes in the browser (0143). */
@@ -108,7 +110,7 @@ export const S = {
     noneOpen: 'None of this host’s workspaces can be opened now.',
     addWorkspace: 'Add a workspace…',
     openFolder: 'Open a folder…',
-    /** The quiet button where the sidebar was, while it is hidden (0167). */
+    /** The quiet button where the sidebar was, while it is hidden (0168). */
     showNavigation: 'Show the sidebar',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
     noType: (path: string) => `Kuraa cannot open ${path}: no kind of document it knows uses this name.`,

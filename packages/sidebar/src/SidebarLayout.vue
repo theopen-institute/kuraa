@@ -4,7 +4,7 @@
 // workspaces), and at the row's end ＋, a new document, with ▾ for the core's
 // menu (new files and folders, what the views add, Settings); below, the
 // workspace's search field, the header's width. Before the row's buttons, one
-// that puts the sidebar away (0167), seen when the sidebar is pointed at. Below, the navigation views that
+// that puts the sidebar away (0168), seen when the sidebar is pointed at. Below, the navigation views that
 // are on: with more than one, a row of their names chooses one, remembered for
 // you in this browser, by workspace. While something is typed in the search
 // field, what the search finds is there instead. A file dragged onto the header
@@ -84,7 +84,7 @@ const field: SearchField = {
 const searching = computed(() => !!search.value && workspace.value.open && query.value.trim() !== '');
 const mountResults = (el: HTMLElement) => ctx.mountSearch(el, field);
 // Its keys (⇧⌘F): the cursor in the field, what is there chosen.
-// After the page is drawn again: the sidebar, put away (0167), is shown again for it first.
+// After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
 const stopAsked = ctx.onSearchAsked(() => {
   void nextTick(() => {
     input.value?.focus();
@@ -142,7 +142,7 @@ onBeforeUnmount(() => stopDrop());
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
         <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
-        <!-- The sidebar put away (0167): quiet, seen when the sidebar is pointed at; the core shows it again. -->
+        <!-- The sidebar put away (0168): quiet, seen when the sidebar is pointed at; the core shows it again. -->
         <button
           type="button"
           class="sidebar-icon-button sidebar-hide"
@@ -253,7 +253,7 @@ onBeforeUnmount(() => stopDrop());
 .pane-header .sidebar-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .pane-header .sidebar-icon-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-icon-button svg { display: block; }
-/* Put away (0167): unseen until the sidebar is pointed at, or the button has the focus. */
+/* Put away (0168): unseen until the sidebar is pointed at, or the button has the focus. */
 .pane-header .sidebar-hide { opacity: 0; transition: opacity 0.15s; }
 .pane-left:hover .sidebar-hide, .pane-header .sidebar-hide:focus-visible { opacity: 1; }
 @media (hover: none) { .pane-header .sidebar-hide { opacity: 1; } }

@@ -94,7 +94,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0167): by its keys or its button, a quiet button where it was, kept on reload; search brings it back', async ({ page }) => {
+test('the sidebar put away (0168): by its keys or its button, a quiet button where it was, kept on reload; search brings it back', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;

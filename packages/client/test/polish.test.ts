@@ -72,7 +72,7 @@ describe('keys', () => {
     // A slash typed with Shift (some keyboards) is still ⌘/.
     expect(keyMatches(e('/', 'Digit7', { metaKey: true, shiftKey: true }), 'Mod-/')).toBe(true);
     expect(keyMatches(e('/', 'Slash'), 'Mod-/')).toBe(false);
-    // ⌘\ (0167) by its key, where the layout types something else there (# on a German keyboard).
+    // ⌘\ (0168) by its key, where the layout types something else there (# on a German keyboard).
     expect(keyMatches(e('\\', 'Backslash', { metaKey: true }), 'Mod-\\')).toBe(true);
     expect(keyMatches(e('#', 'Backslash', { ctrlKey: true }), 'Mod-\\')).toBe(true);
     expect(keyMatches(e('\\', 'Backslash'), 'Mod-\\')).toBe(false);

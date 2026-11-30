@@ -238,7 +238,7 @@ watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
 });
 
-// Navigation hidden (0167): the layout put away (still mounted, so its place and search are as they were), for a
+// Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
 // quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 const navHidden = ref((() => {
@@ -870,6 +870,26 @@ function offeredViews(folder: string) {
   const only = offered.filter((v) => asks(v, 'only', false));
   return only.length ? only : offered;
 }
+/**
+ * The way back from a document in a folder that is shown in a view of its own (0167: a document in a set, its list):
+ * the folders above the document, from the workspace down, the workspace itself left out (it is navigation's), each
+ * shown when clicked. None for a document in any other folder.
+ */
+const documentCrumbs = computed(() => {
+  const at = path.value?.lastIndexOf('/') ?? -1;
+  if (at < 0) return [];
+  const folder = path.value!.slice(0, at);
+  const own = offeredViews(folder).some((v) => {
+    try {
+      return v.view.first?.(folder) === true;
+    } catch {
+      return false;
+    }
+  });
+  if (!own) return [];
+  const parts = folder.split('/');
+  return parts.map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
+});
 /** The folder view shown, while it is one of a feature in use. */
 const shownFolderView = computed(() => {
   const m = mainView.value;
@@ -1359,7 +1379,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="layoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Navigation hidden (0167): where it was, a quiet button that shows it again. -->
+      <!-- Navigation hidden (0168): where it was, a quiet button that shows it again. -->
       <button
         v-if="layoutMount && navHidden"
         type="button"
@@ -1402,6 +1422,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
           {{ S.app.versionMismatchDetails(type!.label, type!.version, hostType!.version) }}
         </details>
         <div v-if="path && type && !versionMismatch && !editingSettings" class="centre-stack">
+          <!-- The way back to the set it is in (0167), at its top left. -->
+          <nav v-if="!viewing && documentCrumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
+            <template v-for="(c, i) in documentCrumbs" :key="c.path">
+              <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
+              <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="showFolder(c.path)">{{ c.name }}</button>
+            </template>
+          </nav>
           <!-- The document's ⋯ menu: what to do with it (DocumentMenu). -->
           <button
             v-if="!viewing"

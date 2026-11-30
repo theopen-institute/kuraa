@@ -176,7 +176,7 @@ export interface LayoutContext extends FeatureClientContext {
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
   move(path: string, folder: string): void;
   /**
-   * Hide navigation (0167): the layout put away, still mounted, until it is
+   * Hide navigation (0168): the layout put away, still mounted, until it is
    * shown again by its keys or the core's quiet button where it was.
    */
   hideNavigation(): void;

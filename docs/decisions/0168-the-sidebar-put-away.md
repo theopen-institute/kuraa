@@ -1,4 +1,4 @@
-# 0167 · The sidebar put away
+# 0168 · The sidebar put away
 
 **Status: built.** The sidebar can be put away for a quieter page, and brought back, by keys or
 by a button. It is less than composition mode ([0120](0120-composition-mode.md)): only navigation
@@ -28,7 +28,8 @@ the upper right, there is the sidebar's outline at 45% opacity. It is clear, wit
 pointed at or reached with Tab. Its tooltip names it and its keys. It fades in as the sidebar goes. A
 page's text has 32px or more of room at its left, so the button never covers it. Folder views
 (0096) and code with line numbers run nearer the edge, so they are moved over while the sidebar is
-away.
+away. So is the way back from a document in a set ([0167](0167-the-way-back-from-a-document-in-a-set.md)),
+which is at the same corner: it goes just right of the button.
 
 **Putting it away with the pointer: the sidebar's own button.** It is the same outline, in the
 header's row before its buttons. It is unseen until the sidebar is pointed at or the button has the

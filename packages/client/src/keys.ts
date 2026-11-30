@@ -19,7 +19,7 @@ export const APP_KEYS = {
   help: 'Mod-/',
   /** A new document (0156): in a browser, which keeps ⌘N (Ctrl+N) for a window of its own; the desktop app has ⌘N too (DESKTOP_NEW_DOCUMENT). */
   newDocument: 'Mod-Alt-n',
-  /** The sidebar (navigation) hidden or shown again (0167). */
+  /** The sidebar (navigation) hidden or shown again (0168). */
   navigation: 'Mod-\\',
   find: 'Mod-f',
   findNext: 'Mod-g',

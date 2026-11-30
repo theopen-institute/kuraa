@@ -1,6 +1,6 @@
 {
   "name": "@kuraa/tauri",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "description": "Kuraa's desktop app as a Tauri shell: the web client in the system's webview, the hub in a Node of its own (decision 0127).",
   "type": "module",

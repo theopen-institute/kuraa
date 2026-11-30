@@ -1,4 +1,4 @@
-// Links to a document by its id (0179): `<doc:k7f3q2>` one piece of its own, written back as it was;
+// Links to a document by its id (0182): `<doc:k7f3q2>` one piece of its own, written back as it was;
 // `[words](doc:k7f3q2)` a link as any other; `doc:` let through as a link's address.
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';

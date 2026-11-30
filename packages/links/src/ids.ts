@@ -1,4 +1,4 @@
-// Which document carries which id (0179), as this device's documents say: worked
+// Which document carries which id (0182), as this device's documents say: worked
 // out from their headers, kept up to date from what changes, never kept in the
 // workspace. Pure, for the host half and its tests.
 import type { IdLookup } from './contract.js';

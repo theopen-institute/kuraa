@@ -1,4 +1,4 @@
-// The `[[` list (0179): the workspace's documents by title, narrowed by what is typed, the best first.
+// The `[[` list (0182): the workspace's documents by title, narrowed by what is typed, the best first.
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile } from '@kuraa/feature-kit/client';
 import { matching } from '../src/picker.js';

@@ -10,6 +10,8 @@ export const sidebarClient = defineClientFeature({
     id: 'sidebar',
     label: 'Sidebar',
     navigation: true,
+    // Put away (0180): the strip of icons alone (40px and its edge), the connection's light above it.
+    narrow: 41,
     mount(element, ctx) {
       const app = createApp(SidebarLayout, { ctx });
       app.mount(element);

@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@kuraa/device-remarkable": "workspace:*",
     "@kuraa/engine-r": "workspace:*",
     "@kuraa/env-podman": "workspace:*",
     "@kuraa/references-zotero": "workspace:*",

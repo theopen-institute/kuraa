@@ -96,6 +96,26 @@ export const S = {
     changeCode: 'Change the access code…',
   },
 
+  /** The main area's panes and their tabs (0178). */
+  panes: {
+    divider: 'Share between the panes',
+    dividerTip: 'Drag to share the room between the panes; double-click for equal shares',
+    tabs: 'Open in this pane',
+    close: (name: string) => `Close ${name}`,
+    closeTab: 'Close',
+    closeOthers: 'Close the others',
+    keep: 'Keep open',
+    preview: 'A preview: the next file opened takes its place, until it is written in or double-clicked',
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    split: 'Split the pane: what it shows, again to the right (⌥: below)',
+    openToSide: 'Open to the side',
+    empty: 'Nothing open here. Open a file from the file tree, or drag one here.',
+    chosen: (n: number) => `${n.toLocaleString()} chosen`,
+    /** A new document's tab, before it has a title or a file (0097). */
+    untitled: 'New document',
+  },
+
   app: {
     title: 'Kuraa',
     /** Above a document in a set (0167): the folders it is in, to go back to. */
@@ -230,6 +250,8 @@ export const S = {
     findNext: 'Next match',
     newDocument: 'New document',
     navigation: 'Hide or show the sidebar',
+    splitRight: 'Split the pane: what it shows, again to the right',
+    splitDown: 'Split the pane: what it shows, again below',
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
@@ -730,6 +752,22 @@ export const S = {
     updating: 'Updating…',
   },
 
+  pairedDevices: {
+    pairYour: (label: string) => `Pair your ${label}`,
+    pairingAbout: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others pair their own.',
+    pairedAs: (name: string) => `Paired with ${name}.`,
+    pair: 'Pair',
+    pairingNow: 'Pairing…',
+    remove: 'Remove pairing',
+    removeAsk: (label: string) => `Remove the pairing with your ${label} from this computer? What was sent stays on the ${label}.`,
+    removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
+    notHere: 'Devices are paired on the computer running this host, while it is not open to the network.',
+    sendTo: (label: string) => `Send to ${label}`,
+    sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
+    sending: (label: string) => `Sending to ${label}…`,
+    sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
+  },
+
   person: {
     here: 'Signed in as ',
     marked: '.',
@@ -858,6 +896,7 @@ export const S = {
       tools: 'Tools',
       syncs: 'Syncs',
       references: 'Reference libraries',
+      devices: 'Devices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. A file whose format is off on the host opens as a Text file. Formatting as you type is yours: off, you edit the file’s text as written.',
@@ -867,9 +906,12 @@ export const S = {
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
       syncs: 'Places beyond your devices where a workspace keeps a copy of itself, and syncs with it.',
       references: 'Where you keep what you cite, reached with your own key. What you cite is copied into the workspace, so its documents render with or without the library.',
+      devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
     },
     referencesYours: (name: string, on: number, all: number) => `Your key: ${name}; ${on} of ${all} ${all === 1 ? 'library' : 'libraries'} searched.`,
     referencesNoKey: 'Your key: not added.',
+    devicesYours: (name: string) => `Paired: ${name}.`,
+    devicesNone: 'Not paired.',
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,

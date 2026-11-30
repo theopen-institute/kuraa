@@ -1,4 +1,4 @@
-// `[[` (0179): typed in the rich view, a list of the workspace's documents by
+// `[[` (0182): typed in the rich view, a list of the workspace's documents by
 // title, narrowed by what is typed after it; one chosen puts a link to it there,
 // `<doc:id>`. A document with no id yet is given one first (in its header, by
 // the core, as a change of its own), where the person may change it; where they

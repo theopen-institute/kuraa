@@ -7,11 +7,12 @@
 // document last written in, at its cursor, as typing @ does) and Open in Zotero.
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
-import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import NoteList from './NoteList.vue';
+import { lastDocument } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -62,8 +63,6 @@ const items = shallowRef<ReferenceListItem[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const selected = ref<string | null>(null);
-const details = shallowRef<ReferenceItemView | null>(null);
-const citing = ref(false);
 const cited = shallowRef<CitedEntryView[]>([]);
 const updating = ref(false);
 
@@ -114,6 +113,22 @@ async function loadLibrary() {
   }
 }
 
+// The next page of items asked for as the list's end comes within reach of its bottom: watched anew after each page,
+// so a short list that still shows its end goes on to the next.
+const list = useTemplateRef<HTMLElement>('list');
+const end = useTemplateRef<HTMLElement>('end');
+let endSeen: IntersectionObserver | null = null;
+watch([end, items], () => {
+  endSeen?.disconnect();
+  endSeen = null;
+  if (!end.value || typeof IntersectionObserver === 'undefined') return;
+  endSeen = new IntersectionObserver((seen) => {
+    if (seen.some((e) => e.isIntersecting) && !loading.value && items.value.length < total.value) void loadItems(true);
+  }, { root: list.value, rootMargin: '0px 0px 400px 0px' });
+  endSeen.observe(end.value);
+}, { flush: 'post' });
+onBeforeUnmount(() => endSeen?.disconnect());
+
 let asked = 0;
 async function loadItems(more = false) {
   const l = shown.value;
@@ -143,70 +158,23 @@ async function loadCited() {
 }
 const changed = computed(() => cited.value.filter((c) => c.changed));
 
-async function choose(id: string) {
-  notes.value = null;
-  if (selected.value === id) {
-    selected.value = null;
-    details.value = null;
-    return;
-  }
-  selected.value = id;
-  details.value = null;
-  try {
-    const d = await refs!.item(id);
-    if (selected.value !== id) return;
-    details.value = d;
-    if (d.notes) {
-      const n = await refs!.notes(id);
-      if (selected.value === id) notes.value = n.notes;
-    }
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  }
+/** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178). */
+function choose(id: string, title?: string | null) {
+  if (props.ctx.showPage?.('item', title ? { id, title } : { id })) selected.value = id;
 }
 
-// ── An item's notes (step 3): listed in its details (NoteList: read, linked, copied, edited in place)
-
-const notes = shallowRef<ReferenceNoteView[] | null>(null);
-
-/** The Markdown document open, from which a new note can be made. */
+/** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
 const opened = ref(props.ctx.selected());
-const offSelected = props.ctx.onChange(() => (opened.value = props.ctx.selected()));
+const follow = () => {
+  opened.value = props.ctx.selected();
+  if (opened.value && /\.(md|markdown)$/i.test(opened.value)) lastDocument.value = opened.value;
+  const page = props.ctx.shownPage?.();
+  selected.value = page?.page === 'item' ? String((page.arg as { id?: string } | null)?.id ?? '') || null : null;
+};
+follow();
+const offSelected = props.ctx.onChange(follow);
 onBeforeUnmount(offSelected);
 const openDocument = computed(() => (opened.value && /\.(md|markdown)$/i.test(opened.value) ? opened.value : null));
-const adding = ref(false);
-
-async function newNote(item: string) {
-  const path = openDocument.value;
-  if (!path) return;
-  adding.value = true;
-  try {
-    const r = await refs!.newNote(item, path);
-    props.ctx.notify(r.linked ? S.noteAddedLinked(r.note.title || S.untitledNote, r.linked) : S.noteAdded(r.note.title || S.untitledNote), 'info');
-    void loadLinks();
-    if (selected.value === item) notes.value = (await refs!.notes(item)).notes;
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  } finally {
-    adding.value = false;
-  }
-}
-
-async function cite(id: string) {
-  if (!refs) return;
-  citing.value = true;
-  try {
-    if (!(await refs.citeInDocument(id))) props.ctx.notify(S.noDocument, 'info');
-    else {
-      await Promise.all([loadItems(), loadCited()]);
-      if (selected.value === id) details.value = await refs.item(id);
-    }
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  } finally {
-    citing.value = false;
-  }
-}
 
 async function update(entries?: { file: string; key: string }[]) {
   if (!refs) return;
@@ -215,7 +183,6 @@ async function update(entries?: { file: string; key: string }[]) {
     const n = await refs.updateCited(entries);
     props.ctx.notify(S.updated(n), 'info');
     await loadCited();
-    if (selected.value) details.value = await refs.item(selected.value);
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
@@ -254,7 +221,6 @@ watch(() => shown.value?.value, (v) => {
   if (v) keep({ library: v });
   collection.value = null;
   selected.value = null;
-  details.value = null;
   void loadLibrary();
   void loadItems();
 });
@@ -312,21 +278,6 @@ onBeforeUnmount(() => {
 function who(names: string[]): string {
   return names.length > 2 ? `${names[0]} et al.` : names.join(' & ');
 }
-function people(csl: Record<string, unknown>, field: string): string {
-  const list = Array.isArray(csl[field]) ? (csl[field] as Record<string, unknown>[]) : [];
-  return list.map((p) => (p.literal ? String(p.literal) : [p.given, p.family].filter(Boolean).join(' '))).filter(Boolean).join(', ');
-}
-function where(csl: Record<string, unknown>): string {
-  const s = (k: string) => (csl[k] === undefined || csl[k] === null ? '' : String(csl[k]));
-  const vol = s('volume') ? `${s('volume')}${s('issue') ? `(${s('issue')})` : ''}` : '';
-  return [s('container-title'), vol, s('page'), s('publisher')].filter(Boolean).join(', ');
-}
-function link(csl: Record<string, unknown>): { href: string; text: string } | null {
-  if (typeof csl.DOI === 'string' && csl.DOI) return { href: `https://doi.org/${csl.DOI}`, text: `doi:${csl.DOI}` };
-  if (typeof csl.URL === 'string' && /^https?:\/\//.test(csl.URL)) return { href: csl.URL, text: csl.URL };
-  return null;
-}
-const day = (iso: string) => new Date(iso).toLocaleDateString();
 </script>
 
 <template>
@@ -387,49 +338,17 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
           <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
         </div>
-        <ol v-else class="library-items" data-testid="library-items">
+        <ol v-else ref="list" class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
-            <button type="button" class="library-row" :aria-expanded="selected === it.id" draggable="true" :title="S.dragTitle" @click="choose(it.id)" @dragstart="drag($event, it)">
+            <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id, it.title)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
               <span class="library-title">{{ it.title || S.untitled }}</span>
               <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited)" data-testid="library-cited">@{{ it.cited }}</span>
             </button>
-            <!-- Chosen: its details, below it. -->
-            <div v-if="selected === it.id" class="library-details" data-testid="library-details">
-              <template v-if="details && details.id === it.id">
-                <p class="library-detail-title">{{ details.title || S.untitled }}</p>
-                <p v-if="people(details.csl, 'author')">{{ people(details.csl, 'author') }}</p>
-                <p v-if="people(details.csl, 'editor')" class="muted">{{ people(details.csl, 'editor') }} (ed.)</p>
-                <p v-if="where(details.csl) || details.year" class="muted">{{ [where(details.csl), details.year].filter(Boolean).join(', ') }}</p>
-                <p v-if="link(details.csl)"><a :href="link(details.csl)!.href" target="_blank" rel="noopener noreferrer">{{ link(details.csl)!.text }}</a></p>
-                <p v-if="details.collections.length" class="muted">{{ S.inCollections }} {{ details.collections.join(', ') }}</p>
-                <p class="muted">
-                  <template v-if="details.notes">{{ S.notes(details.notes) }} · </template>
-                  <template v-if="details.attachments">{{ S.attachments(details.attachments) }} · </template>
-                  <template v-if="details.added">{{ S.added(day(details.added)) }}</template>
-                </p>
-                <!-- Its notes: each read below it, and made a document of the workspace's own. -->
-                <NoteList v-if="notes?.length && refs" :ctx="ctx" :refs="refs" :notes="notes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
-                <p v-for="c in details.cited" :key="`${c.file} ${c.key}`" class="library-cited-in" data-testid="library-cited-in">
-                  {{ S.citedIn(c.key, c.file) }}<template v-if="c.changed">: {{ S.differs }}
-                    <button type="button" class="library-link" :disabled="updating" data-testid="library-update-one" @click="update([{ file: c.file, key: c.key }])">{{ S.update }}</button></template>
-                </p>
-                <details v-if="details.csl.abstract" class="library-abstract">
-                  <summary>{{ S.abstract }}</summary>
-                  <p>{{ details.csl.abstract }}</p>
-                </details>
-                <div class="library-actions">
-                  <button type="button" class="primary" :disabled="citing" :title="S.citeTitle" data-testid="library-cite" @click="cite(it.id)">{{ S.cite }}</button>
-                  <a v-if="details.openIn" class="library-link" :href="details.openIn" data-testid="library-open-in">{{ S.openIn(details.source.label) }}</a>
-                </div>
-                <!-- A new note on it, made from the document open (it only adds to Zotero). -->
-                <button v-if="openDocument" type="button" class="library-link" :disabled="adding" :title="S.newNoteTitle(details.source.label)" data-testid="library-new-note" @click="newNote(it.id)">{{ adding ? S.adding : S.newNote }}</button>
-              </template>
-              <p v-else class="muted">{{ S.loading }}</p>
-            </div>
           </li>
           <li v-if="!items.length && !loading && copy?.updated" class="library-note">{{ text || collection ? S.nothingFound : S.nothing }}</li>
-          <li v-if="items.length < total">
+          <!-- The next page asked for as this comes into view (and More, where that does not come about). -->
+          <li v-if="items.length < total" ref="end" data-testid="library-end">
             <button type="button" class="library-more" :disabled="loading" data-testid="library-more" @click="loadItems(true)">{{ loading ? S.loading : S.more }}</button>
           </li>
         </ol>

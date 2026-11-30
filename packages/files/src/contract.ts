@@ -4,11 +4,18 @@
 // them (0093), for a corkboard, a set's list, a book. A component imports
 // another only through its /contract.
 import { extensionPoint } from '@kuraa/feature-kit';
-import type { NavigationFile } from '@kuraa/feature-kit/client';
+import { FILE_DRAG, type NavigationFile } from '@kuraa/feature-kit/client';
 
 type TreeFile = NavigationFile;
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+/**
+ * What a drag of the tree carries (0161: Pragmatic drag and drop's, kept in the page, never in the drag's data):
+ * `{ kind: DRAGGED, path }`, the contract's FILE_DRAG. The sidebar's header takes it too (to the top level), and the
+ * main area's panes (0178).
+ */
+export const DRAGGED = FILE_DRAG;
 
 /** What the sidebar shows for a file: a document's title, or its filename (a document without a title, or not a document). */
 export const shownName = (f: { path: string; title?: string | null }): string => f.title || nameOf(f.path);

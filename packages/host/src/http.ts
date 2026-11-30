@@ -22,6 +22,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
+import { deviceRoutes } from './device-routes.js';
 import { noteEditingRoutes, referenceLinkRoutes } from './reference-links.js';
 import { writingRoutes } from './writing.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
@@ -1091,7 +1092,7 @@ const featureRoutes: Route[] = [
   })),
 ];
 
-const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

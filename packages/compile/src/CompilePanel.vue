@@ -11,7 +11,7 @@
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa/feature-kit';
-import type { FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
+import type { DeviceView, FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { known, load, settingsOf, target } from './store.js';
@@ -288,9 +288,40 @@ async function compile() {
   }
 }
 
+// ── Devices (0181): the book compiled as a PDF sent to one paired here (a reMarkable), as it was compiled.
+const devices = shallowRef<DeviceView[]>([]);
+async function loadDevices() {
+  try {
+    devices.value = ctx.host.devices ? (await ctx.host.devices.list()).filter((d) => d.formats.includes('pdf')) : [];
+  } catch {
+    devices.value = [];
+  }
+}
+void loadDevices();
+const stopDevices = ctx.host.devices?.onChange(() => void loadDevices());
+const sending = ref(false);
+
+async function sendTo(d: DeviceView) {
+  const p = renderPath.value;
+  if (!p) return;
+  sending.value = true;
+  error.value = null;
+  saved.value = S.sending(d.label);
+  try {
+    const r = await ctx.host.devices!.send(d.id, p);
+    saved.value = S.sent(d.label, r.name, ['Kuraa', ...r.folder].join(' / '));
+  } catch (e) {
+    saved.value = null;
+    error.value = ctx.explain(e).text;
+  } finally {
+    sending.value = false;
+  }
+}
+
 onBeforeUnmount(() => {
   asked++;
   clearTimeout(timer);
+  stopDevices?.();
 });
 </script>
 
@@ -404,6 +435,15 @@ onBeforeUnmount(() => {
       <div class="compile-actions">
         <button type="button" class="primary" data-testid="compile-button" :disabled="busy || !!info?.unavailable" @click="compile">{{ busy ? S.compiling : S.compile }}</button>
         <button v-if="state?.state === 'done' && saved" type="button" data-testid="compile-save-again" @click="saveOutput(state.format as CompileFormat)">{{ S.saveAgain }}</button>
+        <button
+          v-for="d in state?.state === 'done' && state.format === 'pdf' && saved ? devices : []"
+          :key="`device:${d.id}`"
+          type="button"
+          :disabled="sending"
+          :title="S.sendToTitle(d.label)"
+          :data-testid="`compile-send-to-${d.id}`"
+          @click="sendTo(d)"
+        >{{ S.sendTo(d.label) }}</button>
       </div>
       <p v-if="busy" class="compile-status" data-testid="compile-status">{{ state?.progress || state?.message }}</p>
       <p v-else-if="saved" class="compile-status" data-testid="compile-saved">{{ saved }}</p>

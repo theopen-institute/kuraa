@@ -1,0 +1,246 @@
+// Kuraa's own folder in a person's reMarkable cloud (decision 0181), and the only
+// calls the component makes there. A pairing may read, change and delete
+// everything in the person's cloud; Kuraa keeps itself to this: list what is
+// under `Kuraa`, make a folder inside it, add a document inside it, read a
+// document inside it. Nothing that moves, renames, changes or deletes is
+// reachable: `Cloud` is the part of rmapi-js this file is given, and nothing else
+// of the component holds a client.
+//
+// Every call has a time limit, and the library is listed here, not by rmapi-js's
+// listItems(): that asks for every item's files at once (530–600 requests for the
+// owner's 397 items) with no time limit on any, and on reMarkable's cloud one of
+// them stalls in about half of all listings, so the listing never finishes (the
+// spike; docs/decisions/0181-devices.md). Here each item's metadata is read with
+// at most `concurrency` requests at once (64 at once never stalled there), each
+// with a time limit, tried again where it is not answered. Reading changes
+// nothing, so it is tried again; adding, which might have gone through, is not.
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
+import type { DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '@kuraa/run-kit';
+import { DPI, inkMarks, strokesOf } from './ink.js';
+
+/** rmapi-js's client (its class is not exported by name). */
+export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
+
+/** What of rmapi-js the folder uses: reading, making a folder, adding a document. No call that changes or removes. */
+export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'getRmPages' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
+
+/** The folder at the top of the library Kuraa keeps to. */
+export const TOP = 'Kuraa';
+
+export interface Limits {
+  /** The longest reading the library's list, or one item's metadata, may take before it is tried again. */
+  listMs: number;
+  /** The longest adding a document or a folder, or reading a document's file, may take. */
+  callMs: number;
+  /** How many times a read is tried. */
+  tries: number;
+  /** The most items read at once. */
+  concurrency: number;
+}
+
+export const LIMITS: Limits = { listMs: 30_000, callMs: 120_000, tries: 3, concurrency: 32 };
+
+export class TimedOut extends Error {}
+
+/**
+ * Highlight fragments joined into passages: a fragment that starts where the one before it ends (give or take the
+ * space between lines), in the same colour, goes on it. In the page's order where they say where they start.
+ */
+export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number }>(fragments: T[]): T[] {
+  const placed = fragments.every((f) => f.start !== undefined) ? [...fragments].sort((a, b) => a.start! - b.start!) : fragments;
+  const out: T[] = [];
+  for (const f of placed) {
+    const last = out[out.length - 1];
+    if (last && last.colour === f.colour && last.start !== undefined && f.start !== undefined && f.start >= last.start + last.length - 1 && f.start <= last.start + last.length + 3) {
+      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start };
+    } else out.push({ ...f });
+  }
+  return out;
+}
+
+/** `p`, or a TimedOut after `ms` (whose timer also keeps the process waiting for it). */
+async function within<T>(ms: number, what: string, p: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimedOut(`reMarkable’s cloud did not answer ${what} in ${Math.round(ms / 1000)} seconds.`)), ms);
+  });
+  try {
+    return await Promise.race([p, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** An item of the library, as the folder needs it: never its content. */
+interface Item {
+  id: string;
+  /** Its version: the hash of its state, another once anything of it changes. */
+  hash: string;
+  name: string;
+  /** Its folder's id: '' at the top, 'trash' in the trash. */
+  parent: string;
+  folder: boolean;
+}
+
+/** `fn` over `items`, at most `n` at once, in order. */
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+/** The folder's ids, remembered on this computer (in the component's own folder there) so they need not be looked for each time. */
+interface Remembered { top?: string }
+
+export class KuraaFolder {
+  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI) {}
+
+  private async remembered(): Promise<Remembered> {
+    try {
+      return JSON.parse(await readFile(join(this.cacheDir, 'folder.json'), 'utf8')) as Remembered;
+    } catch {
+      return {};
+    }
+  }
+
+  private async remember(r: Remembered): Promise<void> {
+    await writeFile(join(this.cacheDir, 'folder.json'), JSON.stringify(r));
+  }
+
+  /** A read, with a time limit, tried again where it is not answered. */
+  private async read<T>(what: string, fn: (attempt: number) => Promise<T>): Promise<T> {
+    let last: Error | null = null;
+    for (let i = 0; i < this.limits.tries; i++) {
+      try {
+        return await within(this.limits.listMs, what, fn(i));
+      } catch (e) {
+        last = e as Error;
+        if (!(e instanceof TimedOut)) throw e;
+      }
+    }
+    throw last!;
+  }
+
+  /** Every item in the library (its name, its folder, whether it is one), each item's metadata read at most `concurrency` at once. */
+  private async list(refresh = false): Promise<Item[]> {
+    const what = 'with the list of your documents';
+    const refs = await this.read(what, (i) => this.cloud.listRefs(refresh || i > 0));
+    return pool(refs, this.limits.concurrency, async (ref) => {
+      const m = await this.read(what, () => this.cloud.getMetadata(ref));
+      return { id: ref.id, hash: ref.hash, name: m.visibleName, parent: m.parent ?? '', folder: m.type === 'CollectionType' };
+    });
+  }
+
+  /** The top folder, if it is there (not in the trash). */
+  private top(items: Item[], id?: string): Item | undefined {
+    const live = items.filter((e) => e.folder && e.parent !== 'trash');
+    return (id ? live.find((e) => e.id === id && !e.parent) : undefined) ?? live.find((e) => !e.parent && e.name === TOP);
+  }
+
+  /** The folders below the top one an item is in, by name; null if it is not under it. */
+  private pathOf(items: Item[], top: string, parent: string): string[] | null {
+    const names: string[] = [];
+    for (let at = parent, n = 0; at && n < 64; n++) {
+      if (at === top) return names.reverse();
+      const f = items.find((e) => e.id === at);
+      if (!f || !f.folder) return null;
+      names.push(f.name);
+      at = f.parent;
+    }
+    return null;
+  }
+
+  /** The folder `path` below the top one, made where it is not there (and the top one too). */
+  private async folder(path: string[]): Promise<string> {
+    let items = await this.list();
+    const r = await this.remembered();
+    let top = this.top(items, r.top)?.id;
+    if (!top) {
+      top = (await within(this.limits.callMs, 'when making the Kuraa folder', this.cloud.putFolder(TOP, { parent: '' }))).id;
+      items = await this.list(true);
+    }
+    if (r.top !== top) await this.remember({ ...r, top });
+    let at = top;
+    for (const name of path) {
+      const found = items.find((e) => e.folder && e.parent === at && e.name === name);
+      at = found ? found.id : (await within(this.limits.callMs, `when making the folder ${name}`, this.cloud.putFolder(name, { parent: at }))).id;
+    }
+    return at;
+  }
+
+  /** Add a document in `path` below the top folder. Never replaces: a name already there is another document. */
+  async add(bytes: Uint8Array, format: 'pdf' | 'epub', name: string, path: string[]): Promise<SentItem> {
+    const parent = await this.folder(path);
+    const what = `when adding ${name}`;
+    const ref: ItemRef = format === 'pdf'
+      ? await within(this.limits.callMs, what, this.cloud.putPdf(name, bytes, { parent }))
+      : await within(this.limits.callMs, what, this.cloud.putEpub(name, bytes, { parent }));
+    return { id: ref.id, version: ref.hash, name, folder: path };
+  }
+
+  /** The documents under the top folder, each with the folders below it it is in. */
+  async documents(): Promise<(SentItem & { format: 'pdf' | 'epub' | 'notebook' })[]> {
+    const items = await this.list(true);
+    const top = this.top(items, (await this.remembered()).top);
+    if (!top) return [];
+    const under = items.flatMap((e) => {
+      const folder = e.folder ? null : this.pathOf(items, top.id, e.parent);
+      return folder ? [{ e, folder }] : [];
+    });
+    // What each is (a PDF, an EPUB, a notebook): read only for those under the top folder.
+    return pool(under, this.limits.concurrency, async ({ e, folder }) => {
+      const content = await this.read(`with ${e.name}`, () => this.cloud.getContent({ id: e.id, hash: e.hash }));
+      const type = (content as { fileType?: unknown }).fileType;
+      const format = type === 'pdf' || type === 'epub' ? type : 'notebook';
+      return { id: e.id, version: e.hash, name: e.name, folder, format };
+    });
+  }
+
+  /**
+   * The marks made on a document sent, page by page: its highlights, read from each page's own file (a Paper Pro
+   * keeps them there, as glyph items of the page's scene, not in files of their own; a passage over several lines is
+   * one fragment a line, and fragments that follow on, in one colour, are joined); then its ink (ink.ts).
+   */
+  async marks(item: SentItem): Promise<MarkedPage[]> {
+    const doc = (await this.documents()).find((d) => d.id === item.id);
+    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    const ref = { id: doc.id, hash: doc.version };
+    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
+    const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
+    const out: MarkedPage[] = [];
+    for (const p of content.cPages?.pages ?? []) {
+      if (p.deleted?.value) continue;
+      const page = pages.get(p.id);
+      if (!page || page.version !== 6) continue;
+      const fragments: { id: string; text: string; colour: string; start?: number; length: number }[] = [];
+      for (const b of page.blocks) {
+        if (b.type !== 'sceneGlyphItem' || !b.item.value || b.item.deletedLength) continue;
+        const g = b.item.value;
+        if (!g.text.trim()) continue;
+        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length });
+      }
+      const highlights = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      const marks: (DeviceHighlight | DeviceInk)[] = [...highlights, ...inkMarks(p.id, strokesOf(page.blocks), this.dpi)];
+      if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
+    }
+    return out;
+  }
+
+  /** A document's file, as sent; only one under the top folder. */
+  async file(item: SentItem): Promise<Uint8Array> {
+    const doc = (await this.documents()).find((d) => d.id === item.id);
+    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    if (doc.format === 'notebook') throw new Error(`${item.name} is a notebook, not a document Kuraa sent.`);
+    const ref = { id: doc.id, hash: doc.version };
+    return within(this.limits.callMs, `with ${doc.name}`, doc.format === 'pdf' ? this.cloud.getPdf(ref) : this.cloud.getEpub(ref));
+  }
+}

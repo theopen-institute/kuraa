@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The client: a file tree, one live editor, and a history sidebar that starts
-// closed. Everything else is in the menu, so the page is mostly the document.
-import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, ref, render, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+// The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
+// or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
+// mostly the document. The open document is the active pane's: menus, panels and keys are about it.
+import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle } from '@kuraa/feature-kit/client';
@@ -18,7 +19,7 @@ import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
-import Editor, { type CarriedEdits } from './Editor.vue';
+import Editor, { type CarriedEdits, type Place } from './Editor.vue';
 import EmbeddedEditor from './EmbeddedEditor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -40,7 +41,8 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import type { SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
@@ -48,11 +50,18 @@ import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
+import PaneDivider from './PaneDivider.vue';
+import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
+import * as L from './layout.js';
+import { usePaneDrops, type DropZone } from './paneDrops.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
 
+/** The file this tab had open, per workspace, before the main area had panes: opened as the first tab, once. */
 const OPEN_KEY = 'kuraa:open-file';
+/** The main area's panes, per workspace, kept for you in this browser (0178). */
+const LAYOUT_KEY = 'kuraa:layout';
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
@@ -94,17 +103,50 @@ const folderMarks = shallowRef<{ path: string; readers?: string; writers?: strin
 const orders = shallowRef<Record<string, string[]>>({});
 /** Features said their marks on files changed (0093): asked again. */
 const marksAsked = ref(0);
-const path = ref<string | null>(null);
-const status = shallowRef<EditorStatus | null>(null);
 const historyKey = ref(0);
+
 /**
- * What is shown in place of the live document: a past version from the
- * history, or the copy of an outside edit the host kept beside the file
- * (`outside`, its path), each comparable with now and restorable.
+ * The main area's panes (0178): groups of tabs in a tree of splits (layout.ts). The active group's tab shown is
+ * what is open: a document (`path`), or a folder in one of the folder views (`mainView`).
  */
-const viewing = shallowRef<{ commit: CommitInfo | null; outside?: string; text: string; compare?: boolean } | null>(null);
-/** Who may change the open file (0066); null until known, or where it does not apply. A file this person may not change opens read only. */
-const access = shallowRef<FileAccess | null>(null);
+const layout = shallowRef<L.Layout>(L.single());
+/** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
+type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };
+/** Each group's own, beside its tabs: what its editor says of itself, who may change its file, a past version shown in its place, its Source view. */
+interface Pane {
+  status: EditorStatus | null;
+  viewing: Viewing | null;
+  showSource: boolean;
+  /** Who may change the file shown (0066), and which file that was said of; null until known. */
+  access: FileAccess | null;
+  accessKnown: boolean;
+  accessOf: string | null;
+  accessAsked: number;
+  viewAsked: number;
+}
+const panes = shallowReactive(new Map<string, Pane>());
+const newPane = (): Pane => reactive({ status: null, viewing: null, showSource: false, access: null, accessKnown: false, accessOf: null, accessAsked: 0, viewAsked: 0 }) as Pane;
+/** A group's own: made with it, gone with it. */
+watch(() => Object.keys(layout.value.groups).join('\n'), () => {
+  const ids = new Set(Object.keys(layout.value.groups));
+  for (const id of ids) if (!panes.has(id)) panes.set(id, newPane());
+  for (const id of [...panes.keys()]) if (!ids.has(id)) panes.delete(id);
+}, { immediate: true });
+const NO_PANE = newPane();
+const paneOf = (group: string): Pane => panes.get(group) ?? NO_PANE;
+const activePane = computed(() => paneOf(layout.value.active));
+/** A group's tab shown, and the file it shows (null for a folder's view, or none). */
+const tabOf = (group: string): L.Tab | null => L.shownTab(layout.value.groups[group]);
+const pathOf = (group: string): string | null => {
+  const t = tabOf(group);
+  return t?.kind === 'file' ? t.path : null;
+};
+/** The open document: the active group's file. */
+const path = computed(() => pathOf(layout.value.active));
+/** The active pane's, as one value to read and set. */
+const status = computed({ get: () => activePane.value.status, set: (s) => (activePane.value.status = s) });
+const viewing = computed({ get: () => activePane.value.viewing, set: (v) => (activePane.value.viewing = v) });
+const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
 function openPermissions(p: string) {
@@ -113,9 +155,7 @@ function openPermissions(p: string) {
   permissionsFor.value = { path: p, name };
 }
 
-let viewAsked = 0;
 const historyOpen = ref(false);
-const showSource = ref(false);
 /** The document's ⋯ menu, if open: where it opens (under its button). */
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
@@ -125,21 +165,27 @@ const toolsKey = ref(0);
 const addingWorkspace = ref(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
-/** The open document's title as it is being edited, ahead of the host's list. */
-const liveTitle = shallowRef<{ path: string; title: string | null } | null>(null);
-/** The open document's conflicts as it is being edited, likewise. */
-const liveConflicts = shallowRef<{ path: string; count: number } | null>(null);
-/** The files, with the open document's live title and conflicts; what features keep beside a document (0082), and its own files (0109), are shown with it, not apart. */
+/** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
+const liveTitles = shallowRef(new Map<string, string | null>());
+/** Their conflicts as they are being edited, likewise. */
+const liveConflicts = shallowRef(new Map<string, number>());
+const setLiveTitle = (p: string, t: string | null) => {
+  if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);
+};
+const setLiveConflicts = (p: string, n: number) => {
+  if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
+};
+/** The files, with the open documents' live titles and conflicts; what features keep beside a document (0082), and its own files (0109), are shown with it, not apart. */
 const shownFiles = computed(() => {
-  const live = liveTitle.value;
+  const live = liveTitles.value;
   const c = liveConflicts.value;
   // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
   const listed = files.value.filter((f) => !f.of && !f.path.slice(f.path.lastIndexOf('/') + 1).startsWith('.kuraa-'));
-  if (!live && !c) return listed;
+  if (!live.size && !c.size) return listed;
   return listed.map((f) => {
     let out = f;
-    if (live && f.path === live.path && 'title' in f && f.title !== live.title) out = { ...out, title: live.title };
-    if (c && f.path === c.path && (f.conflicts ?? 0) !== c.count) out = { ...out, conflicts: c.count || undefined };
+    if (live.has(f.path) && 'title' in f && f.title !== live.get(f.path)) out = { ...out, title: live.get(f.path)! };
+    if (c.has(f.path) && (f.conflicts ?? 0) !== c.get(f.path)) out = { ...out, conflicts: c.get(f.path) || undefined };
     return out;
   });
 });
@@ -162,20 +208,20 @@ const fh = useFeatureHost({
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
   moveFile: async (from, to) => {
-    await api.value.renameFile(from, to);
-    // The open file follows: itself moved, or inside a folder that moved.
-    const open = path.value;
-    await refreshTree(open === from ? to : open?.startsWith(`${from}/`) ? to + open.slice(from.length) : undefined);
+    await filesApi.value.renameFile(from, to);
+    await refreshTree();
   },
   showFolder: (folder, view) => showFolder(folder, view),
+  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
   order: (folder) => navApp.order(folder),
   place: (p, folder, names) => navApp.place(p, folder, names),
   newFile: (folder) => navApp.newFile(folder),
   deleteFile: async (p) => {
-    await api.value.deleteFile(p);
-    await refreshTree(path.value === p || path.value?.startsWith(`${p}/`) ? null : undefined);
+    await filesApi.value.deleteFile(p);
+    await refreshTree();
   },
   // A document's editor drawn by a component (0148): the app's own, embedded.
   mountEditor: (element, p, o) => mountEmbedded(element, p, o),
@@ -247,7 +293,8 @@ watch(() => !!path.value && !!type.value, (shown) => {
 });
 
 // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
-// quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
+// quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
+// (0180: the sidebar's strip of icons), else the quiet button where it was. Kept for you in this browser.
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
 function setNavHidden(hidden: boolean) {
@@ -270,7 +317,7 @@ watch(toolsKey, () => fh.toolsChanged());
 // Navigation (0087): a layout places it, views show the files; the core draws
 // none, only its own menu at the upper left while no layout gives navigation.
 // Which layout and views are in use is the features' runtime's (featureHost.ts).
-const layout = fh.layout;
+const navLayout = fh.layout;
 const fallback = fh.fallback;
 const views = fh.views;
 const navEvents = navigationEvents();
@@ -354,6 +401,8 @@ const navApp: NavigationApp = {
   newDocument: () => newDocument(),
   newDocumentKeys: () => newDocumentKeys[0]!,
   hideNavigation: () => setNavHidden(true),
+  showNavigation: () => setNavHidden(false),
+  navigationHidden: () => navHidden.value,
   navigationKeys: () => APP_KEYS.navigation,
   search: () => {
     const s = fh.search.value?.spec;
@@ -376,7 +425,8 @@ const navApp: NavigationApp = {
   files: () => shownFiles.value,
   folders: () => folderMarks.value,
   selected: () => path.value,
-  open: (p) => select(p),
+  // A click in the file tree: in the active pane, as a preview (0178).
+  open: (p) => select(p, { preview: true }),
   openConflicts: (p) => showConflicts(p),
   prefetch: (p, now) => prefetcher.prefetch(api.value, p, path.value, now),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
@@ -397,12 +447,14 @@ const navApp: NavigationApp = {
 };
 /** What the views add to ＋. */
 const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
-const layoutKey = computed(() => (layout.value ? `${layout.value.feature.id}:${layout.value.feature.layout!.id}` : ''));
+/** The layout's column's width while navigation is put away (0180), where it has a narrow form; else none, the column gone. */
+const navNarrow = computed(() => navLayout.value?.feature.layout?.narrow ?? null);
+const navLayoutKey = computed(() => (navLayout.value ? `${navLayout.value.feature.id}:${navLayout.value.feature.layout!.id}` : ''));
 /** The layout drawn: anew only for another layout, never because how features stand changed. */
 let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null = null;
 const layoutMount = computed(() => {
-  const key = layoutKey.value;
-  const l = layout.value;
+  const key = navLayoutKey.value;
+  const l = navLayout.value;
   if (!key || !l) return null;
   if (drawnLayout?.key !== key) {
     const feature = l.feature;
@@ -415,7 +467,7 @@ const layoutMount = computed(() => {
 async function openAtText(p: string, at?: { from: number; to: number }) {
   // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first.
   if (!files.value.some((f) => f.path === p)) await refreshTree();
-  if (p !== path.value) select(p);
+  if (p !== path.value) select(p, { preview: true });
   else view(null);
   if (!at) return;
   await nextTick();
@@ -464,57 +516,66 @@ async function checkShared() {
 
 /** Open a file at a search match. */
 async function openMatch(p: string, target: MatchTarget) {
-  if (p !== path.value) select(p);
+  if (p !== path.value) select(p, { preview: true });
   else view(null);
   await nextTick();
   editor.value?.reveal(target);
 }
 
 /**
- * Ask again who may change the open file. The last asked wins, for the file still open. What was
+ * Ask again who may change a pane's file. The last asked wins, for the file still shown there. What was
  * known of another file is let go of at once (0136): the next document opened read-only, with
  * the bar saying why, where the one before it was, and one that may not be changed could be
  * typed in until the answer came where the one before could.
  */
-let accessAsked = 0;
-let accessOf: { path: string | null; api: unknown } = { path: null, api: null };
-/** Whether the host has said who may change the open file (or could not be asked). */
-const accessKnown = ref(false);
-async function loadAccess() {
-  const n = ++accessAsked;
-  const p = path.value;
+async function loadAccess(group: string) {
+  const pane = paneOf(group);
+  if (pane === NO_PANE) return;
+  const n = ++pane.accessAsked;
+  const p = pathOf(group);
   const asked = api.value;
-  if (accessOf.path !== p || accessOf.api !== asked) {
-    accessOf = { path: p, api: asked };
-    access.value = null;
-    accessKnown.value = false;
+  const of = p ? `${asked.baseUrl}|${p}` : null;
+  if (pane.accessOf !== of) {
+    pane.accessOf = of;
+    pane.access = null;
+    pane.accessKnown = false;
   }
   if (!p) return;
+  const still = () => n === pane.accessAsked && pathOf(group) === p && asked === api.value;
   try {
     const a = await asked.access(p);
-    if (n !== accessAsked || p !== path.value || asked !== api.value) return;
-    access.value = a;
-    accessKnown.value = true;
+    if (!still()) return;
+    pane.access = a;
+    pane.accessKnown = true;
   } catch {
     // Not answered (offline, say): what was known of this file stands, and one nothing is known of
     // may be typed in. The host keeps only what this person may change, whatever is offered here.
-    if (n === accessAsked && p === path.value && asked === api.value) accessKnown.value = true;
+    if (still()) pane.accessKnown = true;
   }
 }
+const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
 /**
- * Whether the open document is shown, not edited (0066). Until the host has said who may change
+ * Whether a pane's document is shown, not edited (0066). Until the host has said who may change
  * it, it is not to be typed in (0136: edits that would not be kept), unless nothing could say
  * otherwise: a document just made here, or a workspace not shared, which has no rules.
  */
-const readOnly = computed(() => {
-  if (access.value) return access.value.canWrite === false;
-  const p = path.value;
-  if (!p || accessKnown.value || drafts.value.has(p) || madeHere.value.has(p)) return false;
+function readOnlyIn(group: string): boolean {
+  const pane = paneOf(group);
+  const p = pathOf(group);
+  if (pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}`) return pane.access.canWrite === false;
+  if (!p || pane.accessKnown || drafts.value.has(p) || madeHere.value.has(p)) return false;
   return !(sharedKnown.value && !sharedWithDevices.value);
-});
-watch([path, historyKey, api], () => void loadAccess(), { immediate: true });
+}
+/** Whether the open document is shown, not edited. */
+const readOnly = computed(() => readOnlyIn(layout.value.active));
+// Asked as each pane's file changes, and as the history moves.
+watch(() => L.groupOrder(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
+  const before = new Set((was ?? '').split('\n'));
+  for (const line of now.split('\n')) if (!before.has(line)) void loadAccess(line.slice(0, line.indexOf(':')));
+}, { immediate: true });
+watch([historyKey, api], loadAllAccess);
 // Rules come from other devices too: asked again now and then.
-const accessTimer = setInterval(() => void loadAccess(), 10_000);
+const accessTimer = setInterval(loadAllAccess, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
 
 /** Make the document read as the version shown (a past one, or an outside edit's copy), as this person's edit. */
@@ -539,8 +600,26 @@ async function restoreVersion() {
   notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
 }
 
-/** The live editor: its find bar, outline and format commands, for the menu. */
-const editor = useTemplateRef<InstanceType<typeof Editor>>('editor');
+/** Each pane's live editor, by group (0178). */
+type EditorInstance = InstanceType<typeof Editor>;
+const paneEditors = shallowReactive(new Map<string, EditorInstance>());
+/** Each group's ref, made once, so a render does not take it down and set it again. */
+const editorRefs = new Map<string, (c: unknown) => void>();
+function editorRef(group: string) {
+  let r = editorRefs.get(group);
+  if (!r) {
+    r = (c) => {
+      const e = (c as EditorInstance | null) ?? null;
+      if (e) {
+        if (paneEditors.get(group) !== e) paneEditors.set(group, e);
+      } else if (paneEditors.has(group)) paneEditors.delete(group);
+    };
+    editorRefs.set(group, r);
+  }
+  return r;
+}
+/** The open document's live editor (the active pane's): its find bar, outline and format commands, for the menu. */
+const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
 /** What can be done to files (0087): the core's, whatever shows them. */
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
 /** A file to show at its first conflict once open (its count in the file list was clicked). */
@@ -554,7 +633,7 @@ function created(p: string) {
   titleFocus.value = p;
 }
 function showConflicts(next: string) {
-  select(next);
+  select(next, { preview: true });
   view(null);
   conflictJump.value = next;
 }
@@ -569,7 +648,9 @@ async function invite() {
 
 /** Close the open workspace's file and forget its files, before another is opened. */
 function leaveWorkspace() {
-  select(null);
+  // The panes as they were stay kept for this workspace; nothing is open until the next one's are read.
+  layoutOf = null;
+  layout.value = L.single();
   workspace.value = null;
   files.value = [];
 }
@@ -765,6 +846,10 @@ const onKey = (e: KeyboardEvent) => {
   } else if (k(APP_KEYS.navigation) && layoutMount.value && !pageAlone.value) {
     e.preventDefault();
     setNavHidden(!navHidden.value);
+  } else if ((k(APP_KEYS.splitRight) || k(APP_KEYS.splitDown)) && ready.value && !pageAlone.value) {
+    // The active pane split (0178): what it shows, again to its right, or below.
+    e.preventDefault();
+    splitPane(k(APP_KEYS.splitDown) ? 'down' : 'right');
   } else {
     // A feature's command or panel, by its keys (0082, 0089, 0091).
     fh.commandKey(e);
@@ -795,30 +880,83 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
-function select(next: string | null) {
-  // A document opened: in place of a folder's view (0096).
-  if (next !== null) mainView.value = null;
-  if (next === path.value) return;
+/**
+ * Open a file in a pane (the active one, unless said; 0178): its tab shown where the pane has one, else in place of
+ * its preview tab when this is a preview too (a click in the file tree), else a new tab after the one shown.
+ */
+function select(next: string | null, o: { preview?: boolean; group?: string } = {}) {
+  if (next === null) return;
   // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
   if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
-  liveTitle.value = null;
-  liveConflicts.value = null;
-  view(null);
-  status.value = null;
-  // A note about the document being left goes with it; one about anything else (an update ready
-  // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
-  if (notice.value?.document) notice.value = null;
-  showSource.value = false;
-  path.value = next;
+  layout.value = L.open(layout.value, { kind: 'file', path: next }, o);
 }
+/** A folder in one of its views, opened as a tab (0096, 0178): in place of the same folder's tab in another view, where that is shown. */
+function openFolderTab(target: Extract<L.TabTarget, { kind: 'folder' }>, o: { preview?: boolean } = {}) {
+  const g = layout.value.active;
+  const t = tabOf(g);
+  const same = t?.kind === 'folder' && t.folder === target.folder && (t.paths ?? []).join('\n') === (target.paths ?? []).join('\n');
+  if (same && t.view !== target.view) layout.value = L.retarget(layout.value, g, t.id, target);
+  else layout.value = L.open(layout.value, target, { preview: o.preview ?? true });
+}
+// A pane shows another tab: what it had of the one before (its editor's word, a past version, the Source view) goes.
+watch(() => L.groupOrder(layout.value).map((g) => `${g}:${layout.value.groups[g]?.shown ?? ''}`).join('\n'), (now, was) => {
+  const before = new Set((was ?? '').split('\n'));
+  for (const line of now.split('\n')) {
+    if (before.has(line)) continue;
+    const p = panes.get(line.slice(0, line.indexOf(':')));
+    if (!p) continue;
+    p.status = null;
+    p.viewing = null;
+    p.showSource = false;
+  }
+});
+// A note about the document being left goes with it; one about anything else (an update ready
+// to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
+watch(path, () => {
+  if (notice.value?.document) notice.value = null;
+});
 
 /**
  * What the main area shows instead of a document (0096): a folder, in one of
- * the folder views components give (a corkboard, an outline), until a
- * document is opened.
+ * the folder views components give (a corkboard, an outline): the active pane's tab, where it is one.
  */
-const mainView = shallowRef<{ key: string; folder: string; paths?: string[] } | null>(null);
-watch(api, () => (mainView.value = null));
+const mainView = computed(() => {
+  const t = tabOf(layout.value.active);
+  return t?.kind === 'folder' ? { key: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) } : null;
+});
+/**
+ * Or a page of a component's own (0179: an item of a reference library, whole), by its feature's id and its own
+ * (`feature:page`), with what it shows: the active pane's tab, where it is one (0178).
+ */
+const mainPage = computed(() => {
+  const t = tabOf(layout.value.active);
+  return t?.kind === 'page' ? { key: t.page, arg: t.arg } : null;
+});
+/**
+ * A feature's page shown in the main area, in a document's place (0179): a tab of the active pane, a preview as a
+ * file from the file tree is (0178), named by its `arg`'s `title` where it has one. Whether it was (the feature has
+ * none such, else).
+ */
+function showPage(feature: string, page: string, arg: Json): boolean {
+  const key = `${feature}:${page}`;
+  if (!fh.pages.value.some((p) => p.key === key)) return false;
+  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: true });
+  return true;
+}
+/** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */
+const pageMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
+function pageMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
+  if (t?.kind !== 'page') return null;
+  const entry = fh.pages.value.find((p) => p.key === t.page);
+  if (!entry) return null;
+  const id = `${t.page}|${JSON.stringify(t.arg)}`;
+  const had = pageMounts.get(id);
+  if (had && had.entry === entry) return had.mount;
+  const arg = t.arg;
+  const mount = (el: HTMLElement) => entry.page.mount(el, pageContext(entry.active.ctx, navApp, navEvents, arg));
+  pageMounts.set(id, { entry, mount });
+  return mount;
+}
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 function showFolder(folder: string, key?: string): boolean {
@@ -839,9 +977,7 @@ function showFolder(folder: string, key?: string): boolean {
   if (!found) return false;
   // What was chosen is remembered, not what the folder chose for itself: a set's list is no folder's view but a set's.
   if (!first) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
-  select(null);
-  view(null);
-  mainView.value = { key: found.key, folder };
+  openFolderTab({ kind: 'folder', view: found.key, folder });
   return true;
 }
 /** The folder view last shown for files chosen together, in this browser (0150). */
@@ -856,9 +992,7 @@ function showFiles(paths: string[], key?: string): boolean {
   const found = views.find((v) => v.key === key) ?? views.find((v) => v.key === last) ?? views[0];
   if (!found || !paths.length) return false;
   browserStorage().local.set(LAST_SELECTION_VIEW, found.key);
-  select(null);
-  view(null);
-  mainView.value = { key: found.key, folder: '', paths: [...paths] };
+  openFolderTab({ kind: 'folder', view: found.key, folder: '', paths: [...paths] });
   return true;
 }
 /** The folder views offered for files chosen together (0150). */
@@ -881,10 +1015,10 @@ function offeredViews(folder: string) {
  * the folders above the document, from the workspace down, the workspace itself left out (it is navigation's), each
  * shown when clicked. None for a document in any other folder.
  */
-const documentCrumbs = computed(() => {
-  const at = path.value?.lastIndexOf('/') ?? -1;
+function crumbsOf(p: string | null): { path: string; name: string }[] {
+  const at = p?.lastIndexOf('/') ?? -1;
   if (at < 0) return [];
-  const folder = path.value!.slice(0, at);
+  const folder = p!.slice(0, at);
   const own = offeredViews(folder).some((v) => {
     try {
       return v.view.first?.(folder) === true;
@@ -895,26 +1029,33 @@ const documentCrumbs = computed(() => {
   if (!own) return [];
   const parts = folder.split('/');
   return parts.map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
-});
-/** The folder view shown, while it is one of a feature in use. */
+}
+/** The folder view shown in the active pane, while it is one of a feature in use. */
 const shownFolderView = computed(() => {
   const m = mainView.value;
   const entry = m ? fh.folderViews.value.find((v) => v.key === m.key) : undefined;
   return m && entry ? { ...m, entry } : null;
 });
-/** Drawn anew for another folder or view. */
-const folderMount = computed(() => {
-  const shown = shownFolderView.value;
-  if (!shown) return null;
-  const { entry, folder, key, paths } = shown;
-  return (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
+/** A pane's folder view (0178), drawn anew only for another folder, view or component: made once for each and kept. */
+const folderMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
+function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
+  if (t?.kind !== 'folder') return null;
+  const entry = fh.folderViews.value.find((v) => v.key === t.view);
+  if (!entry) return null;
+  const { folder, view: key, paths } = t;
+  const id = `${key}|${folder}|${paths?.join('\n') ?? ''}`;
+  const had = folderMounts.get(id);
+  if (had && had.entry === entry) return had.mount;
+  const mount = (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
     folder,
     key,
     // Files chosen together (0150): the views that offer selections; else the folder's.
     views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
     selection: paths ?? null,
   }));
-});
+  folderMounts.set(id, { entry, mount });
+  return mount;
+}
 
 /**
  * A file or folder moved, or a folder arranged, shown at once (0093): the file
@@ -927,8 +1068,7 @@ const folderMount = computed(() => {
 async function movedAtOnce(from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
   from = from.replace(/\/+$/, '');
   folder = folder.replace(/\/+$/, '');
-  const open = path.value;
-  if (!(open && (open === from || open.startsWith(`${from}/`)))) showMoved(from, folder, names);
+  if (!openPaths().some((open) => open === from || open.startsWith(`${from}/`))) showMoved(from, folder, names);
   const ok = (await done()) ?? false;
   if (!ok) await refreshTree();
   return ok;
@@ -963,9 +1103,12 @@ function showMoved(from: string, folder: string, names: string[] | null) {
  * has the file.
  */
 const drafts = ref(new Set<string>());
+/** The next draft is the blank page shown where nothing is open (0097), not one asked for: a preview (0178), whose place the first file opened takes. */
+let blankNext = false;
 function openDraft(p: string) {
   drafts.value = new Set([...drafts.value, p]);
-  select(p);
+  select(p, { preview: blankNext });
+  blankNext = false;
 }
 watch(files, (list) => {
   if (!drafts.value.size) return;
@@ -981,12 +1124,15 @@ function newDocument() {
 }
 /** Nothing open: a blank page, a new document with no file until something is written in it (0097). */
 function blankPage() {
-  mainView.value = null;
   if (path.value && drafts.value.has(path.value)) return;
-  select(null);
+  blankNext = true;
+  void fileActions.value?.create('');
 }
-watch([ready, path, mainView, () => fileActions.value], () => {
-  if (ready.value && !path.value && !mainView.value && fileActions.value && !editingSettings.value) void fileActions.value.create('');
+watch([ready, path, mainView, mainPage, () => fileActions.value], () => {
+  if (ready.value && !path.value && !mainView.value && !mainPage.value && fileActions.value && !editingSettings.value) {
+    blankNext = true;
+    void fileActions.value.create('');
+  }
 });
 
 /** Open a file (if it is not open), and Settings at its section. */
@@ -1003,8 +1149,8 @@ function openDocumentSettings(next: string) {
 // moved row then working from that), and the move's own refresh follows it.
 let treeAsked = 0;
 let treeShown = 0;
-/** The file opened as this tab remembered it, until the file list has said whether it is still there. */
-let remembered: string | null = null;
+/** The panes as kept from before (0178), until the file list has said whether their files are still there. */
+let restored = false;
 async function refreshTree(selectPath?: string | null) {
   const asked = api.value;
   const from = path.value;
@@ -1014,24 +1160,26 @@ async function refreshTree(selectPath?: string | null) {
     if (asked !== api.value) return;
     if (n > treeShown) {
       treeShown = n;
+      const before = new Set(files.value.map((f) => f.path));
       workspace.value = ws;
       files.value = tree.files;
       folderMarks.value = tree.folders ?? [];
       orders.value = tree.orders ?? {};
       error.value = null;
-      // The file this tab had open when last here may be gone since (deleted, renamed, on another
-      // device or while the tab was away): then nothing is open, which is a blank page (0097),
-      // not a main pane with nothing in it (0136).
-      if (remembered !== null) {
-        const was = remembered;
-        remembered = null;
-        if (path.value === was && !drafts.value.has(was) && !shownFiles.value.some((f) => f.path === was)) select(null);
-      }
+      // Tabs of files gone close (0178): those kept from before, whose files may have gone since (deleted, renamed,
+      // on another device or while the page was away); and those not shown, whose files went since the list before.
+      // A file shown is told of by its editor, which follows it where it went (followGone). Nothing left open is a
+      // blank page (0097), not a main pane with nothing in it (0136).
+      const now = new Set(tree.files.map((f) => f.path));
+      const shown = new Set(openPaths());
+      const kept = restored;
+      restored = false;
+      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
     }
     // Only if nothing else was opened meanwhile: a late answer does not take the person back to what they left (0134).
-    if (selectPath !== undefined && path.value === from) select(selectPath);
+    if (selectPath && path.value === from) select(selectPath);
   } catch (e) {
     if (asked === api.value) fail(e);
   }
@@ -1064,21 +1212,45 @@ watch([api, ready], () => {
 onBeforeUnmount(() => clearTimeout(linkTimer));
 
 /**
- * The open file was renamed (to `to`) or deleted (null), here or on another
- * device, and its room closed: open it where it went, once the file list has it
- * there (a rename made on this host is said as it starts), else nothing.
+ * A file shown in a pane was renamed (to `to`) or deleted (null), here or on another device, and its room closed:
+ * its tabs, in every pane, show it where it went, once the file list has it there (a rename made on this host is
+ * said as it starts); else they close.
  */
-async function followGone(to: string | null) {
+async function followGone(from: string, to: string | null) {
   const asked = api.value;
-  const from = path.value;
   for (let i = 0; i < 20; i++) {
     await refreshTree();
-    if (asked !== api.value || path.value !== from) return; // something else was opened meanwhile
+    if (asked !== api.value) return;
     if (!to || files.value.some((f) => f.path === to)) break;
     await new Promise((r) => setTimeout(r, 150));
   }
-  select(to && files.value.some((f) => f.path === to) ? to : null);
+  if (to && files.value.some((f) => f.path === to)) layout.value = L.renamed(layout.value, from, to);
+  else layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && t.path === from);
 }
+/** The files shown in the panes now: each group's tab shown, where it is a file. */
+const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
+/**
+ * The host's API as what changes files uses it (navigation, components): a file or folder renamed or moved, its
+ * tabs not shown follow it at once (0178); one shown follows its editor, which is told (followGone), so what was
+ * typed in it on its way to the host goes with it (0136).
+ */
+const filesApi = computed(() => {
+  const a = api.value;
+  return new Proxy(a, {
+    get(target, key) {
+      if (key === 'renameFile') {
+        return async (from: string, to: string, ...rest: unknown[]) => {
+          const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
+          const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
+          layout.value = L.renamed(layout.value, from.replace(/\/+$/, ''), to.replace(/\/+$/, ''), (t) => t.kind === 'file' && shown.has(t.id));
+          return r;
+        };
+      }
+      const v = Reflect.get(target, key, target) as unknown;
+      return typeof v === 'function' ? (v as (...args: unknown[]) => unknown).bind(target) : v;
+    },
+  }) as typeof a;
+});
 /** Edits typed in a file's room before it was renamed or moved, which the host never had: for the editor of the file at its new path. */
 const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(null);
 
@@ -1087,17 +1259,17 @@ const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(nu
  * system opens it (the desktop app hands those to the browser); a file of the
  * workspace, written relative to this document, opened here.
  */
-function openLink(href: string) {
-  // A component's own kind of link first (0179: a document by its id).
-  if (fh.openLink(href, path.value ?? null)) return;
+function openLink(href: string, from: string | null = path.value) {
+  // A component's own kind of link first (0182: a document by its id).
+  if (fh.openLink(href, from ?? null)) return;
   if (/^(https?|mailto):/i.test(href)) {
     window.open(href, '_blank', 'noopener');
     return;
   }
   // A place in this document (#a-heading): it is open already.
   if (href.startsWith('#')) return;
-  const target = path.value ? workspacePath(path.value, href) : null;
-  if (target && files.value.some((f) => f.path === target)) select(target);
+  const target = from ? workspacePath(from, href) : null;
+  if (target && files.value.some((f) => f.path === target)) select(target, { preview: true });
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
@@ -1200,21 +1372,114 @@ watch(() => workspace.value?.name, (now, was) => {
   if (now && was && now !== was) void loadHub();
 });
 
-// The open file, per workspace, for this tab: a reload opens it again.
-const openKey = () => `${OPEN_KEY}:${api.value.baseUrl}`;
-watch(api, () => {
-  path.value = browserStorage().tab.get(openKey());
-  remembered = path.value;
+/**
+ * Where you were in each tab (0178), by tab: a document's place (its selection, and how far it was scrolled), or how
+ * far a folder's view was scrolled. Put back as the tab is shown again, in its pane or after a reload; kept for you
+ * in this browser, per workspace, beside the panes.
+ */
+type TabPlace = { editor?: Place; scroll?: number };
+const PLACES_KEY = 'kuraa:tab-places';
+let tabPlaces = new Map<string, TabPlace>();
+function readPlaces(key: string): Map<string, TabPlace> {
+  try {
+    const kept = JSON.parse(browserStorage().local.get(key) ?? '{}') as Record<string, TabPlace>;
+    return new Map(Object.entries(kept));
+  } catch {
+    return new Map();
+  }
+}
+let placesTimer: ReturnType<typeof setTimeout> | undefined;
+/** A tab's place, as told; kept a moment later (only the tabs there still are). */
+function keepPlace(tab: string, place: TabPlace) {
+  tabPlaces.set(tab, { ...tabPlaces.get(tab), ...place });
+  clearTimeout(placesTimer);
+  placesTimer = setTimeout(() => {
+    if (layoutOf !== layoutKey()) return;
+    const ids = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.map((t) => t.id)));
+    for (const id of [...tabPlaces.keys()]) if (!ids.has(id)) tabPlaces.delete(id);
+    browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
+  }, 400);
+}
+onBeforeUnmount(() => clearTimeout(placesTimer));
+/** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
+function placeOf(tab: L.Tab | null, active: boolean): Place | null {
+  const p = tab ? tabPlaces.get(tab.id)?.editor : undefined;
+  return p ? (active ? p : { ...p, focus: null }) : null;
+}
+/** A folder view's scroll put back as its tab is shown (0178): once what it shows is tall enough, or after a second and a half. */
+function restoreFolderScroll(group: string, tab: string) {
+  const want = tabPlaces.get(tab)?.scroll;
+  if (!want) return;
+  const started = Date.now();
+  const tryIt = () => {
+    if (layout.value.groups[group]?.shown !== tab) return;
+    const el = document.querySelector<HTMLElement>(`[data-group="${group}"] .folder-view`);
+    if (el && el.scrollHeight - el.clientHeight >= want) el.scrollTop = want;
+    else if (Date.now() - started < 1500) requestAnimationFrame(tryIt);
+    else if (el) el.scrollTop = want;
+  };
+  requestAnimationFrame(tryIt);
+}
+// A pane shows a folder's view: its scroll as it was.
+watch(() => Object.values(layout.value.groups).map((g) => `${g.id}:${g.shown ?? ''}`).join('\n'), (now, was) => {
+  const before = new Set((was ?? '').split('\n'));
+  for (const line of now.split('\n')) {
+    if (before.has(line)) continue;
+    const [g, t] = line.split(':');
+    if (g && t && (tabOf(g)?.kind === 'folder' || tabOf(g)?.kind === 'page')) void nextTick(() => restoreFolderScroll(g, t));
+  }
 }, { immediate: true });
-// A draft is not (0097): reloaded, a blank one again; once it has its file, it is.
-watch([path, drafts], ([p]) => {
-  if (p && !drafts.value.has(p)) browserStorage().tab.set(openKey(), p);
-  else browserStorage().tab.remove(openKey());
+/** A folder view scrolled: kept for its tab. */
+function folderScrolled(group: string, e: Event) {
+  const el = e.target as HTMLElement | null;
+  const t = tabOf(group);
+  if (!el?.classList?.contains('folder-view') || (t?.kind !== 'folder' && t?.kind !== 'page')) return;
+  keepPlace(t.id, { scroll: el.scrollTop });
+}
+
+// The panes, per workspace, kept for you in this browser (0178): a reload, or the app opened again, shows them as
+// they were left. Before there were panes, a tab kept its open file: that is the first tab, once.
+const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
+/** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
+let layoutOf: string | null = null;
+watch(api, () => {
+  const key = layoutKey();
+  let kept = L.parse(browserStorage().local.get(key));
+  if (!kept) {
+    const open = browserStorage().tab.get(`${OPEN_KEY}:${api.value.baseUrl}`);
+    kept = open ? L.single({ kind: 'file', path: open }) : L.single();
+  }
+  layout.value = kept;
+  layoutOf = key;
+  restored = true;
+  tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
+}, { immediate: true });
+// A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
+watch([layout, drafts], ([l]) => {
+  if (layoutOf !== layoutKey()) return;
+  const kept = L.closeWhere(l, (t) => t.kind === 'file' && drafts.value.has(t.path));
+  browserStorage().local.set(layoutOf, JSON.stringify(kept));
 });
 
-const file = computed(() => shownFiles.value.find((f) => f.path === path.value) ?? null);
+/** A file of the list, as shown (with its live title), by path. */
+const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
+/** What a file is called: its title, or its filename. */
+const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
+/** A file's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
+const typeAt = (p: string | null) => {
+  const id = fileAt(p)?.type ?? (p && drafts.value.has(p) ? hostRegistry.value.resolve(p)?.id ?? null : null);
+  return id ? registry.value.get(id) : undefined;
+};
+/** Whether a file's type here is not the host's (another version): it is not opened. */
+const mismatchAt = (p: string | null) => {
+  const t = typeAt(p);
+  const h = t ? workspace.value?.types.find((x) => x.id === t.id) : undefined;
+  return !!t && !!h && h.version !== t.version;
+};
+
+const file = computed(() => fileAt(path.value));
 /** What the open file is called: its title, or its filename. */
-const fileName = computed(() => (file.value?.title || path.value?.slice(path.value.lastIndexOf('/') + 1)) ?? null);
+const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 
 watchEffect(() => {
   // A draft (0097) has no name of its own yet: the workspace's alone.
@@ -1222,10 +1487,7 @@ watchEffect(() => {
   document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
-const typeId = computed(() => file.value?.type ?? (path.value && drafts.value.has(path.value) ? hostRegistry.value.resolve(path.value)?.id ?? null : null));
-const type = computed(() => (typeId.value ? registry.value.get(typeId.value) : undefined));
-const hostType = computed(() => workspace.value?.types.find((t) => t.id === typeId.value));
-const versionMismatch = computed(() => !!type.value && !!hostType.value && hostType.value.version !== type.value.version);
+const type = computed(() => typeAt(path.value));
 // The types the host has on: offered for new files. (Files report their own type.)
 const hostRegistry = computed(() => {
   const on = workspace.value?.types.map((t) => t.id);
@@ -1269,25 +1531,27 @@ watch(() => status.value?.connection, (c) => {
 onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
-watch(() => status.value?.unsynced ?? 0, (n) => props.shell.unsent?.(n));
+// Every pane's (0178): a document not shown in the active pane has edits on their way too.
+watch(() => [...panes.values()].reduce((n, p) => n + (p.status?.unsynced ?? 0), 0), (n) => props.shell.unsent?.(n));
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();
 }
 
-/** Show a past version of the open file (null: back to the live one). The last asked wins, and only for the file still open. */
-async function view(commit: CommitInfo | null) {
-  const n = ++viewAsked;
-  const p = path.value;
+/** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
+async function view(commit: CommitInfo | null, group = layout.value.active) {
+  const pane = paneOf(group);
+  const n = ++pane.viewAsked;
+  const p = pathOf(group);
   if (!commit || !p) {
-    viewing.value = null;
+    pane.viewing = null;
     return;
   }
   try {
     const text = await api.value.textAt(commit.hash, commit.path || p);
-    if (n === viewAsked && p === path.value) viewing.value = { commit, text };
+    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit, text };
   } catch (e) {
-    if (n === viewAsked) fail(e);
+    if (n === pane.viewAsked) fail(e);
   }
 }
 
@@ -1303,26 +1567,27 @@ async function showNotKept(commit: string) {
   }
 }
 
-/** Show the copy of an outside edit the host kept beside the open file (decision 0037), to read or compare with now. */
-async function viewOutside(savedAs: string, compare: boolean) {
-  const n = ++viewAsked;
-  const p = path.value;
+/** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
+async function viewOutside(savedAs: string, compare: boolean, group = layout.value.active) {
+  const pane = paneOf(group);
+  const n = ++pane.viewAsked;
+  const p = pathOf(group);
   try {
     const text = await api.value.fileText(savedAs);
-    if (n === viewAsked && p === path.value) viewing.value = { commit: null, outside: savedAs, text, compare };
+    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
   } catch (e) {
-    if (n === viewAsked) fail(e);
+    if (n === pane.viewAsked) fail(e);
   }
 }
-function outsideConflict(savedAs: string) {
+function outsideConflict(savedAs: string, group = layout.value.active) {
   const name = savedAs.slice(savedAs.lastIndexOf('/') + 1);
   notice.value = {
     kind: 'warn',
     text: S.editor.outsideConflict(name),
     document: true,
     actions: [
-      { label: S.common.open, run: () => void viewOutside(savedAs, false), testid: 'outside-open' },
-      { label: S.common.compare, run: () => void viewOutside(savedAs, true), testid: 'outside-compare' },
+      { label: S.common.open, run: () => void viewOutside(savedAs, false, group), testid: 'outside-open' },
+      { label: S.common.compare, run: () => void viewOutside(savedAs, true, group), testid: 'outside-compare' },
     ],
   };
 }
@@ -1364,8 +1629,156 @@ function useSettings(s: Settings) {
 // The features' runtime stops what it started as the page goes.
 onBeforeUnmount(() => fh.dispose());
 
+// The panes (0178): what is done to them and their tabs.
+/** Where each pane and divider is drawn. */
+const placed = computed(() => L.place(layout.value));
+/** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
+const groupIds = computed(() => Object.keys(layout.value.groups));
+/** A pane made the active one (a click or the focus in it): what is open is its tab's. */
+function activateGroup(group: string) {
+  if (layout.value.active !== group && layout.value.groups[group]) layout.value = L.activate(layout.value, group);
+}
+function showTab(group: string, tab: string) {
+  layout.value = L.activate(layout.value, group, tab);
+}
+/** A preview kept (double-clicked, or written in): the next file opened no longer takes its place. */
+function keepTab(group: string, tab: string | null = layout.value.groups[group]?.shown ?? null) {
+  if (tab) layout.value = L.keep(layout.value, group, tab);
+}
+function closeTab(group: string, tab: string) {
+  layout.value = L.close(layout.value, group, tab);
+}
+/** What a tab shows, without its own id: for another tab to show it too. */
+const targetOf = (t: L.Tab): L.TabTarget => (t.kind === 'file' ? { kind: 'file', path: t.path } : t.kind === 'page' ? { kind: 'page', page: t.page, arg: t.arg } : { kind: 'folder', view: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) });
+/** A pane split (⌘', ⇧⌘', its button): what it shows, again in a new pane on that side. */
+function splitPane(side: L.Side, group = layout.value.active) {
+  const t = tabOf(group);
+  layout.value = L.split(layout.value, group, side, t ? targetOf(t) : null);
+}
+/** Open to the side (a file's menu): in the pane after the active one, else in a new one at its right. */
+function openToSide(p: string) {
+  const order = L.groupOrder(layout.value);
+  const next = order[order.indexOf(layout.value.active) + 1];
+  if (next) select(p, { group: next });
+  else layout.value = L.split(layout.value, layout.value.active, 'right', { kind: 'file', path: p });
+}
+/** A tab's right-click menu. */
+function tabMenu(group: string, tab: string, at: { x: number; y: number }) {
+  const t = layout.value.groups[group]?.tabs.find((x) => x.id === tab);
+  if (!t) return;
+  const items: MenuItem[] = [
+    { label: S.panes.closeTab, run: () => closeTab(group, tab), testid: 'tab-menu:close' },
+    { label: S.panes.closeOthers, run: () => (layout.value = L.closeOthers(layout.value, group, tab)), testid: 'tab-menu:close-others' },
+  ];
+  if (t.preview) items.push({ label: S.panes.keep, run: () => keepTab(group, tab), testid: 'tab-menu:keep' });
+  items.push(
+    { label: S.panes.splitRight, run: () => (layout.value = L.split(layout.value, group, 'right', targetOf(t))), testid: 'tab-menu:split-right', divided: true },
+    { label: S.panes.splitDown, run: () => (layout.value = L.split(layout.value, group, 'down', targetOf(t))), testid: 'tab-menu:split-down' },
+  );
+  coreMenu.value = { x: at.x, y: at.y, items };
+}
+/** Drops on the panes (0178): a tab or a file from the file tree, into a pane or a new one at its side. */
+const drops = usePaneDrops({
+  onlyTab: (group, tab) => {
+    const g = layout.value.groups[group];
+    return !!g && g.tabs.length === 1 && g.tabs[0]!.id === tab;
+  },
+  onPane: (d, z: DropZone) => {
+    if (d.kind === 'tab') {
+      layout.value = z.side === 'middle' ? L.move(layout.value, d.group, d.tab, z.group) : L.moveToSide(layout.value, d.group, d.tab, z.group, z.side);
+    } else if (z.side === 'middle') select(d.path, { group: z.group });
+    else layout.value = L.split(layout.value, z.group, z.side, { kind: 'file', path: d.path });
+  },
+  onStrip: (d, group, index) => {
+    if (d.kind === 'tab') {
+      // Within its own strip, an index past itself counts without it.
+      const from = layout.value.groups[d.group]?.tabs.findIndex((t) => t.id === d.tab) ?? -1;
+      layout.value = L.move(layout.value, d.group, d.tab, group, d.group === group && from >= 0 && from < index ? index - 1 : index);
+    } else {
+      select(d.path, { group });
+      // Where it was dropped among the tabs.
+      const g = layout.value.groups[group]!;
+      layout.value = L.move(layout.value, group, g.shown!, group, index);
+    }
+  },
+});
+/** Each pane's tabs as its strip draws them: by title (a document's, as it is being written), its type's icon. */
+function shownTabs(group: string): ShownTab[] {
+  return (layout.value.groups[group]?.tabs ?? []).map((t) => {
+    if (t.kind === 'file') {
+      const draft = drafts.value.has(t.path);
+      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), ...(t.preview ? { preview: true } : {}) };
+    }
+    if (t.kind === 'page') {
+      // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
+      const label = fh.pages.value.find((p) => p.key === t.page)?.page.label ?? t.page;
+      const own = t.arg && typeof t.arg === 'object' && !Array.isArray(t.arg) && typeof t.arg.title === 'string' ? t.arg.title : null;
+      return { id: t.id, title: own || label, where: own ? `${own} · ${label}` : label, ...(t.preview ? { preview: true } : {}) };
+    }
+    const label = fh.folderViews.value.find((v) => v.key === t.view)?.view.label;
+    const name = t.paths ? S.panes.chosen(t.paths.length) : t.folder ? t.folder.slice(t.folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
+    return { id: t.id, title: label ? `${name} · ${label}` : name, where: t.paths ? t.paths.join(', ') : t.folder || '/', ...(t.preview ? { preview: true } : {}) };
+  });
+}
+/** Each pane as the template draws it: its tab shown, and what of it is known. */
+const paneViews = computed(() => groupIds.value.map((id) => {
+  const tab = tabOf(id);
+  const p = tab?.kind === 'file' ? tab.path : null;
+  const type = typeAt(p);
+  const pane = paneOf(id);
+  return {
+    id,
+    tab,
+    path: p,
+    type,
+    pane,
+    active: id === layout.value.active,
+    known: !!fileAt(p),
+    mismatch: mismatchAt(p),
+    hostVersion: type ? workspace.value?.types.find((x) => x.id === type.id)?.version : undefined,
+    crumbs: crumbsOf(p),
+    folderMount: folderMountOf(tab),
+    pageMount: pageMountOf(tab),
+    access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
+    // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
+    atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
+  };
+}));
+/** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
+const bodyRefs = new Map<string, (el: unknown) => void>();
+function bodyRef(group: string) {
+  let r = bodyRefs.get(group);
+  if (!r) {
+    let down: (() => void) | null = null;
+    let at: HTMLElement | null = null;
+    r = (el) => {
+      const e = el instanceof HTMLElement ? el : null;
+      if (e === at) return;
+      down?.();
+      down = null;
+      at = e;
+      if (e) down = drops.body(e, () => group);
+    };
+    bodyRefs.set(group, r);
+  }
+  return r;
+}
+watch(groupIds, (ids) => {
+  for (const id of [...bodyRefs.keys()]) if (!ids.includes(id)) bodyRefs.delete(id);
+  for (const id of [...editorRefs.keys()]) if (!ids.includes(id)) editorRefs.delete(id);
+});
+/** A split's shares, as its divider was dragged. */
+function resizeSplit(at: number[], sizes: number[]) {
+  layout.value = L.resize(layout.value, at, sizes);
+}
+/** The style that puts a pane where the layout places it. */
+function paneStyle(group: string) {
+  const r = placed.value.groups[group];
+  return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
+}
+
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden], () => navEvents.layout.tell());
 watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
 </script>
 
@@ -1385,13 +1798,16 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     </div>
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
-    <div :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount }]">
+    <div
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :style="navHidden && layoutMount && navNarrow !== null ? { '--nav': `${navNarrow}px` } : undefined"
+    >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
-      <FeatureMount v-if="layoutMount" :key="layoutKey" class="layout-area" :mount="layoutMount" />
+      <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Navigation hidden (0168): where it was, a quiet button that shows it again. -->
+      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): where it was, a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && navHidden"
+        v-if="layoutMount && navHidden && navNarrow === null"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1421,122 +1837,178 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             </div>
           </div>
         </div>
-        <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
-        <div v-else-if="!path && ready && shownFolderView && folderMount" class="folder-view-pane">
-          <FeatureMount :key="`${shownFolderView.key}|${shownFolderView.folder}|${shownFolderView.paths?.join('\n') ?? ''}`" class="folder-view" testid="folder-view" :mount="folderMount" />
-        </div>
-        <div v-if="path && !type && file" class="empty">{{ S.app.noType(path) }}</div>
-        <ErrorBanner v-if="versionMismatch" :error="S.app.versionMismatch(type!.label)" />
-        <details v-if="versionMismatch" class="banner-details">
-          <summary>{{ S.common.details }}</summary>
-          {{ S.app.versionMismatchDetails(type!.label, type!.version, hostType!.version) }}
-        </details>
-        <div v-if="path && type && !versionMismatch && !editingSettings" class="centre-stack">
-          <!-- The way back to the set it is in (0167), at its top left. -->
-          <nav v-if="!viewing && documentCrumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
-            <template v-for="(c, i) in documentCrumbs" :key="c.path">
-              <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
-              <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="showFolder(c.path)">{{ c.name }}</button>
-            </template>
-          </nav>
-          <!-- The document's ⋯ menu: what to do with it (DocumentMenu). -->
-          <button
-            v-if="!viewing"
-            type="button"
-            class="document-menu-button"
-            :title="S.docMenu.title"
-            :aria-label="S.docMenu.label"
-            aria-haspopup="menu"
-            :aria-expanded="!!docMenu"
-            data-testid="document-menu-button"
-            @click="openDocMenu"
-          >⋯</button>
-          <div :style="{ display: viewing ? 'none' : 'contents' }">
-            <AccessBar v-if="access" :access="access" @show="showNotKept" />
-            <Editor
-              ref="editor"
-              :key="`${api.baseUrl}|${path}|${type.id}`"
-              :api="api"
-              :settings="settings"
-              :path="path"
-              :type="type"
-              :show-source="showSource"
-              :run="workspace?.run ?? null"
-              :format-editor="editorFor(type.id)"
-              :read-only="readOnly"
-              :features="features"
-              :feature-commands="fh.editorCommands.value"
-              :feature-items="fh.menuItems"
-              :spelling="shell.spelling"
-              :jump-to-conflict="conflictJump === path"
-              @jumped="conflictJump = null"
-              :focus-title="titleFocus === path"
-              :draft="drafts.has(path)"
-              :carried="carriedEdits?.path === path ? carriedEdits.edits : null"
-              @title-focused="titleFocus = null"
-              @status="(s) => (status = s)"
-              @title="(t) => (liveTitle = { path: path!, title: t })"
-              @conflicts="(n) => (liveConflicts = { path: path!, count: n })"
-              @files-changed="refreshTree()"
-              @gone="followGone"
-              @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
-              @carry-taken="carriedEdits = null"
-              @open-link="openLink"
-              @tools-changed="toolsKey++"
-              @committed="historyKey++"
-              @outside-conflict="outsideConflict"
-              @feature-message="(f, m, p) => fh.messages.emit(f, m, p)"
-            >
-              <template #over>
-                <FeaturePanel
-                  v-for="o in overPanels"
-                  :key="`${o.active.feature.id}:${o.panel.id}`"
-                  :active="o.active"
-                  :panel="o.panel"
-                  :path="path"
-                  :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-                  :view="() => editor?.view ?? null"
-                  :state="() => editor?.featureState(o.active.feature.id) ?? null"
-                  :document="openDocument"
-                  :asks="o.asks"
-                  :header-spec="editorFor(type.id)?.header ?? null"
-                  @close="fh.closePanel(o.active.feature.id, o.panel.id)"
-                />
+        <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
+        <div v-else class="panes-area" data-testid="panes">
+          <section
+            v-for="v in paneViews"
+            :key="v.id"
+            :class="['pane-group', { active: v.active, alone: paneViews.length === 1, 'at-left': v.atLeft }]"
+            :style="paneStyle(v.id)"
+            data-testid="pane"
+            :data-group="v.id"
+            :data-active="v.active || undefined"
+            :data-shown="v.path ?? (v.tab?.kind === 'folder' ? v.tab.folder : '')"
+            @pointerdown.capture="activateGroup(v.id)"
+            @focusin="activateGroup(v.id)"
+            @beforeinput="keepTab(v.id)"
+          >
+            <TabStrip
+              :group="v.id"
+              :tabs="shownTabs(v.id)"
+              :shown="v.tab?.id ?? null"
+              :active="v.active"
+              :drops="drops"
+              @show="(t) => showTab(v.id, t)"
+              @keep="(t) => keepTab(v.id, t)"
+              @close="(t) => closeTab(v.id, t)"
+              @menu="(t, at) => tabMenu(v.id, t, at)"
+              @split="(down) => splitPane(down ? 'down' : 'right', v.id)"
+            />
+            <div :ref="bodyRef(v.id)" class="pane-body">
+              <!-- Where a drop would land: this pane, or a new one at its side. -->
+              <div v-if="drops.zone.value?.group === v.id" :class="['drop-zone', drops.zone.value.side]" data-testid="drop-zone" />
+              <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
+              <div v-if="v.tab?.kind === 'folder' && ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
+                <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
+              </div>
+              <!-- A page of a component's own (0179: an item of a reference library, whole). -->
+              <div v-else-if="v.tab?.kind === 'page' && ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
+                <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
+              </div>
+              <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
+              <div v-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
+              <template v-if="v.mismatch && v.type">
+                <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
+                <details class="banner-details">
+                  <summary>{{ S.common.details }}</summary>
+                  {{ S.app.versionMismatchDetails(v.type.label, v.type.version, v.hostVersion ?? 0) }}
+                </details>
               </template>
-            </Editor>
-            <!-- At the page's foot (0120): a count, a status. -->
-            <div v-if="footPanels.length" class="foot-panels">
-              <FeaturePanel
-                v-for="o in footPanels"
-                :key="`${o.active.feature.id}:${o.panel.id}`"
-                :active="o.active"
-                :panel="o.panel"
-                :path="path"
-                :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-                :view="() => editor?.view ?? null"
-                :state="() => editor?.featureState(o.active.feature.id) ?? null"
-                :document="openDocument"
-                :asks="o.asks"
-                :header-spec="editorFor(type.id)?.header ?? null"
-                @close="fh.closePanel(o.active.feature.id, o.panel.id)"
-              />
+              <div v-if="v.path && v.type && !v.mismatch && !editingSettings" class="centre-stack">
+                <!-- The way back to the set it is in (0167), at its top left. -->
+                <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
+                  <template v-for="(c, i) in v.crumbs" :key="c.path">
+                    <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
+                    <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="showFolder(c.path)">{{ c.name }}</button>
+                  </template>
+                </nav>
+                <!-- The document's ⋯ menu: what to do with it (DocumentMenu). -->
+                <button
+                  v-if="!v.pane.viewing"
+                  type="button"
+                  class="document-menu-button"
+                  :title="S.docMenu.title"
+                  :aria-label="S.docMenu.label"
+                  aria-haspopup="menu"
+                  :aria-expanded="v.active && !!docMenu"
+                  data-testid="document-menu-button"
+                  @click="openDocMenu"
+                >⋯</button>
+                <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
+                  <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
+                  <Editor
+                    :ref="editorRef(v.id)"
+                    :key="`${api.baseUrl}|${v.path}|${v.type.id}`"
+                    :api="api"
+                    :settings="settings"
+                    :path="v.path"
+                    :type="v.type"
+                    :show-source="v.pane.showSource"
+                    :run="workspace?.run ?? null"
+                    :format-editor="editorFor(v.type.id)"
+                    :read-only="readOnlyIn(v.id)"
+                    :features="features"
+                    :feature-commands="fh.editorCommands.value"
+                    :feature-items="fh.menuItems"
+                    :spelling="shell.spelling"
+                    :active="v.active"
+                    :place="placeOf(v.tab, v.active)"
+                    @place="(p) => v.tab && keepPlace(v.tab.id, { editor: p })"
+                    :jump-to-conflict="v.active && conflictJump === v.path"
+                    @jumped="conflictJump = null"
+                    :focus-title="v.active && titleFocus === v.path"
+                    :draft="drafts.has(v.path)"
+                    :carried="carriedEdits?.path === v.path ? carriedEdits.edits : null"
+                    @title-focused="titleFocus = null"
+                    @status="(s) => (v.pane.status = s)"
+                    @title="(t) => setLiveTitle(v.path!, t)"
+                    @conflicts="(n) => setLiveConflicts(v.path!, n)"
+                    @files-changed="refreshTree()"
+                    @gone="(to) => followGone(v.path!, to)"
+                    @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
+                    @carry-taken="carriedEdits = null"
+                    @open-link="(href) => openLink(href, v.path)"
+                    @tools-changed="toolsKey++"
+                    @committed="historyKey++"
+                    @outside-conflict="(s) => outsideConflict(s, v.id)"
+                    @feature-message="(f, m, p) => fh.messages.emit(f, m, p)"
+                  >
+                    <!-- Features' panels over the open document (the Outline: 0089): the active pane's. -->
+                    <template #over>
+                      <template v-if="v.active">
+                        <FeaturePanel
+                          v-for="o in overPanels"
+                          :key="`${o.active.feature.id}:${o.panel.id}`"
+                          :active="o.active"
+                          :panel="o.panel"
+                          :path="path"
+                          :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+                          :view="() => editor?.view ?? null"
+                          :state="() => editor?.featureState(o.active.feature.id) ?? null"
+                          :document="openDocument"
+                          :asks="o.asks"
+                          :header-spec="editorFor(v.type.id)?.header ?? null"
+                          @close="fh.closePanel(o.active.feature.id, o.panel.id)"
+                        />
+                      </template>
+                    </template>
+                  </Editor>
+                  <!-- At the page's foot (0120): a count, a status: the active pane's. -->
+                  <div v-if="v.active && footPanels.length" class="foot-panels">
+                    <FeaturePanel
+                      v-for="o in footPanels"
+                      :key="`${o.active.feature.id}:${o.panel.id}`"
+                      :active="o.active"
+                      :panel="o.panel"
+                      :path="path"
+                      :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+                      :view="() => editor?.view ?? null"
+                      :state="() => editor?.featureState(o.active.feature.id) ?? null"
+                      :document="openDocument"
+                      :asks="o.asks"
+                      :header-spec="editorFor(v.type.id)?.header ?? null"
+                      @close="fh.closePanel(o.active.feature.id, o.panel.id)"
+                    />
+                  </div>
+                </div>
+                <PastVersion
+                  v-if="v.pane.viewing"
+                  :key="v.pane.viewing.outside ?? v.pane.viewing.commit?.hash"
+                  :commit="v.pane.viewing.commit"
+                  :outside="v.pane.viewing.outside"
+                  :start-comparing="v.pane.viewing.compare"
+                  :text="v.pane.viewing.text"
+                  :type="v.type"
+                  :path="v.pane.viewing.commit?.path || v.path"
+                  :format-editor="editorFor(v.type.id)"
+                  :now="() => paneEditors.get(v.id)?.text() ?? null"
+                  :can-restore="!readOnlyIn(v.id)"
+                  :extend="v.active ? pastFeatures : undefined"
+                  @back="view(null, v.id)"
+                  @restore="restoreVersion"
+                />
+              </div>
             </div>
-          </div>
-          <PastVersion
-            v-if="viewing"
-            :key="viewing.outside ?? viewing.commit?.hash"
-            :commit="viewing.commit"
-            :outside="viewing.outside"
-            :start-comparing="viewing.compare"
-            :text="viewing.text"
-            :type="type"
-            :path="viewing.commit?.path || path"
-            :format-editor="editorFor(type.id)"
-            :now="() => editor?.text() ?? null"
-            :can-restore="!readOnly"
-            :extend="pastFeatures"
-            @back="view(null)"
-            @restore="restoreVersion"
+          </section>
+          <PaneDivider
+            v-for="d in placed.dividers"
+            :key="`${d.at.join('.')}:${d.index}`"
+            :dir="d.dir"
+            :rect="d.rect"
+            :sizes="d.sizes"
+            :index="d.index"
+            :span="d.span"
+            @sizes="(s) => resizeSplit(d.at, s)"
           />
         </div>
       </main>
@@ -1570,7 +2042,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <FileActions
       v-if="ready"
       ref="fileActions"
-      :api="api"
+      :api="filesApi"
       :files="shownFiles"
       :selected="path"
       :registry="hostRegistry"
@@ -1579,6 +2051,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :new-items="viewItems"
       :orders="orders"
       @document-settings="openDocumentSettings"
+      @side="openToSide"
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
@@ -1616,7 +2089,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
-    <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); void loadAccess(); }" />
+    <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog
       v-if="addingWorkspace"

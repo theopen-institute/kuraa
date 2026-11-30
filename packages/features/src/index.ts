@@ -22,7 +22,7 @@
 //   @kuraa/onetext       a folder's documents as one text to write in, a folder view (0148; on by default)
 //   @kuraa/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
 //   @kuraa/library       your reference libraries (Zotero) browsed in the sidebar, to cite from (0177; on by default)
-//   @kuraa/links         links between documents by a permanent id, shown as the document's title (0179; on by default)
+//   @kuraa/links         links between documents by a permanent id, shown as the document's title (0182; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
 import { codeFeature } from '@kuraa/code';

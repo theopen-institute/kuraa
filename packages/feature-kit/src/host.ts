@@ -413,7 +413,7 @@ export interface FeatureSession {
    */
   compileFolder?(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
   /**
-   * Header fields for a document as it is made here (0179: its `document-id`),
+   * Header fields for a document as it is made here (0182: its `document-id`),
    * by its path and its text as it is to be written: asked of every feature in
    * use, in turn, for each new document made with a header (New file, an
    * import, a split, a note copied in), and set in it, so they are in its first

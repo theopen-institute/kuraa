@@ -1,4 +1,4 @@
-// Links between documents (docs/decisions/0179-links-between-documents.md) on a
+// Links between documents (docs/decisions/0182-links-between-documents.md) on a
 // host: a document made here is given its id as it is made, in the commit that
 // adds it (New file, a component's new files); one that comes with an id keeps
 // it, unless another document has it already; and where each id is, followed as

@@ -199,6 +199,12 @@ async function leftIn(database: string, schema: Schema): Promise<{ base: PMNode;
   }
 }
 
+/**
+ * The rooms' clients made in this page (0178: a document open in two panes is in its room twice): each other's
+ * presence is this person's own, so their cursors are not drawn as someone else's, and they are not other people.
+ */
+const pageClients = new Set<number>();
+
 export function connectRoom(options: RoomOptions): RoomConnection {
   const ydoc = new Y.Doc();
   const fragment = ydoc.getXmlFragment(FRAGMENT);
@@ -276,6 +282,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   });
 
   const awareness = provider.awareness!;
+  pageClients.add(ydoc.clientID);
   const setUser = (user: PresenceUser) => awareness.setLocalStateField('user', user);
   setUser(options.user);
 
@@ -283,7 +290,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     const peers: Peer[] = [];
     awareness.getStates().forEach((state, clientId) => {
       const u = (state as { user?: PresenceUser }).user;
-      if (u) peers.push({ ...u, clientId, self: clientId === ydoc.clientID });
+      if (u) peers.push({ ...u, clientId, self: clientId === ydoc.clientID || pageClients.has(clientId) });
     });
     options.onPeers?.(peers);
   };
@@ -296,6 +303,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     destroyed = true;
     clearTimeout(settle);
     awareness.off('change', emitPeers);
+    pageClients.delete(ydoc.clientID);
     acked.stop();
     for (const fn of [...waiting]) fn(false);
     provider.destroy();
@@ -305,7 +313,12 @@ export function connectRoom(options: RoomOptions): RoomConnection {
 
   return {
     ready,
-    plugins: () => [ySyncPlugin(fragment), yCursorPlugin(awareness, { cursorBuilder }), yUndoPlugin()],
+    plugins: () => [
+      ySyncPlugin(fragment),
+      // Not this page's own other editors of the room (0178): their cursors are this person's, not someone's.
+      yCursorPlugin(awareness, { cursorBuilder, awarenessStateFilter: (own, other) => own !== other && !pageClients.has(other) }),
+      yUndoPlugin(),
+    ],
     undo: (state, dispatch) => (dispatch ? undo(state) : true),
     isRemote: (tr) => (tr.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin === true,
     redo: (state, dispatch) => (dispatch ? redo(state) : true),

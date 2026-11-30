@@ -1,4 +1,4 @@
-# 0179 · Links between documents
+# 0182 · Links between documents
 
 **Status: steps 1 to 3 built, and `[[`** (the format; the component's lookup, drawing and following;
 ids given as documents are made, and when linked to where they have none). Not yet: Link to document… with text selected, Linked from, Compile and

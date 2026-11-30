@@ -31,7 +31,7 @@ test('a past version is compared with now, and restored as an edit everyone sees
   const stamp = Date.now().toString(36);
   const path = `runs/versions-${stamp}.md`;
   // A text of its own, like no other here: git follows a new file's history into any file much like it (--follow finds
-  // copies), and this one's history is to be its own. As it was made (with the id it was given, 0179), to restore.
+  // copies), and this one's history is to be its own. As it was made (with the id it was given, 0182), to restore.
   const text = `---\ntitle: Versions ${stamp}\n---\n\n# Harbour wall ${stamp}\n\nGulls on the breakwater ${stamp}.\n\nLight rain all morning.\n`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: text }) })).status).toBe(201);
   const made = await (await api(`/api/files?path=${encodeURIComponent(path)}`)).text();

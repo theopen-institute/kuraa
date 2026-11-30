@@ -252,7 +252,7 @@ export class HostFeatures {
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
-  /** Header fields the features in use give a document as it is made (0179), the first to give a field having it. */
+  /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */
   newDocumentFields(path: string, text: string): Record<string, Json> {
     const out: Record<string, Json> = {};
     for (const [id, { session }] of this.open) {

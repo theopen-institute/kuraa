@@ -2,7 +2,8 @@
 // tools (toolchains processes may use, downloaded on request: tools.ts),
 // syncs (places the workspace keeps a copy: the online copy, decision 0059) and
 // renderers (documents rendered with no environment: decision 0107) and
-// reference sources (libraries people cite from: decision 0177),
+// reference sources (libraries people cite from: decision 0177) and
+// devices (what people send documents to, by their own pairing: decision 0181),
 // separate components that meet only through @kuraa/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component
@@ -11,7 +12,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RUN_API_VERSION, type Engine, type Environment, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
+import { RUN_API_VERSION, type Engine, type Environment, type Device, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -20,6 +21,7 @@ export interface RunComponents {
   syncs: Map<string, Sync>;
   renderers: Map<string, Renderer>;
   references: Map<string, ReferenceSource>;
+  devices: Map<string, Device>;
 }
 
 function check(component: unknown, from: string): RunComponent {
@@ -54,6 +56,11 @@ function check(component: unknown, from: string): RunComponent {
     if (typeof r?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(r.id)) throw new Error(`${from}: a reference source needs an id of lower-case letters, digits and dashes.`);
     if (typeof r.label !== 'string' || typeof r.credential?.label !== 'string' || typeof r.connect !== 'function' || typeof r.open !== 'function') throw new Error(`${from}: the reference source "${r.id}" needs a label, a credential's label, connect() and open().`);
   }
+  for (const d of p.devices ?? []) {
+    // Its id names it in the API's paths and its pairing's file.
+    if (typeof d?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes.`);
+    if (typeof d.label !== 'string' || typeof d.pairing?.label !== 'string' || typeof d.reach !== 'string' || typeof d.pair !== 'function' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, a pairing's label, what pairing reaches, pair() and open().`);
+  }
   return p as RunComponent;
 }
 
@@ -79,7 +86,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map() };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map() };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -106,6 +113,10 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
     for (const r of component.references ?? []) {
       if (out.references.has(r.id)) throw new Error(`Two run components define the reference source "${r.id}" (the second is ${from}).`);
       out.references.set(r.id, r);
+    }
+    for (const d of component.devices ?? []) {
+      if (out.devices.has(d.id)) throw new Error(`Two run components define the device "${d.id}" (the second is ${from}).`);
+      out.devices.set(d.id, d);
     }
   }
   return out;

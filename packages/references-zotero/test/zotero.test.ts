@@ -268,6 +268,64 @@ describe('a new note (0177, step 3: it only adds)', () => {
   });
 });
 
+describe('an item’s files (0179)', () => {
+  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const HALL = 'http://zotero.org/users/4242/items/AAAA1111';
+  const setup = async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'PDF00001', itemType: 'attachment', parentItem: 'AAAA1111', title: 'Full text', contentType: 'application/pdf', filename: 'hall-2017.pdf', linkMode: 'imported_url' });
+    z.put('users/4242', { key: 'LNK00001', itemType: 'attachment', parentItem: 'AAAA1111', title: 'Publisher’s page', linkMode: 'linked_url', url: 'https://example.org/hall' });
+    z.put('users/4242', { key: 'DSK00001', itemType: 'attachment', parentItem: 'AAAA1111', title: 'Scan', contentType: 'application/pdf', filename: 'scan.pdf', linkMode: 'linked_file' });
+    z.put('users/4242', { key: 'BBBB2222', itemType: 'book', csl: article('Okafor', 2020, 'Borders') });
+    z.put('users/4242', { key: 'PDF00002', itemType: 'attachment', parentItem: 'BBBB2222', title: 'Other', contentType: 'application/pdf', filename: 'o.pdf', linkMode: 'imported_file' });
+    z.files.set('PDF00001', { bytes: new Uint8Array([37, 80, 68, 70]), type: 'application/pdf' });
+    z.files.set('PDF00002', { bytes: new Uint8Array([1]), type: 'application/pdf' });
+    const lib = open();
+    await lib.update();
+    return lib;
+  };
+
+  it('are listed with the item: kept at Zotero, on someone’s disk, or a web page', async () => {
+    const lib = await setup();
+    const files = (await lib.item(HALL))!.files!;
+    expect(files).toEqual(expect.arrayContaining([
+      { key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' },
+      { key: 'LNK00001', title: 'Publisher’s page', type: '', name: null, kind: 'link', url: 'https://example.org/hall' },
+      { key: 'DSK00001', title: 'Scan', type: 'application/pdf', name: 'scan.pdf', kind: 'linked' },
+    ]));
+    expect(files).toHaveLength(3);
+  });
+
+  it('kept at Zotero is fetched without the key where Zotero sends to, once, then kept here; nothing else is', async () => {
+    const lib = await setup();
+    const f = await lib.file!(HALL, 'PDF00001');
+    expect(f).toEqual({ bytes: new Uint8Array([37, 80, 68, 70]), type: 'application/pdf', name: 'hall-2017.pdf' });
+    expect(z.fileAsks).toEqual([{ path: '/PDF00001', key: null }]);
+    // Again: from this computer.
+    expect((await lib.file!(HALL, 'PDF00001'))?.bytes).toEqual(new Uint8Array([37, 80, 68, 70]));
+    expect(z.fileAsks).toHaveLength(1);
+    // Not a link, nor a file on someone's disk, nor another item's.
+    expect(await lib.file!(HALL, 'LNK00001')).toBeNull();
+    expect(await lib.file!(HALL, 'DSK00001')).toBeNull();
+    expect(await lib.file!(HALL, 'PDF00002')).toBeNull();
+    expect(z.fileAsks).toHaveLength(1);
+  });
+
+  it('are fetched again, alone, for a copy kept before their details were', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'PDF00001', itemType: 'attachment', parentItem: 'AAAA1111', title: 'Full text', contentType: 'application/pdf', filename: 'hall-2017.pdf', linkMode: 'imported_url' });
+    const { writeFile, mkdir } = await import('node:fs/promises');
+    await mkdir(cacheDir, { recursive: true });
+    const items = { AAAA1111: { v: 2, csl: article('Hall', 2017, 'The City as a Refuge'), t: 'journalArticle', c: [] }, PDF00001: { v: 3, t: 'attachment', p: 'AAAA1111' } };
+    await writeFile(join(cacheDir, 'users-4242.json'), JSON.stringify({ format: 3, version: z.version, updated: '2026-01-01T00:00:00Z', items, collections: {} }));
+    const lib = open();
+    z.asked.length = 0;
+    await lib.update();
+    expect(z.asked.filter((a) => a.includes('itemKey'))).toEqual([expect.stringContaining('itemKey=PDF00001')]);
+    expect((await lib.item(HALL))!.files).toEqual([{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' }]);
+  });
+});
+
 describe('a note’s images (0177)', () => {
   it('are fetched where Zotero sends to, without the key; only those the note names; shown where asked', async () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });

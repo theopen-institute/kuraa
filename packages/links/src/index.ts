@@ -1,4 +1,4 @@
-// Links between documents (docs/decisions/0179-links-between-documents.md): a
+// Links between documents (docs/decisions/0182-links-between-documents.md): a
 // document carries a permanent id in its header (`document-id`), and a link
 // names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`). Nothing in a link changes
 // when its document is renamed, retitled or moved, so no other document is ever
@@ -80,7 +80,7 @@ export const linksFeature = defineFeature({
     ];
 
     return {
-      // A document made here is given its id as it is made (0179), in its first version: no change of anyone else's
+      // A document made here is given its id as it is made (0182), in its first version: no change of anyone else's
       // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
       newDocument(path, text) {
         const type = ctx.typeOf(path);

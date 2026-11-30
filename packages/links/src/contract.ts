@@ -1,4 +1,4 @@
-// Links between documents (docs/decisions/0179-links-between-documents.md): what
+// Links between documents (docs/decisions/0182-links-between-documents.md): what
 // other components may rely on. A document's permanent id is a field of its
 // header (`document-id`); a link names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`),
 // and where the document is and what it is called are looked up, never written

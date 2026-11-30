@@ -382,7 +382,7 @@ class PickerView {
     void bib.refresh(view.state.doc);
     this.lastFocus = view.hasFocus() ? Date.now() : 0;
     view.dom.addEventListener('focus', this.onFocus);
-    this.offInsert = ctx.references?.onInsert?.((id) => this.insertFromLibrary(id), () => this.lastFocus) ?? (() => undefined);
+    this.offInsert = ctx.references?.onInsert?.((id, at) => this.insertFromLibrary(id, at), () => this.lastFocus, { path: ctx.path, position: () => view.state.selection.from }) ?? (() => undefined);
   }
 
   update(view: EditorView, prev?: EditorState): void {
@@ -577,10 +577,15 @@ class PickerView {
    * then `[@key]` where the cursor was (in place of what was selected), or the key alone, after a `;` where another
    * is before it, inside brackets already open. Whether it was; rejects, saying why, where it cannot be.
    */
-  async insertFromLibrary(id: string): Promise<boolean> {
+  async insertFromLibrary(id: string, at?: number): Promise<boolean> {
     const refs = this.ctx.references;
     const view = this.view;
     if (!refs || view.isDestroyed || !view.editable) return false;
+    // Where the cursor was as the document last closed (0179: cited from an item's page): there, once the document is.
+    if (at !== undefined) {
+      if (at > view.state.doc.content.size) return false;
+      view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at))));
+    }
     const { state } = view;
     const { from, to, $from } = state.selection;
     if (!$from.parent.inlineContent || $from.parent.type.spec.code || inCode(state, from, to) || !$from.sameParent(state.selection.$to)) {

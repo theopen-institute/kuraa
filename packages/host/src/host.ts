@@ -29,7 +29,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
-import type { ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
+import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -316,6 +316,8 @@ export class Host {
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
   /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
   readonly referenceSources = new Map<string, ReferenceSource>();
+  /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
+  readonly devices = new Map<string, Device>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -413,6 +415,7 @@ export class Host {
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
+    for (const [id, device] of components.devices) this.devices.set(id, device);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -867,7 +870,7 @@ export class Host {
       const head = await this.git.head();
       const kept = await this.readUnsaved(key, type);
       const empty = type.parse('');
-      // Begun with what features give a new document (0179: its id), before anything is typed in it: in its first
+      // Begun with what features give a new document (0182: its id), before anything is typed in it: in its first
       // version, and never changed under the cursor while its title is typed. Nothing is written until something is.
       // Its header, then what an empty document has (an empty paragraph, where the cursor goes from the title).
       const begun = kept ? null : this.draftText(path, type);
@@ -3431,7 +3434,7 @@ export class Host {
       const done = new Set(paths.map((p) => this.resolvePath(p)));
       written = written.filter((abs) => !done.has(abs));
     };
-    // A new document's header as the features in use would have it (0179: its id), in its first version.
+    // A new document's header as the features in use would have it (0182: its id), in its first version.
     files = files.map((f) => (typeof f.data === 'string' ? { ...f, data: this.withNewFields(f.path, f.data) } : f));
     try {
       for (const f of files) {
@@ -3456,7 +3459,7 @@ export class Host {
   }
 
   /**
-   * A new file's text with the header fields features give a document as it is made (0179); as it was for a
+   * A new file's text with the header fields features give a document as it is made (0182); as it was for a
    * file of a type without header fields, where none are given, or where its header cannot be read as fields.
    */
   private withNewFields(path: string, text: string): string {
@@ -3476,7 +3479,7 @@ export class Host {
   }
 
   /**
-   * What a draft (0097) begins with: a header of the fields features give a new document (0179), or nothing. It is
+   * What a draft (0097) begins with: a header of the fields features give a new document (0182), or nothing. It is
    * the start of a document being made in Kuraa, whose title goes into that header as it is typed.
    */
   private draftText(path: string, type: DocumentType): string | null {

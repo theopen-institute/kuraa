@@ -895,7 +895,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       case 'link': {
         const src = slice(node);
         const link = m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') });
-        // A document by its id (0179), `<doc:k7f3q2>`: one piece, drawn as the document's title.
+        // A document by its id (0182), `<doc:k7f3q2>`: one piece, drawn as the document's title.
         const docId = link.attrs.auto && n.doc_link && String(node.url).startsWith(DOC_SCHEME) ? documentIdOf(node.url) : null;
         if (docId && src === `<${String(node.url)}>`) return [n.doc_link!.create({ id: docId }, null, marks)];
         // An autolink's text is its address as written: nothing in it is a subscript, a citation or a command (0136).

@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
-/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+/** A document's text without the id it was given as it was made (0182), which these checks are not about. */
 const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 const api = (path: string, init: RequestInit = {}) =>
@@ -172,13 +172,15 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
   // The way back at its top left (0167): its set, the workspace not with it; clicked, the set's list.
   await expect(page.getByTestId('document-crumbs')).toHaveText(folder);
-  // With the sidebar put away (0168), beside the button that shows it again, not under it.
+  // With the sidebar put away (0168), beside its strip (0180), not under it.
   await page.getByTestId('editor').locator('p').first().click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Backslash`);
-  const shown = (await page.getByTestId('show-navigation').boundingBox())!;
+  const sidebar = page.getByTestId('sidebar');
+  await expect.poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThan(50);
+  const narrow = (await sidebar.boundingBox())!;
   const crumbs = (await page.getByTestId('document-crumbs').boundingBox())!;
-  expect(crumbs.x).toBeGreaterThanOrEqual(shown.x + shown.width);
-  await page.getByTestId('show-navigation').click();
+  expect(crumbs.x).toBeGreaterThanOrEqual(narrow.x + narrow.width);
+  await page.getByTestId('sidebar-view:files:files').click();
   await page.getByTestId(`document-crumb:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();
   // A set at the top level has no folders above it; the workspace is not one (0167).

@@ -57,7 +57,7 @@ export const DOCUMENT_ICON: FileIcon = {
  * is math within its paragraph, and no longer takes in the rest of the file (0136).
  * 6: a table's cells have prosemirror-tables' spans (always 1), and a pipe table's
  * short rows are read as wide as the rest (0159).
- * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0179).
+ * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0182).
  */
 export const PANDOC_VERSION = 7;
 

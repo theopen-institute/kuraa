@@ -1,0 +1,11 @@
+{
+  "name": "kuraa-spike-remarkable",
+  "private": true,
+  "description": "Decision 0181's spike: what reMarkable's cloud does, tried by hand. Not part of the app; installed on its own (pnpm install --ignore-workspace).",
+  "type": "module",
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "rmapi-js": "14.4.3"
+  }
+}

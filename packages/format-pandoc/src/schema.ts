@@ -191,7 +191,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
   math_inline: { ...atom('math-inline', 'tex'), attrs: { tex: { default: '' }, display: { default: false } } },
   citation: atom('citation', 'text'),
   /**
-   * A link to a document by its id, written `<doc:k7f3q2>` (0179): its text is its address, which the
+   * A link to a document by its id, written `<doc:k7f3q2>` (0182): its text is its address, which the
    * links component draws as the document's title. One piece, as a citation is.
    */
   doc_link: {
@@ -220,7 +220,7 @@ function atom(className: string, attr: string): NodeSpec {
  * (javascript:, file:, data: for links) is drawn without an address, so a
  * document can never run code or reach local files by being viewed or clicked.
  */
-/** A link to a document by its id (0179): `doc:` and the id the document's header gives (`document-id`). */
+/** A link to a document by its id (0182): `doc:` and the id the document's header gives (`document-id`). */
 export const DOC_SCHEME = 'doc:';
 /** A document's id, as a link may name it. */
 export const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -240,7 +240,7 @@ export function safeUrl(url: unknown, kind: 'link' | 'image'): string | null {
   if (!scheme) return u.startsWith('//') ? null : u; // relative (protocol-relative goes elsewhere: refuse)
   if (scheme === 'http' || scheme === 'https') return u;
   if (kind === 'link' && scheme === 'mailto') return u;
-  // A document of the workspace by its id (0179): nothing outside the app follows it.
+  // A document of the workspace by its id (0182): nothing outside the app follows it.
   if (kind === 'link' && documentIdOf(u)) return u;
   if (kind === 'image' && /^data:image\/(png|jpeg|gif|webp);/i.test(u)) return u;
   return null;

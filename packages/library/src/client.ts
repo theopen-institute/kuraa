@@ -7,6 +7,7 @@ import { defineClientFeature, type NavigationContext } from '@kuraa/feature-kit/
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
 import LinkDialog from './LinkDialog.vue';
+import ItemPage from './ItemPage.vue';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 
@@ -51,6 +52,16 @@ export const libraryClient = defineClientFeature({
     help: false,
     mount(element, ctx) {
       const app = createApp(LinkDialog, { ctx });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  }],
+  // An item, whole, in the main area (0179): its row clicked in the Library.
+  pages: [{
+    id: 'item',
+    label: S.itemPage,
+    mount(element, ctx) {
+      const app = createApp(ItemPage, { ctx });
       app.mount(element);
       return () => app.unmount();
     },

@@ -1,4 +1,4 @@
-// Links' client half (0179): a link to a document by its id drawn as what it
+// Links' client half (0182): a link to a document by its id drawn as what it
 // links to. `<doc:k7f3q2>` (the format's `doc_link`) shows the document's title
 // as it is now; `[words](doc:k7f3q2)` its words, marked as a link to a
 // document. A link no document here carries the id of is marked as such.

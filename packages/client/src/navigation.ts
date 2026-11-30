@@ -4,7 +4,8 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
@@ -20,6 +21,8 @@ export interface NavigationApp {
   newDocument(): void;
   newDocumentKeys(): string;
   hideNavigation(): void;
+  showNavigation(): void;
+  navigationHidden(): boolean;
   navigationKeys(): string;
   search: LayoutContext['search'];
   mountSearch: LayoutContext['mountSearch'];
@@ -101,6 +104,8 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     views: () => app.views(),
     move: (path, folder) => app.move(path, folder),
     hideNavigation: () => app.hideNavigation(),
+    showNavigation: () => app.showNavigation(),
+    navigationHidden: () => app.navigationHidden(),
     navigationKeys: () => app.navigationKeys(),
   };
 }
@@ -146,6 +151,11 @@ export function folderViewContext(base: FeatureClientContext, app: NavigationApp
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
   };
+}
+
+/** What a page of a component's own is given (0179): navigation's, and what it shows. */
+export function pageContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, arg: Json): FeaturePageContext {
+  return { ...navigationContext(base, app, events), arg: () => arg };
 }
 
 /** The views' items for ＋, each view's in turn. */
@@ -198,7 +208,9 @@ export function syncLines(link: WorkspaceLink): string[] {
  */
 export function connectionInfo(status: EditorStatus | null, hasDocument: boolean, link: WorkspaceLink | null): ConnectionInfo {
   const state: ConnectionInfo['state'] = hasDocument ? status?.connection ?? 'connecting' : !link ? 'connecting' : link.reachable ? 'connected' : 'disconnected';
-  const peers = hasDocument ? status?.peers ?? [] : [];
+  // You once, though the document is open in more than one pane (0178: each in its room).
+  const all = hasDocument ? status?.peers ?? [] : [];
+  const peers = all.filter((p, i) => !p.self || all.findIndex((q) => q.self) === i);
   const others = peers.filter((p) => !p.self);
   const label = hasDocument ? connectionLabel(state) : !link ? connectionLabel('connecting') : link.reachable ? S.connection.host : S.connection.noHost;
   const syncing = link ? syncLines(link) : [];

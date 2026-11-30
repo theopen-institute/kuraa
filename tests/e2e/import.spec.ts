@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
 import { E2E } from './env.js';
-/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+/** A document's text without the id it was given as it was made (0182), which these checks are not about. */
 const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');

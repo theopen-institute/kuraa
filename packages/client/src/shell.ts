@@ -54,7 +54,18 @@ export interface Shell {
    * their sign-in (passkeys, other browsers) or sign out.
    */
   /** Signed in to a server from this browser (0170); `shared`: as a shared or public computer, nothing kept here (0173). */
-  signedIn?: { name: string; server: string; shared?: boolean; account(): void; signOut(): void };
+  signedIn?: {
+    name: string;
+    server: string;
+    shared?: boolean;
+    account(): void;
+    signOut(): void;
+    /**
+     * Sign with this person's present key (0174, step 2), unlocked by their passkey here: `message` hex, the
+     * signature hex. Absent where this browser holds no such key for them (someone with the Kuraa app).
+     */
+    signPresent?(message: string): Promise<string>;
+  };
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */

@@ -654,10 +654,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, computer, revokedFile, lan } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, heldByServer, computer, revokedFile, lan } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
           joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
@@ -770,13 +770,13 @@ export class Hub {
     if ('held' in prep) return prep.held;
     const { id, dir } = prep;
     try {
-      const { bootstrap, relays, person, vouched, computer, revokedFile, signing, lan } = this.peerOptions();
+      const { bootstrap, relays, person, vouched, heldByServer, computer, revokedFile, signing, lan } = this.peerOptions();
       const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
       let copied;
       try {
         copied = await copyFromDevice({
           dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.o.deviceName ? { name: this.o.deviceName } : {}),
-          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
+          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(signing ? { signing } : {}),
           ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}),
         });
       } catch (err) {

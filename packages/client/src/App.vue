@@ -34,6 +34,7 @@ import PastVersion from './PastVersion.vue';
 import AccessBar from './AccessBar.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
+import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
@@ -1666,5 +1667,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @cancel="editingSettings = false"
       @save="(s) => { useSettings(s); editingSettings = false; }"
     />
+    <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
+    <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />
   </div>
 </template>

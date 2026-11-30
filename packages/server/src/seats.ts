@@ -394,7 +394,7 @@ export class Seats {
       },
       // Formats and features to read with; no code run on a server (0099), so none for its seats either.
       hosts: { features: standardFeatures, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
-      peers: { ...this.o.peers, ...who, signing, lan: false, computer: `seat:${id}` } as PeerOptions,
+      peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });

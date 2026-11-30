@@ -70,6 +70,8 @@ export interface NodeOptions {
   person?: Person | null;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
+  /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
+  heldByServer?: boolean;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
@@ -107,7 +109,7 @@ export interface NodeOptions {
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
 
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'signing' | 'revokedFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'signing' | 'revokedFile'>;
 
 /**
  * How long a device is dialled for (Hyperswarm's own tries, backing off) when
@@ -1210,6 +1212,9 @@ export class PeerNode {
     const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.identity.signsWith(key);
+    // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among
+    // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
+    if (this.o.heldByServer) await this.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) await this.identity.vouchFrom(vouched, key);
     // An identity recovered on another computer since it was copied here (0066): its key here no
@@ -1218,7 +1223,7 @@ export class PeerNode {
     if (person && there && there.events.length > person.events.length) {
       this.o.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
     } else if (person) {
-      await this.identity.vouch(person, key);
+      await this.identity.vouch(person, key, { held: this.o.heldByServer === true });
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.

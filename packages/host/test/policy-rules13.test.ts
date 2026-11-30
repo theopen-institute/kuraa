@@ -3,7 +3,7 @@
 // but the owner; a space made with a nonce is its maker's ID; a link of its own key is joined by its holder alone.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, boundGrantMessage, evaluate, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluate, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -43,7 +43,7 @@ describe('the rules of 0121: who may override whom', () => {
     expect(h.now().rulesVersion).toBe(13);
     expect(h.now().rulesUnknown).toBe(false);
     // Later rules than this build knows: said, to be updated.
-    h.add({ t: 'rules', v: 14 }, h.O.key);
+    h.add({ t: 'rules', v: KNOWN_RULES + 1 }, h.O.key);
     expect(h.now().rulesUnknown).toBe(true);
   });
 

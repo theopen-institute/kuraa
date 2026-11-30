@@ -284,14 +284,17 @@ export interface Vouched {
   personKey: string;
   /** The identity's log, as the computer that vouched knew it. */
   events: KeyEvent[];
-  /** The identity's signature over vouchMessage(key, id, name), hex. */
+  /** The identity's signature over vouchMessage(key, id, name, held), hex. */
   proof: string;
+  /** The key is held by a server (0174: a seat): marked in what the identity signed, so it changes nothing about the workspace. */
+  held?: true;
 }
 
 /** Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. */
-export function vouchFor(p: Person, key: string, name = p.name): Vouched {
+export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean } = {}): Vouched {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
-  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name), p.secretKey).toString('hex') };
+  const held = o.held === true;
+  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), p.secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
 }
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
@@ -303,8 +306,9 @@ export function readVouched(v: unknown, key: string): Vouched | null {
   if (events.some((e) => !e)) return null;
   const state = resolve(events as KeyEvent[]);
   if (!state || state.disputed || state.id !== x.id || state.current !== x.personKey) return null;
-  if (!crypto.verify(vouchMessage(key, x.id, x.name), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
-  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof };
+  const held = x.held === true;
+  if (!crypto.verify(vouchMessage(key, x.id, x.name, held), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
+  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) };
 }
 
 // This computer's signing key, for this person (0035) ---------------------------

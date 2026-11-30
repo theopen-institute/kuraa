@@ -475,6 +475,13 @@ export const S = {
     stop: 'Stop',
   },
 
+  // Confirming a change with the passkey, signed in on a server (0174, step 2).
+  present: {
+    title: 'Confirm with your passkey',
+    about: 'Changes to who is in the workspace and who reads what are signed by a key of yours that only your passkey unlocks, here in your browser. The server cannot make them for you.',
+    confirm: 'Confirm with passkey',
+  },
+
   devices: {
     alone: 'Only on this computer.',
     aloneHelp: 'Invite people to work on it with you, from their own computers.',
@@ -522,6 +529,7 @@ export const S = {
     renameAsk: 'What should this computer be called here?',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
+    heldHere: 'Signed in on a server, which keeps the key that signs for you here: who is in the workspace, their roles, who reads and changes what, and invitations are changed in the Kuraa app.',
     thisComputer: 'this computer',
     others: 'Not known to be anyone’s',
     renameShort: 'Rename…',

@@ -23,8 +23,8 @@ import crypto from 'hypercore-crypto';
 import type { Git } from '../git.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
-import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
@@ -58,7 +58,7 @@ function recordsKey(list: MemberRecord[]): string {
 }
 
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
-const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
+const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held']);
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
@@ -121,12 +121,14 @@ export function remoteName(name: string): string {
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
+/** Said where a key a server holds (0174) is asked to change the workspace itself. */
+export const HELD_HERE = 'A server keeps the key that signs for you here, so it cannot change who is in the workspace, their roles, who reads what, or its owner. Do this in the Kuraa app.';
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 const NO_POLICY = 'This workspace has no policy yet';
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
-const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove']);
+const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held']);
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -388,7 +390,8 @@ export class Identity {
     const persons = new Set(vouches.map((r) => r.person));
     const events = list.filter((r) => r.kind === 'key-event' && persons.has(r.subject));
     const ops = list.filter((r) => r.kind === 'policy' && r.signer === key);
-    return [signs, ...vouches, ...events, ...ops];
+    const held = list.filter((r) => r.kind === 'held' && r.subject === key);
+    return [signs, ...vouches, ...events, ...ops, ...held];
   }
 
   /**
@@ -711,6 +714,8 @@ export class Identity {
     formerly: Map<string, { key: string; name: string }>;
     /** Keys revoked or left behind, and the policy operations their revokers had (null: none said, a revocation from before or none yet). */
     cut: Map<string, string[] | null>;
+    /** Keys held by a server (0174): the policy operations each of its own marks had ([[]] where only a vouch marks it). */
+    held: Map<string, string[][]>;
   } {
     const signsWith = new Map<string, string>();
     const names = new Map<string, string>();
@@ -763,7 +768,30 @@ export class Identity {
       for (const r of revocations) if (r.subject === key && r.person === v.person && r.policyHeads) heads = [...new Set([...(heads ?? []), ...r.policyHeads])].sort();
       cut.set(key, heads);
     }
-    return { signsWith, names, personOf, formerly, cut };
+    // Held by a server (0174): marked in a vouch (which the key signed too) or in its own word, whoever's identity
+    // signed: only whoever holds the key could make either, and a mark is only ever more restrictive.
+    const held = new Map<string, string[][]>();
+    for (const r of list) if (r.kind === 'held') held.set(r.subject, [...(held.get(r.subject) ?? []), r.policyHeads ?? []]);
+    for (const r of list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
+    return { signsWith, names, personOf, formerly, cut, held };
+  }
+
+  /** Whether a signing key is held by a server (0174), as the records say: it changes nothing about the workspace. */
+  async isHeld(key: string): Promise<boolean> {
+    return this.who(await this.records()).held.has(key);
+  }
+
+  /**
+   * Say, in this workspace, that this device's signing key is held by a server (0174: a seat, 0170), with the
+   * policy operations it has now: what it signed among them still counts, and nothing it signs after changes the
+   * workspace. Once: a key's later word could only narrow what it allowed.
+   */
+  async markHeld(key: KeyPair): Promise<void> {
+    if (!(await this.workspace())) return;
+    const k = key.publicKey.toString('hex');
+    if ((await this.records()).some((r) => r.kind === 'held' && r.subject === k)) return;
+    const heads = (await this.pin()) ? (await this.policy()).heads : [];
+    await this.decide('held', k, { keyProof: sign(heldMessage(k), key), policyHeads: heads });
   }
 
   /** The signing key a device's commits are signed with, as it says (with that key's signature); null if it has not said. */
@@ -816,14 +844,16 @@ export class Identity {
   }
 
   /** Say, in this workspace, that a signing key is a person's: with their identity's signature (its key now) and the key's own; its log first. */
-  async vouch(person: Person, key: KeyPair): Promise<void> {
+  async vouch(person: Person, key: KeyPair, o: { held?: boolean } = {}): Promise<void> {
     if (!(await this.workspace())) return;
     await this.publishIdentity(person.events);
     const pk = person.publicKey.toString('hex');
     const k = key.publicKey.toString('hex');
-    if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k && r.name === person.name)) return;
-    const m = vouchMessage(k, person.id, person.name);
-    await this.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, person), keyProof: sign(m, key) });
+    const held = o.held === true;
+    if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k && r.name === person.name && (r.held === true) === held)) return;
+    // A key held by a server (0174: a seat keeping its person's identity), so marked in what the identity signs.
+    const m = vouchMessage(k, person.id, person.name, held);
+    await this.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, person), keyProof: sign(m, key), ...(held ? { held: true as const } : {}) });
   }
 
   /**
@@ -835,8 +865,10 @@ export class Identity {
     if (!(await this.workspace())) return;
     await this.publishIdentity(v.events);
     const k = key.publicKey.toString('hex');
-    if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k && r.name === v.name)) return;
-    await this.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name), key) });
+    const held = v.held === true;
+    if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k && r.name === v.name && (r.held === true) === held)) return;
+    // Marked held where the identity said so (0174: a seat approved from the app): the mark is in what it signed.
+    await this.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held), key), ...(held ? { held: true as const } : {}) });
   }
 
   /**
@@ -981,6 +1013,7 @@ export class Identity {
       pin,
       personOf: (key: string) => (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null,
       cutKey: (key: string) => (w.personOf.has(key) ? undefined : w.cut.get(key)),
+      heldKey: (key: string) => w.held.get(key),
     });
   }
 
@@ -1102,6 +1135,8 @@ export class Identity {
     const policy = op.t === 'genesis' ? null : await this.policy();
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
+    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: not made.
+    if (policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.isHeld(key.publicKey.toString('hex')))) throw new Error(HELD_HERE);
     const parents = policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
@@ -1428,7 +1463,7 @@ export class Identity {
    * A change this device makes: signed with its key, kept, applied here, and
    * passed on. Any member may make one, and every other takes it (records.ts, judge).
    */
-  decide(kind: RecordKind, subject: string, extra: { name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number } = {}): Promise<MemberRecord> {
+  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number } = {}): Promise<MemberRecord> {
     return this.serial(async () => {
       const ws = await this.workspace();
       if (!ws) throw new Error('This repository is not a workspace shared between devices');
@@ -1579,6 +1614,8 @@ export class Identity {
       if (!isGroupName(group)) throw new Error('Not a group');
       const signer = grant.key.publicKey.toString('hex');
       const who = this.who(await this.records()).personOf.get(signer)?.key ?? null;
+      // A link a key a server holds made (0174) would let no one in.
+      if (policy.rulesVersion >= 14 && (await this.isHeld(signer))) throw new Error(HELD_HERE);
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone

@@ -187,6 +187,17 @@ describe('a server’s web side (0170)', () => {
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
 
+    // Her seat's key is held by the server (0174): marked in the vouch her app made, and in its own word. Once the
+    // workspace is judged by rules 14 (Ada's computer, the owner's, says so), it changes nothing about the workspace.
+    const wid = list[0]!.id;
+    await until(async () => (await browser.call<{ held?: boolean }>(`/w/${wid}/api/rules`)).body.held === true, 30_000, 'Cy’s seat held, under rules 14');
+    const refused = await browser.call<{ error: string }>(`/w/${wid}/api/audience`, { path: 'notes.md', audience: [ada.id, cy.id].sort() });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toContain('Do this in the Kuraa app');
+    // Her edits still count, as hers: they reach Ada's computer.
+    expect((await browser.call(`/w/${wid}/api/files`, { path: 'from-the-server.md', content: '# From the server\n' })).status).toBe(201);
+    await until(async () => ((await (await api(a, '/api/tree')).json()) as { files: { path: string }[] }).files.some((f) => f.path === 'from-the-server.md'), 30_000, 'Cy’s edit on Ada’s computer');
+
     // From this server's page alone: a request from another origin, or none, changes nothing.
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'X' }, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await browser.call('/auth/api/pair', {}, { origin: null })).status).toBe(403);

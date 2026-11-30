@@ -60,6 +60,7 @@ export interface JoinOptions {
   signing?: PeerOptions['signing'];
   /** A seat's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
   vouched?: PeerOptions['vouched'];
+  heldByServer?: PeerOptions['heldByServer'];
   computer?: string;
   revokedFile?: string;
 }
@@ -107,7 +108,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -257,6 +258,7 @@ export interface CopyOptions {
   deviceKey?: KeyPair;
   person?: PeerOptions['person'];
   vouched?: PeerOptions['vouched'];
+  heldByServer?: PeerOptions['heldByServer'];
   signing?: PeerOptions['signing'];
   revokedFile?: string;
 }
@@ -283,7 +285,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log,
-    person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
+    person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
   });
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;

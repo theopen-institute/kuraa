@@ -747,7 +747,8 @@ const personRoutes: Route[] = [
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
     let vouched;
     try {
-      vouched = keys.vouchFor(p, key);
+      // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
+      vouched = keys.vouchFor(p, key, p.name, { held: true });
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -809,7 +810,7 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) ? 403 : 400, (e as Error).message);
+    throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) || /^A server keeps the key that signs for you here/.test((e as Error).message) ? 403 : 400, (e as Error).message);
   }
 }
 

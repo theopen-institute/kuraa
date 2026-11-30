@@ -70,6 +70,10 @@ What else is found to belong here is added.
 
 ## A server keeps keys that sign as the people signed in to it
 
+*Since [0174](0174-keys-a-server-holds-change-no-one.md):* keys a server holds are marked, and change
+nothing about the workspace (rules 14), for people with the app; for people who only use a browser, whose
+identity the server still keeps, that waits on 0174's step 2.
+
 - **What is wrong.** Signing in to a server from a browser ([0170](0170-signing-in-to-a-server-from-a-browser.md))
   gives each person a seat there: a computer of theirs on the server, with a signing key their
   identity vouches for, kept on the server; for someone who only uses a browser, their identity too.

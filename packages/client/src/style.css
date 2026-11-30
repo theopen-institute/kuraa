@@ -100,14 +100,26 @@ code { font-family: var(--mono); font-size: 0.92em; }
 kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.panes { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; }
+/* --nav: the first column's width, navigation's. */
+.panes { --nav: 240px; flex: 1; display: grid; grid-template-columns: var(--nav) minmax(0, 1fr); min-height: 0; }
 /* Navigation (0087): the layout in use draws itself here, as the first column; with none, a narrow column for the core's menu. */
 .layout-area { display: contents; }
 .layout-none { background: var(--panel); border-right: 1px solid var(--border); }
-.panes.no-layout { grid-template-columns: 40px minmax(0, 1fr); }
-.panes.no-layout.history-open { grid-template-columns: 40px minmax(0, 1fr) 280px; }
-.panes.no-layout.side-open { grid-template-columns: 40px minmax(0, 1fr) minmax(320px, 38%); }
-.panes.no-layout.history-open.side-open { grid-template-columns: 40px minmax(0, 1fr) 280px minmax(320px, 34%); }
+.panes.no-layout { --nav: 40px; }
+/* Navigation hidden (0168): its column gone at once (the page's text wrapped again once), the layout kept, unseen and
+   out of the focus's way; where it was, a quiet button that shows it again, clearer when pointed at. */
+.panes.nav-hidden { --nav: 0px; }
+.panes.nav-hidden > .layout-area > * { visibility: hidden; }
+.nav-show { position: absolute; top: 8px; left: 6px; z-index: 5; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0.45; transition: opacity 0.2s, background-color 0.2s; animation: nav-show-in 0.4s ease-out; }
+.nav-show:hover, .nav-show:focus-visible { opacity: 1; color: var(--text); background: var(--selected); }
+.nav-show svg { display: block; }
+@keyframes nav-show-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nav-show { transition: none; animation: none; } }
+/* Clear of it: a page's text has room enough (32px); what runs nearer the left edge is moved over. */
+.panes.nav-hidden .folder-view-pane { padding-left: 24px; }
+/* The way back from a document in a set (0167), at the same corner: beside it. */
+.panes.nav-hidden .document-crumbs { left: 44px; max-width: calc(100% - 108px); }
+.panes.nav-hidden .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: 34px; }
 /* Clipped at the sides (the window's), so a pane coming in from the right never widens the page. */
 .panes { position: relative; overflow-x: clip; }
 .fallback-nav { position: absolute; top: 6px; left: 4px; z-index: 5; }
@@ -118,9 +130,9 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .files-list li button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 4px 8px; border-radius: 5px; }
 .files-list li button.active { background: var(--selected); }
 .files-list-folder { font-size: 12px; margin-left: auto; }
-.panes.history-open { grid-template-columns: 240px minmax(0, 1fr) 280px; }
-.panes.side-open { grid-template-columns: 240px minmax(0, 1fr) minmax(320px, 38%); }
-.panes.history-open.side-open { grid-template-columns: 240px minmax(0, 1fr) 280px minmax(320px, 34%); }
+.panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
+.panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
+.panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
 .pane { min-height: 0; overflow: auto; }
 .pane-left, .pane-right { background: var(--panel); }
 /* .pane-left is the sidebar's (@kuraa/sidebar), which styles the rest of it. */
@@ -281,7 +293,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .feature-dialog-body { display: contents; }
 
 @media (max-width: 900px) {
-  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: 200px minmax(0, 1fr); }
+  .panes { --nav: 200px; }
+  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   .pane-right { display: none; }
 }
 
@@ -855,6 +868,12 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .doc-status .feature-status { display: flex; align-items: center; min-width: 0; }
 .document-menu-button { position: absolute; top: 8px; right: 12px; z-index: 15; border: 1px solid transparent; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 8px 6px; border-radius: 6px; }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
+/* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
+.document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 2px 6px; margin-left: -6px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 14px; }
+.document-crumb { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
+.document-crumb:hover { color: var(--text); text-decoration: underline; }
+.app.page-alone .document-crumbs { opacity: 0; transition: opacity 0.2s; }
+.app.page-alone .document-crumbs:hover, .app.page-alone .document-crumbs:focus-within { opacity: 1; }
 /* The document's ⋯ menu (0072): a menu like any other, its items in groups with a line between. */
 .document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: 13px; }
 .document-menu .menu-item { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 5px; background: none; color: var(--text); text-align: left; padding: 5px 10px 5px 6px; font-size: 13px; }
@@ -939,7 +958,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
-.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .side-panel,
+.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel,
 .app.page-alone .pane-right, .app.page-alone .feature-over { display: none !important; }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }

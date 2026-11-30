@@ -260,7 +260,7 @@ devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
 
 Settings are in one window of four sections, each saying first who it applies to and where it is kept
-([decision 0064](docs/decisions/0064-four-kinds-of-settings.md), [0168](docs/decisions/0168-settings-say-whose-and-where.md)): **You** (your name, email and
+([decision 0064](docs/decisions/0064-four-kinds-of-settings.md), [0169](docs/decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
 colour, your key, and how each kind of document is edited for you; on this device), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, and removing it from the

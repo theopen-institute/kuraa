@@ -140,9 +140,10 @@ const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width)
 const titleColumn = computed(() => titleAt.value + 1);
 
 const title = computed(() => (folder ? nameOf(folder) : ctx.workspaceName() || S.top));
+/** The folders above it, each to show here instead; not the whole workspace (0167): navigation is the way to that. */
 const above = computed(() => {
   const parts = folder ? folder.split('/') : [];
-  return parts.length ? [{ path: '', name: ctx.workspaceName() || S.top }, ...parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }))] : [];
+  return parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
 });
 const views = computed(() => ctx.folderViews());
 const summary = computed(() => S.summary(items.value.length, rows.value.length));

@@ -1,4 +1,4 @@
-# 0168 · Settings say whose they are and where they are kept, plainly
+# 0169 · Settings say whose they are and where they are kept, plainly
 
 > Revises the first line of each Settings section ([0064](0064-four-kinds-of-settings.md), made
 > shorter by [0152](0152-settings-say-less.md)).

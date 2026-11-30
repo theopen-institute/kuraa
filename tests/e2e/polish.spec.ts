@@ -209,6 +209,8 @@ test('offline: a banner says what is kept and not yet sent, and Try again reconn
     ws.connectToServer();
     sockets.add(ws);
   });
+  // The page's timers, to be held still while Try again is clicked (below); until then time runs as ever.
+  await page.clock.install();
   await openApp(page);
   await openFile(page, path);
   await expect(page.getByTestId('offline-banner')).toHaveCount(0);
@@ -227,9 +229,14 @@ test('offline: a banner says what is kept and not yet sent, and Try again reconn
   await page.keyboard.type(' Typed while offline.');
   await expect(page.getByTestId('offline-unsent')).toContainText(/not yet sent/);
 
+  // The app tries again by itself, every second or few: an attempt made as the connection is back, before Try again
+  // is clicked, reconnects, and the banner goes with Try again in it (as it should). So the page's timers are held
+  // still (a second on, any attempt made meanwhile refused, as offline): it is the click that reconnects.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   offline = false;
   await banner.getByRole('button', { name: 'Try again now' }).click();
   await expect(banner).toHaveCount(0, { timeout: 15_000 });
+  await page.clock.resume();
   await expect(page.getByTestId('status')).toHaveText('Connected');
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Typed while offline.');
 });

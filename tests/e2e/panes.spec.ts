@@ -21,6 +21,10 @@ const panesNow = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps
 
 /** A drag with the mouse, from the middle of one element to a point of another (shares of its box). */
 async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>, fx = 0.5, fy = 0.5) {
+  // In sight first, as a person would scroll to them: a file's row can be below the sidebar's fold when the shared
+  // workspace holds what earlier tests left (0188).
+  await from.scrollIntoViewIfNeeded();
+  await to.scrollIntoViewIfNeeded();
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);

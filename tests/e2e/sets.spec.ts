@@ -4,7 +4,8 @@
 // checked, into the document's header alone; a document added by its title; a
 // column added from the fields the documents have;
 // a filter and a sort, kept in the set's file; a column taken away, the
-// documents' fields left as they were; the folder clicked again, the list.
+// documents' fields left as they were; the folder clicked again, the list; a box
+// checked while a list asked for before it is on its way, that list answering after.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -193,4 +194,56 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-view')).toBeVisible();
   // Its list alone (0164): no corkboard, outline or text to switch to, so no switch.
   await expect(page.locator('[data-testid^="set-view:"]')).toHaveCount(0);
+});
+
+test('a box checked while a list asked for before it is on its way: the list, answering after, does not uncheck it', async ({ page }) => {
+  const folder = `race-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:make-set').click();
+  await page.getByTestId('set-column-new-name').fill('Done');
+  await page.getByTestId('set-column-new-type').selectOption('checkbox');
+  await page.getByTestId('set-column-add').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    type: checkbox\n');
+  const box = page.getByTestId(`set-check:${folder}/milk.md:done`);
+  await expect(box).not.toBeChecked();
+
+  // Every list of the set the page asks for from here, fetched when asked (so it says what the host had then), and
+  // answered only when let go: as a slow network, or a busy host, answers late.
+  const lists = '**/api/features/*/set?folder=*';
+  const held: (() => Promise<void>)[] = [];
+  await page.route(lists, (route) => {
+    // Fetched at once, held from the moment it is asked for.
+    const response = route.fetch();
+    response.catch(() => {});
+    held.push(async () => route.fulfill({ response: await response }));
+  });
+  const letGo = async () => {
+    for (const answer of held.splice(0)) await answer();
+  };
+
+  // The column's default chosen (as in the test above, just before its box is checked): the set kept, then its list
+  // asked for again, which waits.
+  const kept = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/features\/[^/]+\/set$/.test(r.url()) && !!r.request().postData()?.includes('"default":false'));
+  await page.getByTestId('set-column-default:done').selectOption('false');
+  await kept;
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  // Checked while that list is on its way, the box's change itself held on its way to the host (sent on when let go),
+  // so every list waiting answers before the host has it, saying the box as it was.
+  const header: { send?: () => Promise<void> } = {};
+  await page.route('**/api/documents/header', (route) => {
+    header.send = () => route.continue();
+  });
+  await box.check();
+  await expect.poll(() => !!header.send).toBe(true);
+  await letGo();
+  await page.waitForTimeout(300);
+  await expect(box).toBeChecked();
+  // The change sent on, and the lists from here answered as asked.
+  await header.send!();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await letGo();
+  await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('\ndone: true\n');
+  await expect(box).toBeChecked();
 });

@@ -4,7 +4,7 @@
 // everyone's today. Asked again a few seconds after typing, and every minute.
 // A target for a day is yours, kept in this browser.
 import { ref, shallowRef } from 'vue';
-import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import { browserStorage, type FeatureClientContext } from '@kuraa/feature-kit/client';
 import type { WordsDay } from './wordlog.js';
 
 const TARGET_KEY = 'kuraa:words:day-target';
@@ -19,20 +19,14 @@ export const days = shallowRef<WordsDay[] | null>(null);
 export const dayTarget = ref<number | null>(readTarget());
 
 function readTarget(): number | null {
-  try {
-    const n = Number(localStorage.getItem(TARGET_KEY));
-    return Number.isFinite(n) && n >= 1 ? n : null;
-  } catch {
-    return null;
-  }
+  const n = Number(browserStorage().local.get(TARGET_KEY));
+  return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
 export function setDayTarget(target: number | null): void {
   dayTarget.value = target;
-  try {
-    if (target) localStorage.setItem(TARGET_KEY, String(target));
-    else localStorage.removeItem(TARGET_KEY);
-  } catch { /* storage unavailable: for this page only */ }
+  if (target) browserStorage().local.set(TARGET_KEY, String(target));
+  else browserStorage().local.remove(TARGET_KEY);
 }
 
 /** Whether a person credited is you: by email, else by name. */

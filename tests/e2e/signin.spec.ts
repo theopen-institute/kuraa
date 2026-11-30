@@ -26,6 +26,14 @@ const freePort = () => new Promise<number>((done) => {
   });
 });
 
+/** What this browser keeps for the server's page (0173): its local storage's keys, and its databases' names. */
+async function kept(page: Page): Promise<{ keys: string[]; databases: string[] }> {
+  return page.evaluate(async () => ({
+    keys: Object.keys(localStorage),
+    databases: (await indexedDB.databases()).map((d) => d.name ?? ''),
+  }));
+}
+
 /** A browser with a passkey authenticator of its own (a laptop's, unlocking with its owner's touch). */
 async function withPasskeys(context: BrowserContext, page: Page): Promise<void> {
   const cdp = await context.newCDPSession(page);
@@ -63,6 +71,20 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.goto(origin);
     await expect(page).toHaveURL(`${origin}/auth/`);
     await expect(page.getByRole('heading', { name: 'Sign in to Field server' })).toBeVisible();
+    // What an earlier release kept here for no one in particular (0173) is gone once the sign-in page loads.
+    await page.evaluate(() => new Promise<void>((done) => {
+      localStorage.setItem('kuraa:settings', '{"name":"Someone before"}');
+      const r = indexedDB.open('shared|main|plan.md|old-room');
+      r.onsuccess = () => {
+        r.result.close();
+        done();
+      };
+    }));
+    await page.reload();
+    await expect.poll(async () => {
+      const left = await kept(page);
+      return [...left.keys, ...left.databases];
+    }).toEqual([]);
     await page.getByTestId('auth-join').click();
     await page.getByTestId('auth-invitation').fill(await a.host.peers!.inviteLink({ hours: 1, once: true }));
     await page.getByTestId('auth-name').fill('Bo');
@@ -87,9 +109,20 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(page.getByTestId('settings-signed-in')).toContainText('Signed in to Field server as Bo');
     // No host address or access code to change: the server keeps them.
     await expect(page.getByTestId('settings-connection')).toHaveCount(0);
-    // Signing out, then in again with his passkey.
+    // What the app keeps in his browser is his seat's (0173): every key and the plan's room, by its id.
+    const seat = JSON.parse((await page.locator('meta[name="kuraa-signed-in"]').getAttribute('content'))!).seat as string;
+    expect(seat).toMatch(/^[0-9a-f]{16}$/);
+    const his = await kept(page);
+    expect(his.keys).toContain(`kuraa@${seat}/kuraa:databases`);
+    expect(his.keys.filter((k) => k.startsWith('kuraa') && !k.startsWith(`kuraa@${seat}/`))).toEqual([]);
+    expect(his.databases.some((d) => d.startsWith(`kuraa@${seat}/`))).toBe(true);
+    // Signing out forgets it all, then in again with his passkey.
     await page.getByTestId('sign-out').click();
     await expect(page).toHaveURL(`${origin}/auth/`);
+    await expect.poll(async () => {
+      const left = await kept(page);
+      return [...left.keys, ...left.databases].filter((k) => k.startsWith('kuraa@'));
+    }).toEqual([]);
     await page.getByTestId('auth-passkey').click();
     await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
 
@@ -117,7 +150,34 @@ test('someone with only a browser joins from a link, and someone with the app ap
     // Her browser makes its passkey, and is in: the plan, from her seat.
     await web.getByTestId('auth-make-passkey').click();
     await expect(web.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+
+    // Ada at a library's computer (0173), with no passkey of hers on it: signing in as on a shared computer, approved
+    // from her app, she is in at once, and nothing of hers is kept in that browser.
+    const library = await (await browser.newContext()).newPage();
+    await library.goto(`${origin}/auth/`);
+    await library.getByTestId('auth-shared').check();
+    await library.getByTestId('auth-pair').click();
+    const libraryCode = (await library.getByTestId('auth-code').textContent())!.trim();
+    await app.reload();
+    await openSettings(app);
+    await app.getByTestId('settings-tab-you').click();
+    await app.getByTestId('open-server-sign-in').click();
+    await app.getByTestId('server-address').fill(origin);
+    await app.getByTestId('server-code').fill(libraryCode);
+    await app.getByTestId('server-continue').click();
+    await app.getByTestId('server-approve').click();
+    await expect(app.getByTestId('server-approved')).toBeVisible();
+    await expect(library.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    await library.getByTestId('file:plan.md').click();
+    await expect(library.getByTestId('editor')).toContainText('Bo counts birds.');
+    await openSettings(library);
+    await library.getByTestId('settings-tab-you').click();
+    await expect(library.getByTestId('signed-in-shared')).toBeVisible();
+    const shared = await kept(library);
+    expect([...shared.keys, ...shared.databases].filter((k) => k.startsWith('kuraa@') || k.startsWith('kuraa:'))).toEqual([]);
   } finally {
+    // The pages first: a room still open in one holds its seat's hub from stopping.
+    for (const c of browser.contexts()) await c.close();
     await server.close();
     await a.close();
     await testnet.destroy();

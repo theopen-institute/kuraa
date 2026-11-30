@@ -173,4 +173,14 @@ export default tseslint.config(
     files: ['packages/session/src/client.ts'],
     rules: merge(restrict(['@hocuspocus/server', 'node:*'], 'The session client entry runs in the browser.'), noFeatures),
   },
+  {
+    // What the app and its components keep in the browser is the person's (0173): through browserStorage(), kept
+    // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
+    files: ['packages/*/src/**'],
+    ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173), so each person’s are their own.' }))],
+      'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173).' })))],
+    },
+  },
 );

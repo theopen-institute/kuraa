@@ -5,7 +5,7 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import type { FeatureEditor, FeatureMenuEntry, FeatureMenuItem, FeatureState, Json, MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, type FeatureEditor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -405,6 +405,11 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       url: api.collabUrl,
       room: room.room,
       cacheKey: `${api.baseUrl}|${room.branch}|${path}`,
+      // Cached for whoever is signed in here, and not at all on a shared computer (0173).
+      storage: (() => {
+        const s = browserStorage();
+        return { get: (k: string) => s.local.get(k), set: (k: string, v: string) => s.local.set(k, v), database: (r: string) => s.database(r) };
+      })(),
       token,
       user: user.value,
       onStatus: (s) => {

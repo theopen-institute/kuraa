@@ -6,9 +6,12 @@
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
 let server = { name: 'this server', domain: location.hostname, signedIn: false };
+/** Signing in as on a shared or public computer (0173): nothing kept in this browser, signed out sooner, no passkey left here. */
+let shared = false;
 
 // --- A little DOM ----------------------------------------------------------
 
@@ -72,12 +75,18 @@ function start(): void {
   signIn.onclick = busy(signIn, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/signin', {});
     const response = await startAuthentication({ optionsJSON: options });
-    await call('/signin/finish', { ask, response });
+    await call('/signin/finish', { ask, response, shared });
     intoApp();
   });
+  const sharedBox = el('input', { type: 'checkbox', id: 'shared', checked: shared, dataset: { testid: 'auth-shared' } });
+  sharedBox.onchange = () => {
+    shared = sharedBox.checked;
+  };
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
     el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
+    el('label', { className: 'check' }, sharedBox, ' This is a shared or public computer'),
+    el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key, or approve this browser from the Kuraa app.' }),
     el('div', { className: 'stack' }, signIn, err),
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
@@ -95,7 +104,7 @@ function pair(): void {
   const err = errorLine();
   show(el('h1', { textContent: 'Approve this browser' }), el('p', { className: 'muted', textContent: 'Getting a code…' }), err);
   void (async () => {
-    const { id, code } = await call<{ id: string; code: string }>('/pair', {});
+    const { id, code } = await call<{ id: string; code: string }>('/pair', { shared });
     show(
       el('h1', { textContent: 'Approve this browser' }),
       el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Sign in on a server…' }), ', and give it this server’s address and this code:'),
@@ -114,6 +123,8 @@ function pair(): void {
         return null;
       });
       if (!s) return;
+      // A shared computer: approved is signed in, with no passkey made here (0173).
+      if (s.state === 'signed-in') return intoApp();
       if (s.state === 'approved' && s.options) return makePasskey(id, s.name ?? '', s.options);
     }
   })().catch((e: Error) => {
@@ -145,7 +156,7 @@ function join(): void {
   const go = button('Continue', () => undefined, { primary: true, testid: 'auth-join-continue' });
   go.onclick = busy(go, err, async () => {
     if (!link.value.trim() || !name.value.trim()) throw new Error('Your invite link and your name, please.');
-    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/join', { invitation: link.value.trim(), name: name.value.trim() });
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/join', { invitation: link.value.trim(), name: name.value.trim(), shared });
     const response = await startRegistration({ optionsJSON: options });
     // Made here, kept by you: only its public half goes to the server.
     const key = await newRecoveryKey();
@@ -206,7 +217,7 @@ function recover(): void {
     if (!line.value.trim().startsWith('kuraa-recovery:')) throw new Error('Your recovery key starts with kuraa-recovery:');
     // The next one, made here like the first: only its public half is sent.
     const next = await newRecoveryKey();
-    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string; events: unknown[] }>('/recover', { line: line.value.trim(), next: next.publicKey });
+    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string; events: unknown[] }>('/recover', { line: line.value.trim(), next: next.publicKey, shared });
     const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
     const err2 = errorLine();
     make.onclick = busy(make, err2, async () => {
@@ -231,7 +242,7 @@ function recover(): void {
 
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string }
+interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean }
 
 async function account(): Promise<void> {
   const me = await call<Me>('/me');
@@ -251,7 +262,8 @@ async function account(): Promise<void> {
     code.value = '';
     err.textContent = 'Approved: that browser can make its passkey now.';
   });
-  const out = button('Sign out', () => void call('/signout', {}).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
+  // What was kept in this browser for them goes too (0173).
+  const out = button('Sign out', () => void call('/signout', {}).then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
   const others = button('Sign out everywhere else', () => void call('/signout-others', {}).then(() => account()));
   show(
     el('h1', { textContent: me.name }),
@@ -261,7 +273,8 @@ async function account(): Promise<void> {
       el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}` })),
       me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), (e: Error) => { err.textContent = e.message; })) : null,
     ))),
-    add,
+    // Not on a shared computer: a passkey made here would be left on it.
+    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add passkeys from a computer or phone of your own.' }) : add,
     el('h2', { textContent: 'Approve a browser' }),
     el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
     el('div', { className: 'row' }, code, approve),
@@ -273,6 +286,10 @@ async function account(): Promise<void> {
 }
 
 void (async () => {
+  // Signed out from the app: what was kept in this browser for them, forgotten here, with nothing of theirs open (0173).
+  await forgetSignedOut();
+  // And what an earlier release kept here for no one in particular.
+  await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
   if (location.pathname.startsWith('/auth/account')) {
     if (!server.signedIn) return start();

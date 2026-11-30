@@ -8,7 +8,10 @@
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
 import { webShell, type FolderPurpose, type Settings, type Shell, type ShellBridge } from '@kuraa/client';
+import { browserStorage } from '@kuraa/feature-kit/storage';
 import { leaveGuard } from './leave.js';
+import { signedInHere } from './scope.js';
+import { signOut, signOutWhenIdle } from './signout.js';
 
 export interface ResolvedShell {
   shell: Shell;
@@ -61,12 +64,13 @@ export function resolveShell(): ResolvedShell {
 
   // Signed in to a server from this browser (0170): this page is the person's seat there, the server keeping its
   // access code (it puts its own in each request); the page says who, in a tag the server adds to it.
-  const signedIn = document.querySelector<HTMLMetaElement>('meta[name="kuraa-signed-in"]');
-  if (signedIn) {
-    let who: { name?: string; server?: string } = {};
-    try {
-      who = JSON.parse(signedIn.content) as typeof who;
-    } catch { /* said nothing readable: no name */ }
+  // Its storage here is the seat's (0173: set by scope.ts before the app loaded), forgotten as they sign out.
+  const who = signedInHere();
+  if (who) {
+    const { scope, shared } = browserStorage();
+    const out = () => signOut(scope);
+    // A shared computer: signed out once no one has used the page for a while.
+    if (shared) signOutWhenIdle(out);
     return {
       shell: {
         managesHost: true,
@@ -74,8 +78,9 @@ export function resolveShell(): ResolvedShell {
         signedIn: {
           name: who.name ?? '',
           server: who.server ?? location.host,
+          shared,
           account: () => location.assign('/auth/account'),
-          signOut: () => void fetch('/auth/api/signout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.replace('/auth/')),
+          signOut: out,
         },
       },
       overrides: { hostUrl: location.origin, token: 'signed-in' },

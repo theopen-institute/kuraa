@@ -732,6 +732,7 @@ export const S = {
     serverCancel: 'Cancel',
     signedInTo: (server: string, name: string) => `Signed in to ${server} as ${name}, from this browser.`,
     signedInAbout: 'Your workspaces here are a computer of yours on the server. It keeps a key that signs as you, and your passkeys sign you in.',
+    signedInShared: 'Signed in as on a shared computer: nothing of yours is kept in this browser, and you are signed out after 30 minutes unused. Edits not yet sent are lost if the page is closed.',
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     recoveryAbout: 'Your recovery key: with it you get your identity back if its key is lost.',

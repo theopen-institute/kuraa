@@ -11,7 +11,7 @@
 // goes to the top level.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import type { LayoutContext, SearchField } from '@kuraa/feature-kit/client';
+import { browserStorage, type LayoutContext, type SearchField } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -43,14 +43,14 @@ const VIEW_KEY = 'kuraa:sidebar-view';
 const storageKey = () => `${VIEW_KEY}:${workspace.value.name}`;
 const chosen = ref<string | null>(null);
 const readChosen = () => {
-  try { chosen.value = localStorage.getItem(storageKey()); } catch { chosen.value = null; }
+  chosen.value = browserStorage().local.get(storageKey());
 };
 readChosen();
 watch(() => workspace.value.name, readChosen);
 const shown = computed(() => views.value.find((v) => v.key === chosen.value) ?? views.value[0] ?? null);
 function choose(key: string) {
   chosen.value = key;
-  try { localStorage.setItem(storageKey(), key); } catch { /* storage unavailable: for this page only */ }
+  browserStorage().local.set(storageKey(), key);
 }
 
 // The search field (0156): what is typed is the search's query; while there is any, what it finds is shown in the

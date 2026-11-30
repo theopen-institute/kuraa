@@ -33,7 +33,7 @@
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { defineClientFeature, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, defineClientFeature, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, isInline, isPoint, kindOf, readPage, textOf, type About, type Item } from './format.js';
 import { S } from './strings.js';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
@@ -244,18 +244,8 @@ const tell = (s: Store) => {
 // Whose are shown: the reader's choice (0082), kept in this browser.
 const WHOSE_KEY = 'kuraa:annotations-whose';
 type Whose = 'everyone' | 'mine';
-const loadWhose = (): Whose => {
-  try {
-    return localStorage.getItem(WHOSE_KEY) === 'mine' ? 'mine' : 'everyone';
-  } catch {
-    return 'everyone';
-  }
-};
-const saveWhose = (w: Whose) => {
-  try {
-    localStorage.setItem(WHOSE_KEY, w);
-  } catch { /* for this page only */ }
-};
+const loadWhose = (): Whose => (browserStorage().local.get(WHOSE_KEY) === 'mine' ? 'mine' : 'everyone');
+const saveWhose = (w: Whose) => browserStorage().local.set(WHOSE_KEY, w);
 
 /** What was found is no longer so (0136): found again when next asked for; the files' passages too, where they may have changed. */
 function stale(store: Store, files = true) {

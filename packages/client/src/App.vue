@@ -4,7 +4,7 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, ref, render, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { EmbeddedEditor as EmbeddedEditorHandle } from '@kuraa/feature-kit/client';
+import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle } from '@kuraa/feature-kit/client';
 import { TypeRegistry, workspacePath } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -241,18 +241,14 @@ watch(() => !!path.value && !!type.value, (shown) => {
 // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
 // quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
-const navHidden = ref((() => {
-  try { return localStorage.getItem(NAV_HIDDEN_KEY) === '1'; } catch { return false; }
-})());
+const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
 function setNavHidden(hidden: boolean) {
   if (hidden === navHidden.value) return;
   // Put away with the focus in it: the focus to the page, where the writing is.
   const inside = hidden && !!document.activeElement?.closest('.layout-area');
   navHidden.value = hidden;
-  try {
-    if (hidden) localStorage.setItem(NAV_HIDDEN_KEY, '1');
-    else localStorage.removeItem(NAV_HIDDEN_KEY);
-  } catch { /* storage unavailable: for this page only */ }
+  if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
+  else browserStorage().local.remove(NAV_HIDDEN_KEY);
   if (inside) {
     (document.activeElement as HTMLElement | null)?.blur();
     editor.value?.view?.focus();
@@ -818,8 +814,7 @@ function showFolder(folder: string, key?: string): boolean {
   // Those offered for this folder (0142: a set's list only for a set), the one asked for, else one that is first for
   // it (a set in its list), else the one last shown, else the first.
   const views = offeredViews(folder);
-  let last: string | null = null;
-  try { last = localStorage.getItem(LAST_FOLDER_VIEW); } catch { /* storage unavailable */ }
+  const last = browserStorage().local.get(LAST_FOLDER_VIEW);
   const asked = views.find((v) => v.key === key);
   const first = asked ? undefined : views.find((v) => {
     try {
@@ -831,7 +826,7 @@ function showFolder(folder: string, key?: string): boolean {
   const found = asked ?? first ?? views.find((v) => v.key === last) ?? views[0];
   if (!found) return false;
   // What was chosen is remembered, not what the folder chose for itself: a set's list is no folder's view but a set's.
-  if (!first) try { localStorage.setItem(LAST_FOLDER_VIEW, found.key); } catch { /* storage unavailable: for this page only */ }
+  if (!first) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
   select(null);
   view(null);
   mainView.value = { key: found.key, folder };
@@ -845,11 +840,10 @@ const LAST_SELECTION_VIEW = 'kuraa:selection-view';
  */
 function showFiles(paths: string[], key?: string): boolean {
   const views = selectionViews();
-  let last: string | null = null;
-  try { last = localStorage.getItem(LAST_SELECTION_VIEW); } catch { /* storage unavailable */ }
+  const last = browserStorage().local.get(LAST_SELECTION_VIEW);
   const found = views.find((v) => v.key === key) ?? views.find((v) => v.key === last) ?? views[0];
   if (!found || !paths.length) return false;
-  try { localStorage.setItem(LAST_SELECTION_VIEW, found.key); } catch { /* storage unavailable: for this page only */ }
+  browserStorage().local.set(LAST_SELECTION_VIEW, found.key);
   select(null);
   view(null);
   mainView.value = { key: found.key, folder: '', paths: [...paths] };
@@ -1191,15 +1185,13 @@ watch(() => workspace.value?.name, (now, was) => {
 // The open file, per workspace, for this tab: a reload opens it again.
 const openKey = () => `${OPEN_KEY}:${api.value.baseUrl}`;
 watch(api, () => {
-  try { path.value = sessionStorage.getItem(openKey()); } catch { path.value = null; }
+  path.value = browserStorage().tab.get(openKey());
   remembered = path.value;
 }, { immediate: true });
 // A draft is not (0097): reloaded, a blank one again; once it has its file, it is.
 watch([path, drafts], ([p]) => {
-  try {
-    if (p && !drafts.value.has(p)) sessionStorage.setItem(openKey(), p);
-    else sessionStorage.removeItem(openKey());
-  } catch { /* storage unavailable */ }
+  if (p && !drafts.value.has(p)) browserStorage().tab.set(openKey(), p);
+  else browserStorage().tab.remove(openKey());
 });
 
 const file = computed(() => shownFiles.value.find((f) => f.path === path.value) ?? null);

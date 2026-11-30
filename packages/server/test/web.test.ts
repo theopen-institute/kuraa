@@ -169,7 +169,9 @@ describe('a server’s web side (0170)', () => {
     // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
     const app = await browser.call<string>('/');
     expect(app.status).toBe(200);
-    expect(app.body).toContain('<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;}" />');
+    // With the seat's id (0173): whose storage in the browser the page uses.
+    const seat = /^__Host-kuraa=([0-9a-f]{16})\./.exec(browser.cookie)![1]!;
+    expect(app.body).toContain(`<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;,&quot;seat&quot;:&quot;${seat}&quot;}" />`);
     const list = await until(async () => {
       const r = await browser.call<{ workspaces: { id: string; opening?: boolean }[] }>('/hub/api/workspaces');
       return r.body.workspaces?.length && !r.body.workspaces[0]!.opening ? r.body.workspaces : null;
@@ -194,7 +196,29 @@ describe('a server’s web side (0170)', () => {
     other.passkeys.credentials.push(...browser.passkeys.credentials);
     const q = await other.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await other.call('/auth/api/signin/finish', { ask: q.body.ask, response: other.passkeys.get(q.body.options, s.origin) })).status).toBe(200);
-    expect((await other.call<{ name: string; sessions: number }>('/auth/api/me')).body).toMatchObject({ name: 'Cy', sessions: 2 });
+    expect((await other.call<{ name: string; sessions: number }>('/auth/api/me')).body).toMatchObject({ name: 'Cy', sessions: 2, seat, shared: false });
+
+    // A shared computer (0173): its cookie the browser's to let go of as it closes, its page saying nothing is kept.
+    const kiosk = new Browser(s.origin);
+    kiosk.passkeys.credentials.push(...browser.passkeys.credentials);
+    const k = await kiosk.call<{ ask: string; options: never }>('/auth/api/signin', {});
+    const kin = await kiosk.call('/auth/api/signin/finish', { ask: k.body.ask, response: kiosk.passkeys.get(k.body.options, s.origin), shared: true });
+    expect(kin.status).toBe(200);
+    expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
+    expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true}`);
+    expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
+    // Approved from the app, a shared computer is signed in at once: no passkey made on it.
+    const library = new Browser(s.origin);
+    const lp = await library.call<{ id: string; code: string }>('/auth/api/pair', { shared: true });
+    const lask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: lp.body.code })).json()) as { key: string };
+    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: lp.body.code, key: lask.key })).status).toBe(200);
+    const lin = await library.call<{ state: string; options?: unknown }>(`/auth/api/pair/${lp.body.id}`);
+    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy' });
+    expect(lin.body.options).toBeUndefined();
+    expect(lin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
+    expect((await library.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
+    // Its pairing is spent.
+    expect((await library.call(`/auth/api/pair/${lp.body.id}`)).status).toBe(404);
     // Signing out everywhere else: the first browser is out.
     expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
@@ -218,10 +242,12 @@ describe('a server’s web side (0170)', () => {
     // A link for a workspace the server does not hold, or none: refused.
     expect((await browser.call('/auth/api/join', { invitation: 'nonsense', name: 'Bo' })).status).toBe(400);
     const invitation = await a.host.peers!.inviteLink({ hours: 24, once: true });
-    const start = await browser.call<{ ask: string; options: never }>('/auth/api/join', { invitation, name: 'Bo' });
+    const start = await browser.call<{ ask: string; options: { hints?: string[]; authenticatorSelection: { authenticatorAttachment?: string } } }>('/auth/api/join', { invitation, name: 'Bo' });
     expect(start.status).toBe(200);
+    // Not on a shared computer: the passkey may be kept on this one.
+    expect(start.body.options.authenticatorSelection.authenticatorAttachment).toBeUndefined();
     const recovery = crypto.keyPair();
-    const joined = await browser.call<{ name: string; events: unknown[] }>('/auth/api/join/finish', { ask: start.body.ask, response: browser.passkeys.create(start.body.options, s.origin), recovery: recovery.publicKey.toString('hex') });
+    const joined = await browser.call<{ name: string; events: unknown[] }>('/auth/api/join/finish', { ask: start.body.ask, response: browser.passkeys.create(start.body.options as never, s.origin), recovery: recovery.publicKey.toString('hex') });
     expect(joined.status).toBe(200);
     expect(joined.body.name).toBe('Bo');
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.name === 'Bo'), 20_000, 'Bo in the workspace');
@@ -233,11 +259,15 @@ describe('a server’s web side (0170)', () => {
     const line = `kuraa-recovery:${Buffer.from(JSON.stringify({ name: 'Bo', secretKey: recovery.secretKey.toString('hex'), events: joined.body.events })).toString('base64url')}`;
     const fresh = new Browser(s.origin);
     const next = crypto.keyPair();
-    const r = await fresh.call<{ ask: string; options: never; name: string; events: unknown[] }>('/auth/api/recover', { line, next: next.publicKey.toString('hex') });
+    // On a shared computer (0173): the new passkey asked for on a phone or a security key, not kept on it.
+    const r = await fresh.call<{ ask: string; options: never; name: string; events: unknown[] }>('/auth/api/recover', { line, next: next.publicKey.toString('hex'), shared: true });
     expect(r.status).toBe(200);
+    expect(r.body.options).toMatchObject({ hints: ['hybrid'], authenticatorSelection: { authenticatorAttachment: 'cross-platform' } });
     expect(r.body.events.length).toBe(2);
-    expect((await fresh.call('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) })).status).toBe(200);
-    expect((await fresh.call<{ name: string }>('/auth/api/me')).body.name).toBe('Bo');
+    const finished = await fresh.call('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) });
+    expect(finished.status).toBe(200);
+    expect(finished.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
+    expect((await fresh.call('/auth/api/me')).body).toMatchObject({ name: 'Bo', shared: true });
     // Everywhere he was signed in is signed out, and the old passkey no longer signs in.
     expect((await browser.call('/auth/api/me')).status).toBe(401);
     const q = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});

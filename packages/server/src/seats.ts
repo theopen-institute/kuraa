@@ -55,11 +55,16 @@ export interface Session {
   created: number;
   seen: number;
   label: string;
+  /** Signed in as on a shared or public computer (0173): nothing kept in the browser, and a shorter life. */
+  shared?: true;
 }
 
 /** How long a session lasts unused, and at most (0170). */
 export const SESSION_IDLE_MS = 14 * 24 * 3600_000;
 export const SESSION_MOST_MS = 60 * 24 * 3600_000;
+/** The same on a shared computer (0173): its page open counts as used, so these end a page left closed, or open all day. */
+export const SHARED_SESSION_IDLE_MS = 30 * 60_000;
+export const SHARED_SESSION_MOST_MS = 12 * 3600_000;
 /** How long a seat's hub runs after its last request, with no room open. */
 const IDLE_MS = 15 * 60_000;
 /** How often the server's workspaces its person is in are looked for in a running seat. */
@@ -284,20 +289,26 @@ export class Seats {
   }
 
   /** A new session for a seat: its token, for the cookie (only its hash kept). */
-  async newSession(id: string, label: string): Promise<string> {
+  async newSession(id: string, label: string, o: { shared?: boolean } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const now = Date.now();
     const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
-    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120) });
+    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.shared ? { shared: true as const } : {}) });
     await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
     return `${id}.${token}`;
   }
 
-  /**
-   * The seat a session's token is for, while it lasts: noted as seen (on the disk
-   * at most once an hour, so a busy page does not write at every request).
-   */
+  /** The seat a session's token is for, while it lasts (as `sessionOf`). */
   async session(cookie: string | undefined): Promise<SeatEntry | null> {
+    return (await this.sessionOf(cookie))?.seat ?? null;
+  }
+
+  /**
+   * The seat a session's token is for, and the session, while it lasts: noted as seen (on the
+   * disk at most once an hour, so a busy page does not write at every request; each minute, for
+   * a shared computer's, whose life unused is shorter).
+   */
+  async sessionOf(cookie: string | undefined): Promise<{ seat: SeatEntry; session: Session } | null> {
     const m = cookie ? /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/.exec(cookie) : null;
     const seat = m ? this.get(m[1]!) : null;
     if (!m || !seat) return null;
@@ -306,11 +317,11 @@ export class Seats {
     const s = list.find((x) => x.hash === hash);
     const now = Date.now();
     if (!s || !live(s, now)) return null;
-    if (now - s.seen > 3600_000) {
+    if (now - s.seen > (s.shared ? 60_000 : 3600_000)) {
       s.seen = now;
       await writePrivate(join(this.dir(seat.id), 'sessions.json'), JSON.stringify(list.filter((x) => live(x, now)), null, 1)).catch(() => undefined);
     }
-    return seat;
+    return { seat, session: s };
   }
 
   async sessions(id: string): Promise<Session[]> {
@@ -457,4 +468,7 @@ export class Seats {
   }
 }
 
-const live = (s: Session, now: number) => now - s.seen < SESSION_IDLE_MS && now - s.created < SESSION_MOST_MS;
+const live = (s: Session, now: number) =>
+  s.shared
+    ? now - s.seen < SHARED_SESSION_IDLE_MS && now - s.created < SHARED_SESSION_MOST_MS
+    : now - s.seen < SESSION_IDLE_MS && now - s.created < SESSION_MOST_MS;

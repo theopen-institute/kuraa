@@ -10,7 +10,7 @@
 // a key the bibliography does not have is marked. Below the document's own
 // entries, the picker offers the reference libraries of whoever types (0173:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
-import { DELIBERATE_EDIT, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
@@ -662,6 +662,18 @@ export function citationPlugins(ctx: EditorContext): Plugin[] {
       },
       view: (view) => (picker = new PickerView(view, bib, ctx)),
       props: {
+        // An item dragged from a library's panel (0173, step 2): cited where it lands, as Cite does at the cursor.
+        handleDrop(view, event) {
+          const id = event.dataTransfer?.getData(REFERENCE_DRAG_TYPE);
+          if (!id || !picker || !view.editable) return false;
+          event.preventDefault();
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (!at) return true;
+          view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+          view.focus();
+          picker.insertFromLibrary(id).catch((e: unknown) => ctx.ui.notify?.(e instanceof Error ? e.message : String(e), 'warn'));
+          return true;
+        },
         handleKeyDown(view, e) {
           if (picker?.key(e)) {
             e.preventDefault();

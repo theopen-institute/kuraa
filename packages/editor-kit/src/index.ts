@@ -73,6 +73,12 @@ export interface EditorContext {
   references?: EditorReferences;
 }
 
+/**
+ * What an item of a reference library dragged from a panel carries (0173, step 2): its address, under this type.
+ * An editor that cites takes the drop where it lands, as `EditorReferences.onInsert` does at the cursor.
+ */
+export const REFERENCE_DRAG_TYPE = 'application/x-kuraa-reference';
+
 /** An item of a reference library, as a picker shows it. */
 export interface ReferenceMatch {
   /** Its address in the library, which never changes. */

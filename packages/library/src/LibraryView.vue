@@ -9,6 +9,7 @@
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -184,6 +185,17 @@ async function update(entries?: { file: string; key: string }[]) {
   }
 }
 
+/**
+ * An item dragged out: its address for an editor that cites (cited where it lands), and, for anywhere else, its
+ * citation where the workspace has one, else how it reads.
+ */
+function drag(e: DragEvent, it: ReferenceListItem) {
+  if (!e.dataTransfer) return;
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData(REFERENCE_DRAG_TYPE, it.id);
+  e.dataTransfer.setData('text/plain', it.cited ? `[@${it.cited}]` : [who(it.authors), it.year && `(${it.year})`, it.title].filter(Boolean).join(' '));
+}
+
 function toggle(id: string) {
   const next = new Set(expanded.value);
   if (next.has(id)) next.delete(id);
@@ -302,7 +314,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
 
         <ol class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
-            <button type="button" class="library-row" :aria-expanded="selected === it.id" @click="choose(it.id)">
+            <button type="button" class="library-row" :aria-expanded="selected === it.id" draggable="true" :title="S.dragTitle" @click="choose(it.id)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
               <span class="library-title">{{ it.title || S.untitled }}</span>
               <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited)" data-testid="library-cited">@{{ it.cited }}</span>

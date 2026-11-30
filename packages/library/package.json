@@ -8,6 +8,7 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
+    "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "vue": "^3.5.45"
   }

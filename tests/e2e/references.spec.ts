@@ -213,4 +213,18 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   } finally {
     MINE[1]!.csl = was;
   }
+
+  // Dragged into the document: cited where it lands, the key the workspace already has for it kept.
+  await library.getByTestId('library-collections-toggle').click();
+  await library.getByTestId('library-all').click();
+  const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
+  await expect(hall).toBeVisible();
+  const dt = await page.evaluateHandle(() => new DataTransfer());
+  await hall.getByRole('button', { name: /Hall/ }).dispatchEvent('dragstart', { dataTransfer: dt });
+  expect(await dt.evaluate((d) => d.getData('application/x-kuraa-reference'))).toBe('http://refs.test/items/HALL');
+  const target = editor.locator('p', { hasText: 'On borders.' });
+  const box = (await target.boundingBox())!;
+  await target.dispatchEvent('drop', { dataTransfer: dt, clientX: box.x + 1, clientY: box.y + box.height / 2 });
+  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toContain('[@hall2017]');
+  expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toMatch(/\n\n.*\[@hall2017\].*\[@okafor2020borders\]/);
 });

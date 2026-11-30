@@ -958,6 +958,9 @@ importers:
 
   packages/library:
     dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -27,6 +27,7 @@ export const S = {
   updated: (n: number) => (n === 1 ? 'An entry updated.' : `${n} entries updated.`),
   cite: 'Cite',
   citeTitle: 'Cite it where the cursor is, in the document last written in',
+  dragTitle: 'Drag into a document to cite it there',
   noDocument: 'Open a document and put the cursor where the citation is to go.',
   openIn: (label: string) => `Open in ${label}`,
   notes: (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`,

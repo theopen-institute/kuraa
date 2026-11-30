@@ -829,15 +829,18 @@ function showFiles(paths: string[], key?: string): boolean {
 }
 /** The folder views offered for files chosen together (0150). */
 const selectionViews = () => fh.folderViews.value.filter((v) => v.view.selection === true);
-/** The folder views offered for a folder (0142). */
+/** The folder views offered for a folder (0142); where some say they are its only ones, those alone (0164: a set's list). */
 function offeredViews(folder: string) {
-  return fh.folderViews.value.filter((v) => {
+  const asks = (v: (typeof fh.folderViews.value)[number], q: 'offers' | 'only', absent: boolean) => {
     try {
-      return v.view.offers?.(folder) ?? true;
+      return v.view[q]?.(folder) ?? absent;
     } catch {
       return false;
     }
-  });
+  };
+  const offered = fh.folderViews.value.filter((v) => asks(v, 'offers', true));
+  const only = offered.filter((v) => asks(v, 'only', false));
+  return only.length ? only : offered;
 }
 /** The folder view shown, while it is one of a feature in use. */
 const shownFolderView = computed(() => {

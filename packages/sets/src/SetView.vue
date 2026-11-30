@@ -356,7 +356,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         <h2 data-testid="set-title">{{ title }}</h2>
       </nav>
       <span v-if="set" class="set-summary" data-testid="set-summary">{{ summary }}</span>
-      <span class="set-views">
+      <span v-if="views.length > 1" class="set-views">
         <button
           v-for="v in views"
           :key="v.key"
@@ -444,7 +444,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
                 @keydown.esc="revert($event, i, p.key)"
               />
               <button
-                v-if="!cell(i, p).imputed"
+                v-if="!cell(i, p).imputed && p.type !== 'checkbox'"
                 type="button"
                 class="set-x set-clear"
                 :title="S.clear(p.name, shown(p.default))"

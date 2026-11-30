@@ -60,6 +60,9 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // Checked: into its header, the field alone.
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
+  // Set, yet no × over the box to clear it (0164): a checkbox is changed by clicking it.
+  await page.getByTestId(`set-check:${folder}/milk.md:done`).hover();
+  await expect(page.getByTestId(`set-clear:${folder}/milk.md:done`)).toHaveCount(0);
 
   // A document added by its title: its title alone in its header, in the list (not in the tree, 0149).
   await page.getByTestId('set-new').fill('Call the plumber');
@@ -118,5 +121,6 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();
-  await expect(page.getByTestId(`set-view:sets:list`)).toHaveAttribute('aria-pressed', 'true');
+  // Its list alone (0164): no corkboard, outline or text to switch to, so no switch.
+  await expect(page.locator('[data-testid^="set-view:"]')).toHaveCount(0);
 });

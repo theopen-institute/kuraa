@@ -4,7 +4,7 @@
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where
 // it came from. A device of the test's own stands in for a reMarkable, and a
 // renderer of its own makes the PDF, on a host of the test's own.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,6 +48,13 @@ const device: Device = {
             { kind: 'ink' as const, id: 'p1:3', svg: INK, box: { x: 0, y: 100, w: 50, h: 20 } },
             ...LATER,
           ] }];
+        },
+      },
+      // A notebook in the Kuraa folder, to bring in.
+      captures: {
+        async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
+        async take(_capture, filesDir: string) {
+          return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
       },
       changes(fn: () => void) {
@@ -268,4 +275,33 @@ test('the document sent again with its comments: rendered, the comments drawn in
   expect(end).toContain('[1] On the document');
   expect(end).toContain('Ana Lima: Page 1');
   expect((await originOf(sent.file))?.path).toBe('paper.md');
+});
+
+/** Import… from a folder's menu, right-clicked: again until it has Import… (there once the page knows the components on). */
+async function importFrom(page: Page, target: Locator): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await target.click({ button: 'right' });
+    await expect(page.getByTestId('context:import')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.getByTestId('context:import').click();
+}
+
+test('a notebook in the Kuraa folder brought in from Import…: a document in the folder, its handwriting beside it', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const made = await fetch(`${host.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'notes/readme.md', content: '# Notes\n' }) });
+  expect(made.status).toBe(201);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await importFrom(page, page.getByTestId('folder:notes'));
+  const section = page.getByTestId('import-device');
+  await expect(section).toContainText('From your Tablet');
+  await expect(section.getByTestId('import-capture')).toHaveText(/Field Notebook/);
+  await section.getByTestId('import-bring-in').click();
+  await expect(section.getByTestId('import-brought')).toContainText('Made field-notebook.md.');
+  await section.getByTestId('import-open-brought').click();
+  await expect(page.getByTestId('import-dialog')).toBeHidden();
+  await expect(page.getByTestId('editor')).toContainText('The bridge');
+  expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
+  expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
 });

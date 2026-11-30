@@ -31,5 +31,12 @@ export const S = {
   ].filter(Boolean).join(', ') + '.',
   commentsShown: 'Its comments show where Annotations is on (Settings › Components).',
   left: 'Not brought:',
+  /** Devices (0181, step 5): notebooks put in the Kuraa folder on a tablet, each brought in as a document. */
+  fromDevice: (label: string) => `From your ${label}`,
+  fromDeviceAbout: (label: string) => `Notebooks you put in the Kuraa folder on your ${label}, each as a new document: its typed text, and its handwriting as drawings.`,
+  bringIn: 'Bring in',
+  bringing: 'Bringing in…',
+  broughtIn: (path: string) => `Made ${path.split('/').pop()}.`,
+  noneOnDevice: (label: string) => `No notebooks in the Kuraa folder on your ${label}: put one there to bring it in.`,
   big: 'This is larger than 1 GB, the most one import may send.',
 };

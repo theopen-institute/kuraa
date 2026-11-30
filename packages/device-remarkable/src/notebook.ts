@@ -92,11 +92,17 @@ export function notebookMarkdown(pages: (Scene | null)[], filesDir: string): { m
       groups.set(key, [...(groups.get(key) ?? []), s]);
     }
     const after: string[] = [];
+    // The page's width in a stroke's units, as its scene says (else a page's as most say it).
+    const pageWidth = scene.paperSize?.[0] ?? 1404;
     let k = 0;
     for (const [group, set] of groups) {
       const name = `page-${i + 1}-${++k}.svg`;
       files.push({ name, bytes: new TextEncoder().encode(svgOf(set)), type: 'image/svg+xml' });
-      const image = `![Handwriting](<${filesDir}/${name}>)`;
+      // As wide, in the document, as it was on the page (its share of the page's width), and not a figure: with no
+      // text of its own (a figure's caption), its title saying what it is.
+      const xs = set.flatMap((st) => st.points.map((pt) => pt.x));
+      const share = Math.max(5, Math.min(100, Math.round(((Math.max(...xs) - Math.min(...xs)) / pageWidth) * 100)));
+      const image = `![](<${filesDir}/${name}> "Handwriting"){width=${share}%}`;
       const anchor = group ? anchorOf.get(group) : undefined;
       const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
       if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(image);

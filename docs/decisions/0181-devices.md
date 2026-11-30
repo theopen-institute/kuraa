@@ -1,7 +1,7 @@
 # 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
-**Status: steps 1 to 4 built** (sending; highlights shown and kept; ink shown and kept; comments sent with
-a document: see *Step 1, as built* to *Step 4, as built*); step 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
+**Status: built** (sending; highlights shown and kept; ink shown and kept; comments sent with a document;
+notebooks brought in: see *Step 1, as built* to *Step 5, as built*); the spike run (*The spike, as run*). The owner, after step 1:
 *"let's do what we can before filing a bug report. Keep moving forward with whatever else is missing."* The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
@@ -562,6 +562,43 @@ chosen, of the kinds whose appearance says it all:
   Comments panel (its comments on the page at the end of a PDF with no text to place them by), and the
   owner's tablet: the field note with seven comments sent to `Kuraa/Spike`.
 
+## Step 5, as built
+
+The owner, asked where notebooks are taken from (only Kuraa's folder, or any notebook chosen in Kuraa):
+*Only Kuraa's folder*. So a notebook is brought in once the person has put it in `Kuraa/` (or a folder in
+it) on the tablet, and pairing's promise (Kuraa reads only what is in its folder) stands. Bringing one in
+is the person's choice, so what it holds reaches the workspace only then.
+
+- **The kind**: `DeviceCaptures` (`list`, `take(capture, filesDir)`: a document's Markdown and the files
+  it names), the connection's `captures`.
+- **`@kuraa/device-remarkable`** (`notebook.ts`), from the owner's Notebook 3 (a heading, a numbered list
+  of three, two lines written by hand, by their leave a test fixture). A page's typed text is one CRDT
+  sequence; a paragraph's style is kept by the character before it (the newline ending the paragraph
+  before; the first's, by `0:0`): 1 plain, 2 a heading, 3 bold, 4 a bullet, 5 a bullet within one, 6 a
+  checkbox, 7 one ticked (as rmscene names them), 10 a numbered item (the owner: *"Heading + numbered
+  list"*); another, a plain paragraph. The text is written literally (Markdown's marks escaped, and a
+  line's opening that would begin a block). Inline formats (numbers among the runs) are not yet known
+  and are left out. Handwriting is drawn a group at a time, as the tablet groups it (anchored to a
+  character of the text: after the paragraph holding it; to the text's end: after the text; not
+  anchored: after the page's text), each an SVG named `page-<n>-<k>.svg`, written as an image with no
+  text of its own (so not a figure with a caption), titled *Handwriting*, as wide as it was on the
+  page (its share of the page's width, with Kuraa's own sizing: [0130](0130-images-sized-and-placed-and-columns.md)).
+  Pages follow one another, a rule between. (rmapi-js gives a page's styles as a `Map`, which
+  `JSON.stringify` writes as `{}`: they are there.)
+- **The host** (`GET /api/devices/captures`, `POST /api/devices/take`): a notebook made a document in the
+  folder chosen, titled by it (its file named from the title, as any), its drawings in its own folder
+  ([0109](0109-a-documents-own-files.md)), one commit (*Bring in Notebook 3 from reMarkable*), credited,
+  into the folder's space where it has one; another beside it if brought in again, never over it.
+- **The app**: **Import…** (on a folder, or the top level) has a part *From your reMarkable* for each
+  device paired that gives captures: its notebooks in the Kuraa folder, each with **Bring in**; then
+  *Made notebook-3.md* and **Open it**.
+- **Tests**: the component's (the owner's notebook taken: its heading, its numbered list, its two
+  drawings, each as wide as it was; a document Kuraa sent refused as a notebook; Markdown's marks
+  escaped), the host's (a notebook brought into a folder, its drawing in its own folder, the commit and
+  its credit, again beside it, one gone said in words), a browser test (Import… on a folder, Bring in,
+  Open it). Against the owner's reMarkable, through a host of its own: Notebook 3 listed, brought in, and
+  rendered by Kuraa's renderer to PDF and HTML, its handwriting drawn.
+
 ## The build order
 
 1. *Built.* **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
@@ -579,7 +616,7 @@ chosen, of the kinds whose appearance says it all:
    by the PDF's text, the whole-document fallback; kept, a comment with an image body.
 4. *Built.* **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
    PDF's margins (or as PDF annotations) when it is sent again, so the thread goes on, on the tablet.
-5. **Captures: notebooks into the workspace, one way.** A notebook in a folder chosen becomes a new
+5. *Built.* **Captures: notebooks into the workspace, one way.** A notebook in a folder chosen becomes a new
    document: its typed text as Markdown (headings, bold, lists, from the text's format codes), its
    handwriting as images. A copy, not a link.
 

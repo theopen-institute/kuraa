@@ -211,7 +211,10 @@ describe('reMarkable, as a device (0181)', () => {
     // What was sent is not among them, nor is a notebook among what was sent.
     expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
     const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
-    expect(taken.markdown).toBe('# One item\n\n1. Item\n2. Another\n3. Third\n\n![Handwriting](<Notebook 3.md.files/page-1-1.svg>)\n\n![Handwriting](<Notebook 3.md.files/page-1-2.svg>)\n');
+    // Each drawing as wide as it was on the page, and no figure (no caption): its title says what it is.
+    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=(\d+)%\}\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-2\.svg> "Handwriting"\)\{width=(\d+)%\}\n$/);
+    const [, first, second] = /width=(\d+)%[^]*width=(\d+)%/.exec(taken.markdown)!;
+    expect(Number(first)).toBeGreaterThan(Number(second) * 3);
     expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml'], ['page-1-2.svg', 'image/svg+xml']]);
     for (const f of taken.files) expect(new TextDecoder().decode(f.bytes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>(<path [^>]+\/>)+<\/svg>$/);
     // Taking a document Kuraa sent as a notebook is refused.

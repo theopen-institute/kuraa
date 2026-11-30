@@ -1,6 +1,7 @@
 # 0178 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
-**Status: proposed; the spike run** (*The spike, as run*). Nothing of the app is built. A new kind of
+**Status: step 1 built** (sending: see *Step 1, as built*); steps 2 to 5 proposed; the spike run (*The
+spike, as run*). The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
 **abilities**: it can be **sent** a document, give back the **marks** made on what it was sent,
@@ -113,6 +114,7 @@ export interface Device {
   label: string;              // 'reMarkable'
   description?: string;
   pairing: { label: string; placeholder?: string; help?: string };  // 'One-time code', and where to get one
+  reach: string;              // what a pairing lets Kuraa do there, and what Kuraa does with it: said before pairing
   /** Pair: the credential to keep, and whose account it is. */
   pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
   open(credential: string, ctx: DeviceContext): DeviceConnection;
@@ -124,8 +126,8 @@ export interface DeviceConnection {
   send?: DeviceSend;
   marks?: DeviceMarks;
   captures?: DeviceCaptures;
-  /** Yields when the device may have changed something. */
-  changes?(): AsyncIterable<void>;
+  /** Be told when the device may have changed something. Returns how to stop. */
+  changes?(onChange: () => void): () => void;
   close(): void;
 }
 export interface DeviceSend {
@@ -354,9 +356,62 @@ page was marked zoomed); a page of another size (A4), and the Paper Pro Move (9:
 units follow the page fitted to the screen's width; what an account without Connect keeps, and for how
 long; and a notebook's files, for captures.
 
+## Step 1, as built
+
+- **The kind** (`@kuraa/run-kit`): `Device`, with `pair` and `open`, and what pairing reaches said in its
+  own words (`reach`), shown before pairing. A connection's abilities are optional members: `send`
+  (`formats`, `send`, `sent`, `file`) and `changes`. `marks` and `captures` are added in their steps,
+  as optional members too, so a component written for step 1 goes on working. Loaded and checked with
+  the other run components (`components.ts`), kept by the host (`Host.devices`).
+- **A person's credentials, kept by one piece of the host** (`credentials.ts`: beside their key,
+  `<kind>/<id>.json`, readable only by them, with a folder of the component's own beside it, removed
+  with it). Reference libraries' keys are kept through it too, unchanged on disk.
+- **`@kuraa/device-remarkable`**, among the standard run components. Pairing (`register`, then a
+  session for whose account it is: its email, and a word where the account is not on Connect, as the
+  session token says). `folder.ts`, the only calls the component can make: given rmapi-js's client as
+  a type that holds only listing, making a folder, adding a PDF or EPUB, and reading one, it lists
+  what is under `Kuraa`, makes folders there, adds documents there, and reads only those. The top
+  folder's id is remembered in the component's folder on this computer, and found again by name where
+  it is gone. Every call has a time limit; a listing that never finishes is tried again (three tries),
+  adding is not. rmapi-js's copy of the library's small files is kept there too (`cloud.json`, readable
+  only by the person, as it names their documents), so after a restart only what changed is read. News
+  of syncs (`listen`), made again when it drops, waiting longer each time. Its errors in words: a code
+  not accepted, a pairing no longer accepted, the cloud not reached, a call not answered.
+- **The host** (`devices.ts`, `device-routes.ts`): `GET /api/devices` (each device, whose account it
+  reaches, what it can be sent: never the pairing), `POST` and `DELETE /api/devices/pair`, `POST
+  /api/devices/send` (a document's latest PDF, or a folder's compiled). Only where the host manages its
+  person. Sending takes the latest PDF, writes its origin into it (`KuraaOrigin` in its document
+  information, by pdf-lib: the workspace by its first commit, the same in every copy, shared or not;
+  its name; the path; the commit it was rendered at; when), and adds it to `Kuraa/<workspace name>/`
+  named *‹title› · 30 Nov 14:05*. Nothing is written to the workspace.
+- **The app**: a tab under Settings › Components (**Devices**), a row for each device saying whether it
+  is paired, its **Settings…** opening its subpanel (*for you alone, on this device*): what pairing
+  reaches, the code, then whose account it is, what the plan keeps where that matters, **Remove pairing**
+  and that Kuraa stays among the account's connected devices until removed there too. A core service,
+  `devices` (`list`, `send`, `onChange`), for components. **Export** offers **Send to ‹device›** beside
+  its formats (the document rendered as a PDF, then sent; what was sent and where said in its status).
+  **Compile** offers it beside **Save again** once a book is compiled as a PDF (that book, not compiled
+  again).
+- **Words in the code**: Kuraa already calls a person's computers *devices* (the Devices section of
+  Settings, `S.devices`, `DevicesSection.vue`, `devices.spec.ts`). The kind keeps its name where people
+  see it (Settings › Components › **Devices**), and the client's code says *paired devices*
+  (`PairedDevicesSection.vue`, `S.pairedDevices`, `api.pairedDevices()`, `paired-devices.spec.ts`).
+- **Tests**: the component's (7), against a reMarkable cloud of their own (`test/fake-cloud.ts`: the
+  endpoints rmapi-js uses, over HTTP, every request recorded), through rmapi-js's own code: pairing in
+  words, a document sent into Kuraa's folder with nothing of the person's written to (every file
+  written named), only Kuraa's folder listed and read, the folder found again, a listing that never
+  answers tried again, the copy kept and read from after a restart. The host's (`devices.test.ts`): the
+  pairing kept and never shown, nothing on a host open to the network, sending the latest PDF with its
+  origin and nothing in the workspace. A browser test (`paired-devices.spec.ts`), pairing in the
+  subpanel and sending from Export, against a device and a renderer of its own.
+- **Against the owner's reMarkable**, with the spike's pairing: the component added *Step 1 check* to
+  `Kuraa/Spike`, listed only what is under `Kuraa`, and read it back byte for byte. The first send, by
+  a process with no copy of the library's list, took 52 seconds; a listing with none took 15 seconds,
+  and with the copy kept, 3.
+
 ## The build order
 
-1. **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
+1. *Built.* **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
    person's credential in their settings, taken out of reference libraries' so both kinds use it.
    `@kuraa/device-remarkable` with its narrow layer, pairing in
    the You column, **Send to reMarkable** in Export and Compile, the origin written into the PDF. Tests

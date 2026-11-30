@@ -24,6 +24,8 @@ export interface Answer<T> {
 
 const RETRIES = 3;
 const TIMEOUT_MS = 30_000;
+const TOO_LARGE = 'That attachment’s file is too large to bring here.';
+const typeOf = (r: Response) => (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
 const sleeper = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class ZoteroApi {
@@ -67,7 +69,69 @@ export class ZoteroApi {
    * fetched without the key (it goes to Zotero alone). At most `max` bytes; throws, in words, otherwise.
    */
   async download(path: string, max = 25 * 1024 * 1024): Promise<{ bytes: Uint8Array; type: string }> {
-    const ask = (url: URL | string, headers: Record<string, string>) => this.fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const r = await this.fileAnswer(path, AbortSignal.timeout(TIMEOUT_MS));
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > max) throw new Error(TOO_LARGE);
+    return { bytes, type: typeOf(r) };
+  }
+
+  /**
+   * The same, as it comes (0185: its progress shown): its type, its size where it is said, and its bytes as they
+   * arrive, at most `max` (throwing, in words, past it). It waits as long for the answer, and as long between one
+   * piece of it and the next, as any request does; stopped early (`return`), the rest is not fetched.
+   */
+  async downloadStream(path: string, max = 25 * 1024 * 1024): Promise<{ type: string; size: number | null; body: AsyncIterable<Uint8Array> }> {
+    const stop = new AbortController();
+    let timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+    };
+    let r: Response;
+    try {
+      r = await this.fileAnswer(path, stop.signal);
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
+    const said = Number(r.headers.get('content-length'));
+    const size = r.headers.has('content-length') && Number.isFinite(said) && said >= 0 ? said : null;
+    if (size !== null && size > max) {
+      clearTimeout(timer);
+      void r.body?.cancel().catch(() => undefined);
+      throw new Error(TOO_LARGE);
+    }
+    const stream = r.body;
+    async function* body(): AsyncGenerator<Uint8Array> {
+      if (!stream) return void clearTimeout(timer);
+      const reader = stream.getReader();
+      let got = 0;
+      let done = false;
+      try {
+        for (;;) {
+          wait();
+          let piece: ReadableStreamReadResult<Uint8Array>;
+          try {
+            piece = await reader.read();
+          } catch (e) {
+            throw new Error(`Zotero stopped sending the file: ${(e as Error).message}`, { cause: e });
+          }
+          if (piece.done) return void (done = true);
+          got += piece.value.length;
+          if (got > max) throw new Error(TOO_LARGE);
+          yield piece.value;
+        }
+      } finally {
+        clearTimeout(timer);
+        if (!done) void reader.cancel().catch(() => undefined);
+      }
+    }
+    return { type: typeOf(r), size, body: body() };
+  }
+
+  /** An attachment's file asked of Zotero, and where Zotero sends to asked without the key: the answer, if a good one; throws, in words, otherwise. */
+  private async fileAnswer(path: string, signal: AbortSignal): Promise<Response> {
+    const ask = (url: URL | string, headers: Record<string, string>) => this.fetch(url, { headers, redirect: 'manual', signal });
     let r: Response;
     try {
       r = await ask(new URL(this.base + path), { 'Zotero-API-Key': this.key, 'Zotero-API-Version': '3' });
@@ -77,9 +141,7 @@ export class ZoteroApi {
       throw new Error(`Zotero could not be reached: ${(e as Error).message}`, { cause: e });
     }
     if (!r.ok) throw new Error(r.status === 404 ? 'Zotero has no file for that attachment.' : `Zotero answered ${r.status} for an attachment’s file.`);
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    if (bytes.length > max) throw new Error('That attachment’s file is too large to bring here.');
-    return { bytes, type: (r.headers.get('content-type') ?? '').split(';')[0]!.trim() };
+    return r;
   }
 
   private async send<T>(method: 'GET' | 'POST' | 'PATCH', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {

@@ -1,6 +1,6 @@
 # 0176 · The sidebar's strip of views
 
-**Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (the strip stays while the sidebar is put away). Below the sidebar's header, down its far left, there is a strip of icons, one for
+**Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (the strip stays while the sidebar is put away) **and [0186](0186-settings-in-the-strip-and-the-sidebars-width.md)** (⚙ at its foot, Settings; the strip always drawn). Below the sidebar's header, down its far left, there is a strip of icons, one for
 each way of seeing the workspace: the file tree, Search, and what other components add. One is shown
 at a time, beside the strip. It revises [0156](0156-the-sidebars-header.md) (the search field in the header, what it
 finds in the file tree's place) and [0087](0087-navigation-is-made-of-components.md) (a row of the

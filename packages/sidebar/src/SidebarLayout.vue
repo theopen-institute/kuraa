@@ -2,14 +2,16 @@
 // The sidebar (0087): a layout, down the left of the window. Its header (0156),
 // the sidebar's width: the connection light, the workspace's name as a heading
 // (the core's menu of workspaces), and at the row's end ＋, a new document, with
-// ▾ for the core's menu (new files and folders, what the views add, Settings).
+// ▾ for the core's menu (new files and folders, what the views add).
 // Below it, down the far left, a strip of icons (0176):
 // the navigation views that are on, and Search, one shown at a time beside it,
+// and at its foot ⚙, Settings (0186),
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
 // onto the header goes to the top level. Put away (0168), the sidebar is drawn
-// narrow (0180): the strip alone, the light above it, faint until pointed at; an
-// icon clicked shows the sidebar again, at its view.
+// narrow (0180): the strip alone, faint until pointed at, the workspace's tile
+// above it (0187), its initial, ＋ when pointed at, a new document when clicked;
+// an icon clicked shows the sidebar again, at its view.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { browserStorage, type LayoutContext, type SearchField } from '@kuraa/feature-kit/client';
@@ -18,6 +20,7 @@ import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import type { FileIcon as FileIconType } from '@kuraa/kernel';
 import ViewMount from './ViewMount.vue';
+import { workspaceInitial } from './initial.js';
 
 const props = defineProps<{ ctx: LayoutContext }>();
 const ctx = props.ctx;
@@ -29,7 +32,7 @@ const buttons = shallowRef(ctx.panelButtons());
 const views = shallowRef(ctx.views());
 const newOpen = ref(ctx.newMenuOpen());
 const search = shallowRef(ctx.search());
-/** Put away (0168): drawn narrow (0180), the strip and the light alone. */
+/** Put away (0168): drawn narrow (0180), the strip and the workspace's tile (0187) alone. */
 const away = ref(ctx.navigationHidden());
 const stop = ctx.onChange(() => {
   away.value = ctx.navigationHidden();
@@ -44,6 +47,9 @@ const stop = ctx.onChange(() => {
 });
 onBeforeUnmount(stop);
 
+/** The workspace's tile, the sidebar put away (0187): its initial. */
+const initial = computed(() => workspaceInitial(workspace.value.name));
+
 // The strip (0176): the views, and Search second (after the first view, the file tree), as a code editor has them.
 // Views are keyed `feature:view`; Search's key has no colon, so it is never a view's.
 const SEARCH = 'search';
@@ -54,6 +60,13 @@ const items = computed<Item[]>(() => {
   if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, keys: search.value.keys, search: true });
   return list;
 });
+/** Settings' icon at the strip's foot (0186): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
+const SETTINGS_ICON: FileIconType = {
+  paths: [
+    'M8.147 1.333h-0.293a1.333 1.333 0 0 0 -1.333 1.333v0.12a1.333 1.333 0 0 1 -0.667 1.153l-0.287 0.167a1.333 1.333 0 0 1 -1.333 0l-0.1 -0.053a1.333 1.333 0 0 0 -1.82 0.487l-0.147 0.253a1.333 1.333 0 0 0 0.487 1.82l0.1 0.067a1.333 1.333 0 0 1 0.667 1.147v0.34a1.333 1.333 0 0 1 -0.667 1.16l-0.1 0.06a1.333 1.333 0 0 0 -0.487 1.82l0.147 0.253a1.333 1.333 0 0 0 1.82 0.487l0.1 -0.053a1.333 1.333 0 0 1 1.333 0l0.287 0.167a1.333 1.333 0 0 1 0.667 1.153V13.333a1.333 1.333 0 0 0 1.333 1.333h0.293a1.333 1.333 0 0 0 1.333 -1.333v-0.12a1.333 1.333 0 0 1 0.667 -1.153l0.287 -0.167a1.333 1.333 0 0 1 1.333 0l0.1 0.053a1.333 1.333 0 0 0 1.82 -0.487l0.147 -0.26a1.333 1.333 0 0 0 -0.487 -1.82l-0.1 -0.053a1.333 1.333 0 0 1 -0.667 -1.16v-0.333a1.333 1.333 0 0 1 0.667 -1.16l0.1 -0.06a1.333 1.333 0 0 0 0.487 -1.82l-0.147 -0.253a1.333 1.333 0 0 0 -1.82 -0.487l-0.1 0.053a1.333 1.333 0 0 1 -1.333 0l-0.287 -0.167a1.333 1.333 0 0 1 -0.667 -1.153V2.667a1.333 1.333 0 0 0 -1.333 -1.333z',
+    'M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  ],
+};
 /** Search's icon in the strip: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
 
@@ -203,9 +216,24 @@ onBeforeUnmount(() => stopDrop());
   <nav :class="['pane', 'pane-left', { narrow: away }]" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
-           Put away (0180): the light alone. -->
+           Put away (0187): the workspace's tile alone, its initial, ＋ when pointed at or in focus, a new document when
+           clicked (its menu right-clicked, as ＋'s); the connection's light on its corner, seen only while not connected. -->
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open" :info="connection" />
+        <button
+          v-if="workspace.open && away"
+          type="button"
+          class="workspace-tile"
+          :title="`${S.newDocumentIn(workspace.name)} (${ctx.keyLabel(ctx.newDocumentKeys())})`"
+          :aria-label="S.newDocumentIn(workspace.name)"
+          data-testid="workspace-tile"
+          @click="ctx.newDocument()"
+          @contextmenu.prevent="ctx.newMenu($event.currentTarget as HTMLElement)"
+        >
+          <span class="workspace-tile-initial" aria-hidden="true">{{ initial }}</span>
+          <svg class="workspace-tile-plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          <ConnectionLight :info="connection" />
+        </button>
+        <ConnectionLight v-else-if="workspace.open" :info="connection" />
         <button v-if="!away && workspace.menu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
@@ -222,7 +250,7 @@ onBeforeUnmount(() => stopDrop());
             :data-testid="`${b.id}-button`"
             @click="ctx.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
-          <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add, Settings (0156). -->
+          <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
           <span class="new-split">
             <button
               type="button"
@@ -248,35 +276,44 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-body">
-      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one
-           alone, none, unless the sidebar is away (0180), when it is the way back. -->
-      <div
-        v-if="items.length > 1 || (away && items.length > 0)"
-        ref="strip"
-        class="sidebar-strip"
-        role="tablist"
-        aria-orientation="vertical"
-        :aria-label="S.views"
-        data-testid="sidebar-strip"
-        @keydown="stripKey"
-      >
-        <button
-          v-for="it in items"
-          :key="it.key"
-          type="button"
-          role="tab"
-          :aria-selected="it.key === current?.key"
-          :aria-label="it.label"
-          :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
-          :tabindex="it.key === current?.key ? 0 : -1"
-          :title="tip(it)"
-          :class="{ active: it.key === current?.key }"
-          :data-testid="`sidebar-view:${it.key}`"
-          @click="clicked(it.key)"
+      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked (with
+           one alone, no tabs); at its foot ⚙, Settings (0186), so the strip is always there, and away (0180) the way back. -->
+      <div class="sidebar-strip" data-testid="sidebar-strip">
+        <div
+          v-if="items.length > 1 || (away && items.length > 0)"
+          ref="strip"
+          class="sidebar-strip-tabs"
+          role="tablist"
+          aria-orientation="vertical"
+          :aria-label="S.views"
+          @keydown="stripKey"
         >
-          <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
-          <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
-        </button>
+          <button
+            v-for="it in items"
+            :key="it.key"
+            type="button"
+            role="tab"
+            :aria-selected="it.key === current?.key"
+            :aria-label="it.label"
+            :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
+            :tabindex="it.key === current?.key ? 0 : -1"
+            :title="tip(it)"
+            :class="{ active: it.key === current?.key }"
+            :data-testid="`sidebar-view:${it.key}`"
+            @click="clicked(it.key)"
+          >
+            <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
+            <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="sidebar-strip-settings"
+          :title="S.settings"
+          :aria-label="S.settings"
+          data-testid="sidebar-settings"
+          @click="ctx.settings()"
+        ><FileIcon :icon="SETTINGS_ICON" /></button>
       </div>
       <div class="sidebar-main">
         <!-- Search's view (0176): its field (0156), and below, while something is typed, what it finds. -->
@@ -324,7 +361,10 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* The strip (0176): down the far left, below the header, its icons quiet, the one shown in the text's colour with the
    accent's mark at its left edge. */
-.sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-right: 1px solid var(--border); }
+.sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; padding: 8px 0; border-right: 1px solid var(--border); }
+.sidebar-strip-tabs { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* ⚙ at the strip's foot (0186), apart from the views. */
+.sidebar-strip .sidebar-strip-settings { margin-top: auto; }
 .sidebar-strip button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .sidebar-strip button:hover { background: var(--selected); }
 .sidebar-strip button:hover, .sidebar-strip button.active { color: var(--text); }
@@ -366,8 +406,9 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sidebar-search-view > .sidebar-search { flex: none; margin: 10px 12px 6px; }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Put away (0180): the strip alone, the light centred above it, the header as tall as it was so the icons stay where they
-   were; the view kept beside it, unseen, at no width. Faint, out of the way of the writing, until pointed at or in focus. */
+/* Put away (0180): the strip alone, the workspace's tile (0187) centred above it, the header as tall as it was so the
+   icons stay where they were; the view kept beside it, unseen, at no width. Faint, out of the way of the writing, until
+   pointed at or in focus. */
 .pane-left.narrow { opacity: 0.3; transition: opacity 0.2s; }
 .pane-left.narrow:hover, .pane-left.narrow:focus-within { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .pane-left.narrow { transition: none; } }
@@ -375,5 +416,17 @@ onBeforeUnmount(() => stopDrop());
 .pane-left.narrow .sidebar-title { justify-content: center; }
 .pane-left.narrow .sidebar-strip { border-right: 0; }
 .pane-left.narrow .sidebar-main { visibility: hidden; }
+/* The workspace's tile (0187): as wide as the strip's icons, quiet, its initial in the text's colour; pointed at or in
+   focus, ＋ on the accent, as the header's ＋ is drawn. The light on its corner only while not connected. */
+.pane-header .workspace-tile { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: var(--selected); color: var(--text); font: inherit; cursor: pointer; }
+.workspace-tile > * { grid-area: 1 / 1; }
+.workspace-tile-initial { font-size: 14px; font-weight: 600; line-height: 1; }
+.workspace-tile-plus { display: block; visibility: hidden; }
+.pane-header .workspace-tile:hover:not(:disabled), .pane-header .workspace-tile:focus-visible { background: var(--accent); color: var(--bg); }
+.workspace-tile:hover .workspace-tile-initial, .workspace-tile:focus-visible .workspace-tile-initial { visibility: hidden; }
+.workspace-tile:hover .workspace-tile-plus, .workspace-tile:focus-visible .workspace-tile-plus { visibility: visible; }
+.workspace-tile .connection-light { position: absolute; top: -3px; right: -3px; }
+.workspace-tile .dot { width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--panel); }
+.workspace-tile .dot.conn-connected { visibility: hidden; }
 .pane-left .pane-header.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 </style>

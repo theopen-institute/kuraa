@@ -1,4 +1,4 @@
-# 0184 · Tests that fail once and pass the next time
+# 0188 · Tests that fail once and pass the next time
 
 **Status: built.** On CI a browser test that fails is run once more and, passing, reported flaky;
 `pnpm flaky` lists them across runs; an image's package lists are fetched whole or tried again; and

@@ -1,4 +1,4 @@
-// apt's package lists in an image's build (0184): tried again while some could not be fetched,
+// apt's package lists in an image's build (0188): tried again while some could not be fetched,
 // then gone on with, as `apt-get update` alone would.
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';

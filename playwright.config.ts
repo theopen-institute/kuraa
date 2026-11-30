@@ -16,7 +16,7 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
-  // On CI a test that fails is run once more (0184): one that passes then is reported flaky, not passed,
+  // On CI a test that fails is run once more (0188): one that passes then is reported flaky, not passed,
   // each attempt's failure an annotation on the run (the github reporter) and its trace kept.
   // Here it is not: a test that fails on a laptop is looked at there.
   retries: process.env.CI ? 1 : 0,

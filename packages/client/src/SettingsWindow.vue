@@ -26,7 +26,7 @@ import type { FormatEditor, HeaderSpec } from '@kuraa/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
-import { SETTINGS_SECTIONS, type SettingsSection } from './settingsSections.js';
+import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
@@ -47,6 +47,8 @@ const props = defineProps<{
   settings: Settings;
   /** The section to open at. */
   section: SettingsSection;
+  /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
+  at?: ComponentsPlace | null;
   /** The host's settings may be changed here (its owner, decision 0047). */
   canChangeSettings: boolean;
   /** Why they cannot be, if they cannot. */
@@ -226,6 +228,7 @@ useDialog(root, () => {
           />
           <SettingsComponents
             v-show="section === 'components'"
+            :at="at ?? null"
             :api="api"
             :form="hostForm"
             :can-change-settings="canChangeSettings"

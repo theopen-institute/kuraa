@@ -50,8 +50,6 @@ const emit = defineEmits<{
   permissions: [path: string];
   /** A place to show: made or moved there (its folder opened), or a folder renamed from `from`. */
   reveal: [path: string, from?: string];
-  /** Settings, from ＋'s menu (0156). */
-  settings: [];
 }>();
 
 /**
@@ -328,8 +326,8 @@ function fileMenu(path: string, at: { x: number; y: number }) {
 const menuList = computed((): ContextItem[] => {
   const m = menu.value;
   if (!m) return [];
-  // ＋'s: Settings at its foot (0156), the sidebar's header having no ⚙ of its own.
-  if (m.plus) return [...menuItems('', true), ...topItems(), { label: S.tree.settings, run: () => emit('settings'), divided: true, testid: 'context:settings' }];
+  // ＋'s: what the views add too (Settings is in the strip, 0186).
+  if (m.plus) return [...menuItems('', true), ...topItems()];
   // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
   return [...menuItems(m.path), ...(m.path === '' ? topItems() : [])];
 });
@@ -341,7 +339,7 @@ function topItems(): ContextItem[] {
   return [...views, ...features].map((i, n) => ({ ...i, divided: n === 0 }));
 }
 
-/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, what the views add, and Settings, under the button. */
+/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, and what the views add, under the button. Settings is not in it (0186): the layout has its own button for it. */
 let plusAt: HTMLElement | null = null;
 /** ＋'s menu was just closed by pressing ＋ itself: the click that follows only closed it. */
 let closedByPlus = false;

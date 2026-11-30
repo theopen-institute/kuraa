@@ -50,7 +50,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm test:e2e --project ${{ matrix.project }}
       # A failure's trace, to open with `pnpm exec playwright show-trace`: a test that failed, and a flaky
-      # one's failed attempt (0184), so kept when the job passed too.
+      # one's failed attempt (0188), so kept when the job passed too.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

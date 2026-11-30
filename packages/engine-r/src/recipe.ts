@@ -99,7 +99,7 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
   // System libraries ragg needs to draw plots, then the driver's packages.
   const lines = [
     `FROM ${image}`,
-    // The package lists fetched whole, or tried again (APT_UPDATE, 0184): a mirror not reached left some old.
+    // The package lists fetched whole, or tried again (APT_UPDATE, 0188): a mirror not reached left some old.
     `RUN ${APT_UPDATE} \\`,
     ' && apt-get install -y --no-install-recommends \\',
     `    ${['libfontconfig1-dev', 'libfreetype6-dev', 'libharfbuzz-dev', 'libfribidi-dev', 'libpng-dev', 'libtiff5-dev', 'libjpeg-dev', 'libwebp-dev', 'curl', 'xz-utils', ...system].join(' ')} \\`,

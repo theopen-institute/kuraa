@@ -216,6 +216,22 @@ function sentFile(device: Device, connection: DeviceConnection, item: SentItem) 
 const SENT_MS = 60_000;
 const listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
 
+/**
+ * While a host runs (managing its person), told when a paired device says it changed: what it has sent is listed
+ * afresh when next asked, and everyone with a document open is told its marks may be others (`device-marks`), so it
+ * asks again. Returns how to stop.
+ */
+export function watchDevices(host: Host): () => void {
+  const people = personDevices((m) => host.log(m));
+  const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
+    listed.delete(device.id);
+    host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
+  }));
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
 async function sentOf(device: Device, connection: DeviceConnection, fresh: boolean): Promise<SentItem[]> {
   const have = listed.get(device.id);
   if (have && !fresh && Date.now() - have.at < SENT_MS) return have.items;

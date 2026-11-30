@@ -1,4 +1,4 @@
-// apt's package lists, fetched in a container image's build (0184).
+// apt's package lists, fetched in a container image's build (0188).
 //
 // `apt-get update` takes a mirror it cannot reach as a warning: it says some
 // lists "have been ignored, or old ones used instead" and ends well. The install

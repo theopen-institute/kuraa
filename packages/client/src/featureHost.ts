@@ -344,7 +344,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return () => searchAskedListeners.delete(fn);
   }
   const viewAskedListeners = new Set<(key: string) => void>();
-  /** A navigation view's keys pressed (0173): navigation shows it, by `feature:view`. */
+  /** A navigation view's keys pressed (0176): navigation shows it, by `feature:view`. */
   function askView(key: string) {
     for (const fn of [...viewAskedListeners]) {
       try {

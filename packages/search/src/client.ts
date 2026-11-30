@@ -1,5 +1,5 @@
 // Search's client half (0089): the workspace's search (0156). Navigation draws
-// its field (the sidebar's, in Search's view in its strip, 0173), and while
+// its field (the sidebar's, in Search's view in its strip, 0176), and while
 // something is typed in it shows what this finds below it; ⇧⌘F shows it, with the
 // cursor in the field. It was a panel beside the document before.
 import { createApp } from 'vue';

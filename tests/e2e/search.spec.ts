@@ -1,7 +1,7 @@
 // Searching every file (⇧⌘F): by words, in any of their forms, the best files first
 // (0154), documents by their title, what is being typed found at once, and a result
 // opens its file at what was found; Match case for the text exactly as typed. Search
-// is a view in the sidebar's strip (0173): its field (0156), and what is found below it.
+// is a view in the sidebar's strip (0176): its field (0156), and what is found below it.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';
 
@@ -90,7 +90,7 @@ test('search lists the best files first, and more of them when asked', async ({ 
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${`${word} `.repeat(i + 1)}\n` }) })).status).toBe(201);
   }
   await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
-  // Its keys once the page has them (the workspace open, Search in the sidebar's strip, 0173).
+  // Its keys once the page has them (the workspace open, Search in the sidebar's strip, 0176).
   await expect(page.getByTestId('sidebar-view:search')).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const panel = page.getByTestId('search-panel');

@@ -5,7 +5,7 @@ const count = (n: number, one: string, other: string) => `${n.toLocaleString()} 
 
 /** Its keys, as key bindings write them. */
 export const KEYS = {
-  /** The files shown, in the sidebar's strip (0173). */
+  /** The files shown, in the sidebar's strip (0176). */
   show: 'Mod-Shift-e',
 } as const;
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Search across the workspace: every text file, and open documents as they are being edited (0042, 0124). What is
-// found for what is typed in navigation's search field (0156: the sidebar's, in Search's view in its strip, 0173).
+// found for what is typed in navigation's search field (0156: the sidebar's, in Search's view in its strip, 0176).
 // By words (0154): files with every word, in any of its forms, best first, a page at a time, each with its best lines
 // (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file

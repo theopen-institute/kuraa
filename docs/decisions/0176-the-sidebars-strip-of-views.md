@@ -1,4 +1,4 @@
-# 0173 · The sidebar's strip of views
+# 0176 · The sidebar's strip of views
 
 **Status: built.** Below the sidebar's header, down its far left, there is a strip of icons, one for
 each way of seeing the workspace: the file tree, Search, and what other components add. One is shown

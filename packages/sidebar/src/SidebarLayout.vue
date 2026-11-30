@@ -4,7 +4,7 @@
 // (the core's menu of workspaces), and at the row's end ＋, a new document, with
 // ▾ for the core's menu (new files and folders, what the views add, Settings).
 // Before the row's buttons, one that puts the sidebar away (0168), seen when the
-// sidebar is pointed at. Below it, down the far left, a strip of icons (0173):
+// sidebar is pointed at. Below it, down the far left, a strip of icons (0176):
 // the navigation views that are on, and Search, one shown at a time beside it,
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
@@ -40,7 +40,7 @@ const stop = ctx.onChange(() => {
 });
 onBeforeUnmount(stop);
 
-// The strip (0173): the views, and Search second (after the first view, the file tree), as a code editor has them.
+// The strip (0176): the views, and Search second (after the first view, the file tree), as a code editor has them.
 // Views are keyed `feature:view`; Search's key has no colon, so it is never a view's.
 const SEARCH = 'search';
 type Item = { key: string; label: string; icon?: FileIconType; keys?: string; search?: true };
@@ -109,7 +109,7 @@ function stripKey(e: KeyboardEvent) {
   void nextTick(() => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
 }
 
-// The search field (0156), at the top of Search's view (0173): what is typed is the search's query; while there is
+// The search field (0156), at the top of Search's view (0176): what is typed is the search's query; while there is
 // any, what it finds is shown below it. What is typed is kept while another view is shown.
 const query = ref('');
 const input = useTemplateRef<HTMLInputElement>('input');
@@ -247,7 +247,7 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-body">
-      <!-- Below the header, the strip down the far left (0173): the views and Search, as icons, the one shown marked; with one alone, none. -->
+      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one alone, none. -->
       <div
         v-if="items.length > 1"
         ref="strip"
@@ -277,7 +277,7 @@ onBeforeUnmount(() => stopDrop());
         </button>
       </div>
       <div class="sidebar-main">
-        <!-- Search's view (0173): its field (0156), and below, while something is typed, what it finds. -->
+        <!-- Search's view (0176): its field (0156), and below, while something is typed, what it finds. -->
         <div v-if="searchShown && search" class="sidebar-search-view" role="tabpanel" :aria-label="search.placeholder">
           <label class="sidebar-search" :title="search.hint">
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.5 10.5 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
@@ -320,7 +320,7 @@ onBeforeUnmount(() => stopDrop());
 /* Below the header, the strip and the view shown beside it. */
 .sidebar-body { flex: 1; min-height: 0; display: flex; }
 .sidebar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-/* The strip (0173): down the far left, below the header, its icons quiet, the one shown in the text's colour with the
+/* The strip (0176): down the far left, below the header, its icons quiet, the one shown in the text's colour with the
    accent's mark at its left edge. */
 .sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-right: 1px solid var(--border); }
 .sidebar-strip button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }

@@ -12,6 +12,6 @@ export const S = {
   clearSearch: 'Clear the search',
   /** The button that puts the sidebar away, for a quieter page (0168): seen when the sidebar is pointed at. */
   hide: 'Hide the sidebar',
-  /** The strip of the views' icons down the far left (0173), with more than one. */
+  /** The strip of the views' icons down the far left (0176), with more than one. */
   views: 'Ways of seeing the files',
 };

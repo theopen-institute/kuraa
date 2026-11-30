@@ -21,9 +21,9 @@ export interface BoundCommand {
   note?: string;
   /** The panel it opens, if it is a panel's. */
   panel?: string;
-  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field (the sidebar's Search, 0173). */
+  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field (the sidebar's Search, 0176). */
   search?: true;
-  /** A navigation view's (0173: `view:<id>`): its keys show the view, by its id. */
+  /** A navigation view's (0176: `view:<id>`): its keys show the view, by its id. */
   view?: string;
   /** Done (a menu item, or its keys). For an `editor` command, the open document's FeatureEditor does it instead. */
   run?(): void;
@@ -31,7 +31,7 @@ export interface BoundCommand {
 
 /**
  * A feature's commands: its own, one for each of its panels (`panel:<id>`,
- * opening it), one for each of its navigation views (`view:<id>`, 0173: showing it), and its search's (`search`,
+ * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), and its search's (`search`,
  * 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own commands are done with it.
  */
 export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext): BoundCommand[] {

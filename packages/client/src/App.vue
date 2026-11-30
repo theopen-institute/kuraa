@@ -255,7 +255,7 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
-// The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0173): shown for it.
+// The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
 onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
 watch(toolsKey, () => fh.toolsChanged());

@@ -141,7 +141,7 @@ test('the sidebar put away (0168): by its keys or its button, a quiet button whe
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the strip down the sidebar\'s left (0173): the views and Search, one at a time, by click or arrow keys, kept on reload', async ({ page }) => {
+test('the strip down the sidebar\'s left (0176): the views and Search, one at a time, by click or arrow keys, kept on reload', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `strip-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Strip ${id}\n` }) })).status).toBe(201);

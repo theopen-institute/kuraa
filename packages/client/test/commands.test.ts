@@ -27,7 +27,7 @@ describe('features’ commands (0091)', () => {
     expect(commandHelp(list)).toEqual([{ group: 'Finding your way', does: 'Search every file', keys: ['Mod-Shift-f'] }]);
   });
 
-  it('include one for each navigation view, whose keys show it (0173), listed on the sheet where it has keys', () => {
+  it('include one for each navigation view, whose keys show it (0176), listed on the sheet where it has keys', () => {
     const tree = defineClientFeature({
       id: 'tree',
       views: [

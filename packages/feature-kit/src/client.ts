@@ -80,7 +80,7 @@ export interface ClientFeature {
   /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
-   * finds below it (the sidebar: Search's view in its strip, 0173). The
+   * finds below it (the sidebar: Search's view in its strip, 0176). The
    * first feature in use with one is the workspace's.
    */
   search?: FeatureSearch;
@@ -146,7 +146,7 @@ export interface LayoutContext extends FeatureClientContext {
    * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
    * a host of one folder alone; none while none is open): steady while its name
    * settles as it opens, or is changed, so what a layout keeps for it (the view
-   * shown, 0173) is kept by this.
+   * shown, 0176) is kept by this.
    */
   workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
@@ -177,11 +177,11 @@ export interface LayoutContext extends FeatureClientContext {
   onSearchAsked(fn: () => void): () => void;
   /**
    * The navigation views that are on, from every feature, each to draw where the layout chooses; `keys`: those
-   * that show it, where it has any it was given (0173).
+   * that show it, where it has any it was given (0176).
    */
   views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
   /**
-   * Be told when a view is asked for by its keys (0173), by its key (`feature:view`): the layout shows it, with the
+   * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): the layout shows it, with the
    * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
    */
   onViewAsked(fn: (key: string) => void): () => void;
@@ -221,11 +221,11 @@ export interface NavigationView {
   label: string;
   /**
    * Its icon, drawn as a file's is (thin strokes on a 16 by 16 grid): where a layout offers its views as
-   * icons (the sidebar's strip down its left, 0173). Without one, a layout draws the label's first letter.
+   * icons (the sidebar's strip down its left, 0176). Without one, a layout draws the label's first letter.
    */
   icon?: FileIcon;
   /**
-   * Keys that show it (0173), as key bindings write them ('Mod-Shift-e'): a command of its own
+   * Keys that show it (0176), as key bindings write them ('Mod-Shift-e'): a command of its own
    * (`view:<id>`), which the client binds while the feature is in use (the first to claim keys has
    * them) and lists on the shortcuts sheet. Without keys it is still a command, to be given keys.
    */

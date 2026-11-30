@@ -4,7 +4,7 @@
 > in to it*, as [0170](0170-signing-in-to-a-server-from-a-browser.md) left room for. Changes what counts:
 > rules 14 ([docs/policy.md](../policy.md)), `PROTOCOL` 15.
 
-**Status: built (steps 1 and 2).** Asked how the server and browser would hold keys, the owner
+**Status: built (steps 1 to 3).** Asked how the server and browser would hold keys, the owner
 was shown: a key a server holds marked as one, and only keys that need the person present (in the
 browser, unlocked by their passkey; on their own computer) able to change the workspace itself. *"If this
 is all set, move ahead with the server+browser key architecture."*
@@ -152,12 +152,38 @@ against a careless server, not a stolen disk.
 
 ### Still so
 
-- **Someone with the Kuraa app** makes changes to the workspace there: their seat has no present key (the
-  app approving a browser could vouch for one made in it, later).
-- **A browser approved by four words** from another signed in (not with a passkey of its own that has the
-  keys) writes, but changes the workspace only from a browser whose passkey opens the keys.
 - **A server run against its people while they are signed in** serves the page that unlocks the keys.
   This guards against a stolen disk, a leaked backup, or a later operator; not a hostile one at the time.
+
+## Step 3: a key in every browser, however one signs in (built)
+
+Asked to make this possible for people with the Kuraa app too, *"as seamlessly as possible (is it possible to
+create this when the user first logs in?) I don't want to differentiate users based on where they 'first' signed
+in"*: every browser someone signs in on gets **a present key of its own** as it signs in, whatever approved it,
+and changes to the workspace are confirmed with the passkey there alike.
+
+- **Approved by the Kuraa app** (the four words): the browser makes its key as it asks (`POST /auth/api/pair`'s
+  `present`), the server shows it to the app (`present`, beside the seat's key), and the app, approving, vouches for
+  it with the identity as well as for the seat's key (`/api/person/server/approve`: nothing more to do there). The
+  browser, approved, signs the same with the key itself and gives the seat both (`POST /auth/api/present`); then
+  makes its passkey and seals its key with it, as on joining.
+- **Approved from a browser signed in** (Your sign-in… › Approve a browser): the waiting browser made a one-time
+  key too (`box`, ECDH P-256); the approving one opens its keys with its passkey and **seals them for that key**
+  (HKDF-SHA-256, AES-GCM: `sealFor`), which the server passes on unread; the new browser opens them and seals them
+  with its own passkey. Approving without (its keys not opened) says so: the new browser writes, and gets a key of
+  its own when the app approves it.
+- **Joining, recovering, a synced passkey**: as in step 2.
+- **Where keys cannot be sealed** (a shared computer, where no passkey is made; a passkey without PRF): kept for
+  that tab alone (the seat's tab storage, 0173), and gone with it or on signing out.
+
+So a seat has **several present keys**, one for each browser approved by the app, and those handed on
+(`present.json`, a list; a recovery leaves the one made with it). A change waiting for one says what **each** would
+sign (an operation names its signer), and the page signs the one for the key it holds (`messages`, answered with
+`key` and `signature`). A seat approved from the app has them too, so its people make changes from the browser as
+anyone does; `held` only for a browser signed in before this, until it signs in again.
+
+Still: a change to a private file's permissions names it by its hash in the policy, so its words say *a private
+file or folder*.
 
 ## Tests
 
@@ -179,3 +205,9 @@ cancelled, nothing changed; recovering in the browser, old passkeys and sealings
 key refused; a 0.15 seat keeping its person's identity taken into the browser, its copy gone);
 `signin.spec.ts`, in Chromium with a virtual authenticator with PRF: joining, the keys sealed, signing in
 again, changing who reads the plan, confirmed with the passkey.
+
+Step 3: `web.test.ts` (a shared computer approved by the app with a key of its own, the app's word for it and the
+key's own taken, another's refused; a change to who reads what signed by it, asked by that key alone; a fourth
+browser approved from it, its keys sealed for it and opened there, never readable on the way);
+`signin.spec.ts` (Ada, approved by her app: her browser's key sealed with its passkey, and who may change the plan
+changed from it, confirmed with the passkey, on her computer too).

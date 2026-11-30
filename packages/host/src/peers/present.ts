@@ -1,17 +1,21 @@
-// A key the person holds where they are, not here (docs/decisions/0174-keys-a-server-holds-change-no-one.md,
-// step 2): a seat's person's present key, kept in their browser, sealed by their passkey. A change to the
-// workspace the seat makes for them is built here (its parents, as any), and signed there: the seat asks, the
-// page signs once the person has used their passkey, and the seat goes on with the signature it was given,
-// checked. Nothing here can sign with it.
+// Keys the person holds where they are, not here (docs/decisions/0174-keys-a-server-holds-change-no-one.md,
+// steps 2 and 3): a seat's person's present keys, one made in each browser they sign in from (or handed to it by
+// another), kept there, sealed by its passkey. A change to the workspace the seat makes for them is built here
+// (its parents, as any), and signed there: the seat asks, with what each key would sign; the page signs with the
+// key it holds once the person has used their passkey; the seat goes on with that key and its signature, checked.
+// Nothing here can sign with them.
 import { randomBytes } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 
-/** Signs with a key held elsewhere: for whom (its public key), and asked for each signature. */
+/** Signs with keys held elsewhere: whose (their public keys), and asked for each signature. */
 export interface PresentSigner {
-  /** The key, hex: vouched for by the person's identity, unmarked. */
-  readonly key: string;
-  /** A signature over `message` by the key, hex; `what`: the change, in words, for the person to confirm. */
-  sign(message: Buffer, what: string): Promise<string>;
+  /** The keys, hex: each vouched for by the person's identity, unmarked. */
+  readonly keys: readonly string[];
+  /**
+   * A signature by one of the keys over what that key would sign (`messageFor`: an operation names its signer, so
+   * each key signs its own); `what`: the change, in words, for the person to confirm. Which key, and its signature.
+   */
+  sign(messageFor: (key: string) => Buffer, what: string): Promise<{ key: string; signature: string }>;
 }
 
 /** A present key's vouch, as its person's identity and the key itself signed it (a vouch record's fields). */
@@ -24,10 +28,10 @@ export interface PresentVouch {
   keyProof: string;
 }
 
-/** A seat's person's present key: who signs for it (the page, once they confirm), and their identity's word for it. */
+/** A seat's person's present keys: who signs for them (a page, once they confirm), and their identity's word for each. */
 export interface PresentOptions {
   signer: WaitingSigner;
-  vouch: PresentVouch;
+  vouches: PresentVouch[];
 }
 
 /** A change to the workspace in words, for its person to confirm: `nameOf` a person's ID (or null), `group:` names kept. */
@@ -49,11 +53,10 @@ export function describeChange(op: { t: string; who?: string; role?: string; gro
   }
 }
 
-/** A signature asked for and not yet given. */
+/** A signature asked for and not yet given: what each key would sign, hex. */
 export interface Asked {
   id: string;
-  /** What is to be signed, hex. */
-  message: string;
+  messages: Record<string, string>;
   what: string;
   /** When it stops waiting (ms). */
   until: number;
@@ -66,42 +69,44 @@ export const WAIT_MS = 2 * 60_000;
 export const NOT_CONFIRMED = 'Not confirmed with your passkey, so nothing was changed';
 
 /**
- * A present key's signer for a seat: each signature waits for the person's page to give it (`answer`), which is
- * checked against the key, or to refuse it, or for its time to pass.
+ * A seat's present keys' signer: each signature waits for one of the person's pages to give it (`answer`), by one
+ * of the keys over what it was asked to sign, checked; or to refuse it; or for its time to pass.
  */
 export class WaitingSigner implements PresentSigner {
-  private readonly waiting = new Map<string, Asked & { done(sig: string | null): void }>();
+  private readonly waiting = new Map<string, Asked & { done(answer: { key: string; signature: string } | null): void }>();
 
-  constructor(readonly key: string, private readonly waitMs = WAIT_MS) {
-    if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
+  constructor(readonly keys: readonly string[], private readonly waitMs = WAIT_MS) {
+    if (!keys.length || keys.some((k) => !/^[0-9a-f]{64}$/.test(k))) throw new Error('Not keys');
   }
 
-  sign(message: Buffer, what: string): Promise<string> {
+  sign(messageFor: (key: string) => Buffer, what: string): Promise<{ key: string; signature: string }> {
     const id = randomBytes(12).toString('base64url');
-    return new Promise<string>((resolve, reject) => {
+    const messages = Object.fromEntries(this.keys.map((k) => [k, messageFor(k).toString('hex')]));
+    return new Promise((resolve, reject) => {
       const timer = setTimeout(() => finish(null), this.waitMs);
       timer.unref?.();
-      const finish = (sig: string | null) => {
+      const finish = (answer: { key: string; signature: string } | null) => {
         clearTimeout(timer);
         this.waiting.delete(id);
-        if (sig) resolve(sig);
+        if (answer) resolve(answer);
         else reject(new Error(NOT_CONFIRMED));
       };
-      this.waiting.set(id, { id, message: message.toString('hex'), what, until: Date.now() + this.waitMs, done: finish });
+      this.waiting.set(id, { id, messages, what, until: Date.now() + this.waitMs, done: finish });
     });
   }
 
   /** What is waiting to be signed, oldest first. */
   asked(): Asked[] {
-    return [...this.waiting.values()].map(({ id, message, what, until }) => ({ id, message, what, until }));
+    return [...this.waiting.values()].map(({ id, messages, what, until }) => ({ id, messages, what, until }));
   }
 
-  /** The page's signature for what was asked: taken only if it is the key's over that message. */
-  answer(id: string, signature: string): boolean {
+  /** A page's signature for what was asked: taken only if it is by one of the keys, over what that key was asked. */
+  answer(id: string, key: string, signature: string): boolean {
     const w = this.waiting.get(id);
-    if (!w || !/^[0-9a-f]{128}$/.test(signature)) return false;
-    if (!crypto.verify(Buffer.from(w.message, 'hex'), Buffer.from(signature, 'hex'), Buffer.from(this.key, 'hex'))) return false;
-    w.done(signature);
+    const message = w?.messages[key];
+    if (!w || !message || !/^[0-9a-f]{128}$/.test(signature)) return false;
+    if (!crypto.verify(Buffer.from(message, 'hex'), Buffer.from(signature, 'hex'), Buffer.from(key, 'hex'))) return false;
+    w.done({ key, signature });
     return true;
   }
 

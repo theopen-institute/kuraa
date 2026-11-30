@@ -531,10 +531,10 @@ export interface NotRepository {
 }
 
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
-/** A signature a seat waits for (0174, step 2): what to sign (hex) with the present key, and the change in words. */
+/** A signature a seat waits for (0174): what each of the person's present keys would sign (hex), and the change in words. */
 export interface SigningAsked {
   id: string;
-  message: string;
+  messages: Record<string, string>;
   what: string;
   until: number;
 }
@@ -542,7 +542,7 @@ export interface SigningAsked {
 export class HubApi extends HostApi {
   /** Signatures this seat waits for from the person's present key (0174); none where it has no such key. */
   signing() { return this.json<{ asked: SigningAsked[] }>('/hub/api/signing'); }
-  answerSigning(id: string, signature: string) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ signature }) }); }
+  answerSigning(id: string, answer: { key: string; signature: string }) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(answer) }); }
   refuseSigning(id: string) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ refuse: true }) }); }
 
   /**

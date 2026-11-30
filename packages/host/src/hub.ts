@@ -1337,7 +1337,7 @@ export class Hub {
       const b = await readBody(req);
       if (!signer) return send(res, 404, { error: 'Nothing here is signed in your browser' });
       if (b.refuse === true) return send(res, signer.refuse(signing[1]!) ? 200 : 404, { ok: true });
-      if (typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
+      if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
       return send(res, 200, { ok: true });
     }
     if (route === 'POST /hub/api/workspaces/open') {

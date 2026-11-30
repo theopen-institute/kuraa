@@ -61,10 +61,10 @@ export interface Shell {
     account(): void;
     signOut(): void;
     /**
-     * Sign with this person's present key (0174, step 2), unlocked by their passkey here: `message` hex, the
-     * signature hex. Absent where this browser holds no such key for them (someone with the Kuraa app).
+     * Sign with this browser's present key (0174), opened by the person's passkey here: what the seat asked each of
+     * their keys to sign (hex, by key); which key, and its signature (hex). Absent where they have none at all.
      */
-    signPresent?(message: string): Promise<string>;
+    signPresent?(messages: Record<string, string>): Promise<{ key: string; signature: string }>;
   };
 }
 

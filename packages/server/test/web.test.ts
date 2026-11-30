@@ -183,7 +183,7 @@ describe('a server’s web side (0170)', () => {
     expect(app.status).toBe(200);
     // With the seat's id (0173): whose storage in the browser the page uses.
     const seat = /^__Host-kuraa=([0-9a-f]{16})\./.exec(browser.cookie)![1]!;
-    expect(app.body).toContain(`<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;,&quot;seat&quot;:&quot;${seat}&quot;}" />`);
+    expect(app.body).toContain(`<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;,&quot;seat&quot;:&quot;${seat}&quot;,&quot;keys&quot;:true}" />`);
     const list = await until(async () => {
       const r = await browser.call<{ workspaces: { id: string; opening?: boolean }[] }>('/hub/api/workspaces');
       return r.body.workspaces?.length && !r.body.workspaces[0]!.opening ? r.body.workspaces : null;
@@ -228,20 +228,48 @@ describe('a server’s web side (0170)', () => {
     const kin = await kiosk.call('/auth/api/signin/finish', { ask: k.body.ask, response: kiosk.passkeys.get(k.body.options, s.origin), shared: true });
     expect(kin.status).toBe(200);
     expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
-    expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true}`);
+    expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true,&quot;keys&quot;:true}`);
     expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
     // Approved from the app, a shared computer is signed in at once: no passkey made on it.
     const library = new Browser(s.origin);
-    const lp = await library.call<{ id: string; code: string }>('/auth/api/pair', { shared: true });
-    const lask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: lp.body.code })).json()) as { key: string };
+    // Its own key for changes to the workspace (0174, step 3), made as it asks, and a one-time key for keys sealed for it.
+    const libraryKey = await web.newKey();
+    const lp = await library.call<{ id: string; code: string }>('/auth/api/pair', { shared: true, present: libraryKey.publicKey, box: (await web.newBox()).publicKey });
+    const lask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: lp.body.code })).json()) as { key: string; present: string };
+    expect(lask.present).toBe(libraryKey.publicKey);
     expect((await api(c, '/api/person/server/approve', { address: s.origin, code: lp.body.code, key: lask.key })).status).toBe(200);
-    const lin = await library.call<{ state: string; options?: unknown }>(`/auth/api/pair/${lp.body.id}`);
-    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy' });
+    const lin = await library.call<{ state: string; options?: unknown; present: { id: string; name: string; personKey: string; proof: string } }>(`/auth/api/pair/${lp.body.id}`);
+    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy', present: { id: cy.id, name: 'Cy' } });
     expect(lin.body.options).toBeUndefined();
     expect(lin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
     expect((await library.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
     // Its pairing is spent.
     expect((await library.call(`/auth/api/pair/${lp.body.id}`)).status).toBe(404);
+    // The app's word for its key, with the key's own: Cy's from now on. Another key's word for it: refused.
+    const keyProof = await web.sign(web.vouchMessage(libraryKey.publicKey, cy.id, 'Cy'), libraryKey);
+    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof: await web.sign(web.vouchMessage(libraryKey.publicKey, cy.id, 'Cy'), await web.newKey()) })).status).toBe(400);
+    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof })).status).toBe(200);
+    expect((await library.call('/auth/api/vault')).body).toMatchObject({ present: [libraryKey.publicKey] });
+    // A change to who reads what, from her seat: no longer refused, but signed in that browser by its key.
+    await until(async () => (await library.call<{ present?: boolean }>(`/w/${wid}/api/rules`)).body.present === true, 30_000, 'Cy’s present key signing');
+    const audience = [ada.id, cy.id].sort();
+    const asking = library.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
+    const asked = await until(async () => (await library.call<{ asked: { id: string; messages: Record<string, string> }[] }>('/hub/api/signing')).body.asked[0], 20_000, 'the change waiting for her key');
+    expect(Object.keys(asked.messages)).toEqual([libraryKey.publicKey]);
+    expect((await library.call(`/hub/api/signing/${asked.id}`, { key: libraryKey.publicKey, signature: await web.sign(Buffer.from(asked.messages[libraryKey.publicKey]!, 'hex'), libraryKey) })).status).toBe(200);
+    expect((await asking).status).toBe(200);
+    // Approving a fourth browser from that one: its keys sealed for the new one, the server passing them on unread.
+    const fourth = new Browser(s.origin);
+    const box = await web.newBox();
+    const fp = await fourth.call<{ id: string; code: string }>('/auth/api/pair', { present: (await web.newKey()).publicKey, box: box.publicKey });
+    const fask = await library.call<{ box: string }>('/auth/api/approve-here/ask', { code: fp.body.code });
+    expect(fask.body.box).toBe(box.publicKey);
+    const keys = { v: 1 as const, id: cy.id, present: libraryKey.secretKey };
+    expect((await library.call('/auth/api/approve-here', { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys) })).status).toBe(200);
+    const fin = await fourth.call<{ state: string; keys: web.Boxed }>(`/auth/api/pair/${fp.body.id}`);
+    expect(fin.body.state).toBe('approved');
+    expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
+    expect(JSON.stringify(fin.body.keys)).not.toContain(libraryKey.secretKey);
     // Signing out everywhere else: the first browser is out.
     expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
@@ -303,18 +331,19 @@ describe('a server’s web side (0170)', () => {
     const sealed = await web.seal(await web.sealingKey(prf), { v: 1, id, identity: identity.secretKey, present: present.secretKey });
     expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(400);
     expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(200);
-    expect((await browser.call('/auth/api/vault')).body).toEqual({ present: present.publicKey, sealed: { [joined.body.credential]: sealed } });
+    expect((await browser.call('/auth/api/vault')).body).toEqual({ present: [present.publicKey], sealed: { [joined.body.credential]: sealed } });
 
     // A change to the workspace: built by his seat, signed in his browser by his present key once he confirms it.
     await until(async () => (await browser.call<{ present?: boolean }>(`/w/${wid}/api/rules`)).body.present === true, 30_000, 'Bo’s seat held, his present key signing');
     const audience = [ada.id, id].sort();
     const asking = browser.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
-    const asked = await until(async () => (await browser.call<{ asked: { id: string; message: string; what: string }[] }>('/hub/api/signing')).body.asked[0], 10_000, 'the change waiting for his key');
+    const asked = await until(async () => (await browser.call<{ asked: { id: string; messages: Record<string, string>; what: string }[] }>('/hub/api/signing')).body.asked[0], 10_000, 'the change waiting for his key');
+    const message = Buffer.from(asked.messages[present.publicKey]!, 'hex');
     expect(asked.what).toBe('Change who reads a file or folder');
     // Another key's signature: refused; his: the change made.
     const wrong = await web.newKey();
-    expect((await browser.call(`/hub/api/signing/${asked.id}`, { signature: await web.sign(Buffer.from(asked.message, 'hex'), wrong) })).status).toBe(400);
-    expect((await browser.call(`/hub/api/signing/${asked.id}`, { signature: await web.sign(Buffer.from(asked.message, 'hex'), present) })).status).toBe(200);
+    expect((await browser.call(`/hub/api/signing/${asked.id}`, { key: wrong.publicKey, signature: await web.sign(message, wrong) })).status).toBe(400);
+    expect((await browser.call(`/hub/api/signing/${asked.id}`, { key: present.publicKey, signature: await web.sign(message, present) })).status).toBe(200);
     expect((await asking).status).toBe(200);
     await until(async () => {
       const r = (await (await fetch(`${a.url}/api/access?path=notes.md`, { headers: { authorization: `Bearer ${a.token}` } })).json()) as { readers?: { audience: string[] } | null };
@@ -346,7 +375,7 @@ describe('a server’s web side (0170)', () => {
     expect(finished.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
     expect((await fresh.call('/auth/api/me')).body).toMatchObject({ name: 'Bo', shared: true, kind: 'browser' });
     // Its new present key; the old sealings gone with the old passkeys.
-    expect((await fresh.call('/auth/api/vault')).body).toEqual({ present: present2.publicKey, sealed: {} });
+    expect((await fresh.call('/auth/api/vault')).body).toEqual({ present: [present2.publicKey], sealed: {} });
     // Everywhere he was signed in is signed out, and the old passkey no longer signs in.
     expect((await browser.call('/auth/api/me')).status).toBe(401);
     const q = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});

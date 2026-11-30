@@ -1152,15 +1152,14 @@ export class Identity {
    */
   present: PresentSigner | null = null;
 
-  /** An operation signed by the present key: its message sent to the person's page, the signature checked. */
+  /** An operation signed by one of the present keys (the page's): what each would sign sent to it, the signature checked. */
   private async presentEntry(workspace: string, op: PolicyOp, parents: string[]): Promise<PolicyEntry> {
     const present = this.present!;
     const sorted = [...new Set(parents)].sort();
-    const message = policyMessage(workspace, op, sorted, present.key);
     const names = new Map((await this.people()).map((p) => [p.key, p.name]));
-    const proof = await present.sign(message, describeChange(op, (id) => names.get(id) ?? null));
-    if (!crypto.verify(message, Buffer.from(proof, 'hex'), Buffer.from(present.key, 'hex'))) throw new Error(NOT_CONFIRMED);
-    return { id: opHash(workspace, op, sorted, present.key), op, parents: sorted, signer: present.key, proof };
+    const { key, signature } = await present.sign((k) => policyMessage(workspace, op, sorted, k), describeChange(op, (id) => names.get(id) ?? null));
+    if (!present.keys.includes(key) || !crypto.verify(policyMessage(workspace, op, sorted, key), Buffer.from(signature, 'hex'), Buffer.from(key, 'hex'))) throw new Error(NOT_CONFIRMED);
+    return { id: opHash(workspace, op, sorted, key), op, parents: sorted, signer: key, proof: signature };
   }
 
   /** Say in this workspace that a present key is its person's (0174, step 2): their identity's word and the key's own, given. */
@@ -1643,8 +1642,8 @@ export class Identity {
       // browser, once they confirm it (step 2); with none, not made.
       const heldGrant = policy.rulesVersion >= 14 && (await this.isHeld(grant.key.publicKey.toString('hex')));
       if (heldGrant && !this.present) throw new Error(HELD_HERE);
-      const signer = heldGrant ? this.present!.key : grant.key.publicKey.toString('hex');
-      const who = this.who(await this.records()).personOf.get(signer)?.key ?? null;
+      // Its person, by the key that will grant it: any of their present keys (each theirs) where it is held.
+      const who = this.who(await this.records()).personOf.get(heldGrant ? this.present!.keys[0]! : grant.key.publicKey.toString('hex'))?.key ?? null;
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
@@ -1659,9 +1658,9 @@ export class Identity {
       linkKeys = crypto.keyPair();
       const linkKey = linkKeys.publicKey.toString('hex');
       const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
-      const signature = heldGrant ? await this.present!.sign(granting, describeChange({ t: 'invite' }, () => null)) : crypto.sign(granting, grant.key.secretKey).toString('hex');
-      if (heldGrant && !crypto.verify(granting, Buffer.from(signature, 'hex'), Buffer.from(signer, 'hex'))) throw new Error(NOT_CONFIRMED);
-      granted = { group, role, genesis, granter: signer, linkKey, signature };
+      const signed = heldGrant ? await this.present!.sign(() => granting, describeChange({ t: 'invite' }, () => null)) : { key: grant.key.publicKey.toString('hex'), signature: crypto.sign(granting, grant.key.secretKey).toString('hex') };
+      if (heldGrant && (!this.present!.keys.includes(signed.key) || !crypto.verify(granting, Buffer.from(signed.signature, 'hex'), Buffer.from(signed.key, 'hex')))) throw new Error(NOT_CONFIRMED);
+      granted = { group, role, genesis, granter: signed.key, linkKey, signature: signed.signature };
     }
     const through = await this.cameInThrough();
     // Its own topic, not the workspace's secret: whoever holds the link finds the members by it

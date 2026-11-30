@@ -1222,7 +1222,7 @@ export class PeerNode {
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) await this.identity.vouchFrom(vouched, key);
     // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
-    if (this.o.present) await this.identity.passVouch(this.o.present.vouch);
+    for (const v of this.o.present?.vouches ?? []) await this.identity.passVouch(v);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.identity.identityState(person.id));

@@ -8,7 +8,7 @@ import type { HubApi, SigningAsked } from './api.js';
 import PresentSignDialog from './PresentSignDialog.vue';
 import { onChangesInFlight } from './presentSigning.js';
 
-const props = defineProps<{ hub: HubApi; sign(message: string): Promise<string> }>();
+const props = defineProps<{ hub: HubApi; sign(messages: Record<string, string>): Promise<{ key: string; signature: string }> }>();
 
 const asked = ref<SigningAsked | null>(null);
 const busy = ref(false);
@@ -45,7 +45,7 @@ async function confirm(): Promise<void> {
   busy.value = true;
   error.value = null;
   try {
-    await props.hub.answerSigning(a.id, await props.sign(a.message));
+    await props.hub.answerSigning(a.id, await props.sign(a.messages));
     asked.value = null;
   } catch (e) {
     error.value = (e as Error).message;

@@ -6,7 +6,9 @@
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { recoveryLine, type RecoveryKey } from './recoveryKey.js';
-import { identityId, incept, keyFromSecret, newKey, rotate, seal, sealingKey, unlock, unseal, vouchFor, vouchPresent, type KeyEvent, type Sealed, type Unsealed } from './identity.js';
+import { identityId, incept, keyFromSecret, newBox, newKey, openBox, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
+import { makeBrowserStorage } from '@kuraa/feature-kit/storage';
+import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
@@ -100,12 +102,55 @@ function start(): void {
 }
 
 // --- Approved from the Kuraa app (or a browser signed in) --------------------
+//
+// Whoever approves it, this browser gets a key of its own for changes to the workspace (0174, step 3): it makes one
+// as it asks, which the app approving it vouches for with the identity; or a browser approving it, holding keys,
+// seals them for it (for a one-time key it made), the server passing them on unread. Then sealed by its passkey,
+// as on joining; where it cannot be (a shared computer, a passkey without PRF), kept for this tab alone.
+
+interface Approval {
+  state: string;
+  name?: string;
+  ask?: string;
+  options?: PublicKeyCredentialCreationOptionsJSON;
+  /** The app's word for this browser's key: whose, by which of their identity's keys, and its signature. */
+  present?: { id: string; name: string; personKey: string; proof: string };
+  /** Keys a browser approving this one sealed for it. */
+  keys?: Boxed;
+}
+
+/** The keys this browser is given by its approval, and (the app's) the key's vouch for its place, with the key's own. */
+interface Given {
+  keys: Unsealed;
+  vouch?: { key: string; proof: string; keyProof: string };
+}
+
+async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<Given | null> {
+  if (s.keys) return { keys: await openBox(box.privateKey, s.keys) };
+  if (!s.present) return null;
+  const keyProof = await sign(vouchMessage(present.publicKey, s.present.id, s.present.name), present);
+  return { keys: { v: 1, id: s.present.id, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof } };
+}
+
+/** Signed in: the app's word for this browser's key given to its place, so it signs changes from here. */
+async function adopt(given: Given | null): Promise<void> {
+  if (given?.vouch) await call('/present', given.vouch);
+}
+
+/** Keys kept for this tab alone (0173: the seat's tab storage), where they cannot be sealed. */
+async function keepForTab(keys: Unsealed): Promise<void> {
+  const { seat } = await call<{ seat: string }>('/me');
+  makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
+}
 
 function pair(): void {
   const err = errorLine();
   show(el('h1', { textContent: 'Approve this browser' }), el('p', { className: 'muted', textContent: 'Getting a code…' }), err);
   void (async () => {
-    const { id, code } = await call<{ id: string; code: string }>('/pair', { shared });
+    // This browser's own key, and a one-time key for keys to be sealed for it: only their public halves are sent.
+    const present = await newKey();
+    const box = await newBox();
+    const { id, code } = await call<{ id: string; code: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
     show(
       el('h1', { textContent: 'Approve this browser' }),
       el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Sign in on a server…' }), ', and give it this server’s address and this code:'),
@@ -119,26 +164,34 @@ function pair(): void {
     for (;;) {
       await new Promise((r) => setTimeout(r, 1500));
       if (!document.body.contains(err)) return;
-      const s = await call<{ state: string; name?: string; ask?: string; options?: PublicKeyCredentialCreationOptionsJSON }>(`/pair/${id}`).catch((e: Error) => {
+      const s = await call<Approval>(`/pair/${id}`).catch((e: Error) => {
         err.textContent = e.message;
         return null;
       });
       if (!s) return;
-      // A shared computer: approved is signed in, with no passkey made here (0173).
-      if (s.state === 'signed-in') return intoApp();
-      if (s.state === 'approved' && s.options) return makePasskey(id, s.name ?? '', s.options);
+      if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
+      const given = await keysGiven(s, present, box);
+      // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
+      if (s.state === 'signed-in') {
+        await adopt(given);
+        if (given) await keepForTab(given.keys);
+        return intoApp();
+      }
+      return makePasskey(id, s.name ?? '', s.options!, given);
     }
   })().catch((e: Error) => {
     err.textContent = e.message;
   });
 }
 
-function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON): void {
+function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON, given: Given | null): void {
   const err = errorLine();
   const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
   make.onclick = busy(make, err, async () => {
     const response = await startRegistration({ optionsJSON: options });
-    await call(`/pair/${pairing}/passkey`, { response });
+    const { credential } = await call<{ credential: string }>(`/pair/${pairing}/passkey`, { response });
+    await adopt(given);
+    if (given) return lockKeys(credential, given.keys, intoApp);
     intoApp();
   });
   show(
@@ -202,14 +255,14 @@ function lockKeys(credential: string, keys: Unsealed, then: () => void): void {
   go.onclick = busy(go, err, async () => {
     const got = await unlock([credential]);
     if (!got) {
-      err.textContent = 'This passkey cannot keep keys here (it has no PRF). You can still sign in and write; changing who is in the workspace or who reads what needs a passkey that can, or the Kuraa app.';
+      err.textContent = 'This passkey cannot keep keys here (it has no PRF). Your key is kept in this tab until you close it; after that, changing who is in the workspace or who reads what needs a passkey that can, or the Kuraa app.';
       skip.hidden = false;
       return;
     }
     await call('/vault', { credential: got.credential, sealed: await seal(await sealingKey(got.prf), keys) });
     then();
   });
-  const skip = button('Go on without', then, { link: true, testid: 'auth-lock-skip' });
+  const skip = button('Go on', () => void keepForTab(keys).then(then), { link: true, testid: 'auth-lock-skip' });
   skip.hidden = true;
   show(
     el('h1', { textContent: 'Keep your keys with your passkey' }),
@@ -305,14 +358,10 @@ function recover(o: { heading?: string; about?: string } = {}): void {
 
 interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean }
 
-/** Give a new passkey your keys (0174): opened with one that has them, then sealed with the new one's PRF secret. */
-async function keysFor(credential: string, err: HTMLElement): Promise<void> {
-  const { sealed } = await call<{ sealed: Record<string, Sealed> }>('/vault');
-  const ids = Object.keys(sealed);
-  if (!ids.length) return;
-  const old = await unlock(ids);
-  if (!old) throw new Error('That passkey cannot open your keys here: use one that does');
-  const keys = await unseal(await sealingKey(old.prf), sealed[old.credential]!);
+/** Give a new passkey this browser's keys (0174): opened (kept for this tab, or with a passkey that has them), sealed anew. */
+async function keysFor(credential: string, seat: string, err: HTMLElement): Promise<void> {
+  const keys = await openKeys(makeBrowserStorage({ scope: seat, shared: false }).tab).catch(() => null);
+  if (!keys) return;
   const fresh = await unlock([credential]);
   if (!fresh) {
     err.textContent = 'The new passkey signs you in, but cannot keep keys here (it has no PRF).';
@@ -331,15 +380,26 @@ async function account(): Promise<void> {
     const response = await startRegistration({ optionsJSON: options });
     const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask, response });
     // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
-    if (me.kind === 'browser') await keysFor(credential, err);
+    if (me.kind !== 'held') await keysFor(credential, me.seat, err);
     await account();
   });
   const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
   const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
   approve.onclick = busy(approve, err, async () => {
-    await call('/approve-here', { code: code.value });
+    // This browser's keys, sealed for that one (0174, step 3): it changes the workspace as this one does.
+    const { box } = await call<{ box: string | null }>('/approve-here/ask', { code: code.value });
+    let keys: Boxed | null = null;
+    let why = '';
+    if (box && me.kind !== 'held') {
+      try {
+        keys = await sealFor(box, await openKeys(makeBrowserStorage({ scope: me.seat, shared: false }).tab));
+      } catch (e) {
+        why = (e as Error).message;
+      }
+    }
+    await call('/approve-here', { code: code.value, ...(keys ? { keys } : {}) });
     code.value = '';
-    err.textContent = 'Approved: that browser can make its passkey now.';
+    err.textContent = keys ? 'Approved, with your key: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
   });
   // What was kept in this browser for them goes too (0173).
   const out = button('Sign out', () => void call('/signout', {}).then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });

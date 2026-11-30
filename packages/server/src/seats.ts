@@ -14,7 +14,7 @@
 //   seats/<id>/signing.json       its signing key
 //   seats/<id>/vouch.json         their identity's word for the key (a seat approved from their computer)
 //   seats/<id>/person.json        or their identity (someone who only uses a browser, from before 0174), revoked.json beside it
-//   seats/<id>/present.json       their present key's vouch (0174, step 2: identity in their browser), never its secret half
+//   seats/<id>/present.json       their present keys' vouches (0174: one made in each browser they sign in from), never a secret half
 //   seats/<id>/vault.json         their keys, sealed in their browser by each passkey (PRF), which nothing here opens
 //   seats/<id>/passkeys.json      the passkeys that sign in to it
 //   seats/<id>/sessions.json      its sessions, by the hash of each one's token
@@ -223,7 +223,7 @@ export class Seats {
     try {
       await writePrivate(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey, secretKey: o.pending.secretKey.toString('hex') }));
       await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
-      await writePrivate(join(dir, 'present.json'), JSON.stringify(present));
+      await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
       const seat: SeatEntry = { id, person: v.id, name: v.name, kind: 'browser', created: Date.now() };
       this.entries.push(seat);
       await this.save();
@@ -267,7 +267,8 @@ export class Seats {
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
     await this.stop(seat.id);
     await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
-    await writePrivate(join(dir, 'present.json'), JSON.stringify(present));
+    // Its present keys made anew: those before, vouched for by its old key, the rotation does not keep.
+    await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
     for (const f of ['passkeys.json', 'sessions.json']) await writePrivate(join(dir, f), '[]');
     await writePrivate(join(dir, 'vault.json'), '{}');
     await rm(join(dir, 'person.json'), { force: true });
@@ -278,13 +279,39 @@ export class Seats {
     return seat;
   }
 
-  /** A seat's person's present key, where their identity is in their browser (0174). */
-  async present(id: string): Promise<PresentVouch | null> {
+  /** A seat's person's present keys (0174): one for each browser given one, each vouched for by their identity. */
+  async present(id: string): Promise<PresentVouch[]> {
     try {
-      return JSON.parse(await readFile(join(this.dir(id), 'present.json'), 'utf8')) as PresentVouch;
+      const v = JSON.parse(await readFile(join(this.dir(id), 'present.json'), 'utf8')) as PresentVouch | PresentVouch[];
+      return Array.isArray(v) ? v : [v];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Their identity's word for the seat's key (a seat whose identity is elsewhere: their computer, or browser). */
+  async vouched(id: string): Promise<Vouched | null> {
+    const e = this.get(id);
+    if (!e || e.kind === 'held') return null;
+    const keys = await personKeys();
+    try {
+      return keys.readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), (await this.key(id)).publicKey.toString('hex'));
     } catch {
       return null;
     }
+  }
+
+  /**
+   * A browser's present key (0174, step 3), vouched for by their identity (from their computer, or another browser
+   * holding it) and by the key itself: kept, and the seat started again to sign with it too.
+   */
+  async addPresent(id: string, given: unknown): Promise<void> {
+    const v = await this.vouched(id);
+    const present = v && (await personKeys()).readPresentVouch(given, v);
+    if (!present) throw new Error('This key’s vouch cannot be read: sign in again');
+    const list = (await this.present(id)).filter((p) => p.key !== present.key);
+    await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify([...list, present], null, 1));
+    await this.stop(id);
   }
 
   /** Their keys, sealed in their browser by each passkey (0174): by the passkey's credential ID. */
@@ -461,9 +488,9 @@ export class Seats {
     } else {
       const vouched = keys.readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
       if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
-      // Their identity in their browser (0174, step 2): changes to the workspace signed there, by their present key.
-      const present = e.kind === 'browser' ? await this.present(id) : null;
-      who = { vouched, person: null, ...(present ? { present: { signer: new WaitingSigner(present.key), vouch: present } } : {}) };
+      // Their present keys (0174), one in each browser given one: changes to the workspace signed there, as they confirm.
+      const present = await this.present(id);
+      who = { vouched, person: null, ...(present.length ? { present: { signer: new WaitingSigner(present.map((p) => p.key)), vouches: present } } : {}) };
     }
     const hub = await startHub({
       root: join(dir, 'workspaces'),

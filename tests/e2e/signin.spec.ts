@@ -171,9 +171,29 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(app.getByTestId('server-browser')).toContainText('The browser waiting: Chrome on');
     await app.getByTestId('server-approve').click();
     await expect(app.getByTestId('server-approved')).toBeVisible();
-    // Her browser makes its passkey, and is in: the plan, from her seat.
+    // Her browser makes its passkey, and its own key for changes to the workspace (0174, step 3: made as it asked, her
+    // app vouching for it as it approved), sealed with the passkey; and is in: the plan, from her seat.
     await web.getByTestId('auth-make-passkey').click();
+    await web.getByTestId('auth-lock-keys').click();
     await expect(web.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    // As anyone signed in, whatever they first signed in with: a change to the workspace from her browser, confirmed
+    // with her passkey there. Only she may change the plan from now on.
+    await expect.poll(() => web.evaluate(async () => {
+      const { workspaces } = (await (await fetch('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
+      return ((await (await fetch(`/w/${workspaces[0]!.id}/api/rules`)).json()) as { present?: boolean }).present === true;
+    }), { timeout: 30_000 }).toBe(true);
+    await web.getByTestId('file:plan.md').click();
+    await expect(web.getByTestId('editor')).toContainText('Bo counts birds.');
+    await web.getByTestId('document-menu-button').click();
+    await web.getByTestId('menu-permissions').click();
+    const herPermissions = web.getByTestId('permissions-dialog');
+    await herPermissions.getByTestId('write-me').check();
+    await herPermissions.getByTestId('permissions-save').click();
+    // plan.md is private (Bo said who reads it): named in the policy by its hash, so in the words too.
+    await expect(web.getByTestId('present-sign-what')).toHaveText('Change who reads and changes a private file or folder');
+    await web.getByTestId('present-sign-confirm').click();
+    await expect(herPermissions).toBeHidden();
+    await expect.poll(async () => ((await (await fetch(`${a.url}/api/rules`, { headers: { authorization: `Bearer ${a.token}` } })).json()) as { rules: { path: string; by: string[] }[] }).rules, { timeout: 30_000 }).toEqual([{ path: 'plan.md', by: [ada.id] }]);
 
     // Ada at a library's computer (0173), with no passkey of hers on it: signing in as on a shared computer, approved
     // from her app, she is in at once, and nothing of hers is kept in that browser.

@@ -1,6 +1,7 @@
 # 0172 · Reference libraries
 
-**Status: proposed.** Nothing is built yet. A new kind of component, **reference libraries**: a
+**Status: step 1 built** (citing from Zotero: see *Step 1, as built*); steps 2 and 3 proposed.
+The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
 the workspace's bibliography file, so a document stays ordinary Pandoc that anyone in the workspace
@@ -105,35 +106,78 @@ whether it has attachments or notes), so nothing outside the component depends o
 
 ### What the contract gives
 
-In `@kuraa/run-kit`, beside syncs (`RunComponent.references`). In outline, to be settled while building:
+In `@kuraa/run-kit`, beside syncs (`RunComponent.references`), as built for step 1:
 
 ```ts
-export interface ReferenceLibraryKind {
+export interface ReferenceSource {
   id: string;                 // 'zotero'
   label: string;              // 'Zotero'
   description?: string;
-  help?: string;              // where to get a key, and which permissions to give it
-  /** Check a credential and say what it reaches: who it is, which libraries, what it may do in each. */
+  credential: { label: string; placeholder?: string; help?: string };  // 'API key', and how to get one
+  /** Check a credential: who it is, which libraries it reaches, what it may do in each. */
   connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
+  /** Open one library, kept as a copy in ctx.cacheDir. */
+  open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
 }
-export interface ReferenceAccount {
-  name: string;               // the Zotero username
-  libraries: LibraryInfo[];   // My Library and each group, each with { read, notes, write }
-  open(library: string): ReferenceLibrary;
-}
+export interface ReferenceAccount { name: string; libraries: ReferenceLibraryInfo[] }  // each { id, name, read, notes, write }
 export interface ReferenceLibrary {
   update(): Promise<void>;                          // the copy brought up to date
+  updated(): string | null;
   search(text: string, limit: number): Promise<ReferenceItem[]>;
-  collections(): Promise<ReferenceCollection[]>;
-  items(q: { collection?: string; text?: string; offset: number; limit: number }): Promise<ReferenceItem[]>;
-  item(id: string): Promise<ReferenceItemDetail>;   // its notes too, where the key may read them
+  item(id: string): Promise<ReferenceItem | null>;
+  size(): number;
   close(): void;
 }
+export interface ReferenceItem { id: string; citationKey: string | null; csl: CslItem }
 ```
 
-`ReferenceContext` gives the component the cache folder that is its own and a `fetch`, and nothing of
-the workspace. Writing into the workspace's bibliography is the core's, the same whichever library an
+Step 2 adds collections and items by page (`collections()`, `items(q)`), and step 3 an item's notes
+and writing them, each as optional members, so a source written for step 1 goes on working.
+
+`ReferenceContext` gives the component a cache folder of its own and a log, and nothing of the
+workspace. Writing into the workspace's bibliography is the core's, the same whichever library an
 entry came from.
+
+### Step 1, as built
+
+- **The kind**: `ReferenceSource` in `@kuraa/run-kit`, loaded with the other run components and
+  checked as they are (`components.ts`); the host keeps the sources it was given
+  (`Host.referenceSources`).
+- **`@kuraa/references-zotero`**, among the standard run components: `connectZotero` (`/keys/current`,
+  then the key's groups; a key that reads no library is refused), `ZoteroLibrary` (the copy in
+  `references/cache/zotero/<users-123>.json`, beside the person's key, readable only by them: every
+  item once, then `since` the library's version, 304 when nothing changed, `/deleted` for what was
+  taken away; notes, attachments and annotations kept by version alone; search by citation key, family
+  names, year, title and journal, accents not minded). Every request sends the key in a header, heeds
+  `Backoff` and `Retry-After` (three tries), and fails in words. Its tests run against a Zotero of
+  their own (`test/fake-zotero.ts`), with no network.
+- **The host** (`references.ts`, `reference-routes.ts`): the key in `references/<source>.json`
+  beside the person's key (`writePrivate`), with the account it reaches, shared by every workspace one
+  process serves. Keys, searching and citing only where the host manages its person (`managePerson`,
+  as their identity, [0047](0047-browser-equals-desktop.md)): on a host open to the network nobody uses
+  its owner's key. The workspace's choice in `.kuraa/references.json` (`{ source, library, name, file }`,
+  the name for those whose key cannot reach it), committed and credited; anyone who may change that
+  file may choose. Citing writes the entry through `Host.changeText` (as `setHeader`: an open room's
+  edits written first, the room told after), or makes the file (into a space where the folder is one,
+  0069), and commits it as *Cite hall2017 from Zotero*, credited. A key that is not one Pandoc reads is
+  passed over for one made from the family name (`slugify`, so any script, 0158) and the year.
+- **The editor**: `EditorContext.references` (`search`, `cite`), filled by the client from the host.
+  The picker asks the library once typing rests (150 ms, two letters or more), shows its matches under
+  *From Zotero*, less those the document's bibliography already has; taking one waits for the host to
+  write the entry, then cites it where its key was typed if what was typed is still there, followed
+  through edits meanwhile. If the header does not name the file the entry went into, `bibliography:` is
+  added to it in the same change (marked deliberate, as the header is kept from what is typed in the
+  page). A failure is said as a notice.
+- **Settings**: a tab of its own under Components (**Reference libraries**: whose key is here, what
+  the workspace cites from, **Settings…** opening both); your key under **You** (a password field;
+  once added, whose it is and what it reaches in each library, and **Remove key**); what the workspace
+  cites from under **Workspace** (chosen from the libraries your key reaches, with the copy on this
+  computer and **Update now**; someone without a key sees what was chosen). Each part tells the others
+  when it changes, as Settings keeps every section mounted.
+- **Tests**: the component's (11), the host's (`references.test.ts`: the key kept and never shown,
+  citing committed and credited, a key kept once written, a bibliography the document names, a broken
+  one refused, no key used on a host open to the network), the header's, and a browser test
+  (`references.spec.ts`, every engine) driving Settings and `@` against a source of its own.
 
 ### Zotero's notes, in two ways
 
@@ -311,10 +355,11 @@ says why, rather than guessing.
 
 ## The build order
 
-1. **The kind and Zotero, for citing.** The contract and its tab. `@kuraa/references-zotero`: checking
+1. *Built.* **The kind and Zotero, for citing.** The contract and its tab. `@kuraa/references-zotero`: checking
    a key, the libraries it reaches, the copy kept up to date, search. The key in **You**, the library in
    **Workspace**. `@` offers Zotero's matches and writes cited entries into the workspace. Tests against a
-   recorded Zotero (no network in the test run). One run against the real API, by hand.
+   Zotero of their own (no network in the test run). A run against the real API, by hand, waits for a
+   key: it was not made while building.
 2. **Browsing.** A feature's panel (it `uses: ['references']`): collections as a tree, search, an item's
    details, *Cite* (as `@` does), *Open in Zotero* (`zotero://select/…`), and which items this
    workspace already cites. Entries cited in the workspace that have changed in Zotero can be updated,

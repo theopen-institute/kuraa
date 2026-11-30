@@ -71,7 +71,7 @@ describe('reference libraries on a host', () => {
     fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
   const post = (path: string, b: object) => api(path, { method: 'POST', body: JSON.stringify(b) });
   const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, run: { components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
   };
 
   beforeEach(async () => {

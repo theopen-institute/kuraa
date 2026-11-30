@@ -125,7 +125,11 @@ so on) and it is formatted as you type; Backspace straight afterwards undoes the
 full list is in [decision 0008](docs/decisions/0008-markdown-cues.md). Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+marked. With your Zotero API key added in Settings › You and a library chosen in Settings ›
+Workspace, `@` offers that library too (*From Zotero*): taking an item copies its entry into the
+workspace's `references.json` (named in the header if it was not), so everyone renders the document
+with or without Zotero; the key stays on your computer
+([decision 0172](docs/decisions/0172-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -987,11 +991,12 @@ apps say as they say it.
 | Package | Role |
 | --- | --- |
 | `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
-| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request) and syncs (the personal backup), the policy |
+| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup) and reference sources (Zotero), the policy |
 | `packages/engine-r` | Engine component: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
+| `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0172](docs/decisions/0172-reference-libraries.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |

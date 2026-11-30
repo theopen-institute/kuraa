@@ -5,7 +5,7 @@
 //
 // BibTeX and BibLaTeX (.bib), CSL JSON (.json) and CSL YAML (.yaml, .yml), and
 // `references:` in the document's own header.
-import { parse as parseYaml } from 'yaml';
+import { Document, isMap, parse as parseYaml, parseDocument } from 'yaml';
 
 export interface BibEntry {
   key: string;
@@ -21,6 +21,21 @@ export function bibliographyPaths(meta: unknown): string[] {
   const b = (meta && typeof meta === 'object' ? (meta as Record<string, unknown>).bibliography : undefined);
   const list = Array.isArray(b) ? b : b === undefined || b === null ? [] : [b];
   return list.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim());
+}
+
+/**
+ * A header's YAML with `path` among its bibliographies (0172: an entry cited from a reference library put in a file
+ * the header did not name): `bibliography: path`, or added to those named. The same text if it names it already;
+ * null where the header cannot be read as fields, rather than write over it.
+ */
+export function headerWithBibliography(yaml: string, path: string): string | null {
+  const parsed = parseDocument(yaml);
+  if (parsed.errors.length || (parsed.contents !== null && !isMap(parsed.contents))) return null;
+  const doc = parsed.contents ? parsed : new Document({});
+  const named = bibliographyPaths(doc.toJS());
+  if (named.includes(path)) return yaml;
+  doc.set('bibliography', named.length ? [...named, path] : path);
+  return doc.toString({ lineWidth: 0 }).replace(/\n$/, '');
 }
 
 /** A bibliography file's entries, read by its extension. */

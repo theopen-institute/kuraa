@@ -69,6 +69,32 @@ export interface EditorContext {
   path?: string;
   /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
   files?: WorkspaceFiles;
+  /** The reference library the workspace cites from (decision 0172): absent where there is no host to ask. */
+  references?: EditorReferences;
+}
+
+/** An item of a reference library, as a picker shows it. */
+export interface ReferenceMatch {
+  /** Its address in the library, which never changes. */
+  id: string;
+  /** The citation key it says it has, if any (the key it gets may differ: see `cite`). */
+  key: string | null;
+  /** Family names, in order. */
+  authors: string[];
+  year: string;
+  title: string;
+}
+
+/**
+ * The reference library the workspace cites from (0172: Zotero), through the host, with this person's own
+ * key. `file` is the bibliography a document cites from (a CSL JSON file, from the workspace's top); null
+ * for the workspace's own (`references.json`, unless its settings name another).
+ */
+export interface EditorReferences {
+  /** Items matching what was typed, less those `file` already holds; the source's name; why none, if none can be. */
+  search(text: string, file: string | null): Promise<{ label: string; items: ReferenceMatch[]; reason?: string }>;
+  /** Put an item in the bibliography: the key it has there (kept if it was there already), and that file. Rejects with words to show. */
+  cite(id: string, file: string | null): Promise<{ key: string; file: string }>;
 }
 
 /**

@@ -1,6 +1,6 @@
 // Reading bibliographies just far enough to offer and show citations.
 import { describe, expect, it } from 'vitest';
-import { bibliographyPaths, entryLabel, headerReferences, readBibliography } from '../src/index.js';
+import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography } from '../src/index.js';
 
 const BIB = String.raw`
 % A comment with an @ sign: ada@example.org
@@ -65,5 +65,20 @@ describe('bibliographies', () => {
     expect(bibliographyPaths({ bibliography: ['a.bib', 'b.json', 3] })).toEqual(['a.bib', 'b.json']);
     expect(bibliographyPaths({ title: 'x' })).toEqual([]);
     expect(headerReferences({ references: [{ id: 'x', title: 'T' }] })).toEqual([{ key: 'x', authors: [], year: '', title: 'T' }]);
+  });
+});
+
+describe('a bibliography added to a header (0172)', () => {
+  it('is named alone, added to those named, or left as it is if named', () => {
+    expect(headerWithBibliography('title: Paper', 'references.json')).toBe('title: Paper\nbibliography: references.json');
+    expect(headerWithBibliography('', '../references.json')).toBe('bibliography: ../references.json');
+    expect(headerWithBibliography('bibliography: old.bib', 'references.json')).toBe('bibliography:\n  - old.bib\n  - references.json');
+    expect(headerWithBibliography('bibliography: [a.json, b.bib]', 'c.json')).toContain('c.json');
+    expect(headerWithBibliography('# kept\ntitle: Paper\nbibliography: references.json', 'references.json')).toBe('# kept\ntitle: Paper\nbibliography: references.json');
+  });
+
+  it('leaves a header it cannot read as fields alone', () => {
+    expect(headerWithBibliography('title: [unclosed', 'r.json')).toBeNull();
+    expect(headerWithBibliography('- a list', 'r.json')).toBeNull();
   });
 });

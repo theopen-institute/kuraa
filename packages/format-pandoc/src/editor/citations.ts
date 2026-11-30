@@ -7,16 +7,18 @@
 // Typing @ (alone or in brackets) offers the keys of the document's
 // bibliography, as "Author (Year) Title": arrows choose, Enter or Tab takes,
 // Escape closes. Citations show as chips naming what they cite ("Smith 2020");
-// a key the bibliography does not have is marked.
-import type { EditorContext } from '@kuraa/editor-kit';
+// a key the bibliography does not have is marked. Below the document's own
+// entries, the picker offers the reference library the workspace cites from
+// (0172: Zotero), whose entries are copied into the bibliography when taken.
+import { DELIBERATE_EDIT, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { parse as parseYaml } from 'yaml';
 import { CITATION_KEY, citeKey, readCitation } from '../citations.js';
-import { bibliographyPaths, entryLabel, headerReferences, readBibliography, type BibEntry } from '../bibliography.js';
-import { workspacePath } from './paths.js';
+import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, type BibEntry } from '../bibliography.js';
+import { relativeTarget, workspacePath } from './paths.js';
 
 const CITE = 'citation';
 
@@ -28,6 +30,8 @@ export class Bibliography {
   entries = new Map<string, BibEntry>();
   /** Whether any bibliography was read: only then is a key it lacks marked. */
   loaded = false;
+  /** The bibliographies the header names, from the workspace's top, read or not. */
+  files: string[] = [];
   private listeners = new Set<() => void>();
   private source = '';
   private readAt = 0;
@@ -61,11 +65,9 @@ export class Bibliography {
     const entries: BibEntry[] = [...headerReferences(meta)];
     let loaded = entries.length > 0;
     const files = this.ctx.files;
+    const named = this.ctx.path ? bibliographyPaths(meta).map((p) => workspacePath(this.ctx.path!, p)).filter((p): p is string => !!p) : [];
     if (files && this.ctx.path) {
-      const texts = await Promise.all(bibliographyPaths(meta).map(async (p) => {
-        const path = workspacePath(this.ctx.path!, p);
-        return path ? { path, text: await files.text(path).catch(() => null) } : null;
-      }));
+      const texts = await Promise.all(named.map(async (path) => ({ path, text: await files.text(path).catch(() => null) })));
       for (const t of texts) {
         if (!t || t.text === null) continue;
         loaded = true;
@@ -75,7 +77,13 @@ export class Bibliography {
     if (header !== this.source) return; // read again meanwhile
     this.entries = new Map(entries.map((e) => [e.key, e]));
     this.loaded = loaded;
+    this.files = named;
     for (const fn of this.listeners) fn();
+  }
+
+  /** The bibliography an entry cited from a reference library goes into (0172): the first CSL JSON one the header names, else the workspace's (null). */
+  citeFile(): string | null {
+    return this.files.find((f) => /\.json$/i.test(f)) ?? null;
   }
 
   /** Entries matching what was typed after the @: by key, then by author, title or year. */
@@ -259,6 +267,12 @@ export function citationRules(schema: Schema): InputRule[] {
 
 // ---------------------------------------------------------------------------
 // The picker
+//
+// The document's own bibliography first; then, below a line, the matches of the
+// reference library the workspace cites from (0172: Zotero, through the host,
+// searched in this computer's copy). Taking one of those puts its entry in the
+// bibliography (the host's, as the workspace's file), then the citation in the
+// text, with `bibliography:` added to the header if it did not name that file.
 
 interface PickerState {
   /** Where the typed `@` (or `-@`) starts, and the cursor. */
@@ -269,14 +283,34 @@ interface PickerState {
   bracketed: boolean;
 }
 
+/** A pick from a library waiting for its entry to be written: where the typed key was, followed through edits. */
+interface Pending {
+  id: number;
+  from: number;
+  to: number;
+  /** What was typed there (`@hal`), so a citation never replaces text typed over it meanwhile. */
+  typed: string;
+  bracketed: boolean;
+}
+
 interface PickerPluginState {
   open: PickerState | null;
-  /** The `@` the picker was closed at (Escape), so it stays closed there. */
+  /** The `@` the picker was closed at (Escape, or a pick from a library), so it stays closed there. */
   dismissed: number | null;
+  pending: Pending[];
+}
+
+interface PickerMeta {
+  dismiss?: number;
+  pending?: Pending;
+  settled?: number;
 }
 
 const pickerKey = new PluginKey<PickerPluginState>('citation-picker');
 const AT_CURSOR = /(?<![\p{L}\p{N}_@\\])(-?)@([\p{L}\p{N}_:.#$%&+?<>~/-]*)$/u;
+/** How long typing rests before the library is asked, and how much must be typed first. */
+const LIBRARY_WAIT_MS = 150;
+const LIBRARY_MIN = 2;
 
 function pickerFor(state: EditorState, dismissed: number | null): PickerState | null {
   const { empty, from } = state.selection;
@@ -291,14 +325,46 @@ function pickerFor(state: EditorState, dismissed: number | null): PickerState | 
   return { from: at, to: from, query: m[2]!, bracketed: insideBrackets(head) };
 }
 
+/** "Hall & Okafor (2020) Borders", for a library's item. */
+function describeMatch(m: ReferenceMatch): string {
+  const who = m.authors.length > 2 ? `${m.authors[0]} et al.` : m.authors.join(' & ');
+  return [who, m.year ? `(${m.year})` : '', m.title].filter(Boolean).join(' ');
+}
+
+type Option = { entry: BibEntry; match?: undefined; el: HTMLElement } | { entry?: undefined; match: ReferenceMatch; el: HTMLElement };
+
+/** The text of a header with `path` among its bibliographies, as a transaction's step; false where the header cannot be read. */
+function addToHeader(tr: Transaction, path: string): boolean {
+  const schema = tr.doc.type.schema;
+  const fm = schema.nodes.front_matter;
+  if (!fm) return false;
+  const first = tr.doc.firstChild;
+  if (first?.type === fm) {
+    const yaml = first.textContent;
+    const next = headerWithBibliography(yaml, path);
+    if (next === null) return false;
+    if (next !== yaml) tr.replaceWith(1, 1 + first.content.size, schema.text(next));
+    return true;
+  }
+  const yaml = headerWithBibliography('', path);
+  if (!yaml) return false;
+  tr.insert(0, fm.create(null, schema.text(yaml)));
+  return true;
+}
+
 class PickerView {
   private readonly dom: HTMLElement;
-  private items: { entry: BibEntry; el: HTMLElement }[] = [];
+  private items: Option[] = [];
   private active = 0;
   private shown: PickerState | null = null;
   private readonly off: () => void;
+  /** The library's matches for the query shown, once they come, and which asking is the latest. */
+  private library: { query: string; label: string; items: ReferenceMatch[] } | null = null;
+  private asking = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private nextPending = 0;
 
-  constructor(private readonly view: EditorView, private readonly bib: Bibliography) {
+  constructor(private readonly view: EditorView, private readonly bib: Bibliography, private readonly ctx: EditorContext) {
     this.dom = document.createElement('div');
     this.dom.className = 'citation-picker';
     this.dom.dataset.testid = 'citation-picker';
@@ -316,38 +382,86 @@ class PickerView {
     const changed = !p || !this.shown || p.query !== this.shown.query || p.from !== this.shown.from;
     this.shown = p;
     if (!p) return this.hide();
-    if (changed) this.fill(p);
-    if (!this.items.length) return this.hide();
-    const at = view.coordsAtPos(p.from);
+    if (changed) {
+      this.ask(p);
+      this.fill(p);
+    }
+    this.place(p);
+  }
+
+  private place(p: PickerState) {
+    if (!this.items.length) {
+      this.dom.style.display = 'none';
+      return;
+    }
+    const at = this.view.coordsAtPos(p.from);
     this.dom.style.display = '';
     this.dom.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - this.dom.offsetWidth - 8))}px`;
     const below = at.bottom + 4;
     this.dom.style.top = below + this.dom.offsetHeight > window.innerHeight - 8 ? `${Math.max(4, at.top - this.dom.offsetHeight - 4)}px` : `${below}px`;
   }
 
-  private fill(p: PickerState) {
-    this.dom.replaceChildren();
-    this.active = 0;
-    this.items = this.bib.search(p.query).map((entry, i) => {
-      const el = document.createElement('div');
-      el.className = 'citation-option';
-      el.setAttribute('role', 'option');
-      el.dataset.testid = `citation-option:${entry.key}`;
-      const who = document.createElement('span');
-      who.className = 'citation-option-label';
-      who.textContent = describeEntry(entry) || entry.key;
-      const key = document.createElement('span');
-      key.className = 'citation-option-key';
-      key.textContent = `@${entry.key}`;
-      el.append(who, key);
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        this.active = i;
-        this.pick();
-      });
-      return { entry, el };
+  /** Ask the library for the query, once typing rests; what comes back is shown if it is still the query. */
+  private ask(p: PickerState) {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const refs = this.ctx.references;
+    if (this.library?.query !== p.query) this.library = null;
+    if (!refs || p.query.length < LIBRARY_MIN || this.library) return;
+    const asking = ++this.asking;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void refs.search(p.query, this.bib.citeFile()).then((r) => {
+        if (asking !== this.asking || this.view.isDestroyed) return;
+        this.library = { query: p.query, label: r.label, items: r.items.filter((m) => !(m.key && this.bib.entries.has(m.key))) };
+        const now = this.shown;
+        if (now && now.query === p.query) {
+          this.fill(now);
+          this.place(now);
+        }
+      }, () => undefined);
+    }, LIBRARY_WAIT_MS);
+  }
+
+  private option(label: string, key: string, testid: string, i: number): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'citation-option';
+    el.setAttribute('role', 'option');
+    el.dataset.testid = testid;
+    const who = document.createElement('span');
+    who.className = 'citation-option-label';
+    who.textContent = label;
+    const k = document.createElement('span');
+    k.className = 'citation-option-key';
+    k.textContent = key;
+    el.append(who, k);
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.active = i;
+      this.pick();
     });
-    for (const it of this.items) this.dom.append(it.el);
+    return el;
+  }
+
+  private fill(p: PickerState) {
+    const was = this.items[this.active];
+    this.dom.replaceChildren();
+    const own: Option[] = this.bib.search(p.query).map((entry, i) => ({ entry, el: this.option(describeEntry(entry) || entry.key, `@${entry.key}`, `citation-option:${entry.key}`, i) }));
+    const lib = this.library?.query === p.query ? this.library : null;
+    const theirs: Option[] = (lib?.items ?? []).map((match, j) => ({ match, el: this.option(describeMatch(match) || match.id, match.key ? `@${match.key}` : '', `citation-library:${match.id}`, own.length + j) }));
+    this.items = [...own, ...theirs];
+    for (const it of own) this.dom.append(it.el);
+    if (theirs.length) {
+      const head = document.createElement('div');
+      head.className = 'citation-picker-heading';
+      head.dataset.testid = 'citation-library-heading';
+      head.textContent = lib!.label ? `From ${lib!.label}` : 'From your library';
+      this.dom.append(head);
+      for (const it of theirs) this.dom.append(it.el);
+    }
+    // The one chosen stays chosen when the library's matches come in below.
+    const keep = was ? this.items.findIndex((it) => (was.entry ? it.entry === was.entry : it.match?.id === was.match?.id)) : -1;
+    this.active = keep >= 0 ? keep : 0;
     this.highlight();
   }
 
@@ -360,6 +474,8 @@ class PickerView {
   }
 
   private hide() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
     this.dom.style.display = 'none';
     this.items = [];
   }
@@ -381,7 +497,7 @@ class PickerView {
     }
     if (e.key === 'Escape') {
       const p = this.shown;
-      if (p) this.view.dispatch(this.view.state.tr.setMeta(pickerKey, { dismiss: p.from }));
+      if (p) this.view.dispatch(this.view.state.tr.setMeta(pickerKey, { dismiss: p.from } satisfies PickerMeta));
       return true;
     }
     return false;
@@ -389,24 +505,64 @@ class PickerView {
 
   private pick() {
     const p = this.shown;
-    const entry = this.items[this.active]?.entry;
-    if (!p || !entry) return;
-    const { state } = this.view;
-    const type = state.schema.nodes[CITE]!;
-    const dash = state.doc.textBetween(p.from, p.from + 1) === '-' ? '-' : '';
-    const tr = state.tr;
-    if (p.bracketed) {
-      tr.insertText(`${dash}${citeKey(entry.key)}`, p.from, p.to);
-    } else {
-      const from = p.from + dash.length;
-      tr.replaceWith(from, p.to, type.create({ text: citeKey(entry.key) }, null, state.doc.resolve(from).marks()));
-      tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(p.to)));
-    }
-    this.view.dispatch(tr.scrollIntoView());
+    const it = this.items[this.active];
+    if (!p || !it) return;
+    if (it.match) return this.pickFromLibrary(p, it.match);
+    this.view.dispatch(this.cite(this.view.state.tr, p, it.entry.key).scrollIntoView());
     this.hide();
   }
 
+  /** The citation of `key` in place of what was typed from `from` to `to` (positions in `tr.doc` as it is now). */
+  private cite(tr: Transaction, p: { from: number; to: number; bracketed: boolean }, key: string): Transaction {
+    const type = tr.doc.type.schema.nodes[CITE]!;
+    const dash = tr.doc.textBetween(p.from, p.from + 1) === '-' ? '-' : '';
+    // Only this replacement maps `to`: steps already in the transaction (the header, 0172) were before it was found.
+    const start = tr.steps.length;
+    if (p.bracketed) {
+      tr.insertText(`${dash}${citeKey(key)}`, p.from, p.to);
+    } else {
+      const from = p.from + dash.length;
+      tr.replaceWith(from, p.to, type.create({ text: citeKey(key) }, null, tr.doc.resolve(from).marks()));
+      tr.setSelection(TextSelection.create(tr.doc, tr.mapping.slice(start).map(p.to)));
+    }
+    return tr;
+  }
+
+  /** An item of the library: its entry put in the bibliography first, then cited where its key was typed, if that is still there. */
+  private pickFromLibrary(p: PickerState, match: ReferenceMatch) {
+    const refs = this.ctx.references;
+    if (!refs) return;
+    const pending: Pending = { id: ++this.nextPending, from: p.from, to: p.to, typed: this.view.state.doc.textBetween(p.from, p.to), bracketed: p.bracketed };
+    this.view.dispatch(this.view.state.tr.setMeta(pickerKey, { pending, dismiss: p.from } satisfies PickerMeta));
+    this.hide();
+    const settle = (tr: Transaction) => tr.setMeta(pickerKey, { settled: pending.id } satisfies PickerMeta);
+    void refs.cite(match.id, this.bib.citeFile()).then(({ key, file }) => {
+      if (this.view.isDestroyed) return;
+      const now = pickerKey.getState(this.view.state)?.pending.find((x) => x.id === pending.id);
+      const { state } = this.view;
+      if (!now || now.from > now.to || state.doc.textBetween(now.from, now.to) !== now.typed) {
+        this.view.dispatch(settle(state.tr));
+        return;
+      }
+      const tr = state.tr;
+      // The header first, if it does not name the file the entry went into: positions after it are mapped.
+      if (!this.bib.files.includes(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
+        this.ctx.ui.notify?.(`${match.title || key} is in ${file}: add it to the header’s bibliography to cite it.`, 'warn');
+      }
+      this.cite(tr, { from: tr.mapping.map(now.from, 1), to: tr.mapping.map(now.to, -1), bracketed: now.bracketed }, key);
+      // The header is kept from what is typed in the page; naming the bibliography there is done on purpose.
+      this.view.dispatch(settle(tr).setMeta(DELIBERATE_EDIT, true).scrollIntoView());
+      void this.bib.refresh(this.view.state.doc, 0);
+    }).catch((e: unknown) => {
+      if (this.view.isDestroyed) return;
+      this.view.dispatch(settle(this.view.state.tr));
+      this.ctx.ui.notify?.(e instanceof Error ? e.message : String(e), 'warn');
+    });
+  }
+
   destroy() {
+    if (this.timer) clearTimeout(this.timer);
+    this.asking++;
     this.off();
     this.dom.remove();
   }
@@ -420,19 +576,23 @@ export function citationPlugins(ctx: EditorContext): Plugin[] {
     new Plugin<PickerPluginState>({
       key: pickerKey,
       state: {
-        init: () => ({ open: null, dismissed: null }),
+        init: () => ({ open: null, dismissed: null, pending: [] }),
         apply(tr, prev, _old, state) {
-          const meta = tr.getMeta(pickerKey) as { dismiss: number } | undefined;
+          const meta = tr.getMeta(pickerKey) as PickerMeta | undefined;
           let dismissed = prev.dismissed;
-          if (meta) dismissed = meta.dismiss;
+          if (meta?.dismiss !== undefined) dismissed = meta.dismiss;
           else if (dismissed !== null && tr.docChanged) dismissed = tr.mapping.map(dismissed);
+          // Picks waiting for the library, followed through every edit (what is typed just before or after them stays out).
+          let pending = tr.docChanged ? prev.pending.map((x) => ({ ...x, from: tr.mapping.map(x.from, 1), to: tr.mapping.map(x.to, -1) })) : prev.pending;
+          if (meta?.pending) pending = [...pending, meta.pending];
+          if (meta?.settled !== undefined) pending = pending.filter((x) => x.id !== meta.settled);
           // Opened by one's own typing, and kept open while the typed key goes on.
-          if (!prev.open && (!tr.docChanged || ctx.isRemote(tr))) return { open: null, dismissed };
+          if (!prev.open && (!tr.docChanged || ctx.isRemote(tr))) return { open: null, dismissed, pending };
           if (prev.open && !tr.docChanged && !tr.selectionSet && !meta) return prev;
-          return { open: pickerFor(state, dismissed), dismissed };
+          return { open: pickerFor(state, dismissed), dismissed, pending };
         },
       },
-      view: (view) => (picker = new PickerView(view, bib)),
+      view: (view) => (picker = new PickerView(view, bib, ctx)),
       props: {
         handleKeyDown(view, e) {
           if (picker?.key(e)) {

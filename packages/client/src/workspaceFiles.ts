@@ -3,10 +3,27 @@
 // pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.
-import type { WorkspaceFiles } from '@kuraa/editor-kit';
+import type { EditorReferences, WorkspaceFiles } from '@kuraa/editor-kit';
 import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
+
+/** The reference library the workspace cites from (0172), through the host, with this person's key. */
+export function workspaceReferences(api: HostApi, by: () => { name: string; email: string }): EditorReferences {
+  return {
+    async search(text, file) {
+      const r = await api.searchReferences(text, file).catch(() => ({ items: [], source: undefined, reason: undefined }));
+      return { label: r.source?.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
+    },
+    async cite(id, file) {
+      try {
+        return await api.cite(id, file, by());
+      } catch (e) {
+        throw new Error(e instanceof ApiError ? e.message : String(e), { cause: e });
+      }
+    },
+  };
+}
 
 export interface DisposableFiles extends WorkspaceFiles {
   /** Let go of the images' addresses. */

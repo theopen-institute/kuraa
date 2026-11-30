@@ -211,10 +211,13 @@ next, ↑ from a title back into the one before, and ↗ opens one on its own ([
 Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
 for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
-A second document can be **beside** the one open (or beside a folder's view), both written in: **Open beside** on a
-file's menu or the ⋯ menu, drag a document from the file tree onto the pane, or choose one in it by a few letters of its
-title. **⇄** swaps it with the document open; ⌥⌘B (Ctrl+Alt+B) shows the pane or puts it away; drag the divider to share
-the page ([0178](docs/decisions/0178-a-document-beside.md)).
+The main area is **panes with tabs**, split as you like. A click in the file tree opens a document in the pane you are
+working in, as a preview (its tab's title in italics) that the next click takes the place of, until you write in it or
+double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
+**Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
+pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
+document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes are kept in this browser,
+for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file

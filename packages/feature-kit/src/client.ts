@@ -1060,7 +1060,7 @@ export interface FeatureDocumentContext extends FeatureClientContext {
 }
 
 /** Where a panel is drawn (FeaturePanel.place). */
-export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot' | 'beside';
+export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot';
 
 /** A panel the feature draws: beside the open document, or about the workspace. */
 export interface FeaturePanel {
@@ -1091,13 +1091,6 @@ export interface FeaturePanel {
    * - `foot` (0120): a document's panel in a strip at the foot of the page,
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
-   *
-   * - `beside` (0178): a second pane, sharing the main area with what is shown
-   *   there (a document, a folder's view) side by side, the divider between
-   *   them dragged to size it; one at a time, all of it the panel's own (no
-   *   heading of the client's), open beside a `side` panel. A `workspace`
-   *   panel: it stays as documents are opened and folders shown. Not while
-   *   the page is alone, nor where the window is too narrow for two.
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.
@@ -1183,6 +1176,13 @@ export interface FeatureSettingsPanel {
   inline?: boolean;
   mount(element: HTMLElement, ctx: FeatureClientContext): () => void;
 }
+
+/**
+ * What a drag of a workspace file within the page carries (0161, 0178): `{ kind: FILE_DRAG, path }`, as Pragmatic
+ * drag and drop's data, kept in the page. A navigation view's rows carry it; the main area's panes take it (a file
+ * dropped on a pane opens there, or in a new pane beside it), as the sidebar's header does (to the top level).
+ */
+export const FILE_DRAG = 'kuraa-path';
 
 export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion'>): ClientFeature {
   return { apiVersion: FEATURE_API_VERSION, ...feature };

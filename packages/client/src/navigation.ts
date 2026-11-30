@@ -198,7 +198,9 @@ export function syncLines(link: WorkspaceLink): string[] {
  */
 export function connectionInfo(status: EditorStatus | null, hasDocument: boolean, link: WorkspaceLink | null): ConnectionInfo {
   const state: ConnectionInfo['state'] = hasDocument ? status?.connection ?? 'connecting' : !link ? 'connecting' : link.reachable ? 'connected' : 'disconnected';
-  const peers = hasDocument ? status?.peers ?? [] : [];
+  // You once, though the document is open in more than one pane (0178: each in its room).
+  const all = hasDocument ? status?.peers ?? [] : [];
+  const peers = all.filter((p, i) => !p.self || all.findIndex((q) => q.self) === i);
   const others = peers.filter((p) => !p.self);
   const label = hasDocument ? connectionLabel(state) : !link ? connectionLabel('connecting') : link.reachable ? S.connection.host : S.connection.noHost;
   const syncing = link ? syncLines(link) : [];

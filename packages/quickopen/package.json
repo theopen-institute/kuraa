@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts",
-    "./contract": "./src/contract.ts"
+    "./client": "./src/client.ts"
   },
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",

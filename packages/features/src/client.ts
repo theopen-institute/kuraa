@@ -18,7 +18,6 @@ import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
 import { oneTextClient } from '@kuraa/onetext/client';
-import { besideClient } from '@kuraa/beside/client';
 import { libraryClient } from '@kuraa/library/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
@@ -37,7 +36,6 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   sets: setsClient,
   subdocuments: subdocumentsClient,
   onetext: oneTextClient,
-  beside: besideClient,
   annotations: annotationsClient,
   code: codeClient,
   library: libraryClient,

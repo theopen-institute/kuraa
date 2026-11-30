@@ -338,8 +338,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
 
   // Panels (0082, 0089): one beside the document at a time, and any over it (the Outline).
   const side = shallowRef<OpenPanel | null>(null);
-  /** The second pane (0178), sharing the main area: one at a time. */
-  const beside = shallowRef<OpenPanel | null>(null);
   const over = shallowRef<OpenPanel[]>([]);
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
   function shown(open: OpenPanel | null): ShownPanel | null {
@@ -350,7 +348,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return { active, panel, asks: open.asks };
   }
   const sidePanel = computed(() => shown(side.value));
-  const besidePanel = computed(() => shown(beside.value));
   const overPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place !== 'dialog' && p.panel.place !== 'foot'));
   /** At the foot of the page (0120): a count, a status. */
   const footPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'foot'));
@@ -358,7 +355,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const dialogPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'dialog'));
   function panelOpen(feature: string, panel: string): boolean {
     const same = (s: ShownPanel | null) => s?.active.feature.id === feature && s.panel.id === panel;
-    return same(sidePanel.value) || same(besidePanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
+    return same(sidePanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
   }
   /** Ask for a panel: open it (beside the document, in place of the one there, or over it), or ask it again if it is open. */
   function askPanel(feature: string, panel: string) {
@@ -369,9 +366,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
       const was = over.value.find(same);
       over.value = was ? over.value.map((x) => (x === was ? { ...x, asks: x.asks + 1 } : x)) : [...over.value, { feature, panel, asks: 1 }];
-    } else if (spec.place === 'beside') {
-      const was = beside.value;
-      beside.value = was && same(was) && besidePanel.value ? { ...was, asks: was.asks + 1 } : { feature, panel, asks: 1 };
     } else {
       const was = side.value;
       side.value = was && same(was) && sidePanel.value ? { ...was, asks: was.asks + 1 } : { feature, panel, asks: 1 };
@@ -379,7 +373,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   function closePanel(feature: string, panel: string) {
     if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
-    if (beside.value?.feature === feature && beside.value.panel === panel) beside.value = null;
     over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
   }
   /** The workspace's search (0156): the first feature in use with one. Navigation draws its field, and shows what it finds. */
@@ -605,7 +598,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
-    sidePanel, besidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
+    sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,

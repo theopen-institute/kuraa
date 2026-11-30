@@ -74,6 +74,11 @@ const props = defineProps<{
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
   embedded?: boolean;
+  /**
+   * In the active pane (0178), where there are several: ⌘F finds in it. False: one of the other panes', which finds
+   * only while it has the focus. Absent: the only one.
+   */
+  active?: boolean;
 }>();
 const emit = defineEmits<{
   status: [status: EditorStatus];
@@ -855,7 +860,7 @@ function command(name: keyof FormatCommands): boolean {
 const onWritingKey = (e: KeyboardEvent) => {
   if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || dialogOpen()) return;
   // One of several (0148): only the one being written in finds.
-  if (props.embedded && !scroller.value?.contains(document.activeElement)) return;
+  if ((props.embedded || props.active === false) && !scroller.value?.contains(document.activeElement)) return;
   if (keyMatches(e, APP_KEYS.find) && openFind()) e.preventDefault();
 };
 onMounted(() => window.addEventListener('keydown', onWritingKey));

@@ -40,6 +40,8 @@ const emit = defineEmits<{
   notice: [text: string];
   /** Open this file and its Document settings. */
   documentSettings: [path: string];
+  /** Open this file to the side of the one open, in another pane (0178). */
+  side: [path: string];
   /** A new document was made by New file: it opens with the cursor in its title. */
   created: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
@@ -287,6 +289,8 @@ function menuItems(path: string, plus = false): ContextItem[] {
   if (kind === 'file') {
     const file = props.files.find((f) => f.path === path);
     return [
+      // Opened beside the open one, in the pane to its right (0178): opening it here is a click.
+      ...(file?.type ? [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }] : []),
       ...(file?.type ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
       ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
       { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },

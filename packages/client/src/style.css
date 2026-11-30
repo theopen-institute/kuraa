@@ -165,18 +165,55 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* A row's buttons show on hover, and while it has the keyboard's focus (not every folder around it). */
 
 .pane-centre { display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
-/* The main area and the pane beside it (0178), in navigation's next column: a row they share, the divider between. */
-.centre-row { display: flex; min-width: 0; min-height: 0; }
-/* Short of room (a side panel open too), the pane beside gives way first: the main area keeps 320px, or half. */
-.centre-row > .pane-centre { flex: 1 0 0; min-width: min(320px, 50%); }
-.centre-row > .feature-beside { flex: 0 1 var(--beside, 50%); min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
-.feature-beside-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.pane-divider { flex: 0 0 auto; width: 1px; position: relative; background: var(--border); cursor: col-resize; touch-action: none; }
-/* Easier to take hold of than it looks: 4px either side of its line. */
-.pane-divider::before { content: ''; position: absolute; inset: 0 -4px; z-index: 2; }
-.pane-divider:hover, .pane-divider.dragging, .pane-divider:focus-visible { background: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent); }
-/* While it is dragged, the text either side is not chosen by the pointer. */
-.centre-row:has(.pane-divider.dragging) { user-select: none; cursor: col-resize; }
+/* The main area's panes (0178): each placed by the layout, as shares of the area; the dividers between, over their edges. */
+.panes-area { position: relative; flex: 1; min-height: 0; }
+.pane-group { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; container-type: inline-size; }
+/* A narrow pane: the page's margins and the title made smaller, so the words fit. */
+@container (max-width: 480px) {
+  .editor-mount:not(.editor-mount-lines) { padding-left: 18px; padding-right: 18px; }
+  .prose h1.doc-title { font-size: 1.6em; }
+}
+.pane-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pane-empty { padding: 0 24px; text-align: center; font-size: 14px; }
+/* Easier to take hold of than it looks: 4px either side of its line, which is drawn in its middle. */
+.pane-divider { position: absolute; z-index: 20; touch-action: none; outline: none; }
+.pane-divider.row { width: 9px; margin-left: -4.5px; cursor: col-resize; }
+.pane-divider.column { height: 9px; margin-top: -4.5px; cursor: row-resize; }
+.pane-divider::before { content: ''; position: absolute; background: var(--border); }
+.pane-divider.row::before { top: 0; bottom: 0; left: 4px; width: 1px; }
+.pane-divider.column::before { left: 0; right: 0; top: 4px; height: 1px; }
+.pane-divider:hover::before, .pane-divider.dragging::before, .pane-divider:focus-visible::before { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* While one is dragged, the text either side is not chosen by the pointer. */
+.panes-area:has(.pane-divider.dragging) { user-select: none; }
+/* Where a drop would land: the pane, or the half of it a new pane would take. */
+.drop-zone { position: absolute; z-index: 30; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 6px; inset: 4px; transition: inset 0.12s; }
+.drop-zone.left { right: 50%; }
+.drop-zone.right { left: 50%; }
+.drop-zone.up { bottom: 50%; }
+.drop-zone.down { top: 50%; }
+@media (prefers-reduced-motion: reduce) { .drop-zone { transition: none; } }
+
+/* A pane's tabs, along its top (0178): quiet, the one shown marked; the active pane's marked more. */
+.tab-strip { display: flex; align-items: stretch; flex: 0 0 auto; height: 34px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.tab-strip-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab-strip-tabs::-webkit-scrollbar { display: none; }
+.tab { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 220px; padding: 0 6px 0 12px; border-right: 1px solid var(--border); color: var(--muted); font-size: 13px; cursor: pointer; user-select: none; }
+.tab:hover { color: var(--text); }
+.tab.shown { background: var(--surface); color: var(--text); }
+/* The shown tab joins its pane: its strip's line broken under it. */
+.tab.shown::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--surface); }
+.tab-strip.active .tab.shown { box-shadow: inset 0 2px 0 var(--accent); }
+.tab.preview .tab-title { font-style: italic; }
+.tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .file-icon { flex: 0 0 auto; }
+.tab-close { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
+.tab:hover .tab-close, .tab.shown .tab-close, .tab:focus-visible .tab-close { opacity: 1; }
+.tab-close:hover { color: var(--text); background: var(--selected); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab-strip-split { display: grid; place-items: center; flex: 0 0 auto; width: 34px; padding: 0; border: 0; border-left: 1px solid transparent; background: none; color: var(--muted); }
+.tab-strip-split:hover, .tab-strip-split:focus-visible { color: var(--text); background: var(--selected); }
+/* Clear of the button that shows the sidebar while it is hidden (0168), at the area's upper left. */
+.panes.nav-hidden .pane-group.at-left .tab-strip { padding-left: 38px; }
 .centre-stack, .editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .empty { margin: auto; color: var(--muted); }
 .loading { padding: 24px; color: var(--muted); }
@@ -308,8 +345,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .panes { --nav: 236px; }
   .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   .pane-right { display: none; }
-  /* Too narrow for two panes side by side (0178): the main area alone. */
-  .centre-row > .feature-beside, .centre-row > .pane-divider { display: none; }
+  /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
+  .pane-group:not(.active), .pane-divider { display: none !important; }
+  .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
@@ -976,7 +1014,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
 .app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel,
-.app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .feature-beside, .app.page-alone .pane-divider { display: none !important; }
+.app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .pane-divider, .app.page-alone .tab-strip, .app.page-alone .pane-group:not(.active) { display: none !important; }
+/* The page alone is the active pane's, all of the main area (0178). */
+.app.page-alone .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-menu-button:hover, .app.page-alone .document-menu-button:focus-visible { opacity: 1; }

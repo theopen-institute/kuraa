@@ -40,16 +40,30 @@ export class ZoteroApi {
   }
 
   /** GET a path with a query; 304 is an answer (with no body), any other failure throws in words. */
-  async get<T>(path: string, query: Record<string, string | number> = {}, headers: Record<string, string> = {}): Promise<Answer<T>> {
+  get<T>(path: string, query: Record<string, string | number> = {}, headers: Record<string, string> = {}): Promise<Answer<T>> {
     const url = new URL(this.base + path);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, String(v));
+    return this.send<T>('GET', url, headers);
+  }
+
+  /**
+   * POST JSON to a path (0173, step 3: writing). `writeToken`: Zotero's Zotero-Write-Token, so a request sent again
+   * after a lost answer is not done twice. A failure throws in words; 412 (changed meanwhile) among them.
+   */
+  post<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<Answer<T>> {
+    return this.send<T>('POST', new URL(this.base + path), { 'Content-Type': 'application/json', ...headers }, JSON.stringify(body));
+  }
+
+  private async send<T>(method: 'GET' | 'POST', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.backoffUntil - Date.now();
       if (wait > 0) await this.sleep(wait);
       let r: Response;
       try {
         r = await this.fetch(url, {
+          method,
           headers: { 'Zotero-API-Key': this.key, 'Zotero-API-Version': '3', ...headers },
+          ...(body !== undefined ? { body } : {}),
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
       } catch (e) {
@@ -66,16 +80,18 @@ export class ZoteroApi {
       const total = r.headers.get('total-results');
       const meta = { status: r.status, version: version === null ? null : Number(version), total: total === null ? null : Number(total) };
       if (r.status === 304) return { ...meta, body: null as T };
-      if (!r.ok) throw new Error(await problem(r));
+      if (!r.ok) throw new Error(await problem(r, method));
       return { ...meta, body: (await r.json()) as T };
     }
   }
 }
 
 /** What a failed answer means, for people. */
-async function problem(r: Response): Promise<string> {
+async function problem(r: Response, method = 'GET'): Promise<string> {
   const said = (await r.text().catch(() => '')).trim().slice(0, 200);
+  if (r.status === 403 && method !== 'GET') return 'Zotero did not let this API key change this library: give it write access in Zotero’s settings.';
   if (r.status === 403) return 'Zotero did not accept this API key, or it does not allow reading this library.';
+  if (r.status === 412) return 'The note changed in Zotero meanwhile.';
   if (r.status === 404) return 'Zotero has no such library, or this API key cannot reach it.';
   if (r.status === 429 || r.status === 503) return 'Zotero asked Kuraa to wait: try again in a few minutes.';
   return `Zotero answered ${r.status}${said ? `: ${said}` : ''}.`;

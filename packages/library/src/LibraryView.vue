@@ -191,6 +191,28 @@ function folderOpen(): string {
   return p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
 }
 
+/** The Markdown document open, from which a new note can be made. */
+const opened = ref(props.ctx.selected());
+const offSelected = props.ctx.onChange(() => (opened.value = props.ctx.selected()));
+onBeforeUnmount(offSelected);
+const openDocument = computed(() => (opened.value && /\.(md|markdown)$/i.test(opened.value) ? opened.value : null));
+const adding = ref(false);
+
+async function newNote(item: string) {
+  const path = openDocument.value;
+  if (!path) return;
+  adding.value = true;
+  try {
+    const r = await refs!.newNote(item, path);
+    props.ctx.notify(S.noteAdded(r.note.title || S.untitledNote), 'info');
+    if (selected.value === item) notes.value = (await refs!.notes(item)).notes;
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    adding.value = false;
+  }
+}
+
 async function copyNote(id: string) {
   copying.value = true;
   try {
@@ -416,6 +438,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
                   <button type="button" class="primary" :disabled="citing" :title="S.citeTitle" data-testid="library-cite" @click="cite(it.id)">{{ S.cite }}</button>
                   <a v-if="details.openIn" class="library-link" :href="details.openIn" data-testid="library-open-in">{{ S.openIn(details.source.label) }}</a>
                 </div>
+                <!-- A new note on it, made from the document open (it only adds to Zotero). -->
+                <button v-if="openDocument" type="button" class="library-link" :disabled="adding" :title="S.newNoteTitle(details.source.label)" data-testid="library-new-note" @click="newNote(it.id)">{{ adding ? S.adding : S.newNote }}</button>
               </template>
               <p v-else class="muted">{{ S.loading }}</p>
             </div>

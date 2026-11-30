@@ -61,7 +61,7 @@ export function zoteroSource(o: ApiOptions = {}): ReferenceSource {
     credential: {
       label: 'API key',
       placeholder: 'P9NiFoyLeZu2bZNvvuQPDWsd',
-      help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” (and read access to the groups you cite from), and leave write access off: Kuraa only reads your library. The key is kept on this computer alone, never in a workspace.',
+      help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access” (and read access to the groups you cite from). Write access is needed only to add notes to Zotero from Kuraa; without it, Kuraa only reads. The key is kept on this computer alone, never in a workspace.',
     },
     connect: (key) => connectZotero(key, o),
     open: (key, library, ctx) => new ZoteroLibrary(key.trim(), library, ctx, o),

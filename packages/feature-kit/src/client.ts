@@ -663,6 +663,8 @@ export interface ReferenceService {
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */
   copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
+  /** A new note on an item, made from a document (it only adds): rejects, saying why, where the key may not write or the document holds what a note cannot. */
+  newNote(item: string, path: string): Promise<{ note: ReferenceNoteView }>;
   /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

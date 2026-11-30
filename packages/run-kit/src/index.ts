@@ -787,6 +787,14 @@ export interface ReferenceNoteRead {
   lost: string[];
 }
 
+/** How a document's citations are named at a source, for a note written from it (0173, step 3). */
+export interface ReferenceNoteWriting {
+  /** An item's address by the key the document cites it by; null where it is not from the source. */
+  uriOf(key: string): string | null;
+  /** An item's CSL JSON by its address, where known: for the note's citations to show. */
+  itemData?(uri: string): CslItem | undefined;
+}
+
 /** How a page of a library's items is chosen (0173, step 2). */
 export interface ReferenceQuery {
   /** Only those in this collection; null or absent: the whole library. */
@@ -822,6 +830,13 @@ export interface ReferenceLibrary {
    * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.
    */
   note?(id: string, keyOf: (uri: string) => string | null): Promise<ReferenceNoteRead | null>;
+  /**
+   * A new note added at the source (0173, step 3: it only adds), on an item (its address) or on its own, made from a
+   * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,
+   * nothing is sent and that is said (`cannot`, in words). Throws, in words, where the source refuses it (a
+   * credential that may not write). Absent in a source written before it.
+   */
+  addNote?(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }>;
   close(): void;
 }
 

@@ -162,6 +162,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       notes: (item) => api.value.referenceNotes(item),
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
+      newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
       onChange: (fn) => {
         window.addEventListener(REFERENCES_CHANGED, fn);
         return () => window.removeEventListener(REFERENCES_CHANGED, fn);

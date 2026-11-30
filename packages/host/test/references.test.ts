@@ -29,10 +29,12 @@ const ITEMS = [
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
 const NOTE = 'http://refs.test/items/NOTE';
+/** What the test source was asked to add as notes. */
+const ADDED: { library: string; parent: string | null; markdown: string; okafor: string | null; data: unknown }[] = [];
 /** The group's: one item. */
 const GROUP = [item('HALE', article('Hale', 2019, 'Harbours'))];
 const LIBRARIES = [
-  { id: 'lib/1', name: 'My Library', read: true, notes: false, write: false },
+  { id: 'lib/1', name: 'My Library', read: true, notes: true, write: true },
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
 ];
 
@@ -78,6 +80,12 @@ function testSource(): ReferenceSource {
           const key = keyOf(ITEMS[1]!.id);
           const markdown = `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.\n`;
           return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: 9 }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [] };
+        },
+        // A new note: what it was asked to add, and how its citations were named; refused where a note cannot hold it.
+        async addNote(parent, markdown, w) {
+          if (markdown.includes('[^')) return { cannot: ['a footnote'] };
+          ADDED.push({ library, parent, markdown, okafor: w.uriOf('okafor2020'), data: w.itemData?.(ITEMS[1]!.id)?.title });
+          return { note: { id: 'http://refs.test/items/NEW1', parent, title: 'Paper', version: 10 } };
         },
         close() {},
       };
@@ -258,6 +266,29 @@ describe('reference libraries on a host', () => {
     // Copied again: a document of its own beside the first.
     expect(((await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json()) as { path: string }).path).toBe('notes/reading-notes-2.md');
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('adds a new note on an item from a document (it only adds), its title first, its citations by address; refused where it cannot be', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown [@okafor2020].\n');
+    ADDED.length = 0;
+    const r = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { note: { title: string } }).note.title).toBe('Paper');
+    expect(ADDED).toEqual([{ library: 'lib/1', parent: ITEMS[0]!.id, markdown: '# Paper\n\nAs shown [@okafor2020].\n', okafor: ITEMS[1]!.id, data: 'Borders' }]);
+
+    // A group the key may not write in: refused, saying how to allow it.
+    const group = await post('/api/references/note/new', { item: GROUP[0]!.id, file: 'paper.md', by: ANA });
+    expect(group.status).toBe(403);
+    expect(((await group.json()) as { error: string }).error).toMatch(/may not add notes to Refuge group/);
+    // What a note cannot hold: nothing sent, and why.
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nA footnote.[^1]\n\n[^1]: Here.\n');
+    const cannot = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
+    expect(cannot.status).toBe(422);
+    expect(((await cannot.json()) as { error: string }).error).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
+    expect(ADDED).toHaveLength(1);
   }, 30_000);
 
   it('adds to the bibliography a document names, and refuses one that is not a CSL JSON list', async () => {

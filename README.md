@@ -129,8 +129,9 @@ marked. With your Zotero API key added under Settings › Components › Referen
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
 with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections,
-an item's details, **Cite** at the cursor, **Open in Zotero**) and offers to update cited entries that have
-changed in Zotero
+an item's details, **Cite** at the cursor or by dragging, **Open in Zotero**, an item's notes read and opened
+in the workspace as a copy, a new note made from the document open) and offers to update cited entries that
+have changed in Zotero
 ([decision 0173](docs/decisions/0173-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo

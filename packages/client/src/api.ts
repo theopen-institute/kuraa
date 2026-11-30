@@ -398,6 +398,9 @@ export class HostApi {
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
   }
+  newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
+    return this.json<{ note: ReferenceNoteView }>('/api/references/note/new', { method: 'POST', body: JSON.stringify({ item, file, by }) });
+  }
   updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
     return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });
   }

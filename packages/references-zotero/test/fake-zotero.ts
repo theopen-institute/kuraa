@@ -40,6 +40,9 @@ export class FakeZotero {
   readonly asked: string[] = [];
   /** Answers to give before the real one (a 429, say), by path. */
   readonly refusals: { status: number; headers?: Record<string, string> }[] = [];
+  /** What was written, in order: the library, the write token, the objects. */
+  readonly posted: { library: string; token: string | null; objects: Record<string, unknown>[] }[] = [];
+  private made = 0;
 
   /** Add or change an item, as an edit in Zotero does: the library's version goes up. */
   put(library: string, item: Omit<FakeItem, 'version'>): void {
@@ -84,6 +87,23 @@ export class FakeZotero {
       return json({ key: this.key, userID: this.userID, username: 'ana', access: { user: this.access, groups } });
     }
     if (path === `/users/${this.userID}/groups`) return json(this.groups.map((g) => ({ id: g.id, data: { name: g.name } })), { 'total-results': String(this.groups.length) });
+    // Writing: new items, where the key may write in that library.
+    if ((init?.method ?? 'GET') === 'POST') {
+      const pm = /^\/((?:users|groups)\/\d+)\/items$/.exec(path);
+      if (!pm) return new Response('Not found', { status: 404 });
+      const library = pm[1]!;
+      const may = library.startsWith('users/') ? this.access.write : this.groups.some((g) => `groups/${g.id}` === library && g.write);
+      if (!may) return new Response('Write access denied', { status: 403 });
+      const objects = JSON.parse(String(init?.body)) as Record<string, unknown>[];
+      this.posted.push({ library, token: headers.get('zotero-write-token'), objects });
+      const successful: Record<string, { key: string; version: number }> = {};
+      objects.forEach((o, i) => {
+        const key = `NEW${String(++this.made).padStart(5, '0')}`;
+        this.put(library, { key, itemType: String(o.itemType), ...(typeof o.parentItem === 'string' ? { parentItem: o.parentItem } : {}), ...(typeof o.note === 'string' ? { note: o.note } : {}) });
+        successful[String(i)] = { key, version: this.version };
+      });
+      return json({ successful, unchanged: {}, failed: {} });
+    }
     const m = /^\/((?:users|groups)\/\d+)\/(items|deleted|collections)$/.exec(path);
     const lib = m ? this.libraries.get(m[1]!) : undefined;
     if (!m || !lib) return new Response('Not found', { status: 404 });

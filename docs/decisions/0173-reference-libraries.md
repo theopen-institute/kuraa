@@ -1,6 +1,6 @@
 # 0173 · Reference libraries
 
-**Status: steps 1 and 2 built** (citing from Zotero, and browsing it in the sidebar: see *Step 1, as built* and *Step 2, as built*); step 3 proposed.
+**Status: steps 1 and 2 built, step 3 in part** (citing from Zotero, browsing it in the sidebar, and its notes read, copied into the workspace and added from a document: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built so far*); editing a note in place and linking proposed.
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
@@ -238,6 +238,56 @@ compiles against either.
   marked where cited, an item whole, an entry that differs said and updated only when asked, its key
   kept), and a browser test in every engine (a collection chosen, an item's details, Cite at the cursor
   of the document last written in, an entry changed in the library updated from the foot).
+- **Drag and drop**, asked for after: an item dragged from the Library into a document is cited where it
+  lands (`REFERENCE_DRAG_TYPE` in `@kuraa/editor-kit`, the item's address; the Pandoc editor's drop
+  takes it as Cite takes the cursor); dropped anywhere else, it is its citation where the workspace has
+  one, else how it reads.
+
+### Step 3, as built so far
+
+The owner: *"add drag and drop from the panel, then move on to step 3"*. Built in the order below,
+each its own commit: the conversion, reading, a copy, and the first writing to Zotero, which only adds.
+Editing a note in place and linking, which change what is in Zotero, are still to come.
+
+- **The conversion** (`@kuraa/references-zotero/note`): a note read into the Pandoc schema by
+  ProseMirror's own DOM parser on a DOM of linkedom's, with rules for what Zotero's editor writes
+  (`span.math` and `pre.math`, `span.citation` by the workspace's keys, `span.highlight` and
+  `span.underline` with their `data-annotation`, `u`, colours, its `pre` without `code`, strikethrough
+  as a style), and written out by the format's serializer. Nested inline elements become one span
+  with everything they say (`[red]{.highlight data-annotation="…" style="color: #ff2020"}`). Back, the
+  format's parse is written as the HTML Zotero's editor saves (checked against its source: schema
+  version 10, saved as 9 without an underline annotation and as 8 without maths; `data-citation` and
+  `data-citation-items` as URI-encoded JSON, the latter with each cited item's CSL JSON, so Zotero shows
+  the citation). What one side cannot hold is said, never written as the nearest thing: a note's
+  aligned, indented or right-to-left paragraphs, merged or coloured cells, images, citations of items
+  none of your libraries has, a note from before Zotero kept versions or from a version unknown
+  (`lost`); a document's footnotes, divs, definition lists, raw text, citations in the running text or
+  of items not from your libraries, a code block's language, task boxes, other spans (`cannot`).
+  `roundTrip` says whether a note goes to a document and back unchanged: the check linking makes.
+  A span holds only plain text in the format's parser, so a highlight with markup, `$`, `&` or `@` in it
+  comes back as raw text: such a note can be copied, not linked.
+- **Reading**: the copy keeps each note's text (format 3; a copy of format 2 fetches its notes alone
+  again). `ReferenceLibrary.notes(item)` and `note(id, keyOf)`; the note given as Markdown and as
+  HTML drawn from the Markdown's own schema (`shown`: nothing of Zotero's HTML, so nothing that runs).
+  In the Library, an item's notes are listed in its details, each read below it on a click.
+- **Open in the workspace** (`POST /api/references/note/copy`): a document of its own in the folder of
+  the one open, a copy, not linked. What the note cites is put in the bibliography first, so its
+  citations are the workspace's own keys; its first line is the title in the header (and not again as
+  a heading); one commit, *Copy a note from Zotero: ‹title›*. What it leaves out is said.
+- **A new note** (`POST /api/references/note/new`, `ReferenceLibrary.addNote`): on an item, made from
+  the document open (**New note from this document** in its details). It only adds: nothing in Zotero
+  is changed. Its title is the note's first line; its citations are named by the workspace's
+  bibliography and carry their items' data. Where the document holds what a note cannot, nothing is sent
+  and the panel says what. Sent with a `Zotero-Write-Token`, so a request sent again after a lost answer
+  adds nothing twice. A key that may not write in that library is refused before anything is sent,
+  saying how to allow it. The key's help now says write access is needed only for this.
+- **Tests**: the conversion's (every kind of thing a note holds, both ways unchanged; nesting; what is
+  lost and what cannot be written; empty notes; versions), the copy's notes (kept, listed, read, drawn
+  safely, fetched again from an old copy), a new note (written as Zotero saves notes with a write token,
+  refused where a note cannot hold it or the key may not write), the host's (notes listed and read,
+  copied with their citations put in the bibliography, a new note from a document), and a browser test
+  in every engine (a note read in the Library, opened in the workspace, and the document made a new
+  note on its item).
 
 ### Zotero's notes, in two ways
 
@@ -426,15 +476,16 @@ says why, rather than guessing.
    when asked for (*3 cited entries changed in Zotero: Update*). Never on their own, as a change to the
    bibliography changes the rendered documents.
 3. **Notes and linked documents**, each a step of its own:
-   - **the conversion**, both ways, with its tests: Zotero's notes as they are saved (recorded from
+   - *Built.* **the conversion**, both ways, with its tests: Zotero's notes as they are saved (recorded from
      each schema version), converted to Markdown and back unchanged, and the Pandoc format's documents
      the same the other way;
-   - **reading** an item's notes in the panel, where the key may read notes;
+   - *Built.* **reading** an item's notes in the panel, where the key may read notes;
    - **editing in place**: the Zotero note kind, its room written to Zotero, the version precondition,
      the merge against the text last read, and what Zotero has not yet taken kept on this computer.
-     **New note** first (it only adds), then editing an existing note. It builds every part of writing
-     to Zotero that linking needs, with no git;
-   - **Open in the workspace**, one way, as a copy (no link);
+     **New note** first (it only adds: *built*, made from a document, see *Step 3, as built so far*),
+     then editing an existing note. It builds every part of writing to Zotero that linking needs, with
+     no git;
+   - *Built.* **Open in the workspace**, one way, as a copy (no link);
    - **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
      too…** and **Unlink** between the two ways.
 

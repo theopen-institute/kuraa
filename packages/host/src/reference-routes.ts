@@ -31,6 +31,8 @@
 //   GET    /api/references/notes         ?item=: its notes (each its address, first line, version)
 //   GET    /api/references/note          ?id=: one read: as Markdown, as safe HTML, what it cites, what a
 //                                        document cannot hold the same
+//   POST   /api/references/note/new      { item, file, by }: a new note on an item, made from a document
+//                                        (it only adds; refused, saying why, where a note cannot hold it)
 //   POST   /api/references/note/copy     { id, folder, by }: made a document of its own (a copy, not
 //                                        linked), what it cites put in the bibliography first
 import { existsSync } from 'node:fs';
@@ -44,6 +46,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
 import { pathForTitle, relativeTarget } from '@kuraa/kernel';
+import { pandocTitle } from '@kuraa/format-pandoc';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -452,6 +455,38 @@ export const referenceRoutes: Route[] = [
       return send(res, 200, { ...read, source: { id: l.source.id, label: l.source.label }, library: { id: l.info.id, name: l.info.name } });
     }
     throw new HttpError(404, 'None of your libraries switched on has that note.');
+  }),
+
+  route('POST', '/api/references/note/new', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ item: given('item'), file: given('file'), by: opaque }));
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await findItem(libs, b.item);
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
+    const l = libs.find((x) => x.source.id === found.source.id && x.info.id === found.library.id)!;
+    if (!l.lib.addNote) throw new HttpError(409, `${l.source.label} cannot be given notes here.`);
+    if (!l.info.write) throw new HttpError(403, `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again under Settings › Components › Reference libraries.`);
+    const path = host.relPath(b.file);
+    if (!/\.(md|markdown)$/i.test(path)) throw new HttpError(400, 'A note is made from a Markdown document.');
+    const text = await textOf(host, path);
+    if (text === null) throw new HttpError(404, `${path} is not there.`);
+    // Its title is the note's first line, as Zotero names notes; its header is not part of the note.
+    const title = pandocTitle.read(text);
+    const bodyText = text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, '').replace(/^\s*\n/, '');
+    const markdown = `${title ? `# ${title}\n\n` : ''}${bodyText}`;
+    // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for Zotero to show.
+    const cited = await citedIn(host);
+    const byKey = new Map<string, Cited>();
+    for (const c of cited) if (c.source === l.source.id && !byKey.has(c.key)) byKey.set(c.key, c);
+    const data = new Map<string, CslItem>();
+    for (const c of byKey.values()) {
+      if (!markdown.includes(`@${c.key}`) && !markdown.includes(`@{${c.key}}`)) continue;
+      const f = await findItem(libs, c.id, c.source);
+      data.set(c.id, f?.item.csl ?? c.entry);
+    }
+    const r = await l.lib.addNote(found.item.id, markdown, { uriOf: (key) => byKey.get(key)?.id ?? null, itemData: (uri) => data.get(uri) });
+    if ('cannot' in r) throw new HttpError(422, `Not sent to ${l.source.label}: the document holds what a note cannot: ${r.cannot.join('; ')}.`);
+    send(res, 200, { note: r.note });
   }),
 
   route('POST', '/api/references/note/copy', async ({ host, req, res }) => {

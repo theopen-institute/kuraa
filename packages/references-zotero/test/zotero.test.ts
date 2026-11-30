@@ -221,6 +221,42 @@ describe('an item’s notes (0173, step 3)', () => {
   });
 });
 
+describe('a new note (0173, step 3: it only adds)', () => {
+  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const HALL = 'http://zotero.org/users/4242/items/AAAA1111';
+  const w = { uriOf: (key: string) => (key === 'hall2017' ? HALL : null), itemData: () => undefined };
+
+  it('is added on an item as Zotero’s editor saves notes, with a write token, and is then in the copy', async () => {
+    z.access.write = true;
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    const lib = open();
+    await lib.update();
+    const r = await lib.addNote!(HALL, '# Thoughts\n\nOn **refuge** [@hall2017, p. 3].\n', w);
+    expect('note' in r && r.note).toMatchObject({ parent: HALL, title: 'Thoughts' });
+    expect(z.posted).toHaveLength(1);
+    expect(z.posted[0]!.token).toMatch(/^[0-9a-f]{32}$/);
+    expect(z.posted[0]!.objects[0]).toMatchObject({ itemType: 'note', parentItem: 'AAAA1111', note: expect.stringMatching(/^<div data-schema-version="8">\n<h1>Thoughts<\/h1>\n<p>On <strong>refuge<\/strong> <span class="citation"/) });
+    expect((await lib.notes!(HALL)).map((n) => n.title)).toEqual(['Thoughts']);
+  });
+
+  it('is not sent where the document holds what a note cannot, and says what', async () => {
+    z.access.write = true;
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    const lib = open();
+    await lib.update();
+    const r = await lib.addNote!(HALL, 'A footnote.[^1]\n\n[^1]: Here.\n\nAnd [@smith1999].\n', w);
+    expect(r).toEqual({ cannot: expect.arrayContaining(['a footnote', 'a citation of @smith1999, which is not from your libraries']) });
+    expect(z.posted).toEqual([]);
+  });
+
+  it('is refused, in words, where the key may not write', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    const lib = open();
+    await lib.update();
+    await expect(lib.addNote!(HALL, 'Hello.\n', w)).rejects.toThrow(/give it write access/);
+  });
+});
+
 describe('an item’s own citation key', () => {
   it('is Zotero’s field, else Better BibTeX’s line in Extra, else none', () => {
     expect(ownCitationKey({ citationKey: 'smith2020' })).toBe('smith2020');

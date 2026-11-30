@@ -10,9 +10,9 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceQuery } from '@kuraa/run-kit';
+import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
-import { noteTitle, noteToMarkdown } from './note.js';
+import { markdownToNote, noteTitle, noteToMarkdown } from './note.js';
 
 /** How many items one request fetches: the most Zotero gives. */
 const BATCH = 50;
@@ -364,6 +364,28 @@ export class ZoteroLibrary implements ReferenceLibrary {
       cites: read.cites,
       lost: read.lost,
     };
+  }
+
+  async addNote(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (parent !== null && !parent.startsWith(prefix)) throw new Error('That item is not in this library.');
+    const written = markdownToNote(markdown, w);
+    if (written.cannot.length) return { cannot: written.cannot };
+    if (!written.html) return { cannot: ['nothing: the document has no text'] };
+    // A token of its own, so the same note sent again after a lost answer is not added twice.
+    const token = randomBytes(16).toString('hex');
+    const r = await this.api.post<{ successful?: Record<string, { key?: string; version?: number }>; failed?: Record<string, { message?: string }> }>(
+      `/${this.library}/items`,
+      [{ itemType: 'note', note: written.html, tags: [], ...(parent ? { parentItem: parent.slice(prefix.length) } : {}) }],
+      { 'Zotero-Write-Token': token },
+    );
+    const failed = r.body?.failed?.['0'];
+    if (failed) throw new Error(`Zotero did not take the note: ${failed.message ?? 'no reason given'}.`);
+    const made = r.body?.successful?.['0'];
+    if (!made?.key || typeof made.version !== 'number') throw new Error('Zotero did not say it took the note.');
+    // The copy brought up to date, so it holds the note as Zotero has it.
+    await this.update().catch(() => undefined);
+    return { note: { id: this.address(made.key), parent, title: noteTitle(written.html), version: made.version } };
   }
 
   close(): void {

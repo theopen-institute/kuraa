@@ -29,6 +29,8 @@ export interface Stroke {
   points: { x: number; y: number; width: number }[];
   /** In a group anchored to typed text: its points relative to the anchor, not the page. */
   anchored: boolean;
+  /** The group it is in (its id), where it says. */
+  group?: string;
 }
 
 const COLOURS: Record<string, string> = {
@@ -100,7 +102,7 @@ export function strokesOf(blocks: readonly { type: string }[]): Stroke[] {
     const l = b as { type: string; parentId?: Parameters<typeof crdtKey>[0]; item?: { itemId: Parameters<typeof crdtKey>[0]; deletedLength: number; value?: { tool: number; color: number; thicknessScale: number; points: { x: number; y: number; width: number }[] } } };
     if (l.type !== 'sceneLineItem' || !l.item?.value || l.item.deletedLength) continue;
     const v = l.item.value;
-    out.push({ id: crdtKey(l.item.itemId), tool: v.tool, color: v.color, thicknessScale: v.thicknessScale, points: v.points, anchored: !!l.parentId && anchored.has(crdtKey(l.parentId)) });
+    out.push({ id: crdtKey(l.item.itemId), tool: v.tool, color: v.color, thicknessScale: v.thicknessScale, points: v.points, anchored: !!l.parentId && anchored.has(crdtKey(l.parentId)), ...(l.parentId ? { group: crdtKey(l.parentId) } : {}) });
   }
   return out;
 }

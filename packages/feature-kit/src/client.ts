@@ -58,6 +58,13 @@ export interface ClientFeature {
    * feature to take it has it.
    */
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
+  /**
+   * Header fields a past version restored keeps as the document has them now
+   * (0182: `document-id`, which links name the document by: a version from
+   * before it had one would take it away). A field the document does not have
+   * now is restored as the version had it.
+   */
+  restoreKeeps?: string[];
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
   /**
@@ -175,6 +182,8 @@ export interface LayoutContext extends FeatureClientContext {
   onChange(fn: () => void): () => void;
   /** The core's menu of workspaces (switch, add, sync, Settings), under an element. */
   workspaceMenu(at: HTMLElement): void;
+  /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
+  settings(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
   newMenu(at: HTMLElement): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
@@ -339,8 +348,25 @@ export interface NavigationContext extends FeatureClientContext {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
+/** The kinds of component Settings › Components has a tab for (0183). */
+export type ComponentKind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
+
+/**
+ * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
+ * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
+ * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ */
+export type SettingsPlace =
+  | { section: 'you' | 'document' | 'workspace' | 'host' }
+  | { section: 'components'; kind?: ComponentKind; id?: string };
+
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
+  /**
+   * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
+   * Not given by a core from before it.
+   */
+  openSettings?(place: SettingsPlace): void;
   /** The feature as the host says it stands for the open workspace (its settings among it). */
   status(): FeatureStatus;
   /** You, as the app knows you. */
@@ -412,9 +438,11 @@ export interface FeatureClientContext {
   showFolder?(folder: string, view?: string): boolean;
   /**
    * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
-   * it was. Not given by a core from before it.
+   * it was. Not given by a core from before it. A preview tab, as a file clicked in the file tree is, unless `keep`
+   * (0185: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
+   * shows it as a preview).
    */
-  showPage?(page: string, arg: Json): boolean;
+  showPage?(page: string, arg: Json, o?: { keep?: boolean }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
   shownPage?(): { page: string; arg: Json } | null;
   /**
@@ -874,8 +902,12 @@ export interface ReferenceService {
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
-  /** One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. */
-  file(item: string, key: string): Promise<Blob>;
+  /**
+   * One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. `progress`
+   * is told as it comes (bytes so far, and of how many where known; 0185), `signal` stops it. A core from before 0185
+   * tells nothing of its progress.
+   */
+  file(item: string, key: string, o?: { progress?(got: number, total: number | null): void; signal?: AbortSignal }): Promise<Blob>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */

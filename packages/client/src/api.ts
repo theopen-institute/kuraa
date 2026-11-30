@@ -421,7 +421,33 @@ export class HostApi {
   referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
   async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
   /** One of an item's files kept at its library (0179). */
-  async referenceFile(item: string, key: string) { return (await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`)).blob(); }
+  /** One of an item's files (0179), read as it comes, `progress` told how far (0185), stopped by `signal`. */
+  async referenceFile(item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}) {
+    const res = await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
+    const said = Number(res.headers.get('content-length'));
+    const total = res.headers.has('content-length') && Number.isFinite(said) ? said : null;
+    const type = res.headers.get('content-type') ?? '';
+    if (!res.body) return res.blob();
+    const reader = res.body.getReader();
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    let got = 0;
+    o.progress?.(0, total);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        got += value.length;
+        o.progress?.(got, total);
+      }
+    } catch (e) {
+      if (o.signal?.aborted) throw e;
+      throw new ApiError(0, `The file stopped coming: ${(e as Error).message}`);
+    }
+    // Shorter than it was said to be: the source failed midway.
+    if (total !== null && got < total) throw new ApiError(0, 'The file stopped coming before it was whole.');
+    return new Blob(pieces, { type });
+  }
   referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });

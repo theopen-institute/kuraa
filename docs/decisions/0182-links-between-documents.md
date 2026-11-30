@@ -121,9 +121,13 @@ id. A link to a file without an id stays as before, a relative path.
   document would lose its title too. Giving every document one at once would be the commit across the
   workspace that ids are there to avoid, of documents not everyone may change.
 - **A past version restored** is restored whole, its header too (restoring was refused, saying it was
-  done, wherever the header differed: it is an edit made on purpose now, `DELIBERATE_EDIT`). A version
-  from before the document had an id takes the id away, and links to it no longer find it: *open*, to
-  be decided (keeping the id a document has now through a restore, say).
+  done, wherever the header differed: it is an edit made on purpose now, `DELIBERATE_EDIT`), **but its
+  id**: a version from before the document had one (or with another, a copy's) would take it away, and
+  links to it would no longer find it. The owner, asked whether to keep the id the document has now
+  through a restore: *"yes, do that"*. A component says which header fields a restore keeps as they are
+  now (`ClientFeature.restoreKeeps`, new in the contract; Links: `document-id`), and the core restores
+  the version with them (`keepingFields`): only a field the document has now, the rest of the version
+  as it was, even a version with no header (given one holding the id alone).
 - **Copies.** A copy made outside the app carries its original's id. Two documents with one id: a link
   goes to the first by path (every device holding the same files choosing the same one), and says so
   when pointed at. Giving the copy an id of its own: a later step.

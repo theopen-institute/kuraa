@@ -136,6 +136,24 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId('set-head:due').click();
   await expect.poll(rowsIn(page)).toBe('report.md milk.md call-the-plumber.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: due\n      order: ascending\n');
+  // The same sort in the toolbar's Sort (0175): the other way, said as dates read (Call the plumber, with no date,
+  // last either way); by the title; then the folder's order again, as arranged.
+  await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort · Due ▲');
+  await page.getByTestId('set-sort-toggle').click();
+  await expect(page.getByTestId('set-sort-key')).toHaveValue('due');
+  await expect(page.getByTestId('set-sort-order').locator('option')).toHaveText(['Oldest first', 'Newest first']);
+  await page.getByTestId('set-sort-order').selectOption('descending');
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md call-the-plumber.md');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: due\n      order: descending\n');
+  await page.getByTestId('set-sort-key').selectOption('title');
+  await expect(page.getByTestId('set-sort-order').locator('option')).toHaveText(['A → Z', 'Z → A']);
+  await expect(page.getByTestId('set-sort-order')).toHaveValue('descending');
+  await expect.poll(rowsIn(page)).toBe('report.md call-the-plumber.md milk.md');
+  await page.getByTestId('set-sort-key').selectOption('');
+  await expect(page.getByTestId('set-sort-order')).toHaveCount(0);
+  await expect.poll(rowsIn(page)).toBe('call-the-plumber.md milk.md report.md');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('sort:');
+  await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
 
   // Due taken away: the column gone, every document's field as it was.
   await page.getByTestId('set-column-remove:due').click();

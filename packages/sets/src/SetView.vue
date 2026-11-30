@@ -19,6 +19,7 @@ import { isInnate, type DocumentSet, type Filter, type Property } from './set.js
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
+import SetSort from './SetSort.vue';
 import { setKnown } from './store.js';
 import { S } from './strings.js';
 
@@ -151,6 +152,7 @@ const summary = computed(() => S.summary(items.value.length, rows.value.length))
 // The toolbar's parts, open or not.
 const showFilters = ref(false);
 const showColumns = ref(false);
+const showSort = ref(false);
 function updateFilters(filters: Filter[], now: boolean) {
   change({ list: { filters } }, now);
 }
@@ -391,12 +393,10 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
       <div class="set-tools">
         <button type="button" :aria-expanded="showFilters" :class="{ on: set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
         <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
-        <span v-if="sortName" class="set-chip" data-testid="set-sorted">
-          {{ S.sortBy }}: {{ sortName }} · {{ set.list.sort!.descending ? S.descending : S.ascending }}
-          <button type="button" class="set-x" :title="S.folderOrder" :aria-label="S.folderOrder" data-testid="set-unsort" @click="change({ list: { sort: null } })">×</button>
-        </span>
+        <button type="button" :aria-expanded="showSort" :class="{ on: sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" />
+      <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" />
       <SetColumns v-if="showColumns" :set="set" :items="items" @update="updateColumns" />
 
       <div v-rows :class="['set-rows', { arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
@@ -528,10 +528,10 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-x:hover:not(:disabled) { color: var(--text); }
 .set-x:disabled { opacity: 0.35; cursor: default; }
 .set-link { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; justify-self: start; }
-.set-filters, .set-columns { display: grid; gap: 6px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+.set-filters, .set-sort, .set-columns { display: grid; gap: 6px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
 .set-filter, .set-column { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .set-filter-word { width: 3.5em; color: var(--muted); font-size: 12px; }
-.set-filters select, .set-filters input, .set-columns select, .set-columns input:not([type='checkbox']) { font: inherit; font-size: 12px; padding: 2px 4px; }
+.set-filters select, .set-filters input, .set-sort select, .set-columns select, .set-columns input:not([type='checkbox']) { font: inherit; font-size: 12px; padding: 2px 4px; }
 .set-help { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
 .set-column-name { width: 12em; }
 .set-column-default { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }

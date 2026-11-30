@@ -140,3 +140,40 @@ test('the sidebar put away (0168): by its keys or its button, a quiet button whe
   await expect(nav).toBeVisible();
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
+
+test('the strip down the sidebar\'s left (0173): the views and Search, one at a time, by click or arrow keys, kept on reload', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `strip-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Strip ${id}\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  const strip = page.getByTestId('sidebar-strip');
+  const files = strip.getByTestId('sidebar-view:files:files');
+  const search = strip.getByTestId('sidebar-view:search');
+  // The file tree first, Search after it; the file tree shown.
+  await expect(strip.getByRole('tab')).toHaveCount(2);
+  await expect(strip.getByRole('tab').nth(0)).toHaveAccessibleName('Files');
+  await expect(strip.getByRole('tab').nth(1)).toHaveAccessibleName('Search');
+  await expect(files).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await expect(page.getByTestId('search-input')).toHaveCount(0);
+
+  // A click: Search, its field in the files' place.
+  await search.click();
+  await expect(search).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('search-input')).toBeVisible();
+  await expect(page.getByTestId(`file:${path}`)).toBeHidden();
+  // ↑ and ↓ go from one to the next, showing it.
+  await search.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(files).toHaveAttribute('aria-selected', 'true');
+  await expect(files).toBeFocused();
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(search).toBeFocused();
+  await expect(page.getByTestId('search-input')).toBeVisible();
+
+  // Kept for this workspace on reload.
+  await page.reload();
+  await expect(page.getByTestId('sidebar-view:search')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('search-input')).toBeVisible();
+});

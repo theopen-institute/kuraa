@@ -1,7 +1,7 @@
 // Searching every file (⇧⌘F): by words, in any of their forms, the best files first
 // (0154), documents by their title, what is being typed found at once, and a result
-// opens its file at what was found; Match case for the text exactly as typed. The
-// field is the sidebar's, and what is found is shown in the file tree's place (0156).
+// opens its file at what was found; Match case for the text exactly as typed. Search
+// is a view in the sidebar's strip (0173): its field (0156), and what is found below it.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';
 
@@ -24,11 +24,12 @@ test('search finds words in every file and opens the file where they are', async
   const input = page.getByTestId('search-input');
   const panel = page.getByTestId('search-panel');
   await expect(input).toBeFocused();
-  // Nothing typed: the files. Something typed: what is found, in their place.
+  // Search's view, in the files' place; nothing typed, nothing found. Something typed: what is found.
+  await expect(page.getByTestId('sidebar-view:search')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(`file:${doc}`)).toBeHidden();
   await expect(panel).toHaveCount(0);
   await page.keyboard.type(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
-  await expect(page.getByTestId(`file:${doc}`)).toBeHidden();
   // The document by its title, the script by its name.
   await expect(panel.getByTestId(`search-file:${doc}`)).toContainText(`Kelp survey ${id}`);
   await expect(panel.getByTestId(`search-file:${script}`)).toContainText(`search-${id}.R`);
@@ -59,17 +60,26 @@ test('search finds words in every file and opens the file where they are', async
   await input.fill(`Urchins${id}`);
   await expect(panel.getByTestId('search-summary')).toHaveText('1 match in 1 file.');
 
-  // Escape: what was typed cleared, and the files again, as they were.
+  // Escape: what was typed cleared.
   await input.press('Escape');
   await expect(input).toHaveValue('');
   await expect(panel).toHaveCount(0);
-  await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
   // × clears it too.
   await input.fill(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
   await page.getByTestId('search-clear').click();
   await expect(panel).toHaveCount(0);
   await expect(input).toBeFocused();
+
+  // The files again from the strip, as they were; Search again, what was typed kept, and what it finds.
+  await input.fill(word);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await page.getByTestId('sidebar-view:files:files').click();
+  await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await page.getByTestId('sidebar-view:search').click();
+  await expect(input).toHaveValue(word);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
 });
 
 test('search lists the best files first, and more of them when asked', async ({ page }) => {
@@ -80,6 +90,8 @@ test('search lists the best files first, and more of them when asked', async ({ 
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${`${word} `.repeat(i + 1)}\n` }) })).status).toBe(201);
   }
   await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  // Its keys once the page has them (the workspace open, Search in the sidebar's strip, 0173).
+  await expect(page.getByTestId('sidebar-view:search')).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const panel = page.getByTestId('search-panel');
   await page.getByTestId('search-input').fill(word);

@@ -1,0 +1,59 @@
+# 0173 · The sidebar's strip of views
+
+**Status: built.** Below the sidebar's header, down its far left, there is a strip of icons, one for
+each way of seeing the workspace: the file tree, Search, and what other components add. One is shown
+at a time, beside the strip. It revises [0156](0156-the-sidebars-header.md) (the search field in the header, what it
+finds in the file tree's place) and [0087](0087-navigation-is-made-of-components.md) (a row of the
+views' names under the header).
+
+The owner: *"In the sidebar, I'd like to add a vertical strip of panels on the far left (vs-code
+style) that can switch between different views. Other components should be able to add to these
+options. Start with filetree and search."*
+
+## What is decided
+
+**The strip** (`@kuraa/sidebar`, `SidebarLayout.vue`): 40px wide, at the sidebar's left edge, from
+below the header to the foot; the view chosen is beside it. The header keeps the sidebar's full width
+above both, the workspace's name its heading. (Built first at the full height, the header beside it,
+as code editors have it; the owner, seeing it: *"Make the header span the full sidebar width, with the
+activity panels column below it."*) Its icons are drawn as files' are (thin
+strokes on a 16 by 16 grid), at 20px, in the muted colour; the one shown is in the text's colour,
+with a short bar in the accent colour at its left edge. Each one's tooltip is its name (Search's
+with its keys, ⇧⌘F). In order: the first view (the file tree), **Search**, then the other views, in
+the order of the features that bring them. With one item alone there is no strip.
+
+- **A list of tabs, to the keyboard**: the strip is reached once with Tab, at the one shown; ↑ and ↓
+  go to the next and show it (round at the ends), Home and End to the first and last.
+- **Kept** for you in this browser, by workspace (`kuraa:sidebar-view:<id>`). It is kept by the
+  workspace's id, not its name: a workspace's name settles as it opens (a placeholder first), and a
+  choice made then was read again under the name it settled on, and lost. A layout is given the id,
+  `workspace().id` ('' on a host of one folder alone).
+
+**Search is a view in the strip.** Its view is the search field (as it was in the header: the
+magnifier, the placeholder, ⇧⌘F while empty, × once something is typed) and, below it, while
+something is typed, what is found. The header is now the workspace's name and its buttons alone.
+What is typed is kept while another view is shown, and found again on coming back. The view below
+is kept as it was while Search is shown (its folders open, its scroll).
+
+- **⇧⌘F** shows Search, as a click on its icon does (and remembered as one), with the cursor in the
+  field and what is there selected; with the sidebar put away ([0168](0168-the-sidebar-put-away.md)),
+  it is shown again first.
+- **Escape** clears the field; with nothing in it, it leaves the field. It no longer brings the file
+  tree back, since Search is a view of its own now: the strip does.
+
+**A component adds to the strip with a navigation view**, the published contract it already was
+(`ClientFeature.views`, 0087), which may now carry an **icon** (`NavigationView.icon`, a `FileIcon`).
+A view without one is drawn as its label's first letter. A layout is given each view's icon with
+`views()`. The file tree's icon is two pages, one before the other; the example's view (0082) has a
+list. Search is still a component's search (`ClientFeature.search`, 0156), not a view: the layout
+draws its field and its icon (the magnifier), so another layout may place the field elsewhere.
+
+**The navigation column is 280px** (236px in a window 900px wide or less), from 240px (200px), so
+the files keep their width beside the strip.
+
+## What is not decided here
+
+Whether a click on the icon of the view shown puts the sidebar away, as code editors do. The strip
+goes with the sidebar when it is put away (0168), so it could not bring it back. Keys of their own
+for each view (⇧⌘E for the files, say). Whether components may put things in the strip other than
+views (a panel's button, as the header's are). Whether its order may be changed.

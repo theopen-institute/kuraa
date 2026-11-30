@@ -334,7 +334,7 @@ async function syncOther(id: string) {
 }
 const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
 const navApp: NavigationApp = {
-  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value }),
+  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at) => {
     const box = at.getBoundingClientRect();
@@ -359,6 +359,7 @@ const navApp: NavigationApp = {
   views: () => views.value.map(({ active, view }) => ({
     key: `${active.feature.id}:${view.id}`,
     label: view.label,
+    icon: view.icon,
     mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,

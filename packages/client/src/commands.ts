@@ -21,7 +21,7 @@ export interface BoundCommand {
   note?: string;
   /** The panel it opens, if it is a panel's. */
   panel?: string;
-  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field. */
+  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field (the sidebar's Search, 0173). */
   search?: true;
   /** Done (a menu item, or its keys). For an `editor` command, the open document's FeatureEditor does it instead. */
   run?(): void;

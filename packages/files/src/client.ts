@@ -15,6 +15,8 @@ export const filesClient = defineClientFeature({
   views: [{
     id: 'files',
     label: S.label,
+    // Two pages, one before the other: its icon in the sidebar's strip (0173).
+    icon: { paths: ['M6 1.75h4.25l3 3v6.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.5a1 1 0 0 1 1-1z', 'M10.25 1.75v3h3', 'M2.75 5v8.25a1 1 0 0 0 1 1H10'] },
     mount(element, ctx) {
       const app = createApp(FilesView, { ctx });
       app.mount(element);

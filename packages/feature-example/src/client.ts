@@ -221,6 +221,8 @@ export const marksClient = defineClientFeature({
   views: [{
     id: 'marked',
     label: 'Documents (example)',
+    // Its icon in the sidebar's strip (0173): a list.
+    icon: { paths: ['M5.5 4h8', 'M5.5 8h8', 'M5.5 12h8', 'M2.5 4h.5', 'M2.5 8h.5', 'M2.5 12h.5'] },
     mount(el, ctx) {
       const list = document.createElement('ul');
       list.dataset.testid = 'example-view';

@@ -50,9 +50,8 @@ rectangles. `getHighlightPages()` reads only the `.highlights/` files, so it ret
 
 **Suggested.** Read glyph items from the scene too (or instead, where there are no `.highlights/` files), or say
 in the docs that these devices keep highlights in the scene. It would also help to document the units: a
-highlight's rectangles came out at about 3.18 units to the PDF point (229 dpi), a stroke's at about 2.65 (the
-page fitted to the Paper Pro's 1620-pixel width), both from the page's top centre, while `paperSize` says
-1404 × 1872.
+highlight's rectangles and a stroke's points are both in the PDF's points at 229 dpi (3.18 units to the
+point), from the page's top centre, while `paperSize` says 1404 × 1872.
 
 **Severity: medium.** The API answers wrongly without an error (no highlights, where there are five), but
 `getRmPages()` is a workaround.

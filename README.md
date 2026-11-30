@@ -141,7 +141,8 @@ computer), Export and Compile offer **Send to reMarkable**: the document rendere
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
 there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
-reMarkable*); **Keep** makes one a highlight of yours, which others see
+reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
+**Keep** makes one a highlight, or a comment with the drawing, of yours, which others see
 ([decision 0178](docs/decisions/0178-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo

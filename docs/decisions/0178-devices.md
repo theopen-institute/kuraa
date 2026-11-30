@@ -1,7 +1,7 @@
 # 0178 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
-**Status: steps 1 and 2 built** (sending, and highlights shown and kept: see *Step 1, as built* and
-*Step 2, as built*); steps 3 to 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
+**Status: steps 1 to 3 built** (sending; highlights shown and kept; ink shown and kept: see *Step 1, as
+built*, *Step 2, as built* and *Step 3, as built*); steps 4 and 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
 *"let's do what we can before filing a bug report. Keep moving forward with whatever else is missing."* The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
@@ -335,12 +335,13 @@ On 2026-11-30, with the owner's reMarkable Paper Pro and account, by `spikes/rem
    **On the Paper Pro, highlights are kept in the page's own file** (glyph items in the `.rm` scene,
    each with a CRDT id), not in the separate highlight files rmapi-js's `getHighlightPages` reads: it
    found none. So the component reads them from the scene.
-5. **Units.** A page's strokes are in the tablet's units with their origin at the top centre of the
-   page: on the Paper Pro, about 2.65 units to the point (the page's 612 points fitted to the screen's
-   1620 pixels), shown by drawing them back onto the PDF. An underline fell under its phrase, a circle
-   round its word, an arrow beside its paragraph, a margin note partly past the page's edge. **A
-   highlight's rectangles are in other units**: 3.18 to the point (229 dpi, `pagePt × dpi / 72`), also
-   from the top centre. The page's own `paperSize` says 1404 × 1872 and fits neither. A page added on
+5. **Units.** A page's strokes, and a highlight's rectangles, are in the page's own points at the tablet's
+   resolution, from the page's top centre: on a Paper Pro, 229 dots to the inch, so 229/72 (3.18) units
+   to the point (`pagePt × dpi / 72`). The page's own `paperSize` says 1404 × 1872 and fits neither.
+   *Corrected*: the spike first read strokes as 2.65 units to the point (the page fitted to the screen's
+   1620 pixels), judging by eye where the ink fell when drawn back onto the PDF. The owner, asked what
+   they had marked, said: an underline under *who had been helped before spoke*, a circle round *and
+   some* (*part of "and" is cut off*); at 229 dpi the ink falls there exactly, at 2.65 it does not. A page added on
    the tablet is told by having no `redir` in the document's page list. The others' `redir` is their
    page in the PDF.
 6. **`listen`** told of each sync of the tablet as it happened (three in the minute the owner synced),
@@ -477,6 +478,44 @@ long; and a notebook's files, for captures.
   person's annotations file by the mark's id, the other in no file). Against the owner's reMarkable: the
   component read the four highlights from their cloud and the host placed each in the field note's source.
 
+## Step 3, as built
+
+- **The kind**: `DeviceInk` among a page's marks: its id, its drawing (`svg`, made by the component of
+  paths alone), and where it is (`box`, in the file's points, `x` from the page's middle, `y` from its
+  top), or null where the device keeps it relative to something else on the page.
+- **`@kuraa/device-remarkable`** (`ink.ts`): a page's strokes (an eraser's left out, deleted ones too)
+  grouped into marks, those whose boxes come within 36 units of one another (about 4 mm), in a chain,
+  one mark; ink in a group anchored to typed text never with ink that is not, and not placed. Each mark
+  drawn as an SVG of one path a stroke, in its colour, a pen's width a quarter of its points' (as
+  rmscene and rmc read them), a highlighter's wide and see-through. Placed at 229 dots to the inch
+  (`dpi`, an option for another model). On the owner's page: their underline, their circle, their note
+  in the margin (ten strokes, *here's a note*), their arrow; and on the page they added, six marks, all
+  anchored to its typed text.
+- **The host** (`pdf-text.ts`, pdf.js, which evaluates nothing of a PDF): what was sent read once per
+  item, its text as lines of characters where they are. Ink is placed by it: **over** the words it
+  covers, each word more than two fifths covered taken whole (from the owner's marks: their underline
+  covers 46% of *who* and 26% of the *of* after *spoke*); a mark thinner than half a line, the line it
+  touches or the one just above (an underline); else **beside** the line nearest its middle, within
+  three lines, where it is beside the text or on that line (a note in the margin, an arrow); else
+  **near**: only the nearest line's first words, to say where it was. What it is over or beside is then
+  found in the source as a highlight's text is. Ink anchored to typed text, or on a page added on the
+  tablet, is about its page.
+- **The app**: ink is listed with the person's marks, its drawing shown (an image from a `data:`
+  address, which runs nothing), with what it is on or beside, or where on which page it was; underlined
+  where placed. Kept, it is a comment of theirs called by the mark's id, made by the device
+  (`generator`), whose body is the drawing (`{"type": "Image", "id": "data:image/svg+xml;base64,…",
+  "format": "image/svg+xml"}`): on its passage where it has one, else on the document with a line saying
+  where it was (*Page 1, near "…"*). Shown under the comment's text, said as *Written on reMarkable*
+  where it has none. *Revised*: the record had the drawing kept as a file of its own beside the person's
+  annotations file (`rm-<id>.svg`); as built, it is in the annotation itself, so a kept mark is one entry
+  in one file, merged as any.
+- **Tests**: the component's (12: the owner's four ink marks where they are, their drawings only
+  paths, the added page's anchored; grouping, erasers, anchoring and drawing apart), the host's (the
+  owner's underline and circle placed on exactly what they said they marked, their note and arrow beside
+  their lines and found in the source; ink sent and placed through the routes; anchored ink about its
+  page), and the browser test (ink listed with its drawing, kept on the document, its drawing in the
+  person's file as sent).
+
 ## The build order
 
 1. *Built.* **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
@@ -490,7 +529,7 @@ long; and a notebook's files, for captures.
    layer of marks the annotations feature shows to the person alone (*From reMarkable*), **Check for
    marks** and `listen`. **Keep** and **Keep all**: the `highlighting` motivation in the annotations
    feature (shown, listed, replied to), ids from the tablet's.
-3. **Ink shown, and kept when chosen.** Grouping strokes, the units turned into points, SVG, placing
+3. *Built.* **Ink shown, and kept when chosen.** Grouping strokes, the units turned into points, SVG, placing
    by the PDF's text, the whole-document fallback; kept, a comment with an image body.
 4. **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
    PDF's margins (or as PDF annotations) when it is sent again, so the thread goes on, on the tablet.

@@ -145,12 +145,17 @@ describe('a server’s web side (0170)', () => {
 
     // The page asks for a code; Cy's app (her host, with her identity here) asks which server and key, then approves.
     const pair = await browser.call<{ id: string; code: string }>('/auth/api/pair', {});
-    expect(pair.body.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    // Four words (0172), typed however: in capitals by hyphens, or each by its first four letters.
+    expect(pair.body.code).toMatch(/^[a-z]+( [a-z]+){3}$/);
     process.env.KURAA_PERSON = cyFile;
-    const ask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.toLowerCase() })).json()) as { name: string; key: string; server: string; you: string };
+    const short = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.split(' ').slice(0, 3).join(' ') });
+    expect(short.status).toBe(400);
+    expect(((await short.json()) as { error: string }).error).toContain('4 words');
+    const ask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.toUpperCase().replace(/ /g, '-') })).json()) as { name: string; key: string; server: string; you: string };
     expect(ask).toMatchObject({ name: 'Test server', domain: 'localhost', server: s.key, you: 'Cy' });
     expect((await browser.call<{ state: string }>(`/auth/api/pair/${pair.body.id}`)).body.state).toBe('waiting');
-    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: pair.body.code, key: ask.key })).status).toBe(200);
+    const prefixes = pair.body.code.split(' ').map((w) => w.slice(0, 4)).join(' ');
+    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: prefixes, key: ask.key })).status).toBe(200);
     // Approved: the browser makes its passkey, and is signed in.
     const approved = await browser.call<{ state: string; options: never; name: string }>(`/auth/api/pair/${pair.body.id}`);
     expect(approved.body).toMatchObject({ state: 'approved', name: 'Cy' });

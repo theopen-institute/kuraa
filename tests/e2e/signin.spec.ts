@@ -100,7 +100,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await web.goto(`${origin}/auth/`);
     await web.getByTestId('auth-pair').click();
     const code = (await web.getByTestId('auth-code').textContent())!.trim();
-    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(code).toMatch(/^[a-z]+( [a-z]+){3}$/);
     const app = await (await browser.newContext()).newPage();
     await app.goto(`${a.url}/?token=${a.token}&name=Ada`);
     await openSettings(app);

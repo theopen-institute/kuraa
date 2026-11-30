@@ -22,6 +22,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { writingRoutes } from './writing.js';
+import { SIGN_IN_WORDS, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { ownerOf } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
@@ -654,11 +655,11 @@ async function askServer(address: string, code: string, query: string, body?: un
   } catch {
     throw new HttpError(400, 'The server’s address, as the page there shows it (https://…)');
   }
-  const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (c.length !== 8) throw new HttpError(400, 'The code has eight letters and numbers (ABCD-EFGH)');
+  const words = parseWords(code, SIGN_IN_WORDS);
+  if (!words) throw new HttpError(400, `The code is ${SIGN_IN_WORDS} words, as the server’s page shows them`);
   let r: Response;
   try {
-    r = await fetch(`${origin}/auth/api/approve/${c}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+    r = await fetch(`${origin}/auth/api/approve/${words.join('-')}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }

@@ -17,6 +17,7 @@ import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { chooseDocument } from './chooser.js';
 import { dropPlugin } from './drop.js';
+import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
@@ -198,6 +199,8 @@ export const linksClient = defineClientFeature({
   helpGroup: S.label,
   // The documents that link to the open one (0182).
   panels: [linkedFromPanel],
+  // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
+  settings: { workspace: { label: S.outside, inline: true, mount: mountOutside } },
   documentMenu: (ctx) => [{ label: `${S.linkedFrom}…`, testid: 'menu-linked-from', run: () => ctx.openPanel(LINKED_FROM) }],
   openLink(href, _from, ctx) {
     const id = documentIdOf(href);
@@ -208,6 +211,31 @@ export const linksClient = defineClientFeature({
     return true;
   },
 });
+
+/** The filter for rendering outside Kuraa, handed to the browser to save (the desktop app asks where). */
+function mountOutside(root: HTMLElement): () => void {
+  const box = document.createElement('div');
+  box.className = 'kuraa-links-outside';
+  const about = document.createElement('span');
+  about.textContent = S.outsideAbout;
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.textContent = S.saveFilter;
+  save.dataset.testid = 'links-save-filter';
+  save.onclick = () => {
+    const url = URL.createObjectURL(new Blob([OUTSIDE_FILTER], { type: 'text/x-lua' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = OUTSIDE_FILTER_NAME;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  box.append(about, save);
+  root.append(box);
+  return () => box.remove();
+}
 
 let styled = false;
 function addStyles(): void {
@@ -229,6 +257,7 @@ function addStyles(): void {
 .kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
 .kuraa-link-chooser { padding: 6px; }
 .kuraa-link-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
+.kuraa-links-outside { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted, #666); }
 .kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
 .kuraa-linked-note { margin: 0; color: var(--muted, #666); }
 .kuraa-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

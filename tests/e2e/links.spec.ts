@@ -3,7 +3,9 @@
 // is, listed in Linked from, and in a render the document's title.
 import { expect, test, type Page } from '@playwright/test';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { readFileSync } from 'node:fs';
 import { E2E } from './env.js';
+import { openComponents } from './settings.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
@@ -159,4 +161,16 @@ test('a link to a document reads as its title in Preview', async ({ page }) => {
   const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
   await expect(body).toContainText(`Up to Cliffs ${stamp} at noon, as Cliffs ${stamp} was written before.`);
   await expect(body).not.toContainText('doc:');
+});
+
+test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
+  await openComponents(page);
+  const download = page.waitForEvent('download');
+  await page.getByTestId('links-save-filter').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('kuraa-links.lua');
+  const lua = readFileSync((await file.path())!, 'utf8');
+  expect(lua).toContain('function Link(el)');
+  expect(lua).toContain("document%-id");
 });

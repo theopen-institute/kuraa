@@ -10,6 +10,10 @@ export const S = {
   loading: 'Looking for the document…',
   /** A copy made outside the app, given an id of its own (the commit's message). */
   copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
+  /** Settings: rendering outside Kuraa. */
+  outside: 'Outside Kuraa',
+  outsideAbout: 'Pandoc and Quarto know nothing of Kuraa’s links between documents. Given this filter (pandoc --lua-filter=kuraa-links.lua), they make each a link to the document’s file, titled.',
+  saveFilter: 'Save the Pandoc filter',
   /** Linked from: the documents that link to the open one. */
   linkedFrom: 'Linked from',
   noneLinks: 'No document links to this one.',

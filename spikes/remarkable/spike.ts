@@ -36,7 +36,7 @@ async function api(): Promise<Remarkable> {
 }
 
 /**
- * rmapi-js's listItems sometimes never settles on a large library (seen on one of 393 items: two runs in
+ * rmapi-js's listItems sometimes never settles on a large library (seen on a library of a few hundred items: two runs in
  * three finished, the third left a promise pending with nothing else to wait on, so Node simply exited).
  * So each listing has a time limit, whose timer also keeps the process alive, and is tried again.
  */

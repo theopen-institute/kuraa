@@ -1,0 +1,360 @@
+# 0178 · Devices: what a person carries, reached with their own pairing; reMarkable the first
+
+**Status: proposed; the spike run** (*The spike, as run*). Nothing of the app is built. A new kind of
+component, **devices**: something a person reads, writes or records on away from Kuraa, reached
+with their own pairing, usually through its maker's cloud. A device's component offers some of four
+**abilities**: it can be **sent** a document, give back the **marks** made on what it was sent,
+give **captures** (new material made on it), and say when it has **changed**. **reMarkable** is the
+first, and has all four. Kuraa sends a document to it as a PDF, and brings back what was marked on it
+(highlights, and handwriting near the text) as that person's annotations on the document
+([0082](0082-annotations.md)). The tablet never changes a document's text. Kuraa only adds to the
+tablet, in a folder of its own, and changes or deletes nothing there.
+
+The owner, having seen the reference libraries' work (Zotero, on branch `worktree-zotero`, *Reference
+libraries*):
+
+> "Now, evaluate the way forward for a similar kind of api sync done not with a reference library but
+> rather the Remarkable tablet device. Is two way sync between kuraa and remarkable feasible? They're
+> not as forthcoming with apis, but I believe there are some third party tools."
+
+Then, having read the evaluation, *"write it up as a proposed decision record, and begin the
+design"*. And then, of a first draft that made the kind **paper tablets**:
+
+> "I wonder of "paper tablet" is much too narrow of a component category. Could this perhaps be
+> generalized to represent all external devices?"
+
+Offered a kind for the connection with abilities on it, reference libraries left as their own kind,
+or the same with reference libraries made one ability among the others, the owner chose the first:
+*"Okay, do A."*
+
+## What two-way can mean with a reMarkable
+
+| | Feasible? | Why |
+| --- | --- | --- |
+| A document to the tablet, as a PDF | yes, shown | an upload of a file Kuraa already makes (Export, [0114](0114-export-is-the-one-item.md); Typst, [0113](0113-typst-sealed-in-webassembly.md)) |
+| Highlights on it back to Kuraa | yes, shown | the tablet keeps the text of each highlight, so it is found in the document by its words, as any annotation is |
+| Handwriting near the text back to Kuraa | yes, shown | strokes are only points on a page. Kuraa made the PDF, so it reads the PDF's text where the strokes are |
+| A new version of the document onto the same copy on the tablet | no | the tablet keeps marks by page. Replaced pages would put old marks on the wrong text. Each version sent is a new document |
+| A notebook's typed text and a document, both ways | not now | the notebook format changes with the tablet's software, and a notebook written wrongly is a person's notes lost |
+
+So "two-way" means **documents go to the device, and marks come back**. A document's text is
+written in Kuraa, never on the device. That is how a tablet is used for drafts anyway: print, mark up,
+revise. It also means nothing the device does can overwrite a document.
+
+## Why a kind, and why by abilities
+
+As with reference libraries, what a device gives is used by parts that know nothing of each other:
+Export sends to it, annotations take its marks, an import takes its captures. None of them owns it. So
+it is the core's: a kind, **devices**, with a tab of its own in Settings › Components (**Devices**). It
+runs on the host, as syncs and reference libraries do. The host holds the pairing, and pages reach it
+only through the host's routes.
+
+A device is not one shape. A reMarkable takes documents and gives back marks and notebooks. An
+e-reader might take documents and give back only highlights. A voice recorder or a scanning pen
+gives only captures. So the kind is **one connection** (the pairing, whose account it is, how it is
+kept) with **abilities** that a component offers or not, each optional. Each part of Kuraa uses the
+ability it needs: Export offers **Send to ‹device›** for every device that can be sent a document,
+the Comments panel brings in marks from every device that gives them. A component that offers more
+abilities later goes on working where it is.
+
+**Reference libraries stay a kind of their own.** They share this kind's way of keeping a
+credential (per person, on this computer, in the component's subpanel), and the host's code for that
+is shared. But what they are for (citing) is not what a device is for. Whether they become one
+ability of the same connection is left for a decision of its own, should it be wanted.
+
+The contract is written with more than one device in mind, so that reMarkable does not fix its shape:
+an e-reader that is sent documents and gives back highlights, and a recorder that gives only captures.
+It is checked against them in words, not in code. Only reMarkable's component is built.
+
+The marks come back as **ordinary annotations**, in the person's own annotations file. Nothing in the
+workspace knows a device was involved except where an annotation came from. A workspace never depends
+on a device. Someone without one sees the comments like any others.
+
+## What is decided
+
+### Whose it is, and where each part is kept
+
+| What | Whose | Kept in |
+| --- | --- | --- |
+| The pairing (for reMarkable, a device token, which does not expire) | the person | this computer's app data, a file only its owner can read (`writePrivate`), beside their key. The component's subpanel under Settings › Components › Devices (You column) |
+| What the component remembers of the device (its own folder's id, a copy of the files read, by hash) | the person, on this computer | the app's cache folder |
+| The documents sent | the person | the device's cloud, for reMarkable in `Kuraa/<workspace>/` |
+| Where a document sent came from | the document sent | the PDF itself (below) |
+| The marks brought back | the person | their annotations file on the document (`<doc>.annotations/@<identity ID>.jsonld`, [0082](0082-annotations.md)), in git |
+
+A workspace holds no pairing and no record of what was sent. On a server seat
+([0170](0170-signing-in-to-a-server-from-a-browser.md)) the pairing is kept on the server, which can
+read it, and the subpanel says so where it is made. Pairing, sending and bringing marks in happen only
+where the host manages its person, as reference libraries' keys do: on a host open to the network,
+nobody uses its owner's pairing.
+
+### What the contract gives
+
+In `@kuraa/run-kit`, beside syncs and renderers (`RunComponent.devices`):
+
+```ts
+export interface Device {
+  id: string;                 // 'remarkable'
+  label: string;              // 'reMarkable'
+  description?: string;
+  pairing: { label: string; placeholder?: string; help?: string };  // 'One-time code', and where to get one
+  /** Pair: the credential to keep, and whose account it is. */
+  pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
+  open(credential: string, ctx: DeviceContext): DeviceConnection;
+}
+export interface DeviceAccount { name: string; limits?: string }   // limits: what the person's plan keeps, in words
+
+/** A device opened with a credential: the abilities it has, each optional. */
+export interface DeviceConnection {
+  send?: DeviceSend;
+  marks?: DeviceMarks;
+  captures?: DeviceCaptures;
+  /** Yields when the device may have changed something. */
+  changes?(): AsyncIterable<void>;
+  close(): void;
+}
+export interface DeviceSend {
+  formats: ('pdf' | 'epub')[];
+  /** Add a file in the component's own place on the device, `folder` below it. Never replaces. */
+  send(file: Uint8Array, format: 'pdf' | 'epub', name: string, folder: string[]): Promise<SentItem>;
+  /** What is in its own place, with each item's current version. */
+  sent(): Promise<SentItem[]>;
+  /** An item's file, as sent: the core reads its origin and its text from it. */
+  file(item: SentItem): Promise<Uint8Array>;
+}
+export interface DeviceMarks {
+  /** An item's marks, page by page, in the PDF's own coordinates (points from the page's top left). */
+  marks(item: SentItem): Promise<MarkedPage[]>;
+}
+export interface DeviceCaptures {
+  list(): Promise<Capture[]>;                               // notebooks, recordings: what is there to take in
+  take(capture: Capture): Promise<CaptureContent>;          // as Markdown and the files it names
+}
+export interface SentItem { id: string; version: string; name: string; folder: string[] }
+export interface MarkedPage { id: string; page: number | null; marks: Mark[] }   // null: a page added on the device
+export type Mark =
+  | { kind: 'highlight'; id: string; text: string; colour: string; rects: Rect[] }
+  | { kind: 'ink'; id: string; svg: string; box: Rect };
+```
+
+The component knows nothing of workspaces, annotations or git. Reading a file's origin, finding
+passages and writing annotations are the core's, the same for any device. The core turns a device's
+units into points only through what the component gives: each component gives marks already in the
+PDF's points, since only it knows its device's units.
+
+### reMarkable: how it is reached
+
+reMarkable publishes no API. What there is:
+
+| Route | What it allows | Taken? |
+| --- | --- | --- |
+| **reMarkable's cloud**, by its sync protocol, worked out by others | reading and writing any document's files, from any computer, on any tablet as sold. A one-time code from my.remarkable.com pairs it once, as a desktop app pairs | **yes** |
+| SSH, in Developer Mode | the tablet's files directly | no: turning it on wipes the tablet, and tools for it follow particular software builds |
+| rmfakecloud, a cloud of one's own | the protocol without reMarkable's servers | no: a Paper Pro needs changing to use it. A model for our test cloud |
+| The USB web page; Google Drive, Dropbox and OneDrive | copying a file on or off | no: copies, nothing kept in step |
+
+**The library is [rmapi-js](https://github.com/erikbrinkman/rmapi-js)** (MIT, TypeScript, 14.4.3 of
+2026-11-27, released often). It pairs (`register`), lists, makes folders and adds PDFs (`putFolder`,
+`putPdf`), reads a document's files, and reads the tablet's page files itself (`.rm` version 6, the
+CRDT scene: strokes, text and highlights, each with its CRDT id, reproduced byte for byte). It tells
+when a device has finished syncing (`listen`, over a websocket, which a host in Node can open). It
+handles both storage schemas the cloud uses (3 and 4). Every write to the library's root is sent with
+the generation it was read at, and refused (`GenerationError`) if the cloud changed meanwhile, as
+Zotero refuses a stale version. So reading the tablet's files needs no Python (rmscene) and no reader of
+our own: an established library over code of our own, as everywhere.
+
+Three things in rmapi-js are worked around, each with what the spike saw (below): its listing of a
+large library sometimes never finishes; its `getHighlightPages` misses a Paper Pro's highlights; and its
+page parser is reached only through `getRmPages`. Each is to be reported upstream, with the owner's
+leave, and the component's own tests cover them.
+
+The risk is upkeep, not difficulty. The protocol is reverse-engineered, and reMarkable has changed it
+without notice: schema 4 broke clients for months. So the component fails in words, never guesses,
+and the version of rmapi-js is pinned and moved on deliberately.
+
+### The pairing reaches everything, so Kuraa narrows itself
+
+A Zotero key can be made read-only. A reMarkable pairing cannot: it may read, change and delete
+everything in the person's reMarkable cloud. Pairing says so plainly: *This lets Kuraa read and change
+everything in your reMarkable cloud. Kuraa only adds documents to a folder named Kuraa, and reads only
+what is in it.* Kuraa then keeps to that in code:
+
+- The component uses rmapi-js through a narrow layer of its own that offers only: list what is under
+  the `Kuraa` folder, make a folder inside it, add a PDF inside it, read a document inside it. No
+  call that moves, renames, changes or deletes is reachable from the rest of the component.
+- Its tests run against a cloud of their own that records every request, and fail on any write
+  outside `Kuraa/` or any write to an existing document.
+- **Remove pairing** deletes the token and the cache on this computer, and says where to remove
+  Kuraa from the account too (my.remarkable.com, *Connected devices*), since Kuraa cannot do that.
+
+### Sending a document
+
+**Export…** offers **Send to reMarkable** beside its formats (PDF…, Word…, HTML…), for each device
+paired that can be sent a PDF, and **Compile** does the same for a manuscript
+([0093](0093-order-and-compile-over-folders.md)). It sends the PDF Export would save, rendered as it
+would be saved.
+
+- **Where:** `Kuraa/<workspace name>/` on the tablet, named by the title and when it was sent
+  (*Chapter 3 · 30 Nov 14:05*). Each send is a new document. Older sends stay, for the person to
+  delete on the tablet when they like. Their marks have already come back, or still can.
+- **What it says first, once per workspace:** *This document will be stored in your reMarkable cloud*,
+  with who can read it now. Where the document is in a space with a narrower audience
+  ([0066](0066-permissions-without-a-centre.md)), interviews, say, it says that the copy on the tablet
+  is outside the workspace's permissions.
+- **The PDF says where it came from.** Before uploading, the host writes into the PDF's document
+  information (pdf-lib) the workspace's id, the commit it was rendered from, and the files it holds,
+  in order (one for a document, the files of a compile). The PDF on the tablet is the record of
+  the send. Any of the person's computers with the pairing can read it, and nothing else needs
+  keeping. The person's identity is not written, since it is their own cloud.
+
+### Bringing marks back
+
+**What comes back.** Only documents in `Kuraa/` whose PDF says they came from this workspace. Each
+page's:
+
+- **Highlights**, with their text, colour and rectangles. The tablet splits a passage into a
+  fragment per line, each with the next offset in the page's text. Fragments that follow on are
+  joined into one.
+- **Ink**: strokes, grouped into marks where they lie close together on the page (a word written in
+  the margin, a circled phrase, an arrow). Each mark is drawn as an SVG. Ink may lie partly off the
+  page (a note written past its edge).
+- **Pages added on the tablet** (blank pages between the PDF's own, told by having no PDF page behind
+  them): their ink, as marks on no text.
+
+**Where each lands.** Rendered text is not source text: hyphenated line ends, ligatures, curly quotes,
+italics set apart, citations as rendered, numbering. So passages are found **approximately**, by an
+established library (`approx-string-match`, as Hypothesis finds passages), after the same normalising
+of both sides:
+
+- A highlight's text is looked for in the document's text **as it was at the commit sent**, near
+  where its page falls, among the files the PDF names. It becomes an annotation with
+  `TextQuoteSelector` and `TextPositionSelector` there. It is then carried to the current text the way
+  every annotation is re-found after edits (0082). A passage no longer there is kept and listed as
+  *no longer found*, as any annotation's is.
+- An ink mark is placed by the PDF's own text at that spot, read with pdf.js: the words under it if it
+  lies over text (an underline, a circle), otherwise the line beside it (a note in the margin, an
+  arrow's point). That text is then found as a highlight's is.
+- What cannot be placed (ink on an added page, over a figure, beside text the source does not hold,
+  such as a rendered bibliography) becomes a comment on the **whole document**, saying where it was:
+  *Page 7, beside the reference list*.
+
+**As what.** In the W3C model ([0082](0082-annotations.md)):
+
+- a highlight: `"motivation": "highlighting"`, with no body, its colour as a `styleClass`. This adds
+  highlights to the annotations feature: shown as highlights in the page and listed in the Comments
+  panel (*Highlighted on reMarkable*). One can be replied to, and turned into a comment.
+- ink: `"motivation": "commenting"`, its body the SVG (`{"type": "Image", "format": "image/svg+xml",
+  "id": "<file>"}`), the file in the person's annotations folder
+  (`<doc>.annotations/@<identity ID>/rm-<id>.svg`). This adds image bodies to comments.
+- Each annotation's id is made from the mark's own (the document's, the page's, and the CRDT id the
+  tablet gave the highlight or the group's first stroke): `urn:kuraa:remarkable:<doc>:<page>:<item>`.
+  Bringing marks back again finds the ones already there by their ids, so nothing comes twice, on
+  whichever computer it runs. A mark erased on the tablet leaves its annotation, which may have
+  replies by then.
+
+**When.** On request (the Comments panel's **Bring in marks**, from every device that gives them).
+On its own while the host runs: when the device says it has changed (for reMarkable, `listen`: a
+tablet finished syncing), and a check on starting. Only documents in `Kuraa/` whose version changed
+are read. **Who:** only the person who paired. The marks go into their own annotations file, which
+only their devices write (0082). They are committed as *Marks from reMarkable on Chapter 3*,
+credited to them.
+
+**Handwriting is kept as ink, not read as text.** The tablet turns handwriting into text only when
+asked, on the tablet, and that text is not in the page's files. Reading it in Kuraa would need a
+recogniser on this computer, or sending the ink elsewhere. Not decided.
+
+### What fails, and how it says so
+
+- The cloud refuses or answers in a shape rmapi-js does not know (`ValidationError`): nothing is
+  brought in, and the subpanel says *reMarkable's cloud answered in a way Kuraa does not know yet*,
+  with the version of the component. Nothing is guessed.
+- A call that does not finish in its time is tried again, then said (*reMarkable's cloud did not
+  answer*), never left waiting.
+- A page whose files cannot be read: its marks are left out, the rest come in, and the comment list
+  says which page.
+- A document in `Kuraa/` with no Kuraa origin, or another workspace's: left alone.
+- Without reMarkable's Connect subscription the cloud keeps documents for a limited time (to be
+  confirmed). Sending says so where it applies.
+
+## The spike, as run
+
+On 2026-11-30, with the owner's reMarkable Paper Pro and account, by `spikes/remarkable/spike.ts`
+(pairing, sending, reading back, listening). What it found:
+
+1. **Pairing** with rmapi-js and a one-time code worked, the token kept apart and never shown. The
+   account is on **storage schema 4**, with a library of a few hundred items.
+2. **A folder and a PDF straight into place**: `putFolder` made `Kuraa`, then `Spike` in it, and
+   `putPdf` put the PDF in `Kuraa/Spike`, on schema 4. No upload to the top and move was needed, so
+   Kuraa never has to change a document once it is there.
+3. **The PDF's origin survives**: the PDF read back is the same bytes as sent, its origin in the
+   document information (written with pdf-lib) intact. pdf-lib (last released in 2022) is enough
+   for this, so the renderers need not write it.
+4. **Highlights carry their text exactly** ("I never trusted the council"), with offsets close to
+   pdf.js's in the same page's text (133 against 130, 1195 against 1175: whitespace counted
+   differently). Four of five were found in pdf.js's text as they are. The fifth runs over a line
+   ending beside an italic word, which approximate finding is for. A passage over two lines came as
+   two fragments with offsets that follow on (438 + 100, then 541). Two colours came as two codes.
+   **On the Paper Pro, highlights are kept in the page's own file** (glyph items in the `.rm` scene,
+   each with a CRDT id), not in the separate highlight files rmapi-js's `getHighlightPages` reads: it
+   found none. So the component reads them from the scene.
+5. **Units.** A page's strokes are in the tablet's units with their origin at the top centre of the
+   page: on the Paper Pro, about 2.65 units to the point (the page's 612 points fitted to the screen's
+   1620 pixels), shown by drawing them back onto the PDF. An underline fell under its phrase, a circle
+   round its word, an arrow beside its paragraph, a margin note partly past the page's edge. **A
+   highlight's rectangles are in other units**: 3.18 to the point (229 dpi, `pagePt × dpi / 72`), also
+   from the top centre. The page's own `paperSize` says 1404 × 1872 and fits neither. A page added on
+   the tablet is told by having no `redir` in the document's page list. The others' `redir` is their
+   page in the PDF.
+6. **`listen`** told of each sync of the tablet as it happened (three in the minute the owner synced),
+   and did not drop in the 25 minutes it ran.
+7. **rmapi-js's listing sometimes never finishes**: one run in three, on this library, left a
+   promise unsettled with nothing else to wait on, so Node simply ended. Each listing is given a time
+   limit and tried again, and the component keeps its folder's id rather than looking for it each
+   time.
+8. **Recorded for the tests**: the document as the cloud holds it (its page list, its PDF, the `.rm`
+   files of a page with highlights, an underline, a circle, an arrow and a margin note, and of a page
+   added on the tablet). It is the owner's handwriting, so it is kept out of git until they say which
+   of it may be a test's.
+
+**Still to find out**, before or during step 1: whether writing while zoomed changes the units (no
+page was marked zoomed); a page of another size (A4), and the Paper Pro Move (9:16), to confirm the
+units follow the page fitted to the screen's width; what an account without Connect keeps, and for how
+long; and a notebook's files, for captures.
+
+## The build order
+
+1. **The kind, pairing, and sending.** The contract and its tab (**Devices**), the shared keeping of a
+   credential (with reference libraries'). `@kuraa/device-remarkable` with its narrow layer, pairing in
+   the You column, **Send to reMarkable** in Export and Compile, the origin written into the PDF. Tests
+   against a cloud of their own (the protocol as rmfakecloud serves it, recording every request), with
+   no network.
+2. **Highlights back.** The `highlighting` motivation in the annotations feature (shown, listed,
+   replied to), highlights read from the scene, fragments joined, approximate finding against the
+   commit sent, ids from the tablet's, **Bring in marks** and `listen`.
+3. **Ink back.** Grouping strokes, the units turned into points, SVG, placing by the PDF's text,
+   comments with image bodies, the whole-document fallback.
+4. **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
+   PDF's margins (or as PDF annotations) when it is sent again, so the thread goes on, on the tablet.
+5. **Captures: notebooks into the workspace, one way.** A notebook in a folder chosen becomes a new
+   document: its typed text as Markdown (headings, bold, lists, from the text's format codes), its
+   handwriting as images. A copy, not a link.
+
+## Not decided
+
+- **Reference libraries as one ability of a connection**, sharing this kind's connection rather than
+  only its way of keeping a credential. A decision of its own, if wanted.
+- **Devices reached without a cloud**: over USB (an e-reader's highlight file) or the local network.
+  The contract has room for them (a pairing that is nothing, or a folder), but finding a device when
+  it is plugged in is not designed.
+- **A notebook's typed text kept in step with a document both ways.** The text is a CRDT, as Kuraa's
+  is, and rmapi-js reproduces the files exactly. But writing a notebook the tablet must accept, across
+  its software's changes, risks a person's notes. It could be revisited once reMarkable says how the
+  format may change, or once writing it is proved over several releases.
+- **Reading handwriting as text**: a recogniser on this computer, or none.
+- **A bridge with reference libraries**: an item's PDF from Zotero sent to the tablet, its highlights
+  back to Zotero as annotations. That would need Zotero's file and annotation writes, which its step 3
+  has not reached.
+- **Whether a pairing goes with a person to their other computers** (with their identity, sealed) or is
+  made on each. On each for now, as reference libraries' keys.
+- **Moving superseded sends** into `Kuraa/<workspace>/Older` on the tablet. That would be a write to
+  an existing document, which this record does not allow.

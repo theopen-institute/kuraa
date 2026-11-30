@@ -366,7 +366,36 @@ export const referenceRoutes: Route[] = [
       openIn: item.openIn ?? null,
       collections: (item.collections ?? []).map((id) => names.get(id)).filter((n): n is string => !!n),
       cited: cited.map((c) => ({ file: c.file, key: c.key, changed: !sameEntry(c.entry, citedEntry(item, source.id, c.key)) })),
+      files: item.files ?? [],
     });
+  }),
+
+  // One of an item's files kept at its source (0179: a PDF shown): fetched once and kept on this computer. As the
+  // workspace's own files are given (`/api/raw`): its type, never sniffed, nothing in it run, and only a download
+  // where its type is not one the page shows.
+  route('GET', '/api/references/file', async ({ host, res, q }) => {
+    personal(host);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await findItem(libs, q.get('item') ?? '');
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
+    const lib = libs.find((l) => l.source.id === found.source.id && l.info.id === found.library.id)!.lib;
+    let f: Awaited<ReturnType<NonNullable<typeof lib.file>>>;
+    try {
+      f = lib.file ? await lib.file(found.item.id, q.get('key') ?? '') : null;
+    } catch (e) {
+      throw new HttpError(502, (e as Error).message);
+    }
+    if (!f) throw new HttpError(404, 'That item has no such file kept at its library.');
+    const shown = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif)|text\/plain)$/.test(f.type);
+    res.writeHead(200, {
+      'content-type': shown ? f.type : 'application/octet-stream',
+      'content-length': String(f.bytes.length),
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      ...(shown ? {} : { 'content-disposition': `attachment${f.name ? `; filename*=UTF-8''${encodeURIComponent(f.name)}` : ''}` }),
+    });
+    res.end(Buffer.from(f.bytes));
   }),
 
   route('GET', '/api/references/cited', async ({ host, res }) => {

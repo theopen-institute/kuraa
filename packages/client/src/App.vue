@@ -41,7 +41,8 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import type { SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
@@ -211,6 +212,8 @@ const fh = useFeatureHost({
     await refreshTree();
   },
   showFolder: (folder, view) => showFolder(folder, view),
+  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
   order: (folder) => navApp.order(folder),
@@ -916,6 +919,39 @@ const mainView = computed(() => {
   const t = tabOf(layout.value.active);
   return t?.kind === 'folder' ? { key: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) } : null;
 });
+/**
+ * Or a page of a component's own (0179: an item of a reference library, whole), by its feature's id and its own
+ * (`feature:page`), with what it shows: the active pane's tab, where it is one (0178).
+ */
+const mainPage = computed(() => {
+  const t = tabOf(layout.value.active);
+  return t?.kind === 'page' ? { key: t.page, arg: t.arg } : null;
+});
+/**
+ * A feature's page shown in the main area, in a document's place (0179): a tab of the active pane, a preview as a
+ * file from the file tree is (0178), named by its `arg`'s `title` where it has one. Whether it was (the feature has
+ * none such, else).
+ */
+function showPage(feature: string, page: string, arg: Json): boolean {
+  const key = `${feature}:${page}`;
+  if (!fh.pages.value.some((p) => p.key === key)) return false;
+  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: true });
+  return true;
+}
+/** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */
+const pageMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
+function pageMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
+  if (t?.kind !== 'page') return null;
+  const entry = fh.pages.value.find((p) => p.key === t.page);
+  if (!entry) return null;
+  const id = `${t.page}|${JSON.stringify(t.arg)}`;
+  const had = pageMounts.get(id);
+  if (had && had.entry === entry) return had.mount;
+  const arg = t.arg;
+  const mount = (el: HTMLElement) => entry.page.mount(el, pageContext(entry.active.ctx, navApp, navEvents, arg));
+  pageMounts.set(id, { entry, mount });
+  return mount;
+}
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 function showFolder(folder: string, key?: string): boolean {
@@ -1087,8 +1123,8 @@ function blankPage() {
   blankNext = true;
   void fileActions.value?.create('');
 }
-watch([ready, path, mainView, () => fileActions.value], () => {
-  if (ready.value && !path.value && !mainView.value && fileActions.value && !editingSettings.value) {
+watch([ready, path, mainView, mainPage, () => fileActions.value], () => {
+  if (ready.value && !path.value && !mainView.value && !mainPage.value && fileActions.value && !editingSettings.value) {
     blankNext = true;
     void fileActions.value.create('');
   }
@@ -1383,14 +1419,14 @@ watch(() => Object.values(layout.value.groups).map((g) => `${g.id}:${g.shown ?? 
   for (const line of now.split('\n')) {
     if (before.has(line)) continue;
     const [g, t] = line.split(':');
-    if (g && t && tabOf(g)?.kind === 'folder') void nextTick(() => restoreFolderScroll(g, t));
+    if (g && t && (tabOf(g)?.kind === 'folder' || tabOf(g)?.kind === 'page')) void nextTick(() => restoreFolderScroll(g, t));
   }
 }, { immediate: true });
 /** A folder view scrolled: kept for its tab. */
 function folderScrolled(group: string, e: Event) {
   const el = e.target as HTMLElement | null;
   const t = tabOf(group);
-  if (!el?.classList?.contains('folder-view') || t?.kind !== 'folder') return;
+  if (!el?.classList?.contains('folder-view') || (t?.kind !== 'folder' && t?.kind !== 'page')) return;
   keepPlace(t.id, { scroll: el.scrollTop });
 }
 
@@ -1606,7 +1642,7 @@ function closeTab(group: string, tab: string) {
   layout.value = L.close(layout.value, group, tab);
 }
 /** What a tab shows, without its own id: for another tab to show it too. */
-const targetOf = (t: L.Tab): L.TabTarget => (t.kind === 'file' ? { kind: 'file', path: t.path } : { kind: 'folder', view: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) });
+const targetOf = (t: L.Tab): L.TabTarget => (t.kind === 'file' ? { kind: 'file', path: t.path } : t.kind === 'page' ? { kind: 'page', page: t.page, arg: t.arg } : { kind: 'folder', view: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) });
 /** A pane split (⌘', ⇧⌘', its button): what it shows, again in a new pane on that side. */
 function splitPane(side: L.Side, group = layout.value.active) {
   const t = tabOf(group);
@@ -1666,6 +1702,12 @@ function shownTabs(group: string): ShownTab[] {
       const draft = drafts.value.has(t.path);
       return { id: t.id, title: draft ? liveTitles.value.get(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), ...(t.preview ? { preview: true } : {}) };
     }
+    if (t.kind === 'page') {
+      // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
+      const label = fh.pages.value.find((p) => p.key === t.page)?.page.label ?? t.page;
+      const own = t.arg && typeof t.arg === 'object' && !Array.isArray(t.arg) && typeof t.arg.title === 'string' ? t.arg.title : null;
+      return { id: t.id, title: own || label, where: own ? `${own} · ${label}` : label, ...(t.preview ? { preview: true } : {}) };
+    }
     const label = fh.folderViews.value.find((v) => v.key === t.view)?.view.label;
     const name = t.paths ? S.panes.chosen(t.paths.length) : t.folder ? t.folder.slice(t.folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
     return { id: t.id, title: label ? `${name} · ${label}` : name, where: t.paths ? t.paths.join(', ') : t.folder || '/', ...(t.preview ? { preview: true } : {}) };
@@ -1689,6 +1731,7 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     hostVersion: type ? workspace.value?.types.find((x) => x.id === type.id)?.version : undefined,
     crumbs: crumbsOf(p),
     folderMount: folderMountOf(tab),
+    pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
     // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
     atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
@@ -1817,6 +1860,10 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
               <div v-if="v.tab?.kind === 'folder' && ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
                 <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
+              </div>
+              <!-- A page of a component's own (0179: an item of a reference library, whole). -->
+              <div v-else-if="v.tab?.kind === 'page' && ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
+                <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
               </div>
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
               <div v-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>

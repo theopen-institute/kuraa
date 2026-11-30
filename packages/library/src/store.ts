@@ -6,3 +6,6 @@ export const editing = ref<string | null>(null);
 
 /** The document Link to a Zotero note… was asked for (its ⋯ menu), by its path; null with none. */
 export const linkAsked = ref<string | null>(null);
+
+/** The Markdown document last open (0179): where an item's page cites, and what a new note is made from. */
+export const lastDocument = ref<string | null>(null);

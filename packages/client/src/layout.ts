@@ -3,8 +3,25 @@
 // and what is opened goes there. Plain data and pure functions: every change makes a new layout, so the app keeps
 // one in a ref, draws it, and keeps it in the browser as JSON.
 
-/** What a tab shows: a file, or a folder (or files chosen together, 0150) in one of the folder views. */
-export type TabTarget = { kind: 'file'; path: string } | { kind: 'folder'; view: string; folder: string; paths?: string[] };
+import type { Json } from '@kuraa/feature-kit';
+
+/**
+ * What a tab shows: a file, a folder (or files chosen together, 0150) in one of the folder views, or a page of a
+ * component's own (0179: an item of a reference library), by `feature:page`, with what it shows.
+ */
+export type TabTarget =
+  | { kind: 'file'; path: string }
+  | { kind: 'folder'; view: string; folder: string; paths?: string[] }
+  | { kind: 'page'; page: string; arg: Json };
+
+/** A page's argument as it says which thing it shows: without the title that only names its tab. */
+const pageKey = (arg: Json): string => {
+  if (arg && typeof arg === 'object' && !Array.isArray(arg) && 'title' in arg) {
+    const { title: _title, ...rest } = arg;
+    return JSON.stringify(rest);
+  }
+  return JSON.stringify(arg);
+};
 
 export type Tab = TabTarget & {
   id: string;
@@ -60,6 +77,7 @@ export function single(tab?: TabTarget, preview = false): Layout {
 /** Whether two targets are the same thing shown. */
 export function sameTarget(a: TabTarget, b: TabTarget): boolean {
   if (a.kind === 'file' || b.kind === 'file') return a.kind === 'file' && b.kind === 'file' && a.path === b.path;
+  if (a.kind === 'page' || b.kind === 'page') return a.kind === 'page' && b.kind === 'page' && a.page === b.page && pageKey(a.arg) === pageKey(b.arg);
   return a.view === b.view && a.folder === b.folder && (a.paths ?? []).join('\n') === (b.paths ?? []).join('\n');
 }
 
@@ -279,6 +297,7 @@ export function renamed(l: Layout, from: string, to: string, skip?: (t: Tab) => 
   for (const [id, g] of Object.entries(l.groups)) {
     const tabs = g.tabs.map((t) => {
       if (skip?.(t)) return t;
+      if (t.kind === 'page') return t;
       if (t.kind === 'file') {
         const p = moved(t.path);
         if (p === t.path) return t;
@@ -352,7 +371,7 @@ export function parse(text: string | null): Layout | null {
     if (!ok(l.root) || seen.size !== Object.keys(l.groups).length || !l.groups[l.active]) return null;
     for (const g of Object.values(l.groups)) {
       if (!Array.isArray(g.tabs)) return null;
-      g.tabs = g.tabs.filter((t) => t && typeof t.id === 'string' && ((t.kind === 'file' && typeof t.path === 'string') || (t.kind === 'folder' && typeof t.view === 'string' && typeof t.folder === 'string')));
+      g.tabs = g.tabs.filter((t) => t && typeof t.id === 'string' && ((t.kind === 'file' && typeof t.path === 'string') || (t.kind === 'folder' && typeof t.view === 'string' && typeof t.folder === 'string') || (t.kind === 'page' && typeof t.page === 'string' && 'arg' in t)));
       if (!g.tabs.some((t) => t.id === g.shown)) g.shown = g.tabs[0]?.id ?? null;
     }
     return l;

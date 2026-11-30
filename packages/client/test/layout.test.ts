@@ -7,7 +7,7 @@ const shownPath = (l: Layout, g = l.active) => {
   const t = shownTab(l.groups[g]);
   return t?.kind === 'file' ? t.path : null;
 };
-const paths = (l: Layout, g = l.active) => l.groups[g]!.tabs.map((t) => (t.kind === 'file' ? t.path : `${t.view}:${t.folder}`));
+const paths = (l: Layout, g = l.active) => l.groups[g]!.tabs.map((t) => (t.kind === 'file' ? t.path : t.kind === 'page' ? `page:${t.page}` : `${t.view}:${t.folder}`));
 
 describe('opening', () => {
   it('opens a file in the active group, after the tab shown; its tab shown where it has one', () => {
@@ -49,6 +49,20 @@ function activateFirst(l: Layout): Layout {
   const g = l.groups[l.active]!;
   return { ...l, groups: { ...l.groups, [g.id]: { ...g, shown: g.tabs[0]!.id } } };
 }
+
+describe('a component’s pages', () => {
+  it('a page is a tab, the same one for what it shows, whatever its title says', () => {
+    let l = single(file('a.md'));
+    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'x', title: 'Kelp' } }, { preview: true });
+    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'x', title: 'Kelp forests' } });
+    expect(paths(l)).toEqual(['a.md', 'page:library:item']);
+    expect(l.groups[l.active]!.tabs[1]!.preview).toBeUndefined();
+    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'y' } }, { preview: true });
+    expect(paths(l)).toEqual(['a.md', 'page:library:item', 'page:library:item']);
+    expect(parse(JSON.stringify(l))).toEqual(l);
+    expect(renamed(l, 'a.md', 'b.md')).not.toBe(l);
+  });
+});
 
 describe('splitting', () => {
   it('a group to the right, then below it: a row with a column in it, each half', () => {

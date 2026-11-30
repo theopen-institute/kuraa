@@ -15,6 +15,12 @@ export interface FakeItem {
   parentItem?: string;
   /** A note's text, as Zotero saves it. */
   note?: string;
+  /** An attachment's details, as Zotero gives them. */
+  title?: string;
+  contentType?: string;
+  filename?: string;
+  linkMode?: string;
+  url?: string;
 }
 
 export interface FakeCollection {
@@ -170,6 +176,7 @@ export class FakeZotero {
         data: {
           key: it.key, itemType: it.itemType, collections: it.collections ?? [], dateAdded: it.dateAdded ?? '2020-01-01T00:00:00Z',
           ...(it.parentItem ? { parentItem: it.parentItem } : {}), ...(it.note !== undefined ? { note: it.note } : {}),
+          ...Object.fromEntries((['title', 'contentType', 'filename', 'linkMode', 'url'] as const).filter((k) => it[k] !== undefined).map((k) => [k, it[k]])),
           ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}),
         },
         ...(it.csl ? { csljson: { id: `${this.userID}/${it.key}`, ...it.csl } } : {}),

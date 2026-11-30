@@ -15,8 +15,9 @@ component are gone.
 ## What is decided
 
 **The layout** (`layout.ts`, plain data and pure functions) is a tree: splits, each a row or a column of what is in
-it with each one's share, and at its leaves **groups**, each with its tabs and the one shown. A tab shows a file, or a
-folder in one of the folder views (0096), or files chosen together (0150). One group is the active one. Groups are
+it with each one's share, and at its leaves **groups**, each with its tabs and the one shown. A tab shows a file, a
+folder in one of the folder views (0096), files chosen together (0150), or a component's page (0179: an item of a
+reference library, whole), named by its `arg`'s `title` where it has one (the Library gives the item's). One group is the active one. Groups are
 drawn flat, each placed where the tree puts it, so a pane moving in the tree (a split beside it, one closed) is
 never drawn again: its editor stays as it was.
 
@@ -82,8 +83,8 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
   pane the writer is in, and nothing is a lesser place to write. The contract needed nothing new for it: components
   that follow "the open document" now follow the active pane's.
 - **In the core**, not a component: the core arranges the page and owns the editor and what is open (0087). What is
-  shown in a pane is a file or a folder view, both already open to components; a component's own kind of tab (a PDF
-  viewer for research files) would be a contract's addition, decided apart.
+  shown in a pane is a file, a folder view or a page (0179), all already open to components, so a component's own
+  kind of tab needed no addition of this record's.
 - **Preview tabs**: writers move through a manuscript's documents one click at a time; without them every click
   would leave a tab.
 - **Groups drawn flat, placed by the tree**: a split, a close or a move changes where a pane is drawn, not what is
@@ -97,5 +98,5 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
   desktop app could take them.
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
-- A component's own kind of tab (research files: PDFs, web pages, images, beside the writing).
+- Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
 - The Source view's place, and where a document was in a past version shown in its tab.

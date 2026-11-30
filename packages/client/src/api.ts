@@ -404,6 +404,8 @@ export class HostApi {
   /** Notes (0177, step 3): an item's, one read, one copied into the workspace. */
   referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
   async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
+  /** One of an item's files kept at its library (0179). */
+  async referenceFile(item: string, key: string) { return (await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`)).blob(); }
   referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });

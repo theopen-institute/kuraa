@@ -107,6 +107,8 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await page.getByTestId(`row-open:${folder}/b.md`).click();
   await expect(page.getByTestId('editor')).toBeVisible();
   await expect(page.getByTestId('folder-view')).toHaveCount(0);
+  // Its folder no set: no way back drawn over it (0167), navigation is that.
+  await expect(page.getByTestId('document-crumbs')).toHaveCount(0);
 
   // The folder clicked again: in the view last shown, the outline.
   await page.getByTestId(`folder:${folder}`).click();

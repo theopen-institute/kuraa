@@ -924,7 +924,7 @@ export interface ReferenceSource {
 // offers or not, each optional: step 1 is being sent a document, and saying when
 // the device changed; the marks made on what was sent, and captures (new material
 // made on the device), are later steps, added as optional members: marks are
-// steps 2 and 3's (highlights, then ink).
+// steps 2 and 3's (highlights, then ink), captures step 5's (notebooks).
 
 /** What the host gives a device's component: a folder of its own for what it remembers, and a log. */
 export interface DeviceContext {
@@ -1012,10 +1012,37 @@ export interface DeviceMarks {
   marks(item: SentItem): Promise<MarkedPage[]>;
 }
 
+/** Something made on a device, to bring into the workspace (step 5: a notebook). */
+export interface Capture {
+  /** Its id on the device, which never changes. */
+  id: string;
+  /** Its version there. */
+  version: string;
+  /** Its name there, as people see it: the document's title. */
+  name: string;
+  /** The folders below the component's own place it is in. */
+  folder: string[];
+}
+
+/** A capture as a document: its body as Markdown, and the files it names (drawings), each named in its own folder. */
+export interface CaptureContent {
+  markdown: string;
+  files: { name: string; bytes: Uint8Array; type: string }[];
+}
+
+/** Giving what was made on the device (step 5): only what is in the component's own place there. */
+export interface DeviceCaptures {
+  /** What there is to bring in. */
+  list(): Promise<Capture[]>;
+  /** One as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
+  take(capture: Capture, filesDir: string): Promise<CaptureContent>;
+}
+
 /** A device opened with a credential: the abilities it has. */
 export interface DeviceConnection {
   send?: DeviceSend;
   marks?: DeviceMarks;
+  captures?: DeviceCaptures;
   /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
   changes?(onChange: () => void): () => void;
   close(): void;

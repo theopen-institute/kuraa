@@ -8,7 +8,8 @@
 // Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
 // replacing anything (folder.ts keeps the component to that folder), and says
 // when the tablet has synced. Step 2 reads the highlights made on what was sent,
-// step 3 its ink (ink.ts).
+// step 3 its ink (ink.ts), step 5 the notebooks put in the Kuraa folder
+// (notebook.ts).
 import { readFileSync } from 'node:fs';
 import { chmod, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
@@ -16,8 +17,10 @@ import { join } from 'node:path';
 import { auth, AuthError, register, RegisterError, remarkable, ResponseError, type RemarkableOptions } from 'rmapi-js';
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
+import { notebookMarkdown } from './notebook.js';
 
 export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
+export { escaped, notebookMarkdown } from './notebook.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 
 export interface RemarkableHosts {
@@ -188,6 +191,25 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               throw inWords(e, `when reading the marks on ${item.name}`);
             } finally {
               void keep();
+            }
+          },
+        },
+        // Notebooks put in the Kuraa folder (only there: what pairing said Kuraa reads), each as a document.
+        captures: {
+          async list() {
+            try {
+              return (await (await folder()).documents()).filter((d) => d.format === 'notebook').map(({ format: _f, ...d }) => d);
+            } catch (e) {
+              throw inWords(e, 'when listing the notebooks in the Kuraa folder');
+            } finally {
+              void keep();
+            }
+          },
+          async take(capture, filesDir) {
+            try {
+              return notebookMarkdown(await (await folder()).notebook(capture), filesDir);
+            } catch (e) {
+              throw inWords(e, `when reading ${capture.name}`);
             }
           },
         },

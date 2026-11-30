@@ -200,6 +200,28 @@ describe('reMarkable, as a device (0181)', () => {
     expect(cloud.requests.filter((r) => r.method === 'PUT' && (r.file ?? '').startsWith(doc))).toEqual([]);
   });
 
+  it('lists the notebooks in Kuraa’s folder and takes one as Markdown: its heading and numbered list, its handwriting after them', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    // The owner's notebook, as their tablet left it: a heading, three numbered items, two lines written by hand.
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), top);
+    const notebooks = await c.captures!.list();
+    expect(notebooks.map((n) => [n.name, n.folder])).toEqual([['Notebook 3', []]]);
+    // What was sent is not among them, nor is a notebook among what was sent.
+    expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
+    const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
+    // Each drawing as wide as it was on the page, and no figure (no caption): its title says what it is.
+    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=(\d+)%\}\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-2\.svg> "Handwriting"\)\{width=(\d+)%\}\n$/);
+    const [, first, second] = /width=(\d+)%[^]*width=(\d+)%/.exec(taken.markdown)!;
+    expect(Number(first)).toBeGreaterThan(Number(second) * 3);
+    expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml'], ['page-1-2.svg', 'image/svg+xml']]);
+    for (const f of taken.files) expect(new TextDecoder().decode(f.bytes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>(<path [^>]+\/>)+<\/svg>$/);
+    // Taking a document Kuraa sent as a notebook is refused.
+    const ours = (await c.send!.sent())[0]!;
+    await expect(c.captures!.take(ours, 'x')).rejects.toThrow(/not a notebook/);
+  });
+
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();
     cloud.stall = 1;

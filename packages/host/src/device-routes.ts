@@ -13,13 +13,15 @@
 //                                where it went
 //   GET    /api/devices/marks    ?path=&fresh=: the marks made on what was sent of a document (step 2: highlights),
 //                                each placed in its text as it is now; read from the devices, written nowhere
+//   GET    /api/devices/captures what can be brought in (step 5: notebooks in the Kuraa folder), by device
+//   POST   /api/devices/take     { device, id, folder, by }: one brought in as a new document there: its path
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { z } from 'zod';
-import { body, given } from './input.js';
+import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { personDevices, sendDocument } from './devices.js';
+import { bringIn, capturesOf, personDevices, sendDocument } from './devices.js';
 import { marksFor } from './device-marks.js';
 
 const route = (method: Route['method'], path: string, handle: Route['handle']): Route => ({ method, path, handle });
@@ -101,6 +103,28 @@ export const deviceRoutes: Route[] = [
       const item = await sendDocument(host, device, path, b.comments);
       send(res, 200, { name: item.name, folder: item.folder, device: device.label, ...(item.inMargin !== undefined ? { inMargin: item.inMargin, atEnd: item.atEnd } : {}) });
     } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+  }),
+
+  route('GET', '/api/devices/captures', async ({ host, res }) => {
+    personal(host);
+    try {
+      send(res, 200, { captures: await capturesOf(host) });
+    } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+  }),
+
+  route('POST', '/api/devices/take', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ device: given('device'), id: given('id'), folder: z.string().max(4096).catch(''), by: opaque }));
+    const device = deviceOf(host, b.device);
+    const folder = b.folder.trim() ? `${host.relPath(b.folder.replace(/\/+$/, ''))}/` : '';
+    try {
+      send(res, 200, await bringIn(host, device, b.id, folder, personOf(b.by)));
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
       throw new HttpError(422, (e as Error).message);
     }
   }),

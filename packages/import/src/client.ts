@@ -9,6 +9,8 @@ import { S } from './strings.js';
 
 export const importClient = defineClientFeature({
   id: 'import',
+  // What was made on a device (0181, step 5: a notebook) brought in from the same dialog.
+  uses: ['devices'],
   panels: [{
     id: 'import',
     label: S.label,

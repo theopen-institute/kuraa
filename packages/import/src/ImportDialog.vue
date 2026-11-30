@@ -3,7 +3,7 @@
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { CaptureView, FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { fromDrop, fromFile, fromFolder, toBase64, type Chosen } from './choose.js';
 import { into } from './store.js';
 import { S } from './strings.js';
@@ -99,6 +99,44 @@ function cancel() {
     ctx.holdOpen(false);
   } else ctx.close();
 }
+// ── From a device (0181, step 5): notebooks in the Kuraa folder on a tablet paired here, each brought in as a document.
+const captures = shallowRef<CaptureView[] | null>(null);
+const devicesWith = ref<string[]>([]);
+const bringing = ref<string | null>(null);
+const brought = ref<string | null>(null);
+let devices: FeaturePanelContext['host']['devices'];
+try {
+  devices = ctx.host.devices;
+} catch {
+  devices = undefined;
+}
+void (async () => {
+  try {
+    const paired = (await devices?.list()) ?? [];
+    devicesWith.value = paired.map((d) => d.label);
+    if (paired.length && devices?.captures) captures.value = await devices.captures();
+  } catch {
+    captures.value = null;
+  }
+})();
+async function bringIn(c: CaptureView) {
+  if (!devices?.take) return;
+  bringing.value = `${c.device.id}:${c.id}`;
+  error.value = null;
+  try {
+    const r = await devices.take(c.device.id, c.id, into.value ?? '');
+    brought.value = r.path;
+  } catch (e) {
+    error.value = ctx.explain(e).text;
+  } finally {
+    bringing.value = null;
+  }
+}
+function openBrought() {
+  if (brought.value) ctx.openFile(brought.value);
+  ctx.close();
+}
+
 function openIt() {
   if (result.value?.first) ctx.openFile(result.value.first);
   ctx.close();
@@ -165,6 +203,22 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <p v-if="error" class="import-warn" data-testid="import-error">{{ error }}</p>
+      <!-- From a device paired here (0181, step 5): its notebooks in the Kuraa folder. -->
+      <section v-if="!chosen && devicesWith.length" class="import-device" data-testid="import-device">
+        <h4>{{ S.fromDevice(devicesWith.join(' / ')) }}</h4>
+        <p class="import-note">{{ S.fromDeviceAbout(devicesWith.join(' / ')) }}</p>
+        <p v-if="captures && !captures.length" class="import-note" data-testid="import-device-none">{{ S.noneOnDevice(devicesWith.join(' / ')) }}</p>
+        <ul v-if="captures?.length" class="import-captures">
+          <li v-for="c in captures" :key="`${c.device.id}:${c.id}`" data-testid="import-capture">
+            <span>{{ [...c.folder, c.name].join(' / ') }}</span>
+            <button type="button" :disabled="!!bringing" data-testid="import-bring-in" @click="bringIn(c)">{{ bringing === `${c.device.id}:${c.id}` ? S.bringing : S.bringIn }}</button>
+          </li>
+        </ul>
+        <p v-if="brought" class="import-made" data-testid="import-brought">
+          {{ S.broughtIn(brought) }}
+          <button type="button" class="link" data-testid="import-open-brought" @click="openBrought">{{ S.open }}</button>
+        </p>
+      </section>
     </template>
   </div>
 </template>
@@ -185,4 +239,9 @@ onBeforeUnmount(() => {
 .import-made { margin: 0; }
 .import-left { margin: 0; padding-left: 18px; font-size: 13px; }
 .import-warn { margin: 0; color: var(--warn); font-size: 13px; }
+.import-device { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
+.import-device h4 { margin: 0; font-size: 13px; }
+.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.import-made .link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
 </style>

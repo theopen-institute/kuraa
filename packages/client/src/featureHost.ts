@@ -216,6 +216,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       },
       send: (device, path, comments) => api.value.sendToDevice(device, path, comments),
       marks: (path, fresh) => api.value.deviceMarks(path, fresh),
+      captures: async () => (await api.value.deviceCaptures()).captures,
+      take: (device, id, folder) => api.value.takeCapture(device, id, folder, o.person()),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);

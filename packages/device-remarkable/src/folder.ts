@@ -22,6 +22,8 @@ import { DPI, inkMarks, strokesOf } from './ink.js';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
+/** A page file read as version 6 (a scene). */
+export type RmScene = Extract<Awaited<ReturnType<Remarkable['getRmPages']>> extends Map<string, infer P> ? P : never, { version: 6 }>;
 
 /** What of rmapi-js the folder uses: reading, making a folder, adding a document. No call that changes or removes. */
 export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'getRmPages' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
@@ -233,6 +235,20 @@ export class KuraaFolder {
       if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
     }
     return out;
+  }
+
+  /** A notebook under the top folder: its pages in order, each its page file's scene (null for a page with none). */
+  async notebook(item: SentItem): Promise<(RmScene | null)[]> {
+    const doc = (await this.documents()).find((d) => d.id === item.id);
+    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    if (doc.format !== 'notebook') throw new Error(`${item.name} is not a notebook.`);
+    const ref = { id: doc.id, hash: doc.version };
+    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
+    return (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+      const page = pages.get(p.id);
+      return page && page.version === 6 ? page : null;
+    });
   }
 
   /** A document's file, as sent; only one under the top folder. */

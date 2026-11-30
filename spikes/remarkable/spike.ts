@@ -35,6 +35,27 @@ async function api(): Promise<Remarkable> {
   return remarkable(readFileSync(TOKEN, 'utf8').trim());
 }
 
+/**
+ * rmapi-js's listItems sometimes never settles on a large library (seen on one of 393 items: two runs in
+ * three finished, the third left a promise pending with nothing else to wait on, so Node simply exited).
+ * So each listing has a time limit, whose timer also keeps the process alive, and is tried again.
+ */
+async function list(rm: Remarkable, refresh = false): Promise<Entry[]> {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), 45_000)));
+    const started = Date.now();
+    const items = await Promise.race([rm.listItems(refresh || attempt > 1), limit]);
+    clearTimeout(timer);
+    if (items) {
+      if (attempt > 1) log(`${at()} listItems finished on try ${attempt}`);
+      return items;
+    }
+    log(`${at()} listItems did not finish in ${((Date.now() - started) / 1000).toFixed(0)}s (try ${attempt}); trying again`);
+  }
+  throw new Error('listItems never finished in four tries');
+}
+
 // --- pair -------------------------------------------------------------------------------------------
 
 async function pair(code: string) {
@@ -46,7 +67,7 @@ async function pair(code: string) {
   log(`Paired (spike check 1). Token kept in ${TOKEN}, mode 600, not printed.`);
   const rm = await remarkable(token);
   const [, generation, schema] = await rm.raw.getRootHash();
-  const items = await rm.listItems();
+  const items = await list(rm);
   const count = (t: Entry['type']) => items.filter((i) => i.type === t).length;
   log(`Storage schema ${schema}, generation ${generation}.`);
   log(`The library: ${count('CollectionType')} folders, ${count('DocumentType')} documents (names not read).`);
@@ -95,7 +116,7 @@ async function readOrigin(pdf: Uint8Array): Promise<{ custom: string | null; key
 }
 
 async function folder(rm: Remarkable, name: string, parent: string): Promise<string> {
-  const items = await rm.listItems(true);
+  const items = await list(rm, true);
   const found = items.find((i) => i.type === 'CollectionType' && i.visibleName === name && (i.parent ?? '') === parent);
   if (found) return found.id;
   const made = await rm.putFolder(name, { parent });
@@ -171,7 +192,7 @@ const norm = (s: string) =>
 
 async function read() {
   const rm = await api();
-  const items = await rm.listItems(true);
+  const items = await list(rm, true);
   const kuraa = items.find((i) => i.type === 'CollectionType' && i.visibleName === 'Kuraa' && !i.parent);
   const spike = kuraa && items.find((i) => i.type === 'CollectionType' && i.visibleName === 'Spike' && i.parent === kuraa.id);
   if (!spike) throw new Error('No Kuraa/Spike folder: run `send` first.');

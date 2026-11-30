@@ -2,9 +2,9 @@
 // not what only looks like one.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '@kuraa/format-pandoc';
-import { linksTo } from '../src/linked.js';
+import { LinksCache, linksOut, linksTo } from '../src/linked.js';
 
-const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: string | null = 'a1') => linksTo(md.parse(text).doc, from, target, id);
+const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: string | null = 'a1') => linksTo(linksOut(md.parse(text).doc, from), target, id);
 
 describe('what links to a document', () => {
   it('counts its doc: links, of either kind, by the id it carries', () => {
@@ -26,5 +26,19 @@ describe('what links to a document', () => {
     expect(to('In code: `<doc:a1>` and `[x](../novel/storm.md)`.\n')).toBe(false);
     expect(to('```\n<doc:a1>\n```\n')).toBe(false);
     expect(to('doc:a1 as plain words.\n')).toBe(false);
+  });
+
+  it('are kept for each document while its text is the same, parsed again only once it changes', () => {
+    let parsed = 0;
+    const cache = new LinksCache((text) => text);
+    const of = (text: string) => cache.of('notes/day.md', text, () => (parsed++, md.parse(text).doc));
+    expect(of('See [doc:a1](doc:a1).\n')).toEqual({ ids: ['a1'], paths: [] });
+    expect(of('See [doc:a1](doc:a1).\n')).toEqual({ ids: ['a1'], paths: [] });
+    expect(parsed).toBe(1);
+    expect(of('See [it](../novel/storm.md).\n')).toEqual({ ids: [], paths: ['novel/storm.md'] });
+    expect(parsed).toBe(2);
+    cache.keepOnly([]);
+    of('See [it](../novel/storm.md).\n');
+    expect(parsed).toBe(3);
   });
 });

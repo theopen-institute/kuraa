@@ -15,11 +15,12 @@
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
 import { ID_FIELD, idInHeader, newDocumentId } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
-import { linksTo } from './linked.js';
+import { createHash } from 'node:crypto';
+import { LinksCache, linksTo } from './linked.js';
 import { S } from './strings.js';
 
 export { DocumentIds, type Carried } from './ids.js';
-export { linksTo } from './linked.js';
+export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
 export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
@@ -92,6 +93,8 @@ export const linksFeature = defineFeature({
       });
     };
     const ready = readAll();
+    /** Each document's links, kept while its text is the same: Linked from parses only what changed. */
+    const outgoing = new LinksCache((text) => createHash('sha1').update(text).digest('hex'));
 
     /**
      * A copy made on this device outside the app (Finder, an editor's Save As) carries its original's id: given one of
@@ -159,13 +162,14 @@ export const linksFeature = defineFeature({
             await queue;
             const id = ids.idOf(path);
             const documents: { path: string; title: string | null }[] = [];
-            for (const from of (await ctx.list()).sort()) {
+            const all = (await ctx.list()).sort();
+            outgoing.keepOnly(all);
+            for (const from of all) {
               const type = ctx.typeOf(from);
               if (from === path || !type?.title || ctx.belongsTo(from) !== null) continue;
               const text = (await ctx.live(from)) ?? (await ctx.read(from, { maxBytes: MAX_BYTES }));
-              // Only what might link to it is parsed: its id, or its name, written in it.
-              if (text === null || !((id && text.includes(id)) || text.includes(nameOf(path)) || text.includes(encodeURI(nameOf(path))))) continue;
-              if (linksTo(type.parse(text).doc, from, path, id)) documents.push({ path: from, title: type.title.read(text) });
+              if (text === null) continue;
+              if (linksTo(outgoing.of(from, text, () => type.parse(text).doc), path, id)) documents.push({ path: from, title: type.title.read(text) });
             }
             return { body: { documents } };
           },

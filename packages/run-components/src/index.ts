@@ -12,6 +12,8 @@
 //                       and synced with (decisions 0039, 0059)
 //   @kuraa/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key (decision 0177)
+//   @kuraa/device-remarkable  reMarkable, a device people send documents to,
+//                       paired with their own account (decision 0181)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being
@@ -23,5 +25,6 @@ import podmanComponent from '@kuraa/env-podman';
 import tinytexComponent from '@kuraa/tool-tinytex';
 import syncGitComponent from '@kuraa/sync-git';
 import zoteroComponent from '@kuraa/references-zotero';
+import remarkableComponent from '@kuraa/device-remarkable';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent];

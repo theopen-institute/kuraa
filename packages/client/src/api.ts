@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { DeviceMark, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -173,6 +173,12 @@ export interface YourReferenceLibrary extends ReferenceLibraryInfo {
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
 export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }
 /** The reference sources the host's components bring (Zotero), whose key each has here, and its libraries. */
+/** Devices (0181): each the host has, whose account it reaches here (never the pairing), and what it can be sent once paired. */
+export interface PairedDevicesInfo {
+  canPair: boolean;
+  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[];
+}
+
 export interface ReferencesInfo {
   /** Keys are added here: the host manages its person (0047). */
   canConnect: boolean;
@@ -377,6 +383,14 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
+  pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
+  pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
+  unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
+  /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
+  /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
+  deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
+  sendToDevice(device: string, path: string) { return this.json<{ name: string; folder: string[]; device: string }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path }) }); }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }

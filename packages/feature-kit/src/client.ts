@@ -665,6 +665,61 @@ export interface CoreHost {
   documents: DocumentService;
   /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
   references?: ReferenceService;
+  /** The person's paired devices (0181: a reMarkable), to send documents to. Absent in a core from before it. */
+  devices?: DeviceService;
+}
+
+/** A device paired here that documents can be sent to (0181). */
+export interface DeviceView {
+  id: string;
+  /** What people call it: 'reMarkable'. */
+  label: string;
+  /** The formats it takes: 'pdf'. */
+  formats: string[];
+}
+
+/** A mark made on a device on what was sent of a document (0181, step 2). */
+export interface DeviceMark {
+  /** Its id, the same on every computer: what an annotation made of it is called. */
+  id: string;
+  device: { id: string; label: string };
+  /** What it was made on, as named on the device; the page of the PDF (from 1), or null for a page added there. */
+  sent: string;
+  page: number | null;
+  kind: 'highlight' | 'ink';
+  /** A highlight's text, as the device read it from the page; ink's: the words it is over, the line beside it, or the words it was near (else null). */
+  text: string | null;
+  /** A highlight's colour ('' for ink). */
+  colour: string;
+  /** Ink (step 3): its drawing, an SVG made by the device's component of paths alone, and how it is placed. */
+  svg?: string;
+  placed?: 'over' | 'beside' | 'near' | 'anchored';
+  /** Where it is in the document's source now, as an annotation names a passage; null where it is not found. */
+  passage: { exact: string; prefix: string; suffix: string; start: number; end: number } | null;
+}
+
+/**
+ * The person's paired devices (0181): what a document can be sent to, with
+ * their own pairing, kept with their settings on this computer. Nothing of a
+ * device comes into the workspace by sending.
+ */
+export interface DeviceService {
+  /** The devices paired here that can be sent a document (none where nothing is paired, or pairing is not here). */
+  list(): Promise<DeviceView[]>;
+  /**
+   * Send a document's latest PDF (render it first), or a folder's compiled (its path ending in `/`, the top level
+   * `/`), to a device: what it is called there, in which folder. Rejects, saying why, where it cannot be.
+   */
+  send(device: string, path: string): Promise<{ name: string; folder: string[]; device: string }>;
+  /**
+   * The marks made on what was sent of a document (0181, step 2: highlights), from every device paired that gives
+   * them, each placed in the document's text as it is now: the person's alone, read from the devices, written
+   * nowhere. `fresh`: what each device has is listed again now (else at most a minute old). `problems`: a device
+   * that could not be read, in words.
+   */
+  marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
+  /** Be told when a device is paired or its pairing removed. Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /** A reference source (Zotero) as the person has it: whose key is added, and the libraries switched on. */

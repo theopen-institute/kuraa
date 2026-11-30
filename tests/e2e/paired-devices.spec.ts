@@ -1,0 +1,220 @@
+// Devices (decision 0181), yours alone: a device paired in its subpanel under
+// Settings › Components › Devices (what pairing reaches said first; the pairing
+// kept on this computer, never shown), and a document sent to it from the Export
+// panel: rendered as a PDF, named by its title and when, saying in the PDF where
+// it came from. A device of the test's own stands in for a reMarkable, and a
+// renderer of its own makes the PDF, on a host of the test's own.
+import { expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineRunComponent, type Device, type Renderer, type SentItem } from '../../packages/run-kit/src/index.js';
+import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { originOf } from '../../packages/host/src/devices.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+import { openComponents } from './settings.js';
+
+const CODE = 'abcdefgh';
+const TOKEN = 'tablet-pairing-not-for-pages';
+const SENT: { item: SentItem; file: Uint8Array }[] = [];
+const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const device: Device = {
+  id: 'tablet',
+  label: 'Tablet',
+  description: 'A tablet of the test’s own.',
+  pairing: { label: 'One-time code', placeholder: 'abcdefgh', help: 'Any code the test knows.' },
+  reach: 'Pairing lets Kuraa read and change everything on your tablet. Kuraa only adds documents to a folder named Kuraa.',
+  async pair(secret) {
+    if (secret !== CODE) throw new Error('Tablet did not accept this code.');
+    return { credential: TOKEN, account: { name: 'ana@example.org' } };
+  },
+  open() {
+    return {
+      // On the first page of what was sent: two passages of paper.md as rendered (curly quotes, no Markdown).
+      marks: {
+        async marks(item) {
+          if (!SENT.some((s) => s.item.id === item.id)) throw new Error('not sent');
+          return [{ id: 'p1', page: 0, marks: [
+            { kind: 'highlight' as const, id: 'p1:1', text: 'I never trusted the council', colour: 'yellow' },
+            { kind: 'highlight' as const, id: 'p1:2', text: 'Nobody came for us', colour: 'green' },
+            // Ink where the PDF (a page with no text) has nothing to place it by: about the page.
+            { kind: 'ink' as const, id: 'p1:3', svg: INK, box: { x: 0, y: 100, w: 50, h: 20 } },
+          ] }];
+        },
+      },
+      send: {
+        formats: ['pdf'],
+        async send(file, _format, name, folder) {
+          const item = { id: `doc-${SENT.length}`, version: 'v1', name, folder };
+          SENT.push({ item, file });
+          return item;
+        },
+        async sent() { return SENT.map((s) => s.item); },
+        async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
+      },
+      close() {},
+    };
+  },
+};
+
+/** A one-page PDF, written out by hand (its cross-reference table counted). */
+function onePagePdf(): Buffer {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>'];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((o, i) => {
+    at.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+/** Any Markdown: a page of HTML, or a one-page PDF. */
+const renderer: Renderer = {
+  id: 'pages',
+  label: 'Pages',
+  extensions: ['.md'],
+  formats: ['html', 'pdf'],
+  async unavailable() { return null; },
+  async render(ctx, req) {
+    mkdirSync(join(ctx.scratch, 'out'), { recursive: true });
+    const file = `out/document.${req.format}`;
+    writeFileSync(join(ctx.scratch, file), req.format === 'pdf' ? onePagePdf() : '<!doctype html><p>A field note.</p>');
+    return { ok: true, output: file, message: 'Rendered.', log: '' };
+  },
+};
+
+let host: RunningHost;
+let dir: string;
+
+test.beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Owner');
+  git('config', 'user.email', 'owner@example.org');
+  writeFileSync(join(dir, 'paper.md'), '---\ntitle: Field Note\n---\n\nAfter the “flood”, I never *trusted* the council.\n\nNobody came for us.\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'Initial');
+  host = await startHost({
+    dir,
+    managePerson: true,
+    features: standardFeatures,
+    run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [device], renderers: [renderer] })], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
+    staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
+    timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
+  });
+});
+
+test.afterAll(async () => {
+  await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await host?.close();
+});
+
+test('a device paired under Components, and a document sent to it from Export', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+
+  // Before pairing, Export offers no device.
+  await page.getByTestId('file:paper.md').click();
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
+  const panel = page.getByTestId('preview-panel');
+  await expect(panel.getByTestId('save-pdf')).toBeVisible();
+  await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
+
+  // Settings › Components › Devices: a row of its own, its pairing in a subpanel, what pairing reaches said first.
+  await openComponents(page, 'devices');
+  await expect(page.getByTestId('component-devices:tablet')).toContainText('Not paired.');
+  await page.getByTestId('devices-settings:tablet').click();
+  const sub = page.getByTestId('subpanel-devices:tablet');
+  await expect(sub.getByTestId('devices-reach')).toContainText('read and change everything on your tablet');
+  await sub.getByTestId('devices-code').fill('zzzzzzzz');
+  await sub.getByTestId('devices-pair').click();
+  await expect(sub).toContainText('Tablet did not accept this code.');
+  await sub.getByTestId('devices-code').fill(CODE);
+  await sub.getByTestId('devices-pair').click();
+  await expect(sub.getByTestId('devices-account')).toHaveText('Paired with ana@example.org.');
+  await expect(sub).toContainText('Kept on this computer alone');
+  await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
+  await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('component-devices:tablet')).toContainText('Paired: ana@example.org.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toBeHidden();
+
+  // Export now offers it beside the formats: rendered as a PDF, then sent.
+  const send = panel.getByTestId('send-to-tablet');
+  await expect(send).toHaveText('Send to Tablet');
+  await send.click();
+  await expect(panel.getByTestId('render-status')).toContainText(/Sent to your Tablet: Field Note · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d, in Kuraa \/ /);
+  expect(SENT).toHaveLength(1);
+  const origin = await originOf(SENT[0]!.file);
+  expect(origin).toMatchObject({ path: 'paper.md', commit: expect.stringMatching(/^[0-9a-f]{40}$/) });
+  // Nothing of it in the workspace.
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe('');
+});
+
+test('marks made on the device shown as your own layer: a highlight kept as yours, and ink kept as a comment with its drawing', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  expect(SENT.length).toBeGreaterThan(0);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  // Comments on for the workspace.
+  await openComponents(page);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
+  await page.getByTestId('feature-annotations').check();
+  expect((await saved).status()).toBe(200);
+  await page.getByTestId('settings-close').click();
+  const editor = page.getByTestId('editor');
+  // Each mark underlined (a mark over an italic word is drawn in pieces: counted once).
+  const underlined = () => editor.locator('.kuraa-device-mark').evaluateAll((els) => new Set(els.map((e) => e.getAttribute('data-device-mark'))).size);
+  await expect.poll(underlined).toBe(2);
+
+  // The Comments panel: from your Tablet, yours alone until kept.
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const marks = panel.getByTestId('annotations-device-marks');
+  await expect(marks).toContainText('From your Tablet');
+  await expect(marks).toContainText('Only you see these');
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(3);
+  await expect(marks.getByTestId('annotations-device-mark').first()).toContainText('page 1');
+  // The ink: its drawing shown, about its page, to keep on the document.
+  const ink = marks.locator('[data-kind="ink"]');
+  await expect(ink.getByTestId('annotations-device-drawing')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await expect(ink).toContainText('Page 1');
+
+  // Kept: a highlight of yours, a thread like a comment's, no longer among the marks.
+  await marks.getByTestId('annotations-device-mark').first().getByTestId('annotations-keep').click();
+  const thread = panel.getByTestId('annotations-thread');
+  await expect(thread).toHaveCount(1);
+  await expect(thread.getByTestId('annotations-quote')).toHaveText('“I never *trusted* the council”');
+  await expect(thread).toContainText('Highlighted on Tablet');
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
+  await expect.poll(underlined).toBe(1);
+
+  // The ink kept: a comment of yours on the document, saying where it was, its drawing with it.
+  await ink.getByTestId('annotations-keep').click();
+  await expect(thread).toHaveCount(2);
+  const onDocument = thread.filter({ hasText: 'On the document' });
+  await expect(onDocument).toContainText('Page 1');
+  await expect(onDocument.getByTestId('annotations-drawing')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
+
+  // In your annotations file beside the document, by the mark's own id; the other mark in no file.
+  const folder = join(dir, 'paper.md.annotations');
+  const items = () => (existsSync(folder) ? readdirSync(folder).filter((n) => n.endsWith('.jsonld')).flatMap((n) => JSON.parse(readFileSync(join(folder, n), 'utf8')).items as { id: string; motivation: string; generator?: { name: string } }[]) : []);
+  await expect.poll(() => items().map((i) => [i.id, i.motivation, i.generator?.name]).sort(), { timeout: 15_000 }).toEqual([['urn:kuraa:tablet:doc-0:p1:1', 'highlighting', 'Tablet'], ['urn:kuraa:tablet:doc-0:p1:3', 'commenting', 'Tablet']]);
+  // The drawing is in the annotation itself, as an image: what keeping it put in the workspace.
+  const kept = items().find((i) => i.id.endsWith('p1:3')) as unknown as { body: { type: string; id?: string; value?: string }[] };
+  expect(kept.body.map((b) => b.type)).toEqual(['TextualBody', 'Image']);
+  expect(Buffer.from(kept.body[1]!.id!.replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString('utf8')).toBe(INK);
+});

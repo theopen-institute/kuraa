@@ -136,7 +136,15 @@ a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
-([decision 0177](docs/decisions/0177-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under
+Settings › Components › Devices (a one-time code from my.remarkable.com; the pairing stays on your
+computer), Export and Compile offer **Send to reMarkable**: the document rendered as a PDF and added to
+`Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
+Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
+there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
+reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
+**Keep** makes one a highlight, or a comment with the drawing, of yours, which others see
+([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -1010,11 +1018,12 @@ apps say as they say it.
 | Package | Role |
 | --- | --- |
 | `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
-| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup) and reference sources (Zotero), the policy |
+| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup), reference sources (Zotero) and devices (reMarkable), the policy |
 | `packages/engine-r` | Engine component: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
+| `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |

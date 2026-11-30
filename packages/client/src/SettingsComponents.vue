@@ -1,6 +1,6 @@
 <script lang="ts">
 export type ComponentsAvailable = { n: number; level: 'host' | 'workspace' | 'you' };
-type Kind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references';
+type Kind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
 /** The kind shown last, kept while the window is open (Settings closed and opened again shows it). */
 let lastKind: Kind | null = null;
 </script>
@@ -30,7 +30,7 @@ let lastKind: Kind | null = null;
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
-import type { ComponentsInfo, HostApi, ReferencesInfo, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
+import type { ComponentsInfo, HostApi, PairedDevicesInfo, ReferencesInfo, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { megabytes } from './labels.js';
@@ -40,7 +40,8 @@ import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import SyncsSection from './SyncsSection.vue';
 import ReferencesSection from './ReferencesSection.vue';
-import { REFERENCES_CHANGED } from './workspaceFiles.js';
+import PairedDevicesSection from './PairedDevicesSection.vue';
+import { DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -71,7 +72,7 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a sync's settings for the workspace, a feature's for the workspace or for you.
-type Sub = { kind: 'sync' | 'references' | 'workspace' | 'you'; id: string };
+type Sub = { kind: 'sync' | 'references' | 'devices' | 'workspace' | 'you'; id: string };
 const sub = ref<Sub | null>(null);
 const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
 const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
@@ -113,7 +114,24 @@ watch(() => props.api, () => {
 onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
 onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
-const subTitle = computed(() => subSync.value?.label ?? subReferences.value?.label ?? subPanel.value?.label ?? '');
+
+// ── Devices (0181): your pairing with each, in a subpanel (yours alone).
+const pairedDevices = shallowRef<PairedDevicesInfo | null>(null);
+function loadDevices() {
+  const api = props.api;
+  api.pairedDevices().then((r) => {
+    if (api === props.api) pairedDevices.value = r;
+  }, () => undefined);
+}
+watch(() => props.api, () => {
+  pairedDevices.value = null;
+  loadDevices();
+}, { immediate: true });
+// A device paired or its pairing removed in the subpanel (PairedDevicesSection says so) shows in its row.
+onMounted(() => window.addEventListener(DEVICES_CHANGED, loadDevices));
+onBeforeUnmount(() => window.removeEventListener(DEVICES_CHANGED, loadDevices));
+const subDevice = computed(() => (sub.value?.kind === 'devices' ? pairedDevices.value?.devices.find((x) => x.id === sub.value!.id) ?? null : null));
+const subTitle = computed(() => subSync.value?.label ?? subReferences.value?.label ?? subDevice.value?.label ?? subPanel.value?.label ?? '');
 /** What a source's row says: whose key is here, and how many of its libraries are searched. */
 function referencesAbout(s: ReferencesInfo['sources'][number]): string {
   if (!s.account) return S.components.referencesNoKey;
@@ -225,6 +243,7 @@ const kinds = computed(() => {
     ['tools', tools.value?.tools.length ?? 0],
     ['syncs', syncs.value.length],
     ['references', references.value?.sources.length ?? 0],
+    ['devices', pairedDevices.value?.devices.length ?? 0],
   ];
   return all.filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, label: S.components.kinds[id] }));
 });
@@ -235,7 +254,7 @@ const available = computed<ComponentsAvailable | null>(() => {
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
   // Beneath the host: what it has on (the environment in use; every tool and sync, each there when needed).
   const below = c.formats.filter((t) => t.on).length + c.engines.filter((e) => e.on).length
-    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (references.value?.sources.length ?? 0);
+    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (references.value?.sources.length ?? 0) + (pairedDevices.value?.devices.length ?? 0);
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.filter((x) => x.host).length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -276,6 +295,7 @@ const columns = computed<Level[]>(() => {
     case 'features': return owner.value ? ['host', 'workspace'] : ['workspace', 'you'];
     case 'syncs': return ['workspace'];
     case 'references': return ['you'];
+    case 'devices': return ['you'];
     default: return ['host'];
   }
 });
@@ -301,6 +321,10 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
       <section v-else-if="sub.kind === 'references'" class="settings-part" :data-testid="`subpanel-references:${sub.id}`">
         <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
         <ReferencesSection :api="api" :only="sub.id" />
+      </section>
+      <section v-else-if="sub.kind === 'devices'" class="settings-part" :data-testid="`subpanel-devices:${sub.id}`">
+        <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
+        <PairedDevicesSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
         <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : S.components.featureSettingsYou }}</p>
@@ -593,6 +617,22 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     class="component-action"
                     :data-testid="`references-settings:${x.id}`"
                     @click="sub = { kind: 'references', id: x.id }"
+                  >{{ S.components.syncSettings }}</button>
+                </td>
+              </tr>
+            </tbody>
+            <tbody v-else-if="shown === 'devices'">
+              <tr v-for="x in pairedDevices?.devices ?? []" :key="x.id" class="component-row" :data-testid="`component-devices:${x.id}`">
+                <td class="component-text">
+                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                  <span class="component-about">{{ x.account ? S.components.devicesYours(x.account.name) : S.components.devicesNone }}</span>
+                </td>
+                <td class="component-cell">
+                  <button
+                    type="button"
+                    class="component-action"
+                    :data-testid="`devices-settings:${x.id}`"
+                    @click="sub = { kind: 'devices', id: x.id }"
                   >{{ S.components.syncSettings }}</button>
                 </td>
               </tr>

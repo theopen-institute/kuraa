@@ -15,10 +15,9 @@
 //   sorted by key, with only what citing needs, so a document renders anywhere
 //   with Pandoc alone, and anyone in the workspace reads only what is cited.
 import { dirname, join } from 'node:path';
-import { mkdir, readFile, rm } from 'node:fs/promises';
 import { slugify } from '@kuraa/kernel';
 import type { CslItem, ReferenceAccount, ReferenceItem, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
-import { writePrivate } from './keys.js';
+import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 
 /** The bibliography entries cited from a library go into, where the document names none. */
@@ -39,36 +38,22 @@ const STALE_MS = 5 * 60_000;
 
 export class PersonReferences {
   private readonly open = new Map<string, ReferenceLibrary>();
-  private readonly kept = new Map<string, Promise<Kept | null>>();
   private readonly failed = new Map<string, string>();
+  /** The credentials, kept with the person's settings on this computer (credentials.ts). */
+  private readonly store: PersonCredentials<Kept>;
 
-  constructor(private readonly dir: string, private readonly log: (m: string) => void = () => undefined) {}
-
-  private file(source: string): string {
-    return join(this.dir, `${source}.json`);
-  }
-
-  private cacheDir(source: string): string {
-    return join(this.dir, 'cache', source);
+  constructor(dir: string, private readonly log: (m: string) => void = () => undefined) {
+    this.store = new PersonCredentials<Kept>(dir, (v) => !!v.account && Array.isArray(v.account.libraries));
   }
 
   /** The source's credential and account, as kept here; null if none is. */
   credential(source: string): Promise<Kept | null> {
-    let k = this.kept.get(source);
-    if (!k) {
-      k = readFile(this.file(source), 'utf8').then((t) => {
-        const v = JSON.parse(t) as Kept;
-        return typeof v.credential === 'string' && v.account && Array.isArray(v.account.libraries) ? v : null;
-      }).catch(() => null);
-      this.kept.set(source, k);
-    }
-    return k;
+    return this.store.read(source);
   }
 
   /** Check a credential with its source and keep it: who it is and what it reaches. */
   async connect(source: ReferenceSource, credential: string): Promise<ReferenceAccount> {
-    await mkdir(this.cacheDir(source.id), { recursive: true });
-    const account = await source.connect(credential.trim(), { cacheDir: this.cacheDir(source.id), log: this.log });
+    const account = await source.connect(credential.trim(), { cacheDir: await this.store.cacheDir(source.id), log: this.log });
     // A key replaced keeps what was switched off, of the libraries it still reaches.
     const off = ((await this.credential(source.id))?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
     await this.forget(source.id);
@@ -76,10 +61,8 @@ export class PersonReferences {
     return account;
   }
 
-  private async keep(source: string, k: Kept): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    await writePrivate(this.file(source), JSON.stringify(k));
-    this.kept.set(source, Promise.resolve(k));
+  private keep(source: string, k: Kept): Promise<void> {
+    return this.store.keep(source, k);
   }
 
   /** The libraries the credential reaches that are searched: those it may read, less those switched off. */
@@ -106,9 +89,7 @@ export class PersonReferences {
   /** The credential removed from this computer, with the copies kept with it. */
   async disconnect(source: string): Promise<void> {
     await this.forget(source);
-    await rm(this.file(source), { force: true });
-    await rm(this.cacheDir(source), { recursive: true, force: true });
-    this.kept.set(source, Promise.resolve(null));
+    await this.store.remove(source);
   }
 
   private async forget(source: string): Promise<void> {
@@ -127,8 +108,7 @@ export class PersonReferences {
     if (have) return have;
     const k = await this.credential(source.id);
     if (!k || !k.account.libraries.some((l) => l.id === library && l.read)) return null;
-    await mkdir(this.cacheDir(source.id), { recursive: true });
-    const lib = source.open(k.credential, library, { cacheDir: this.cacheDir(source.id), log: this.log });
+    const lib = source.open(k.credential, library, { cacheDir: await this.store.cacheDir(source.id), log: this.log });
     this.open.set(id, lib);
     return lib;
   }

@@ -12,7 +12,7 @@ import { askExport } from './exporting.js';
 export const previewClient = defineClientFeature({
   id: 'preview',
   helpGroup: S.helpGroup,
-  uses: ['renders', 'tools'],
+  uses: ['renders', 'tools', 'devices'],
   commands: [{
     id: 'export',
     label: S.exportMenu,

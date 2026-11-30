@@ -1,0 +1,227 @@
+// reMarkable as a device (decision 0181), against a cloud of the tests' own
+// (fake-cloud.ts), through rmapi-js's own code: pairing in words, a document
+// sent into Kuraa's own folder, nothing else in the person's library written to,
+// what was sent listed and read back, and a listing that never finishes tried again.
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { register, remarkable } from 'rmapi-js';
+import type { DeviceConnection, DeviceContext, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa/run-kit';
+import { remarkableDevice, TOP, type Remarkable } from '../src/index.js';
+import { FakeCloud } from './fake-cloud.js';
+
+const PDF = new TextEncoder().encode('%PDF-1.4\n% a document of the test’s own\n%%EOF\n');
+
+describe('reMarkable, as a device (0181)', () => {
+  let cloud: FakeCloud;
+  let dir: string;
+  let ctx: DeviceContext;
+  const hosts = () => ({ authHost: cloud.url, rawHost: cloud.url, uploadHost: cloud.url });
+  const device = () => remarkableDevice({ ...hosts(), limits: { listMs: 400, callMs: 5_000, tries: 3, concurrency: 8 } });
+  /** The person's own client: what is in their library, apart from Kuraa. */
+  const person = async (): Promise<Remarkable> => {
+    cloud.codes.add('personal');
+    return remarkable(await register('personal', { authHost: cloud.url }), hosts());
+  };
+  const opened: DeviceConnection[] = [];
+  const open = async (): Promise<DeviceConnection> => {
+    const d = device();
+    const { credential } = await d.pair('abcdefgh', ctx);
+    const c = d.open(credential, ctx);
+    opened.push(c);
+    return c;
+  };
+
+  beforeEach(async () => {
+    cloud = await new FakeCloud().start();
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-rm-'));
+    ctx = { cacheDir: dir, log: () => {} };
+  });
+  afterEach(async () => {
+    for (const c of opened.splice(0)) c.close();
+    await cloud.stop();
+    // A copy of the library's list may still be being written, in the background.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
+
+  it('pairs with a one-time code, saying whose account it is, and refuses a code in words', async () => {
+    const d = device();
+    await expect(d.pair('abc', ctx)).rejects.toThrow(/eight letters/);
+    await expect(d.pair('zzzzzzzz', ctx)).rejects.toThrow(/did not accept this code.*works once/);
+    const { credential, account } = await d.pair('ABCDEFGH', ctx);
+    expect(credential.split('.')).toHaveLength(3);
+    expect(account).toEqual({ name: 'ana@example.org' });
+    // A code works once.
+    await expect(d.pair('abcdefgh', ctx)).rejects.toThrow(/did not accept/);
+    // An account not on Connect is told what that may mean.
+    cloud.account.level = 'free';
+    cloud.codes.add('ijklmnop');
+    expect((await d.pair('ijklmnop', ctx)).account.limits).toMatch(/not on Connect/);
+  });
+
+  it('sends a PDF into Kuraa’s folder, making the folders once, and writes nothing else of the library', async () => {
+    const me = await person();
+    // What the person already has: a document at the top, and one in a folder of theirs.
+    const theirs = await me.putPdf('My own notes', PDF, { parent: '' });
+    const books = await me.putFolder('Books');
+    const inBooks = await me.putPdf('A book', PDF, { parent: books.id });
+    const before = new Map((await me.listItems(true)).map((e) => [e.id, e.hash]));
+    const written = cloud.requests.length;
+
+    const c = await open();
+    const a = await c.send!.send(PDF, 'pdf', 'Chapter 3 · 30 Nov 14:05', ['Field notes']);
+    const b = await c.send!.send(PDF, 'pdf', 'Chapter 4 · 30 Nov 14:06', ['Field notes']);
+    expect(a.folder).toEqual(['Field notes']);
+
+    const items = await me.listItems(true);
+    const tops = items.filter((e) => e.type === 'CollectionType' && e.visibleName === TOP && !e.parent);
+    expect(tops).toHaveLength(1);
+    const field = items.filter((e) => e.type === 'CollectionType' && e.visibleName === 'Field notes');
+    expect(field).toHaveLength(1);
+    expect(field[0]!.parent).toBe(tops[0]!.id);
+    for (const sent of [a, b]) expect(items.find((e) => e.id === sent.id)?.parent).toBe(field[0]!.id);
+    // The person's own documents and folders are as they were.
+    for (const [id, hash] of before) expect(items.find((e) => e.id === id)?.hash).toBe(hash);
+    // And nothing of theirs was written: only Kuraa's folders, the two documents, and the library's root.
+    const ours = new Set([tops[0]!.id, field[0]!.id, a.id, b.id, 'root']);
+    // Each file written names the item it is of (`<id>.pdf`, `<id>.metadata`, `<id>/<page>.rm`, `root.docSchema`).
+    const touched = new Set(cloud.requests.slice(written).filter((r) => r.method === 'PUT').map((r) => (r.file ?? '').replace(/[./].*$/, '')).filter(Boolean));
+    for (const id of touched) expect(ours.has(id), `wrote to ${id}`).toBe(true);
+    expect(touched.has(theirs.id) || touched.has(books.id) || touched.has(inBooks.id)).toBe(false);
+    // Where the folder is, remembered on this computer.
+    expect(JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8'))).toEqual({ top: tops[0]!.id });
+  });
+
+  it('lists only what is in Kuraa’s folder, and reads back what was sent', async () => {
+    const me = await person();
+    await me.putPdf('My own notes', PDF, { parent: '' });
+    const c = await open();
+    const sent = await c.send!.send(PDF, 'pdf', 'Chapter 3', []);
+    const deeper = await c.send!.send(PDF, 'pdf', 'Chapter 5', ['Book', 'Part two']);
+    const listed = await c.send!.sent();
+    expect(listed.map((s) => [s.name, s.folder]).sort()).toEqual([['Chapter 3', []], ['Chapter 5', ['Book', 'Part two']]]);
+    expect(listed.find((s) => s.id === deeper.id)?.version).toBe(deeper.version);
+    expect(Buffer.from(await c.send!.file(sent)).equals(Buffer.from(PDF))).toBe(true);
+    // A document of the person's own, outside Kuraa's folder, is not read.
+    const mine = (await me.listItems(true)).find((e) => e.visibleName === 'My own notes')!;
+    await expect(c.send!.file({ id: mine.id, version: mine.hash, name: 'My own notes', folder: [] })).rejects.toThrow(/no longer in the Kuraa folder/);
+  });
+
+  it('finds its folder again where the one remembered is gone, and makes it where there is none', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'One', []);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    // A folder remembered that is no longer there: the one named Kuraa at the top is used.
+    await import('node:fs').then((fs) => fs.writeFileSync(join(dir, 'folder.json'), JSON.stringify({ top: 'gone' })));
+    await c.send!.send(PDF, 'pdf', 'Two', []);
+    expect(JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top).toBe(top);
+  });
+
+  it('keeps its copy of the library’s list on this computer, so after a restart only what changed is read', async () => {
+    const me = await person();
+    for (let i = 0; i < 5; i++) await me.putPdf(`Mine ${i}`, PDF, { parent: '' });
+    const d = device();
+    const { credential } = await d.pair('abcdefgh', ctx);
+    const first = d.open(credential, ctx);
+    opened.push(first);
+    await first.send!.send(PDF, 'pdf', 'One', []);
+    await expect.poll(() => existsSync(join(dir, 'cloud.json'))).toBe(true);
+    // It names the person's documents: theirs alone to read.
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'cloud.json')).mode & 0o777).toBe(0o600);
+    first.close();
+    // As after a restart: a new connection, the same folder of its own.
+    const again = d.open(credential, ctx);
+    opened.push(again);
+    const from = cloud.requests.length;
+    expect((await again.send!.sent()).map((x) => x.name)).toEqual(['One']);
+    const read = cloud.requests.slice(from).filter((r) => r.method === 'GET' && r.path.startsWith('/sync/v3/files/'));
+    // Nothing read again but the root's list, which has not changed either: every item's files were kept.
+    expect(read).toEqual([]);
+  });
+
+  it('lists a library item by item, a few at once, so one item the cloud never answers is read again, not waited on', async () => {
+    const me = await person();
+    for (let i = 0; i < 40; i++) await me.putPdf(`Mine ${i}`, PDF, { parent: '' });
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    // Another computer, with nothing kept: every item's metadata read, one of them never answered the first time.
+    const other = mkdtempSync(join(tmpdir(), 'kuraa-rm-other-'));
+    try {
+      const octx = { cacheDir: other, log: () => {} };
+      cloud.codes.add('qrstuvwx');
+      const fresh = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
+      opened.push(fresh);
+      cloud.peak = 0;
+      cloud.stallFile = '.metadata';
+      expect((await fresh.send!.sent()).map((x) => x.name)).toEqual(['Ours']);
+      expect(cloud.stallFile).toBeNull();
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+    expect(cloud.peak).toBeLessThanOrEqual(8);
+    expect(cloud.peak).toBeGreaterThan(1);
+  }, 20_000);
+
+  it('reads the marks made on a Paper Pro from each page’s own file: highlights, a passage over two lines joined, and ink', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    // The owner's document, highlighted and written on, as their tablet left it in the cloud.
+    const doc = cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), top);
+    const item = (await c.send!.sent()).find((x) => x.id === doc)!;
+    expect(item.name).toBe('A Field Note · 30 Nov, 13:43');
+    const pages = await c.marks!.marks(item);
+    // The first page of the PDF, and the page added on the tablet (between it and the PDF's second, which has none).
+    expect(pages.map((p) => p.page)).toEqual([0, null]);
+    const [first, added] = pages as [MarkedPage, MarkedPage];
+    // Highlights: five fragments, two of them one passage over two lines.
+    const highlights = first.marks.filter((m): m is DeviceHighlight => m.kind === 'highlight');
+    expect(highlights.map((m) => [m.text, m.colour])).toEqual([
+      ['I never trusted the council', 'yellow'],
+      ['reached the affluent streets first', 'green'],
+      ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
+      ['described the same sequence:', 'green'],
+    ]);
+    // Ink: the underline, the circle, the note in the margin (ten strokes, past the text), the arrow; where each is, in
+    // the PDF's points from the page's top middle (its left half negative).
+    const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
+    expect(ink.map((m) => [m.box && Math.round(m.box.x), m.box && Math.round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[-178, 514, 1], [97, 450, 1], [219, 238, 10], [226, 407, 2]]);
+    for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
+    // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
+    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null)).toBe(true);
+    expect(added.marks.length).toBeGreaterThan(0);
+    // Each by the page's id and the first fragment's or stroke's own, which never change.
+    const marks = [...first.marks, ...added.marks];
+    expect(new Set(marks.map((m) => m.id)).size).toBe(marks.length);
+    for (const m of first.marks) expect(m.id.startsWith(`${first.id}:`)).toBe(true);
+    // Reading marks writes nothing.
+    expect(cloud.requests.filter((r) => r.method === 'PUT' && (r.file ?? '').startsWith(doc))).toEqual([]);
+  });
+
+  it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
+    const c = await open();
+    cloud.stall = 1;
+    expect((await c.send!.send(PDF, 'pdf', 'Patient', [])).name).toBe('Patient');
+    cloud.stall = 1000;
+    await expect(c.send!.sent()).rejects.toThrow(/did not answer with the list of your documents/);
+  }, 20_000);
+
+  it('says in words when the cloud cannot be reached, and when a pairing is no longer accepted', async () => {
+    const d = device();
+    const { credential } = await d.pair('abcdefgh', ctx);
+    await cloud.stop();
+    const c = d.open(credential, ctx);
+    opened.push(c);
+    await expect(c.send!.sent()).rejects.toThrow(/could not be reached/);
+    const other = await new FakeCloud().start();
+    try {
+      const c2 = remarkableDevice({ authHost: other.url, rawHost: other.url, uploadHost: other.url }).open(credential, ctx);
+      opened.push(c2);
+      await expect(c2.send!.sent()).rejects.toThrow(/no longer accepts this pairing/);
+    } finally {
+      await other.stop();
+    }
+  });
+});

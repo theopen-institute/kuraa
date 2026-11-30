@@ -19,6 +19,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
+import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { citeInOpenDocument, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
@@ -94,20 +95,37 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const hidden = ref(loadHiddenFeatures());
   const messages = new FeatureMessages();
   let asked = 0;
+  /** Asking again after the host did not answer (0183): how long until then, and the timer. */
+  let retryMs = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   async function load() {
     const at = api.value;
     const n = ++asked;
+    clearTimeout(retry);
     let list: FeatureStatus[];
     try {
       list = await at.features();
-    } catch {
-      list = [];
+    } catch (e) {
+      // No answer is not "no features": what is drawn stays as it is (or as assumed, until the host has said), and the
+      // host is asked again, a little later each time. Taken as none, every feature stopped, navigation went and every
+      // open document was opened again, until something else happened to ask.
+      if (at !== api.value || n !== asked) return;
+      retryMs = Math.min(retryMs ? retryMs * 2 : 1000, 30_000);
+      console.warn(`[kuraa] the host did not say how features stand; asking again in ${retryMs / 1000}s`, e);
+      retry = setTimeout(() => {
+        if (at === api.value && n === asked) void load();
+      }, retryMs);
+      return;
     }
+    if (at !== api.value || n !== asked) return;
+    retryMs = 0;
     // Only a change is taken: the same answer keeps what is drawn from it.
-    if (at === api.value && n === asked && JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
-    if (at === api.value && n === asked) known.value = true;
+    if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
+    known.value = true;
   }
   watch([api, ready], () => {
+    clearTimeout(retry);
+    retryMs = 0;
     status.value = [];
     known.value = false;
     if (ready.value) void load();
@@ -336,6 +354,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }, { immediate: true });
   function dispose() {
+    clearTimeout(retry);
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
   }
@@ -592,18 +611,34 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return () => {
       const made = list.flatMap((f) => {
         try {
-          return [f.feature.editor!({
+          return [{ id: f.feature.id, editor: f.feature.editor!({
             ...f.ctx, path: at, type, schema: type.schema, readOnly: true, state: null,
             companions: async (suffix) => (await host.companions(at, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
             sourceMap: (d) => sourceMapOf(type, d, type.parse(type.serialize(d))),
             redraw: () => undefined,
-          })];
+          }) }];
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} could not show a past version`, e);
           return [];
         }
       });
-      return { plugins: made.flatMap((e) => e.plugins?.() ?? []), destroy: () => made.forEach((e) => e.destroy?.()) };
+      // Each feature's plugins guarded (0183), and each taken down on its own: one that fails never blanks the version, or keeps another from stopping.
+      const plugins = made.flatMap(({ id, editor }) => {
+        try {
+          return (editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => console.error(`[kuraa] the feature ${id}'s plugin failed (${where}) on a past version`, e)));
+        } catch (e) {
+          console.error(`[kuraa] the feature ${id} has no plugins for a past version`, e);
+          return [];
+        }
+      });
+      const destroy = () => made.forEach(({ id, editor }) => {
+        try {
+          editor.destroy?.();
+        } catch (e) {
+          console.error(`[kuraa] the feature ${id} did not close a past version cleanly`, e);
+        }
+      });
+      return { plugins, destroy };
     };
   }
 

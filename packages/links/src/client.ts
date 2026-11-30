@@ -16,6 +16,7 @@ import { docHref, ID_FIELD, type IdLookup } from './contract.js';
 import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { chooseDocument } from './chooser.js';
+import { dropPlugin } from './drop.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
@@ -189,7 +190,7 @@ export const linksClient = defineClientFeature({
       reload: () => load(ctx),
     };
     return {
-      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)],
+      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps), dropPlugin(ctx, deps)],
       commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
     };
   },

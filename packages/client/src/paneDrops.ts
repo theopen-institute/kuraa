@@ -80,11 +80,12 @@ export function usePaneDrops(o: {
         dropTargetForElements({
           element: el,
           canDrop: ({ source }) => !!draggedOf(source.data),
-          onDrag: ({ source, location }) => setZone(at(location.current.input, draggedOf(source.data))),
+          // Only as the innermost target: one inside it (the editor's, a document linked with ⌥: 0182) has its own drop.
+          onDrag: ({ source, location, self }) => setZone(location.current.dropTargets[0]?.element === self.element ? at(location.current.input, draggedOf(source.data)) : null),
           onDragLeave: () => setZone(null),
-          onDrop: ({ source, location }) => {
+          onDrop: ({ source, location, self }) => {
             const d = draggedOf(source.data);
-            const z = at(location.current.input, d);
+            const z = location.current.dropTargets[0]?.element === self.element ? at(location.current.input, d) : null;
             setZone(null);
             if (d && z) o.onPane(d, z);
           },

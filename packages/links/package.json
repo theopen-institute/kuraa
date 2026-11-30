@@ -9,6 +9,7 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/format-pandoc": "workspace:*",
     "@kuraa/kernel": "workspace:*",

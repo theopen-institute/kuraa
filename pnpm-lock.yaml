@@ -1009,6 +1009,9 @@ importers:
 
   packages/links:
     dependencies:
+      '@atlaskit/pragmatic-drag-and-drop':
+        specifier: 4.0.0
+        version: 4.0.0
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

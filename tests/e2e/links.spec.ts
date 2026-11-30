@@ -90,6 +90,33 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await expect(header.getByTestId('header-field:document-id')).toBeHidden();
 });
 
+test('a document dragged from the sidebar onto the text with ⌥ held is linked there; the document open stays open', async ({ page, browserName }) => {
+  // Firefox's drag events do not say ⌥ is held (as Playwright drives it, at least): the drop is the pane's there.
+  test.skip(browserName === 'firefox', 'Firefox gives drag events no ⌥');
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-drop-${stamp}`;
+  await make(`${folder}/gulls.md`, `---\ntitle: Gulls ${stamp}\n---\n\nLoud.\n`);
+  await make(`${folder}/shore.md`, `---\ntitle: Shore ${stamp}\n---\n\nOn the rocks we saw\n`);
+  const gulls = (await idOf(`${folder}/gulls.md`))!;
+  await open(page, `${folder}/shore.md`);
+  const row = page.getByTestId(`file:${folder}/gulls.md`);
+  const para = page.getByTestId('editor').locator('p', { hasText: 'On the rocks' });
+  await row.scrollIntoViewIfNeeded();
+  const a = (await row.boundingBox())!;
+  const b = (await para.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+  // Past the end of the line: the link goes at its end.
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect.poll(() => text(`${folder}/shore.md`), { timeout: 10_000 }).toContain(`On the rocks we saw[doc:${gulls}](doc:${gulls})`);
+  await expect(page.getByTestId('editor').getByTestId('doc-link')).toHaveText(`Gulls ${stamp}`);
+  await expect(page.getByTestId('editor')).toContainText('On the rocks');
+});
+
 test('Link to document… makes the selected words a link to a document', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const folder = `runs/link-words-${stamp}`;

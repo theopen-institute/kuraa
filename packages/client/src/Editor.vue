@@ -585,6 +585,10 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       },
       // y-prosemirror dispatches while the view is still being constructed, so use `this`, not `pmView`.
       dispatchTransaction(this: EditorView, tr) {
+        // And after it is gone: the editor left with the cursor in it (another file, a folder's view), its cursor taken
+        // out of awareness on blur sends a meta transaction a tick later, which y-prosemirror 1 does not hold back (its
+        // binding's `isDestroyed` is never set). A view taken down has nothing to draw it in.
+        if (this.isDestroyed) return;
         this.updateState(this.state.apply(tr));
         tick.value++;
         source?.documentChanged(tr); // the source view follows the live document

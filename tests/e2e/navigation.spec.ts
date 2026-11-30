@@ -75,6 +75,25 @@ test('a file this tab remembers that is no longer there: a blank document, not a
   await expect(page.getByTestId('editor')).not.toContainText('High water.');
 });
 
+test('a document left with the cursor in it, for a folder’s view: no error from the editor taken down', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `left-${id}`;
+  for (const n of ['one', 'two']) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${n}.md`, content: `---\ntitle: ${n}\n---\n\nThe ${n} tide.\n` }) })).status).toBe(201);
+  }
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.getByTestId(`file:${folder}/one.md`).click();
+  await expect(page.getByTestId('editor')).toContainText('The one tide.');
+  // The cursor in the document, then its folder's view: the editor goes as it loses the focus.
+  await page.getByTestId('editor').locator('p', { hasText: 'The one tide.' }).click();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('folder-view')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
 test('the sidebar put away (0167): by its keys or its button, a quiet button where it was, kept on reload; search brings it back', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);

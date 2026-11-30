@@ -1,0 +1,72 @@
+// A set's documents' histories (0166), for its innate columns: when each was
+// made and last changed, and who was credited with each, from the workspace's
+// history (FeatureContext.history, 0125) and what is open in rooms here and not
+// committed yet. Host side; asked only for a set that shows such a column.
+import type { CommitPerson, EditedDocument, FeatureContext, FileChange, HistoryCommit } from '@kuraa/feature-kit/host';
+import type { FileHistory, Stamp } from './values.js';
+
+/** Who a commit credits: those it names as co-authors (an automatic save names whoever changed its documents), else its author. */
+const credited = (c: HistoryCommit): CommitPerson[] => (c.coAuthors.length ? c.coAuthors : [c.author]);
+/** People by name, each once. */
+const names = (people: CommitPerson[]): string[] => [...new Set(people.map((p) => p.name || p.email).filter(Boolean))];
+/** A moment as the list keeps it: UTC, so that moments sort as written. */
+const utc = (date: string): string => (Number.isNaN(Date.parse(date)) ? date : new Date(date).toISOString());
+
+/**
+ * Each document's first and last change, from the commits newest first and what each changed. A document is
+ * followed back through its renames (a move counts as a change) to the commit that added it; one whose adding is not
+ * in the history has, as made, the oldest change found.
+ */
+export function historiesFrom(paths: readonly string[], log: readonly HistoryCommit[], changes: (id: string) => readonly FileChange[]): Map<string, FileHistory> {
+  const out = new Map<string, FileHistory>(paths.map((p) => [p, { created: null, modified: null }]));
+  // Where each document was, at this point in the history going back: its path then, to its path now.
+  const followed = new Map<string, string>(paths.map((p) => [p, p]));
+  for (const c of log) {
+    if (!followed.size) break;
+    let stamp: Stamp | null = null;
+    const moves: [string, string][] = [];
+    for (const f of changes(c.id)) {
+      const now = f.to === null ? undefined : followed.get(f.to);
+      if (now === undefined) continue;
+      stamp ??= { date: utc(c.date), by: names(credited(c)) };
+      const h = out.get(now)!;
+      h.modified ??= stamp;
+      h.created = stamp;
+      followed.delete(f.to!);
+      // Changed or moved: followed to where it was before; added: made here, no further back.
+      if (f.from !== null) moves.push([f.from, now]);
+    }
+    for (const [from, now] of moves) followed.set(from, now);
+  }
+  return out;
+}
+
+/** What is open and not committed yet, over what the history says: changed now, by those changing it; made now where it was not there. */
+export function withEdited(histories: Map<string, FileHistory>, edited: readonly EditedDocument[], now = new Date()): Map<string, FileHistory> {
+  for (const e of edited) {
+    const h = histories.get(e.path);
+    if (!h) continue;
+    const stamp = { date: now.toISOString(), by: names(e.people) };
+    h.modified = stamp;
+    if (e.before === null && !h.created) h.created = stamp;
+  }
+  return histories;
+}
+
+/** The histories of a workspace's documents, what each commit changed kept (a commit never changes). */
+export class Histories {
+  private readonly changed = new Map<string, FileChange[]>();
+
+  constructor(private readonly ctx: FeatureContext) {}
+
+  async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
+    // Merges left out: each change is in the commit that made it, on whichever line of work.
+    const log = await this.ctx.history.log({ merges: false });
+    const todo = log.map((c) => c.id).filter((id) => !this.changed.has(id));
+    if (todo.length) {
+      const asked = await this.ctx.history.changes(todo);
+      for (const id of todo) this.changed.set(id, asked[id] ?? []);
+    }
+    return withEdited(historiesFrom(paths, log, (id) => this.changed.get(id) ?? []), await this.ctx.edited());
+  }
+}

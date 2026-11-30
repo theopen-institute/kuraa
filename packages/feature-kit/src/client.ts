@@ -471,6 +471,13 @@ export interface FolderView {
    * last shown (0142: a set in its list): the folder is what it is for.
    */
   first?(folder: string): boolean;
+  /**
+   * Whether it is the only view offered for a folder (0164: a document set in
+   * its list alone, not the corkboard, the outline or the text too): where a
+   * view says so, the views that do not are not offered for that folder.
+   * Absent, false; a core from before it offers every view, as before.
+   */
+  only?(folder: string): boolean;
 }
 
 /** What a folder view is given: navigation's, and the folder it shows. */

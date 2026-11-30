@@ -43,6 +43,8 @@ export const setsClient = defineClientFeature({
     label: S.list,
     offers: (folder) => sets.value.has(folder),
     first: (folder) => sets.value.has(folder),
+    // A set is its list (0164): not a corkboard, an outline or one text too.
+    only: (folder) => sets.value.has(folder),
     mount(element, ctx) {
       const app = createApp(SetView, { ctx });
       app.mount(element);

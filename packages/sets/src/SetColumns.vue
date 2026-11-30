@@ -6,7 +6,7 @@
 // (every document's field left as it is) and added: by name, or from the
 // fields the documents' headers have that the set does not show.
 import { computed, ref } from 'vue';
-import { KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type Property, type PropertyType } from './set.js';
+import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
 import { S } from './strings.js';
 
@@ -32,7 +32,7 @@ function change(at: number, patch: Partial<Property>) {
 function changeType(at: number, type: PropertyType) {
   const p = properties.value[at]!;
   // Its default read as the new kind takes it (a text "yes" a checked box), else none.
-  change(at, { type, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
+  change(at, { type, finishes: type === 'checkbox' && p.finishes, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
 }
 /** A column (or the title), by its place among them all, moved up or down one. */
 function move(at: number, by: -1 | 1) {
@@ -58,7 +58,7 @@ function addNamed() {
   if ((OWN_KEYS as readonly string[]).includes(key)) return void (problem.value = S.keyOwn(key));
   if (properties.value.some((p) => p.key === key)) return void (problem.value = S.keyTaken(key));
   problem.value = '';
-  put([...properties.value, { key, name, type: newType.value, default: null, options: [] }]);
+  put([...properties.value, { key, name, type: newType.value, default: null, options: [], finishes: false }]);
   newName.value = '';
 }
 
@@ -74,7 +74,13 @@ const found = computed(() => {
   return [...by].map(([key, values]) => ({ key, count: values.length, type: guessType(values) })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 });
 function addFound(key: string, type: PropertyType) {
-  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [] }]);
+  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [], finishes: false }]);
+}
+
+/** The innate columns (0166) the set does not show: to add, as the title is, from the document's own history. */
+const innateMissing = computed(() => INNATE.filter((k) => !properties.value.some((p) => p.key === k)));
+function addInnate(key: InnateKey) {
+  put([...properties.value, innateProperty(key)]);
 }
 
 /** A default as its field shows it, and as typed. */
@@ -102,6 +108,15 @@ function setOptions(at: number, text: string) {
           <span class="set-x set-x-space" aria-hidden="true">×</span>
         </span>
       </div>
+      <div v-else-if="isInnate(p.key)" class="set-column set-column-title" :data-testid="`set-column:${p.key}`">
+        <span class="set-column-name">{{ p.name }}</span>
+        <span class="set-help">{{ S.innateHelp }}</span>
+        <span class="set-column-tools">
+          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
+          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
+          <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
+        </span>
+      </div>
       <div v-else class="set-column" :data-testid="`set-column:${p.key}`">
         <input class="set-column-name" :value="p.name" :aria-label="S.columnName" :title="S.columnKey(p.key)" :data-testid="`set-column-name:${p.key}`" @change="change(indexOf(p), { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
         <select :value="p.type" :aria-label="S.columnType" :data-testid="`set-column-type:${p.key}`" @change="changeType(indexOf(p), ($event.target as HTMLSelectElement).value as PropertyType)">
@@ -126,6 +141,10 @@ function setOptions(at: number, text: string) {
           />
           <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
         </label>
+        <label v-if="p.type === 'checkbox'" class="set-column-finishes" :title="S.finishesHelp">
+          <input type="checkbox" :checked="p.finishes" :data-testid="`set-column-finishes:${p.key}`" @change="change(indexOf(p), { finishes: ($event.target as HTMLInputElement).checked })" />
+          {{ S.finishes }}
+        </label>
         <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(indexOf(p), ($event.target as HTMLInputElement).value)" />
         <span class="set-column-tools">
           <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
@@ -145,6 +164,10 @@ function setOptions(at: number, text: string) {
     <div v-if="found.length" class="set-found">
       <span class="set-found-head">{{ S.found }}</span>
       <button v-for="f in found" :key="f.key" type="button" class="set-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
+    </div>
+    <div v-if="innateMissing.length" class="set-found">
+      <span class="set-found-head">{{ S.innateFound }}</span>
+      <button v-for="k in innateMissing" :key="k" type="button" class="set-chip" :data-testid="`set-innate-add:${k}`" @click="addInnate(k)">＋ {{ S.innate[k] }}</button>
     </div>
     <label class="set-body-toggle">
       <input type="checkbox" :checked="set.list.body" data-testid="set-show-body" @change="emit('update', { body: ($event.target as HTMLInputElement).checked })" />

@@ -1,5 +1,6 @@
 // Document sets' words (0142).
 import type { Op, PropertyType } from './set.js';
+import type { InnateKey } from './innate.js';
 
 const n = (x: number) => x.toLocaleString();
 const items = (x: number) => `${n(x)} ${x === 1 ? 'document' : 'documents'}`;
@@ -21,6 +22,10 @@ export const S = {
   makeAgain: 'Make it one again',
   empty: 'No documents in this set yet: add one below.',
   noneShown: 'No document holds to every filter.',
+  allFinished: 'Every document here is finished.',
+  finishedCount: (x: number) => `${n(x)} finished`,
+  showFinished: 'Show',
+  hideFinished: 'Hide',
   title: 'Title',
   untitled: 'Untitled',
   newItem: 'New document…',
@@ -82,7 +87,13 @@ export const S = {
   keyOwn: (key: string) => `“${key}” is each document’s own, always shown`,
   badName: 'A column’s name needs a letter or digit',
   showBody: 'Show each document’s text',
+  finishes: 'Checked means finished',
+  finishesHelp: 'A document with this checked is drawn faint, and can be hidden from the list',
   found: 'In these documents’ headers, not shown',
+  innateFound: 'From each document’s history',
+  innateHelp: 'From the document’s history: shown, never written',
+  innate: { 'file.created': 'Created', 'file.created-by': 'Created by', 'file.modified': 'Modified', 'file.modified-by': 'Modified by' } satisfies Record<InnateKey, string>,
+  notCommitted: 'Not in the history yet',
   foundIn: (key: string, x: number) => `${key} · ${items(x)}`,
   types: { checkbox: 'Checkbox', text: 'Text', number: 'Number', date: 'Date', select: 'Choice', tags: 'Tags' } satisfies Record<PropertyType, string>,
   noDefault: 'None',

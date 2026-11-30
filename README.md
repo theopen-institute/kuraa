@@ -433,8 +433,8 @@ disk is lost.
 From the repository, `pnpm server` is the same (`pnpm server join …`, `pnpm server list`,
 `pnpm server key`), not updating itself. Its folder is `~/.kuraa/server-data` (`--data`): its key
 (one for all its workspaces; no identity), its workspaces, and `server.json` (where its API is, and
-its access code). It makes no workspaces and runs no code. It is headless: it serves no page, and
-its port (`--port 4322`, on this computer only unless `--host` says otherwise) answers, with its
+its access code). It makes no workspaces and runs no code. Without `--web-domain` it is headless: it
+serves no page, and its port (`--port 4322`, on this computer only unless `--host` says otherwise) answers, with its
 access code, only what its commands ask: `join` (and how a join is going), `list`, `status`,
 `remove` and `new-key`. Members reach it on **5872**, TCP for their connections and UDP
 for its DHT node (`--peer-port`, `--dht-port` say otherwise; 0, any free port). `--public-address`
@@ -446,6 +446,52 @@ key may join again). Either way, the server deletes its copy as soon as it hears
 its own key in every workspace it holds with `server new-key`, run while it runs; run again once it
 is stopped, it puts the old key aside and starts afresh. One
 service per computer: installing one as a server replaces a host's.
+
+### Signing in from a browser
+
+With `--web-domain`, people in the server's workspaces sign in from a browser at that address, with a
+passkey, and use the app there as on a computer of their own
+([decision 0170](docs/decisions/0170-signing-in-to-a-server-from-a-browser.md)). Each has a **seat**
+on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
+workspaces, holding only what they may read. There is no open sign-up and no password:
+
+- someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
+  it shows in the app, in **Settings › You › Sign in on a server**;
+- someone with only a browser chooses **I have an invite link** (a link for a workspace the server
+  holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
+  passkey is replaced (**Use your recovery key**);
+- after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
+  from the app or a browser signed in.
+
+The server keeps a key that signs as each person signed in to it, so whoever runs it could make
+changes in their name; anyone may block their seat under their computers, as a lost laptop is.
+
+HTTPS is needed (passkeys need it, and a fixed domain), in one of three ways:
+
+```sh
+# Certificates from Let's Encrypt (it asks on port 80; renewed by the server):
+kuraa-host server --public-address kuraa.example.org --web-domain kuraa.example.org --acme-email you@example.org
+# Certificates of your own (taken again when they change on the disk):
+kuraa-host server … --web-domain kuraa.example.org --tls-cert /etc/ssl/kuraa.crt --tls-key /etc/ssl/kuraa.key
+# Behind a proxy that does HTTPS (the server listens on 127.0.0.1:4323, plain HTTP):
+kuraa-host server … --web-domain kuraa.example.org --behind-proxy
+```
+
+Ports below 1024 (443, and 80 for Let's Encrypt) need leave for an ordinary user on Linux
+(`sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`, and in `/etc/sysctl.d/` to keep it), or a
+proxy. Behind Caddy, for one:
+
+```
+kuraa.example.org {
+  reverse_proxy 127.0.0.1:4323
+}
+```
+
+`--web-port` and `--web-host` say where it listens; `--web-origin`, where its pages are if not
+`https://<domain>`; `--trust-proxy`, a proxy on another computer; `--name`, what it is called to
+people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+`pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
+`http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
 ## On several devices
 
@@ -954,7 +1000,7 @@ apps say as they say it.
 | `packages/formats` | `standardTypes`, which the host and the web client both load; `/editor`: their editor modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |
-| `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person, headless ([decision 0099](docs/decisions/0099-servers.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
+| `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](docs/decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](docs/decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
 | `packages/client` | The client (Vue): file tree, editor, menu, history, settings ([decision 0016](docs/decisions/0016-vue-client.md)) |
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |

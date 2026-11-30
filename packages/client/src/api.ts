@@ -354,6 +354,10 @@ export class HostApi {
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
   recover(line: string, drop: string[]) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop }) }); }
+  /** A code a browser on a server shows (0170): which server, and the key its seat for you would sign with. */
+  askServer(address: string, code: string) { return this.json<ServerAsk>('/api/person/server/ask', { method: 'POST', body: JSON.stringify({ address, code }) }); }
+  /** Approve it: your identity vouches for that key, there. */
+  approveServer(address: string, code: string, key: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
   runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo }>(`/api/runs?path=${encodeURIComponent(path)}`); }
@@ -574,4 +578,19 @@ export class HubApi extends HostApi {
   workspaceApi(id: string): HostApi {
     return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token);
   }
+}
+
+/** What a server says of a code its sign-in page shows (0170), asked from your computer. */
+export interface ServerAsk {
+  /** What it is called, its domain and its own key. */
+  name: string;
+  domain: string;
+  server: string;
+  /** The key your seat there signs with: what your identity vouches for. */
+  key: string;
+  /** Your name, as your identity says it. */
+  you: string;
+  /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
+  browser?: string;
+  asked?: number;
 }

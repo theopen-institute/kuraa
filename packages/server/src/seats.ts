@@ -1,0 +1,460 @@
+// Seats (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md): each person signed in to a
+// server has a seat there, a computer of theirs on the server. Its signing key is theirs, as their
+// identity says: vouched for from their own computer (Vouched), or, for someone who only uses a
+// browser, by their identity, which the seat keeps (its recovery key never here). Its workspaces are
+// copies of its own, synced from the server's over the peer protocol, so it holds what any computer
+// of theirs would: the workspace's own files and the spaces they read (Policy.mayRead), never more.
+//
+// A seat is a hub of its own, in the server's process, run while its person uses it: started when
+// they sign in, stopped a while after the last request; its own folder, person and key, never the
+// server's or this computer's (KURAA_PERSON is never read for it). What the browser sees is that
+// hub, through the web side (web.ts), which keeps its access code.
+//
+//   seats/index.json              each seat: its id, its person, their name, how it is theirs
+//   seats/<id>/signing.json       its signing key
+//   seats/<id>/vouch.json         their identity's word for the key (a seat approved from their computer)
+//   seats/<id>/person.json        or their identity (someone who only uses a browser), revoked.json beside it
+//   seats/<id>/passkeys.json      the passkeys that sign in to it
+//   seats/<id>/sessions.json      its sessions, by the hash of each one's token
+//   seats/<id>/workspaces/        its hub's folder; devices/ its device keys, by workspace
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { standardFeatures } from '@kuraa/features';
+import { standardRunComponents } from '@kuraa/run-components';
+import { keptKey, personKeys, startHub, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type RunningHub, type Vouched } from '@kuraa/host';
+
+/** How a seat is its person's: their identity elsewhere vouched for its key, or it keeps their identity. */
+export type SeatKind = 'vouched' | 'held';
+
+export interface SeatEntry {
+  id: string;
+  /** Their identity's id. */
+  person: string;
+  name: string;
+  kind: SeatKind;
+  created: number;
+}
+
+/** A passkey that signs in to a seat (WebAuthn): its credential id and public key (base64url), as SimpleWebAuthn keeps them. */
+export interface Passkey {
+  id: string;
+  publicKey: string;
+  counter: number;
+  transports?: string[];
+  created: number;
+  lastUsed: number | null;
+  /** What made it, as its browser said (the user agent, short). */
+  label: string;
+}
+
+/** A session: the hash of its token (the cookie holds the token), when it began, was last used, and from what browser. */
+export interface Session {
+  hash: string;
+  created: number;
+  seen: number;
+  label: string;
+}
+
+/** How long a session lasts unused, and at most (0170). */
+export const SESSION_IDLE_MS = 14 * 24 * 3600_000;
+export const SESSION_MOST_MS = 60 * 24 * 3600_000;
+/** How long a seat's hub runs after its last request, with no room open. */
+const IDLE_MS = 15 * 60_000;
+/** How often the server's workspaces its person is in are looked for in a running seat. */
+const LOOK_MS = 5 * 60_000;
+
+export interface SeatsOptions {
+  /** The server's folder: seats go in `seats/` there. */
+  data: string;
+  /** The server's hub: the workspaces seats copy from. */
+  server: Hub;
+  /** The web client, served by each seat's hub. */
+  staticDir?: string;
+  /** What the server is called, in seats' device names (`On <name>`). */
+  name: string;
+  /** How seats reach the network: as the server does (its DHT nodes, relays), on no local network. */
+  peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
+  /** Tests: how soon a seat's hub stops, and its hosts' timings. */
+  idleMs?: number;
+  timings?: Record<string, number>;
+  log?: (m: string) => void;
+}
+
+const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
+const SEAT_ID = /^[0-9a-f]{16}$/;
+
+export class Seats {
+  private entries: SeatEntry[] = [];
+  private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
+  private readonly starting = new Map<string, Promise<RunningHub>>();
+  private sweep: NodeJS.Timeout | null = null;
+  private readonly root: string;
+
+  constructor(private readonly o: SeatsOptions) {
+    this.root = join(o.data, 'seats');
+  }
+
+  private log(m: string): void {
+    this.o.log?.(`seats: ${m}`);
+  }
+
+  async start(): Promise<void> {
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    try {
+      const list = JSON.parse(await readFile(join(this.root, 'index.json'), 'utf8')) as SeatEntry[];
+      this.entries = Array.isArray(list) ? list.filter((e) => e && SEAT_ID.test(e.id) && typeof e.person === 'string') : [];
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        // Not taken for none (0099): set aside, said, and the seats' folders still there.
+        await rename(join(this.root, 'index.json'), join(this.root, `index.json.damaged-${Date.now()}`)).catch(() => undefined);
+        this.log(`the list of seats could not be read (${(e as Error).message}): set aside, as index.json.damaged-…`);
+      }
+      this.entries = [];
+    }
+    this.sweep = setInterval(() => void this.sweepNow().catch((e: Error) => this.log(`could not look over the seats: ${e.message}`)), 60_000);
+    this.sweep.unref();
+  }
+
+  async close(): Promise<void> {
+    if (this.sweep) clearInterval(this.sweep);
+    await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
+    await Promise.all([...this.running.values()].map((r) => r.hub.close().catch(() => undefined)));
+    this.running.clear();
+  }
+
+  private async save(): Promise<void> {
+    await writePrivate(join(this.root, 'index.json'), JSON.stringify(this.entries, null, 1));
+  }
+
+  list(): SeatEntry[] {
+    return [...this.entries];
+  }
+
+  get(id: string): SeatEntry | null {
+    return this.entries.find((e) => e.id === id) ?? null;
+  }
+
+  byPerson(person: string): SeatEntry | null {
+    return this.entries.find((e) => e.person === person) ?? null;
+  }
+
+  private dir(id: string): string {
+    if (!SEAT_ID.test(id)) throw new Error('Not a seat');
+    return join(this.root, id);
+  }
+
+  /** A seat's signing key (made the first time, in its folder). */
+  key(id: string): Promise<KeyPair> {
+    return keptKey(join(this.dir(id), 'signing.json'));
+  }
+
+  /** The key a person's seat signs with, or a new one for a seat not yet made (kept in `pending` until it is). */
+  async keyFor(person: string, pending: KeyPair): Promise<string> {
+    const e = this.byPerson(person);
+    return (e ? await this.key(e.id) : pending).publicKey.toString('hex');
+  }
+
+  /**
+   * A person's seat approved from their own computer (0170): their identity's word
+   * for its key. Made, with `pending` as its key, if they have none; else its vouch
+   * is replaced (their name, or their identity's key, changed). Running, it is
+   * started again, to say so in each workspace.
+   */
+  async approve(v: Vouched, pending: KeyPair): Promise<SeatEntry> {
+    const { readVouched } = await personKeys();
+    let e = this.byPerson(v.id);
+    const key = e ? await this.key(e.id) : pending;
+    if (!readVouched(v, key.publicKey.toString('hex'))) throw new Error('This approval is not signed for this seat’s key');
+    if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
+    if (!e) {
+      e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
+      await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
+      await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key.publicKey.toString('hex'), secretKey: key.secretKey.toString('hex') }));
+      this.entries.push(e);
+    }
+    e.name = v.name;
+    await writePrivate(join(this.dir(e.id), 'vouch.json'), JSON.stringify(v));
+    await this.save();
+    await this.stop(e.id);
+    this.log(`${e.name}'s seat approved from their computer`);
+    return e;
+  }
+
+  /**
+   * A seat for someone who only uses a browser (0170): their identity made here,
+   * committed to a recovery key made in their browser (only its public half
+   * given). Removed again if what follows fails (`undo`).
+   */
+  async create(name: string, recoveryPublic: string): Promise<{ seat: SeatEntry; person: Person; undo(): Promise<void> }> {
+    const id = randomBytes(8).toString('hex');
+    const dir = this.dir(id);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    try {
+      const person = await (await personKeys()).createPersonFor(name, recoveryPublic, join(dir, 'person.json'));
+      await this.key(id);
+      const seat: SeatEntry = { id, person: person.id, name: person.name, kind: 'held', created: Date.now() };
+      this.entries.push(seat);
+      await this.save();
+      return { seat, person, undo: () => this.remove(id) };
+    } catch (e) {
+      await rm(dir, { recursive: true, force: true });
+      throw e;
+    }
+  }
+
+  /** A seat's identity, where it keeps one (someone who only uses a browser). */
+  async person(id: string): Promise<Person | null> {
+    return (await personKeys()).readPerson(join(this.dir(id), 'person.json'));
+  }
+
+  /**
+   * Recover the identity a seat keeps, with its recovery key (0170), the next one
+   * made in the browser; every passkey and session of the seat dropped (whoever had
+   * the lost one is signed out). The seat's own key is kept, still theirs.
+   */
+  async recover(line: string, nextRecoveryPublic: string): Promise<{ seat: SeatEntry; person: Person }> {
+    const keys = await personKeys();
+    const who = keys.readRecoveryLine(line);
+    const seat = this.byPerson(who.id);
+    if (!seat || seat.kind !== 'held') throw new Error('This server does not keep that identity: recover it on your own computer, and sign in from there');
+    const dir = this.dir(seat.id);
+    const keep = [(await this.key(seat.id)).publicKey.toString('hex')];
+    const person = await keys.recoverPersonFor(line, keep, nextRecoveryPublic, join(dir, 'person.json'));
+    await writePrivate(join(dir, 'passkeys.json'), '[]');
+    await writePrivate(join(dir, 'sessions.json'), '[]');
+    await this.stop(seat.id);
+    this.log(`${seat.name}'s identity recovered with its recovery key`);
+    return { seat, person };
+  }
+
+  /** A seat, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
+  async remove(id: string): Promise<void> {
+    await this.stop(id);
+    this.entries = this.entries.filter((e) => e.id !== id);
+    await this.save();
+    await rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  // Passkeys and sessions ----------------------------------------------------
+
+  private async readList<T>(id: string, file: string): Promise<T[]> {
+    try {
+      const v = JSON.parse(await readFile(join(this.dir(id), file), 'utf8')) as T[];
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+
+  passkeys(id: string): Promise<Passkey[]> {
+    return this.readList<Passkey>(id, 'passkeys.json');
+  }
+
+  async addPasskey(id: string, p: Passkey): Promise<void> {
+    const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
+    list.push(p);
+    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+  }
+
+  async removePasskey(id: string, credential: string): Promise<void> {
+    const list = await this.passkeys(id);
+    if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
+  }
+
+  /** The seat and passkey a credential id is for, if any. */
+  async findPasskey(credential: string): Promise<{ seat: SeatEntry; passkey: Passkey } | null> {
+    for (const seat of this.entries) {
+      const passkey = (await this.passkeys(seat.id)).find((p) => p.id === credential);
+      if (passkey) return { seat, passkey };
+    }
+    return null;
+  }
+
+  /** Note a passkey used (its counter, when). */
+  async usedPasskey(id: string, credential: string, counter: number): Promise<void> {
+    const list = await this.passkeys(id);
+    const p = list.find((x) => x.id === credential);
+    if (!p) return;
+    p.counter = counter;
+    p.lastUsed = Date.now();
+    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+  }
+
+  /** A new session for a seat: its token, for the cookie (only its hash kept). */
+  async newSession(id: string, label: string): Promise<string> {
+    const token = randomBytes(32).toString('base64url');
+    const now = Date.now();
+    const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
+    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120) });
+    await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
+    return `${id}.${token}`;
+  }
+
+  /**
+   * The seat a session's token is for, while it lasts: noted as seen (on the disk
+   * at most once an hour, so a busy page does not write at every request).
+   */
+  async session(cookie: string | undefined): Promise<SeatEntry | null> {
+    const m = cookie ? /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/.exec(cookie) : null;
+    const seat = m ? this.get(m[1]!) : null;
+    if (!m || !seat) return null;
+    const hash = hashOf(m[2]!);
+    const list = await this.readList<Session>(seat.id, 'sessions.json');
+    const s = list.find((x) => x.hash === hash);
+    const now = Date.now();
+    if (!s || !live(s, now)) return null;
+    if (now - s.seen > 3600_000) {
+      s.seen = now;
+      await writePrivate(join(this.dir(seat.id), 'sessions.json'), JSON.stringify(list.filter((x) => live(x, now)), null, 1)).catch(() => undefined);
+    }
+    return seat;
+  }
+
+  async sessions(id: string): Promise<Session[]> {
+    const now = Date.now();
+    return (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
+  }
+
+  /** End a session (signing out), or all of a seat's but `keep` (signing out everywhere else), or all. */
+  async endSessions(id: string, o: { only?: string; keep?: string } = {}): Promise<void> {
+    const token = (c?: string) => (c ? /^[0-9a-f]{16}\.(.+)$/.exec(c)?.[1] : undefined);
+    const only = token(o.only);
+    const keep = token(o.keep);
+    const list = await this.readList<Session>(id, 'sessions.json');
+    const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
+    await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+  }
+
+  // The seat's hub -----------------------------------------------------------
+
+  /** A seat's hub, started if it is not running: its person signed in, using it. */
+  async open(id: string): Promise<RunningHub> {
+    const r = this.running.get(id);
+    if (r) {
+      r.seen = Date.now();
+      if (Date.now() - r.looked > LOOK_MS) void this.copyIn(id);
+      return r.hub;
+    }
+    const starting = this.starting.get(id);
+    if (starting) return starting;
+    const p = this.startHub(id).finally(() => this.starting.delete(id));
+    this.starting.set(id, p);
+    return p;
+  }
+
+  /** A request, or a room, using a running seat: it stays up while there are any. */
+  touch(id: string, socket?: 1 | -1): void {
+    const r = this.running.get(id);
+    if (!r) return;
+    r.seen = Date.now();
+    if (socket) r.sockets = Math.max(0, r.sockets + socket);
+  }
+
+  private async startHub(id: string): Promise<RunningHub> {
+    const e = this.get(id);
+    if (!e) throw new Error('No such seat');
+    const dir = this.dir(id);
+    const signing = await this.key(id);
+    const keys = await personKeys();
+    let who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'>;
+    if (e.kind === 'held') {
+      const person = await keys.readPerson(join(dir, 'person.json'));
+      if (!person) throw new Error('This seat’s identity cannot be read');
+      who = { person, revokedFile: join(dir, 'revoked.json') };
+    } else {
+      const vouched = keys.readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
+      if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
+      who = { vouched, person: null };
+    }
+    const hub = await startHub({
+      root: join(dir, 'workspaces'),
+      host: '127.0.0.1',
+      port: 0,
+      owner: false,
+      create: false,
+      deviceName: `On ${this.o.name}`,
+      ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
+      deviceKeyFor: (workspace) => {
+        if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
+        return keptKey(join(dir, 'devices', `${workspace}.json`));
+      },
+      // Formats and features to read with; no code run on a server (0099), so none for its seats either.
+      hosts: { features: standardFeatures, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+      peers: { ...this.o.peers, ...who, signing, lan: false, computer: `seat:${id}` } as PeerOptions,
+      log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
+    });
+    this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });
+    this.log(`${e.name}'s seat started`);
+    // Its person's workspaces copied in: a moment waited for, so the first list the app asks for has them, here or
+    // under way (listed as opening, the app asking again until they are here).
+    const copying = this.copyIn(id);
+    await Promise.race([copying, new Promise((r) => setTimeout(r, 3000))]);
+    return hub;
+  }
+
+  /**
+   * The server's workspaces its person is in, copied into a running seat where it
+   * has none (0170): from the server's own copy, on this computer.
+   */
+  async copyIn(id: string): Promise<void> {
+    const r = this.running.get(id);
+    const e = this.get(id);
+    if (!r || !e) return;
+    r.looked = Date.now();
+    const before = new Set(r.hub.hub.list().map((x) => x.id));
+    // All at once: each listed as opening while it is copied, so none waits behind another unseen.
+    await Promise.all((await this.o.server.workspacesOf(e.person)).map(async (w) => {
+      const src = await this.o.server.source(w.workspace);
+      if (!src || !this.running.has(id)) return;
+      try {
+        // One the seat holds already is the one held (copyFrom), copied no more.
+        const got = await r.hub.hub.copyFrom(src);
+        if (!before.has(got.id)) this.log(`${e.name}'s seat has ${w.name} now`);
+      } catch (err) {
+        this.log(`could not copy ${w.name} to ${e.name}'s seat: ${(err as Error).message}`);
+      }
+    }));
+  }
+
+  /** Stop a seat's hub, if it runs. */
+  async stop(id: string): Promise<void> {
+    await this.starting.get(id)?.catch(() => undefined);
+    const r = this.running.get(id);
+    if (!r) return;
+    this.running.delete(id);
+    await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+  }
+
+  /**
+   * Once a minute: seats unused for a while stopped; seats whose key a workspace
+   * blocked (Block…, under their person's computers) removed whole, their
+   * sessions with them, as a lost computer is cut off.
+   */
+  async sweepNow(): Promise<void> {
+    const now = Date.now();
+    for (const [id, r] of this.running) {
+      if (!r.sockets && now - r.seen > (this.o.idleMs ?? IDLE_MS)) {
+        await this.stop(id);
+        this.log(`${this.get(id)?.name ?? id}'s seat stopped, unused`);
+      }
+    }
+    for (const e of [...this.entries]) {
+      if (await this.blocked(e)) {
+        this.log(`${e.name}'s seat was blocked in a workspace: removed, and its sessions ended`);
+        await this.remove(e.id);
+      }
+    }
+  }
+
+  /** Whether a workspace on the server has blocked this seat's key (a drop, 0072). */
+  async blocked(e: SeatEntry): Promise<boolean> {
+    if (!existsSync(join(this.dir(e.id), 'signing.json'))) return false;
+    const key = (await this.key(e.id)).publicKey.toString('hex');
+    return this.o.server.keyDropped(key);
+  }
+}
+
+const live = (s: Session, now: number) => now - s.seen < SESSION_IDLE_MS && now - s.created < SESSION_MOST_MS;

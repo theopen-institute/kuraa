@@ -16,7 +16,7 @@ import { writeAllowedSigners } from '../signing.js';
 import type { Capability, Policy } from './policy.js';
 import { SPACES } from '../spaces.js';
 import crypto from 'hypercore-crypto';
-import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person } from './person.js';
+import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { stat, statfs } from 'node:fs/promises';
 import { pipeline, type Duplex } from 'node:stream';
@@ -68,8 +68,12 @@ export interface NodeOptions {
   merges?: string;
   /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
   person?: Person | null;
+  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
+  vouched?: Vouched;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
+  /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
+  revokedFile?: string;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
@@ -103,7 +107,7 @@ export interface NodeOptions {
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
 
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'signing'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'signing' | 'revokedFile'>;
 
 /**
  * How long a device is dialled for (Hyperswarm's own tries, backing off) when
@@ -491,7 +495,8 @@ export class PeerNode {
     for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
     for (const k of joinAs?.dial ?? []) this.dial(k);
     await this.retopic();
-    if (this.o.lan !== false || this.o.peerPort) await this.startTcp();
+    // A port of 0 is any free one (0099), asked for as any other is.
+    if (this.o.lan !== false || this.o.peerPort !== undefined) await this.startTcp();
     if (this.closing) return;
     // Servers this device knows take TCP: for when the DHT cannot be reached (and joining, the link's).
     await this.dialKnown();
@@ -597,6 +602,11 @@ export class PeerNode {
       });
     }
     this.nextLookup();
+  }
+
+  /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */
+  get tcpPort(): number | null {
+    return this.tcp?.port ?? null;
   }
 
   /**
@@ -1110,6 +1120,8 @@ export class PeerNode {
    */
   async person(): Promise<Person | null> {
     if (this.o.person !== undefined) return this.o.person;
+    // Approved from another computer (0170): its person's identity is not here, nor is this computer's own read.
+    if (this.o.vouched) return null;
     const file = personFile();
     let stamp = '';
     try {
@@ -1126,7 +1138,7 @@ export class PeerNode {
    * it, else after the device. Tests that give none (null) have none.
    */
   private async ensurePerson(): Promise<void> {
-    if (this.o.person !== undefined || (await this.person())) return;
+    if (this.o.person !== undefined || this.o.vouched || (await this.person())) return;
     const name = (await this.o.git.run(['config', 'user.name'], { allowFail: true })).stdout.trim() || this.name;
     try {
       await createPerson(name);
@@ -1143,10 +1155,10 @@ export class PeerNode {
 
   /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */
   private async ensureGenesis(fresh: boolean): Promise<void> {
-    const person = await this.person();
-    if (!person) return;
+    const me = await this.me();
+    if (!me) return;
     try {
-      await this.identity.ensureGenesis(person.id, await this.signingKeyNow(), fresh);
+      await this.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh);
     } catch (e) {
       this.o.log(`peers: could not write the workspace's policy down: ${(e as Error).message}`);
     }
@@ -1159,10 +1171,21 @@ export class PeerNode {
    */
   async policy(): Promise<{ policy: import('./policy.js').Policy; me: string | null }> {
     const policy = await this.identity.policy();
-    const person = await this.person();
-    if (person) return { policy, me: person.id };
+    const me = await this.me();
+    if (me) return { policy, me: me.id };
     const key = (await this.signingKeyNow()).publicKey.toString('hex');
     return { policy, me: policy.isServer(key) ? key : null };
+  }
+
+  /**
+   * Whom this computer is for, by their identity: the one it keeps (person), or
+   * one on another computer that vouched for its key (0170); null for a server,
+   * or a computer with no identity.
+   */
+  async me(): Promise<{ id: string; name: string } | null> {
+    const person = await this.person();
+    if (person) return { id: person.id, name: person.name };
+    return this.o.vouched ? { id: this.o.vouched.id, name: this.o.vouched.name } : null;
   }
 
   /** This computer's signing key, for its person (person.ts: made on first use, never copied; read each time, as importing an identity replaces it). Tests give theirs. */
@@ -1179,14 +1202,18 @@ export class PeerNode {
   private async syncPerson(): Promise<boolean> {
     const key = await this.signingKeyNow();
     const person = await this.person();
+    const vouched = person ? undefined : this.o.vouched;
+    const revoked = this.o.revokedFile ?? revokedFile();
     let revokedStamp = '';
     try {
-      const st = await stat(revokedFile());
+      const st = await stat(revoked);
       revokedStamp = `${st.mtimeMs}:${st.size}`;
     } catch { /* none */ }
-    const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : ''}:${revokedStamp}`;
+    const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.identity.signsWith(key);
+    // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
+    if (vouched) await this.identity.vouchFrom(vouched, key);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.identity.identityState(person.id));
@@ -1197,7 +1224,7 @@ export class PeerNode {
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.
-      for (const r of await revokedKeys()) await this.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads);
+      for (const r of await revokedKeys(revoked)) await this.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads);
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff.
       for (const k of await this.identity.droppedKeys(person.id)) {
         await this.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), person.secretKey).toString('hex'), heads);
@@ -1831,7 +1858,7 @@ export class PeerNode {
     await this.takeRecords(link, records);
     // Let in by a link that puts this person in a group: said in the policy (0066). A server (0099), by a link for one,
     // says so itself, with its key: no person's.
-    const person = await this.person();
+    const person = await this.me();
     const asServer = !person && !!this.o.ticket && decodeLink(this.o.ticket).grant?.role === 'server';
     if ((person || asServer) && this.o.ticket) {
       await this.identity.joinPolicy(decodeLink(this.o.ticket), await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not join the workspace's policy: ${e.message}`));

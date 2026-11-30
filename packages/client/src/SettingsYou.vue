@@ -20,6 +20,7 @@ import HelpTip from './HelpTip.vue';
 import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
+import SignInOnServer from './SignInOnServer.vue';
 
 const props = defineProps<{
   api: HostApi;
@@ -35,8 +36,8 @@ onMounted(async () => {
 });
 
 /** A subpanel of You, if one is open. */
-const sub = ref<'devices' | 'recovery' | null>(null);
-const subTitle = computed(() => (sub.value === 'devices' ? S.person.signInTitle : sub.value === 'recovery' ? S.person.recoveryTitle : ''));
+const sub = ref<'devices' | 'recovery' | 'server' | null>(null);
+const subTitle = computed(() => (sub.value === 'devices' ? S.person.signInTitle : sub.value === 'recovery' ? S.person.recoveryTitle : sub.value === 'server' ? S.person.serverTitle : ''));
 
 const connection = useTemplateRef<InstanceType<typeof SettingsForm>>('connection');
 /** The host and access code changed here, to use as the window closes (SettingsForm.pending). */
@@ -54,11 +55,22 @@ defineExpose({ pending });
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave @save="(s) => emit('saveSettings', s)" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
-      <PersonKey :person="personShell" :display-name="settings.name" :view="sub ?? 'summary'" />
+      <SignInOnServer v-if="sub === 'server'" :person="personShell" />
+      <PersonKey v-else :person="personShell" :display-name="settings.name" :view="sub ?? 'summary'" />
       <template v-if="!sub">
         <SubpanelLink :title="S.person.signInTitle" testid="open-sign-in" @open="sub = 'devices'" />
+        <SubpanelLink :title="S.person.serverTitle" testid="open-server-sign-in" @open="sub = 'server'" />
         <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
+    </section>
+    <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
+    <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">
+      <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
+      <p class="menu-facts">{{ S.person.signedInAbout }}</p>
+      <div class="menu-actions">
+        <button type="button" data-testid="your-sign-in" @click="shell.signedIn.account()">{{ S.person.yourSignIn }}</button>
+        <button type="button" data-testid="sign-out" @click="shell.signedIn.signOut()">{{ S.person.signOut }}</button>
+      </div>
     </section>
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">

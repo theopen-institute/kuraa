@@ -8,8 +8,9 @@
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
 // onto the header goes to the top level. Put away (0168), the sidebar is drawn
-// narrow (0180): the strip alone, the light above it, faint until pointed at; an
-// icon clicked shows the sidebar again, at its view.
+// narrow (0180): the strip alone, faint until pointed at, the workspace's tile
+// above it (0183), its initial, ＋ when pointed at, a new document when clicked;
+// an icon clicked shows the sidebar again, at its view.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { browserStorage, type LayoutContext, type SearchField } from '@kuraa/feature-kit/client';
@@ -18,6 +19,7 @@ import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import type { FileIcon as FileIconType } from '@kuraa/kernel';
 import ViewMount from './ViewMount.vue';
+import { workspaceInitial } from './initial.js';
 
 const props = defineProps<{ ctx: LayoutContext }>();
 const ctx = props.ctx;
@@ -43,6 +45,9 @@ const stop = ctx.onChange(() => {
   newOpen.value = ctx.newMenuOpen();
 });
 onBeforeUnmount(stop);
+
+/** The workspace's tile, the sidebar put away (0183): its initial. */
+const initial = computed(() => workspaceInitial(workspace.value.name));
 
 // The strip (0176): the views, and Search second (after the first view, the file tree), as a code editor has them.
 // Views are keyed `feature:view`; Search's key has no colon, so it is never a view's.
@@ -203,9 +208,24 @@ onBeforeUnmount(() => stopDrop());
   <nav :class="['pane', 'pane-left', { narrow: away }]" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
-           Put away (0180): the light alone. -->
+           Put away (0183): the workspace's tile alone, its initial, ＋ when pointed at or in focus, a new document when
+           clicked (its menu right-clicked, as ＋'s); the connection's light on its corner, seen only while not connected. -->
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open" :info="connection" />
+        <button
+          v-if="workspace.open && away"
+          type="button"
+          class="workspace-tile"
+          :title="`${S.newDocumentIn(workspace.name)} (${ctx.keyLabel(ctx.newDocumentKeys())})`"
+          :aria-label="S.newDocumentIn(workspace.name)"
+          data-testid="workspace-tile"
+          @click="ctx.newDocument()"
+          @contextmenu.prevent="ctx.newMenu($event.currentTarget as HTMLElement)"
+        >
+          <span class="workspace-tile-initial" aria-hidden="true">{{ initial }}</span>
+          <svg class="workspace-tile-plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+          <ConnectionLight :info="connection" />
+        </button>
+        <ConnectionLight v-else-if="workspace.open" :info="connection" />
         <button v-if="!away && workspace.menu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
@@ -366,8 +386,9 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sidebar-search-view > .sidebar-search { flex: none; margin: 10px 12px 6px; }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Put away (0180): the strip alone, the light centred above it, the header as tall as it was so the icons stay where they
-   were; the view kept beside it, unseen, at no width. Faint, out of the way of the writing, until pointed at or in focus. */
+/* Put away (0180): the strip alone, the workspace's tile (0183) centred above it, the header as tall as it was so the
+   icons stay where they were; the view kept beside it, unseen, at no width. Faint, out of the way of the writing, until
+   pointed at or in focus. */
 .pane-left.narrow { opacity: 0.3; transition: opacity 0.2s; }
 .pane-left.narrow:hover, .pane-left.narrow:focus-within { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .pane-left.narrow { transition: none; } }
@@ -375,5 +396,17 @@ onBeforeUnmount(() => stopDrop());
 .pane-left.narrow .sidebar-title { justify-content: center; }
 .pane-left.narrow .sidebar-strip { border-right: 0; }
 .pane-left.narrow .sidebar-main { visibility: hidden; }
+/* The workspace's tile (0183): as wide as the strip's icons, quiet, its initial in the text's colour; pointed at or in
+   focus, ＋ on the accent, as the header's ＋ is drawn. The light on its corner only while not connected. */
+.pane-header .workspace-tile { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: var(--selected); color: var(--text); font: inherit; cursor: pointer; }
+.workspace-tile > * { grid-area: 1 / 1; }
+.workspace-tile-initial { font-size: 14px; font-weight: 600; line-height: 1; }
+.workspace-tile-plus { display: block; visibility: hidden; }
+.pane-header .workspace-tile:hover:not(:disabled), .pane-header .workspace-tile:focus-visible { background: var(--accent); color: var(--bg); }
+.workspace-tile:hover .workspace-tile-initial, .workspace-tile:focus-visible .workspace-tile-initial { visibility: hidden; }
+.workspace-tile:hover .workspace-tile-plus, .workspace-tile:focus-visible .workspace-tile-plus { visibility: visible; }
+.workspace-tile .connection-light { position: absolute; top: -3px; right: -3px; }
+.workspace-tile .dot { width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--panel); }
+.workspace-tile .dot.conn-connected { visibility: hidden; }
 .pane-left .pane-header.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 </style>

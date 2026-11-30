@@ -1,6 +1,7 @@
 # 0180 · The sidebar put away to its strip
 
-**Status: built.** Put away, the sidebar is no longer gone: its strip of icons stays down the left
+**Status: built; the light above the strip revised by
+[0183](0183-the-workspaces-tile.md) (the workspace's tile, a new document when clicked).** Put away, the sidebar is no longer gone: its strip of icons stays down the left
 edge, the connection's light above it, faint until pointed at. It revises
 [0168](0168-the-sidebar-put-away.md) (the column gone, a quiet button where it was, a button in the
 header to put it away) and [0176](0176-the-sidebars-strip-of-views.md) (the strip going with it).

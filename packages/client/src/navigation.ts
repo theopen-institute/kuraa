@@ -21,6 +21,8 @@ export interface NavigationApp {
   newDocument(): void;
   newDocumentKeys(): string;
   hideNavigation(): void;
+  showNavigation(): void;
+  navigationHidden(): boolean;
   navigationKeys(): string;
   search: LayoutContext['search'];
   mountSearch: LayoutContext['mountSearch'];
@@ -102,6 +104,8 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     views: () => app.views(),
     move: (path, folder) => app.move(path, folder),
     hideNavigation: () => app.hideNavigation(),
+    showNavigation: () => app.showNavigation(),
+    navigationHidden: () => app.navigationHidden(),
     navigationKeys: () => app.navigationKeys(),
   };
 }

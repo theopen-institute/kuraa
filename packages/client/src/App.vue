@@ -293,7 +293,8 @@ watch(() => !!path.value && !!type.value, (shown) => {
 });
 
 // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
-// quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
+// quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
+// (0180: the sidebar's strip of icons), else the quiet button where it was. Kept for you in this browser.
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
 function setNavHidden(hidden: boolean) {
@@ -400,6 +401,8 @@ const navApp: NavigationApp = {
   newDocument: () => newDocument(),
   newDocumentKeys: () => newDocumentKeys[0]!,
   hideNavigation: () => setNavHidden(true),
+  showNavigation: () => setNavHidden(false),
+  navigationHidden: () => navHidden.value,
   navigationKeys: () => APP_KEYS.navigation,
   search: () => {
     const s = fh.search.value?.spec;
@@ -444,6 +447,8 @@ const navApp: NavigationApp = {
 };
 /** What the views add to ＋. */
 const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
+/** The layout's column's width while navigation is put away (0180), where it has a narrow form; else none, the column gone. */
+const navNarrow = computed(() => navLayout.value?.feature.layout?.narrow ?? null);
 const navLayoutKey = computed(() => (navLayout.value ? `${navLayout.value.feature.id}:${navLayout.value.feature.layout!.id}` : ''));
 /** The layout drawn: anew only for another layout, never because how features stand changed. */
 let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null = null;
@@ -1771,7 +1776,7 @@ function paneStyle(group: string) {
 }
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden], () => navEvents.layout.tell());
 watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
 </script>
 
@@ -1791,13 +1796,16 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     </div>
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
-    <div :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount }]">
+    <div
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :style="navHidden && layoutMount && navNarrow !== null ? { '--nav': `${navNarrow}px` } : undefined"
+    >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Navigation hidden (0168): where it was, a quiet button that shows it again. -->
+      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): where it was, a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && navHidden"
+        v-if="layoutMount && navHidden && navNarrow === null"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"

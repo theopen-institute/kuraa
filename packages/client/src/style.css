@@ -108,6 +108,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .panes.no-layout { --nav: 40px; }
 /* Navigation hidden (0168): its column gone at once (the page's text wrapped again once), the layout kept, unseen and
    out of the focus's way; where it was, a quiet button that shows it again, clearer when pointed at. */
+/* A layout with a narrow form (0180) is drawn in it instead, the column that wide (--nav, set where it is drawn): .nav-narrow. */
 .panes.nav-hidden { --nav: 0px; }
 .panes.nav-hidden > .layout-area > * { visibility: hidden; }
 .nav-show { position: absolute; top: 8px; left: 6px; z-index: 5; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0.45; transition: opacity 0.2s, background-color 0.2s; animation: nav-show-in 0.4s ease-out; }

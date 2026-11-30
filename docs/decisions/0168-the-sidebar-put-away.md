@@ -1,6 +1,6 @@
 # 0168 · The sidebar put away
 
-**Status: built.** The sidebar can be put away for a quieter page, and brought back, by keys or
+**Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (put away, the sidebar is its strip of icons, faint; the two buttons below are gone). The sidebar can be put away for a quieter page, and brought back, by keys or
 by a button. It is less than composition mode ([0120](0120-composition-mode.md)): only navigation
 goes, and the panels, history and the ⋯ button stay.
 

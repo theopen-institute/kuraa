@@ -3,12 +3,13 @@
 // the sidebar's width: the connection light, the workspace's name as a heading
 // (the core's menu of workspaces), and at the row's end ＋, a new document, with
 // ▾ for the core's menu (new files and folders, what the views add, Settings).
-// Before the row's buttons, one that puts the sidebar away (0168), seen when the
-// sidebar is pointed at. Below it, down the far left, a strip of icons (0176):
+// Below it, down the far left, a strip of icons (0176):
 // the navigation views that are on, and Search, one shown at a time beside it,
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
-// onto the header goes to the top level.
+// onto the header goes to the top level. Put away (0168), the sidebar is drawn
+// narrow (0180): the strip alone, the light above it, faint until pointed at; an
+// icon clicked shows the sidebar again, at its view.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { browserStorage, type LayoutContext, type SearchField } from '@kuraa/feature-kit/client';
@@ -28,7 +29,10 @@ const buttons = shallowRef(ctx.panelButtons());
 const views = shallowRef(ctx.views());
 const newOpen = ref(ctx.newMenuOpen());
 const search = shallowRef(ctx.search());
+/** Put away (0168): drawn narrow (0180), the strip and the light alone. */
+const away = ref(ctx.navigationHidden());
 const stop = ctx.onChange(() => {
+  away.value = ctx.navigationHidden();
   workspace.value = ctx.workspace();
   connection.value = ctx.connection();
   buttons.value = ctx.panelButtons();
@@ -75,9 +79,15 @@ function choose(key: string) {
 // The strip's keys, as a list of tabs: ↑ and ↓ (and Home, End) go from one to the next, showing it; the strip takes
 // the focus once, at the one shown.
 const strip = useTemplateRef<HTMLElement>('strip');
-/** An icon clicked: its view shown; the one already shown, the sidebar put away (0168), as code editors do. */
+/**
+ * An icon clicked: its view shown; the one already shown, the sidebar put away (0168), as code editors do. With the
+ * sidebar away (0180), any icon shows it again, at its view.
+ */
 function clicked(key: string) {
-  if (key === current.value?.key) ctx.hideNavigation();
+  if (away.value) {
+    choose(key);
+    ctx.showNavigation();
+  } else if (key === current.value?.key) ctx.hideNavigation();
   else choose(key);
 }
 /** An icon's tooltip: its name, and its keys. */
@@ -190,26 +200,17 @@ onBeforeUnmount(() => stopDrop());
 </script>
 
 <template>
-  <nav class="pane pane-left" :aria-label="workspace.open ? S.label : S.workspaces">
+  <nav :class="['pane', 'pane-left', { narrow: away }]" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
-      <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row. -->
+      <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
+           Put away (0180): the light alone. -->
       <div class="sidebar-title">
         <ConnectionLight v-if="workspace.open" :info="connection" />
-        <button v-if="workspace.menu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
+        <button v-if="!away && workspace.menu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
-        <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
-        <!-- The sidebar put away (0168): quiet, seen when the sidebar is pointed at; the core shows it again. -->
-        <button
-          type="button"
-          class="sidebar-icon-button sidebar-hide"
-          :title="`${S.hide} (${ctx.keyLabel(ctx.navigationKeys())})`"
-          :aria-label="S.hide"
-          :aria-keyshortcuts="ctx.keyLabel(ctx.navigationKeys())"
-          data-testid="hide-navigation"
-          @click="ctx.hideNavigation()"
-        ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
-        <template v-if="workspace.open">
+        <span v-else-if="!away" class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
+        <template v-if="workspace.open && !away">
           <!-- The workspace's panels that have an icon, as buttons. -->
           <button
             v-for="b in buttons"
@@ -247,9 +248,10 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-body">
-      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one alone, none. -->
+      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one
+           alone, none, unless the sidebar is away (0180), when it is the way back. -->
       <div
-        v-if="items.length > 1"
+        v-if="items.length > 1 || (away && items.length > 0)"
         ref="strip"
         class="sidebar-strip"
         role="tablist"
@@ -332,7 +334,7 @@ onBeforeUnmount(() => stopDrop());
 /* The header (0156): the workspace's name as the sidebar's heading, the light before it and ＋ at the row's end, the one
    solid control in the sidebar, with ▾ for its menu. */
 .pane-left .sidebar-header { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px 12px 10px; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--border); }
-.sidebar-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sidebar-title { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; }
 .workspace-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sidebar-title > .workspace-name, .sidebar-title > .workspace-switcher { flex: 1; font-size: 17px; letter-spacing: -0.01em; line-height: 1.3; }
 .connection-light { display: inline-flex; align-items: center; flex: none; cursor: default; }
@@ -345,10 +347,6 @@ onBeforeUnmount(() => stopDrop());
 .pane-header .sidebar-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .pane-header .sidebar-icon-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-icon-button svg { display: block; }
-/* Put away (0168): unseen until the sidebar is pointed at, or the button has the focus. */
-.pane-header .sidebar-hide { opacity: 0; transition: opacity 0.15s; }
-.pane-left:hover .sidebar-hide, .pane-header .sidebar-hide:focus-visible { opacity: 1; }
-@media (hover: none) { .pane-header .sidebar-hide { opacity: 1; } }
 .new-split { display: flex; flex: none; height: 28px; border-radius: 7px; background: var(--accent); color: var(--bg); overflow: hidden; }
 .pane-header .new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 .pane-header .new-split button:hover:not(:disabled), .pane-header .new-split button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 16%, transparent); }
@@ -368,5 +366,14 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sidebar-search-view > .sidebar-search { flex: none; margin: 10px 12px 6px; }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Put away (0180): the strip alone, the light centred above it, the header as tall as it was so the icons stay where they
+   were; the view kept beside it, unseen, at no width. Faint, out of the way of the writing, until pointed at or in focus. */
+.pane-left.narrow { opacity: 0.3; transition: opacity 0.2s; }
+.pane-left.narrow:hover, .pane-left.narrow:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pane-left.narrow { transition: none; } }
+.pane-left.narrow .sidebar-header { padding-left: 0; padding-right: 0; }
+.pane-left.narrow .sidebar-title { justify-content: center; }
+.pane-left.narrow .sidebar-strip { border-right: 0; }
+.pane-left.narrow .sidebar-main { visibility: hidden; }
 .pane-left .pane-header.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 </style>

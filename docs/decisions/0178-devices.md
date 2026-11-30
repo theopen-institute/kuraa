@@ -1,7 +1,8 @@
 # 0178 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
-**Status: step 1 built** (sending: see *Step 1, as built*); steps 2 to 5 proposed; the spike run (*The
-spike, as run*). The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
+**Status: steps 1 and 2 built** (sending, and highlights shown and kept: see *Step 1, as built* and
+*Step 2, as built*); steps 3 to 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
+*"let's do what we can before filing a bug report. Keep moving forward with whatever else is missing."* The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
 **abilities**: it can be **sent** a document, give back the **marks** made on what it was sent,
@@ -418,6 +419,52 @@ long; and a notebook's files, for captures.
   a process with no copy of the library's list, took 52 seconds; a listing with none took 15 seconds,
   and with the copy kept, 3.
 
+## Step 2, as built
+
+- **The kind** (`@kuraa/run-kit`): `DeviceConnection.marks`, optional: `marks(item)`, the marks on an item
+  sent, page by page (`MarkedPage`: the page's id, its page in the file sent or null for one added on the
+  device), each a `DeviceHighlight` (its id on the device, its text, its colour by name, where it starts).
+- **`@kuraa/device-remarkable`** reads them from each page's own file (`getRmPages`: glyph items of the
+  scene, as a Paper Pro keeps them), never from rmapi-js's `getHighlightPages`, which finds none there.
+  The page list (`cPages`) says which page of the PDF each is, and which were added on the tablet. A
+  passage over several lines is one fragment a line; fragments that follow on in one colour are joined
+  (`joined`). An id is the page's and the first fragment's CRDT id. Tested with the owner's recorded
+  document as their tablet left it (`test/fixtures/field-note`, by their leave), put in the tests' cloud.
+- **The host** (`device-marks.ts`, `GET /api/devices/marks?path=&fresh=`): for every device paired that
+  gives marks, what it has sent from this workspace (its origin, read from the PDF once per item) of this
+  document, or of a folder compiled that holds it; what each device has sent listed at most a minute
+  apart unless asked afresh; nothing written, nothing kept but in the process's memory. Each highlight
+  placed in the document's source **as it is now**: both read as a reader sees them (`readable`: the
+  header, emphasis, code, heading, quote, list and footnote marks and a link's address left out; curly
+  quotes, dashes and ligatures plain; whitespace one space; a word broken over a line by a hyphen
+  joined), looked for exactly, else approximately (approx-string-match, at most one character in eight
+  wrong, for 12 characters or more), and taken back to the source as an annotation names a passage (the
+  quote, 32 characters either side, start and end in code points), widened over the emphasis marks at
+  its ends it would otherwise cut in half. *Revised*: the record had the text as it was at the commit
+  sent looked in first, then carried forward; as built, the current text is looked in, approximately,
+  which finds a passage changed a little since, and says *not found in the text now* of one changed
+  more. A mark of a folder compiled is given only where it is found in the document asked about.
+- **The app**: the devices service gains `marks(path, fresh)` (`DeviceMark`). The annotations feature
+  (`uses: ['devices']`) asks for the open document's marks as it opens, when a device is paired or
+  unpaired, and on **Check again**. Marks not kept are underlined in their colour in the text, and listed
+  at the top of the Comments panel under *From your reMarkable* (*Only you see these, until you keep
+  them*), each with its quote (which selects it), what it was made on and on which page, or *not found
+  in the text now*, and **Keep**; **Keep all** where more than one can be kept. Kept, a mark is an
+  annotation of the person's, called by the mark's own id (`urn:kuraa:<device>:<item>:<mark>`, so it is
+  kept once whichever computer keeps it), `motivation: highlighting`, made by the device (`generator`),
+  its colour as a `styleClass` (`highlight-yellow`), no body. A highlight is drawn and listed as a comment
+  is (tinted, a bubble in the margin, its thread in the panel, replied to), said as *Highlighted on
+  reMarkable* where it has no text; a commit's description counts it as a highlight.
+- **Not yet**: being told when the tablet syncs (the component's `changes`) does not yet reach an open
+  document: its marks are asked for as it opens and on Check again.
+- **Tests**: the component's (9, the owner's document read for its four passages from five fragments, the
+  page they added left out), the matcher's (5: the owner's four highlights found in the field note as its
+  source has them, typography, a word broken over a line, markup, a passage changed since, none where
+  there is none), the host's (5: marks read and placed, none for a document not sent, nothing written),
+  and a browser test (two marks shown, underlined, one kept: a thread *Highlighted on Tablet*, in the
+  person's annotations file by the mark's id, the other in no file). Against the owner's reMarkable: the
+  component read the four highlights from their cloud and the host placed each in the field note's source.
+
 ## The build order
 
 1. *Built.* **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
@@ -426,7 +473,7 @@ long; and a notebook's files, for captures.
    the You column, **Send to reMarkable** in Export and Compile, the origin written into the PDF. Tests
    against a cloud of their own (the protocol as rmfakecloud serves it, recording every request), with
    no network.
-2. **Highlights shown, and kept when chosen.** Highlights read from the scene, fragments joined,
+2. *Built.* **Highlights shown, and kept when chosen.** Highlights read from the scene, fragments joined,
    approximate finding against the commit sent, where they were placed kept in the app's cache, a
    layer of marks the annotations feature shows to the person alone (*From reMarkable*), **Check for
    marks** and `listen`. **Keep** and **Keep all**: the `highlighting` motivation in the annotations

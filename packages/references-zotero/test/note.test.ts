@@ -1,4 +1,4 @@
-// Zotero's notes as Pandoc Markdown and back (decision 0173, step 3): notes as
+// Zotero's notes as Pandoc Markdown and back (decision 0177, step 3): notes as
 // Zotero's editor saves them (schema versions 8 to 10), read and written again
 // unchanged; what one side cannot hold said, never written as the nearest thing.
 import { describe, expect, it } from 'vitest';

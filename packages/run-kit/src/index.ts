@@ -15,7 +15,7 @@
 //                code, but loaded the same way, so it lives in this contract.
 //   ReferenceSource  a place outside the workspace a person keeps what they
 //                cite, reached with their own credential (references-zotero:
-//                Zotero, by an API key; decision 0173). Loaded the same way.
+//                Zotero, by an API key; decision 0177). Loaded the same way.
 //
 // The two never know each other's implementation. They meet only through this
 // contract: an engine asks the environment it is given to start a process
@@ -692,7 +692,7 @@ export interface Sync {
 }
 
 // ---------------------------------------------------------------------------
-// Reference libraries (decision 0173)
+// Reference libraries (decision 0177)
 //
 // A place outside the workspace where a person keeps what they cite (Zotero),
 // reached with that person's own credential (an API key), which the host keeps
@@ -718,7 +718,7 @@ export interface ReferenceLibraryInfo {
   id: string;
   /** What people call it: 'My Library', a group's name. */
   name: string;
-  /** Whether its items may be read, its notes read (0173, step 3), and it changed. */
+  /** Whether its items may be read, its notes read (0177, step 3), and it changed. */
   read: boolean;
   notes: boolean;
   write: boolean;
@@ -739,7 +739,7 @@ export interface ReferenceItem {
   citationKey: string | null;
   /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
   csl: CslItem;
-  /** For browsing (0173, step 2), where the source keeps them: the collections it is in (their ids). */
+  /** For browsing (0177, step 2), where the source keeps them: the collections it is in (their ids). */
   collections?: string[];
   /** Its type at the source ('journalArticle'), where that says more than CSL's. */
   kind?: string;
@@ -752,7 +752,7 @@ export interface ReferenceItem {
   openIn?: string;
 }
 
-/** A collection of a library (0173, step 2): a folder of items, in a tree. */
+/** A collection of a library (0177, step 2): a folder of items, in a tree. */
 export interface ReferenceCollection {
   id: string;
   name: string;
@@ -762,7 +762,7 @@ export interface ReferenceCollection {
   size: number;
 }
 
-/** A note of a library (0173, step 3): an item's, or one on its own. */
+/** A note of a library (0177, step 3): an item's, or one on its own. */
 export interface ReferenceNote {
   /** Its address, which never changes. */
   id: string;
@@ -787,7 +787,7 @@ export interface ReferenceNoteRead {
   lost: string[];
 }
 
-/** How a document's citations are named at a source, for a note written from it (0173, step 3). */
+/** How a document's citations are named at a source, for a note written from it (0177, step 3). */
 export interface ReferenceNoteWriting {
   /** An item's address by the key the document cites it by; null where it is not from the source. */
   uriOf(key: string): string | null;
@@ -795,7 +795,7 @@ export interface ReferenceNoteWriting {
   itemData?(uri: string): CslItem | undefined;
 }
 
-/** How a page of a library's items is chosen (0173, step 2). */
+/** How a page of a library's items is chosen (0177, step 2). */
 export interface ReferenceQuery {
   /** Only those in this collection; null or absent: the whole library. */
   collection?: string | null;
@@ -819,19 +819,19 @@ export interface ReferenceLibrary {
   item(id: string): Promise<ReferenceItem | null>;
   /** How many items the copy holds. */
   size(): number;
-  /** Its collections, from the copy (0173, step 2: browsing). Absent in a source written before it. */
+  /** Its collections, from the copy (0177, step 2: browsing). Absent in a source written before it. */
   collections?(): Promise<ReferenceCollection[]>;
-  /** A page of its items, from the copy, and how many there are in all (0173, step 2). Absent in a source written before it. */
+  /** A page of its items, from the copy, and how many there are in all (0177, step 2). Absent in a source written before it. */
   items?(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }>;
-  /** An item's notes, from the copy (0173, step 3), where the credential may read notes. Absent in a source written before it. */
+  /** An item's notes, from the copy (0177, step 3), where the credential may read notes. Absent in a source written before it. */
   notes?(item: string): Promise<ReferenceNote[]>;
   /**
-   * A note read, from the copy (0173, step 3), its citations written with the keys `keyOf` gives for the items'
+   * A note read, from the copy (0177, step 3), its citations written with the keys `keyOf` gives for the items'
    * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.
    */
   note?(id: string, keyOf: (uri: string) => string | null): Promise<ReferenceNoteRead | null>;
   /**
-   * A new note added at the source (0173, step 3: it only adds), on an item (its address) or on its own, made from a
+   * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
    * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,
    * nothing is sent and that is said (`cannot`, in words). Throws, in words, where the source refuses it (a
    * credential that may not write). Absent in a source written before it.
@@ -871,7 +871,7 @@ export interface RunComponent {
   syncs?: Sync[];
   /** Renderers of documents that need no environment (decision 0107). */
   renderers?: Renderer[];
-  /** Reference libraries people cite from, by their own credential (decision 0173). */
+  /** Reference libraries people cite from, by their own credential (decision 0177). */
   references?: ReferenceSource[];
 }
 

@@ -67,6 +67,7 @@ defineExpose({ pending });
     <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">
       <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>
       <p class="menu-facts">{{ S.person.signedInAbout }}</p>
+      <p v-if="shell.signedIn.shared" class="menu-facts" data-testid="signed-in-shared">{{ S.person.signedInShared }}</p>
       <div class="menu-actions">
         <button type="button" data-testid="your-sign-in" @click="shell.signedIn.account()">{{ S.person.yourSignIn }}</button>
         <button type="button" data-testid="sign-out" @click="shell.signedIn.signOut()">{{ S.person.signOut }}</button>

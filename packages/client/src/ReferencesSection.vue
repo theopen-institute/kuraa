@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Reference libraries (decision 0173), in a source's subpanel under Settings ›
+// Reference libraries (decision 0177), in a source's subpanel under Settings ›
 // Components, You column (0095): your key, and the libraries it reaches, each
 // switched on (searched when you type @) or off. All of it is yours, kept on this
 // computer by the host: the key is never shown again (the page is told only

@@ -1,4 +1,4 @@
-// Zotero, as a reference library (decision 0173): a person's own library and
+// Zotero, as a reference library (decision 0177): a person's own library and
 // their groups', reached with their API key through Zotero's web API. The host
 // keeps the key on this computer and knows Zotero only through the
 // ReferenceSource contract in @kuraa/run-kit; whoever starts the host passes it

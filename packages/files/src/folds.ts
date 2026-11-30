@@ -3,15 +3,17 @@
 // folders open and closed as they were left. Kept in the browser's storage,
 // beside the sidebar's chosen view; not in the workspace, as how one person
 // folds their tree is not something to commit.
+import { browserStorage } from '@kuraa/feature-kit/client';
 import type { Folder } from './tree.js';
 
 const KEY = 'kuraa:files-collapsed';
 const keyOf = (workspace: string) => `${KEY}:${workspace}`;
 
-/** Where it is kept: localStorage, or a stand-in in tests. */
+/** Where it is kept: the person's storage in this browser (0173), or a stand-in in tests. */
 export type FoldStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-const storage = (): FoldStorage | null => {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
+const storage = (): FoldStorage => {
+  const s = browserStorage().local;
+  return { getItem: (k) => s.get(k), setItem: (k, v) => s.set(k, v), removeItem: (k) => s.remove(k) };
 };
 
 /** The folders last left closed in a workspace (none, where nothing is kept or storage is unavailable). */

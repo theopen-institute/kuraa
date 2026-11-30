@@ -53,7 +53,19 @@ export interface Shell {
    * there, the server keeping its access code. Who, which server, and how to see
    * their sign-in (passkeys, other browsers) or sign out.
    */
-  signedIn?: { name: string; server: string; account(): void; signOut(): void };
+  /** Signed in to a server from this browser (0170); `shared`: as a shared or public computer, nothing kept here (0173). */
+  signedIn?: {
+    name: string;
+    server: string;
+    shared?: boolean;
+    account(): void;
+    signOut(): void;
+    /**
+     * Sign with this browser's present key (0174), opened by the person's passkey here: what the seat asked each of
+     * their keys to sign (hex, by key); which key, and its signature (hex). Absent where they have none at all.
+     */
+    signPresent?(messages: Record<string, string>): Promise<{ key: string; signature: string }>;
+  };
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */

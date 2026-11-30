@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Library (0173, step 2), a navigation view: your reference libraries
+// The Library (0177, step 2), a navigation view: your reference libraries
 // browsed. One library at a time (chosen at the top where more than one is
 // switched on), searched as you type, its collections as a tree to narrow it to
 // one, its items in pages in the order chosen, each marked where the workspace
@@ -8,6 +8,7 @@
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { browserStorage } from '@kuraa/feature-kit/client';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import { S } from './strings.js';
@@ -26,17 +27,17 @@ const refs: ReferenceService | undefined = (() => {
 })();
 
 type Sort = 'author' | 'year' | 'title' | 'added';
-/** What this browser keeps of the view: the library shown and the order. */
+/** What this browser keeps of the view for you (0173: your own storage): the library shown and the order. */
 function kept(): { library?: string; sort?: Sort } {
   try {
-    return JSON.parse(localStorage.getItem(KEPT) ?? '{}') as { library?: string; sort?: Sort };
+    return JSON.parse(browserStorage().local.get(KEPT) ?? '{}') as { library?: string; sort?: Sort };
   } catch {
     return {};
   }
 }
 function keep(v: { library?: string; sort?: Sort }) {
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...v }));
+    browserStorage().local.set(KEPT, JSON.stringify({ ...kept(), ...v }));
   } catch { /* not kept: no matter */ }
 }
 

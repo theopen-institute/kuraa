@@ -17,13 +17,14 @@ import type { Capability, Policy } from './policy.js';
 import { SPACES } from '../spaces.js';
 import crypto from 'hypercore-crypto';
 import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import type { PresentOptions } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { stat, statfs } from 'node:fs/promises';
 import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import { gitEnv, gitPath, spawnGit, type Git } from '../git.js';
 import { GitBridge } from './bridge.js';
-import { bootstrapNode, useDht } from './dht.js';
+import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
 import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
 import { joinLan } from './lan.js';
@@ -70,6 +71,10 @@ export interface NodeOptions {
   person?: Person | null;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
+  /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
+  heldByServer?: boolean;
+  /** A seat's person's present key (0174, step 2): changes to the workspace signed by it, in their browser. */
+  present?: PresentOptions;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
@@ -107,7 +112,7 @@ export interface NodeOptions {
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
 
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'signing' | 'revokedFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile'>;
 
 /**
  * How long a device is dialled for (Hyperswarm's own tries, backing off) when
@@ -388,6 +393,7 @@ export class PeerNode {
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
+    this.identity.present = o.present?.signer ?? null;
     this.maxFetchBytes = o.maxFetchBytes ?? DEFAULT_FETCH_BYTES;
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1061,6 +1067,9 @@ export class PeerNode {
     return !this.access?.policy.founded || this.access.personOf.has(key);
   }
 
+  /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
+  private readonly dhtPassedOver = new Set<string>();
+
   private noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
     const before = JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]);
     // Said only to devices it is paired with: a hello without it says nothing either way.
@@ -1072,9 +1081,21 @@ export class PeerNode {
     const relays = (Array.isArray(h.relays) ? h.relays : []).filter(isRelayKey);
     if (relays.length) this.hints.relays = [...new Set([...relays, ...this.hints.relays])].slice(0, 8);
     if (JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]) !== before) this.saveHints();
-    // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts).
-    const node = parseAddress(h.dht);
-    if (node) (this.swarm?.dht as unknown as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
+    // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts). The DHT takes an IPv4
+    // address alone: a name (a server's --public-address) is looked up first, and one it cannot take is passed over,
+    // never thrown here, where it would stop this hello and the link with it.
+    const at = parseAddress(h.dht);
+    if (at) {
+      void dhtNodeAt(at).then((node) => {
+        if (!node) {
+          // Said once: each hello names it again.
+          if (!this.dhtPassedOver.has(at.host)) this.o.log(`peers: ${h.dht} is no DHT node to start from (not an IPv4 address, nor a name with one): passed over`);
+          this.dhtPassedOver.add(at.host);
+          return;
+        }
+        (this.swarm?.dht as unknown as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
+      }).catch((e: Error) => this.o.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
+    }
   }
 
   /**
@@ -1210,15 +1231,20 @@ export class PeerNode {
     const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.identity.signsWith(key);
+    // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among
+    // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
+    if (this.o.heldByServer) await this.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) await this.identity.vouchFrom(vouched, key);
+    // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
+    for (const v of this.o.present?.vouches ?? []) await this.identity.passVouch(v);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.identity.identityState(person.id));
     if (person && there && there.events.length > person.events.length) {
       this.o.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
     } else if (person) {
-      await this.identity.vouch(person, key);
+      await this.identity.vouch(person, key, { held: this.o.heldByServer === true });
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.

@@ -115,7 +115,7 @@ describe('the copy of a library', () => {
   });
 });
 
-describe('browsing a library (0173, step 2)', () => {
+describe('browsing a library (0177, step 2)', () => {
   const open = (library = 'users/4242') => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, library, ctx());
 
   it('keeps its collections as a tree, each with how many items are in it, and follows changes and deletions', async () => {
@@ -183,7 +183,7 @@ describe('browsing a library (0173, step 2)', () => {
   });
 });
 
-describe('an item’s notes (0173, step 3)', () => {
+describe('an item’s notes (0177, step 3)', () => {
   const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
   const HTML = '<div data-schema-version="9">\n<h1>Reading notes</h1>\n<p>On <strong>refuge</strong> <span class="math">$x^2$</span>.</p>\n</div>';
 
@@ -221,7 +221,7 @@ describe('an item’s notes (0173, step 3)', () => {
   });
 });
 
-describe('a new note (0173, step 3: it only adds)', () => {
+describe('a new note (0177, step 3: it only adds)', () => {
   const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
   const HALL = 'http://zotero.org/users/4242/items/AAAA1111';
   const w = { uriOf: (key: string) => (key === 'hall2017' ? HALL : null), itemData: () => undefined };

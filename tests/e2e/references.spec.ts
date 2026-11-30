@@ -1,4 +1,4 @@
-// Reference libraries (decision 0173), yours alone: your key added in the
+// Reference libraries (decision 0177), yours alone: your key added in the
 // source's subpanel under Settings › Components (kept on this computer, never
 // shown again), each library it reaches searched unless switched off there, and
 // typing @ offering their items below the document's own bibliography; taking

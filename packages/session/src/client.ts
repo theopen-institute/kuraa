@@ -71,7 +71,32 @@ export interface RoomOptions {
   onPeers?(peers: Peer[]): void;
   onMessage?(message: RoomMessage): void;
   onUnsynced?(count: number): void;
+  /** Where the room is cached in this browser, for the person using it (0173); else localStorage and the room's own name. */
+  storage?: RoomStorage;
 }
+
+/** Where rooms are cached: the index of each file's latest room, and the database a room is kept in (null: none, nothing cached). */
+export interface RoomStorage {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  database(room: string): string | null;
+}
+
+const defaultStorage: RoomStorage = {
+  get: (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch { /* storage unavailable (a private window): the cache is only a convenience */ }
+  },
+  database: (room) => room,
+};
 
 export interface RoomConnection {
   /** Resolves once the host's content has arrived. */
@@ -125,26 +150,29 @@ const ACKED = 'acked';
 const ACKED_SETTLE_MS = 5000;
 
 /** The cached room of an older generation of the same file, if this browser has one: not this room. */
-function previousRoom(cacheKey: string, room: string): string | null {
+function previousRoom(storage: RoomStorage, cacheKey: string, room: string): string | null {
+  if (!storage.database(room)) return null;
   try {
-    const previous = (JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '{}') as Record<string, string>)[cacheKey];
+    const previous = (JSON.parse(storage.get(CACHE_INDEX) ?? '{}') as Record<string, string>)[cacheKey];
     return previous && previous !== room ? previous : null;
   } catch {
-    // Storage may be unavailable (private windows); the cache is only a convenience.
+    // Unreadable: the cache is only a convenience.
     return null;
   }
 }
 
 /** This room is the file's from now on: an older generation's cache goes (what it held that the host had not, taken first: `left`). */
-function settleCache(cacheKey: string, room: string): void {
+function settleCache(storage: RoomStorage, cacheKey: string, room: string): void {
+  if (!storage.database(room)) return;
   try {
-    const index = JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '{}') as Record<string, string>;
+    const index = JSON.parse(storage.get(CACHE_INDEX) ?? '{}') as Record<string, string>;
     const previous = index[cacheKey];
-    if (previous && previous !== room) indexedDB.deleteDatabase(previous);
+    const old = previous && previous !== room ? storage.database(previous) : null;
+    if (old) indexedDB.deleteDatabase(old);
     index[cacheKey] = room;
-    localStorage.setItem(CACHE_INDEX, JSON.stringify(index));
+    storage.set(CACHE_INDEX, JSON.stringify(index));
   } catch {
-    // As above.
+    // Storage may be unavailable (private windows); the cache is only a convenience.
   }
 }
 
@@ -153,11 +181,11 @@ function settleCache(cacheKey: string, room: string): void {
  * offline, the page then closed or loaded again after the host had let go of that room. Null
  * if it holds none, or cannot be read.
  */
-async function leftIn(previous: string, schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null> {
+async function leftIn(database: string, schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null> {
   const old = new Y.Doc();
   let cache: IndexeddbPersistence | null = null;
   try {
-    cache = new IndexeddbPersistence(previous, old);
+    cache = new IndexeddbPersistence(database, old);
     await cache.whenSynced;
     const acked = (await cache.get(ACKED)) as unknown;
     // Kept as its bytes (an ArrayBuffer, as the cache takes one).
@@ -175,11 +203,15 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   const ydoc = new Y.Doc();
   const fragment = ydoc.getXmlFragment(FRAGMENT);
   // An older generation's cache is kept until what it holds that the host never had is taken (left).
-  const previous = previousRoom(options.cacheKey, options.room);
-  if (!previous) settleCache(options.cacheKey, options.room);
+  const storage = options.storage ?? defaultStorage;
+  const database = storage.database(options.room);
+  const previous = previousRoom(storage, options.cacheKey, options.room);
+  const previousDatabase = previous ? storage.database(previous) : null;
+  if (!previous) settleCache(storage, options.cacheKey, options.room);
   let cache: IndexeddbPersistence | null = null;
   try {
-    cache = new IndexeddbPersistence(options.room, ydoc);
+    // None where nothing may be kept (a shared computer, 0173): the room only in memory.
+    cache = database ? new IndexeddbPersistence(database, ydoc) : null;
   } catch {
     cache = null;
   }
@@ -281,8 +313,8 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     reconnect: () => void provider.configuration.websocketProvider.connect(),
     snapshot: (schema) => yXmlFragmentToProseMirrorRootNode(fragment, schema),
     unsent: (schema) => acked.unsent(schema),
-    left: async (schema) => (previous ? leftIn(previous, schema) : null),
-    settle: () => settleCache(options.cacheKey, options.room),
+    left: async (schema) => (previousDatabase ? leftIn(previousDatabase, schema) : null),
+    settle: () => settleCache(storage, options.cacheKey, options.room),
     settled: (ms) => new Promise<boolean>((resolve) => {
       if (!unsynced) return resolve(true);
       const done = (arrived: boolean) => {
@@ -308,7 +340,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     forget: () => {
       destroy();
       try {
-        indexedDB.deleteDatabase(options.room);
+        if (database) indexedDB.deleteDatabase(database);
       } catch {
         // Storage may be unavailable; nothing was kept then.
       }

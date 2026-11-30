@@ -1,4 +1,4 @@
-// A Zotero library, kept as a copy on this computer (decision 0173): every item
+// A Zotero library, kept as a copy on this computer (decision 0177): every item
 // and collection once, then only what changed since the library's last version
 // (`since`, Last-Modified-Version, and /deleted for what was taken away).
 // Searching and browsing read the copy, so they work offline and ask Zotero

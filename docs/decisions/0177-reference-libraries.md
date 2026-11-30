@@ -1,4 +1,4 @@
-# 0173 · Reference libraries
+# 0177 · Reference libraries
 
 **Status: steps 1 and 2 built, step 3 in part** (citing from Zotero, browsing it in the sidebar, and its notes read, copied into the workspace and added from a document: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built so far*); editing a note in place and linking proposed.
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
@@ -194,7 +194,7 @@ entry came from.
 The owner: *"Okay, move on to phase 2. In another branch, I'm currently building a new sidebar
 activity column. Zotero may want to use this."* So the library is browsed in a **navigation view**
 ([0087](0087-navigation-is-made-of-components.md)), the contract that strip shows: with its own icon
-(`NavigationView.icon`, which the strip's branch adds) where a layout offers views as icons, its label
+(`NavigationView.icon`, [0176](0176-the-sidebars-strip-of-views.md)) where a layout offers views as icons, its label
 in a row of names where one does not. The view is set without being written into the type, so it
 compiles against either.
 

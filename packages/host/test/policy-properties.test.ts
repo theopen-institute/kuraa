@@ -10,6 +10,8 @@
 // someone else, a rival genesis, and every kind of clash. Servers (0099): keys
 // no identity vouched for, joining by links for a server (the owner's or
 // anyone's), acting as if they could, granted, dropped, named in audiences.
+// A seat of Bo's on a server (0174): his key held by it, acting as any of his,
+// marked held by its own word now and then, or by a vouch alone.
 // Whatever happens,
 // every device that holds the same operations must come to the same policy, and
 // that policy must keep the rules docs/policy.md sets out.
@@ -18,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluate, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, evaluate, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
@@ -36,7 +38,10 @@ const strangerKeys = new Set(strangers.map((k) => k.publicKey.toString('hex')));
 /** Servers (0099): keys no identity vouched for, that join by links for a server. */
 const servers = Array.from({ length: 2 }, () => crypto.keyPair());
 const serverIds = servers.map((k) => k.publicKey.toString('hex'));
-const byKey = new Map(people.map((p) => [p.key.publicKey.toString('hex'), p.id]));
+/** A seat of Bo's on a server (0174): a key of his, held by the server. */
+const boSeat = crypto.keyPair();
+const BO_SEAT = boSeat.publicKey.toString('hex');
+const byKey = new Map([...people.map((p) => [p.key.publicKey.toString('hex'), p.id] as const), [BO_SEAT, people[1]!.id] as const]);
 const personOf = (k: string) => byKey.get(k) ?? null;
 const ids = people.map((p) => p.id);
 const [ada, bo, cy, dee] = people as [typeof people[0], typeof people[0], typeof people[0], typeof people[0]];
@@ -54,7 +59,11 @@ type Step =
   | { k: 'replay'; device: number; by: number; pick: number }
   | { k: 'rival'; device: number; by: number }
   | { k: 'server'; device: number; which: number; op: OpSpec; letIn: number | null }
-  | { k: 'out-and-back'; device: number; which: number; back: boolean; link: number };
+  | { k: 'out-and-back'; device: number; which: number; back: boolean; link: number }
+  // Bo's seat (0174): an operation signed by its key, as by any of his; its own mark, with what a device holds; a vouch's mark.
+  | { k: 'seat'; device: number; op: OpSpec; back: number }
+  | { k: 'mark'; device: number }
+  | { k: 'vouch-mark' };
 
 type OpSpec =
   | { t: 'grant'; group: number; who: number; role: Role }
@@ -74,7 +83,7 @@ type OpSpec =
   | { t: 'grant-server'; which: number; group: number }
   | { t: 'space-server'; id: number; audience: number[]; which: number }
   // The rules a workspace is judged by (0121): only the owner's counts; the whole history judged again by them.
-  | { t: 'rules' };
+  | { t: 'rules'; v: 13 | 14 };
 
 const honest = fc.integer({ min: 0, max: HONEST - 1 });
 const anyone = fc.integer({ min: 0, max: people.length - 1 });
@@ -100,7 +109,7 @@ const opSpec: fc.Arbitrary<OpSpec> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ t: fc.constant('out-server' as const), which }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('grant-server' as const), which, group }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('space-server' as const), id: fc.integer({ min: 0, max: SPACES.length - 1 }), audience: fc.uniqueArray(honest, { maxLength: 2 }), which }) },
-  { weight: 1, arbitrary: fc.record({ t: fc.constant('rules' as const) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('rules' as const), v: fc.constantFrom<13 | 14>(13, 14) }) },
 );
 /** What a server does: its join, by a link for a server (anyone's grant, admitted or not), or anything else, as if it could. */
 const serverSpec: fc.Arbitrary<OpSpec> = fc.oneof(
@@ -118,6 +127,8 @@ const honestStep: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('sync' as const), from: device, to: device }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('server' as const), device, which, op: serverSpec, letIn }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('out-and-back' as const), device, which, back: fc.boolean(), link }) },
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('seat' as const), device, op: opSpec, back: fc.constant(0) }) },
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('mark' as const), device }) },
 );
 const adversarialStep: fc.Arbitrary<Step> = fc.oneof(
   { weight: 6, arbitrary: fc.record({ k: fc.constant('op' as const), device, by: anyone, op: opSpec, back }) },
@@ -127,6 +138,9 @@ const adversarialStep: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('replay' as const), device, by: anyone, pick: fc.nat() }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('rival' as const), device, by: anyone }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('server' as const), device, which, op: serverSpec, letIn }) },
+  // A seat's key acting on an old view, as if before its mark; a mark by a vouch alone.
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('seat' as const), device, op: opSpec, back }) },
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('vouch-mark' as const) }) },
 );
 
 /** The workspace's start: a pinned genesis, Ada its owner; Bo and Cy admins, Dee a member, Bo an admin of the team. */
@@ -173,7 +187,7 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, server?: number): Po
     case 'out-server': return { t: 'revoke', group: WORKSPACE, who: serverIds[spec.which]! };
     case 'grant-server': return { t: 'grant', group: GROUPS[spec.group]!, who: serverIds[spec.which]!, role: 'member' };
     case 'space-server': return { t: 'space', id: SPACES[spec.id]!, audience: [...spec.audience.map((i) => ids[i]!), serverIds[spec.which]!].sort() };
-    case 'rules': return { t: 'rules', v: 13 };
+    case 'rules': return { t: 'rules', v: spec.v };
     case 'join': {
       const g = spec.role === 'server' ? WORKSPACE : GROUPS[spec.group]!;
       // A server's link: of its own (shared with admit-server's); a person's join by a link for a server, one of the people's.
@@ -188,7 +202,10 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, server?: number): Po
 
 /** Play the steps: each device holds what it made and what it took (and what it held before, to make operations on an old view); returns every device's operations. */
 function play(steps: Step[]) {
-  const { entries, ctx } = begin();
+  const { entries, ctx: start } = begin();
+  // Bo's seat's marks (0174): each its own word's policy heads; [[]] for a vouch's alone.
+  const marks = new Map<string, string[][]>();
+  const ctx: PolicyContext = { ...start, heldKey: (k) => marks.get(k) };
   const devices = Array.from({ length: DEVICES }, () => new Map(entries.map((e) => [e.id, e])));
   const views = Array.from({ length: DEVICES }, () => [headsOf(devices[0]!)]);
   const forged = new Set<string>();
@@ -204,6 +221,14 @@ function play(steps: Step[]) {
       views[s.to]!.push(headsOf(devices[s.to]!));
       continue;
     }
+    if (s.k === 'mark') {
+      marks.set(BO_SEAT, [...(marks.get(BO_SEAT) ?? []).filter((m) => m.length), headsOf(devices[s.device]!)]);
+      continue;
+    }
+    if (s.k === 'vouch-mark') {
+      if (!marks.has(BO_SEAT)) marks.set(BO_SEAT, [[]]);
+      continue;
+    }
     const held = devices[s.device]!;
     const heads = headsOf(held);
     if (s.k === 'op') {
@@ -212,6 +237,10 @@ function play(steps: Step[]) {
       // No one in lets Eve in: her joins carry grants she signed herself, and no one admits her key.
       const spec = s.by === EVE && s.op.t === 'join' ? { ...s.op, granter: EVE } : s.op.t === 'admit' && s.op.who === EVE ? { ...s.op, who: s.by === EVE ? 0 : s.by } : s.op;
       put(s.device, makeOp(WS, toOp(spec, s.by, ctx), parents, people[s.by]!.key));
+    } else if (s.k === 'seat') {
+      const view = views[s.device]!;
+      const parents = s.back ? view[Math.max(0, view.length - 1 - s.back)]! : heads;
+      put(s.device, makeOp(WS, toOp(s.op, 1, ctx), parents, boSeat));
     } else if (s.k === 'stranger') {
       put(s.device, makeOp(WS, toOp(s.op, 0, ctx), heads, strangers[s.who]!));
     } else if (s.k === 'forged') {
@@ -257,7 +286,7 @@ function play(steps: Step[]) {
   }
   const all = new Map<string, PolicyEntry>();
   for (const d of devices) for (const [id, e] of d) all.set(id, e);
-  return { ctx, devices: devices.map((d) => [...d.values()]), all: [...all.values()], forged };
+  return { ctx, devices: devices.map((d) => [...d.values()]), all: [...all.values()], forged, marks };
 }
 
 /** Everything a policy says, in a form two can be compared by. */
@@ -313,7 +342,7 @@ function placesOf(e: PolicyEntry): { group: string; who: string; place: Place }[
 const differ = (a: Place, b: Place) => a !== b && !((a === 'in' && b !== 'out') || (b === 'in' && a !== 'out'));
 
 /** The rules every policy keeps (docs/policy.md, *What always holds*); a list of those it breaks. */
-function broken(p: Policy, entries: PolicyEntry[], forged: Set<string>): string[] {
+function broken(p: Policy, entries: PolicyEntry[], forged: Set<string>, held: (key: string) => string[][] | undefined = () => undefined): string[] {
   const out: string[] = [];
   const ws = p.groups.get(WORKSPACE)!;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -340,6 +369,9 @@ function broken(p: Policy, entries: PolicyEntry[], forged: Set<string>): string[
     if (personOf(e.signer) && serverJoin) out.push('a server’s join signed by a person’s key counted');
     if (forged.has(e.id)) out.push('an operation naming a parent no one holds counted');
     if (personOf(e.signer) === ids[EVE]) out.push('an operation of Eve’s counted');
+    // A key a server holds (0174), under rules 14: a change to the workspace, or a join by its link, only in the past of its every mark.
+    const heldBy = p.rulesVersion >= 14 ? (CHANGES_WORKSPACE.has(e.op.t) ? held(e.signer) : e.op.t === 'join' ? held(e.op.granter) : undefined) : undefined;
+    if (heldBy && !heldBy.every((hs) => hs.some((h) => h === e.id || past.get(h)?.has(e.id)))) out.push('a change to the workspace by a key a server holds counted beyond its marks');
   }
   const applied = p.applied.map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis');
   // A removal (or drop) that counts beats what its subject did at the same time, there; but their leaving, and a ring of removals all counting.
@@ -506,8 +538,8 @@ describe('the policy, over histories made at random', () => {
 
       it('keeps its rules on every device, whatever each holds', () => {
         fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), (steps) => {
-          const { ctx, devices, all, forged } = play(steps);
-          for (const held of [...devices, all]) expect(broken(evaluate(held, ctx), held, forged)).toEqual([]);
+          const { ctx, devices, all, forged, marks } = play(steps);
+          for (const held of [...devices, all]) expect(broken(evaluate(held, ctx), held, forged, (k) => marks.get(k))).toEqual([]);
         }), { numRuns: RUNS, seed: SEED + 1 });
       });
     });

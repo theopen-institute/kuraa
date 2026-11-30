@@ -1,5 +1,7 @@
 # 0170 · Signing in to a server from a browser
 
+*Since [0173](0173-each-person-their-own-storage-in-a-browser.md) and [0174](0174-keys-a-server-holds-change-no-one.md):* what the app keeps in a browser is each person's, and a shared computer keeps none; a seat's key changes nothing about the workspace, and someone who only uses a browser has their identity there, not on the server (made, sealed by their passkey and recovered there), signing changes to the workspace there.
+
 **Status: built (the first parts).** It adds to [0099](0099-servers.md) (servers, headless
 "until we have a chance to set up a user login infrastructure"), [0035](0035-identities-and-signing-keys.md)
 (identities vouch for signing keys, one per person per computer) and [0110](0110-the-owner-reads-everything.md)

@@ -2,7 +2,7 @@
 // tools (toolchains processes may use, downloaded on request: tools.ts),
 // syncs (places the workspace keeps a copy: the online copy, decision 0059) and
 // renderers (documents rendered with no environment: decision 0107) and
-// reference sources (libraries people cite from: decision 0173),
+// reference sources (libraries people cite from: decision 0177),
 // separate components that meet only through @kuraa/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component

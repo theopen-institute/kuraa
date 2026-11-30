@@ -8,7 +8,7 @@
 // bibliography, as "Author (Year) Title": arrows choose, Enter or Tab takes,
 // Escape closes. Citations show as chips naming what they cite ("Smith 2020");
 // a key the bibliography does not have is marked. Below the document's own
-// entries, the picker offers the reference libraries of whoever types (0173:
+// entries, the picker offers the reference libraries of whoever types (0177:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
 import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
@@ -81,7 +81,7 @@ export class Bibliography {
     for (const fn of this.listeners) fn();
   }
 
-  /** The bibliography an entry cited from a reference library goes into (0173): the first CSL JSON one the header names, else the workspace's (null). */
+  /** The bibliography an entry cited from a reference library goes into (0177): the first CSL JSON one the header names, else the workspace's (null). */
   citeFile(): string | null {
     return this.files.find((f) => /\.json$/i.test(f)) ?? null;
   }
@@ -269,7 +269,7 @@ export function citationRules(schema: Schema): InputRule[] {
 // The picker
 //
 // The document's own bibliography first; then, below a line, the matches of the
-// reference libraries of whoever types (0173: Zotero, through the host, with
+// reference libraries of whoever types (0177: Zotero, through the host, with
 // their key, searched in this computer's copies). Taking one puts its entry in the
 // bibliography (the host's, as the workspace's file), then the citation in the
 // text, with `bibliography:` added to the header if it did not name that file.
@@ -528,7 +528,7 @@ class PickerView {
   private cite(tr: Transaction, p: { from: number; to: number; bracketed: boolean }, key: string): Transaction {
     const type = tr.doc.type.schema.nodes[CITE]!;
     const dash = tr.doc.textBetween(p.from, p.from + 1) === '-' ? '-' : '';
-    // Only this replacement maps `to`: steps already in the transaction (the header, 0173) were before it was found.
+    // Only this replacement maps `to`: steps already in the transaction (the header, 0177) were before it was found.
     const start = tr.steps.length;
     if (p.bracketed) {
       tr.insertText(`${dash}${citeKey(key)}`, p.from, p.to);
@@ -573,7 +573,7 @@ class PickerView {
   }
 
   /**
-   * An item of a library cited at the cursor, as a panel asks (0173, step 2): its entry put in the bibliography first,
+   * An item of a library cited at the cursor, as a panel asks (0177, step 2): its entry put in the bibliography first,
    * then `[@key]` where the cursor was (in place of what was selected), or the key alone, after a `;` where another
    * is before it, inside brackets already open. Whether it was; rejects, saying why, where it cannot be.
    */
@@ -662,7 +662,7 @@ export function citationPlugins(ctx: EditorContext): Plugin[] {
       },
       view: (view) => (picker = new PickerView(view, bib, ctx)),
       props: {
-        // An item dragged from a library's panel (0173, step 2): cited where it lands, as Cite does at the cursor.
+        // An item dragged from a library's panel (0177, step 2): cited where it lands, as Cite does at the cursor.
         handleDrop(view, event) {
           const id = event.dataTransfer?.getData(REFERENCE_DRAG_TYPE);
           if (!id || !picker || !view.editable) return false;

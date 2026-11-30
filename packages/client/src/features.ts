@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -15,7 +15,7 @@ const HIDDEN_KEY = 'kuraa:features-hidden';
 /** The features this person has hidden, in this browser (Settings › Components, You). */
 export function loadHiddenFeatures(): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as unknown;
+    const v = JSON.parse(browserStorage().local.get(HIDDEN_KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
@@ -23,9 +23,7 @@ export function loadHiddenFeatures(): string[] {
 }
 
 export function saveHiddenFeatures(ids: string[]): void {
-  try {
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids));
-  } catch { /* storage unavailable: for this page only */ }
+  browserStorage().local.set(HIDDEN_KEY, JSON.stringify(ids));
 }
 
 /** What the app gives features. */

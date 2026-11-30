@@ -314,7 +314,7 @@ export class Host {
    * opened for this workspace at start. None without such a component.
    */
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
-  /** Reference libraries people cite from (0173), by id: the sources the run components bring (Zotero). */
+  /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
   readonly referenceSources = new Map<string, ReferenceSource>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
@@ -3034,7 +3034,7 @@ export class Host {
   }
 
   /**
-   * Change a file that is there, as setHeader changes a header (0173: the bibliography a citation is put in):
+   * Change a file that is there, as setHeader changes a header (0177: the bibliography a citation is put in):
    * where it is open, its room's edits written first and the room told after. `change` gets the text and
    * returns the new text, or the same to change nothing. Not committed here.
    */

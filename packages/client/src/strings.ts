@@ -475,6 +475,13 @@ export const S = {
     stop: 'Stop',
   },
 
+  // Confirming a change with the passkey, signed in on a server (0174, step 2).
+  present: {
+    title: 'Confirm with your passkey',
+    about: 'Changes to who is in the workspace and who reads what are signed by a key of yours that only your passkey unlocks, here in your browser. The server cannot make them for you.',
+    confirm: 'Confirm with passkey',
+  },
+
   devices: {
     alone: 'Only on this computer.',
     aloneHelp: 'Invite people to work on it with you, from their own computers.',
@@ -522,6 +529,7 @@ export const S = {
     renameAsk: 'What should this computer be called here?',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
+    heldHere: 'Signed in on a server, which keeps the key that signs for you here: who is in the workspace, their roles, who reads and changes what, and invitations are changed in the Kuraa app.',
     thisComputer: 'this computer',
     others: 'Not known to be anyone’s',
     renameShort: 'Rename…',
@@ -702,7 +710,7 @@ export const S = {
     setUpThere: 'Added and removed on the computer running this host, with its git sign-in.',
   },
 
-  /** Reference libraries (0173): your key for each, and what the workspace cites from. */
+  /** Reference libraries (0177): your key for each, and what the workspace cites from. */
   references: {
     yourKey: (label: string) => `Your ${label} key`,
     keyAbout: 'Kept on this computer alone: never in a workspace, and never shown again. Others in a workspace cite with their own.',
@@ -752,6 +760,7 @@ export const S = {
     serverCancel: 'Cancel',
     signedInTo: (server: string, name: string) => `Signed in to ${server} as ${name}, from this browser.`,
     signedInAbout: 'Your workspaces here are a computer of yours on the server. It keeps a key that signs as you, and your passkeys sign you in.',
+    signedInShared: 'Signed in as on a shared computer: nothing of yours is kept in this browser, and you are signed out after 30 minutes unused. Edits not yet sent are lost if the page is closed.',
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     recoveryAbout: 'Your recovery key: with it you get your identity back if its key is lost.',

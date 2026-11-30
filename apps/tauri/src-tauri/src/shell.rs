@@ -152,7 +152,7 @@ fn folder_to_open(args: &[String], cwd: &str) -> Option<String> {
 
 /// Whether a web address opens in the default browser (anything else goes nowhere).
 pub fn open_outside(app: &AppHandle, url: &Url) {
-    // And Zotero's own app showing an item (0173: Open in Zotero), nothing else of its scheme.
+    // And Zotero's own app showing an item (0177: Open in Zotero), nothing else of its scheme.
     if matches!(url.scheme(), "http" | "https" | "mailto") || (url.scheme() == "zotero" && url.host_str() == Some("select")) {
         use tauri_plugin_opener::OpenerExt;
         if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {

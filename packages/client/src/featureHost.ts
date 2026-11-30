@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -142,7 +142,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => codeListeners.delete(fn);
       },
     },
-    // The person's reference libraries (0173, step 2), through the host, with their own key.
+    // The person's reference libraries (0177, step 2), through the host, with their own key.
     references: {
       sources: async () => {
         const r = await api.value.references();
@@ -370,6 +370,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
     searchAskedListeners.add(fn);
     return () => searchAskedListeners.delete(fn);
   }
+  const viewAskedListeners = new Set<(key: string) => void>();
+  /** A navigation view's keys pressed (0176): navigation shows it, by `feature:view`. */
+  function askView(key: string) {
+    for (const fn of [...viewAskedListeners]) {
+      try {
+        fn(key);
+      } catch (e) {
+        console.error('[kuraa] a component failed on a view being asked for', e);
+      }
+    }
+  }
+  function onViewAsked(fn: (key: string) => void): () => void {
+    viewAskedListeners.add(fn);
+    return () => viewAskedListeners.delete(fn);
+  }
   /** What the search finds for what is in the field, drawn into an element; how to take it down. */
   function mountSearch(element: HTMLElement, field: SearchField): () => void {
     const s = search.value;
@@ -410,6 +425,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const editorCommands = computed(() => commands.value.filter((c) => c.about === 'editor' && c.keys));
   function runCommand(c: BoundCommand) {
     if (c.search) askSearch();
+    else if (c.view) askView(`${c.feature}:${c.view}`);
     else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
     else if (c.about === 'document' && !o.documentShown()) return;
@@ -428,6 +444,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       e.preventDefault();
       if (c.search) {
         askSearch();
+      } else if (c.view) {
+        askView(`${c.feature}:${c.view}`);
       } else if (c.panel) {
         const spec = findPanel(c.feature, c.panel);
         if (panelOpen(c.feature, c.panel) && spec?.toggle !== false) closePanel(c.feature, c.panel);
@@ -539,8 +557,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // has said how features stand for the workspace (and with none open), the
   // client's own layouts and views are used, as on by default, so the page does
   // not start without them and then change.
-  let storedLayout: string | null = null;
-  try { storedLayout = localStorage.getItem(LAYOUT_KEY); } catch { /* storage unavailable */ }
+  const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (known.value && ready.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(o.clients())
@@ -563,7 +580,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
-    search, askSearch, onSearchAsked, mountSearch,
+    search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
     layout, fallback, views, folderViews,

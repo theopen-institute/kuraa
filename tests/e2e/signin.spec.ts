@@ -26,11 +26,20 @@ const freePort = () => new Promise<number>((done) => {
   });
 });
 
+/** What this browser keeps for the server's page (0173): its local storage's keys, and its databases' names. */
+async function kept(page: Page): Promise<{ keys: string[]; databases: string[] }> {
+  return page.evaluate(async () => ({
+    keys: Object.keys(localStorage),
+    databases: (await indexedDB.databases()).map((d) => d.name ?? ''),
+  }));
+}
+
 /** A browser with a passkey authenticator of its own (a laptop's, unlocking with its owner's touch). */
 async function withPasskeys(context: BrowserContext, page: Page): Promise<void> {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  // With PRF (0174, step 2): the secret its passkeys give, which seals their keys.
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: true } as never });
 }
 
 test('someone with only a browser joins from a link, and someone with the app approves a browser from it', async ({ browser }) => {
@@ -63,10 +72,26 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.goto(origin);
     await expect(page).toHaveURL(`${origin}/auth/`);
     await expect(page.getByRole('heading', { name: 'Sign in to Field server' })).toBeVisible();
+    // What an earlier release kept here for no one in particular (0173) is gone once the sign-in page loads.
+    await page.evaluate(() => new Promise<void>((done) => {
+      localStorage.setItem('kuraa:settings', '{"name":"Someone before"}');
+      const r = indexedDB.open('shared|main|plan.md|old-room');
+      r.onsuccess = () => {
+        r.result.close();
+        done();
+      };
+    }));
+    await page.reload();
+    await expect.poll(async () => {
+      const left = await kept(page);
+      return [...left.keys, ...left.databases];
+    }).toEqual([]);
     await page.getByTestId('auth-join').click();
     await page.getByTestId('auth-invitation').fill(await a.host.peers!.inviteLink({ hours: 1, once: true }));
     await page.getByTestId('auth-name').fill('Bo');
     await page.getByTestId('auth-join-continue').click();
+    // His identity and keys made in his browser (0174, step 2), sealed with his passkey for the server to keep unread.
+    await page.getByTestId('auth-lock-keys').click({ timeout: 60_000 });
     // His recovery key, shown once: made in his browser.
     await expect(page.getByTestId('auth-recovery-key')).toContainText('kuraa-recovery:', { timeout: 60_000 });
     await expect(page.getByTestId('auth-open')).toBeDisabled();
@@ -87,11 +112,43 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(page.getByTestId('settings-signed-in')).toContainText('Signed in to Field server as Bo');
     // No host address or access code to change: the server keeps them.
     await expect(page.getByTestId('settings-connection')).toHaveCount(0);
-    // Signing out, then in again with his passkey.
+    // What the app keeps in his browser is his seat's (0173): every key and the plan's room, by its id.
+    const seat = JSON.parse((await page.locator('meta[name="kuraa-signed-in"]').getAttribute('content'))!).seat as string;
+    expect(seat).toMatch(/^[0-9a-f]{16}$/);
+    const his = await kept(page);
+    expect(his.keys).toContain(`kuraa@${seat}/kuraa:databases`);
+    expect(his.keys.filter((k) => k.startsWith('kuraa') && !k.startsWith(`kuraa@${seat}/`))).toEqual([]);
+    expect(his.databases.some((d) => d.startsWith(`kuraa@${seat}/`))).toBe(true);
+    // Signing out forgets it all, then in again with his passkey.
     await page.getByTestId('sign-out').click();
     await expect(page).toHaveURL(`${origin}/auth/`);
+    await expect.poll(async () => {
+      const left = await kept(page);
+      return [...left.keys, ...left.databases].filter((k) => k.startsWith('kuraa@'));
+    }).toEqual([]);
     await page.getByTestId('auth-passkey').click();
     await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+
+    // Once the workspace is judged by rules 14 (Ada's computer says so), a change to who reads what, from his seat, is
+    // signed by his present key here: he confirms it with his passkey, which opens his keys (0174, step 2).
+    await expect.poll(() => page.evaluate(async () => {
+      const { workspaces } = (await (await fetch('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
+      return ((await (await fetch(`/w/${workspaces[0]!.id}/api/rules`)).json()) as { present?: boolean }).present === true;
+    }), { timeout: 30_000 }).toBe(true);
+    await page.getByTestId('file:plan.md').click();
+    await expect(page.getByTestId('editor')).toContainText('Bo counts birds.');
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-permissions').click();
+    const permissions = page.getByTestId('permissions-dialog');
+    await permissions.getByTestId('read-chosen').check();
+    await permissions.getByTestId('read-person:Ada').check();
+    await permissions.getByTestId('permissions-save').click();
+    const confirm = page.getByTestId('present-sign');
+    await expect(confirm.getByTestId('present-sign-what')).toHaveText('Change who reads a file or folder');
+    await confirm.getByTestId('present-sign-confirm').click();
+    await expect(confirm).toBeHidden();
+    await expect(permissions).toBeHidden();
+    await expect(page.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.');
 
     // Ada, at a browser of her own: the page shows a code, which her app approves (Settings › You › Sign in on a server).
     const adaWeb = await browser.newContext();
@@ -114,11 +171,60 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(app.getByTestId('server-browser')).toContainText('The browser waiting: Chrome on');
     await app.getByTestId('server-approve').click();
     await expect(app.getByTestId('server-approved')).toBeVisible();
-    // Her browser makes its passkey, and is in: the plan, from her seat.
+    // Her browser makes its passkey, and its own key for changes to the workspace (0174, step 3: made as it asked, her
+    // app vouching for it as it approved), sealed with the passkey; and is in: the plan, from her seat.
     await web.getByTestId('auth-make-passkey').click();
+    await web.getByTestId('auth-lock-keys').click();
     await expect(web.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    // As anyone signed in, whatever they first signed in with: a change to the workspace from her browser, confirmed
+    // with her passkey there. Only she may change the plan from now on.
+    await expect.poll(() => web.evaluate(async () => {
+      const { workspaces } = (await (await fetch('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
+      return ((await (await fetch(`/w/${workspaces[0]!.id}/api/rules`)).json()) as { present?: boolean }).present === true;
+    }), { timeout: 30_000 }).toBe(true);
+    await web.getByTestId('file:plan.md').click();
+    await expect(web.getByTestId('editor')).toContainText('Bo counts birds.');
+    await web.getByTestId('document-menu-button').click();
+    await web.getByTestId('menu-permissions').click();
+    const herPermissions = web.getByTestId('permissions-dialog');
+    await herPermissions.getByTestId('write-me').check();
+    await herPermissions.getByTestId('permissions-save').click();
+    // plan.md is private (Bo said who reads it): named in the policy by its hash, so in the words too.
+    await expect(web.getByTestId('present-sign-what')).toHaveText('Change who reads and changes a private file or folder');
+    await web.getByTestId('present-sign-confirm').click();
+    await expect(herPermissions).toBeHidden();
+    await expect.poll(async () => ((await (await fetch(`${a.url}/api/rules`, { headers: { authorization: `Bearer ${a.token}` } })).json()) as { rules: { path: string; by: string[] }[] }).rules, { timeout: 30_000 }).toEqual([{ path: 'plan.md', by: [ada.id] }]);
+
+    // Ada at a library's computer (0173), with no passkey of hers on it: signing in as on a shared computer, approved
+    // from her app, she is in at once, and nothing of hers is kept in that browser.
+    const library = await (await browser.newContext()).newPage();
+    await library.goto(`${origin}/auth/`);
+    await library.getByTestId('auth-shared').check();
+    await library.getByTestId('auth-pair').click();
+    const libraryCode = (await library.getByTestId('auth-code').textContent())!.trim();
+    await app.reload();
+    await openSettings(app);
+    await app.getByTestId('settings-tab-you').click();
+    await app.getByTestId('open-server-sign-in').click();
+    await app.getByTestId('server-address').fill(origin);
+    await app.getByTestId('server-code').fill(libraryCode);
+    await app.getByTestId('server-continue').click();
+    await app.getByTestId('server-approve').click();
+    await expect(app.getByTestId('server-approved')).toBeVisible();
+    await expect(library.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    await library.getByTestId('file:plan.md').click();
+    await expect(library.getByTestId('editor')).toContainText('Bo counts birds.');
+    await openSettings(library);
+    await library.getByTestId('settings-tab-you').click();
+    await expect(library.getByTestId('signed-in-shared')).toBeVisible();
+    const shared = await kept(library);
+    expect([...shared.keys, ...shared.databases].filter((k) => k.startsWith('kuraa@') || k.startsWith('kuraa:'))).toEqual([]);
   } finally {
+    // With its pages still open (a room among them): the server closes at once all the same (it took minutes, its
+    // web side waiting for the browsers' connections to end).
+    const closing = Date.now();
     await server.close();
+    expect(Date.now() - closing).toBeLessThan(10_000);
     await a.close();
     await testnet.destroy();
   }

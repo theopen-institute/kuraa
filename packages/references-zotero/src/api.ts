@@ -47,7 +47,7 @@ export class ZoteroApi {
   }
 
   /**
-   * POST JSON to a path (0173, step 3: writing). `writeToken`: Zotero's Zotero-Write-Token, so a request sent again
+   * POST JSON to a path (0177, step 3: writing). `writeToken`: Zotero's Zotero-Write-Token, so a request sent again
    * after a lost answer is not done twice. A failure throws in words; 412 (changed meanwhile) among them.
    */
   post<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<Answer<T>> {

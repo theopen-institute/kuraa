@@ -2,7 +2,8 @@
 // a folder shown in the main area from its menu, as cards in the file tree's
 // order; a synopsis written on a card, into the document's header; a card
 // dragged before another, the folder's order following; the outline, a status
-// changed in its row; a document opened from it, in place of the view.
+// changed in its row; a document opened from it, in place of the view; a row moved
+// twice quickly, a file list asked for before the second move answering after it.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -113,4 +114,51 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   // The folder clicked again: in the view last shown, the outline.
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId(`row:${folder}/a.md`)).toBeVisible();
+});
+
+test('a row moved twice in quick succession: a file list asked for before the second move does not put the first’s order back', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `race-${id}`;
+  expect((await doc(`${folder}/a.md`, 'title: Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'title: Boats', 'Little boats.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.setItem('kuraa:folder-view', 'corkboard:outline'));
+  await page.getByTestId(`folder:${folder}`).click();
+  const rowsIn = async () => (await page.locator('[data-testid^="row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!))).map((t) => t.slice(t.lastIndexOf('/') + 1)).join(' ');
+  await expect.poll(rowsIn).toBe('a.md b.md');
+
+  // Every file list the page asks for from here, fetched when asked (so it says what the host had then), and answered
+  // only when let go: as a slow network, or a busy host, answers late.
+  const held: { asked: number; answer: () => Promise<void> }[] = [];
+  let asked = 0;
+  await page.route('**/api/tree', async (route) => {
+    const n = ++asked;
+    const response = await route.fetch();
+    held.push({ asked: n, answer: () => route.fulfill({ response }) });
+  });
+  const letGo = async (upTo = Infinity) => {
+    for (const h of held.filter((x) => x.asked <= upTo)) await h.answer();
+    held.splice(0, held.length, ...held.filter((x) => x.asked > upTo));
+  };
+
+  // Down, then up again before the first move's file lists have answered.
+  await page.getByTestId(`row-open:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('b.md a.md');
+  await expect.poll(rowsIn).toBe('b.md a.md');
+  await page.getByTestId(`row-open:${folder}/a.md`).focus();
+  const before = asked;
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(orderOf(folder)).toBe('a.md b.md');
+  // The lists asked for before the second move answer now, saying the order the first made.
+  await letGo(before);
+  await page.waitForTimeout(300);
+  await expect.poll(rowsIn).toBe('a.md b.md');
+  // So a third move works from the order shown, not from the one those lists said.
+  await page.getByTestId(`row-open:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('b.md a.md');
+  await letGo();
+  await page.unroute('**/api/tree');
+  await expect.poll(rowsIn).toBe('b.md a.md');
 });

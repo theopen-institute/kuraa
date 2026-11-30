@@ -654,10 +654,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, computer, revokedFile, lan } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, heldByServer, present, computer, revokedFile, lan } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
           joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
@@ -770,13 +770,13 @@ export class Hub {
     if ('held' in prep) return prep.held;
     const { id, dir } = prep;
     try {
-      const { bootstrap, relays, person, vouched, computer, revokedFile, signing, lan } = this.peerOptions();
+      const { bootstrap, relays, person, vouched, heldByServer, present, computer, revokedFile, signing, lan } = this.peerOptions();
       const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
       let copied;
       try {
         copied = await copyFromDevice({
           dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.o.deviceName ? { name: this.o.deviceName } : {}),
-          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
+          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
           ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}),
         });
       } catch (err) {
@@ -1329,6 +1329,17 @@ export class Hub {
   private async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const route = `${req.method} ${url.pathname}`;
     if (route === 'GET /hub/api/workspaces') return send(res, 200, this.listing());
+    // A seat's person's present key (0174, step 2): the changes waiting for it, and the page's answer to each.
+    if (route === 'GET /hub/api/signing') return send(res, 200, { asked: this.o.peers?.present?.signer.asked() ?? [] });
+    const signing = /^POST \/hub\/api\/signing\/([A-Za-z0-9_-]{1,40})$/.exec(route);
+    if (signing) {
+      const signer = this.o.peers?.present?.signer;
+      const b = await readBody(req);
+      if (!signer) return send(res, 404, { error: 'Nothing here is signed in your browser' });
+      if (b.refuse === true) return send(res, signer.refuse(signing[1]!) ? 200 : 404, { ok: true });
+      if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
+      return send(res, 200, { ok: true });
+    }
     if (route === 'POST /hub/api/workspaces/open') {
       const b = await readBody(req);
       try {

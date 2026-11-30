@@ -1,4 +1,4 @@
-// The HTTP routes for reference libraries (decision 0173; references.ts keeps
+// The HTTP routes for reference libraries (decision 0177; references.ts keeps
 // them), added to http.ts's table. A credential is its person's, and so is what
 // they cite from (every library their key reaches, less those they switch off),
 // so connecting one, and searching or citing with it, is only where the host

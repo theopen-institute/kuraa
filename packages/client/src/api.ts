@@ -1,6 +1,7 @@
 // The host's HTTP API. Client and host meet only over HTTP and WebSocket.
 import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { PersonInfo } from './shell.js';
+import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
@@ -125,6 +126,10 @@ export interface PermissionsInfo {
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
+  /** This computer's key is held by a server (0174: signed in on one): it changes nothing about the workspace. */
+  held?: boolean;
+  /** Changes to the workspace are signed by your present key, in this browser, once you confirm with your passkey (0174, step 2). */
+  present?: boolean;
   admin: boolean;
   rules: { path: string; by: string[] }[];
   groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
@@ -144,6 +149,8 @@ export interface PeopleInfo {
   owner?: string | null;
   /** Whether you make, unmake and take out admins: the owner. */
   assignsAdmins?: boolean;
+  /** Signed in on a server (0174): its key changes nothing about the workspace; that is done in the Kuraa app. */
+  held?: boolean;
   people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean }[];
   /** The servers in the workspace (0099): each by its key, what its devices call themselves, its devices, and whether this is one. */
   servers?: { key: string; name: string; devices: string[]; you: boolean }[];
@@ -155,7 +162,7 @@ export interface PeopleInfo {
   removals?: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
 }
 
-/** One library a reference key reaches (0173), and what it may do there. */
+/** One library a reference key reaches (0177), and what it may do there. */
 export interface ReferenceLibraryInfo { id: string; name: string; read: boolean; notes: boolean; write: boolean }
 /** A library your key reaches, whether @ searches it, and this computer's copy of it (while it is on). */
 export interface YourReferenceLibrary extends ReferenceLibraryInfo {
@@ -261,10 +268,12 @@ export class HostApi {
   protected async req(path: string, init: RequestInit = {}): Promise<Response> {
     let res: Response;
     try {
-      res = await fetch(this.baseUrl.replace(/\/$/, '') + path, {
+      const asked = fetch(this.baseUrl.replace(/\/$/, '') + path, {
         ...init,
         headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...(init.headers ?? {}) },
       });
+      // A change (0174): it may wait for the person's present key, which the page is told to look for meanwhile.
+      res = await (init.method && init.method !== 'GET' && !path.startsWith('/hub/api/signing') ? inFlightWhile(asked) : asked);
     } catch (err) {
       throw new ApiError(0, `Cannot reach the host at ${this.baseUrl}: ${(err as Error).message}`);
     }
@@ -368,7 +377,7 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
-  /** Reference libraries (0173): the sources, whose key each has here (never the key), its libraries and which are on. */
+  /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
@@ -379,7 +388,7 @@ export class HostApi {
     return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
   }
   cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>('/api/references/cite', { method: 'POST', body: JSON.stringify({ item, file: file ?? '', by }) }); }
-  /** Browsing a library (0173, step 2): its collections, a page of its items, one item, what the workspace cites. */
+  /** Browsing a library (0177, step 2): its collections, a page of its items, one item, what the workspace cites. */
   referenceCollections(source: string, library: string) {
     return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`/api/references/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
   }
@@ -392,7 +401,7 @@ export class HostApi {
   }
   referenceItem(id: string) { return this.json<ReferenceItemView>(`/api/references/item?id=${encodeURIComponent(id)}`); }
   citedReferences() { return this.json<{ cited: CitedEntryView[] }>('/api/references/cited'); }
-  /** Notes (0173, step 3): an item's, one read, one copied into the workspace. */
+  /** Notes (0177, step 3): an item's, one read, one copied into the workspace. */
   referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
   referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
@@ -576,7 +585,20 @@ export interface NotRepository {
 }
 
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
+/** A signature a seat waits for (0174): what each of the person's present keys would sign (hex), and the change in words. */
+export interface SigningAsked {
+  id: string;
+  messages: Record<string, string>;
+  what: string;
+  until: number;
+}
+
 export class HubApi extends HostApi {
+  /** Signatures this seat waits for from the person's present key (0174); none where it has no such key. */
+  signing() { return this.json<{ asked: SigningAsked[] }>('/hub/api/signing'); }
+  answerSigning(id: string, answer: { key: string; signature: string }) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(answer) }); }
+  refuseSigning(id: string) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ refuse: true }) }); }
+
   /**
    * The hub's workspaces; null if the address is a host started on its own,
    * not a hub.

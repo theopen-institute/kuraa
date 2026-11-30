@@ -68,7 +68,7 @@ describe('bibliographies', () => {
   });
 });
 
-describe('a bibliography added to a header (0173)', () => {
+describe('a bibliography added to a header (0177)', () => {
   it('is named alone, added to those named, or left as it is if named', () => {
     expect(headerWithBibliography('title: Paper', 'references.json')).toBe('title: Paper\nbibliography: references.json');
     expect(headerWithBibliography('', '../references.json')).toBe('bibliography: ../references.json');

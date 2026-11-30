@@ -27,6 +27,24 @@ describe('features’ commands (0091)', () => {
     expect(commandHelp(list)).toEqual([{ group: 'Finding your way', does: 'Search every file', keys: ['Mod-Shift-f'] }]);
   });
 
+  it('include one for each navigation view, whose keys show it (0176), listed on the sheet where it has keys', () => {
+    const tree = defineClientFeature({
+      id: 'tree',
+      views: [
+        { id: 'files', label: 'Files', keys: 'Mod-Shift-e', help: 'Show the files', mount: () => () => undefined },
+        { id: 'plain', label: 'Plain', mount: () => () => undefined },
+      ],
+      // A command of its own may not pass for a view's.
+      commands: [{ id: 'view:files', label: 'Not a view' }],
+    });
+    const list = commandsOf(tree, 'Files');
+    expect(list.map((c) => [c.id, c.keys ?? null, c.view ?? null, c.help])).toEqual([
+      ['view:files', 'Mod-Shift-e', 'files', 'Show the files'],
+      ['view:plain', null, 'plain', 'Show Plain'],
+    ]);
+    expect(commandHelp(list)).toEqual([{ group: 'Files', does: 'Show the files', keys: ['Mod-Shift-e'] }]);
+  });
+
   it('compare keys however they are written', () => {
     expect(normalKeys('Alt-Mod-K')).toBe(normalKeys('Mod-Alt-k'));
     expect(normalKeys('Cmd-Option-k')).toBe('Mod-Alt-k');

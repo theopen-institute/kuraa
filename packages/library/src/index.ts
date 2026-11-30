@@ -1,4 +1,4 @@
-// The Library (docs/decisions/0173-reference-libraries.md, step 2): your
+// The Library (docs/decisions/0177-reference-libraries.md, step 2): your
 // reference libraries (Zotero), browsed in the sidebar: their collections, an
 // item's details, and Cite, which puts it in the document last written in, as
 // typing @ does. A feature with a client half only: the libraries are the

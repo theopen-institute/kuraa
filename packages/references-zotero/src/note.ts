@@ -1,4 +1,4 @@
-// Zotero's notes as Pandoc Markdown, and back (decision 0173, step 3: the
+// Zotero's notes as Pandoc Markdown, and back (decision 0177, step 3: the
 // conversion both ways). Zotero's note editor is ProseMirror, and saves a
 // small, fixed HTML (a `div` with `data-schema-version`: 8, 9 or 10 today). A
 // note is read into the Pandoc format's own schema by ProseMirror's own DOM

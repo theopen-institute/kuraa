@@ -3,6 +3,7 @@
 // may not change it, that it is read only and who may (0066). And, once, that
 // changes of this person's were not kept (0072), with a way to see them.
 import { computed, ref } from 'vue';
+import { browserStorage } from '@kuraa/feature-kit/storage';
 import type { FileAccess } from './api.js';
 import { S } from './strings.js';
 
@@ -15,17 +16,11 @@ const seenNow = ref(0);
 const unseen = computed(() => {
   void seenNow.value;
   return (props.access.notKept ?? []).find((n) => {
-    try {
-      return !localStorage.getItem(seenKey(n.commit));
-    } catch {
-      return true;
-    }
+    return !browserStorage().local.get(seenKey(n.commit));
   }) ?? null;
 });
 function seen(commit: string) {
-  try {
-    localStorage.setItem(seenKey(commit), '1');
-  } catch { /* told again next time */ }
+  browserStorage().local.set(seenKey(commit), '1');
   seenNow.value++;
 }
 </script>

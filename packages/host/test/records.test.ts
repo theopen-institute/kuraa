@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Git } from '../src/git.js';
-import { Identity, decodeLink } from '../src/peers/identity.js';
-import { judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
+import { HELD_HERE, Identity, decodeLink } from '../src/peers/identity.js';
+import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp } from '../src/peers/policy.js';
@@ -484,6 +484,55 @@ describe('a device and its records', () => {
     // Whoever has the laptop signs more: it counts for nothing.
     const thief = await id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, myKey);
     expect((await id.policy()).applied).not.toContain(thief);
+  });
+
+  it('keeps a key a server holds from changing the workspace, under rules 14, but for what it did before its own mark (0174)', async () => {
+    const { id } = repo();
+    const { ws, me, myKey } = await founded(id);
+    const ada = { name: 'Ada', ...me.key, id: me.id, events: me.events };
+    const policyRecord = (key: { publicKey: Buffer; secretKey: Buffer }, who: string) => {
+      const e = makeOp(ws.id, { t: 'grant', group: 'workspace', who, role: 'member' }, [], key);
+      return { e, at: async () => {
+        const now = makeOp(ws.id, e.op, (await id.policy()).heads, key);
+        await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: now.id, op: now.op, parents: now.parents, signer: now.signer, proof: now.proof }, bo)]);
+        return now.id;
+      } };
+    };
+    // A seat from before (its key vouched for unmarked) let someone in, under rules 13.
+    const oldSeat = crypto.keyPair();
+    await id.vouch(ada, oldSeat);
+    const before = identity();
+    await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldSeat);
+    expect(await id.adoptRules(myKey)).toBe(true);
+    expect((await id.policy()).rulesVersion).toBe(14);
+    // It marks itself (0174, as a seat does when it next runs): what it did before still counts, nothing after.
+    await id.markHeld(oldSeat);
+    expect(await id.isHeld(hex(oldSeat))).toBe(true);
+    expect((await id.policy()).role(before.id)).toBe('member');
+    const after = identity();
+    await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldSeat)).rejects.toThrow(HELD_HERE);
+    // Made anyway (a server's software changed), with the policy's heads: on record, counting for nothing.
+    const forced = await policyRecord(oldSeat, after.id).at();
+    expect((await id.policy()).applied).not.toContain(forced);
+    expect((await id.policy()).role(after.id)).toBeNull();
+    // A new seat, approved from the app: marked in the vouch itself, changes nothing at all, and the mark cannot be taken off.
+    const seat = crypto.keyPair();
+    await id.vouch(ada, seat, { held: true });
+    expect(await id.isHeld(hex(seat))).toBe(true);
+    const marked = (await id.records()).find((r) => r.kind === 'vouch' && r.subject === hex(seat))!;
+    expect(marked.held).toBe(true);
+    const { held: _held, sig: _sig, ...unmarked } = marked;
+    expect(readRecord(signRecord(unmarked, bo))).toBeNull();
+    // Only the identity's own signature (which the server does not have, for a seat approved from the app) vouches unmarked.
+    const m = vouchMessage(hex(seat), me.id, 'Ada');
+    expect(readRecord(signRecord({ ...unmarked, proof: sign(m, me.key), keyProof: sign(m, seat) }, bo))).not.toBeNull();
+    await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, seat)).rejects.toThrow(HELD_HERE);
+    expect((await id.policy()).applied).not.toContain(await policyRecord(seat, after.id).at());
+    // A key's own mark is only its own: another key's signature over it is not one.
+    expect(readRecord(signRecord({ kind: 'held', workspace: ws.id, subject: hex(myKey), keyProof: sign(heldMessage(hex(myKey)), seat), policyHeads: [] }, bo))).toBeNull();
+    // The owner's own computer still changes the workspace.
+    await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, myKey);
+    expect((await id.policy()).role(after.id)).toBe('member');
   });
 
   it('tells a device joining which devices are in, from the records it is sent, under the genesis it holds (0072)', async () => {

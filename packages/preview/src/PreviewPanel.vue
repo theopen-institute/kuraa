@@ -7,7 +7,7 @@
 // once it is there (decision 0045). A component (0089): the rendering is the
 // host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { FeaturePanelContext, RenderFormat, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
+import { browserStorage, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
 import { megabytes, outputName, previewDocument, saveFile, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
@@ -38,10 +38,8 @@ const shown = shallowRef<RenderState | null>(null);
 /** Formats being rendered to be saved once done. */
 const toSave = new Set<RenderFormat>();
 const onSave = ref(false);
-try { onSave.value = localStorage.getItem(ON_SAVE_KEY) === '1'; } catch { /* storage unavailable */ }
-watch(onSave, (v) => {
-  try { localStorage.setItem(ON_SAVE_KEY, v ? '1' : '0'); } catch { /* storage unavailable */ }
-});
+onSave.value = browserStorage().local.get(ON_SAVE_KEY) === '1';
+watch(onSave, (v) => browserStorage().local.set(ON_SAVE_KEY, v ? '1' : '0'));
 
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;

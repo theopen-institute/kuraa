@@ -24,6 +24,7 @@ import { kuraaVersion, PeerNode, type NodeEvents, type Via } from './node.js';
 import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person, Vouched } from './person.js';
+import type { PresentOptions } from './present.js';
 import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
@@ -93,6 +94,10 @@ export interface PeerOptions {
    * computer): who this computer is for, without the identity's key. Not with `person`.
    */
   vouched?: Vouched;
+  /** This computer's signing key is held by a server (0174: a seat on one), said in each workspace: it changes nothing about the workspace. */
+  heldByServer?: boolean;
+  /** A seat's person's present key (0174, step 2): changes to the workspace signed by it in their browser, once they confirm. */
+  present?: PresentOptions;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
@@ -251,6 +256,13 @@ const listWords = (words: string[]) => (words.length < 2 ? words.join('') : `${w
 export interface RulesInfo {
   /** Whether this person may change them. */
   admin: boolean;
+  /**
+   * This computer's key is held by a server (0174: a seat), in a workspace judged by rules 14: nothing it signs
+   * changes the workspace (who is in, roles, who reads what, links, its owner), whatever this person may do elsewhere.
+   */
+  held?: boolean;
+  /** This computer's key is held by a server, under rules 14, and its person's present key signs changes in their browser instead (0174, step 2). */
+  present?: boolean;
   rules: { path: string; by: string[] }[];
   groups: { name: string; entries: { who: string; role: Role; name: string | null }[] }[];
   /** Every file's and folder's permission (0069): its path (null: private, not one this device knows), who may change it, who reads what is made there. */
@@ -291,6 +303,8 @@ export interface PeopleInfo {
   owner: string | null;
   /** Whether this person makes, unmakes and takes out admins: the owner. */
   assignsAdmins: boolean;
+  /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
+  held?: boolean;
   people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean }[];
   /**
    * The servers in the workspace (0099): each by its key, what its devices call
@@ -578,6 +592,8 @@ export class Peers {
       merges: this.host.mergeSignature,
       person: this.opts.person,
       vouched: this.opts.vouched,
+      heldByServer: this.opts.heldByServer,
+      present: this.opts.present,
       signing: this.opts.signing,
       revokedFile: this.opts.revokedFile,
     };
@@ -1131,9 +1147,11 @@ export class Peers {
     // A person by their name; a server (0099), now or before, by what its devices call themselves.
     const names = new Map([...[...known].map(([k, p]) => [k, p.name] as const), ...(await id.serverNames())]);
     const nameOf = (k: string) => names.get(k) || `${k.slice(0, 8)}…`;
+    const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     return {
       founded: policy.founded,
       admin: policy.founded ? policy.isAdmin(me) : true,
+      ...(held ? { held } : {}),
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
@@ -1510,8 +1528,12 @@ export class Peers {
     const known = await this.knownPaths();
     const byHash = new Map(['', ...known.files, ...known.folders].map((p) => [hashedPath(policy.workspace, p), p]));
     const shown = (key: string) => (key.startsWith('h:') ? byHash.get(key) ?? null : key);
+    const keyHeld = policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
+    const held = keyHeld && !id.present;
     return {
       admin: policy.founded ? policy.isAdmin(me) : false,
+      ...(held ? { held } : {}),
+      ...(keyHeld && id.present ? { present: true } : {}),
       rules: [...policy.rules].map(([key, by]) => ({ path: shown(key) ?? key, by })).filter((r) => !r.path.startsWith('h:')).sort((a, b) => (a.path < b.path ? -1 : 1)),
       permissions: [...policy.perms].map(([key, p]) => ({ path: shown(key), private: key.startsWith('h:'), write: p.write ?? null, read: p.read ?? null }))
         .sort((a, b) => ((a.path ?? '\uffff') < (b.path ?? '\uffff') ? -1 : 1)),

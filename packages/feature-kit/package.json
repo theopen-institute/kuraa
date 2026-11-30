@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./host": "./src/host.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./storage": "./src/storage.ts"
   },
   "dependencies": {
     "@kuraa/editor-kit": "workspace:*",

@@ -135,8 +135,10 @@ export const referenceRoutes: Route[] = [
   route('GET', '/api/references/search', async ({ host, res, q }) => {
     const libs = host.options.managePerson ? await refs(host).onOpened(host.referenceSources.values()) : [];
     if (!libs.length) return send(res, 200, { items: [], reason: await whyNone(host) });
-    // Each brought up to date: awaited the first time, else in the background once stale.
-    await Promise.all(libs.map((l) => refs(host).refresh(l.source, l.lib, l.info.id)));
+    // Each brought up to date in the background (begun if never made, again once stale): what is searched is the
+    // copies there are, so one library still being copied (many, the first time, for a key reaching many groups)
+    // keeps none of the others from @.
+    for (const l of libs) void refs(host).refresh(l.source, l.lib, l.info.id, { background: true });
     // What the bibliography the document cites from has already is offered as its own entry, not again.
     const file = q.get('file');
     let entries: ReturnType<typeof readEntries> = [];

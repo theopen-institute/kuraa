@@ -10,12 +10,15 @@
 //   DELETE /api/devices/pair     ?device=: the pairing removed, with what the component remembered
 //   POST   /api/devices/send     { device, path }: the document's latest PDF (a folder compiled: its path ending
 //                                in `/`) sent to the device: where it went
+//   GET    /api/devices/marks    ?path=&fresh=: the marks made on what was sent of a document (step 2: highlights),
+//                                each placed in its text as it is now; read from the devices, written nowhere
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { personDevices, sendDocument } from './devices.js';
+import { marksFor } from './device-marks.js';
 
 const route = (method: Route['method'], path: string, handle: Route['handle']): Route => ({ method, path, handle });
 
@@ -89,5 +92,11 @@ export const deviceRoutes: Route[] = [
     } catch (e) {
       throw new HttpError(422, (e as Error).message);
     }
+  }),
+
+  route('GET', '/api/devices/marks', async ({ host, res, q }) => {
+    personal(host);
+    const path = host.relPath(q.get('path') ?? '');
+    send(res, 200, await marksFor(host, path, { fresh: q.get('fresh') === '1' }));
   }),
 ];

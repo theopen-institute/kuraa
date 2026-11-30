@@ -38,6 +38,16 @@ function testDevice(): Device {
     open(credential) {
       if (credential !== TOKEN) throw new Error('not paired');
       return {
+        // Highlights on what was sent: on the first page of each, two passages of paper.md as rendered, and one of no document's.
+        marks: {
+          async marks(item) {
+            if (!SENT.some((s) => s.item.id === item.id)) throw new Error('not sent');
+            return [{ id: 'p1', page: 0, marks: [
+              { kind: 'highlight', id: 'p1:1', text: 'After the “flood”, the ﬁrst', colour: 'yellow' },
+              { kind: 'highlight', id: 'p1:2', text: 'Something that was never in the field note at all', colour: 'green' },
+            ] }];
+          },
+        },
         send: {
           formats: ['pdf'],
           async send(file, _format, name, folder) {
@@ -159,6 +169,35 @@ describe('devices on a host', () => {
     // Nothing of it in the workspace: no commit, no file.
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('reads the marks made on what was sent of a document, each placed in its text now, and writes nothing', async () => {
+    await start();
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: A Field Note\n---\n\nAfter the "flood", the *first* thing.\n');
+    git(dir, 'commit', '-qam', 'Words');
+    expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
+    for (let i = 0; i < 100; i++) {
+      const info = await (await api('/api/renders?path=paper.md')).json() as { renders: { format: string; state: string }[] };
+      if (info.renders.find((x) => x.format === 'pdf')?.state === 'done') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    type Marks = { marks: { id: string; device: { label: string }; page: number | null; text: string; colour: string; passage: { exact: string } | null }[]; problems: string[] };
+    const got = await (await api('/api/devices/marks?path=paper.md&fresh=1')).json() as Marks;
+    expect(got.problems).toEqual([]);
+    expect(got.marks.map((m) => [m.text, m.passage?.exact ?? null, m.page, m.colour])).toEqual([
+      ['After the “flood”, the ﬁrst', 'After the "flood", the *first*', 1, 'yellow'],
+      ['Something that was never in the field note at all', null, 1, 'green'],
+    ]);
+    expect(got.marks[0]!.id).toBe('urn:kuraa:tablet:doc-0:p1:1');
+    // Another document of the workspace: nothing sent of it, so no marks.
+    writeFileSync(join(dir, 'other.md'), 'After the "flood", the first thing.\n');
+    expect(((await (await api('/api/devices/marks?path=other.md')).json()) as Marks).marks).toEqual([]);
+    // Reading marks writes nothing to the workspace.
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(dir, 'status', '--porcelain')).toBe('?? other.md');
   }, 30_000);
 
   it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {

@@ -816,6 +816,9 @@ importers:
       '@serenity-kit/opaque':
         specifier: ^1.1.0
         version: 1.1.0
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
       b4a:
         specifier: ^1.9.0
         version: 1.9.0
@@ -2230,6 +2233,9 @@ packages:
   any-ascii@0.3.3:
     resolution: {integrity: sha512-8hm+zPrc1VnlxD5eRgMo9F9k2wEMZhbZVLKwA/sPKIt6ywuz7bI9uV/yb27uvc8fv8q6Wl2piJT51q1saKX0Jw==}
     engines: {node: '>=12.20'}
+
+  approx-string-match@2.0.3:
+    resolution: {integrity: sha512-3rFkZhDYMbluZcqIRYAklW616hdz01ahW7WXic0L3cO4VF08FKdP+SINGimASccFsG733W+1gMH60CZNJWLOiA==}
 
   aria-hidden@1.2.6:
     resolution: {integrity: sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA==}
@@ -4740,6 +4746,8 @@ snapshots:
   alien-signals@3.2.1: {}
 
   any-ascii@0.3.3: {}
+
+  approx-string-match@2.0.3: {}
 
   aria-hidden@1.2.6:
     dependencies:

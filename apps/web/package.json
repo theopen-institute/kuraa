@@ -12,7 +12,9 @@
     "@kuraa/client": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",
-    "@kuraa/formats": "workspace:*"
+    "@kuraa/formats": "workspace:*",
+    "@noble/ed25519": "^3.2.0",
+    "@simplewebauthn/browser": "^14.0.0"
   },
   "devDependencies": {
     "@kuraa/feature-example": "workspace:*",

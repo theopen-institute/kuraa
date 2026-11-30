@@ -1,0 +1,144 @@
+// Seats (0164): a person's computer on a server, as a hub of its own, in the server's process. One
+// joins by an invite link, as any new computer does; one is copied from the server's own copy, its
+// key vouched for from its person's own computer. Each holds what its person reads, and no more:
+// the server's device sends it what it would send any device of theirs.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { personKeys, startHost, startHub, type RunningHost, type RunningHub } from '@kuraa/host';
+import { joinServer, startServer, type RunningServer } from '../src/index.js';
+
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+let testnet: Testnet;
+const dirs: string[] = [];
+const running: { close(): Promise<void> }[] = [];
+
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+afterEach(async () => {
+  for (const r of running.splice(0).reverse()) await r.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const tmp = (name: string) => {
+  const d = mkdtempSync(join(tmpdir(), `kuraa-seat-${name}-`));
+  dirs.push(d);
+  return d;
+};
+
+async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what = 'condition'): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+const api = (h: { url: string; token: string }, path: string, init: RequestInit = {}) =>
+  fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
+
+async function desktop(name: string, o: { dir?: string; invitation?: string } = {}): Promise<{ h: RunningHost; person: Awaited<ReturnType<Awaited<ReturnType<typeof personKeys>>['createPerson']>> }> {
+  const keys = await personKeys();
+  const person = await keys.createPerson(name, join(tmp('person'), 'person.json'));
+  const signing = crypto.keyPair();
+  let dir = o.dir;
+  if (!dir) {
+    dir = tmp(name.toLowerCase());
+    git(dir, 'init', '-q', '-b', 'main');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git(dir, 'add', '-A');
+    git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
+  }
+  if (o.invitation) {
+    const { joinWorkspace } = await import('@kuraa/host');
+    dir = join(tmp(name.toLowerCase()), 'w');
+    await joinWorkspace({ dir, invitation: o.invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing });
+  }
+  const h = await startHost({ dir, invites: {}, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+  running.push(h);
+  await h.host.peersForInvites();
+  return { h, person };
+}
+
+async function server(): Promise<RunningServer> {
+  const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server] ${m}`) } : {}) });
+  running.push(s);
+  return s;
+}
+
+/** A seat: a hub of its own, for one person, no owner's features, making no workspace (0164). */
+async function seat(name: string, peers: Record<string, unknown>): Promise<RunningHub> {
+  const h = await startHub({ root: tmp(`seat-${name}`), owner: false, create: false, deviceName: `${name}'s seat`, hosts: { timings }, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[seat-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `seat-${name}`, ...peers } as never });
+  running.push(h);
+  return h;
+}
+
+const spacesIn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/', 'refs/kuraa/peer-spaces/');
+
+describe('a seat on a server (0164)', () => {
+  it('holds what its person reads: joined by a link, or copied from the server with its key vouched for from their computer', async () => {
+    const { h: a, person: ada } = await desktop('Ada');
+    const s = await server();
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const { h: c, person: cy } = await desktop('Cy', { invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }) });
+    await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
+
+    // A plan for Ada and Cy alone: in a space, which the server holds (0110).
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada.id, cy.id] }) })).status).toBe(200);
+    // Its first version was everyone's for a moment, and is in everyone's history (as on any computer): what is
+    // written now, in the space, is Ada's and Cy's alone.
+    writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nThe surprise party is on Friday, at Cy’s.\n');
+    await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Where'));
+    const space = spacesIn(a.host.dir).split('\n').find((r) => r.startsWith('refs/spaces/'))!;
+    const planBlob = git(a.host.dir, 'rev-parse', `${space}:plan.md`);
+    expect(git(a.host.dir, 'cat-file', '-p', planBlob)).toContain('at Cy’s');
+    await until(() => existsSync(join(w.path, 'plan.md')), 30_000, 'the plan on the server');
+    await until(() => existsSync(join(c.host.dir, 'plan.md')), 30_000, 'the plan on Cy’s computer');
+
+    // Bo, who only uses a browser: his seat keeps his identity, and joins by Ada's link, as a new computer does.
+    const bo = await (await personKeys()).createPerson('Bo', join(tmp('person'), 'person.json'));
+    const boSeat = await seat('bo', { person: bo, signing: crypto.keyPair(), revokedFile: join(tmp('bo-keys'), 'revoked.json') });
+    const boW = await boSeat.hub.join(await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 20_000, 'Bo in');
+    expect(readFileSync(join(boW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
+    await new Promise((r) => setTimeout(r, 2000 * SLOW));
+    expect(spacesIn(boW.path)).toBe('');
+    expect(() => git(boW.path, 'cat-file', '-e', planBlob)).toThrow();
+    expect(existsSync(join(boW.path, 'plan.md'))).toBe(false);
+
+    // Cy's seat: its key vouched for by her identity on her own computer, which never leaves it; copied from the
+    // server's copy, on this computer. It is sent the plan, as her laptop is.
+    const cySigning = crypto.keyPair();
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'));
+    const cySeat = await seat('cy', { vouched, signing: cySigning });
+    expect(await s.hub.hub.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
+    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
+    expect(src).not.toBeNull();
+    const cyW = await cySeat.hub.copyFrom(src!);
+    expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
+    await until(() => existsSync(join(cyW.path, 'plan.md')), 30_000, 'the plan on Cy’s seat');
+    expect(readFileSync(join(cyW.path, 'plan.md'), 'utf8')).toContain('Friday');
+
+    // What Cy changes on her seat is hers, everywhere: it reaches Ada, in the space.
+    writeFileSync(join(cyW.path, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Cy brings cake.\n');
+    const seatHost = (cySeat.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
+    await seatHost.host.serial(() => seatHost.host.commitPaths(['plan.md'], 'Cake'));
+    await until(() => readFileSync(join(a.host.dir, 'plan.md'), 'utf8').includes('cake'), 30_000, 'Cy’s change from her seat on Ada’s computer');
+    // Her seat is one of her computers, to Ada.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.key !== c.host.peers!.node.myKey), 20_000, 'Cy’s seat, as Cy’s');
+    // And Bo's seat still has nothing of it.
+    expect(spacesIn(boW.path)).toBe('');
+  }, 180_000);
+});

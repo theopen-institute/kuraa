@@ -15,7 +15,7 @@ import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage } from './records.js';
+import { revokeKeyMessage, vouchMessage } from './records.js';
 import { incept, nextDigest, readEvent, resolve, rotate, type KeyEvent } from './kel.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, type KeyPair } from '../keys.js';
 
@@ -227,6 +227,46 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   return p;
 }
 
+// A computer approved from another (0164) ---------------------------------------
+//
+// A computer whose person's identity is on another computer, which vouched for
+// its signing key without the identity being copied to it (0035: "approving a
+// new computer from one that has it, without copying"): a seat on a server, its
+// person signing in from their own computer. It knows who it is for, and their
+// signature saying its key is theirs, which it says in each workspace; it cannot
+// vouch for keys or revoke them itself.
+
+/** Who a computer approved from another is for, and their identity's word that its signing key is theirs. */
+export interface Vouched {
+  id: string;
+  name: string;
+  /** The identity's key that signed (its key then). */
+  personKey: string;
+  /** The identity's log, as the computer that vouched knew it. */
+  events: KeyEvent[];
+  /** The identity's signature over vouchMessage(key, id, name), hex. */
+  proof: string;
+}
+
+/** Vouch, as this identity, for a signing key another computer holds (0164): what that computer keeps. */
+export function vouchFor(p: Person, key: string, name = p.name): Vouched {
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
+  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name), p.secretKey).toString('hex') };
+}
+
+/** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
+export function readVouched(v: unknown, key: string): Vouched | null {
+  const x = v as Partial<Vouched> | null;
+  if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)) return null;
+  if (!/^[0-9a-f]{64}$/.test(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) return null;
+  const events = x.events.map(readEvent);
+  if (events.some((e) => !e)) return null;
+  const state = resolve(events as KeyEvent[]);
+  if (!state || state.disputed || state.id !== x.id || state.current !== x.personKey) return null;
+  if (!crypto.verify(vouchMessage(key, x.id, x.name), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
+  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof };
+}
+
 // This computer's signing key, for this person (0035) ---------------------------
 //
 // One per person per computer (per login): made on first use, beside the
@@ -245,8 +285,8 @@ export function signingKey(file = signingFile()): Promise<KeyPair> {
 }
 
 /** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
-export function revokedFile(): string {
-  return join(dirname(personFile()), 'revoked.json');
+export function revokedFile(person = personFile()): string {
+  return join(dirname(person), 'revoked.json');
 }
 
 export interface Revoked {

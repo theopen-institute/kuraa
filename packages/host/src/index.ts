@@ -15,7 +15,7 @@ export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
-export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, OWNER_OFF, type HubOptions, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
+export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
 export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/peers.js';
 
@@ -42,11 +42,16 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function personKeys() {
   return import('./peers/person.js');
 }
-export type { Person } from './peers/person.js';
+export type { Person, Vouched } from './peers/person.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
 export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {
   return (await import('./peers/join.js')).joinWorkspace(o);
+}
+
+/** Copy a workspace for another computer of a person in it, from a device of it on this computer (0164: a seat). */
+export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
+  return (await import('./peers/join.js')).copyFromDevice(o);
 }
 
 export interface RunningHost {

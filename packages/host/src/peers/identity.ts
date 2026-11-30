@@ -26,7 +26,7 @@ import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { KNOWN_RULES, PolicyTooLarge, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
-import type { Person } from './person.js';
+import type { Person, Vouched } from './person.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
 
 export interface Member {
@@ -824,6 +824,19 @@ export class Identity {
     if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k && r.name === person.name)) return;
     const m = vouchMessage(k, person.id, person.name);
     await this.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, person), keyProof: sign(m, key) });
+  }
+
+  /**
+   * Say, in this workspace, that a signing key is a person's whose identity is on
+   * another computer, which signed it there (0164: person.ts, vouchFor); with the
+   * key's own signature, and the identity's log first.
+   */
+  async vouchFrom(v: Vouched, key: KeyPair): Promise<void> {
+    if (!(await this.workspace())) return;
+    await this.publishIdentity(v.events);
+    const k = key.publicKey.toString('hex');
+    if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k && r.name === v.name)) return;
+    await this.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name), key) });
   }
 
   /**

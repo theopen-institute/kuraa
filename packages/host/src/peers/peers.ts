@@ -23,7 +23,7 @@ import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
 import { kuraaVersion, PeerNode, type NodeEvents, type Via } from './node.js';
 import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
-import type { Person } from './person.js';
+import type { Person, Vouched } from './person.js';
 import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
@@ -87,8 +87,16 @@ export interface PeerOptions {
   outputsPublishMs?: number;
   /** This computer's person's identity (person.ts); default: the one this computer keeps, if any. Tests give their own. */
   person?: Person | null;
+  /**
+   * A person whose identity is on another computer, which vouched for this
+   * computer's signing key (0164: a seat on a server, approved from their own
+   * computer): who this computer is for, without the identity's key. Not with `person`.
+   */
+  vouched?: Vouched;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
   signing?: KeyPair;
+  /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
+  revokedFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */
   dialMs?: number;
   lookupsMs?: number[];
@@ -569,7 +577,9 @@ export class Peers {
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,
+      vouched: this.opts.vouched,
       signing: this.opts.signing,
+      revokedFile: this.opts.revokedFile,
     };
   }
 
@@ -986,7 +996,7 @@ export class Peers {
   async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string }): Promise<string> {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
-    const person = await this.node.person();
+    const person = await this.node.me();
     const grant = person ? { key: await this.node.signingKeyNow(), group: o.group, role: o.role } : undefined;
     // A link for a server (0099) lets one in.
     const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once, await this.node.linkHints(), grant);
@@ -1516,7 +1526,7 @@ export class Peers {
 
   /** Make a clash's losing change again, on purpose, after both (0078): as this person's, if they may. */
   async redo(op: string): Promise<void> {
-    if (!(await this.node.person())) throw new NotAllowed('This computer has no identity');
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.redo(op, await this.node.signingKeyNow(), await this.node.branchTips());
     } catch (e) {
@@ -1526,7 +1536,7 @@ export class Peers {
   }
 
   private async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>): Promise<void> {
-    if (!(await this.node.person())) throw new NotAllowed('This computer has no identity');
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.adminOp(op, await this.node.signingKeyNow());
     } catch (e) {
@@ -1537,7 +1547,7 @@ export class Peers {
 
   /** Whether this copy may start afresh (0138): out of the workspace, as the person this computer's key is still said to be. */
   async mayStartAfresh(): Promise<boolean> {
-    const person = await this.node.person();
+    const person = await this.node.me();
     return !!person && (await this.node.identity.mayStartAfresh(person.id, await this.node.signingKeyNow()));
   }
 
@@ -1548,7 +1558,7 @@ export class Peers {
    */
   async startAfresh(): Promise<void> {
     if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
-    const person = (await this.node.person())!;
+    const person = (await this.node.me())!;
     await this.node.identity.startAfresh(person.id, await this.node.signingKeyNow());
   }
 

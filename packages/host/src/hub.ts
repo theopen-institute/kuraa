@@ -54,7 +54,7 @@ import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
-import { startHost, joinWorkspace, type RunningHost } from './index.js';
+import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
@@ -121,7 +121,27 @@ export interface HubOptions {
    * workspace joined again) is the same device, not one more the others look for.
    */
   deviceKeyFor?: (workspace: string) => Promise<KeyPair>;
+  /**
+   * false: no owner's features, though it listens on this computer alone (0164:
+   * a seat, used from a browser through its server, whose settings, folders and
+   * identity are not its person's to change from the app).
+   */
+  owner?: boolean;
+  /** false: no new workspace is made here (0164: a seat holds what its person is in, or joins by a link). */
+  create?: boolean;
+  /** What this hub's devices are called in workspaces they join or copy (0164: a seat, not the computer's own name, which its server has). */
+  deviceName?: string;
   log?: (m: string) => void;
+}
+
+/**
+ * A workspace as a device of it on this computer knows it (0164), for a seat to
+ * copy (copyFrom): what copyFromDevice is given.
+ */
+export interface DeviceSource {
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  from: { key: string; name: string; tcp?: string };
+  name: string;
 }
 
 /** A workspace as the hub keeps it. */
@@ -213,6 +233,9 @@ export interface FolderListing {
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
 export const OWNER_OFF = 'This host is open to other computers on the network, so Preferences, opening folders and your identity are not available from the app. Start it without --host (listening only on this computer) to use them.';
 
+/** Why they are off for someone signed in to a server (0164): the server, its settings and its folders are its owner's. */
+export const SEAT_OWNER_OFF = 'You are signed in to a server: its settings and folders are for whoever runs it, and your identity is managed on your own computer.';
+
 /** An id and folder name from a name: lowercase letters, digits and hyphens. */
 export function slugOf(name: string): string {
   const slug = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
@@ -267,11 +290,17 @@ export class Hub {
    * computer (decision 0047). On the network, not.
    */
   get owner(): boolean {
+    if (this.o.owner === false) return false;
     return isLoopback(this.o.host ?? '127.0.0.1');
   }
 
+  /** Why the owner's features are off, where they are. */
+  private get ownerOff(): string {
+    return this.o.owner === false ? SEAT_OWNER_OFF : OWNER_OFF;
+  }
+
   private mayOwn(): void {
-    if (!this.owner) throw new HttpError(403, OWNER_OFF);
+    if (!this.owner) throw new HttpError(403, this.ownerOff);
   }
 
   /** People may add workspaces: not to a hub of one folder. */
@@ -494,7 +523,7 @@ export class Hub {
       canInvite: true,
       canOpenFolder: this.owner && this.canAdd,
       canChangeSettings: this.owner && !!this.o.settings,
-      ...(this.owner ? {} : { ownerOff: OWNER_OFF }),
+      ...(this.owner ? {} : { ownerOff: this.ownerOff }),
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
     };
   }
@@ -534,6 +563,8 @@ export class Hub {
   create(name: string): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
     if (this.o.server) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
+    // A seat (0164): a workspace made here would be on the server alone, held by no device of its own.
+    if (this.o.create === false) return Promise.reject(new HttpError(403, 'New workspaces are made in the Kuraa app on your own computer: a server holds the workspaces shared with it'));
     return this.serial(async () => {
       this.mayAdd();
       let label: string;
@@ -607,9 +638,11 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, computer, revokedFile, lan } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
-          joined = await joinWorkspace({ dir, invitation, bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
+          // A seat's (0164): its own person, or their word for its key, never this computer's; and which computer it is.
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
+          joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -654,6 +687,93 @@ export class Hub {
       if (id === workspace) return e;
     }
     return null;
+  }
+
+  /**
+   * The workspaces this hub holds whose policy has this person in (0164: what a
+   * server offers someone signed in to it), each by the hub's id, the
+   * workspace's own id and its name.
+   */
+  async workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
+    await this.opened();
+    const out: { id: string; workspace: string; name: string }[] = [];
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const { policy } = await node.policy();
+      if (!policy.role(person)) continue;
+      out.push({ id: e.id, workspace: node.ws.id, name: e.name });
+    }
+    return out;
+  }
+
+  /**
+   * A workspace this hub holds, by its own id, as its device here knows it (0164):
+   * for a seat on this computer to copy (copyFrom). Null if not held, or not open.
+   */
+  async source(workspace: string): Promise<DeviceSource | null> {
+    await this.opened();
+    const e = await this.heldWorkspace(workspace);
+    const h = e && this.hosts.get(e.id);
+    const node = h?.host.peers?.node;
+    const ws = node && (await node.identity.workspace());
+    if (!e || !h || !node || !ws?.secret) return null;
+    return {
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.host.git.branch(), records: await node.identity.records() },
+      // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
+      from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
+      name: e.name,
+    };
+  }
+
+  /**
+   * A workspace copied from a device of it on this computer (0164: a seat, from
+   * its server's copy), into a new folder here, as this hub's person's device; its
+   * host goes on with the connection the copy made. Held already: that one.
+   */
+  async copyFrom(src: DeviceSource): Promise<HubWorkspace> {
+    const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
+      const held = await this.heldWorkspace(src.workspace.id);
+      if (held) return { held: this.list().find((w) => w.id === held.id)! };
+      if (this.joiningWorkspaces.has(src.workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
+      const id = this.freeId(src.name);
+      this.reserved.add(id);
+      this.joiningWorkspaces.add(src.workspace.id);
+      return { id, dir: join(this.root, id) };
+    });
+    if ('held' in prep) return prep.held;
+    const { id, dir } = prep;
+    try {
+      const { bootstrap, relays, person, vouched, computer, revokedFile, signing, lan } = this.peerOptions();
+      const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
+      let copied;
+      try {
+        copied = await copyFromDevice({
+          dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.o.deviceName ? { name: this.o.deviceName } : {}),
+          ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
+          ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}),
+        });
+      } catch (err) {
+        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        throw new HttpError(400, (err as Error).message);
+      }
+      const name = (await readWorkspaceName(dir)) ?? src.name;
+      return await this.serial(async () => {
+        try {
+          return await this.add({ id, name, dir, added: new Date().toISOString() }, copied.node);
+        } catch (err) {
+          await copied.node?.close().catch(() => undefined);
+          await this.hosts.get(id)?.close().catch(() => undefined);
+          this.hosts.delete(id);
+          this.entries = this.entries.filter((e) => e.id !== id);
+          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+          throw err;
+        }
+      });
+    } finally {
+      this.reserved.delete(id);
+      this.joiningWorkspaces.delete(src.workspace.id);
+    }
   }
 
   /** How a join from the app is going, by the id it gave; null once it is over, or if there is none. */

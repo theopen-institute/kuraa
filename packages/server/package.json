@@ -9,7 +9,9 @@
   "dependencies": {
     "@kuraa/features": "workspace:*",
     "@kuraa/host": "workspace:*",
-    "@kuraa/run-components": "workspace:*"
+    "@kuraa/run-components": "workspace:*",
+    "@simplewebauthn/server": "^14.1.0",
+    "acme-client": "^5.4.0"
   },
   "devDependencies": {
     "hypercore-crypto": "^3.7.0",

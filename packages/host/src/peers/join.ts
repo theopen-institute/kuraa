@@ -11,7 +11,7 @@
 // With `keep`, the node that joined is handed back still connected, for the
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
 // every device anew. Steps are told to `progress` as they happen.
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Git } from '../git.js';
 import { decodeLink, linkSigned } from './identity.js';
@@ -58,6 +58,10 @@ export interface JoinOptions {
   /** Who joins, and this computer's signing key for them: the ones this computer keeps, unless given (tests). */
   person?: PeerOptions['person'];
   signing?: PeerOptions['signing'];
+  /** A seat's (0164): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
+  vouched?: PeerOptions['vouched'];
+  computer?: string;
+  revokedFile?: string;
 }
 
 /**
@@ -87,7 +91,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const l = decodeLink(link);
   if (l.expires !== 0 && l.expires < Date.now()) throw new Error('This invite link has expired');
   // A link for a server (0099) is joined by a server, which has no person: kuraa-server join.
-  if (l.grant?.role === 'server' && o.person !== null) throw new Error('This invite link is for a server: give it to kuraa-server join, on the server');
+  if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server: give it to kuraa-server join, on the server');
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
   await mkdir(dir, { recursive: true });
@@ -103,7 +107,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, signing: o.signing, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -225,4 +229,102 @@ async function firstCopyRefused(git: Git, node: PeerNode, tip: string, device: s
     if ((await blob(head, r.path)) === (await blob(r.commit, r.path))) return `${r.path} as a change no one who may made`;
   }
   return null;
+}
+
+export interface CopyOptions {
+  /** Where the workspace goes: a folder that is empty or does not exist. */
+  dir: string;
+  /**
+   * The workspace, as a device in it on this computer knows it (0164): its id,
+   * secret, what it was forked from, its genesis, the branch it is on, and its
+   * records (each signed in itself, every member's to hold).
+   */
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  /** The device to copy from: its key, its name, and where it takes TCP connections (`host:port`), if it does. */
+  from: { key: string; name: string; tcp?: string };
+  /** What this device is called. */
+  name?: string;
+  bootstrap?: PeerOptions['bootstrap'];
+  relays?: string[];
+  lan?: boolean;
+  /** Which computer this device is on, to the others in this process (node.ts): a seat is not the server's computer. */
+  computer?: string;
+  maxFetchBytes?: number;
+  /** How long to wait for the device copied from to let this one in. Default 2 minutes. */
+  timeoutMs?: number;
+  log?: (m: string) => void;
+  keep?: boolean;
+  deviceKey?: KeyPair;
+  person?: PeerOptions['person'];
+  vouched?: PeerOptions['vouched'];
+  signing?: PeerOptions['signing'];
+  revokedFile?: string;
+}
+
+/**
+ * A copy of a workspace for another computer of a person already in it (0164: a
+ * seat, their computer on a server), from a device of the workspace on the same
+ * computer, which tells it the workspace's id, secret and records. No invite
+ * link: the device is in as its person is (0072), once its key is said to be
+ * theirs. What it is sent is what any device of theirs is sent, as the device it
+ * copies from decides (Policy.mayRead): the workspace's own branch and the spaces
+ * its person reads. Its first copy is taken as it comes: the device copied from
+ * is the server the seat is on, which could serve the seat anything in any case.
+ */
+export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
+  const dir = resolve(o.dir);
+  const log = o.log ?? (() => undefined);
+  await mkdir(dir, { recursive: true });
+  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
+  const git = new Git(dir);
+  await git.run(['init', '-q']);
+  await git.run(['config', 'core.symlinks', 'false']);
+  const stateDir = join(await git.gitDir(), 'kuraa');
+  if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  const node = new PeerNode({
+    dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log,
+    person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
+    ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
+  });
+  const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
+  await node.identity.adopt({ id, secret, forkedFrom });
+  if (genesis) await node.identity.setPin(genesis);
+  if (o.name) await node.identity.setDeviceName(o.name);
+  await node.identity.addRemote(o.from.key, o.from.name);
+  await node.identity.takeRecords(records);
+  // Where the device copied from takes connections: dialled there, whatever the DHT says.
+  await mkdir(stateDir, { recursive: true });
+  if (o.from.tcp) await writeFile(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
+  let kept = false;
+  try {
+    const accepted = new Promise<string>((resolveAccepted, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Could not reach ${o.from.name} to copy the workspace from`)), o.timeoutMs ?? 120_000);
+      node.events.accepted = (link) => {
+        if (link.key !== o.from.key || !link.remote) return;
+        clearTimeout(timer);
+        resolveAccepted(link.remote);
+      };
+      node.events.refused = (_link, reason) => {
+        clearTimeout(timer);
+        reject(new Error(`Could not copy the workspace: ${reason}`));
+      };
+    });
+    await node.start(false);
+    const until = Date.now() + (o.timeoutMs ?? 120_000);
+    const remote = await accepted;
+    node.events = {};
+    // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
+    // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
+    for (let tries = 1; !(await node.fetch(remote)); tries++) {
+      if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${o.from.name}: the copy stopped (see the log for why)`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    await git.run(['checkout', '-q', '-B', branch, `refs/remotes/${remote}/${branch}`]);
+    log(`copied: ${dir} on ${branch}, from ${o.from.name}`);
+    kept = !!o.keep;
+    if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
+    return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
+  } finally {
+    if (!kept) await node.close();
+  }
 }

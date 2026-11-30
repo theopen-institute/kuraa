@@ -159,6 +159,7 @@ test('a row moved twice in quick succession: a file list asked for before the se
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(orderOf(folder)).toBe('b.md a.md');
   await letGo();
-  await page.unroute('**/api/tree');
+  // A list still being fetched as the test ends is no failure (its fetch, outliving the test, was an error of its own).
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await expect.poll(rowsIn).toBe('b.md a.md');
 });

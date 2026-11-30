@@ -58,6 +58,8 @@ const GROUP: ReferenceItem[] = [
 const NOTE_ID = 'http://refs.test/items/NOTE';
 /** The notes Zotero would have been sent. */
 const ADDED_NOTES: { parent: string | null; html: string }[] = [];
+/** Hall's PDF as it comes (0184): how often it was asked for, and its first half sent, the rest once `rest()` is called. */
+const PDF_COMING = { asked: 0, rest: () => undefined as void };
 const NOTE_HTML = `<div data-schema-version="9"><h1>Reading notes</h1><p>On <strong>refuge</strong>, as <span class="citation" data-citation="${encodeURIComponent(JSON.stringify({ citationItems: [{ uris: ['http://refs.test/items/OKAF'], locator: '12', label: 'page' }], properties: {} }))}">(Okafor, 2020, p. 12)</span> says.</p></div>`;
 /** The note as Zotero has it now, changed by linking or by the test. */
 const ZOTERO_NOTE = { html: NOTE_HTML, version: 4 };
@@ -89,6 +91,21 @@ const source: ReferenceSource = {
       async item(id) { return items.find((i) => i.id === id) ?? null; },
       // Hall's PDF, a real one of one page (0179).
       async file(item, key) { return item === MINE[0]!.id && key === 'PDF00001' ? { bytes: tinyPdf('Hello from the PDF'), type: 'application/pdf', name: 'hall-2017.pdf' } : null; },
+      async fileStream(item, key) {
+        if (item !== MINE[0]!.id || key !== 'PDF00001') return null;
+        PDF_COMING.asked++;
+        const bytes = tinyPdf('Hello from the PDF');
+        const rest = new Promise<void>((r) => (PDF_COMING.rest = r));
+        const half = Math.floor(bytes.length / 2);
+        return {
+          type: 'application/pdf', name: 'hall-2017.pdf', size: bytes.length,
+          body: (async function* () {
+            yield bytes.slice(0, half);
+            await rest;
+            yield bytes.slice(half);
+          })(),
+        };
+      },
       async collections() { return library === 'lib/1' ? [{ id: 'C1', name: 'Borderlands', parent: null, size: 1 }] : []; },
       async items(q) {
         const t = (q.text ?? '').toLowerCase();
@@ -432,7 +449,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
 });
 
-test('an item, whole, in the main area: its details, abstract, notes and files, its PDF shown by pdf.js beside them (0179)', async ({ page }) => {
+test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in a tab of its own, how far it has come shown as it comes (0179, 0184)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -450,18 +467,34 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   // Its files: the PDF kept at the library, and a web page.
   await expect(item.getByTestId('item-file:PDF00001')).toContainText('Full text');
   await expect(item.getByTestId('item-file:LNK00001').getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://example.org/hall');
+  // Its PDF neither shown nor fetched until asked for.
+  await expect(page.getByTestId('pdf-view')).toHaveCount(0);
+  const asked = PDF_COMING.asked;
 
-  // The PDF, shown at once beside the rest: its page drawn, its text there to select.
-  const pdf = item.getByTestId('pdf-view');
+  // Asked for: in a tab of its own beside the item's, how far it has come shown as it comes, then drawn by pdf.js.
+  await item.getByTestId('item-open-pdf').click();
+  const file = page.getByTestId('file-page');
+  await expect(file.getByTestId('file-progress-text')).toContainText('Fetching from Refs…');
+  await expect(file.getByTestId('file-progress-text')).toContainText(/ of [\d.]+ (B|KB)\s*\((49|50)%\)/);
+  expect(PDF_COMING.asked).toBe(asked + 1);
+  PDF_COMING.rest();
+  const pdf = file.getByTestId('pdf-view');
   await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Hello from the PDF');
+  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
 
-  // A document opened: the page goes, the document in its place.
+  // The item's tab still there: back to it, and the PDF's tab again.
+  await page.getByTestId('tab:The City as a Refuge · An item of your library').click();
+  await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
+  await expect(file).toHaveCount(0);
+
+  // A document opened: in the item's place, a preview's; the PDF's tab, kept, stays.
   await page.getByTestId('sidebar-view:files:files').click();
   await page.getByTestId('file:memo.md').click();
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
 });
 
 test('the Library’s list goes on as it is scrolled: the next page asked for as its end comes near (0179)', async ({ page }) => {

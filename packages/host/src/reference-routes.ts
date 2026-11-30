@@ -37,6 +37,8 @@
 //                                        linked), what it cites put in the bibliography first
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { readWorkspaceFile, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import type { Context, Route } from './http.js';
@@ -372,16 +374,22 @@ export const referenceRoutes: Route[] = [
 
   // One of an item's files kept at its source (0179: a PDF shown): fetched once and kept on this computer. As the
   // workspace's own files are given (`/api/raw`): its type, never sniffed, nothing in it run, and only a download
-  // where its type is not one the page shows.
+  // where its type is not one the page shows. Given as it comes from the source (0184), its size said where the
+  // source says it, so the page can show how far it has come.
   route('GET', '/api/references/file', async ({ host, res, q }) => {
     personal(host);
     const libs = await refs(host).onOpened(host.referenceSources.values());
     const found = await findItem(libs, q.get('item') ?? '');
     if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
     const lib = libs.find((l) => l.source.id === found.source.id && l.info.id === found.library.id)!.lib;
-    let f: Awaited<ReturnType<NonNullable<typeof lib.file>>>;
+    const key = q.get('key') ?? '';
+    let f: { type: string; name: string | null; size: number | null; body: AsyncIterable<Uint8Array> | Iterable<Uint8Array> } | null;
     try {
-      f = lib.file ? await lib.file(found.item.id, q.get('key') ?? '') : null;
+      if (lib.fileStream) f = await lib.fileStream(found.item.id, key);
+      else {
+        const whole = lib.file ? await lib.file(found.item.id, key) : null;
+        f = whole && { type: whole.type, name: whole.name, size: whole.bytes.length, body: [whole.bytes] };
+      }
     } catch (e) {
       throw new HttpError(502, (e as Error).message);
     }
@@ -389,13 +397,19 @@ export const referenceRoutes: Route[] = [
     const shown = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif)|text\/plain)$/.test(f.type);
     res.writeHead(200, {
       'content-type': shown ? f.type : 'application/octet-stream',
-      'content-length': String(f.bytes.length),
+      ...(f.size !== null ? { 'content-length': String(f.size) } : {}),
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
       ...(shown ? {} : { 'content-disposition': `attachment${f.name ? `; filename*=UTF-8''${encodeURIComponent(f.name)}` : ''}` }),
     });
-    res.end(Buffer.from(f.bytes));
+    // The page gone (its tab closed) stops the fetch; the source failing midway ends the answer short, which the
+    // page takes for a failure.
+    try {
+      await pipeline(Readable.from(f.body, { objectMode: false }), res);
+    } catch (e) {
+      if (!res.destroyed) res.destroy(e as Error);
+    }
   }),
 
   route('GET', '/api/references/cited', async ({ host, res }) => {

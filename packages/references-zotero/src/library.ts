@@ -8,7 +8,8 @@
 // annotations are remembered by version, type and the item they belong to, so
 // an item can say how many it has, and they are not fetched again.
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
@@ -388,23 +389,63 @@ export class ZoteroLibrary implements ReferenceLibrary {
     return this.api.download(`/${this.library}/items/${key}/file`);
   }
 
-  async file(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null> {
+  /** One of the item's own attachments kept at Zotero, as the copy has it: nothing else of the library (no link, no file on someone's disk, no other item's). */
+  private async stored(item: string, key: string) {
     const prefix = `http://zotero.org/${this.library}/items/`;
     if (!item.startsWith(prefix) || !/^[A-Z0-9]{8}$/.test(key)) return null;
-    // Only one of the item's own attachments kept at Zotero: nothing else of the library.
     const k = (await this.load()).items[key];
     if (k?.t !== 'attachment' || k.p !== item.slice(prefix.length) || k.f?.mode === 'linked_url' || k.f?.mode === 'linked_file') return null;
     // Kept on this computer once fetched, by its version: fetched again only once it changes.
-    const kept = join(this.ctx.cacheDir, 'files', `${this.library.replace('/', '-')}-${key}-${k.v}`);
+    return { k, kept: join(this.ctx.cacheDir, 'files', `${this.library.replace('/', '-')}-${key}-${k.v}`) };
+  }
+
+  async file(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null> {
+    const f = await this.fileStream(item, key);
+    if (!f) return null;
+    const pieces: Uint8Array[] = [];
+    for await (const piece of f.body) pieces.push(piece);
+    return { bytes: new Uint8Array(Buffer.concat(pieces)), type: f.type, name: f.name };
+  }
+
+  /**
+   * The file as it comes (0184): from this computer where kept, else from Zotero, written to this computer as it
+   * arrives and kept once it is whole (a file stopped before it is whole is not kept).
+   */
+  async fileStream(item: string, key: string): Promise<{ type: string; name: string | null; size: number | null; body: AsyncIterable<Uint8Array> } | null> {
+    const found = await this.stored(item, key);
+    if (!found) return null;
+    const { k, kept } = found;
     const name = k.f?.name ?? null;
-    try {
-      const bytes = new Uint8Array(await readFile(kept));
-      return { bytes, type: k.f?.type ?? 'application/octet-stream', name };
-    } catch { /* not yet kept */ }
-    const got = await this.api.download(`/${this.library}/items/${key}/file`, 300 * 1024 * 1024);
+    const size = await stat(kept).then((s) => s.size, () => null);
+    if (size !== null) {
+      return {
+        type: k.f?.type || 'application/octet-stream',
+        name,
+        size,
+        body: (async function* () {
+          for await (const piece of createReadStream(kept)) yield piece as Uint8Array;
+        })(),
+      };
+    }
+    const got = await this.api.downloadStream(`/${this.library}/items/${key}/file`, 300 * 1024 * 1024);
     await mkdir(join(this.ctx.cacheDir, 'files'), { recursive: true });
-    await writeFile(kept, got.bytes, { mode: 0o600 });
-    return { bytes: got.bytes, type: k.f?.type || got.type || 'application/octet-stream', name };
+    const part = `${kept}.${randomBytes(6).toString('hex')}.part`;
+    async function* body(): AsyncGenerator<Uint8Array> {
+      const out = await open(part, 'w', 0o600);
+      let whole = false;
+      try {
+        for await (const piece of got.body) {
+          await out.write(piece);
+          yield piece;
+        }
+        whole = true;
+      } finally {
+        await out.close();
+        if (whole) await rename(part, kept);
+        else await rm(part, { force: true });
+      }
+    }
+    return { type: k.f?.type || got.type || 'application/octet-stream', name, size: got.size, body: body() };
   }
 
   async note(id: string, keyOf: (uri: string) => string | null, o: { imageSrc?(key: string): string } = {}): Promise<ReferenceNoteRead | null> {

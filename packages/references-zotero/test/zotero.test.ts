@@ -2,7 +2,7 @@ import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { connectZotero, ownCitationKey, zoteroSource } from '../src/index.js';
+import { connectZotero, ownCitationKey, ZoteroApi, zoteroSource } from '../src/index.js';
 import { article, FakeZotero } from './fake-zotero.js';
 
 let z: FakeZotero;
@@ -309,6 +309,42 @@ describe('an item’s files (0179)', () => {
     expect(await lib.file!(HALL, 'DSK00001')).toBeNull();
     expect(await lib.file!(HALL, 'PDF00002')).toBeNull();
     expect(z.fileAsks).toHaveLength(1);
+  });
+
+  it('come as they are fetched, their size said; one stopped before it is whole is not kept (0184)', async () => {
+    const lib = await setup();
+    const read = async (f: { body: AsyncIterable<Uint8Array> }) => {
+      const pieces: number[] = [];
+      for await (const piece of f.body) pieces.push(...piece);
+      return pieces;
+    };
+    // Stopped at its first piece: nothing kept, nothing half kept.
+    const first = (await lib.fileStream!(HALL, 'PDF00001'))!;
+    expect(first).toMatchObject({ type: 'application/pdf', name: 'hall-2017.pdf', size: 4 });
+    for await (const _ of first.body) break;
+    const { readdir } = await import('node:fs/promises');
+    expect(await readdir(join(cacheDir, 'files'))).toEqual([]);
+    // Fetched again, whole: kept, readable by its owner alone.
+    const second = (await lib.fileStream!(HALL, 'PDF00001'))!;
+    expect(await read(second)).toEqual([37, 80, 68, 70]);
+    expect(z.fileAsks).toHaveLength(2);
+    const kept = await readdir(join(cacheDir, 'files'));
+    expect(kept).toHaveLength(1);
+    if (process.platform !== 'win32') expect((await stat(join(cacheDir, 'files', kept[0]!))).mode & 0o777).toBe(0o600);
+    // Then from this computer, its size from there.
+    const third = (await lib.fileStream!(HALL, 'PDF00001'))!;
+    expect(third.size).toBe(4);
+    expect(await read(third)).toEqual([37, 80, 68, 70]);
+    expect(z.fileAsks).toHaveLength(2);
+    expect(await lib.fileStream!(HALL, 'LNK00001')).toBeNull();
+  });
+
+  it('too large, said by its size, is refused before it comes', async () => {
+    const lib = await setup();
+    z.files.set('PDF00001', { bytes: new Uint8Array(1), type: 'application/pdf' });
+    const big = new ZoteroApi(z.key, { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
+    await expect(big.downloadStream('/users/4242/items/PDF00001/file', 0)).rejects.toThrow(/too large/);
+    expect(lib).toBeTruthy();
   });
 
   it('are fetched again, alone, for a copy kept before their details were', async () => {

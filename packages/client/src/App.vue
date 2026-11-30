@@ -212,7 +212,7 @@ const fh = useFeatureHost({
     await refreshTree();
   },
   showFolder: (folder, view) => showFolder(folder, view),
-  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
   shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
@@ -937,13 +937,13 @@ const mainPage = computed(() => {
 });
 /**
  * A feature's page shown in the main area, in a document's place (0179): a tab of the active pane, a preview as a
- * file from the file tree is (0178), named by its `arg`'s `title` where it has one. Whether it was (the feature has
- * none such, else).
+ * file from the file tree is (0178), unless kept (0184: a tab of its own beside the one shown), named by its `arg`'s
+ * `title` where it has one. Whether it was (the feature has none such, else).
  */
-function showPage(feature: string, page: string, arg: Json): boolean {
+function showPage(feature: string, page: string, arg: Json, o: { keep?: boolean } = {}): boolean {
   const key = `${feature}:${page}`;
   if (!fh.pages.value.some((p) => p.key === key)) return false;
-  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: true });
+  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: !o.keep });
   return true;
 }
 /** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */

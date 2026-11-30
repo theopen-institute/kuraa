@@ -419,9 +419,11 @@ export interface FeatureClientContext {
   showFolder?(folder: string, view?: string): boolean;
   /**
    * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
-   * it was. Not given by a core from before it.
+   * it was. Not given by a core from before it. A preview tab, as a file clicked in the file tree is, unless `keep`
+   * (0184: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
+   * shows it as a preview).
    */
-  showPage?(page: string, arg: Json): boolean;
+  showPage?(page: string, arg: Json, o?: { keep?: boolean }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
   shownPage?(): { page: string; arg: Json } | null;
   /**
@@ -867,8 +869,12 @@ export interface ReferenceService {
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
-  /** One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. */
-  file(item: string, key: string): Promise<Blob>;
+  /**
+   * One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. `progress`
+   * is told as it comes (bytes so far, and of how many where known; 0184), `signal` stops it. A core from before 0184
+   * tells nothing of its progress.
+   */
+  file(item: string, key: string, o?: { progress?(got: number, total: number | null): void; signal?: AbortSignal }): Promise<Blob>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */

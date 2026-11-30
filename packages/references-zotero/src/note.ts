@@ -20,7 +20,7 @@
 //   citations (span.citation, by address)       Pandoc citations, by the key the workspace has
 //   highlights, underlines, colours             bracketed spans: [text]{.highlight data-annotation="…"}
 import { parseHTML } from 'linkedom';
-import { DOMParser as PMDOMParser, Fragment, type Mark, type Node as PMNode, type ParseRule } from 'prosemirror-model';
+import { DOMParser as PMDOMParser, DOMSerializer, Fragment, type Mark, type Node as PMNode, type ParseRule } from 'prosemirror-model';
 import { pandocMarkdown, readCitation } from '@kuraa/format-pandoc';
 import type { CslItem } from '@kuraa/run-kit';
 
@@ -71,6 +71,8 @@ export interface NoteRead {
   images: string[];
   /** What it holds that a document cannot hold the same, in words; none for a note that comes through whole. */
   lost: string[];
+  /** It drawn as HTML by the Pandoc schema's own elements (links and images only where they are safe), to show: nothing of the note's own HTML. */
+  shown: string;
 }
 
 export interface NoteWritten {
@@ -240,7 +242,9 @@ export function noteToMarkdown(html: string, keyOf: (uri: string) => string | nu
   const parser = new PMDOMParser(schema, rulesFor(keyOf) as ParseRule[]);
   const doc = parser.parse(root as unknown as globalThis.Node);
   const empty = doc.childCount === 1 && doc.firstChild!.type === schema.nodes.paragraph && doc.firstChild!.content.size === 0;
-  return { markdown: empty ? '' : pandocMarkdown.serialize(doc), version, cites: [...cites], images, lost };
+  const box = document.createElement('div');
+  box.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: document as unknown as Document }) as unknown as Node);
+  return { markdown: empty ? '' : pandocMarkdown.serialize(doc), version, cites: [...cites], images, lost, shown: empty ? '' : box.innerHTML };
 }
 
 // ---------------------------------------------------------------------------
@@ -471,4 +475,15 @@ export function roundTrip(html: string, keyOf: (uri: string) => string | null, w
   const why = [...read.lost, ...written.cannot];
   if (!why.length && again.markdown !== read.markdown) why.push('something the conversion does not bring back the same');
   return { same: !why.length, markdown: read.markdown, why };
+}
+
+/** A note's title, as Zotero names notes: its first line of text (at most 120 characters). */
+export function noteTitle(html: string): string {
+  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
+  const root = document.querySelector('body > div[data-schema-version]') ?? document.body;
+  for (const el of root.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, pre, blockquote, td, th')) {
+    const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (t) return t.length > 120 ? `${t.slice(0, 119)}…` : t;
+  }
+  return '';
 }

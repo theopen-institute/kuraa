@@ -608,6 +608,21 @@ export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
   cited: { file: string; key: string; changed: boolean }[];
 }
 
+/** A note of a library (0173, step 3). */
+export interface ReferenceNoteView { id: string; parent: string | null; title: string; version: number }
+
+/** A note read. */
+export interface ReferenceNoteReadView {
+  note: ReferenceNoteView;
+  source: { id: string; label: string };
+  library: { id: string; name: string };
+  markdown: string;
+  /** Safe to show: HTML drawn from the Markdown's own schema. */
+  shown: string;
+  cites: string[];
+  lost: string[];
+}
+
 /** An entry of the workspace's bibliography cited from a library. */
 export interface CitedEntryView {
   file: string;
@@ -642,6 +657,12 @@ export interface ReferenceService {
    * citing failed.
    */
   citeInDocument(id: string): Promise<boolean>;
+  /** An item's notes (0173, step 3), and whether the key may read notes there. */
+  notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
+  /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
+  note(id: string): Promise<ReferenceNoteReadView>;
+  /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */
+  copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
   /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

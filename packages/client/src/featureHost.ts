@@ -159,6 +159,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       cited: async () => (await api.value.citedReferences()).cited,
       updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
       citeInDocument: (id) => citeInOpenDocument(id),
+      notes: (item) => api.value.referenceNotes(item),
+      note: (id) => api.value.referenceNote(id),
+      copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       onChange: (fn) => {
         window.addEventListener(REFERENCES_CHANGED, fn);
         return () => window.removeEventListener(REFERENCES_CHANGED, fn);

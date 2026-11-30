@@ -14,16 +14,19 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
+import { noteToMarkdown } from '../../packages/references-zotero/src/note.js';
 import { openComponents } from './settings.js';
 
 const KEY = 'good-key-1234';
 const MINE: ReferenceItem[] = [
-  { id: 'http://refs.test/items/HALL', citationKey: null, csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
+  { id: 'http://refs.test/items/HALL', citationKey: null, notes: 1, csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
   { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', collections: ['C1'], csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
 ];
 const GROUP: ReferenceItem[] = [
   { id: 'http://refs.test/items/HALE', citationKey: null, csl: { type: 'book', title: 'Harbours', author: [{ family: 'Hale', given: 'Bo' }], issued: { 'date-parts': [[2019]] } } },
 ];
+const NOTE_ID = 'http://refs.test/items/NOTE';
+const NOTE_HTML = `<div data-schema-version="9"><h1>Reading notes</h1><p>On <strong>refuge</strong>, as <span class="citation" data-citation="${encodeURIComponent(JSON.stringify({ citationItems: [{ uris: ['http://refs.test/items/OKAF'], locator: '12', label: 'page' }], properties: {} }))}">(Okafor, 2020, p. 12)</span> says.</p></div>`;
 const LIBRARIES = [
   { id: 'lib/1', name: 'My Library', read: true, notes: false, write: false },
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
@@ -55,6 +58,13 @@ const source: ReferenceSource = {
         const t = (q.text ?? '').toLowerCase();
         const found = items.filter((i) => (!q.collection || i.collections?.includes(q.collection)) && JSON.stringify(i.csl).toLowerCase().includes(t));
         return { total: found.length, items: found.slice(q.start, q.start + q.limit) };
+      },
+      // Hall's one note, read through the real conversion from Zotero's HTML.
+      async notes(item) { return library === 'lib/1' && item === MINE[0]!.id ? [{ id: NOTE_ID, parent: item, title: 'Reading notes', version: 4 }] : []; },
+      async note(id, keyOf) {
+        if (library !== 'lib/1' || id !== NOTE_ID) return null;
+        const read = noteToMarkdown(NOTE_HTML, keyOf);
+        return { note: { id, parent: MINE[0]!.id, title: 'Reading notes', version: 4 }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost };
       },
       close() {},
     };
@@ -227,4 +237,25 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await target.dispatchEvent('drop', { dataTransfer: dt, clientX: box.x + 1, clientY: box.y + box.height / 2 });
   await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toContain('[@hall2017]');
   expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toMatch(/\n\n.*\[@hall2017\].*\[@okafor2020borders\]/);
+});
+
+test('an item’s note read in the Library, and opened in the workspace as a document of its own (step 3)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
+  await hall.getByRole('button', { name: /Hall/ }).click();
+  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
+  await note.getByRole('button', { name: /Reading notes/ }).click();
+  // Read through the conversion, drawn from the Markdown's own schema.
+  await expect(note.getByTestId('library-note-text').locator('strong')).toHaveText('refuge');
+
+  // Opened in the workspace: a copy, its citation by the key the workspace has, its title in its header.
+  await note.getByTestId('library-note-copy').click();
+  await expect(page.getByTestId('editor')).toContainText('refuge');
+  await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? readFileSync(join(dir, 'reading-notes.md'), 'utf8') : ''))
+    .toBe('---\ntitle: "Reading notes"\nbibliography: references.json\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
 });

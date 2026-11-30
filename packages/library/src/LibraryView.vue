@@ -8,7 +8,7 @@
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import { S } from './strings.js';
 
@@ -139,6 +139,9 @@ async function loadCited() {
 const changed = computed(() => cited.value.filter((c) => c.changed));
 
 async function choose(id: string) {
+  notes.value = null;
+  openNote.value = null;
+  noteRead.value = null;
   if (selected.value === id) {
     selected.value = null;
     details.value = null;
@@ -148,9 +151,57 @@ async function choose(id: string) {
   details.value = null;
   try {
     const d = await refs!.item(id);
-    if (selected.value === id) details.value = d;
+    if (selected.value !== id) return;
+    details.value = d;
+    if (d.notes) {
+      const n = await refs!.notes(id);
+      if (selected.value === id) notes.value = n.notes;
+    }
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  }
+}
+
+// ── An item's notes (step 3): read below it, and copied into the workspace as a document of their own
+
+const notes = shallowRef<ReferenceNoteView[] | null>(null);
+const openNote = ref<string | null>(null);
+const noteRead = shallowRef<ReferenceNoteReadView | null>(null);
+const copying = ref(false);
+
+async function readNote(id: string) {
+  if (openNote.value === id) {
+    openNote.value = null;
+    noteRead.value = null;
+    return;
+  }
+  openNote.value = id;
+  noteRead.value = null;
+  try {
+    const r = await refs!.note(id);
+    if (openNote.value === id) noteRead.value = r;
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  }
+}
+
+/** The folder of the document open, where a copy goes (none: the top). */
+function folderOpen(): string {
+  const p = props.ctx.selected();
+  return p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+}
+
+async function copyNote(id: string) {
+  copying.value = true;
+  try {
+    const r = await refs!.copyNote(id, folderOpen());
+    // Just made: openFile asks the host for the files first, where the list does not have it yet.
+    props.ctx.openFile(r.path);
+    if (r.lost.length) props.ctx.notify(S.copiedLeaving(r.lost), 'info');
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    copying.value = false;
   }
 }
 
@@ -333,6 +384,26 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
                   <template v-if="details.attachments">{{ S.attachments(details.attachments) }} · </template>
                   <template v-if="details.added">{{ S.added(day(details.added)) }}</template>
                 </p>
+                <!-- Its notes: each read below it, and made a document of the workspace's own. -->
+                <ul v-if="notes?.length" class="library-notes" data-testid="library-notes">
+                  <li v-for="n in notes" :key="n.id" :data-testid="`library-note:${n.id}`">
+                    <button type="button" class="library-note-title" :aria-expanded="openNote === n.id" @click="readNote(n.id)">
+                      <span class="library-caret" :class="{ open: openNote === n.id }" aria-hidden="true">›</span>{{ n.title || S.untitledNote }}
+                    </button>
+                    <div v-if="openNote === n.id" class="library-note-body">
+                      <template v-if="noteRead && noteRead.note.id === n.id">
+                        <!-- Drawn by the host from the Markdown's own schema: nothing of the note's HTML. -->
+                        <!-- eslint-disable-next-line vue/no-v-html -->
+                        <div class="library-note-text" data-testid="library-note-text" v-html="noteRead.shown" />
+                        <p v-if="noteRead.lost.length" class="muted">{{ S.copyLeaves(noteRead.lost) }}</p>
+                        <div class="library-actions">
+                          <button type="button" :disabled="copying" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
+                        </div>
+                      </template>
+                      <p v-else class="muted">{{ S.loading }}</p>
+                    </div>
+                  </li>
+                </ul>
                 <p v-for="c in details.cited" :key="`${c.file} ${c.key}`" class="library-cited-in" data-testid="library-cited-in">
                   {{ S.citedIn(c.key, c.file) }}<template v-if="c.changed">: {{ S.differs }}
                     <button type="button" class="library-link" :disabled="updating" data-testid="library-update-one" @click="update([{ file: c.file, key: c.key }])">{{ S.update }}</button></template>
@@ -403,5 +474,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
 .library-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .library-link { border: 0; background: none; padding: 0; color: var(--accent); font-size: 12px; cursor: pointer; }
 .library-more { width: 100%; font-size: 12px; padding: 4px 6px; margin-top: 4px; }
+.library-notes { list-style: none; margin: 4px 0; padding: 0; }
+.library-note-title { display: flex; align-items: center; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 0; font-size: 12px; }
+.library-note-body { margin: 2px 0 6px 14px; }
+.library-note-text { font-size: 12px; line-height: 1.45; max-height: 50vh; overflow: auto; }
+.library-note-text :is(h1, h2, h3, h4, h5, h6) { font-size: 13px; margin: 6px 0 2px; }
+.library-note-text :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 6px; }
+.library-note-text :is(ul, ol) { padding-left: 18px; }
+.library-note-text pre { white-space: pre-wrap; }
+.library-note-text .bracketed-span { background: var(--accent-soft); border-radius: 2px; }
 .library-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: 12px; }
 </style>

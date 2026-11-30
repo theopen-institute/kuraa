@@ -13,6 +13,8 @@ export interface FakeItem {
   collections?: string[];
   dateAdded?: string;
   parentItem?: string;
+  /** A note's text, as Zotero saves it. */
+  note?: string;
 }
 
 export interface FakeCollection {
@@ -119,7 +121,7 @@ export class FakeZotero {
         version: it.version,
         data: {
           key: it.key, itemType: it.itemType, collections: it.collections ?? [], dateAdded: it.dateAdded ?? '2020-01-01T00:00:00Z',
-          ...(it.parentItem ? { parentItem: it.parentItem } : {}),
+          ...(it.parentItem ? { parentItem: it.parentItem } : {}), ...(it.note !== undefined ? { note: it.note } : {}),
           ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}),
         },
         ...(it.csl ? { csljson: { id: `${this.userID}/${it.key}`, ...it.csl } } : {}),

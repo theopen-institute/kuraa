@@ -762,6 +762,31 @@ export interface ReferenceCollection {
   size: number;
 }
 
+/** A note of a library (0173, step 3): an item's, or one on its own. */
+export interface ReferenceNote {
+  /** Its address, which never changes. */
+  id: string;
+  /** The item it belongs to (its address); null for a note on its own. */
+  parent: string | null;
+  /** Its first line, as the source names notes. */
+  title: string;
+  /** Its version at the source: what a change to it is sent against. */
+  version: number;
+}
+
+/** A note read: as Pandoc Markdown, as safe HTML to show, what it cites, and what a document cannot hold the same. */
+export interface ReferenceNoteRead {
+  note: ReferenceNote;
+  /** Its body as Pandoc Markdown (no header), citations by the keys `keyOf` gave. */
+  markdown: string;
+  /** It drawn as HTML from the Markdown's own schema (nothing of the source's HTML, so nothing that runs), to show. */
+  shown: string;
+  /** The items it cites, by address. */
+  cites: string[];
+  /** What it holds that a document cannot hold the same, in words; none where it comes through whole. */
+  lost: string[];
+}
+
 /** How a page of a library's items is chosen (0173, step 2). */
 export interface ReferenceQuery {
   /** Only those in this collection; null or absent: the whole library. */
@@ -790,6 +815,13 @@ export interface ReferenceLibrary {
   collections?(): Promise<ReferenceCollection[]>;
   /** A page of its items, from the copy, and how many there are in all (0173, step 2). Absent in a source written before it. */
   items?(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }>;
+  /** An item's notes, from the copy (0173, step 3), where the credential may read notes. Absent in a source written before it. */
+  notes?(item: string): Promise<ReferenceNote[]>;
+  /**
+   * A note read, from the copy (0173, step 3), its citations written with the keys `keyOf` gives for the items'
+   * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.
+   */
+  note?(id: string, keyOf: (uri: string) => string | null): Promise<ReferenceNoteRead | null>;
   close(): void;
 }
 

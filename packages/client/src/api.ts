@@ -2,7 +2,7 @@
 import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { PersonInfo } from './shell.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceListItem } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -392,6 +392,12 @@ export class HostApi {
   }
   referenceItem(id: string) { return this.json<ReferenceItemView>(`/api/references/item?id=${encodeURIComponent(id)}`); }
   citedReferences() { return this.json<{ cited: CitedEntryView[] }>('/api/references/cited'); }
+  /** Notes (0173, step 3): an item's, one read, one copied into the workspace. */
+  referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
+  referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
+  copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
+    return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+  }
   updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
     return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });
   }

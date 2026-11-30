@@ -183,6 +183,44 @@ describe('browsing a library (0173, step 2)', () => {
   });
 });
 
+describe('an item’s notes (0173, step 3)', () => {
+  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const HTML = '<div data-schema-version="9">\n<h1>Reading notes</h1>\n<p>On <strong>refuge</strong> <span class="math">$x^2$</span>.</p>\n</div>';
+
+  it('are kept with the copy, listed by their first line, and read as Markdown and as safe HTML', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: HTML });
+    z.put('users/4242', { key: 'NOTE0002', itemType: 'note', parentItem: 'AAAA1111', note: '<div data-schema-version="8"><p>A second <script>alert(1)</script>thought</p></div>' });
+    const lib = open();
+    await lib.update();
+    const notes = await lib.notes!('http://zotero.org/users/4242/items/AAAA1111');
+    expect(notes.map((n) => [n.id.slice(-8), n.title])).toEqual([['NOTE0002', 'A second alert(1)thought'], ['NOTE0001', 'Reading notes']]);
+    const read = (await lib.note!('http://zotero.org/users/4242/items/NOTE0001', () => null))!;
+    expect(read.note).toMatchObject({ parent: 'http://zotero.org/users/4242/items/AAAA1111', title: 'Reading notes' });
+    expect(read.markdown).toBe('# Reading notes\n\nOn **refuge** $x^2$.\n');
+    expect(read.lost).toEqual([]);
+    expect(read.shown).toContain('<h1>Reading notes</h1>');
+    // Drawn from the schema's own elements: nothing of the note's HTML that would run.
+    const second = (await lib.note!('http://zotero.org/users/4242/items/NOTE0002', () => null))!;
+    expect(second.shown).not.toContain('<script');
+    expect(await lib.note!('http://zotero.org/users/4242/items/AAAA1111', () => null)).toBeNull();
+  });
+
+  it('are fetched again, alone, for a copy kept before their text was', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: HTML });
+    const { writeFile, mkdir } = await import('node:fs/promises');
+    await mkdir(cacheDir, { recursive: true });
+    const items = { AAAA1111: { v: 2, csl: article('Hall', 2017, 'The City as a Refuge'), t: 'journalArticle', c: [] }, NOTE0001: { v: 3, t: 'note', p: 'AAAA1111' } };
+    await writeFile(join(cacheDir, 'users-4242.json'), JSON.stringify({ format: 2, version: z.version, updated: '2026-01-01T00:00:00Z', items, collections: {} }));
+    const lib = open();
+    z.asked.length = 0;
+    await lib.update();
+    expect(z.asked.filter((a) => a.includes('itemKey'))).toEqual([expect.stringContaining('itemKey=NOTE0001')]);
+    expect((await lib.notes!('http://zotero.org/users/4242/items/AAAA1111')).map((n) => n.title)).toEqual(['Reading notes']);
+  });
+});
+
 describe('an item’s own citation key', () => {
   it('is Zotero’s field, else Better BibTeX’s line in Extra, else none', () => {
     expect(ownCitationKey({ citationKey: 'smith2020' })).toBe('smith2020');

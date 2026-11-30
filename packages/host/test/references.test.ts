@@ -28,6 +28,7 @@ const ITEMS = [
   { ...item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'), collections: ['C1'] },
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
+const NOTE = 'http://refs.test/items/NOTE';
 /** The group's: one item. */
 const GROUP = [item('HALE', article('Hale', 2019, 'Harbours'))];
 const LIBRARIES = [
@@ -67,6 +68,16 @@ function testSource(): ReferenceSource {
         async items(q) {
           const found = items.filter((i) => (!q.collection || i.collections?.includes(q.collection)) && JSON.stringify(i.csl).toLowerCase().includes((q.text ?? '').toLowerCase()));
           return { total: found.length, items: found.slice(q.start, q.start + q.limit) };
+        },
+        // HALL's one note, which cites OKAF.
+        async notes(item) {
+          return library === 'lib/1' && item === ITEMS[0]!.id ? [{ id: NOTE, parent: item, title: 'Reading notes', version: 9 }] : [];
+        },
+        async note(id, keyOf) {
+          if (library !== 'lib/1' || id !== NOTE) return null;
+          const key = keyOf(ITEMS[1]!.id);
+          const markdown = `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.\n`;
+          return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: 9 }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [] };
         },
         close() {},
       };
@@ -223,6 +234,30 @@ describe('reference libraries on a host', () => {
     } finally {
       okaf.csl = was;
     }
+  }, 30_000);
+
+  it('reads an item’s notes, their citations by the keys the workspace has, and copies one into the workspace (step 3)', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const list = await (await api(`/api/references/notes?item=${encodeURIComponent(ITEMS[0]!.id)}`)).json() as { notes: { id: string; title: string }[] };
+    expect(list.notes).toEqual([{ id: NOTE, parent: ITEMS[0]!.id, title: 'Reading notes', version: 9 }]);
+    // Not cited here, and no key of its own: the citation as the text Zotero shows.
+    const read = async () => (await (await api(`/api/references/note?id=${encodeURIComponent(NOTE)}`)).json()) as { markdown: string; library: { name: string } };
+    expect((await read()).markdown).toContain('As argued (Okafor, 2020).');
+    expect((await read()).library.name).toBe('My Library');
+
+    // Copied: what it cites put in the bibliography first, its citation then the workspace's own; the title in its header.
+    const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
+    expect(r).toEqual({ path: 'notes/reading-notes.md', commit: expect.any(String), lost: [] });
+    expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\nbibliography: ../references.json\n---\n\nAs argued [@okafor2020].\n');
+    expect((JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Copy a note from Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['notes/reading-notes.md', 'references.json']);
+    // Read again: now by the key the workspace has.
+    expect((await read()).markdown).toContain('As argued [@okafor2020].');
+    // Copied again: a document of its own beside the first.
+    expect(((await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json()) as { path: string }).path).toBe('notes/reading-notes-2.md');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 
   it('adds to the bibliography a document names, and refuses one that is not a CSL JSON list', async () => {

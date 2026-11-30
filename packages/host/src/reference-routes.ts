@@ -25,6 +25,14 @@
 //                                        and whether each says other than the item does now
 //   POST   /api/references/cited/update  { entries?, by }: those (else every one that does) made as the
 //                                        item is now, their keys kept; committed and credited
+//
+// Notes (step 3):
+//
+//   GET    /api/references/notes         ?item=: its notes (each its address, first line, version)
+//   GET    /api/references/note          ?id=: one read: as Markdown, as safe HTML, what it cites, what a
+//                                        document cannot hold the same
+//   POST   /api/references/note/copy     { id, folder, by }: made a document of its own (a copy, not
+//                                        linked), what it cites put in the bibliography first
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { z } from 'zod';
@@ -35,6 +43,7 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
+import { pathForTitle, relativeTarget } from '@kuraa/kernel';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -414,5 +423,108 @@ export const referenceRoutes: Route[] = [
       if (commit) commits.push(commit);
     }
     send(res, 200, { updated, commits });
+  }),
+
+  // ── Notes (step 3): an item's notes read, and one copied into the workspace as a document of its own
+
+  route('GET', '/api/references/notes', async ({ host, res, q }) => {
+    personal(host);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const found = await findItem(libs, q.get('item') ?? '');
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
+    const lib = libs.find((l) => l.source.id === found.source.id && l.info.id === found.library.id)!;
+    const notes = lib.lib.notes ? await lib.lib.notes(found.item.id) : [];
+    send(res, 200, { notes, read: lib.info.notes });
+  }),
+
+  route('GET', '/api/references/note', async ({ host, res, q }) => {
+    personal(host);
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    // Its citations by the keys the workspace cites them by; else the items' own; else as the text Zotero shows.
+    const cited = new Map((await citedIn(host)).map((c) => [c.id, c.key]));
+    const own = new Map<string, string | null>();
+    const keyOf = (uri: string) => cited.get(uri) ?? own.get(uri) ?? null;
+    for (const l of libs) {
+      const first = await l.lib.note?.(q.get('id') ?? '', () => null);
+      if (!first) continue;
+      for (const uri of first.cites) if (!cited.has(uri)) own.set(uri, (await findItem(libs, uri))?.item.citationKey ?? null);
+      const read = (await l.lib.note!(first.note.id, keyOf))!;
+      return send(res, 200, { ...read, source: { id: l.source.id, label: l.source.label }, library: { id: l.info.id, name: l.info.name } });
+    }
+    throw new HttpError(404, 'None of your libraries switched on has that note.');
+  }),
+
+  route('POST', '/api/references/note/copy', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ id: given('id'), folder: z.string().catch(''), by: opaque }));
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    let found: { l: (typeof libs)[number]; cites: string[] } | null = null;
+    for (const l of libs) {
+      const r = await l.lib.note?.(b.id, () => null);
+      if (r) {
+        found = { l, cites: r.cites };
+        break;
+      }
+    }
+    if (!found) throw new HttpError(404, 'None of your libraries switched on has that note.');
+    const { l } = found;
+    const folder = b.folder.trim() ? `${host.relPath(b.folder.replace(/\/+$/, ''))}/` : '';
+    // What it cites, put in the bibliography as citing does: its citations are then the workspace's own.
+    const items: NonNullable<Awaited<ReturnType<typeof findItem>>>[] = [];
+    for (const uri of found.cites) {
+      const f = await findItem(libs, uri);
+      if (f) items.push(f);
+    }
+    const bib = bibliographyPath(host, DEFAULT_BIBLIOGRAPHY);
+    const by = personOf(b.by);
+    const coAuthors = by && by.email ? [by] : [];
+    for (const p of items.length ? [bib] : []) if (host.peers && !(await host.peers.access(p)).canWrite) throw new NotAllowed(`You may not change ${p}`);
+    const keys = new Map<string, string>();
+    const result = await host.serial(async () => {
+      await host.requireWritable();
+      const add = (entries: CslItem[]) => {
+        let next = entries;
+        for (const f of items) {
+          const r = withItem(next, f.item, f.source.id);
+          next = r.entries;
+          keys.set(f.item.id, r.key);
+        }
+        return next;
+      };
+      const files: { path: string; abs: string; data: string }[] = [];
+      let bibChanged = false;
+      if (items.length) {
+        if (existsSync(host.resolvePath(bib))) {
+          try {
+            await host.changeText(bib, (text) => {
+              const before = readEntries(text, bib);
+              const next = add(before);
+              bibChanged = next.length !== before.length;
+              return bibChanged ? entriesText(next) : text;
+            });
+          } catch (e) {
+            if (e instanceof HttpError) throw e;
+            throw new HttpError(409, (e as Error).message);
+          }
+        } else files.push({ path: bib, abs: host.resolvePath(bib), data: entriesText(add([])) });
+      }
+      const read = (await l.lib.note!(b.id, (uri) => keys.get(uri) ?? null))!;
+      const title = read.note.title || 'Note';
+      const path = pathForTitle(title, '.md', folder, await host.listFiles());
+      if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not add ${path}`);
+      // The note's first line is the document's title, in its header, as a document's is: not twice.
+      const body = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');
+      const header = `---\ntitle: ${JSON.stringify(title)}\n${keys.size ? `bibliography: ${relativeTarget(path, bib)}\n` : ''}---\n\n`;
+      files.push({ path, abs: host.resolvePath(path), data: header + body });
+      const space = host.peers ? await host.peers.spaceForNew(path) : null;
+      const message = `Copy a note from ${l.source.label}: ${title}`;
+      const commit = await host.makeFiles(files, async () => {
+        if (!space) return host.commitPaths([...files.map((f) => f.path), ...(bibChanged ? [bib] : [])], message, coAuthors);
+        if (bibChanged || files.some((f) => f.path === bib)) await host.commitPaths([bib], `Cite what a note from ${l.source.label} cites`, coAuthors);
+        return host.commitIntoSpace(space, [path], message, coAuthors);
+      });
+      return { path, commit, lost: read.lost };
+    });
+    send(res, 200, result);
   }),
 ];

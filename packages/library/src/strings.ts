@@ -36,4 +36,9 @@ export const S = {
   inCollections: 'In',
   added: (when: string) => `Added ${when}`,
   untitled: 'Untitled',
+  untitledNote: 'Untitled note',
+  copyNote: 'Open in the workspace',
+  copyTitle: 'Make it a document in the workspace: a copy, not kept in step with Zotero',
+  copyLeaves: (what: string[]) => `Copied as a document, it leaves out: ${what.join('; ')}.`,
+  copiedLeaving: (what: string[]) => `Copied. Left out: ${what.join('; ')}.`,
 };

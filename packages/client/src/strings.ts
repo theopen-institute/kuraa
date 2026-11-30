@@ -98,6 +98,8 @@ export const S = {
 
   app: {
     title: 'Kuraa',
+    /** Above a document in a set (0167): the folders it is in, to go back to. */
+    documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
     /** Opens the update's release notes in the browser (0143). */

@@ -18,8 +18,31 @@ import { markdownToNote, noteToMarkdown, roundTrip } from '../../packages/refere
 import { openComponents } from './settings.js';
 
 const KEY = 'good-key-1234';
+
+/** A PDF of one page saying `text`, as small as one can be, its cross-references right. */
+function tinyPdf(text: string): Uint8Array {
+  const stream = `BT /F1 24 Tf 40 100 Td (${text}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((o, i) => {
+    at.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
+
 const MINE: ReferenceItem[] = [
-  { id: 'http://refs.test/items/HALL', citationKey: null, notes: 1, csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
+  { id: 'http://refs.test/items/HALL', citationKey: null, notes: 1, files: [{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' }, { key: 'LNK00001', title: 'Publisher’s page', type: '', name: null, kind: 'link', url: 'https://example.org/hall' }], csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
   { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', collections: ['C1'], csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
 ];
 const GROUP: ReferenceItem[] = [
@@ -57,6 +80,8 @@ const source: ReferenceSource = {
         return items.filter((i) => JSON.stringify(i.csl).toLowerCase().includes(t)).slice(0, limit);
       },
       async item(id) { return items.find((i) => i.id === id) ?? null; },
+      // Hall's PDF, a real one of one page (0179).
+      async file(item, key) { return item === MINE[0]!.id && key === 'PDF00001' ? { bytes: tinyPdf('Hello from the PDF'), type: 'application/pdf', name: 'hall-2017.pdf' } : null; },
       async collections() { return library === 'lib/1' ? [{ id: 'C1', name: 'Borderlands', parent: null, size: 1 }] : []; },
       async items(q) {
         const t = (q.text ?? '').toLowerCase();
@@ -219,17 +244,20 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await expect(library.getByTestId('library-total')).toHaveText('1 item');
   const okafor = library.getByTestId('library-item:http://refs.test/items/OKAF');
   await expect(okafor).toContainText('Okafor (2020)');
+  // Its row clicked: the item, whole, in the main area (0179).
   await okafor.getByRole('button', { name: /Okafor/ }).click();
-  const details = okafor.getByTestId('library-details');
-  await expect(details).toContainText('Ngozi Okafor');
-  await expect(details).toContainText('In Borderlands');
+  const itemPage = page.getByTestId('item-page');
+  await expect(itemPage.getByTestId('item-fields')).toContainText('Ngozi Okafor');
+  await expect(itemPage.getByTestId('item-fields')).toContainText('Borderlands');
+  await expect(okafor.getByRole('button', { name: /Okafor/ })).toHaveAttribute('aria-current', 'page');
 
-  // Cite: in the document last written in, where its cursor was; the entry copied, the header naming the file.
-  await details.getByTestId('library-cite').click();
+  // Cite: back in the document last open, where its cursor was; the entry copied, the header naming the file.
+  await itemPage.getByTestId('item-cite').click();
   await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\nbibliography: references.json\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
   await expect(editor.getByTestId('citation').last()).toHaveText('(Okafor 2020)');
   await expect(okafor.getByTestId('library-cited')).toHaveText('@okafor2020borders');
-  await expect(details.getByTestId('library-cited-in')).toContainText('Cited as @okafor2020borders in references.json');
+  await okafor.getByRole('button', { name: /Okafor/ }).click();
+  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in references.json');
 
   // Changed in Zotero: said at the foot, written only when asked, its key kept.
   const was = MINE[1]!.csl;
@@ -247,7 +275,11 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
     MINE[1]!.csl = was;
   }
 
-  // Dragged into the document: cited where it lands, the key the workspace already has for it kept.
+  // Dragged into the document (open again): cited where it lands, the key the workspace already has for it kept.
+  await page.getByTestId('sidebar-view:files:files').click();
+  await page.getByTestId('file:notes.md').click();
+  await expect(editor).toContainText('On borders.');
+  await page.getByTestId('sidebar-view:library:library').click();
   await library.getByTestId('library-collections-toggle').click();
   await library.getByTestId('library-all').click();
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
@@ -271,7 +303,8 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
   await hall.getByRole('button', { name: /Hall/ }).click();
-  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
+  // Its notes, on its page.
+  const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
   await note.getByRole('button', { name: /Reading notes/ }).click();
   // Read through the conversion, drawn from the Markdown's own schema.
   await expect(note.getByTestId('library-note-text').locator('strong')).toHaveText('refuge');
@@ -282,8 +315,10 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? readFileSync(join(dir, 'reading-notes.md'), 'utf8') : ''))
     .toBe('---\ntitle: "Reading notes"\nbibliography: references.json\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
 
-  // The document open made a new note on the item (it only adds): as Zotero's editor saves notes, its citation by address.
-  await hall.getByTestId('library-new-note').click();
+  // The document last open made a new note on the item, from its page (it only adds): as Zotero's editor saves
+  // notes, its citation by address.
+  await hall.getByRole('button', { name: /Hall/ }).click();
+  await page.getByTestId('item-page').getByTestId('item-new-note').click();
   await expect.poll(() => ADDED_NOTES.length).toBe(1);
   expect(ADDED_NOTES[0]!.parent).toBe('http://refs.test/items/HALL');
   expect(ADDED_NOTES[0]!.html).toMatch(/^<div data-schema-version="8"[^>]*>\n<h1>Reading notes<\/h1>\n<p>On <strong>refuge<\/strong>, as <span class="citation" data-citation="/);
@@ -298,15 +333,20 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
-  await hall.getByRole('button', { name: /Hall/ }).click();
-  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
-  await note.getByRole('button', { name: /Reading notes/ }).click();
+  const itemPage = page.getByTestId('item-page');
+  const note = itemPage.getByTestId('library-note:http://refs.test/items/NOTE');
+  const openNote = async () => {
+    await hall.getByRole('button', { name: /Hall/ }).click();
+    await note.getByRole('button', { name: /Reading notes/ }).click();
+  };
+  await openNote();
 
   // Linked: a document of its own (beside the copy made before), its header naming the note; opened.
   await note.getByTestId('library-note-link').click();
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`zotero-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
+  await openNote();
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 
@@ -315,18 +355,20 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   ZOTERO_NOTE.version++;
   await note.getByTestId('library-sync').click();
   await expect.poll(() => readFileSync(file, 'utf8')).toContain('Added in Zotero.');
-  await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
 
-  // Typed here: sent to Zotero once committed.
+  // Typed here, back in the document: sent to Zotero once committed.
+  await itemPage.getByTestId('item-back').click();
+  await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
   const added = page.getByTestId('editor').locator('p', { hasText: 'Added in Zotero.' });
   await added.click();
   await page.keyboard.press('End');
   await page.keyboard.type(' And in Kuraa.');
   await expect(added).toHaveText('Added in Zotero. And in Kuraa.');
   await expect.poll(async () => {
-    await note.getByTestId('library-sync').click();
+    await fetch(`${host.url}/api/references/links/sync`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: '{}' });
     return ZOTERO_NOTE.html;
   }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
+  await openNote();
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 });
 
@@ -340,7 +382,7 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
   await hall.getByRole('button', { name: /Hall/ }).click();
-  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
+  const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
   await note.getByRole('button', { name: /Reading notes/ }).click();
   await note.getByTestId('library-note-edit').click();
 
@@ -381,4 +423,36 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
   expect(ADDED_NOTES.at(-1)!.html).toContain('To be a note.');
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
+});
+
+test('an item, whole, in the main area: its details, abstract, notes and files, its PDF shown by pdf.js beside them (0179)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+
+  const item = page.getByTestId('item-page');
+  await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
+  await expect(item.getByTestId('item-fields')).toContainText('Ann Hall');
+  await expect(item.getByTestId('item-fields')).toContainText('2017');
+  await expect(item.getByTestId('item-abstract')).toHaveText('Not for the workspace.');
+  await expect(item.getByTestId('library-note:http://refs.test/items/NOTE')).toBeVisible();
+  // Its files: the PDF kept at the library, and a web page.
+  await expect(item.getByTestId('item-file:PDF00001')).toContainText('Full text');
+  await expect(item.getByTestId('item-file:LNK00001').getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://example.org/hall');
+
+  // The PDF, shown at once beside the rest: its page drawn, its text there to select.
+  const pdf = item.getByTestId('pdf-view');
+  await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
+  await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
+  await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Hello from the PDF');
+
+  // A document opened: the page goes, the document in its place.
+  await page.getByTestId('sidebar-view:files:files').click();
+  await page.getByTestId('file:memo.md').click();
+  await expect(item).toHaveCount(0);
+  await expect(page.getByTestId('editor')).toBeVisible();
 });

@@ -128,8 +128,9 @@ bibliography the header names, and citations show as "Smith 2020", a key the bib
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections,
-an item's details, **Cite** at the cursor or by dragging, **Open in Zotero**, an item's notes read, edited in
+with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections;
+an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
+([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in

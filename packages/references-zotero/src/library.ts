@@ -10,7 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
+import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js';
 
@@ -18,8 +18,8 @@ import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js'
 const BATCH = 50;
 /** Items that are not cited: they are kept by version, type and parent only. */
 const NOT_CITED = new Set(['note', 'attachment', 'annotation']);
-/** The copy's own format: a copy of another is made again. 2: collections, and items' collections, type, date added, parent. 3: notes' text. */
-const FORMAT = 3;
+/** The copy's own format: a copy of another is made again. 2: collections, and items' collections, type, date added, parent. 3: notes' text. 4: attachments' title, type, file name, kind and address. */
+const FORMAT = 4;
 
 interface Kept {
   /** The item's version. */
@@ -36,6 +36,8 @@ interface Kept {
   a?: string;
   /** A note's text, as Zotero saves it (its HTML). */
   n?: string;
+  /** An attachment's title, type, file name, link mode and address, as Zotero says them. */
+  f?: { title?: string; type?: string; name?: string; mode?: string; url?: string };
   /** The item it belongs to (a note's, an attachment's). */
   p?: string;
 }
@@ -58,7 +60,7 @@ interface Copy {
 interface ZoteroItem {
   key: string;
   version: number;
-  data?: { itemType?: string; citationKey?: unknown; extra?: unknown; collections?: unknown; dateAdded?: unknown; parentItem?: unknown; note?: unknown };
+  data?: { itemType?: string; citationKey?: unknown; extra?: unknown; collections?: unknown; dateAdded?: unknown; parentItem?: unknown; note?: unknown; title?: unknown; contentType?: unknown; filename?: unknown; linkMode?: unknown; url?: unknown };
   csljson?: CslItem;
 }
 
@@ -100,6 +102,26 @@ export function yearOf(csl: CslItem): string {
   return /\d{4}/.exec(String(issued.raw ?? issued.literal ?? ''))?.[0] ?? '';
 }
 
+/** What an item has under it: its notes and attachments counted, and its files. */
+interface Children {
+  notes: number;
+  attachments: number;
+  files: ReferenceFile[];
+}
+
+/** An attachment as one of an item's files: kept at Zotero (imported), on someone's disk (linked), or a web link. */
+function fileOf(key: string, f: NonNullable<Kept['f']>): ReferenceFile {
+  const kind = f.mode === 'linked_url' ? 'link' : f.mode === 'linked_file' ? 'linked' : 'stored';
+  return { key, title: f.title ?? f.name ?? key, type: f.type ?? '', name: f.name ?? null, kind, ...(f.url ? { url: f.url } : {}) };
+}
+
+/** An attachment's details, as the copy keeps them. */
+function attachmentOf(data: ZoteroItem['data']): Kept['f'] {
+  const s = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  const out = { title: s(data?.title), type: s(data?.contentType), name: s(data?.filename), mode: s(data?.linkMode), url: s(data?.url) };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Kept['f'];
+}
+
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
@@ -117,17 +139,17 @@ interface Entry {
 
 export class ZoteroLibrary implements ReferenceLibrary {
   private readonly api: ZoteroApi;
-  private readonly file: string;
+  private readonly copyFile: string;
   private copy: Copy | null = null;
   private loading: Promise<Copy> | null = null;
   private updating: Promise<void> | null = null;
   /** What searching and browsing read, made once per change of the copy: the items cited, and each one's notes and attachments. */
-  private index: { entries: Entry[]; children: Map<string, { notes: number; attachments: number }> } | null = null;
+  private index: { entries: Entry[]; children: Map<string, Children> } | null = null;
 
   constructor(key: string, private readonly library: string, private readonly ctx: ReferenceContext, o: ApiOptions = {}) {
     if (!LIBRARY.test(library)) throw new Error(`Not a Zotero library: ${library}`);
     this.api = new ZoteroApi(key, o);
-    this.file = join(ctx.cacheDir, `${library.replace('/', '-')}.json`);
+    this.copyFile = join(ctx.cacheDir, `${library.replace('/', '-')}.json`);
   }
 
   /** An item's address, which never changes. */
@@ -144,15 +166,16 @@ export class ZoteroLibrary implements ReferenceLibrary {
   private load(): Promise<Copy> {
     if (this.copy) return Promise.resolve(this.copy);
     const none = (): Copy => ({ format: FORMAT, version: 0, updated: null, items: {}, collections: {} });
-    this.loading ??= readFile(this.file, 'utf8').then((text) => {
+    this.loading ??= readFile(this.copyFile, 'utf8').then((text) => {
       const c = JSON.parse(text) as Copy;
       if (typeof c.version !== 'number' || !c.items || typeof c.items !== 'object') throw new Error('not a copy');
       if (c.format === FORMAT) return c;
-      // A copy kept before notes' text was: its notes fetched again (every item's version asked anew, those of
-      // notes changed so they differ), the rest as it is.
-      if (c.format === 2) {
+      // A copy kept before notes' text (2) or attachments' details (3) were: those fetched again (every item's version
+      // asked anew, theirs changed so they differ), the rest as it is.
+      if (c.format === 2 || c.format === 3) {
+        const again = (k: Kept) => (k.t === 'note' && c.format === 2) || k.t === 'attachment';
         const items: Record<string, Kept> = {};
-        for (const [key, k] of Object.entries(c.items)) items[key] = k.t === 'note' ? { ...k, v: -1 } : k;
+        for (const [key, k] of Object.entries(c.items)) items[key] = again(k) ? { ...k, v: -1 } : k;
         return { ...c, format: FORMAT, version: 0, items };
       }
       // One kept before collections were: made again, from the start.
@@ -164,10 +187,10 @@ export class ZoteroLibrary implements ReferenceLibrary {
   /** The copy written whole, readable only by this computer's person, or not at all. */
   private async save(c: Copy): Promise<void> {
     await mkdir(this.ctx.cacheDir, { recursive: true });
-    const tmp = `${this.file}.${randomBytes(4).toString('hex')}.tmp`;
+    const tmp = `${this.copyFile}.${randomBytes(4).toString('hex')}.tmp`;
     try {
       await writeFile(tmp, JSON.stringify(c), { mode: 0o600 });
-      await rename(tmp, this.file);
+      await rename(tmp, this.copyFile);
     } catch (e) {
       await rm(tmp, { force: true });
       throw e;
@@ -201,7 +224,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
         const type = it.data?.itemType ?? '';
         const parent = str(it.data?.parentItem);
         items[it.key] = NOT_CITED.has(type) || !it.csljson
-          ? { v: it.version, t: type, ...(parent ? { p: parent } : {}), ...(type === 'note' && typeof it.data?.note === 'string' ? { n: it.data.note } : {}) }
+          ? { v: it.version, t: type, ...(parent ? { p: parent } : {}), ...(type === 'note' && typeof it.data?.note === 'string' ? { n: it.data.note } : {}), ...(type === 'attachment' ? { f: attachmentOf(it.data) } : {}) }
           : { v: it.version, csl: it.csljson, ck: ownCitationKey(it.data), t: type, c: strings(it.data?.collections), ...(str(it.data?.dateAdded) ? { a: str(it.data?.dateAdded) } : {}) };
       }
     }
@@ -239,12 +262,15 @@ export class ZoteroLibrary implements ReferenceLibrary {
   private async indexed() {
     const c = await this.load();
     if (this.index) return this.index;
-    const children = new Map<string, { notes: number; attachments: number }>();
-    for (const k of Object.values(c.items)) {
+    const children = new Map<string, Children>();
+    for (const [key, k] of Object.entries(c.items)) {
       if (!k.p || (k.t !== 'note' && k.t !== 'attachment')) continue;
-      const n = children.get(k.p) ?? { notes: 0, attachments: 0 };
+      const n = children.get(k.p) ?? { notes: 0, attachments: 0, files: [] };
       if (k.t === 'note') n.notes++;
-      else n.attachments++;
+      else {
+        n.attachments++;
+        n.files.push(fileOf(key, k.f ?? {}));
+      }
       children.set(k.p, n);
     }
     const entries = Object.entries(c.items).flatMap(([key, k]): Entry[] => {
@@ -276,7 +302,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
     return e.first.startsWith(words[0]!) ? 1 : 2;
   }
 
-  private itemOf(e: Entry, children: Map<string, { notes: number; attachments: number }>): ReferenceItem {
+  private itemOf(e: Entry, children: Map<string, Children>): ReferenceItem {
     const n = children.get(e.key);
     return {
       id: e.id,
@@ -287,6 +313,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
       ...(e.kept.a ? { added: e.kept.a } : {}),
       notes: n?.notes ?? 0,
       attachments: n?.attachments ?? 0,
+      files: n?.files ?? [],
       openIn: this.openIn(e.key),
     };
   }
@@ -359,6 +386,25 @@ export class ZoteroLibrary implements ReferenceLibrary {
     const n = (await this.load()).items[note.slice(prefix.length)];
     if (n?.t !== 'note' || !n.n?.includes(`data-attachment-key="${key}"`)) return null;
     return this.api.download(`/${this.library}/items/${key}/file`);
+  }
+
+  async file(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!item.startsWith(prefix) || !/^[A-Z0-9]{8}$/.test(key)) return null;
+    // Only one of the item's own attachments kept at Zotero: nothing else of the library.
+    const k = (await this.load()).items[key];
+    if (k?.t !== 'attachment' || k.p !== item.slice(prefix.length) || k.f?.mode === 'linked_url' || k.f?.mode === 'linked_file') return null;
+    // Kept on this computer once fetched, by its version: fetched again only once it changes.
+    const kept = join(this.ctx.cacheDir, 'files', `${this.library.replace('/', '-')}-${key}-${k.v}`);
+    const name = k.f?.name ?? null;
+    try {
+      const bytes = new Uint8Array(await readFile(kept));
+      return { bytes, type: k.f?.type ?? 'application/octet-stream', name };
+    } catch { /* not yet kept */ }
+    const got = await this.api.download(`/${this.library}/items/${key}/file`, 300 * 1024 * 1024);
+    await mkdir(join(this.ctx.cacheDir, 'files'), { recursive: true });
+    await writeFile(kept, got.bytes, { mode: 0o600 });
+    return { bytes: got.bytes, type: k.f?.type || got.type || 'application/octet-stream', name };
   }
 
   async note(id: string, keyOf: (uri: string) => string | null, o: { imageSrc?(key: string): string } = {}): Promise<ReferenceNoteRead | null> {

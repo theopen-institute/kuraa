@@ -12,25 +12,38 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
 export const REFERENCES_CHANGED = 'kuraa:references-changed';
 
 /** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */
-const inserters = new Set<{ insert: (id: string) => Promise<boolean>; lastFocused: () => number; at: number }>();
+const inserters = new Set<{ insert: (id: string, at?: number) => Promise<boolean>; lastFocused: () => number; at: number; path?: string }>();
 let registered = 0;
+/** Where the cursor was in each document as its editor last closed (0179: an item's page shown in its place), by path. */
+const cursors = new Map<string, number>();
 
 /**
  * Cite an item in the document last written in (the editor last in focus; of those never in focus, the last
- * opened), at its cursor: whether there was one. Rejects, saying why, if citing failed.
+ * opened), at its cursor: whether there was one. One opened again and not yet written in cites where its cursor
+ * was as it last closed (0179). Rejects, saying why, if citing failed.
  */
 export async function citeInOpenDocument(id: string): Promise<boolean> {
   const best = [...inserters].sort((a, b) => b.lastFocused() - a.lastFocused() || b.at - a.at)[0];
-  return best ? best.insert(id) : false;
+  if (!best) return false;
+  const was = best.lastFocused() === 0 && best.path !== undefined ? cursors.get(best.path) : undefined;
+  return best.insert(id, was);
 }
 
 /** This person's reference libraries (0177), through the host, with their own key. */
 export function workspaceReferences(api: HostApi, by: () => { name: string; email: string }): EditorReferences {
   return {
-    onInsert(insert, lastFocused) {
-      const it = { insert, lastFocused, at: ++registered };
+    onInsert(insert, lastFocused, where) {
+      const it = { insert, lastFocused, at: ++registered, ...(where?.path ? { path: where.path } : {}) };
       inserters.add(it);
-      return () => inserters.delete(it);
+      return () => {
+        // Closing: where its cursor was is kept, for a citation asked for once it is open again.
+        if (where?.path) {
+          try {
+            cursors.set(where.path, where.position());
+          } catch { /* gone already */ }
+        }
+        inserters.delete(it);
+      };
     },
     async search(text, file) {
       const r = await api.searchReferences(text, file).catch(() => ({ items: [], label: undefined, reason: undefined }));

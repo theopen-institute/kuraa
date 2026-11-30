@@ -49,6 +49,9 @@ export interface FeatureApp {
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142). */
   showFolder(folder: string, view?: string): boolean;
+  /** One of a feature's pages in the main area (0179), and the one shown. */
+  showPage(feature: string, page: string, arg: Json): boolean;
+  shownPage(feature: string): { page: string; arg: Json } | null;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged(): void;
   /** A feature's marks on files changed (0093): navigation asks again. */
@@ -243,6 +246,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     keyLabel: (keys) => app.keyLabel(keys),
     moveFile: (from, to) => app.moveFile(from, to),
     showFolder: (folder, view) => app.showFolder(folder, view),
+    showPage: (page, arg) => app.showPage(feature.id, page, arg),
+    shownPage: () => app.shownPage(feature.id),
     filesChanged: () => app.filesChanged(),
     marksChanged: () => app.marksChanged(),
     typeOf: (path) => app.typeOf(path),

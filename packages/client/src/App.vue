@@ -40,7 +40,8 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import type { SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
@@ -168,6 +169,8 @@ const fh = useFeatureHost({
     await refreshTree(open === from ? to : open?.startsWith(`${from}/`) ? to + open.slice(from.length) : undefined);
   },
   showFolder: (folder, view) => showFolder(folder, view),
+  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
   order: (folder) => navApp.order(folder),
@@ -797,7 +800,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 function select(next: string | null) {
   // A document opened: in place of a folder's view (0096).
-  if (next !== null) mainView.value = null;
+  if (next !== null) {
+    mainView.value = null;
+    mainPage.value = null;
+  }
   if (next === path.value) return;
   // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
   if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
@@ -818,7 +824,37 @@ function select(next: string | null) {
  * document is opened.
  */
 const mainView = shallowRef<{ key: string; folder: string; paths?: string[] } | null>(null);
-watch(api, () => (mainView.value = null));
+/**
+ * Or a page of a component's own (0179: an item of a reference library, whole), by its feature's id and its own
+ * (`feature:page`), with what it shows; until a document is opened or a folder shown.
+ */
+const mainPage = shallowRef<{ key: string; arg: Json } | null>(null);
+watch(api, () => {
+  mainView.value = null;
+  mainPage.value = null;
+});
+/** A feature's page shown in the main area, in a document's place (0179): whether it was (the feature has none such, else). */
+function showPage(feature: string, page: string, arg: Json): boolean {
+  const key = `${feature}:${page}`;
+  if (!fh.pages.value.some((p) => p.key === key)) return false;
+  select(null);
+  view(null);
+  mainView.value = null;
+  mainPage.value = { key, arg };
+  return true;
+}
+/** The page shown, while it is one of a feature in use. */
+const shownPage = computed(() => {
+  const m = mainPage.value;
+  const entry = m ? fh.pages.value.find((p) => p.key === m.key) : undefined;
+  return m && entry ? { ...m, entry } : null;
+});
+/** Drawn anew for another page, or another thing shown. */
+const pageMount = computed(() => {
+  const shown = shownPage.value;
+  if (!shown) return null;
+  return (el: HTMLElement) => shown.entry.page.mount(el, pageContext(shown.entry.active.ctx, navApp, navEvents, shown.arg));
+});
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
 const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 function showFolder(folder: string, key?: string): boolean {
@@ -841,6 +877,7 @@ function showFolder(folder: string, key?: string): boolean {
   if (!first) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
   select(null);
   view(null);
+  mainPage.value = null;
   mainView.value = { key: found.key, folder };
   return true;
 }
@@ -858,6 +895,7 @@ function showFiles(paths: string[], key?: string): boolean {
   browserStorage().local.set(LAST_SELECTION_VIEW, found.key);
   select(null);
   view(null);
+  mainPage.value = null;
   mainView.value = { key: found.key, folder: '', paths: [...paths] };
   return true;
 }
@@ -985,8 +1023,8 @@ function blankPage() {
   if (path.value && drafts.value.has(path.value)) return;
   select(null);
 }
-watch([ready, path, mainView, () => fileActions.value], () => {
-  if (ready.value && !path.value && !mainView.value && fileActions.value && !editingSettings.value) void fileActions.value.create('');
+watch([ready, path, mainView, mainPage, () => fileActions.value], () => {
+  if (ready.value && !path.value && !mainView.value && !mainPage.value && fileActions.value && !editingSettings.value) void fileActions.value.create('');
 });
 
 /** Open a file (if it is not open), and Settings at its section. */
@@ -1418,6 +1456,10 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               <button v-if="canOpenFolder" type="button" data-testid="open-folder-button" @click="openFolder">{{ S.app.openFolder }}</button>
             </div>
           </div>
+        </div>
+        <!-- A page of a component's own (0179: an item of a reference library, whole). -->
+        <div v-else-if="!path && ready && shownPage && pageMount" class="folder-view-pane">
+          <FeatureMount :key="`${shownPage.key}|${JSON.stringify(shownPage.arg)}`" class="folder-view" testid="feature-page" :mount="pageMount" />
         </div>
         <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
         <div v-else-if="!path && ready && shownFolderView && folderMount" class="folder-view-pane">

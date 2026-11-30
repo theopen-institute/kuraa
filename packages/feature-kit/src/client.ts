@@ -78,6 +78,11 @@ export interface ClientFeature {
    */
   folderViews?: FolderView[];
   /**
+   * Pages of its own, shown in the main area in a document's place (0179: an item of a reference library, whole),
+   * asked for by `showPage` with what to show. Opening a document, or showing a folder, takes it away.
+   */
+  pages?: FeaturePage[];
+  /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
    * finds below it (the sidebar: Search's view in its strip, 0176). The
@@ -385,6 +390,13 @@ export interface FeatureClientContext {
    */
   showFolder?(folder: string, view?: string): boolean;
   /**
+   * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
+   * it was. Not given by a core from before it.
+   */
+  showPage?(page: string, arg: Json): boolean;
+  /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
+  shownPage?(): { page: string; arg: Json } | null;
+  /**
    * Files its host half made or changed (0142: a document added to a set, a
    * set's folder made): the file list, and navigation, asked for again. Not
    * given by a core from before it.
@@ -542,6 +554,23 @@ export interface FolderView {
   only?(folder: string): boolean;
 }
 
+/**
+ * A page of a component's own in the main area, in a document's place (0179): an item of a reference library,
+ * whole. Asked for by `showPage(id, arg)`; drawn anew for another `arg`.
+ */
+export interface FeaturePage {
+  id: string;
+  /** What it is, for people: 'An item of your library'. */
+  label: string;
+  mount(element: HTMLElement, ctx: FeaturePageContext): () => void;
+}
+
+/** What a page is given: the feature's own context, with what it is to show. */
+export interface FeaturePageContext extends NavigationContext {
+  /** What it shows, as `showPage` was given it. */
+  arg(): Json;
+}
+
 /** What a folder view is given: navigation's, and the folder it shows. */
 export interface FolderViewContext extends NavigationContext {
   /** The folder shown ('' the top level); '' too where it shows a selection. */
@@ -661,6 +690,8 @@ export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
   collections: string[];
   /** Where the workspace cites it, and whether the entry there says other than the item now. */
   cited: { file: string; key: string; changed: boolean }[];
+  /** Its files (0179): each kept at the library (stored, fetched with `file`), on the disk of whoever added it (linked), or a web page (link, at `url`). */
+  files: { key: string; title: string; type: string; name: string | null; kind: 'stored' | 'linked' | 'link'; url?: string }[];
 }
 
 /** A note of a library (0177, step 3). */
@@ -751,6 +782,8 @@ export interface ReferenceService {
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
+  /** One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. */
+  file(item: string, key: string): Promise<Blob>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */

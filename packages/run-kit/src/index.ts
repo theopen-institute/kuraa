@@ -750,6 +750,25 @@ export interface ReferenceItem {
   attachments?: number;
   /** An address that shows it in the source's own app (`zotero://select/…`). */
   openIn?: string;
+  /** Its files (0179): its attachments, each a file kept at the source, one on someone's own disk, or a web link. */
+  files?: ReferenceFile[];
+}
+
+/** A file of an item (0179): one of its attachments. */
+export interface ReferenceFile {
+  /** Its key at the source, which `ReferenceLibrary.file` is asked by. */
+  key: string;
+  title: string;
+  /** Its type ('application/pdf'), where the source says. */
+  type: string;
+  /** Its file's name, where it has one. */
+  name: string | null;
+  /**
+   * stored: kept at the source, to fetch (`file`); linked: on the disk of whoever added it, not to be fetched from
+   * here; link: a web page, at `url`.
+   */
+  kind: 'stored' | 'linked' | 'link';
+  url?: string;
 }
 
 /** A collection of a library (0177, step 2): a folder of items, in a tree. */
@@ -839,6 +858,8 @@ export interface ReferenceLibrary {
   note?(id: string, keyOf: (uri: string) => string | null, o?: { imageSrc?(key: string): string }): Promise<ReferenceNoteRead | null>;
   /** The file of one of a note's images (its key as `images` names it), from the source: its bytes and type; null if it has none such. */
   image?(note: string, key: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /** An item's file kept at the source (one of `files`, kind stored): its bytes, type and name; null if it has none such. Kept on this computer once fetched. */
+  file?(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null>;
   /**
    * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
    * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,

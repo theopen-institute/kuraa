@@ -4,7 +4,8 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
@@ -146,6 +147,11 @@ export function folderViewContext(base: FeatureClientContext, app: NavigationApp
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
   };
+}
+
+/** What a page of a component's own is given (0179): navigation's, and what it shows. */
+export function pageContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents, arg: Json): FeaturePageContext {
+  return { ...navigationContext(base, app, events), arg: () => arg };
 }
 
 /** The views' items for ＋, each view's in turn. */

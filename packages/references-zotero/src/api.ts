@@ -62,6 +62,26 @@ export class ZoteroApi {
     return this.send<null>('PATCH', new URL(this.base + path), { 'Content-Type': 'application/json', 'If-Unmodified-Since-Version': String(version) }, JSON.stringify(body));
   }
 
+  /**
+   * A file of an attachment (0177: a note's image): Zotero answers with a redirect to where it keeps files, which is
+   * fetched without the key (it goes to Zotero alone). At most `max` bytes; throws, in words, otherwise.
+   */
+  async download(path: string, max = 25 * 1024 * 1024): Promise<{ bytes: Uint8Array; type: string }> {
+    const ask = (url: URL | string, headers: Record<string, string>) => this.fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let r: Response;
+    try {
+      r = await ask(new URL(this.base + path), { 'Zotero-API-Key': this.key, 'Zotero-API-Version': '3' });
+      const to = r.headers.get('location');
+      if (r.status >= 300 && r.status < 400 && to) r = await ask(new URL(to, this.base), {});
+    } catch (e) {
+      throw new Error(`Zotero could not be reached: ${(e as Error).message}`, { cause: e });
+    }
+    if (!r.ok) throw new Error(r.status === 404 ? 'Zotero has no file for that attachment.' : `Zotero answered ${r.status} for an attachment’s file.`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > max) throw new Error('That attachment’s file is too large to bring here.');
+    return { bytes, type: (r.headers.get('content-type') ?? '').split(';')[0]!.trim() };
+  }
+
   private async send<T>(method: 'GET' | 'POST' | 'PATCH', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.backoffUntil - Date.now();

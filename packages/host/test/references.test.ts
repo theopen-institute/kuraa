@@ -28,9 +28,10 @@ const ITEMS = [
   { ...item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'), collections: ['C1'] },
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
-const NOTE = 'http://refs.test/items/NOTE';
+// Its own address each run: what a run before kept on this computer for it (a draft, a link) is not this run's.
+const NOTE = `http://refs.test/items/NOTE-${process.pid}-${Date.now()}`;
 /** The note as Zotero has it now: its text where changed (else made from the workspace's keys), its version, what was sent to it. */
-const NOTE_NOW: { text: string | null; version: number; sent: string[] } = { text: null, version: 9, sent: [] };
+const NOTE_NOW: { text: string | null; version: number; sent: string[]; image?: boolean } = { text: null, version: 9, sent: [] };
 /** What the test source was asked to add as notes. */
 const ADDED: { library: string; parent: string | null; markdown: string; okafor: string | null; data: unknown }[] = [];
 /** The group's: one item. */
@@ -77,11 +78,16 @@ function testSource(): ReferenceSource {
         async notes(item) {
           return library === 'lib/1' && item === ITEMS[0]!.id ? [{ id: NOTE, parent: item, title: 'Reading notes', version: 9 }] : [];
         },
-        async note(id, keyOf) {
+        async note(id, keyOf, o) {
           if (library !== 'lib/1' || id !== NOTE) return null;
           const key = keyOf(ITEMS[1]!.id);
-          const markdown = NOTE_NOW.text ?? `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.\n`;
-          return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: NOTE_NOW.version }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [], why: [] };
+          // With its image, where the test gives it one: shown from where the host says.
+          const image = NOTE_NOW.image ? `\n\n![the river](${o?.imageSrc?.('IMG00001') ?? 'attachment:IMG00001'}){data-attachment-key="IMG00001"}` : '';
+          const markdown = NOTE_NOW.text ?? `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.${image}\n`;
+          return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: NOTE_NOW.version }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [], why: [], images: NOTE_NOW.image ? ['IMG00001'] : [] };
+        },
+        async image(id, key) {
+          return id === NOTE && key === 'IMG00001' && NOTE_NOW.image ? { bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' } : null;
         },
         // A note changed, as Zotero does: only if it is still at the version said.
         async updateNote(id, markdown, version) {
@@ -118,7 +124,7 @@ describe('reference libraries on a host', () => {
   const search = async (q: string, file = '') => (await api(`/api/references/search?q=${q}${file ? `&file=${file}` : ''}`)).json() as Promise<Found>;
 
   beforeEach(async () => {
-    Object.assign(NOTE_NOW, { text: null, version: 9, sent: [] });
+    Object.assign(NOTE_NOW, { text: null, version: 9, sent: [], image: false });
     dir = mkdtempSync(join(tmpdir(), 'kuraa-references-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -278,6 +284,14 @@ describe('reference libraries on a host', () => {
     expect((await read()).markdown).toContain('As argued [@okafor2020].');
     // Copied again: a document of its own beside the first.
     expect(((await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json()) as { path: string }).path).toBe('notes/reading-notes-2.md');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+
+    // With an image: its file beside the document, in its own folder, and shown from there.
+    NOTE_NOW.image = true;
+    const withImage = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string };
+    expect(withImage.path).toBe('notes/reading-notes-3.md');
+    expect(readFileSync(join(dir, 'notes/reading-notes-3.md.files/IMG00001.png'))).toEqual(Buffer.from([137, 80, 78, 71]));
+    expect(readFileSync(join(dir, 'notes/reading-notes-3.md'), 'utf8')).toContain('![the river](reading-notes-3.md.files/IMG00001.png){data-attachment-key="IMG00001"}');
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 

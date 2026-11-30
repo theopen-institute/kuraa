@@ -42,6 +42,9 @@ export class FakeZotero {
   readonly refusals: { status: number; headers?: Record<string, string> }[] = [];
   /** What was written, in order: the library, the write token, the objects. */
   readonly posted: { library: string; token: string | null; objects: Record<string, unknown>[] }[] = [];
+  /** Attachments' files, by key, and what was asked of where they are kept (and with what key, if any). */
+  readonly files = new Map<string, { bytes: Uint8Array; type: string }>();
+  readonly fileAsks: { path: string; key: string | null }[] = [];
   /** What was changed, in order. */
   readonly patched: { library: string; key: string; since: number; note: string }[] = [];
   private made = 0;
@@ -76,6 +79,12 @@ export class FakeZotero {
     const url = new URL(String(input instanceof Request ? input.url : input));
     this.asked.push(url.pathname + url.search);
     const headers = new Headers(init?.headers);
+    // Where Zotero keeps files, which it sends people to: no key wanted, none to be sent.
+    if (url.host === 'files.zotero.test') {
+      this.fileAsks.push({ path: url.pathname, key: headers.get('zotero-api-key') });
+      const f = this.files.get(url.pathname.slice(1));
+      return f ? new Response(f.bytes, { status: 200, headers: { 'content-type': f.type } }) : new Response('Not found', { status: 404 });
+    }
     if (headers.get('zotero-api-key') !== this.key) return new Response('Forbidden', { status: 403 });
     const refusal = this.refusals.shift();
     if (refusal) return new Response('wait', { status: refusal.status, headers: refusal.headers });
@@ -89,6 +98,9 @@ export class FakeZotero {
       return json({ key: this.key, userID: this.userID, username: 'ana', access: { user: this.access, groups } });
     }
     if (path === `/users/${this.userID}/groups`) return json(this.groups.map((g) => ({ id: g.id, data: { name: g.name } })), { 'total-results': String(this.groups.length) });
+    // An attachment's file: a redirect to where it is kept.
+    const fm = /^\/((?:users|groups)\/\d+)\/items\/(\w+)\/file$/.exec(path);
+    if (fm) return this.files.has(fm[2]!) ? new Response(null, { status: 302, headers: { location: `https://files.zotero.test/${fm[2]}` } }) : new Response('Not found', { status: 404 });
     // Writing: an item changed, only if it is still at the version said (else 412).
     if ((init?.method ?? 'GET') === 'PATCH') {
       const pm = /^\/((?:users|groups)\/\d+)\/items\/(\w+)$/.exec(path);

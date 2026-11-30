@@ -212,10 +212,49 @@ async function readNote(host: Host, libs: Libs, uri: string, doc: string | null,
     const first = await l.lib.note?.(uri, () => null);
     if (!first) continue;
     const keys = await citeAll(host, libs, first.cites, doc, by);
-    const read = (await l.lib.note!(uri, (u) => keys.get(u) ?? null))!;
+    const src = doc && first.images?.length ? await bringImages(host, l, uri, doc, first.images, by) : undefined;
+    const read = (await l.lib.note!(uri, (u) => keys.get(u) ?? null, src ? { imageSrc: src } : {}))!;
     return { l, read, keys };
   }
   return null;
+}
+
+const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
+
+/**
+ * A note's images in the document's own folder (`<doc>.files/`, as the app keeps a document's images): each fetched
+ * from the library where it is not there yet, and committed. Returns where the document shows each from, by its key.
+ */
+export async function bringImages(host: Host, l: Libs[number], uri: string, doc: string, images: string[], by?: { name: string; email: string }): Promise<(key: string) => string> {
+  const folder = `${doc}.files/`;
+  const have = new Map<string, string>();
+  for (const p of await host.listFiles()) {
+    if (!p.startsWith(folder)) continue;
+    const name = p.slice(folder.length);
+    const key = /^([A-Z0-9]{8})\.[a-z]+$/.exec(name)?.[1];
+    if (key) have.set(key, p);
+  }
+  const made: { path: string; abs: string; data: Uint8Array }[] = [];
+  for (const key of images) {
+    if (have.has(key) || !l.lib.image) continue;
+    try {
+      const f = await l.lib.image(uri, key);
+      const ext = f ? IMAGE_EXT[f.type] : undefined;
+      if (!f || !ext) continue;
+      const path = `${folder}${key}.${ext}`;
+      made.push({ path, abs: host.resolvePath(path), data: f.bytes });
+      have.set(key, path);
+    } catch (e) {
+      host.log(`could not bring an image of a note: ${(e as Error).message}`);
+    }
+  }
+  if (made.length && (!host.peers || (await host.peers.access(made[0]!.path)).canWrite)) {
+    await host.serial(async () => {
+      await host.requireWritable();
+      return host.makeFiles(made, () => host.commitPaths(made.map((m) => m.path), `Images of a note from ${l.source.label}`, by?.email ? [{ ...by, color: '' }] : []));
+    });
+  }
+  return (key) => (have.has(key) ? relativeTarget(doc, have.get(key)!) : `attachment:${key}`);
 }
 
 /** The writing a source is given: the document's citations by address, each with its item's data. */
@@ -375,10 +414,17 @@ export const referenceLinkRoutes: Route[] = [
     if (!found) throw new HttpError(404, 'None of your libraries switched on has that note.');
     const { l, read, keys } = found;
     if (read.why?.length) throw new HttpError(409, `This note cannot be kept in step with a document: ${read.why.join('; ')}. Copy it into the workspace instead.`);
-    const { title, body: text, titled } = docOfNote(read.markdown);
-    const name = title ?? read.note.title ?? 'Note';
+    const named = docOfNote(read.markdown);
+    const name = named.title ?? read.note.title ?? 'Note';
     const path = pathForTitle(name, '.md', folder, await host.listFiles());
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not add ${path}`);
+    // Its images beside it, once its path is known; the note read again showing them from there.
+    let markdown = read.markdown;
+    if (read.images?.length) {
+      const src = await bringImages(host, l, b.id, path, read.images, who);
+      markdown = (await l.lib.note!(b.id, (u) => keys.get(u) ?? null, { imageSrc: src }))!.markdown;
+    }
+    const { body: text, titled } = docOfNote(markdown);
     const cites = read.cites.some((u) => keys.has(u));
     const header = `---\ntitle: ${JSON.stringify(name)}\n${LINK_FIELD}: ${b.id}\n${cites ? `bibliography: ${relativeTarget(path, DEFAULT_BIBLIOGRAPHY)}\n` : ''}---\n\n`;
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
@@ -390,7 +436,7 @@ export const referenceLinkRoutes: Route[] = [
         return space ? host.commitIntoSpace(space, [path], message, coAuthors) : host.commitPaths([path], message, coAuthors);
       });
     });
-    await keepLink(host, b.id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });
+    await keepLink(host, b.id, { version: read.note.version, base: markdown, titled, ...(who ? { by: who } : {}) });
     said(host, { path, note: b.id, state: 'in-step' });
     send(res, 200, { path });
   }),

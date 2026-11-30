@@ -257,6 +257,28 @@ describe('a new note (0177, step 3: it only adds)', () => {
   });
 });
 
+describe('a note’s images (0177)', () => {
+  it('are fetched where Zotero sends to, without the key; only those the note names; shown where asked', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: '<div data-schema-version="8"><p>A map: <img alt="the river" data-attachment-key="IMG00001"></p></div>' });
+    z.files.set('IMG00001', { bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' });
+    z.files.set('IMG00002', { bytes: new Uint8Array([1]), type: 'image/png' });
+    const lib = zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+    await lib.update();
+    const NOTE = 'http://zotero.org/users/4242/items/NOTE0001';
+    const read = (await lib.note!(NOTE, () => null, { imageSrc: (k) => `notes.md.files/${k}.png` }))!;
+    expect(read.images).toEqual(['IMG00001']);
+    expect(read.why).toEqual([]);
+    expect(read.markdown).toBe('A map: ![the river](notes.md.files/IMG00001.png){data-attachment-key="IMG00001"}\n');
+    const f = await lib.image!(NOTE, 'IMG00001');
+    expect(f).toEqual({ bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' });
+    // The key went to Zotero alone, never where its files are kept.
+    expect(z.fileAsks).toEqual([{ path: '/IMG00001', key: null }]);
+    // An attachment the note does not name is none of its images.
+    expect(await lib.image!(NOTE, 'IMG00002')).toBeNull();
+  });
+});
+
 describe('a note changed (0177, step 3: linking)', () => {
   const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
   const NOTE = 'http://zotero.org/users/4242/items/NOTE0001';

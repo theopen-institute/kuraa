@@ -91,7 +91,7 @@ describe('a Zotero note as Markdown', () => {
       ['<div data-schema-version="9"><p style="text-align: center">centred</p></div>', 'aligned or indented paragraphs'],
       ['<div data-schema-version="9"><p dir="rtl">שלום</p></div>', 'text set right to left'],
       ['<div data-schema-version="9"><table><tbody><tr><td colspan="2"><p>x</p></td></tr></tbody></table></div>', 'merged table cells'],
-      ['<div data-schema-version="9"><p><img data-attachment-key="IMG00001" alt="a map"></p></div>', 'an image'],
+      ['<div data-schema-version="9"><p><img src="https://example.org/map.png" alt="a map"></p></div>', 'an image that is not one of its own attachments'],
       [`<div data-schema-version="9"><p><span class="citation" data-citation="${enc({ citationItems: [{ uris: ['http://zotero.org/users/1/items/GONE0001'] }], properties: {} })}">(Gone, 2001)</span></p></div>`, 'a citation of an item none of your libraries has'],
       ['<p>A note from before Zotero 6</p>', 'a note written by an older editor of Zotero’s'],
       ['<div data-schema-version="11"><p>From a later Zotero</p></div>', 'a note saved by a version of Zotero’s editor this does not know (11)'],
@@ -102,6 +102,17 @@ describe('a Zotero note as Markdown', () => {
     }
     // A citation of an item not known is kept as the text Zotero shows, not dropped.
     expect(noteToMarkdown(cases[4]![0], keyOf).markdown).toContain('(Gone, 2001)');
+  });
+
+  it('keeps its own images, by their attachments’ keys and sizes, shown where it is told, and back the same', () => {
+    const html = '<div data-schema-version="9">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>';
+    const r = noteToMarkdown(html, keyOf, { imageSrc: (key) => `notes.md.files/${key}.png` });
+    expect(r.lost).toEqual([]);
+    expect(r.markdown).toBe('A map: ![the river](notes.md.files/IMG00001.png){data-attachment-key="IMG00001" width=300}\n');
+    expect(markdownToNote(r.markdown, w).html).toBe('<div data-schema-version="8">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>');
+    expect(roundTrip(html, keyOf, w)).toMatchObject({ same: true, why: [] });
+    // One added here, with no attachment of the note's: not sent as the nearest thing.
+    expect(markdownToNote('![a new one](notes.md.files/new.png)\n', w).cannot).toEqual(['an image added here, which Kuraa cannot yet send to Zotero']);
   });
 
   it('reads an empty note as nothing, and writes nothing as an empty note', () => {

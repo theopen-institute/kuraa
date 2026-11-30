@@ -351,12 +351,21 @@ export class ZoteroLibrary implements ReferenceLibrary {
       .sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  async note(id: string, keyOf: (uri: string) => string | null): Promise<ReferenceNoteRead | null> {
+  async image(note: string, key: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!note.startsWith(prefix) || !/^[A-Z0-9]{8}$/.test(key)) return null;
+    // Only an image the note names: its own attachment's file, nothing else of the library.
+    const n = (await this.load()).items[note.slice(prefix.length)];
+    if (n?.t !== 'note' || !n.n?.includes(`data-attachment-key="${key}"`)) return null;
+    return this.api.download(`/${this.library}/items/${key}/file`);
+  }
+
+  async note(id: string, keyOf: (uri: string) => string | null, o: { imageSrc?(key: string): string } = {}): Promise<ReferenceNoteRead | null> {
     const prefix = `http://zotero.org/${this.library}/items/`;
     if (!id.startsWith(prefix)) return null;
     const k = (await this.load()).items[id.slice(prefix.length)];
     if (!k || k.t !== 'note' || typeof k.n !== 'string') return null;
-    const read = noteToMarkdown(k.n, keyOf);
+    const read = noteToMarkdown(k.n, keyOf, o.imageSrc ? { imageSrc: o.imageSrc } : {});
     // Whether it goes to a document and back unchanged: its citations named back by the keys `keyOf` gave them.
     const byKey = new Map(read.cites.map((uri) => [keyOf(uri), uri] as const).filter((e): e is [string, string] => !!e[0]));
     const trip = roundTrip(k.n, keyOf, { uriOf: (key) => byKey.get(key) ?? null });
@@ -367,6 +376,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
       cites: read.cites,
       lost: read.lost,
       why: trip.why,
+      images: read.images,
     };
   }
 

@@ -47,7 +47,7 @@ import { unportablePath } from './files.js';
 import type { Host } from './host.js';
 import { pathForTitle, relativeTarget } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
-import { keepLink, LINK_FIELD } from './reference-links.js';
+import { bringImages, keepLink, LINK_FIELD } from './reference-links.js';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -529,6 +529,12 @@ export const referenceRoutes: Route[] = [
     const coAuthors = by && by.email ? [by] : [];
     for (const p of items.length ? [bib] : []) if (host.peers && !(await host.peers.access(p)).canWrite) throw new NotAllowed(`You may not change ${p}`);
     const keys = new Map<string, string>();
+    // Its path, and its images beside it (fetched and committed first: they queue their own writing).
+    const first = (await l.lib.note!(b.id, () => null))!;
+    const title = first.note.title || 'Note';
+    const path = pathForTitle(title, '.md', folder, await host.listFiles());
+    if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not add ${path}`);
+    const imageSrc = first.images?.length ? await bringImages(host, l, b.id, path, first.images, by?.email ? { name: by.name, email: by.email } : undefined) : undefined;
     const result = await host.serial(async () => {
       await host.requireWritable();
       const add = (entries: CslItem[]) => {
@@ -557,10 +563,7 @@ export const referenceRoutes: Route[] = [
           }
         } else files.push({ path: bib, abs: host.resolvePath(bib), data: entriesText(add([])) });
       }
-      const read = (await l.lib.note!(b.id, (uri) => keys.get(uri) ?? null))!;
-      const title = read.note.title || 'Note';
-      const path = pathForTitle(title, '.md', folder, await host.listFiles());
-      if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not add ${path}`);
+      const read = (await l.lib.note!(b.id, (uri) => keys.get(uri) ?? null, imageSrc ? { imageSrc } : {}))!;
       // The note's first line is the document's title, in its header, as a document's is: not twice.
       const body = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');
       const header = `---\ntitle: ${JSON.stringify(title)}\n${keys.size ? `bibliography: ${relativeTarget(path, bib)}\n` : ''}---\n\n`;

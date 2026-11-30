@@ -153,9 +153,24 @@ function citationText(data: unknown, keyOf: (uri: string) => string | null): str
   return `[${parts.join('; ')}]`;
 }
 
-function rulesFor(keyOf: (uri: string) => string | null): readonly ParseRule[] {
+/** Where a note's image is shown from, by its attachment's key: `attachment:KEY` where nothing else says. */
+export type ImageSrc = (key: string) => string;
+const ATTACHMENT_SRC: ImageSrc = (key) => `attachment:${key}`;
+
+function rulesFor(keyOf: (uri: string) => string | null, imageSrc: ImageSrc = ATTACHMENT_SRC): readonly ParseRule[] {
   const textOf = (s: string) => (s ? Fragment.from(schema.text(s)) : Fragment.empty);
   const zotero: ParseRule[] = [
+    // The note's own image (one of its attachments): an image with the attachment's key, and its size, so it goes back the same.
+    {
+      tag: 'img[data-attachment-key]', node: 'image', priority: 70,
+      getAttrs: (dom) => {
+        const el = dom as Element;
+        const key = el.getAttribute('data-attachment-key') ?? '';
+        if (!/^[A-Z0-9]{8}$/.test(key)) return false;
+        const size = ['width', 'height'].filter((k) => /^\d+$/.test(el.getAttribute(k) ?? '')).map((k) => ` ${k}=${el.getAttribute(k)}`).join('');
+        return { src: imageSrc(key), alt: el.getAttribute('alt') ?? '', title: null, attrs: `{data-attachment-key="${key}"${size}}` };
+      },
+    },
     { tag: 'pre.math', node: 'math_display', priority: 70, preserveWhitespace: 'full', getContent: (dom) => textOf(mathText(dom as Element, '$$')) },
     { tag: 'span.math', node: 'math_inline', priority: 70, getAttrs: (dom) => ({ tex: mathText(dom as Element, '$') }) },
     {
@@ -216,7 +231,7 @@ function lostIn(root: Element, version: number | null, keyOf: (uri: string) => s
     if (styleOf(el)['background-color']) lost.add('coloured table cells');
     if ([...el.children].filter((c) => /^(P|UL|OL|PRE|BLOCKQUOTE|H[1-6])$/.test(c.tagName)).length > 1) lost.add('a table cell of more than one paragraph');
   }
-  for (const el of root.querySelectorAll('img')) if (el) lost.add('an image');
+  for (const el of root.querySelectorAll('img')) if (!/^[A-Z0-9]{8}$/.test(el.getAttribute('data-attachment-key') ?? '')) lost.add('an image that is not one of its own attachments');
   for (const el of root.querySelectorAll('span.citation')) {
     if (!citationText(decode(el.getAttribute('data-citation')), keyOf)) lost.add('a citation of an item none of your libraries has');
   }
@@ -225,7 +240,7 @@ function lostIn(root: Element, version: number | null, keyOf: (uri: string) => s
 }
 
 /** A Zotero note as Pandoc Markdown, with what it cites and holds that a document cannot. */
-export function noteToMarkdown(html: string, keyOf: (uri: string) => string | null): NoteRead {
+export function noteToMarkdown(html: string, keyOf: (uri: string) => string | null, o: { imageSrc?: ImageSrc } = {}): NoteRead {
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
   const wrapper = document.querySelector('body > div[data-schema-version]');
   const root = (wrapper ?? document.body) as unknown as Element;
@@ -239,7 +254,7 @@ export function noteToMarkdown(html: string, keyOf: (uri: string) => string | nu
   }
   const images = [...root.querySelectorAll('img[data-attachment-key]')].map((el) => el.getAttribute('data-attachment-key')!).filter(Boolean);
   const lost = lostIn(root, version, keyOf);
-  const parser = new PMDOMParser(schema, rulesFor(keyOf) as ParseRule[]);
+  const parser = new PMDOMParser(schema, rulesFor(keyOf, o.imageSrc) as ParseRule[]);
   const doc = parser.parse(root as unknown as globalThis.Node);
   const empty = doc.childCount === 1 && doc.firstChild!.type === schema.nodes.paragraph && doc.firstChild!.content.size === 0;
   const box = document.createElement('div');
@@ -304,12 +319,15 @@ export function markdownToNote(markdown: string, w: NoteWriting): NoteWritten {
       }
       case 'citation': return marked(citation(String(node.attrs.text)), node.marks);
       case 'image': {
-        const key = readAttrs(String(node.attrs.attrs || '{}'))?.kv['data-attachment-key'];
+        const a = readAttrs(String(node.attrs.attrs || '{}'))?.kv ?? {};
+        const key = a['data-attachment-key'];
         if (!key) {
-          cannot.add('an image that is not one of the note’s own');
+          cannot.add('an image added here, which Kuraa cannot yet send to Zotero');
           return '';
         }
-        return marked(`<img alt="${escapeAttr(String(node.attrs.alt ?? ''))}" data-attachment-key="${escapeAttr(key)}">`, node.marks);
+        // As Zotero's editor writes images: its alt, its size where it has one, its attachment's key.
+        const size = ['width', 'height'].filter((k) => /^\d+$/.test(a[k] ?? '')).map((k) => ` ${k}="${a[k]}"`).join('');
+        return marked(`<img alt="${escapeAttr(String(node.attrs.alt ?? ''))}"${size} data-attachment-key="${escapeAttr(key)}">`, node.marks);
       }
       case 'raw_inline': cannot.add('text the editor keeps as written (raw)'); return '';
       case 'footnote_ref': case 'inline_note': cannot.add('a footnote'); return '';

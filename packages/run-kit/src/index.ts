@@ -790,6 +790,8 @@ export interface ReferenceNoteRead {
    * would not go back, or a conversion that does not come back the same; none where it can be.
    */
   why?: string[];
+  /** Its images, by the keys the source names them by (Zotero's attachments'), each shown from where `imageSrc` said. */
+  images?: string[];
 }
 
 /** How a document's citations are named at a source, for a note written from it (0177, step 3). */
@@ -834,7 +836,9 @@ export interface ReferenceLibrary {
    * A note read, from the copy (0177, step 3), its citations written with the keys `keyOf` gives for the items'
    * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.
    */
-  note?(id: string, keyOf: (uri: string) => string | null): Promise<ReferenceNoteRead | null>;
+  note?(id: string, keyOf: (uri: string) => string | null, o?: { imageSrc?(key: string): string }): Promise<ReferenceNoteRead | null>;
+  /** The file of one of a note's images (its key as `images` names it), from the source: its bytes and type; null if it has none such. */
+  image?(note: string, key: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**
    * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
    * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,

@@ -222,8 +222,9 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
-another kind, a new folder, or Settings; below them, the search field ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
+Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files (⇧⌘E), Search (⇧⌘F), and what other
+components add; the icon of what is shown, clicked, puts the sidebar away ([0176](docs/decisions/0176-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind, a new folder, or Settings ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
 Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
@@ -252,8 +253,8 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0154](docs/decisions/0154-search-by-words.md)) is the field under the workspace's name: what it finds
-is listed in the files' place until the field is cleared (Escape, or ×: [0156](docs/decisions/0156-the-sidebars-header.md));
+[0154](docs/decisions/0154-search-by-words.md)) is a view in the sidebar's strip: its field, and what it finds
+below it (Escape, or ×, clears the field: [0156](docs/decisions/0156-the-sidebars-header.md), [0176](docs/decisions/0176-the-sidebars-strip-of-views.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](docs/decisions/0157-quick-open.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes

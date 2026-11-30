@@ -1,6 +1,6 @@
 // Search's client half (0089): the workspace's search (0156). Navigation draws
-// its field (the sidebar's, under the workspace's name), and while something is
-// typed in it shows what this finds in the file tree's place; ⇧⌘F puts the
+// its field (the sidebar's, in Search's view in its strip, 0176), and while
+// something is typed in it shows what this finds below it; ⇧⌘F shows it, with the
 // cursor in the field. It was a panel beside the document before.
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';

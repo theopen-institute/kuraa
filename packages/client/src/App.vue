@@ -255,8 +255,9 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
-// The search asked for (⇧⌘F) is in the sidebar: shown for it.
+// The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
+onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
 watch(toolsKey, () => fh.toolsChanged());
 
 // Navigation (0087): a layout places it, views show the files; the core draws
@@ -334,7 +335,7 @@ async function syncOther(id: string) {
 }
 const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
 const navApp: NavigationApp = {
-  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value }),
+  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at) => {
     const box = at.getBoundingClientRect();
@@ -353,12 +354,15 @@ const navApp: NavigationApp = {
   },
   mountSearch: (element, field) => fh.mountSearch(element, field),
   onSearchAsked: (fn) => fh.onSearchAsked(fn),
+  onViewAsked: (fn) => fh.onViewAsked(fn),
   blank: () => blankPage(),
   panelButtons: () => fh.panelButtons.value,
   askPanel: (feature, id) => fh.askPanel(feature, id),
   views: () => views.value.map(({ active, view }) => ({
     key: `${active.feature.id}:${view.id}`,
     label: view.label,
+    icon: view.icon,
+    keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
     mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,

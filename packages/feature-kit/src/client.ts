@@ -80,7 +80,7 @@ export interface ClientFeature {
   /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
-   * finds where the files were (the sidebar: in the file tree's place). The
+   * finds below it (the sidebar: Search's view in its strip, 0176). The
    * first feature in use with one is the workspace's.
    */
   search?: FeatureSearch;
@@ -143,9 +143,12 @@ export interface LayoutContext extends FeatureClientContext {
   /**
    * The open workspace's name (with none open: what to call the list of
    * workspaces), and whether there is a menu of workspaces (workspaceMenu) to
-   * offer: none on a host of one folder alone.
+   * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
+   * a host of one folder alone; none while none is open): steady while its name
+   * settles as it opens, or is changed, so what a layout keeps for it (the view
+   * shown, 0176) is kept by this.
    */
-  workspace(): { name: string; open: boolean; menu: boolean };
+  workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
   /** Be told when the workspace, its connection, the views or the panels' buttons change. Returns how to stop. */
   onChange(fn: () => void): () => void;
@@ -172,8 +175,16 @@ export interface LayoutContext extends FeatureClientContext {
   mountSearch(element: HTMLElement, field: SearchField): () => void;
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
   onSearchAsked(fn: () => void): () => void;
-  /** The navigation views that are on, from every feature, each to draw where the layout chooses. */
-  views(): { key: string; label: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * The navigation views that are on, from every feature, each to draw where the layout chooses; `keys`: those
+   * that show it, where it has any it was given (0176).
+   */
+  views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): the layout shows it, with the
+   * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
+   */
+  onViewAsked(fn: (key: string) => void): () => void;
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
   move(path: string, folder: string): void;
   /**
@@ -208,6 +219,19 @@ export interface NavigationFile {
 export interface NavigationView {
   id: string;
   label: string;
+  /**
+   * Its icon, drawn as a file's is (thin strokes on a 16 by 16 grid): where a layout offers its views as
+   * icons (the sidebar's strip down its left, 0176). Without one, a layout draws the label's first letter.
+   */
+  icon?: FileIcon;
+  /**
+   * Keys that show it (0176), as key bindings write them ('Mod-Shift-e'): a command of its own
+   * (`view:<id>`), which the client binds while the feature is in use (the first to claim keys has
+   * them) and lists on the shortcuts sheet. Without keys it is still a command, to be given keys.
+   */
+  keys?: string;
+  /** What the shortcuts sheet says its keys do: "Show <label>", if not said. */
+  help?: string;
   mount(element: HTMLElement, ctx: NavigationContext): () => void;
   /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
   newItems?(ctx: NavigationContext): FeatureMenuEntry[];

@@ -343,6 +343,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
     searchAskedListeners.add(fn);
     return () => searchAskedListeners.delete(fn);
   }
+  const viewAskedListeners = new Set<(key: string) => void>();
+  /** A navigation view's keys pressed (0176): navigation shows it, by `feature:view`. */
+  function askView(key: string) {
+    for (const fn of [...viewAskedListeners]) {
+      try {
+        fn(key);
+      } catch (e) {
+        console.error('[kuraa] a component failed on a view being asked for', e);
+      }
+    }
+  }
+  function onViewAsked(fn: (key: string) => void): () => void {
+    viewAskedListeners.add(fn);
+    return () => viewAskedListeners.delete(fn);
+  }
   /** What the search finds for what is in the field, drawn into an element; how to take it down. */
   function mountSearch(element: HTMLElement, field: SearchField): () => void {
     const s = search.value;
@@ -383,6 +398,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const editorCommands = computed(() => commands.value.filter((c) => c.about === 'editor' && c.keys));
   function runCommand(c: BoundCommand) {
     if (c.search) askSearch();
+    else if (c.view) askView(`${c.feature}:${c.view}`);
     else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
     else if (c.about === 'document' && !o.documentShown()) return;
@@ -401,6 +417,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       e.preventDefault();
       if (c.search) {
         askSearch();
+      } else if (c.view) {
+        askView(`${c.feature}:${c.view}`);
       } else if (c.panel) {
         const spec = findPanel(c.feature, c.panel);
         if (panelOpen(c.feature, c.panel) && spec?.toggle !== false) closePanel(c.feature, c.panel);
@@ -535,7 +553,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
-    search, askSearch, onSearchAsked, mountSearch,
+    search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
     layout, fallback, views, folderViews,

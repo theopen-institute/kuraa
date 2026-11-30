@@ -4,9 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./note": "./src/note.ts"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa/format-pandoc": "workspace:*",
+    "@kuraa/run-kit": "workspace:*",
+    "linkedom": "^0.18.15",
+    "prosemirror-model": "^1.25.13"
   }
 }

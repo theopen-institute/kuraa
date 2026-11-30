@@ -484,3 +484,38 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   await expect(rows).toHaveCount(121);
   await expect(library.getByTestId('library-end')).toHaveCount(0);
 });
+
+test('the Library without a key, or with every library off, links to where that is set: the source’s own settings under Components (0183)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key?source=refs`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Reference libraries to browse your library here.');
+
+  // The link: Settings at Components, its Reference libraries tab, Refs' own settings open, where the key goes.
+  await library.getByTestId('library-open-settings').click();
+  const panel = page.getByTestId('subpanel-references:refs');
+  await expect(panel.getByTestId('references-key')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('subpanel-title')).toHaveText('Refs');
+  await panel.getByTestId('references-key').fill(KEY);
+  await panel.getByTestId('references-connect').click();
+  await expect(panel.getByTestId('references-account')).toContainText('the key of ana');
+
+  // Every library switched off there: the Library says so, its link going back to the same place.
+  await panel.getByTestId('references-on:lib/1').uncheck();
+  await panel.getByTestId('references-on:lib/2').uncheck();
+  await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
+  await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('kind:references')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');
+  await library.getByTestId('library-open-settings').click();
+  await panel.getByTestId('references-on:lib/1').check();
+  await panel.getByTestId('references-on:lib/2').check();
+  await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(library.getByTestId('library-choose')).toBeVisible();
+});

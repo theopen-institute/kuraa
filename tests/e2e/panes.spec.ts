@@ -1,4 +1,4 @@
-// The main area's panes (docs/decisions/0178-panes-and-tabs.md): tabs along each pane's top while there are several (0183), a click in the file tree
+// The main area's panes (docs/decisions/0178-panes-and-tabs.md): tabs along each pane's top while there are several (0184), a click in the file tree
 // opening a preview the next click takes the place of, kept once written in or double-clicked; a pane split (⌘', its
 // button), a file opened to the side; tabs dragged to another pane or to a new pane at a side of one, and files from
 // the file tree too; each pane written in, the open document the active pane's; dividers dragged; the panes as they

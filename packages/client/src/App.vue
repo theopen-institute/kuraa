@@ -39,12 +39,12 @@ import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
-import type { SettingsSection } from './settingsSections.js';
+import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import type { MatchTarget } from './docActions.js';
+import { keepingFields, type MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -213,6 +213,7 @@ const fh = useFeatureHost({
   },
   showFolder: (folder, view) => showFolder(folder, view),
   showPage: (feature, page, arg) => showPage(feature, page, arg),
+  openSettings: (place) => openSettingsAt(place),
   shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
@@ -592,7 +593,10 @@ async function restoreVersion() {
     ? await askConfirm(S.versions.restoreAsk(date), S.versions.restore)
     : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
   if (!ok || viewing.value !== v) return;
-  if (!editor.value?.replaceText(v.text)) {
+  // What components keep through a restore as it is now (0182: the document's id, which links name it by).
+  const now = editor.value?.text();
+  const text = type.value && now != null ? keepingFields(type.value, v.text, now, fh.restoreKeeps()) : v.text;
+  if (!editor.value?.replaceText(text)) {
     notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
     return;
   }
@@ -684,10 +688,19 @@ async function switchWorkspace(id: string) {
  */
 const settingsOpen = ref(false);
 const settingsSection = ref<SettingsSection>('you');
+/** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
+const settingsAt = shallowRef<ComponentsPlace | null>(null);
 function openSettings(section?: SettingsSection) {
   docMenu.value = null;
   if (section) settingsSection.value = section;
+  settingsAt.value = null;
   settingsOpen.value = true;
+}
+/** Settings at a place (0183): a section, or in Components a kind's tab and one component's own settings. */
+function openSettingsAt(place: SettingsPlace) {
+  const { section, ...at } = place;
+  openSettings(section);
+  if (section === 'components') settingsAt.value = at;
 }
 /** ⌘,: Settings, at what is in front of you: the open document, else the workspace. */
 function openSettingsHere() {
@@ -2109,6 +2122,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :shell="shell"
       :settings="settings"
       :section="settingsSection"
+      :at="settingsAt"
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"

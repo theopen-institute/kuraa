@@ -1,6 +1,6 @@
 # 0178 · Panes and tabs
 
-**Status: built** (its tabs drawn only while there are several: [0183](0183-tabs-only-when-there-are-several.md)). The main area is **panes**, split as people like, side by side and one over the other, each with
+**Status: built** (its tabs drawn only while there are several: [0184](0184-tabs-only-when-there-are-several.md)). The main area is **panes**, split as people like, side by side and one over the other, each with
 **tabs** along its top. Any pane is the main one while it is the one worked in: the open document is the **active
 pane**'s, and menus, panels and keys are about it. A part of the core, not a component.
 

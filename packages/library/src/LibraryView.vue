@@ -12,6 +12,7 @@ import { browserStorage } from '@kuraa/feature-kit/client';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import NoteList from './NoteList.vue';
+import SettingsNote from './SettingsNote.vue';
 import { lastDocument } from './store.js';
 import { S } from './strings.js';
 
@@ -50,6 +51,8 @@ const failed = ref<string | null>(null);
 /** The library shown, as `source library`. */
 const chosen = ref<string>(kept().library ?? '');
 const libraries = computed(() => (sources.value ?? []).flatMap((s) => s.libraries.map((l) => ({ value: `${s.id} ${l.id}`, source: s, library: l }))));
+/** The sources your key is added to. */
+const withKey = computed(() => (sources.value ?? []).filter((s) => s.account));
 const shown = computed(() => libraries.value.find((l) => l.value === chosen.value) ?? libraries.value[0] ?? null);
 
 const collections = shallowRef<ReferenceCollectionView[]>([]);
@@ -285,8 +288,9 @@ function who(names: string[]): string {
     <p v-if="!refs" class="library-note">{{ S.noSource }}</p>
     <template v-else-if="sources">
       <p v-if="!sources.length" class="library-note" data-testid="library-empty">{{ S.noSource }}</p>
-      <p v-else-if="!sources.some((s) => s.account)" class="library-note" data-testid="library-empty">{{ S.noKey(sources.map((s) => s.label).join(' or ')) }}</p>
-      <p v-else-if="!libraries.length" class="library-note" data-testid="library-empty">{{ S.allOff }}</p>
+      <!-- Where the key is added, or the libraries switched on: a link to there (0183), at the source's own settings where there is one. -->
+      <SettingsNote v-else-if="!sources.some((s) => s.account)" :ctx="ctx" :text="S.noKey(sources.map((s) => s.label).join(' or '))" :source="sources.length === 1 ? sources[0]!.id : null" />
+      <SettingsNote v-else-if="!libraries.length" :ctx="ctx" :text="S.allOff" :source="withKey.length === 1 ? withKey[0]!.id : null" />
       <template v-else-if="shown">
         <div class="library-head">
           <select v-if="libraries.length > 1" v-model="chosen" class="library-choose" :aria-label="S.library" data-testid="library-choose">

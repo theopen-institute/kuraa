@@ -6,6 +6,32 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
 
 /**
+ * A past version's text with some header fields as the document has them now
+ * (0182: its `document-id`, which links to it name it by): what restoring it
+ * puts in place. Only a field the document has now, and the version had
+ * otherwise or not at all; the version's text as it is where either header
+ * cannot be read as fields, or the field cannot be written into it.
+ */
+export function keepingFields(type: DocumentType, past: string, now: string, fields: readonly string[]): string {
+  const header = type.header;
+  if (!header || !fields.length) return past;
+  const has = header.read(now);
+  const had = header.read(past);
+  if (!has || !had) return past;
+  const kept: Record<string, unknown> = {};
+  for (const f of fields) {
+    if (!(f in has) || has[f] === null || has[f] === undefined) continue;
+    if (JSON.stringify(has[f]) !== JSON.stringify(had[f])) kept[f] = has[f];
+  }
+  if (!Object.keys(kept).length) return past;
+  try {
+    return header.write(past, kept);
+  } catch {
+    return past;
+  }
+}
+
+/**
  * A transaction that makes the document read as `text`, changing only what
  * differs (the blocks before and after a change stay as they are, with
  * everyone's cursors in them). Null if it already does.

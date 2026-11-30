@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
@@ -50,6 +50,8 @@ export interface FeatureHostOptions {
   /** A feature's page in the main area (0179), and the one shown. */
   showPage?(feature: string, page: string, arg: Json): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
+  /** Settings, opened at a place (0183). */
+  openSettings?(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
@@ -236,6 +238,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     showFolder: (folder, view) => o.showFolder?.(folder, view) ?? false,
     showPage: (feature, page, arg) => o.showPage?.(feature, page, arg) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
+    openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
     typeOf: (p) => o.typeOf(p),
@@ -539,6 +542,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
+  /** Header fields a past version restored keeps as they are now (0182), as the features in use say. */
+  function restoreKeeps(): string[] {
+    return [...new Set(features.value.flatMap((f) => f.feature.restoreKeeps ?? []))];
+  }
   /** A link followed in a document, offered to the features first (0182): whether one took it. */
   function openLink(href: string, from: string | null): boolean {
     for (const f of features.value) {
@@ -634,7 +641,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink,
+    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps,
     layout, fallback, views, folderViews, pages,
   };
 }

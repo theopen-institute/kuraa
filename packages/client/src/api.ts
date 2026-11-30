@@ -3,6 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -159,6 +160,23 @@ export interface PeopleInfo {
   formerServers?: { key: string; name: string }[];
   /** The latest removals (0072): people taken out, computers dropped, servers removed (0099); who has confirmed each so far. */
   removals?: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
+}
+
+/** One library a reference key reaches (0177), and what it may do there. */
+export interface ReferenceLibraryInfo { id: string; name: string; read: boolean; notes: boolean; write: boolean }
+/** A library your key reaches, whether @ searches it, and this computer's copy of it (while it is on). */
+export interface YourReferenceLibrary extends ReferenceLibraryInfo {
+  on: boolean;
+  copy: { updated: string | null; size: number; problem: string | null } | null;
+}
+/** Whose a reference key is, and what it reaches: never the key itself. */
+export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
+export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }
+/** The reference sources the host's components bring (Zotero), whose key each has here, and its libraries. */
+export interface ReferencesInfo {
+  /** Keys are added here: the host manages its person (0047). */
+  canConnect: boolean;
+  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null }[];
 }
 
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */
@@ -359,6 +377,65 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
+  references() { return this.json<ReferencesInfo>('/api/references'); }
+  connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
+  disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
+  /** A library your key reaches switched on (searched when you type @) or off. */
+  setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
+  updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
+  searchReferences(q: string, file: string | null, limit = 8) {
+    return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
+  }
+  cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>('/api/references/cite', { method: 'POST', body: JSON.stringify({ item, file: file ?? '', by }) }); }
+  /** Browsing a library (0177, step 2): its collections, a page of its items, one item, what the workspace cites. */
+  referenceCollections(source: string, library: string) {
+    return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`/api/references/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
+  }
+  referenceItems(source: string, library: string, q: { collection?: string | null; text?: string; sort?: string; start: number; limit: number }) {
+    const p = new URLSearchParams({ source, library, start: String(q.start), limit: String(q.limit) });
+    if (q.collection) p.set('collection', q.collection);
+    if (q.text) p.set('q', q.text);
+    if (q.sort) p.set('sort', q.sort);
+    return this.json<{ total: number; items: ReferenceListItem[] }>(`/api/references/items?${p}`);
+  }
+  referenceItem(id: string) { return this.json<ReferenceItemView>(`/api/references/item?id=${encodeURIComponent(id)}`); }
+  citedReferences() { return this.json<{ cited: CitedEntryView[] }>('/api/references/cited'); }
+  /** Notes (0177, step 3): an item's, one read, one copied into the workspace. */
+  referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
+  async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
+  referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
+  copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
+    return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+  }
+  newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
+    return this.json<{ note: ReferenceNoteView; linked: string | null }>('/api/references/note/new', { method: 'POST', body: JSON.stringify({ item, file, by }) });
+  }
+  /** Linked documents (0177, step 3): one made from a note, how each stands (kept in step first, `now`), one unlinked. */
+  linkReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
+    return this.json<{ path: string; already?: boolean }>('/api/references/note/link', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+  }
+  async referenceLinks(now = false) {
+    return (await this.json<{ links: ReferenceLinkView[] }>(now ? '/api/references/links/sync' : '/api/references/links', now ? { method: 'POST', body: '{}' } : undefined)).links;
+  }
+  async unlinkReferenceNote(path: string, by: { name: string; email: string }) {
+    await this.json<{ ok: boolean }>('/api/references/links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
+  }
+  async takeOverReferenceLink(path: string, by: { name: string; email: string }) {
+    return (await this.json<{ links: ReferenceLinkView[] }>('/api/references/links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) })).links;
+  }
+  /** A note edited in place (0177, step 3): read to edit, what was typed sent, a key for an item cited in it. */
+  editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`/api/references/note/edit?id=${encodeURIComponent(id)}`); }
+  saveReferenceNote(id: string, text: string, base: string, version: number) {
+    return this.json<ReferenceNoteSaved>('/api/references/note/save', { method: 'POST', body: JSON.stringify({ id, text, base, version }) });
+  }
+  async referenceNoteKey(item: string) { return (await this.json<{ key: string }>(`/api/references/note/key?item=${encodeURIComponent(item)}`)).key; }
+  linkDocumentToNote(id: string, path: string, by: { name: string; email: string }) {
+    return this.json<{ path: string }>('/api/references/note/link-document', { method: 'POST', body: JSON.stringify({ id, path, by }) });
+  }
+  updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
+    return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });
+  }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
   revokeKey(key: string) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key }) }); }

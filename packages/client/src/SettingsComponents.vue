@@ -1,6 +1,6 @@
 <script lang="ts">
 export type ComponentsAvailable = { n: number; level: 'host' | 'workspace' | 'you' };
-type Kind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs';
+type Kind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references';
 /** The kind shown last, kept while the window is open (Settings closed and opened again shows it). */
 let lastKind: Kind | null = null;
 </script>
@@ -27,10 +27,10 @@ let lastKind: Kind | null = null;
 // them at is said to the window, for the list (`available`): to the host's owner,
 // every one the host has; to whoever may change the workspace's settings, those
 // on for the host; to anyone else, those on for them.
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import type { FeatureStatus } from '@kuraa/feature-kit/client';
-import type { ComponentsInfo, HostApi, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
+import type { ComponentsInfo, HostApi, ReferencesInfo, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { megabytes } from './labels.js';
@@ -39,6 +39,8 @@ import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import SyncsSection from './SyncsSection.vue';
+import ReferencesSection from './ReferencesSection.vue';
+import { REFERENCES_CHANGED } from './workspaceFiles.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -69,9 +71,10 @@ const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // ── Subpanels: a sync's settings for the workspace, a feature's for the workspace or for you.
-type Sub = { kind: 'sync' | 'workspace' | 'you'; id: string };
+type Sub = { kind: 'sync' | 'references' | 'workspace' | 'you'; id: string };
 const sub = ref<Sub | null>(null);
-const subPart = computed(() => (sub.value && sub.value.kind !== 'sync' ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
+const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
+const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
 const subPanel = computed(() => {
   const s = sub.value;
   const part = subPart.value;
@@ -81,7 +84,7 @@ const subPanel = computed(() => {
 });
 // A subpanel whose feature went out of use (turned off meanwhile) closes.
 watch(subPart, (p) => {
-  if (sub.value && sub.value.kind !== 'sync' && !p) sub.value = null;
+  if (featureSub(sub.value) && !p) sub.value = null;
 });
 
 // ── Syncs (the online copy): each one's settings, for the open workspace.
@@ -93,7 +96,29 @@ watch(() => props.api, (api) => {
   }, () => undefined);
 }, { immediate: true });
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
-const subTitle = computed(() => subSync.value?.label ?? subPanel.value?.label ?? '');
+
+// ── Reference libraries (0177): your key for each, and which of its libraries are searched, in a subpanel (yours alone).
+const references = shallowRef<ReferencesInfo | null>(null);
+function loadReferences() {
+  const api = props.api;
+  api.references().then((r) => {
+    if (api === props.api) references.value = r;
+  }, () => undefined);
+}
+watch(() => props.api, () => {
+  references.value = null;
+  loadReferences();
+}, { immediate: true });
+// A key added or a library switched in the subpanel (ReferencesSection says so) shows in its row.
+onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
+onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
+const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
+const subTitle = computed(() => subSync.value?.label ?? subReferences.value?.label ?? subPanel.value?.label ?? '');
+/** What a source's row says: whose key is here, and how many of its libraries are searched. */
+function referencesAbout(s: ReferencesInfo['sources'][number]): string {
+  if (!s.account) return S.components.referencesNoKey;
+  return S.components.referencesYours(s.account.name, s.account.libraries.filter((l) => l.on).length, s.account.libraries.length);
+}
 
 // ── What the host runs: its components, and the tools it downloads.
 const components = shallowRef<ComponentsInfo | null>(null);
@@ -199,6 +224,7 @@ const kinds = computed(() => {
     ['environments', c?.environments.length ?? 0],
     ['tools', tools.value?.tools.length ?? 0],
     ['syncs', syncs.value.length],
+    ['references', references.value?.sources.length ?? 0],
   ];
   return all.filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, label: S.components.kinds[id] }));
 });
@@ -209,7 +235,7 @@ const available = computed<ComponentsAvailable | null>(() => {
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
   // Beneath the host: what it has on (the environment in use; every tool and sync, each there when needed).
   const below = c.formats.filter((t) => t.on).length + c.engines.filter((e) => e.on).length
-    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length;
+    + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (references.value?.sources.length ?? 0);
   if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.filter((x) => x.host).length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
@@ -249,6 +275,7 @@ const columns = computed<Level[]>(() => {
     case 'formats': return owner.value ? ['host', 'editing'] : ['editing'];
     case 'features': return owner.value ? ['host', 'workspace'] : ['workspace', 'you'];
     case 'syncs': return ['workspace'];
+    case 'references': return ['you'];
     default: return ['host'];
   }
 });
@@ -270,6 +297,10 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
       <section v-if="sub.kind === 'sync'" class="settings-part" :data-testid="`subpanel-sync:${sub.id}`">
         <p class="pref-note">{{ S.components.syncFor(workspaceName ?? '') }}</p>
         <SyncsSection :api="api" :only="sub.id" />
+      </section>
+      <section v-else-if="sub.kind === 'references'" class="settings-part" :data-testid="`subpanel-references:${sub.id}`">
+        <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
+        <ReferencesSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
         <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : S.components.featureSettingsYou }}</p>
@@ -544,6 +575,24 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     :title="workspaceName ? S.components.syncFor(workspaceName) : S.components.syncNoWorkspace"
                     :data-testid="`sync-settings:${x.id}`"
                     @click="sub = { kind: 'sync', id: x.id }"
+                  >{{ S.components.syncSettings }}</button>
+                </td>
+              </tr>
+            </tbody>
+
+            <!-- Reference libraries (0177): your key, and which libraries are searched, in a subpanel (yours alone). -->
+            <tbody v-else-if="shown === 'references'">
+              <tr v-for="x in references?.sources ?? []" :key="x.id" class="component-row" :data-testid="`component-references:${x.id}`">
+                <td class="component-text">
+                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                  <span class="component-about">{{ referencesAbout(x) }}</span>
+                </td>
+                <td class="component-cell">
+                  <button
+                    type="button"
+                    class="component-action"
+                    :data-testid="`references-settings:${x.id}`"
+                    @click="sub = { kind: 'references', id: x.id }"
                   >{{ S.components.syncSettings }}</button>
                 </td>
               </tr>

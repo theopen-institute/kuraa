@@ -21,30 +21,35 @@ export interface BoundCommand {
   note?: string;
   /** The panel it opens, if it is a panel's. */
   panel?: string;
-  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field. */
+  /** Its search's (0156: `search`): its keys put the cursor in navigation's search field (the sidebar's Search, 0176). */
   search?: true;
+  /** A navigation view's (0176: `view:<id>`): its keys show the view, by its id. */
+  view?: string;
   /** Done (a menu item, or its keys). For an `editor` command, the open document's FeatureEditor does it instead. */
   run?(): void;
 }
 
 /**
  * A feature's commands: its own, one for each of its panels (`panel:<id>`,
- * opening it), and its search's (`search`, 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own
- * commands are done with it.
+ * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), and its search's (`search`,
+ * 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own commands are done with it.
  */
 export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext): BoundCommand[] {
   const id = feature.id;
-  const own: BoundCommand[] = (feature.commands ?? []).filter((c) => !c.id.startsWith('panel:')).map((c) => ({
+  const own: BoundCommand[] = (feature.commands ?? []).filter((c) => !c.id.startsWith('panel:') && !c.id.startsWith('view:')).map((c) => ({
     feature: id, id: c.id, label: c.label, keys: c.keys, about: c.about ?? 'workspace', group, help: c.help ?? c.label, note: c.note,
     run: c.run && ctx ? () => c.run!(ctx) : undefined,
   }));
   const panels: BoundCommand[] = (feature.panels ?? []).map((p) => ({
     feature: id, id: `panel:${p.id}`, label: p.label, keys: p.keys, about: p.about === 'document' ? 'document' : 'workspace', group, help: p.help ?? p.label, panel: p.id,
   }));
+  const views: BoundCommand[] = (feature.views ?? []).map((v) => ({
+    feature: id, id: `view:${v.id}`, label: v.label, keys: v.keys, about: 'workspace', group, help: v.help ?? `Show ${v.label}`, view: v.id,
+  }));
   const search: BoundCommand[] = feature.search ? [{
     feature: id, id: 'search', label: feature.search.placeholder, keys: feature.search.keys, about: 'workspace', group, help: feature.search.help ?? feature.search.placeholder, search: true,
   }] : [];
-  return [...own, ...panels, ...search];
+  return [...own, ...panels, ...views, ...search];
 }
 
 /** Keys no feature may take: the app's own, and those the editor modules (that are on) list. */

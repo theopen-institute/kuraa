@@ -69,6 +69,47 @@ export interface EditorContext {
   path?: string;
   /** The workspace's files, as the document reaches them: absent where there is no host to ask. */
   files?: WorkspaceFiles;
+  /** The reference libraries of the person typing (decision 0177): absent where there is no host to ask. */
+  references?: EditorReferences;
+}
+
+/**
+ * What an item of a reference library dragged from a panel carries (0177, step 2): its address, under this type.
+ * An editor that cites takes the drop where it lands, as `EditorReferences.onInsert` does at the cursor.
+ */
+export const REFERENCE_DRAG_TYPE = 'application/x-kuraa-reference';
+
+/** An item of a reference library, as a picker shows it. */
+export interface ReferenceMatch {
+  /** Its address in the library, which never changes. */
+  id: string;
+  /** The citation key it says it has, if any (the key it gets may differ: see `cite`). */
+  key: string | null;
+  /** Family names, in order. */
+  authors: string[];
+  year: string;
+  title: string;
+  /** The library it is in, given where matches come from more than one. */
+  library?: string;
+}
+
+/**
+ * The reference libraries of the person typing (0177: Zotero), through the host, with their own key: every
+ * library it reaches that they have not switched off. `file` is the bibliography a document cites from (a
+ * CSL JSON file, from the workspace's top); null for `references.json` at the workspace's top.
+ */
+export interface EditorReferences {
+  /** Items matching what was typed, less those `file` already holds; the source's name; why none, if none can be. */
+  search(text: string, file: string | null): Promise<{ label: string; items: ReferenceMatch[]; reason?: string }>;
+  /** Put an item in the bibliography: the key it has there (kept if it was there already), and that file. Rejects with words to show. */
+  cite(id: string, file: string | null): Promise<{ key: string; file: string }>;
+  /**
+   * Be asked to cite an item where the cursor is (from a panel browsing a library, 0177 step 2): `insert` does it,
+   * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
+   * had focus (ms; 0 never), so the one last written in is asked. Returns how to stop. Absent in a core from
+   * before it.
+   */
+  onInsert?(insert: (id: string) => Promise<boolean>, lastFocused: () => number): () => void;
 }
 
 /**

@@ -1,20 +1,21 @@
 <script setup lang="ts">
-// The sidebar (0087): a layout, down the left of the window. Its header (0156):
-// the connection light, the workspace's name as a heading (the core's menu of
-// workspaces), and at the row's end ＋, a new document, with ▾ for the core's
-// menu (new files and folders, what the views add, Settings); below, the
-// workspace's search field, the header's width. Before the row's buttons, one
-// that puts the sidebar away (0168), seen when the sidebar is pointed at. Below, the navigation views that
-// are on: with more than one, a row of their names chooses one, remembered for
-// you in this browser, by workspace. While something is typed in the search
-// field, what the search finds is there instead. A file dragged onto the header
-// goes to the top level.
+// The sidebar (0087): a layout, down the left of the window. Its header (0156),
+// the sidebar's width: the connection light, the workspace's name as a heading
+// (the core's menu of workspaces), and at the row's end ＋, a new document, with
+// ▾ for the core's menu (new files and folders, what the views add, Settings).
+// Before the row's buttons, one that puts the sidebar away (0168), seen when the
+// sidebar is pointed at. Below it, down the far left, a strip of icons (0176):
+// the navigation views that are on, and Search, one shown at a time beside it,
+// the choice remembered for you in this browser, by workspace. Search's view is
+// its field, and what the search finds for what is typed there. A file dragged
+// onto the header goes to the top level.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { browserStorage, type LayoutContext, type SearchField } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 import ConnectionLight from './ConnectionLight.vue';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
+import type { FileIcon as FileIconType } from '@kuraa/kernel';
 import ViewMount from './ViewMount.vue';
 
 const props = defineProps<{ ctx: LayoutContext }>();
@@ -33,28 +34,83 @@ const stop = ctx.onChange(() => {
   buttons.value = ctx.panelButtons();
   search.value = ctx.search();
   const next = ctx.views();
-  if (next.map((v) => v.key).join('|') !== views.value.map((v) => v.key).join('|')) views.value = next;
+  const sig = (list: typeof next) => list.map((v) => `${v.key} ${v.keys ?? ''}`).join('|');
+  if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = ctx.newMenuOpen();
 });
 onBeforeUnmount(stop);
 
-// The view shown: the one chosen for this workspace, else the first.
+// The strip (0176): the views, and Search second (after the first view, the file tree), as a code editor has them.
+// Views are keyed `feature:view`; Search's key has no colon, so it is never a view's.
+const SEARCH = 'search';
+type Item = { key: string; label: string; icon?: FileIconType; keys?: string; search?: true };
+const items = computed<Item[]>(() => {
+  if (!workspace.value.open) return [];
+  const list: Item[] = views.value.map((v) => ({ key: v.key, label: v.label, icon: v.icon, keys: v.keys }));
+  if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, keys: search.value.keys, search: true });
+  return list;
+});
+/** Search's icon in the strip: a magnifier, as in its field. */
+const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
+
+// The view shown: the one chosen for this workspace, else the first. Kept by the workspace's id where it has one,
+// as its name settles while it opens (a choice made then, ⇧⌘F's too, would be lost re-read for the name it settles on).
 const VIEW_KEY = 'kuraa:sidebar-view';
-const storageKey = () => `${VIEW_KEY}:${workspace.value.name}`;
+const workspaceKey = () => workspace.value.id ?? workspace.value.name;
+const storageKey = () => `${VIEW_KEY}:${workspaceKey()}`;
 const chosen = ref<string | null>(null);
 const readChosen = () => {
   chosen.value = browserStorage().local.get(storageKey());
 };
 readChosen();
-watch(() => workspace.value.name, readChosen);
+watch(workspaceKey, readChosen);
+const current = computed(() => items.value.find((i) => i.key === chosen.value) ?? items.value[0] ?? null);
+const searchShown = computed(() => current.value?.key === SEARCH);
+/** The view drawn: the one chosen, else the first; with Search chosen, kept as it was beneath, for coming back to. */
 const shown = computed(() => views.value.find((v) => v.key === chosen.value) ?? views.value[0] ?? null);
 function choose(key: string) {
   chosen.value = key;
   browserStorage().local.set(storageKey(), key);
 }
+// The strip's keys, as a list of tabs: ↑ and ↓ (and Home, End) go from one to the next, showing it; the strip takes
+// the focus once, at the one shown.
+const strip = useTemplateRef<HTMLElement>('strip');
+/** An icon clicked: its view shown; the one already shown, the sidebar put away (0168), as code editors do. */
+function clicked(key: string) {
+  if (key === current.value?.key) ctx.hideNavigation();
+  else choose(key);
+}
+/** An icon's tooltip: its name, and its keys. */
+const tip = (it: Item) => (it.keys ? `${it.label} (${ctx.keyLabel(it.keys)})` : it.label);
+// A view asked for by its keys (⇧⌘E, the files'): shown, with the focus in it (the tree's row that takes it, else the
+// first thing that does). After the page is drawn again: the sidebar, put away, is shown again for it first.
+const files = useTemplateRef<HTMLElement>('files');
+const stopViewAsked = ctx.onViewAsked((key) => {
+  if (!views.value.some((v) => v.key === key)) return;
+  choose(key);
+  void nextTick(() => {
+    const el = files.value;
+    const to = el?.querySelector<HTMLElement>('[tabindex="0"]') ?? el?.querySelector<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
+    to?.focus();
+  });
+});
+onBeforeUnmount(stopViewAsked);
+function stripKey(e: KeyboardEvent) {
+  const list = items.value;
+  const at = list.findIndex((i) => i.key === current.value?.key);
+  const to = e.key === 'ArrowDown' ? (at + 1) % list.length
+    : e.key === 'ArrowUp' ? (at - 1 + list.length) % list.length
+    : e.key === 'Home' ? 0
+    : e.key === 'End' ? list.length - 1
+    : -1;
+  if (to < 0 || !list[to]) return;
+  e.preventDefault();
+  choose(list[to].key);
+  void nextTick(() => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
+}
 
-// The search field (0156): what is typed is the search's query; while there is any, what it finds is shown in the
-// files' place (the files kept as they were beneath, for when it is cleared).
+// The search field (0156), at the top of Search's view (0176): what is typed is the search's query; while there is
+// any, what it finds is shown below it. What is typed is kept while another view is shown.
 const query = ref('');
 const input = useTemplateRef<HTMLInputElement>('input');
 const queryListeners = new Set<() => void>();
@@ -81,18 +137,19 @@ const field: SearchField = {
     return () => downListeners.delete(fn);
   },
 };
-const searching = computed(() => !!search.value && workspace.value.open && query.value.trim() !== '');
+const searching = computed(() => searchShown.value && !!search.value && query.value.trim() !== '');
 const mountResults = (el: HTMLElement) => ctx.mountSearch(el, field);
-// Its keys (⇧⌘F): the cursor in the field, what is there chosen.
+// Its keys (⇧⌘F): Search shown, the cursor in its field, what is there chosen.
 // After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
 const stopAsked = ctx.onSearchAsked(() => {
+  choose(SEARCH);
   void nextTick(() => {
     input.value?.focus();
     input.value?.select();
   });
 });
 onBeforeUnmount(stopAsked);
-/** Escape: what is typed cleared, the files again; with nothing typed, out of the field. */
+/** Escape: what is typed cleared; with nothing typed, out of the field. */
 function escape() {
   if (query.value) query.value = '';
   else input.value?.blur();
@@ -188,44 +245,67 @@ onBeforeUnmount(() => stopDrop());
           </span>
         </template>
       </div>
-      <!-- The workspace's search (0156): what it finds is shown below, where the files are. -->
-      <label v-if="workspace.open && search" class="sidebar-search" :title="search.hint">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.5 10.5 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-        <input
-          ref="input"
-          v-model="query"
-          type="search"
-          :placeholder="search.placeholder"
-          :aria-label="search.placeholder"
-          :aria-keyshortcuts="search.keys ? ctx.keyLabel(search.keys) : undefined"
-          spellcheck="false"
-          autocomplete="off"
-          data-testid="search-input"
-          @keydown.esc.prevent="escape"
-          @keydown.down="down"
-        >
-        <kbd v-if="search.keys && !query" aria-hidden="true">{{ ctx.keyLabel(search.keys) }}</kbd>
-        <button v-if="query" type="button" class="sidebar-search-clear" :title="S.clearSearch" :aria-label="S.clearSearch" data-testid="search-clear" @click="clear">
-          <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-        </button>
-      </label>
     </div>
-    <ViewMount v-if="searching" class="sidebar-view sidebar-results" :mount="mountResults" />
-    <div v-show="!searching" class="sidebar-files">
-      <div v-if="views.length > 1" class="sidebar-views" role="tablist" :aria-label="S.views">
+    <div class="sidebar-body">
+      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one alone, none. -->
+      <div
+        v-if="items.length > 1"
+        ref="strip"
+        class="sidebar-strip"
+        role="tablist"
+        aria-orientation="vertical"
+        :aria-label="S.views"
+        data-testid="sidebar-strip"
+        @keydown="stripKey"
+      >
         <button
-          v-for="v in views"
-          :key="v.key"
+          v-for="it in items"
+          :key="it.key"
           type="button"
           role="tab"
-          :aria-selected="v.key === shown?.key"
-          :class="{ active: v.key === shown?.key }"
-          :data-testid="`sidebar-view:${v.key}`"
-          @click="choose(v.key)"
-        >{{ v.label }}</button>
+          :aria-selected="it.key === current?.key"
+          :aria-label="it.label"
+          :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
+          :tabindex="it.key === current?.key ? 0 : -1"
+          :title="tip(it)"
+          :class="{ active: it.key === current?.key }"
+          :data-testid="`sidebar-view:${it.key}`"
+          @click="clicked(it.key)"
+        >
+          <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
+          <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
+        </button>
       </div>
-      <ViewMount v-if="shown" :key="shown.key" class="sidebar-view" :mount="shown.mount" />
-      <div v-else class="sidebar-view" />
+      <div class="sidebar-main">
+        <!-- Search's view (0176): its field (0156), and below, while something is typed, what it finds. -->
+        <div v-if="searchShown && search" class="sidebar-search-view" role="tabpanel" :aria-label="search.placeholder">
+          <label class="sidebar-search" :title="search.hint">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.5 10.5 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+            <input
+              ref="input"
+              v-model="query"
+              type="search"
+              :placeholder="search.placeholder"
+              :aria-label="search.placeholder"
+              :aria-keyshortcuts="search.keys ? ctx.keyLabel(search.keys) : undefined"
+              spellcheck="false"
+              autocomplete="off"
+              data-testid="search-input"
+              @keydown.esc.prevent="escape"
+              @keydown.down="down"
+            >
+            <kbd v-if="search.keys && !query" aria-hidden="true">{{ ctx.keyLabel(search.keys) }}</kbd>
+            <button v-if="query" type="button" class="sidebar-search-clear" :title="S.clearSearch" :aria-label="S.clearSearch" data-testid="search-clear" @click="clear">
+              <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+            </button>
+          </label>
+          <ViewMount v-if="searching" class="sidebar-view sidebar-results" :mount="mountResults" />
+        </div>
+        <div v-show="!searchShown" ref="files" class="sidebar-files" role="tabpanel" :aria-label="shown?.label">
+          <ViewMount v-if="shown" :key="shown.key" class="sidebar-view" :mount="shown.mount" />
+          <div v-else class="sidebar-view" />
+        </div>
+      </div>
     </div>
   </nav>
 </template>
@@ -237,8 +317,20 @@ onBeforeUnmount(() => stopDrop());
 .dot.conn-unauthorized, .dot.conn-disconnected { background: #e5484d; }
 .dot.conn-none { background: var(--border); }
 .pane-left { border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+/* Below the header, the strip and the view shown beside it. */
+.sidebar-body { flex: 1; min-height: 0; display: flex; }
+.sidebar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* The strip (0176): down the far left, below the header, its icons quiet, the one shown in the text's colour with the
+   accent's mark at its left edge. */
+.sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-right: 1px solid var(--border); }
+.sidebar-strip button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.sidebar-strip button:hover { background: var(--selected); }
+.sidebar-strip button:hover, .sidebar-strip button.active { color: var(--text); }
+.sidebar-strip button.active::before { content: ''; position: absolute; left: -4px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--accent); }
+.sidebar-strip .file-icon { width: 20px; height: 20px; margin: 0; color: inherit; }
+.sidebar-strip-letter { font-size: 13px; font-weight: 600; line-height: 1; }
 /* The header (0156): the workspace's name as the sidebar's heading, the light before it and ＋ at the row's end, the one
-   solid control in the sidebar, with ▾ for its menu; below, the search field, the header's width. */
+   solid control in the sidebar, with ▾ for its menu. */
 .pane-left .sidebar-header { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px 12px 10px; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--border); }
 .sidebar-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .workspace-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -267,16 +359,14 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-search:hover { border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }
 .sidebar-search:focus-within { border-color: var(--accent); }
 .sidebar-search svg { display: block; flex: none; }
-.pane-header .sidebar-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; }
+.sidebar-search-view .sidebar-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; }
 .sidebar-search input::-webkit-search-cancel-button { display: none; }
 .sidebar-search input::placeholder { color: var(--muted); }
 .sidebar-search kbd { flex: none; font: 11px var(--font); color: var(--muted); }
-.pane-header .sidebar-search-clear { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--selected); color: var(--muted); }
-.pane-header .sidebar-search-clear:hover:not(:disabled) { background: var(--border); color: var(--text); }
-.sidebar-files { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sidebar-search-view .sidebar-search-clear { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--selected); color: var(--muted); }
+.sidebar-search-view .sidebar-search-clear:hover:not(:disabled) { background: var(--border); color: var(--text); }
+.sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sidebar-search-view > .sidebar-search { flex: none; margin: 10px 12px 6px; }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pane-left .pane-header.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
-.sidebar-views { display: flex; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--border); }
-.sidebar-views button { flex: 1; border: 0; background: none; padding: 3px 6px; border-radius: 5px; font-size: 12px; color: var(--muted); }
-.sidebar-views button.active { background: var(--selected); color: var(--text); font-weight: 600; }
 </style>

@@ -4,7 +4,7 @@ import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import FilesView from './FilesView.vue';
 import { ROWS } from './contract.js';
-import { S } from './strings.js';
+import { KEYS, S } from './strings.js';
 
 const h = S.help;
 
@@ -15,6 +15,11 @@ export const filesClient = defineClientFeature({
   views: [{
     id: 'files',
     label: S.label,
+    // Two pages, one before the other: its icon in the sidebar's strip (0176).
+    // ⇧⌘E (Ctrl+Shift+E), as code editors have it: the files shown, the focus in them (0176).
+    keys: KEYS.show,
+    help: S.help.show,
+    icon: { paths: ['M6 1.75h4.25l3 3v6.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.5a1 1 0 0 1 1-1z', 'M10.25 1.75v3h3', 'M2.75 5v8.25a1 1 0 0 0 1 1H10'] },
     mount(element, ctx) {
       const app = createApp(FilesView, { ctx });
       app.mount(element);

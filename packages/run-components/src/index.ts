@@ -10,6 +10,8 @@
 //                       (decision 0045)
 //   @kuraa/sync-git     the online copy: a git server the workspace is kept on
 //                       and synced with (decisions 0039, 0059)
+//   @kuraa/references-zotero  Zotero, a reference library people cite from
+//                       with their own API key (decision 0177)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being
@@ -20,5 +22,6 @@ import pandocComponent from '@kuraa/render-pandoc';
 import podmanComponent from '@kuraa/env-podman';
 import tinytexComponent from '@kuraa/tool-tinytex';
 import syncGitComponent from '@kuraa/sync-git';
+import zoteroComponent from '@kuraa/references-zotero';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent];

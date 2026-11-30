@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorUi, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -80,7 +80,7 @@ export interface ClientFeature {
   /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
-   * finds where the files were (the sidebar: in the file tree's place). The
+   * finds below it (the sidebar: Search's view in its strip, 0176). The
    * first feature in use with one is the workspace's.
    */
   search?: FeatureSearch;
@@ -143,9 +143,12 @@ export interface LayoutContext extends FeatureClientContext {
   /**
    * The open workspace's name (with none open: what to call the list of
    * workspaces), and whether there is a menu of workspaces (workspaceMenu) to
-   * offer: none on a host of one folder alone.
+   * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
+   * a host of one folder alone; none while none is open): steady while its name
+   * settles as it opens, or is changed, so what a layout keeps for it (the view
+   * shown, 0176) is kept by this.
    */
-  workspace(): { name: string; open: boolean; menu: boolean };
+  workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
   /** Be told when the workspace, its connection, the views or the panels' buttons change. Returns how to stop. */
   onChange(fn: () => void): () => void;
@@ -172,8 +175,16 @@ export interface LayoutContext extends FeatureClientContext {
   mountSearch(element: HTMLElement, field: SearchField): () => void;
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
   onSearchAsked(fn: () => void): () => void;
-  /** The navigation views that are on, from every feature, each to draw where the layout chooses. */
-  views(): { key: string; label: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * The navigation views that are on, from every feature, each to draw where the layout chooses; `keys`: those
+   * that show it, where it has any it was given (0176).
+   */
+  views(): { key: string; label: string; icon?: FileIcon; keys?: string; mount(element: HTMLElement): () => void }[];
+  /**
+   * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): the layout shows it, with the
+   * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
+   */
+  onViewAsked(fn: (key: string) => void): () => void;
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
   move(path: string, folder: string): void;
   /**
@@ -208,6 +219,19 @@ export interface NavigationFile {
 export interface NavigationView {
   id: string;
   label: string;
+  /**
+   * Its icon, drawn as a file's is (thin strokes on a 16 by 16 grid): where a layout offers its views as
+   * icons (the sidebar's strip down its left, 0176). Without one, a layout draws the label's first letter.
+   */
+  icon?: FileIcon;
+  /**
+   * Keys that show it (0176), as key bindings write them ('Mod-Shift-e'): a command of its own
+   * (`view:<id>`), which the client binds while the feature is in use (the first to claim keys has
+   * them) and lists on the shortcuts sheet. Without keys it is still a command, to be given keys.
+   */
+  keys?: string;
+  /** What the shortcuts sheet says its keys do: "Show <label>", if not said. */
+  help?: string;
   mount(element: HTMLElement, ctx: NavigationContext): () => void;
   /** What it adds to the ＋ menu, after the core's New file and New folder (a manuscript's New chapter). */
   newItems?(ctx: NavigationContext): FeatureMenuEntry[];
@@ -416,6 +440,36 @@ export interface FeatureClientContext {
    * before it.
    */
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  /**
+   * An editor of the core's for text that is not a workspace file (0177: a note in a reference library, edited in
+   * place): the type's own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own
+   * and no room, so one person's, never co-edited live; the text is the component's to load and keep. Absent in a
+   * core from before it.
+   */
+  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+}
+
+/** What an editor of text that is not a file is given (`mountTextEditor`, 0177). */
+export interface TextEditorOptions {
+  /** The document type whose editor it is ('pandoc-markdown'). */
+  type: string;
+  text: string;
+  readOnly?: boolean;
+  /** Citing from reference libraries, as a document's editor does (`@`), where the text cites. */
+  references?: EditorReferences;
+  /** The text, as the type writes it, after each change. */
+  onChange(text: string): void;
+}
+
+/** An editor of text that is not a file. */
+export interface TextEditorHandle {
+  /** The text as it is now, as the type writes it. */
+  text(): string;
+  /** Its text replaced (a merge come back): its undo begins again. */
+  setText(text: string): void;
+  setReadOnly(on: boolean): void;
+  focus(): void;
+  destroy(): void;
 }
 
 /** A document's editor drawn by a component (`mountEditor`, 0148). */
@@ -565,6 +619,164 @@ export interface CoreHost {
   tools: ToolService;
   code: CodeService;
   documents: DocumentService;
+  /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
+  references?: ReferenceService;
+}
+
+/** A reference source (Zotero) as the person has it: whose key is added, and the libraries switched on. */
+export interface ReferenceSourceView {
+  id: string;
+  label: string;
+  /** Whose key is added here; null where none is (or keys are not added here). */
+  account: string | null;
+  /** The libraries the key reaches that are switched on (searched and browsed), each with its copy on this computer. */
+  libraries: { id: string; name: string; size: number; updated: string | null }[];
+}
+
+export interface ReferenceCollectionView { id: string; name: string; parent: string | null; size: number }
+
+/** An item as a list shows it, with the key the workspace cites it by, if it does. */
+export interface ReferenceListItem {
+  id: string;
+  key: string | null;
+  authors: string[];
+  year: string;
+  title: string;
+  cited: string | null;
+  notes: number;
+  attachments: number;
+}
+
+/** One item, whole. */
+export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
+  source: { id: string; label: string };
+  library: { id: string; name: string };
+  /** The item as CSL JSON, whole: the person's own library, to them. */
+  csl: { [field: string]: unknown };
+  /** Its type at the source ('journalArticle'), when it was added (ISO), where the source's own app shows it. */
+  kind: string | null;
+  added: string | null;
+  openIn: string | null;
+  /** The names of the collections it is in. */
+  collections: string[];
+  /** Where the workspace cites it, and whether the entry there says other than the item now. */
+  cited: { file: string; key: string; changed: boolean }[];
+}
+
+/** A note of a library (0177, step 3). */
+export interface ReferenceNoteView { id: string; parent: string | null; title: string; version: number }
+
+/** A note read. */
+export interface ReferenceNoteReadView {
+  note: ReferenceNoteView;
+  source: { id: string; label: string };
+  library: { id: string; name: string };
+  markdown: string;
+  /** Safe to show: HTML drawn from the Markdown's own schema. */
+  shown: string;
+  cites: string[];
+  lost: string[];
+  /** Why it cannot be kept in step with a document both ways (linked), in words; none where it can. */
+  why?: string[];
+}
+
+/** A note to edit in place (0177, step 3). */
+export interface ReferenceNoteEditing {
+  note: ReferenceNoteView;
+  markdown: string;
+  /** Why it may not be edited here (a key that may not write, what the editor cannot keep the same); none where it may. */
+  why: string[];
+  label: string;
+  library: string;
+  /** The title of the item it belongs to, if it belongs to one. */
+  item: string | null;
+  /** What was typed here and not yet taken by the library: the text, the text it began from, that text's version. */
+  draft: { text: string; base: string; version: number } | null;
+}
+
+/** A note edited in place, saved: in the library (saved), merged with a conflict to resolve (conflict), not sent and why (not-sent), or changed meanwhile, sent next time (waiting). */
+export interface ReferenceNoteSaved {
+  state: 'saved' | 'conflict' | 'not-sent' | 'waiting';
+  /** The text now (the merge, where there was one), the text it begins from, that text's version. */
+  text: string;
+  base: string;
+  version: number;
+  why?: string[];
+}
+
+/** A document linked to a note, and how it stands (0177, step 3). */
+export interface ReferenceLinkView {
+  path: string;
+  note: string;
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  why?: string[];
+  at?: string;
+}
+
+/** An entry of the workspace's bibliography cited from a library. */
+export interface CitedEntryView {
+  file: string;
+  key: string;
+  source: string;
+  id: string;
+  title: string;
+  /** Whether the item says other than the entry now; null where none of the person's libraries switched on has it. */
+  changed: boolean | null;
+}
+
+/**
+ * The person's reference libraries (0177): their own, reached with their own key, never the workspace's. What is
+ * cited is copied into the workspace's bibliography, so a document never depends on them.
+ */
+export interface ReferenceService {
+  /** The sources the host has, whose key is added, and the libraries switched on. */
+  sources(): Promise<ReferenceSourceView[]>;
+  /** A library's collections, and how its copy on this computer stands. */
+  collections(source: string, library: string): Promise<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>;
+  /** A page of a library's items: of a collection, matching words, in an order. */
+  items(source: string, library: string, q: { collection?: string | null; text?: string; sort?: 'author' | 'year' | 'title' | 'added'; start: number; limit: number }): Promise<{ total: number; items: ReferenceListItem[] }>;
+  /** One item, whole (from whichever library switched on has it). */
+  item(id: string): Promise<ReferenceItemView>;
+  /** The entries the workspace's CSL JSON files cite from a library. */
+  cited(): Promise<CitedEntryView[]>;
+  /** Those entries (else every one whose item says other than it now) made as the item is now, keys kept: how many were. */
+  updateCited(entries?: { file: string; key: string }[]): Promise<number>;
+  /**
+   * Cite an item in the open document (the one last in focus) at its cursor, as typing @ does: its entry put in the
+   * bibliography, the citation in the text. Whether there was a document to cite it in; rejects, saying why, if
+   * citing failed.
+   */
+  citeInDocument(id: string): Promise<boolean>;
+  /** An item's notes (0177, step 3), and whether the key may read notes there. */
+  notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
+  /** A library's notes on their own (no item's). */
+  libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
+  /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
+  note(id: string): Promise<ReferenceNoteReadView>;
+  /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */
+  copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
+  /** A new note on an item, made from a document (it only adds): rejects, saying why, where the key may not write or the document holds what a note cannot. */
+  newNote(item: string, path: string): Promise<{ note: ReferenceNoteView; linked: string | null }>;
+  /** A document made from a note and linked to it, kept in step both ways (0177, step 3); the one already linked to it, if there is one. Rejects, saying why, where the note cannot be kept in step. */
+  linkNote(id: string, folder?: string): Promise<{ path: string; already?: boolean }>;
+  /** The workspace's documents linked to notes, and how each stands; with `now`, kept in step first. */
+  links(now?: boolean): Promise<ReferenceLinkView[]>;
+  /** A document unlinked from its note: the field taken out of its header; both stay. */
+  unlink(path: string): Promise<void>;
+  /** A link kept in step from another computer kept in step here instead (only where the document and the note are the same now): how each stands. */
+  takeOver(path: string): Promise<ReferenceLinkView[]>;
+  /** A note to edit in place (0177): its text and version, why it may not be edited here (if not), and what was typed here and not yet taken. */
+  editNote(id: string): Promise<ReferenceNoteEditing>;
+  /** What was typed in a note sent from the version it was read at (merged where it changed meanwhile, kept on this computer until taken). */
+  saveNote(id: string, text: string, base: string, version: number): Promise<ReferenceNoteSaved>;
+  /** Items matching what was typed, from every library switched on: for citing in a note edited in place. */
+  search(text: string): Promise<{ label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[] }>;
+  /** A key for an item cited in a note edited in place, nothing written into the workspace. */
+  noteKey(item: string): Promise<string>;
+  /** A Markdown document of the workspace linked to a note there is already: the note's text the document's (the note never overwritten; the document's own in its history). */
+  linkDocument(id: string, path: string): Promise<{ path: string }>;
+  /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /** A service of the host's (CoreHost), by name. */

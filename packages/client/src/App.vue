@@ -48,6 +48,7 @@ import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
+import { mountTextEditor as mountText } from './textEditor.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
 
@@ -178,6 +179,12 @@ const fh = useFeatureHost({
   },
   // A document's editor drawn by a component (0148): the app's own, embedded.
   mountEditor: (element, p, o) => mountEmbedded(element, p, o),
+  // Text that is not a file (0177: a note in place): the type's own editor module, its own undo, no room.
+  mountTextEditor: (element, o) => {
+    const t = registry.value.get(o.type);
+    if (!t) throw new Error(S.editor.cannotEmbed(o.type));
+    return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
+  },
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
@@ -255,8 +262,9 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
-// The search asked for (⇧⌘F) is in the sidebar: shown for it.
+// The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
+onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
 watch(toolsKey, () => fh.toolsChanged());
 
 // Navigation (0087): a layout places it, views show the files; the core draws
@@ -334,7 +342,7 @@ async function syncOther(id: string) {
 }
 const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
 const navApp: NavigationApp = {
-  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value }),
+  workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at) => {
     const box = at.getBoundingClientRect();
@@ -353,12 +361,15 @@ const navApp: NavigationApp = {
   },
   mountSearch: (element, field) => fh.mountSearch(element, field),
   onSearchAsked: (fn) => fh.onSearchAsked(fn),
+  onViewAsked: (fn) => fh.onViewAsked(fn),
   blank: () => blankPage(),
   panelButtons: () => fh.panelButtons.value,
   askPanel: (feature, id) => fh.askPanel(feature, id),
   views: () => views.value.map(({ active, view }) => ({
     key: `${active.feature.id}:${view.id}`,
     label: view.label,
+    icon: view.icon,
+    keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
     mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,

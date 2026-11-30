@@ -13,6 +13,9 @@
 //   Sync         a place the workspace keeps a copy and syncs with, beyond its
 //                own devices (sync-git: the online copy). Not about running
 //                code, but loaded the same way, so it lives in this contract.
+//   ReferenceSource  a place outside the workspace a person keeps what they
+//                cite, reached with their own credential (references-zotero:
+//                Zotero, by an API key; decision 0177). Loaded the same way.
 //
 // The two never know each other's implementation. They meet only through this
 // contract: an engine asks the environment it is given to start a process
@@ -689,6 +692,192 @@ export interface Sync {
 }
 
 // ---------------------------------------------------------------------------
+// Reference libraries (decision 0177)
+//
+// A place outside the workspace where a person keeps what they cite (Zotero),
+// reached with that person's own credential (an API key), which the host keeps
+// on this computer and never gives a page or a workspace. The component is given
+// a folder of its own for the copy of each library it keeps, and asks nothing of
+// the workspace: writing what is cited into the workspace's bibliography is the
+// host's, the same whichever source an entry came from. Items are given as CSL
+// JSON, so nothing outside the component depends on the source's own schema.
+
+/** An item as CSL JSON: `type`, `title`, `author`, `issued`, … (only what a source has). */
+export type CslItem = Record<string, unknown>;
+
+/** What the host gives a reference source, beyond the credential. */
+export interface ReferenceContext {
+  /** A folder of its own on this computer, for the copies of libraries it keeps. Made before it is given. */
+  cacheDir: string;
+  log(message: string): void;
+}
+
+/** One library a credential reaches, and what it may do there. */
+export interface ReferenceLibraryInfo {
+  /** Its id, as the source names it: `users/123`, `groups/456` for Zotero. */
+  id: string;
+  /** What people call it: 'My Library', a group's name. */
+  name: string;
+  /** Whether its items may be read, its notes read (0177, step 3), and it changed. */
+  read: boolean;
+  notes: boolean;
+  write: boolean;
+}
+
+/** Who a credential is, and the libraries it reaches. */
+export interface ReferenceAccount {
+  /** Its name at the source: the Zotero username. */
+  name: string;
+  libraries: ReferenceLibraryInfo[];
+}
+
+/** One item of a library. */
+export interface ReferenceItem {
+  /** Its address, which never changes: `http://zotero.org/users/123/items/ABCD2345`. */
+  id: string;
+  /** The citation key the item says it has (Zotero 8's own field, or Better BibTeX's in Extra), if any. */
+  citationKey: string | null;
+  /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
+  csl: CslItem;
+  /** For browsing (0177, step 2), where the source keeps them: the collections it is in (their ids). */
+  collections?: string[];
+  /** Its type at the source ('journalArticle'), where that says more than CSL's. */
+  kind?: string;
+  /** When it was added to the library (ISO). */
+  added?: string;
+  /** How many notes and attachments it has. */
+  notes?: number;
+  attachments?: number;
+  /** An address that shows it in the source's own app (`zotero://select/…`). */
+  openIn?: string;
+}
+
+/** A collection of a library (0177, step 2): a folder of items, in a tree. */
+export interface ReferenceCollection {
+  id: string;
+  name: string;
+  /** The collection it is in; null at the top. */
+  parent: string | null;
+  /** How many items are in it (not counting those in collections inside it). */
+  size: number;
+}
+
+/** A note of a library (0177, step 3): an item's, or one on its own. */
+export interface ReferenceNote {
+  /** Its address, which never changes. */
+  id: string;
+  /** The item it belongs to (its address); null for a note on its own. */
+  parent: string | null;
+  /** Its first line, as the source names notes. */
+  title: string;
+  /** Its version at the source: what a change to it is sent against. */
+  version: number;
+}
+
+/** A note read: as Pandoc Markdown, as safe HTML to show, what it cites, and what a document cannot hold the same. */
+export interface ReferenceNoteRead {
+  note: ReferenceNote;
+  /** Its body as Pandoc Markdown (no header), citations by the keys `keyOf` gave. */
+  markdown: string;
+  /** It drawn as HTML from the Markdown's own schema (nothing of the source's HTML, so nothing that runs), to show. */
+  shown: string;
+  /** The items it cites, by address. */
+  cites: string[];
+  /** What it holds that a document cannot hold the same, in words; none where it comes through whole. */
+  lost: string[];
+  /**
+   * Why it cannot be kept in step with a document both ways (0177, step 3: linking), in words: what is lost, what
+   * would not go back, or a conversion that does not come back the same; none where it can be.
+   */
+  why?: string[];
+  /** Its images, by the keys the source names them by (Zotero's attachments'), each shown from where `imageSrc` said. */
+  images?: string[];
+}
+
+/** How a document's citations are named at a source, for a note written from it (0177, step 3). */
+export interface ReferenceNoteWriting {
+  /** An item's address by the key the document cites it by; null where it is not from the source. */
+  uriOf(key: string): string | null;
+  /** An item's CSL JSON by its address, where known: for the note's citations to show. */
+  itemData?(uri: string): CslItem | undefined;
+}
+
+/** How a page of a library's items is chosen (0177, step 2). */
+export interface ReferenceQuery {
+  /** Only those in this collection; null or absent: the whole library. */
+  collection?: string | null;
+  /** Only those matching these words, as `search` matches them. */
+  text?: string;
+  /** In this order: by first author (the default), year (newest first), title, or when added (newest first). */
+  sort?: 'author' | 'year' | 'title' | 'added';
+  start: number;
+  limit: number;
+}
+
+/** A library opened, kept as a copy on this computer. */
+export interface ReferenceLibrary {
+  /** Bring the copy up to date with the source (only what changed since it last was). Throws, in words for people. */
+  update(): Promise<void>;
+  /** When the copy was last brought up to date (ISO), or null if it never was. */
+  updated(): string | null;
+  /** Items matching what was typed (a key, an author, a year, words of a title), best first, from the copy. */
+  search(text: string, limit: number): Promise<ReferenceItem[]>;
+  /** One item by its address, from the copy; null if it has none such. */
+  item(id: string): Promise<ReferenceItem | null>;
+  /** How many items the copy holds. */
+  size(): number;
+  /** Its collections, from the copy (0177, step 2: browsing). Absent in a source written before it. */
+  collections?(): Promise<ReferenceCollection[]>;
+  /** A page of its items, from the copy, and how many there are in all (0177, step 2). Absent in a source written before it. */
+  items?(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }>;
+  /** An item's notes, from the copy (0177, step 3), where the credential may read notes. Absent in a source written before it. */
+  notes?(item: string | null): Promise<ReferenceNote[]>;
+  /**
+   * A note read, from the copy (0177, step 3), its citations written with the keys `keyOf` gives for the items'
+   * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.
+   */
+  note?(id: string, keyOf: (uri: string) => string | null, o?: { imageSrc?(key: string): string }): Promise<ReferenceNoteRead | null>;
+  /** The file of one of a note's images (its key as `images` names it), from the source: its bytes and type; null if it has none such. */
+  image?(note: string, key: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /**
+   * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
+   * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,
+   * nothing is sent and that is said (`cannot`, in words). Throws, in words, where the source refuses it (a
+   * credential that may not write). Absent in a source written before it.
+   */
+  addNote?(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }>;
+  /**
+   * A note changed at the source to `markdown` (0177, step 3: a linked document kept in step), only if it is still
+   * at `version`: its new version; `changed` where it changed meanwhile (nothing written: merge, and send again);
+   * `cannot` where the text holds what a note cannot (nothing written). Nothing is sent that would change nothing.
+   * Throws, in words, where the source refuses it. Absent in a source written before it.
+   */
+  updateNote?(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }>;
+  close(): void;
+}
+
+export interface ReferenceSource {
+  /** Its id, which the API names it by: 'zotero'. */
+  id: string;
+  /** What people call it: 'Zotero'. */
+  label: string;
+  /** A sentence on what it is. */
+  description?: string;
+  /** What the credential is called ('API key'), an example of one, and how to get one (with which permissions). */
+  credential: { label: string; placeholder?: string; help?: string };
+  /** Check a credential: who it is and what it reaches. Throws, in words for people, if it is not one. */
+  connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
+  /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
+  open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
+  /**
+   * Be told, as it happens, of each library the credential reaches that has a new version (0177: linked documents
+   * kept in step at once): its id. Returns how to stop. Absent in a source that cannot tell (they are asked every
+   * minute instead).
+   */
+  watch?(credential: string, onChange: (library: string) => void, ctx: ReferenceContext): () => void;
+}
+
+// ---------------------------------------------------------------------------
 // Components
 
 export interface RunComponent {
@@ -704,6 +893,8 @@ export interface RunComponent {
   syncs?: Sync[];
   /** Renderers of documents that need no environment (decision 0107). */
   renderers?: Renderer[];
+  /** Reference libraries people cite from, by their own credential (decision 0177). */
+  references?: ReferenceSource[];
 }
 
 export function defineRunComponent(component: Omit<RunComponent, 'apiVersion'>): RunComponent {

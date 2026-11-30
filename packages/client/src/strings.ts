@@ -710,6 +710,26 @@ export const S = {
     setUpThere: 'Added and removed on the computer running this host, with its git sign-in.',
   },
 
+  /** Reference libraries (0177): your key for each, and what the workspace cites from. */
+  references: {
+    yourKey: (label: string) => `Your ${label} key`,
+    keyAbout: 'Kept on this computer alone: never in a workspace, and never shown again. Others in a workspace cite with their own.',
+    connectedAs: (name: string) => `Added: the key of ${name}.`,
+    libraries: 'Searched when you type @',
+    librariesAbout: 'What you cite is copied into the document’s bibliography (references.json, unless its header names another), so anyone renders it, with or without your library.',
+    access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
+    cannotRead: 'your key cannot read it',
+    removeKey: 'Remove key',
+    removeAsk: (label: string) => `Remove your ${label} key from this computer? The copies of your libraries kept with it go too. What your documents already cite stays.`,
+    add: 'Add',
+    adding: 'Checking…',
+    notHere: 'Keys are added on the computer running this host, while it is not open to the network.',
+    copy: (n: number, when: string) => `${n.toLocaleString()} ${n === 1 ? 'item' : 'items'} on this computer, up to date ${when}`,
+    copying: 'being copied to this computer…',
+    update: 'Update now',
+    updating: 'Updating…',
+  },
+
   person: {
     here: 'Signed in as ',
     marked: '.',
@@ -837,6 +857,7 @@ export const S = {
       environments: 'Environments',
       tools: 'Tools',
       syncs: 'Syncs',
+      references: 'Reference libraries',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. A file whose format is off on the host opens as a Text file. Formatting as you type is yours: off, you edit the file’s text as written.',
@@ -845,7 +866,10 @@ export const S = {
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
       syncs: 'Places beyond your devices where a workspace keeps a copy of itself, and syncs with it.',
+      references: 'Where you keep what you cite, reached with your own key. What you cite is copied into the workspace, so its documents render with or without the library.',
     },
+    referencesYours: (name: string, on: number, all: number) => `Your key: ${name}; ${on} of ${all} ${all === 1 ? 'library' : 'libraries'} searched.`,
+    referencesNoKey: 'Your key: not added.',
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,

@@ -29,7 +29,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
-import type { Sync, SyncSession } from '@kuraa/run-kit';
+import type { ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -314,6 +314,8 @@ export class Host {
    * opened for this workspace at start. None without such a component.
    */
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
+  /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
+  readonly referenceSources = new Map<string, ReferenceSource>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -345,6 +347,8 @@ export class Host {
   private onBranch: string | null = null;
   private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
+  /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
+  private linkSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -408,6 +412,7 @@ export class Host {
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
+    for (const [id, source] of components.references) this.referenceSources.set(id, source);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -508,6 +513,11 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
+    if (this.options.managePerson && this.referenceSources.size) {
+      // Loaded here, not imported above: it reaches the routes, which reach the host.
+      const { startLinks } = await import('./reference-links.js');
+      this.linkSync = startLinks(this);
+    }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
@@ -527,6 +537,7 @@ export class Host {
     this.renders?.close();
     this.watcher?.close();
     clearInterval(this.gitPoll);
+    this.linkSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -3024,6 +3035,23 @@ export class Host {
     } catch (e) {
       throw new HttpError(409, (e as Error).message);
     }
+    if (next === text) return false;
+    await this.writeAtomic(abs, next);
+    if (rec) await this.applyOutside(rec, next, true);
+    return true;
+  }
+
+  /**
+   * Change a file that is there, as setHeader changes a header (0177: the bibliography a citation is put in):
+   * where it is open, its room's edits written first and the room told after. `change` gets the text and
+   * returns the new text, or the same to change nothing. Not committed here.
+   */
+  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
+    const rec = this.records.get(`${await this.git.branch()}:${path}`);
+    if (rec) await this.flushNow(rec);
+    const abs = this.resolvePath(path);
+    const text = await this.readText(abs, path);
+    const next = change(text);
     if (next === text) return false;
     await this.writeAtomic(abs, next);
     if (rec) await this.applyOutside(rec, next, true);

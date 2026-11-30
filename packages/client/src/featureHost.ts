@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -19,6 +19,7 @@ import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { keyLabel, keyMatches } from './keys.js';
+import { citeInOpenDocument, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -68,6 +69,8 @@ export interface FeatureHostOptions {
   deleteFile?(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
   mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  /** Text that is not a file edited (0177: a note in place). */
+  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -141,6 +144,45 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => codeListeners.delete(fn);
       },
     },
+    // The person's reference libraries (0177, step 2), through the host, with their own key.
+    references: {
+      sources: async () => {
+        const r = await api.value.references();
+        return r.sources.map((s) => ({
+          id: s.id,
+          label: s.label,
+          account: s.account?.name ?? null,
+          libraries: (s.account?.libraries ?? []).filter((l) => l.on).map((l) => ({ id: l.id, name: l.name, size: l.copy?.size ?? 0, updated: l.copy?.updated ?? null })),
+        }));
+      },
+      collections: (source, library) => api.value.referenceCollections(source, library),
+      items: (source, library, q) => api.value.referenceItems(source, library, q),
+      item: (id) => api.value.referenceItem(id),
+      cited: async () => (await api.value.citedReferences()).cited,
+      updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
+      citeInDocument: (id) => citeInOpenDocument(id),
+      notes: (item) => api.value.referenceNotes(item),
+      libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
+      note: (id) => api.value.referenceNote(id),
+      copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
+      newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
+      linkNote: (id, folder) => api.value.linkReferenceNote(id, folder ?? '', o.person()),
+      links: (now) => api.value.referenceLinks(now),
+      unlink: (path) => api.value.unlinkReferenceNote(path, o.person()),
+      takeOver: (path) => api.value.takeOverReferenceLink(path, o.person()),
+      editNote: (id) => api.value.editReferenceNote(id),
+      saveNote: (id, text, base, version) => api.value.saveReferenceNote(id, text, base, version),
+      search: async (text) => {
+        const r = await api.value.searchReferences(text, null);
+        return { label: r.label ?? '', items: r.items };
+      },
+      noteKey: (item) => api.value.referenceNoteKey(item),
+      linkDocument: (id, path) => api.value.linkDocumentToNote(id, path, o.person()),
+      onChange: (fn) => {
+        window.addEventListener(REFERENCES_CHANGED, fn);
+        return () => window.removeEventListener(REFERENCES_CHANGED, fn);
+      },
+    },
     tools: {
       list: () => api.value.tools(),
       download: async (id) => {
@@ -211,6 +253,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     mountEditor: (element, path, opts) => {
       if (!o.mountEditor) throw new Error('Documents cannot be edited from here.');
       return o.mountEditor(element, path, opts);
+    },
+    mountTextEditor: (element, opts) => {
+      if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
+      return o.mountTextEditor(element, opts);
     },
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
@@ -343,6 +389,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
     searchAskedListeners.add(fn);
     return () => searchAskedListeners.delete(fn);
   }
+  const viewAskedListeners = new Set<(key: string) => void>();
+  /** A navigation view's keys pressed (0176): navigation shows it, by `feature:view`. */
+  function askView(key: string) {
+    for (const fn of [...viewAskedListeners]) {
+      try {
+        fn(key);
+      } catch (e) {
+        console.error('[kuraa] a component failed on a view being asked for', e);
+      }
+    }
+  }
+  function onViewAsked(fn: (key: string) => void): () => void {
+    viewAskedListeners.add(fn);
+    return () => viewAskedListeners.delete(fn);
+  }
   /** What the search finds for what is in the field, drawn into an element; how to take it down. */
   function mountSearch(element: HTMLElement, field: SearchField): () => void {
     const s = search.value;
@@ -383,6 +444,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const editorCommands = computed(() => commands.value.filter((c) => c.about === 'editor' && c.keys));
   function runCommand(c: BoundCommand) {
     if (c.search) askSearch();
+    else if (c.view) askView(`${c.feature}:${c.view}`);
     else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
     else if (c.about === 'document' && !o.documentShown()) return;
@@ -401,6 +463,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       e.preventDefault();
       if (c.search) {
         askSearch();
+      } else if (c.view) {
+        askView(`${c.feature}:${c.view}`);
       } else if (c.panel) {
         const spec = findPanel(c.feature, c.panel);
         if (panelOpen(c.feature, c.panel) && spec?.toggle !== false) closePanel(c.feature, c.panel);
@@ -535,7 +599,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
-    search, askSearch, onSearchAsked, mountSearch,
+    search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
     layout, fallback, views, folderViews,

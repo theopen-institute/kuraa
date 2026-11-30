@@ -17,7 +17,7 @@ export { pandocHeader, withHeaderFields } from './header.js';
 export { markdownProse, markdownWords } from './prose.js';
 export { conflictBlock, countConflicts, createMerge, isConflictAttrs, isVersionAttrs } from './merge.js';
 export { CITATION_KEY, citeKey, readCitation, type Citation, type CitationItem } from './citations.js';
-export { authorsShort, bibliographyPaths, entryLabel, headerReferences, readBibliography, readBibtex, readCslJson, readCslYaml, type BibEntry } from './bibliography.js';
+export { authorsShort, bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, readBibtex, readCslJson, readCslYaml, type BibEntry } from './bibliography.js';
 export { escapeText, escapeLineStarts, prefixLines, preserve, type SerializeContext, type SerializeHooks } from './serialize.js';
 
 /**

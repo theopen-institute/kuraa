@@ -1,0 +1,425 @@
+// A Zotero library, kept as a copy on this computer (decision 0177): every item
+// and collection once, then only what changed since the library's last version
+// (`since`, Last-Modified-Version, and /deleted for what was taken away).
+// Searching and browsing read the copy, so they work offline and ask Zotero
+// nothing as people type.
+//
+// Only items that can be cited are kept whole: notes, attachments and
+// annotations are remembered by version, type and the item they belong to, so
+// an item can say how many it has, and they are not fetched again.
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
+import { ZoteroApi, type ApiOptions } from './api.js';
+import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js';
+
+/** How many items one request fetches: the most Zotero gives. */
+const BATCH = 50;
+/** Items that are not cited: they are kept by version, type and parent only. */
+const NOT_CITED = new Set(['note', 'attachment', 'annotation']);
+/** The copy's own format: a copy of another is made again. 2: collections, and items' collections, type, date added, parent. 3: notes' text. */
+const FORMAT = 3;
+
+interface Kept {
+  /** The item's version. */
+  v: number;
+  /** As CSL JSON; absent for what is not cited. */
+  csl?: CslItem;
+  /** Its own citation key, if it has one. */
+  ck?: string | null;
+  /** Its Zotero type ('journalArticle', 'note'). */
+  t?: string;
+  /** The collections it is in. */
+  c?: string[];
+  /** When it was added (ISO). */
+  a?: string;
+  /** A note's text, as Zotero saves it (its HTML). */
+  n?: string;
+  /** The item it belongs to (a note's, an attachment's). */
+  p?: string;
+}
+
+interface KeptCollection {
+  v: number;
+  name: string;
+  parent: string | null;
+}
+
+interface Copy {
+  format?: number;
+  /** The library's version the copy is at (0: none yet). */
+  version: number;
+  updated: string | null;
+  items: Record<string, Kept>;
+  collections?: Record<string, KeptCollection>;
+}
+
+interface ZoteroItem {
+  key: string;
+  version: number;
+  data?: { itemType?: string; citationKey?: unknown; extra?: unknown; collections?: unknown; dateAdded?: unknown; parentItem?: unknown; note?: unknown };
+  csljson?: CslItem;
+}
+
+interface ZoteroCollection {
+  key: string;
+  version: number;
+  data?: { name?: unknown; parentCollection?: unknown };
+}
+
+/** A library's id as Zotero's paths name it: `users/123`, `groups/456`. */
+export const LIBRARY = /^(users|groups)\/\d{1,20}$/;
+
+/** The citation key an item says it has: Zotero 8's own field, else Better BibTeX's line in Extra. */
+export function ownCitationKey(data: ZoteroItem['data']): string | null {
+  const own = typeof data?.citationKey === 'string' ? data.citationKey.trim() : '';
+  if (own && !/\s/.test(own)) return own;
+  const extra = typeof data?.extra === 'string' ? data.extra : '';
+  return /^\s*Citation Key:\s*(\S+)\s*$/im.exec(extra)?.[1] ?? null;
+}
+
+/** Letters without their accents, in lower case, for matching what was typed. */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** The family names of an item's authors (or editors), in order. */
+export function familyNames(csl: CslItem): string[] {
+  const names = (Array.isArray(csl.author) && csl.author.length ? csl.author : Array.isArray(csl.editor) ? csl.editor : []) as unknown[];
+  return names.map((n) => {
+    const p = (n ?? {}) as Record<string, unknown>;
+    return String(p.family ?? p.literal ?? p.given ?? '').trim();
+  }).filter(Boolean);
+}
+
+/** An item's year as CSL has it ('2020'), or ''. */
+export function yearOf(csl: CslItem): string {
+  const issued = (csl.issued ?? {}) as Record<string, unknown>;
+  const parts = issued['date-parts'];
+  const first = Array.isArray(parts) && Array.isArray(parts[0]) ? parts[0][0] : undefined;
+  if (first !== undefined && first !== null && String(first).trim()) return String(first).trim();
+  return /\d{4}/.exec(String(issued.raw ?? issued.literal ?? ''))?.[0] ?? '';
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+
+interface Entry {
+  id: string;
+  key: string;
+  ck: string | null;
+  csl: CslItem;
+  kept: Kept;
+  first: string;
+  title: string;
+  year: string;
+  text: string;
+}
+
+export class ZoteroLibrary implements ReferenceLibrary {
+  private readonly api: ZoteroApi;
+  private readonly file: string;
+  private copy: Copy | null = null;
+  private loading: Promise<Copy> | null = null;
+  private updating: Promise<void> | null = null;
+  /** What searching and browsing read, made once per change of the copy: the items cited, and each one's notes and attachments. */
+  private index: { entries: Entry[]; children: Map<string, { notes: number; attachments: number }> } | null = null;
+
+  constructor(key: string, private readonly library: string, private readonly ctx: ReferenceContext, o: ApiOptions = {}) {
+    if (!LIBRARY.test(library)) throw new Error(`Not a Zotero library: ${library}`);
+    this.api = new ZoteroApi(key, o);
+    this.file = join(ctx.cacheDir, `${library.replace('/', '-')}.json`);
+  }
+
+  /** An item's address, which never changes. */
+  private address(key: string): string {
+    return `http://zotero.org/${this.library}/items/${key}`;
+  }
+
+  /** Where Zotero's own app shows an item. */
+  private openIn(key: string): string {
+    const [kind, id] = this.library.split('/');
+    return kind === 'users' ? `zotero://select/library/items/${key}` : `zotero://select/groups/${id}/items/${key}`;
+  }
+
+  private load(): Promise<Copy> {
+    if (this.copy) return Promise.resolve(this.copy);
+    const none = (): Copy => ({ format: FORMAT, version: 0, updated: null, items: {}, collections: {} });
+    this.loading ??= readFile(this.file, 'utf8').then((text) => {
+      const c = JSON.parse(text) as Copy;
+      if (typeof c.version !== 'number' || !c.items || typeof c.items !== 'object') throw new Error('not a copy');
+      if (c.format === FORMAT) return c;
+      // A copy kept before notes' text was: its notes fetched again (every item's version asked anew, those of
+      // notes changed so they differ), the rest as it is.
+      if (c.format === 2) {
+        const items: Record<string, Kept> = {};
+        for (const [key, k] of Object.entries(c.items)) items[key] = k.t === 'note' ? { ...k, v: -1 } : k;
+        return { ...c, format: FORMAT, version: 0, items };
+      }
+      // One kept before collections were: made again, from the start.
+      return none();
+    }).catch(none).then((c) => (this.copy = c));
+    return this.loading;
+  }
+
+  /** The copy written whole, readable only by this computer's person, or not at all. */
+  private async save(c: Copy): Promise<void> {
+    await mkdir(this.ctx.cacheDir, { recursive: true });
+    const tmp = `${this.file}.${randomBytes(4).toString('hex')}.tmp`;
+    try {
+      await writeFile(tmp, JSON.stringify(c), { mode: 0o600 });
+      await rename(tmp, this.file);
+    } catch (e) {
+      await rm(tmp, { force: true });
+      throw e;
+    }
+  }
+
+  update(): Promise<void> {
+    this.updating ??= this.bringUpToDate().finally(() => {
+      this.updating = null;
+    });
+    return this.updating;
+  }
+
+  private async bringUpToDate(): Promise<void> {
+    const c = await this.load();
+    const base = `/${this.library}`;
+    const since = c.version;
+    const versions = await this.api.get<Record<string, number>>(`${base}/items`, { since, format: 'versions' }, since ? { 'If-Modified-Since-Version': String(since) } : {});
+    if (versions.status === 304) {
+      c.updated = new Date().toISOString();
+      await this.save(c);
+      return;
+    }
+    const changed = Object.entries(versions.body ?? {}).filter(([key, v]) => c.items[key]?.v !== v).map(([key]) => key);
+    const items = { ...c.items };
+    for (let i = 0; i < changed.length; i += BATCH) {
+      const keys = changed.slice(i, i + BATCH);
+      const got = await this.api.get<ZoteroItem[]>(`${base}/items`, { itemKey: keys.join(','), include: 'data,csljson', limit: BATCH });
+      for (const it of got.body ?? []) {
+        if (typeof it?.key !== 'string' || typeof it.version !== 'number') continue;
+        const type = it.data?.itemType ?? '';
+        const parent = str(it.data?.parentItem);
+        items[it.key] = NOT_CITED.has(type) || !it.csljson
+          ? { v: it.version, t: type, ...(parent ? { p: parent } : {}), ...(type === 'note' && typeof it.data?.note === 'string' ? { n: it.data.note } : {}) }
+          : { v: it.version, csl: it.csljson, ck: ownCitationKey(it.data), t: type, c: strings(it.data?.collections), ...(str(it.data?.dateAdded) ? { a: str(it.data?.dateAdded) } : {}) };
+      }
+    }
+    // Its collections, the same way: their versions, then those that changed.
+    const collections = { ...(c.collections ?? {}) };
+    const cv = await this.api.get<Record<string, number>>(`${base}/collections`, { since, format: 'versions' });
+    const changedCollections = Object.entries(cv.body ?? {}).filter(([key, v]) => collections[key]?.v !== v).map(([key]) => key);
+    for (let i = 0; i < changedCollections.length; i += BATCH) {
+      const keys = changedCollections.slice(i, i + BATCH);
+      const got = await this.api.get<ZoteroCollection[]>(`${base}/collections`, { collectionKey: keys.join(','), limit: BATCH });
+      for (const col of got.body ?? []) {
+        if (typeof col?.key !== 'string' || typeof col.version !== 'number') continue;
+        collections[col.key] = { v: col.version, name: String(col.data?.name ?? ''), parent: str(col.data?.parentCollection) ?? null };
+      }
+    }
+    if (since) {
+      const deleted = await this.api.get<{ items?: string[]; collections?: string[] }>(`${base}/deleted`, { since });
+      for (const key of deleted.body?.items ?? []) delete items[key];
+      for (const key of deleted.body?.collections ?? []) delete collections[key];
+    }
+    const next: Copy = { format: FORMAT, version: versions.version ?? since, updated: new Date().toISOString(), items, collections };
+    await this.save(next);
+    this.copy = next;
+    this.index = null;
+  }
+
+  updated(): string | null {
+    return this.copy?.updated ?? null;
+  }
+
+  size(): number {
+    return this.copy ? Object.values(this.copy.items).filter((k) => k.csl).length : 0;
+  }
+
+  private async indexed() {
+    const c = await this.load();
+    if (this.index) return this.index;
+    const children = new Map<string, { notes: number; attachments: number }>();
+    for (const k of Object.values(c.items)) {
+      if (!k.p || (k.t !== 'note' && k.t !== 'attachment')) continue;
+      const n = children.get(k.p) ?? { notes: 0, attachments: 0 };
+      if (k.t === 'note') n.notes++;
+      else n.attachments++;
+      children.set(k.p, n);
+    }
+    const entries = Object.entries(c.items).flatMap(([key, k]): Entry[] => {
+      if (!k.csl) return [];
+      const names = familyNames(k.csl);
+      const title = String(k.csl.title ?? '');
+      const year = yearOf(k.csl);
+      return [{
+        id: this.address(key),
+        key,
+        ck: k.ck ?? null,
+        csl: k.csl,
+        kept: k,
+        first: fold(names[0] ?? title),
+        title: fold(title),
+        year,
+        text: fold([k.ck ?? '', ...names, year, title, String(k.csl['container-title'] ?? '')].join(' ')),
+      }];
+    });
+    this.index = { entries, children };
+    return this.index;
+  }
+
+  /** How well an entry matches what was typed: 0 its own key, 1 its first author, 2 otherwise; -1 not at all. */
+  private static score(words: string[], e: Entry): number {
+    if (!words.length) return 2;
+    if (e.ck && fold(e.ck).startsWith(words.join(' '))) return 0;
+    if (!words.every((w) => e.text.includes(w))) return -1;
+    return e.first.startsWith(words[0]!) ? 1 : 2;
+  }
+
+  private itemOf(e: Entry, children: Map<string, { notes: number; attachments: number }>): ReferenceItem {
+    const n = children.get(e.key);
+    return {
+      id: e.id,
+      citationKey: e.ck,
+      csl: e.csl,
+      ...(e.kept.c ? { collections: e.kept.c } : {}),
+      ...(e.kept.t ? { kind: e.kept.t } : {}),
+      ...(e.kept.a ? { added: e.kept.a } : {}),
+      notes: n?.notes ?? 0,
+      attachments: n?.attachments ?? 0,
+      openIn: this.openIn(e.key),
+    };
+  }
+
+  async search(text: string, limit: number): Promise<ReferenceItem[]> {
+    const words = fold(text).split(/\s+/).filter(Boolean);
+    const { entries, children } = await this.indexed();
+    return entries
+      .map((e) => ({ e, s: ZoteroLibrary.score(words, e) }))
+      .filter((x) => x.s >= 0)
+      .sort((a, b) => a.s - b.s || a.e.first.localeCompare(b.e.first) || a.e.year.localeCompare(b.e.year))
+      .slice(0, limit)
+      .map(({ e }) => this.itemOf(e, children));
+  }
+
+  async item(id: string): Promise<ReferenceItem | null> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!id.startsWith(prefix)) return null;
+    const { entries, children } = await this.indexed();
+    const e = entries.find((x) => x.key === id.slice(prefix.length));
+    return e ? this.itemOf(e, children) : null;
+  }
+
+  async collections(): Promise<ReferenceCollection[]> {
+    const c = await this.load();
+    const { entries } = await this.indexed();
+    const sizes = new Map<string, number>();
+    for (const e of entries) for (const col of e.kept.c ?? []) sizes.set(col, (sizes.get(col) ?? 0) + 1);
+    return Object.entries(c.collections ?? {})
+      .map(([id, k]) => ({ id, name: k.name, parent: k.parent && c.collections?.[k.parent] ? k.parent : null, size: sizes.get(id) ?? 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async items(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }> {
+    const words = fold(q.text ?? '').split(/\s+/).filter(Boolean);
+    const { entries, children } = await this.indexed();
+    const by = q.sort ?? 'author';
+    const order = (a: { e: Entry; s: number }, b: { e: Entry; s: number }) => {
+      if (words.length && a.s !== b.s) return a.s - b.s;
+      if (by === 'year') return b.e.year.localeCompare(a.e.year) || a.e.first.localeCompare(b.e.first);
+      if (by === 'title') return a.e.title.localeCompare(b.e.title);
+      if (by === 'added') return (b.e.kept.a ?? '').localeCompare(a.e.kept.a ?? '');
+      return a.e.first.localeCompare(b.e.first) || a.e.year.localeCompare(b.e.year);
+    };
+    const found = entries
+      .filter((e) => !q.collection || e.kept.c?.includes(q.collection))
+      .map((e) => ({ e, s: ZoteroLibrary.score(words, e) }))
+      .filter((x) => x.s >= 0)
+      .sort(order);
+    const start = Math.max(0, q.start);
+    return { total: found.length, items: found.slice(start, start + Math.max(0, q.limit)).map(({ e }) => this.itemOf(e, children)) };
+  }
+
+  /** An item's notes; with `null`, the library's notes on their own (no item's). */
+  async notes(item: string | null): Promise<ReferenceNote[]> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (item !== null && !item.startsWith(prefix)) return [];
+    const parent = item === null ? undefined : item.slice(prefix.length);
+    const c = await this.load();
+    return Object.entries(c.items)
+      .filter(([, k]) => k.t === 'note' && k.p === parent && typeof k.n === 'string')
+      .map(([key, k]) => ({ id: this.address(key), parent: item, title: noteTitle(k.n!), version: k.v }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  async image(note: string, key: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!note.startsWith(prefix) || !/^[A-Z0-9]{8}$/.test(key)) return null;
+    // Only an image the note names: its own attachment's file, nothing else of the library.
+    const n = (await this.load()).items[note.slice(prefix.length)];
+    if (n?.t !== 'note' || !n.n?.includes(`data-attachment-key="${key}"`)) return null;
+    return this.api.download(`/${this.library}/items/${key}/file`);
+  }
+
+  async note(id: string, keyOf: (uri: string) => string | null, o: { imageSrc?(key: string): string } = {}): Promise<ReferenceNoteRead | null> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!id.startsWith(prefix)) return null;
+    const k = (await this.load()).items[id.slice(prefix.length)];
+    if (!k || k.t !== 'note' || typeof k.n !== 'string') return null;
+    const read = noteToMarkdown(k.n, keyOf, o.imageSrc ? { imageSrc: o.imageSrc } : {});
+    // Whether it goes to a document and back unchanged: its citations named back by the keys `keyOf` gave them.
+    const byKey = new Map(read.cites.map((uri) => [keyOf(uri), uri] as const).filter((e): e is [string, string] => !!e[0]));
+    const trip = roundTrip(k.n, keyOf, { uriOf: (key) => byKey.get(key) ?? null });
+    return {
+      note: { id, parent: k.p ? this.address(k.p) : null, title: noteTitle(k.n), version: k.v },
+      markdown: read.markdown,
+      shown: read.shown,
+      cites: read.cites,
+      lost: read.lost,
+      why: trip.why,
+      images: read.images,
+    };
+  }
+
+  async updateNote(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!id.startsWith(prefix)) throw new Error('That note is not in this library.');
+    const key = id.slice(prefix.length);
+    const written = markdownToNote(markdown, w);
+    if (written.cannot.length) return { cannot: written.cannot };
+    // Nothing sent that would change nothing: the note as the copy has it at that version, the same.
+    const k = (await this.load()).items[key];
+    if (k?.v === version && k.n === written.html) return { version };
+    const r = await this.api.patch(`/${this.library}/items/${key}`, { note: written.html }, version);
+    if (r.status === 412) return { changed: true };
+    // The copy brought up to date, so it holds the note as Zotero has it now.
+    await this.update().catch(() => undefined);
+    return { version: r.version ?? (await this.load()).items[key]?.v ?? version };
+  }
+
+  async addNote(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (parent !== null && !parent.startsWith(prefix)) throw new Error('That item is not in this library.');
+    const written = markdownToNote(markdown, w);
+    if (written.cannot.length) return { cannot: written.cannot };
+    if (!written.html) return { cannot: ['nothing: the document has no text'] };
+    // A token of its own, so the same note sent again after a lost answer is not added twice.
+    const token = randomBytes(16).toString('hex');
+    const r = await this.api.post<{ successful?: Record<string, { key?: string; version?: number }>; failed?: Record<string, { message?: string }> }>(
+      `/${this.library}/items`,
+      [{ itemType: 'note', note: written.html, tags: [], ...(parent ? { parentItem: parent.slice(prefix.length) } : {}) }],
+      { 'Zotero-Write-Token': token },
+    );
+    const failed = r.body?.failed?.['0'];
+    if (failed) throw new Error(`Zotero did not take the note: ${failed.message ?? 'no reason given'}.`);
+    const made = r.body?.successful?.['0'];
+    if (!made?.key || typeof made.version !== 'number') throw new Error('Zotero did not say it took the note.');
+    // The copy brought up to date, so it holds the note as Zotero has it.
+    await this.update().catch(() => undefined);
+    return { note: { id: this.address(made.key), parent, title: noteTitle(written.html), version: made.version } };
+  }
+
+  close(): void {
+    this.index = null;
+  }
+}

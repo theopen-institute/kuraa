@@ -21,6 +21,7 @@
 //   @kuraa/subdocuments  documents with documents in them, a folder's own text (index.md); split and merge (0147; on by default)
 //   @kuraa/onetext       a folder's documents as one text to write in, a folder view (0148; on by default)
 //   @kuraa/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
+//   @kuraa/library       your reference libraries (Zotero) browsed in the sidebar, to cite from (0177; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
 import { codeFeature } from '@kuraa/code';
@@ -39,5 +40,6 @@ import { corkboardFeature } from '@kuraa/corkboard';
 import { setsFeature } from '@kuraa/sets';
 import { subdocumentsFeature } from '@kuraa/subdocuments';
 import { oneTextFeature } from '@kuraa/onetext';
+import { libraryFeature } from '@kuraa/library';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, oneTextFeature, annotationsFeature, codeFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature];

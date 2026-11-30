@@ -1,0 +1,56 @@
+// An editor of text that is not a workspace file (decision 0177: a note in a
+// reference library, edited in place): the type's own editor module, its node
+// views and keys, as a document's editor has them, with ProseMirror's own undo
+// in place of a room's. One person's, never co-edited live: the text is the
+// component's, which loads it and keeps it (the Library writes it to Zotero).
+import { baseKeymap } from 'prosemirror-commands';
+import { history, redo, undo } from 'prosemirror-history';
+import { keymap } from 'prosemirror-keymap';
+import { EditorState } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
+import type { DocumentType } from '@kuraa/kernel';
+import type { EditorUi, FormatEditor } from '@kuraa/editor-kit';
+import type { TextEditorHandle, TextEditorOptions } from '@kuraa/feature-kit/client';
+import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
+import { placeholderPlugin } from './placeholder.js';
+import { S } from './strings.js';
+
+export function mountTextEditor(
+  element: HTMLElement,
+  type: DocumentType,
+  formatEditor: FormatEditor | undefined,
+  o: TextEditorOptions,
+  ui: { notify?: EditorUi['notify']; spelling?: EditorUi['spelling'] } = {},
+): TextEditorHandle {
+  let readOnly = !!o.readOnly;
+  const steps = { undo, redo };
+  const ctx = editorContext(type, { history: steps, isRemote: () => false, references: o.references, notify: ui.notify, spelling: ui.spelling });
+  const stateOf = (text: string) => EditorState.create({
+    schema: type.schema,
+    doc: type.parse(text).doc,
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)],
+  });
+  const view = new EditorView(element, {
+    state: stateOf(o.text),
+    editable: () => !readOnly,
+    nodeViews: nodeViewsFor(type, ctx, formatEditor),
+    attributes: { class: 'prose', spellcheck: 'true', 'data-testid': 'text-editor' },
+    dispatchTransaction(this: EditorView, tr) {
+      if (this.isDestroyed) return;
+      this.updateState(this.state.apply(tr));
+      if (tr.docChanged) o.onChange(type.serialize(this.state.doc));
+    },
+  });
+  return {
+    text: () => type.serialize(view.state.doc),
+    setText(text) {
+      if (!view.isDestroyed) view.updateState(stateOf(text));
+    },
+    setReadOnly(on) {
+      readOnly = on;
+      if (!view.isDestroyed) view.setProps({});
+    },
+    focus: () => view.focus(),
+    destroy: () => view.destroy(),
+  };
+}

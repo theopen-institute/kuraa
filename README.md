@@ -125,7 +125,17 @@ so on) and it is formatted as you type; Backspace straight afterwards undoes the
 full list is in [decision 0008](docs/decisions/0008-markdown-cues.md). Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
+offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
+workspace's `references.json` (named in the header if it was not), so everyone renders the document
+with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections,
+an item's details, **Cite** at the cursor or by dragging, **Open in Zotero**, an item's notes read, edited in
+place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
+a note, a new note made from the document open) and offers to update cited
+entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
+step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
+back only from the version last in step, never what a note cannot hold
+([decision 0177](docs/decisions/0177-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -222,8 +232,9 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
-another kind, a new folder, or Settings; below them, the search field ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
+Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files (⇧⌘E), Search (⇧⌘F), and what other
+components add; the icon of what is shown, clicked, puts the sidebar away ([0176](docs/decisions/0176-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind, a new folder, or Settings ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
 Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
@@ -252,8 +263,8 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0154](docs/decisions/0154-search-by-words.md)) is the field under the workspace's name: what it finds
-is listed in the files' place until the field is cleared (Escape, or ×: [0156](docs/decisions/0156-the-sidebars-header.md));
+[0154](docs/decisions/0154-search-by-words.md)) is a view in the sidebar's strip: its field, and what it finds
+below it (Escape, or ×, clears the field: [0156](docs/decisions/0156-the-sidebars-header.md), [0176](docs/decisions/0176-the-sidebars-strip-of-views.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](docs/decisions/0157-quick-open.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
@@ -990,11 +1001,13 @@ apps say as they say it.
 | Package | Role |
 | --- | --- |
 | `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
-| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request) and syncs (the personal backup), the policy |
+| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup) and reference sources (Zotero), the policy |
 | `packages/engine-r` | Engine component: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
+| `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
+| `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |

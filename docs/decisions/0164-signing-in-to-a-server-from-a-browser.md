@@ -172,8 +172,11 @@ one, that is a `PROTOCOL` change and a minor release.
    a member's browser cannot reach a space they do not read by any route (`/git`, `/api/raw`, search,
    history, versions, outputs, rooms, permissions), and that the seat's copy holds none of it; a
    review from outside before a public release ([0137](0137-before-a-public-release.md)).
-4. **Later**: keys held in the browser (a passkey's PRF), so the server holds no key that signs as you;
-   holding spaces sealed (0073), so the server need not read them.
+4. **Later**: keys held in the browser, so that changes to the workspace itself (who is in, admins,
+   permissions, the owner) need a key the server does not hold, while the seat's key goes on signing
+   edits. The owner chose (2026-11-30) to keep the key on the server for now and leave room for this:
+   it is on the list before a public release ([0137](0137-before-a-public-release.md)). And holding
+   spaces sealed (0073), so the server need not read them.
 
 ## Open
 

@@ -67,3 +67,28 @@ What else is found to belong here is added.
 - **What fixing it means.** A longest time for a run, with a default, said in Settings and on the
   command line, and a run ended past it saying so; a document that needs longer says so in
   `.kuraa/run.json`, where the host allows it. The default is the owner's to choose.
+
+## A server keeps keys that sign as the people signed in to it
+
+- **What is wrong.** Signing in to a server from a browser ([0164](0164-signing-in-to-a-server-from-a-browser.md))
+  gives each person a seat there: a computer of theirs on the server, with a signing key their
+  identity vouches for, kept on the server; for someone who only uses a browser, their identity too.
+  Whoever has a copy of the server's folder (a break-in, a backup that leaked, a disk not wiped) can
+  sign as each of them in every workspace on it, with no one there: edits, and, for admins and the
+  owner, the workspace itself (who is in, who is an admin, who reads what, who owns it).
+- **What it costs now.** Only on servers people sign in to. Forged edits are in history under the
+  person's name and can be restored; changes to the workspace itself are worse. Blocking the seat's
+  key (**Block…** under the person's computers) stops what it signs from then on; someone who only
+  uses a browser takes their identity back with their recovery key, which the server never had.
+- **What fixing it means.** Keys held in the browser, as the owner chose to leave room for
+  (2026-11-30): the seat's key goes on signing edits, which happen in the background, while changes
+  to the workspace itself (`grant`, `revoke`, `rule`, `perm`, `space`, `owner`, `drop`, `unlink`) must
+  be signed by a key the server does not hold: one made in the browser (WebCrypto, not extractable),
+  or unlocked there by the passkey (its PRF). Every device then refuses such an operation signed by a
+  key its identity said is a seat's. Room is left for it: a seat's key can be told apart later (a
+  record its identity signs, saying the key is held by a server, made by each seat as it next syncs)
+  without anything about seats changing first. It is a change to what counts (`PROTOCOL`, a minor
+  release). For people who only use a browser, their identity must leave the server too (unlocked by
+  the passkey), or whoever holds it could vouch a key that is not marked. It does not stop a server
+  run against its people while they are signed in: the server serves the page that asks the browser
+  to sign.

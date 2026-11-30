@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One of an item's files, in a tab of its own (decision 0184): opened from the
+// One of an item's files, in a tab of its own (decision 0185): opened from the
 // item's page, never before. Fetched as it is shown (from this computer where
 // kept, else from the library), how far it has come shown as it comes; then a
 // PDF drawn by pdf.js, an image as it is. Its tab closed while it comes, the

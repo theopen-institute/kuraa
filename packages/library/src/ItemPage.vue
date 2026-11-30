@@ -3,7 +3,7 @@
 // page of the Library's own, shown when its row is clicked. Its bibliographic
 // details; where the workspace cites it; its abstract; its notes (read, linked,
 // copied, edited in place, as in the sidebar); its files: a PDF or an image
-// opened in a tab of its own (0184: fetched only then, never as the page is
+// opened in a tab of its own (0185: fetched only then, never as the page is
 // shown), any file kept at the library saved, how far it has come shown as it
 // comes, a link to open, and one on someone's own disk named. Cite goes back to the
 // document last open and cites it at its cursor; New note from this document
@@ -54,7 +54,7 @@ onBeforeUnmount(() => stopSaving?.abort());
 /** The first PDF kept at the library: offered at the top. */
 const firstPdf = computed(() => item.value?.files.find((f) => f.kind === 'stored' && isPdf(f)) ?? null);
 
-/** A PDF or an image, in a tab of its own beside this page's (0184): fetched there, as it is shown. */
+/** A PDF or an image, in a tab of its own beside this page's (0185): fetched there, as it is shown. */
 function open(f: File) {
   const arg = {
     item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,

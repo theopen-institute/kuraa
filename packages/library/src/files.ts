@@ -1,4 +1,4 @@
-// What an item's file is, for the item's page and the file's own tab (0179, 0184).
+// What an item's file is, for the item's page and the file's own tab (0179, 0185).
 
 interface FileLike { type: string; name?: string | null }
 

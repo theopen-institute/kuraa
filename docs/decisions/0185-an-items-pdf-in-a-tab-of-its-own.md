@@ -1,4 +1,4 @@
-# 0184 · An item's PDF in a tab of its own, fetched only when asked for
+# 0185 · An item's PDF in a tab of its own, fetched only when asked for
 
 **Status: built.** Revises [0179](0179-an-item-whole-in-the-main-area.md). An item's page shows its bibliographic
 data alone; its PDF (or an image of it) opens in a tab of its own when it is asked for, and only then is it fetched,

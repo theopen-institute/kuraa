@@ -311,7 +311,7 @@ describe('an item’s files (0179)', () => {
     expect(z.fileAsks).toHaveLength(1);
   });
 
-  it('come as they are fetched, their size said; one stopped before it is whole is not kept (0184)', async () => {
+  it('come as they are fetched, their size said; one stopped before it is whole is not kept (0185)', async () => {
     const lib = await setup();
     const read = async (f: { body: AsyncIterable<Uint8Array> }) => {
       const pieces: number[] = [];

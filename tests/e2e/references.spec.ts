@@ -58,7 +58,7 @@ const GROUP: ReferenceItem[] = [
 const NOTE_ID = 'http://refs.test/items/NOTE';
 /** The notes Zotero would have been sent. */
 const ADDED_NOTES: { parent: string | null; html: string }[] = [];
-/** Hall's PDF as it comes (0184): how often it was asked for, and its first half sent, the rest once `rest()` is called. */
+/** Hall's PDF as it comes (0185): how often it was asked for, and its first half sent, the rest once `rest()` is called. */
 const PDF_COMING = { asked: 0, rest: () => undefined as void };
 const NOTE_HTML = `<div data-schema-version="9"><h1>Reading notes</h1><p>On <strong>refuge</strong>, as <span class="citation" data-citation="${encodeURIComponent(JSON.stringify({ citationItems: [{ uris: ['http://refs.test/items/OKAF'], locator: '12', label: 'page' }], properties: {} }))}">(Okafor, 2020, p. 12)</span> says.</p></div>`;
 /** The note as Zotero has it now, changed by linking or by the test. */
@@ -449,7 +449,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
 });
 
-test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in a tab of its own, how far it has come shown as it comes (0179, 0184)', async ({ page }) => {
+test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in a tab of its own, how far it has come shown as it comes (0179, 0185)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -516,4 +516,39 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(rows).toHaveCount(121);
   await expect(library.getByTestId('library-end')).toHaveCount(0);
+});
+
+test('the Library without a key, or with every library off, links to where that is set: the source’s own settings under Components (0183)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key?source=refs`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Reference libraries to browse your library here.');
+
+  // The link: Settings at Components, its Reference libraries tab, Refs' own settings open, where the key goes.
+  await library.getByTestId('library-open-settings').click();
+  const panel = page.getByTestId('subpanel-references:refs');
+  await expect(panel.getByTestId('references-key')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('subpanel-title')).toHaveText('Refs');
+  await panel.getByTestId('references-key').fill(KEY);
+  await panel.getByTestId('references-connect').click();
+  await expect(panel.getByTestId('references-account')).toContainText('the key of ana');
+
+  // Every library switched off there: the Library says so, its link going back to the same place.
+  await panel.getByTestId('references-on:lib/1').uncheck();
+  await panel.getByTestId('references-on:lib/2').uncheck();
+  await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
+  await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('kind:references')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');
+  await library.getByTestId('library-open-settings').click();
+  await panel.getByTestId('references-on:lib/1').check();
+  await panel.getByTestId('references-on:lib/2').check();
+  await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(library.getByTestId('library-choose')).toBeVisible();
 });

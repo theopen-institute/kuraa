@@ -67,7 +67,7 @@ export const libraryClient = defineClientFeature({
       return () => app.unmount();
     },
   }, {
-    // One of its files, a PDF or an image, in a tab of its own (0184): opened from the item's page, fetched only then.
+    // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.
     id: 'file',
     label: S.filePage,
     mount(element, ctx) {

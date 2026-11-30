@@ -346,8 +346,25 @@ export interface NavigationContext extends FeatureClientContext {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
+/** The kinds of component Settings › Components has a tab for (0183). */
+export type ComponentKind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
+
+/**
+ * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
+ * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
+ * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ */
+export type SettingsPlace =
+  | { section: 'you' | 'document' | 'workspace' | 'host' }
+  | { section: 'components'; kind?: ComponentKind; id?: string };
+
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
+  /**
+   * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
+   * Not given by a core from before it.
+   */
+  openSettings?(place: SettingsPlace): void;
   /** The feature as the host says it stands for the open workspace (its settings among it). */
   status(): FeatureStatus;
   /** You, as the app knows you. */
@@ -420,7 +437,7 @@ export interface FeatureClientContext {
   /**
    * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
    * it was. Not given by a core from before it. A preview tab, as a file clicked in the file tree is, unless `keep`
-   * (0184: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
+   * (0185: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
    * shows it as a preview).
    */
   showPage?(page: string, arg: Json, o?: { keep?: boolean }): boolean;
@@ -871,7 +888,7 @@ export interface ReferenceService {
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
   /**
    * One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. `progress`
-   * is told as it comes (bytes so far, and of how many where known; 0184), `signal` stops it. A core from before 0184
+   * is told as it comes (bytes so far, and of how many where known; 0185), `signal` stops it. A core from before 0185
    * tells nothing of its progress.
    */
   file(item: string, key: string, o?: { progress?(got: number, total: number | null): void; signal?: AbortSignal }): Promise<Blob>;

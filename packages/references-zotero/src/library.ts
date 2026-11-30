@@ -408,7 +408,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
   }
 
   /**
-   * The file as it comes (0184): from this computer where kept, else from Zotero, written to this computer as it
+   * The file as it comes (0185): from this computer where kept, else from Zotero, written to this computer as it
    * arrives and kept once it is whole (a file stopped before it is whole is not kept).
    */
   async fileStream(item: string, key: string): Promise<{ type: string; name: string | null; size: number | null; body: AsyncIterable<Uint8Array> } | null> {

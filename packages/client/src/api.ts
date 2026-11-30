@@ -419,7 +419,7 @@ export class HostApi {
   referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
   async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
   /** One of an item's files kept at its library (0179). */
-  /** One of an item's files (0179), read as it comes, `progress` told how far (0184), stopped by `signal`. */
+  /** One of an item's files (0179), read as it comes, `progress` told how far (0185), stopped by `signal`. */
   async referenceFile(item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}) {
     const res = await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
     const said = Number(res.headers.get('content-length'));

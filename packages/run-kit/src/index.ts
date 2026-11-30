@@ -864,7 +864,7 @@ export interface ReferenceLibrary {
   /** An item's file kept at the source (one of `files`, kind stored): its bytes, type and name; null if it has none such. Kept on this computer once fetched. */
   file?(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null>;
   /**
-   * The same file as it comes (0184: its progress shown): its type, name and size (null where the source does not
+   * The same file as it comes (0185: its progress shown): its type, name and size (null where the source does not
    * say), and its bytes as they arrive, from the source or from this computer where kept. Stopping early (the reader
    * gone) leaves nothing half kept. Null if it has none such. Where a source has only `file`, the host uses that.
    */

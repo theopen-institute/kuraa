@@ -1,6 +1,7 @@
 <script lang="ts">
+import type { ComponentKind as Kind, ComponentsPlace } from './settingsSections.js';
+
 export type ComponentsAvailable = { n: number; level: 'host' | 'workspace' | 'you' };
-type Kind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
 /** The kind shown last, kept while the window is open (Settings closed and opened again shows it). */
 let lastKind: Kind | null = null;
 </script>
@@ -66,6 +67,8 @@ const props = defineProps<{
   /** Every editor module, by format id, and the ones you turned off (in this browser). */
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
+  /** Where to open at (0183): a kind's tab, and one component's own settings, once the host has said it has it. */
+  at?: ComponentsPlace | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null] }>();
 const { view, f, editable, flagged } = props.form;
@@ -269,7 +272,36 @@ const panelTestId = (kind: Kind) => `components-${kind === 'engines' ? 'run' : k
 function show(kind: Kind) {
   if (kind !== shown.value) root.value?.closest('.settings-content')?.scrollTo({ top: 0 });
   chosen.value = lastKind = kind;
+  waiting = null;
 }
+
+// ── Opened at a place (0183: a component's link to where something is set): its kind's tab, and the component's
+// own settings once the host has said it has it; anything chosen here meanwhile is not taken from the person.
+/** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
+function subAt(kind: Kind, id: string): Sub | null {
+  switch (kind) {
+    case 'syncs': return syncs.value.some((x) => x.id === id) ? { kind: 'sync', id } : null;
+    case 'references': return references.value?.sources.some((x) => x.id === id) ? { kind: 'references', id } : null;
+    case 'devices': return pairedDevices.value?.devices.some((x) => x.id === id) ? { kind: 'devices', id } : null;
+    case 'features': {
+      const settings = props.featureParts.find((p) => p.feature.id === id)?.feature.settings;
+      return settings?.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings?.you ? { kind: 'you', id } : null;
+    }
+    default: return null;
+  }
+}
+if (props.at?.kind) {
+  lastKind = props.at.kind;
+  chosen.value = lastKind;
+}
+let waiting: { kind: Kind; id: string } | null = props.at?.kind && props.at.id ? { kind: props.at.kind, id: props.at.id } : null;
+watch([syncs, references, pairedDevices, () => props.featureParts], () => {
+  const s = waiting && subAt(waiting.kind, waiting.id);
+  if (!s) return;
+  waiting = null;
+  sub.value = s;
+}, { immediate: true });
+watch(sub, () => (waiting = null));
 /** Arrow keys, Home and End move between the tabs, showing each. */
 function tabKey(e: KeyboardEvent) {
   const ids = kinds.value.map((k) => k.id);

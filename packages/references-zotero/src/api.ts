@@ -76,7 +76,7 @@ export class ZoteroApi {
   }
 
   /**
-   * The same, as it comes (0184: its progress shown): its type, its size where it is said, and its bytes as they
+   * The same, as it comes (0185: its progress shown): its type, its size where it is said, and its bytes as they
    * arrive, at most `max` (throwing, in words, past it). It waits as long for the answer, and as long between one
    * piece of it and the next, as any request does; stopped early (`return`), the rest is not fetched.
    */

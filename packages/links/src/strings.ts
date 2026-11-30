@@ -8,6 +8,8 @@ export const S = {
   opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
   missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
   loading: 'Looking for the document…',
+  /** A copy made outside the app, given an id of its own (the commit's message). */
+  copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
   /** Linked from: the documents that link to the open one. */
   linkedFrom: 'Linked from',
   noneLinks: 'No document links to this one.',

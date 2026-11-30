@@ -5,7 +5,7 @@
 // documents are renamed, moved outside the app and retitled.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
@@ -123,6 +123,22 @@ describe('Links: ids', () => {
     await api('/api/features/links', { method: 'PATCH', body: JSON.stringify({ on: false, by: ANA }) });
     await make('off.md', '---\ntitle: Off\n---\n');
     expect(read('off.md')).toBe('---\ntitle: Off\n---\n');
+  });
+
+  it('gives a copy made outside the app an id of its own, the original keeping its; a move gives none', async () => {
+    await lookup();
+    copyFileSync(join(dir, 'storm.md'), join(dir, 'storm-copy.md'));
+    const copy = await until(async () => read('storm-copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
+    expect(read('storm.md')).toContain('document-id: k7f3q2ab');
+    expect(copy).toMatch(/^---\ntitle: The Storm\ndocument-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    await until(async () => git(dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Give storm-copy.md an id of its own'), 'its commit');
+    const ids = await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup');
+    expect(ids.ids.k7f3q2ab).toBe('storm.md');
+    expect(ids.twice).toEqual({});
+    // Moved outside the app: the same document, its id as it was.
+    renameSync(join(dir, 'storm.md'), join(dir, 'part/storm.md'));
+    await until(lookup, (l) => l.ids.k7f3q2ab === 'part/storm.md', 'the move followed');
+    expect(read('part/storm.md')).toContain('document-id: k7f3q2ab');
   });
 
   it('says which documents link to one: by its id, or by its path, not by what only looks like a link', async () => {

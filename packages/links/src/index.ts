@@ -93,6 +93,34 @@ export const linksFeature = defineFeature({
     };
     const ready = readAll();
 
+    /**
+     * A copy made on this device outside the app (Finder, an editor's Save As) carries its original's id: given one of
+     * its own, by this device alone, where the original is still there with it (else it was moved, not copied). One
+     * that comes by a merge keeps it: two devices would each give it another (a link goes to the first by path).
+     */
+    const copiesOnDisk = (paths: readonly string[]) => {
+      if (paths.some(looksLikeFolder)) return readAll();
+      const copies: { path: string; of: string }[] = [];
+      return then(async () => {
+        const before = ids.lookup().ids;
+        for (const path of paths) ids.set(path, await carriedBy(ctx, path));
+        for (const path of paths) {
+          const id = ids.idOf(path);
+          const of = id ? before[id] : undefined;
+          if (!id || !of || of === path || (await carriedBy(ctx, of))?.id !== id) continue;
+          copies.push({ path, of });
+        }
+      }).then(async () => {
+        for (const { path, of } of copies) {
+          try {
+            await ctx.setHeader?.(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+          } catch (e) {
+            ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
+          }
+        }
+      });
+    };
+
     const stops = [
       ctx.on('save', ({ path, text }) => then(async () => void ids.set(path, await carriedBy(ctx, path, text)))),
       // What links to what may have changed too (a document's text): its client halves' Linked from asks again.
@@ -100,7 +128,7 @@ export const linksFeature = defineFeature({
       ctx.on('merge', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
       ctx.on('rename', ({ from, to, folder }) => then(async () => void ids.move(from, to, folder))),
       ctx.on('delete', ({ path, folder }) => then(async () => void ids.remove(path, folder))),
-      ctx.on('disk', ({ paths, all }) => (all ? readAll() : read(paths))),
+      ctx.on('disk', ({ paths, all }) => (all ? readAll() : copiesOnDisk(paths))),
     ];
 
     return {

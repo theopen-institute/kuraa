@@ -64,6 +64,8 @@ export interface FeaturePort {
   convert(name: string, bytes: Uint8Array): Promise<ConvertedFile>;
   /** New files, all or none, committed together (0116). */
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
+  /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
+  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
 }
 
 /** A file's name against a name a feature writes, where `*` is any characters but `/` (0090). */
@@ -688,6 +690,17 @@ export class HostFeatures {
           const space = mine.doc !== null ? this.port.spaceOf(mine.doc) : null;
           if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(space, [path], message);
           else await this.port.commitPaths([path], message, by);
+        });
+      },
+      setHeader: async (path, fields, o) => {
+        if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
+        if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
+        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        await this.port.serial(async () => {
+          await this.port.requireWritable();
+          if (!(await this.port.setHeader(path, fields))) return;
+          const by = o?.by && o.by.email ? [o.by] : [];
+          await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
         });
       },
       move: async (from, to) => {

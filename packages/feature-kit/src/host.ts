@@ -279,6 +279,16 @@ export interface FeatureContext {
    */
   write(path: string, text: string | null, o?: { by?: Person | null }): Promise<void>;
   /**
+   * Set fields of a document's header (0182: a copy's id of its own), as the
+   * core sets them: the open document's edits written first, the field set,
+   * everyone in it told, committed as a change of its own (credited to `by`).
+   * Any document this host's person may change, not only its own files; only
+   * its header. Undefined, null or '' takes a field away. Rejects, in words for
+   * people, what may not be changed or has no header to be read as fields.
+   * Absent in a core from before it.
+   */
+  setHeader?(path: string, fields: { [field: string]: Json }, o?: { message?: string; by?: Person | null }): Promise<void>;
+  /**
    * Move one of the files it declared to another it declares, as it is, in one
    * commit, so that its history follows it (a file kept somewhere new). Refused
    * where nothing is there to move, something is already where it would go, the

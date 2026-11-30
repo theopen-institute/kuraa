@@ -3499,6 +3499,7 @@ export class Host {
     return {
       convert: (name, bytes) => this.convertFile(name, bytes),
       create: (files, o) => this.createFiles(files, o),
+      setHeader: (path, fields) => this.setHeader(path, fields),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

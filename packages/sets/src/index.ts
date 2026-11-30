@@ -97,6 +97,7 @@ function setFromBody(folder: string, body: Record<string, unknown>, was: Documen
   const list = (body.list ?? {}) as Record<string, unknown>;
   if (typeof list.body === 'boolean') next.list.body = list.body;
   if ('titleAt' in list) next.list.titleAt = titleAtOf(list.titleAt);
+  if (typeof list.hideFinished === 'boolean') next.list.hideFinished = list.hideFinished;
   if ('filters' in list) next.list.filters = Array.isArray(list.filters) ? list.filters.map(readFilter).filter((f): f is Filter => !!f) : [];
   if ('sort' in list) {
     const s = list.sort as { key?: unknown; descending?: unknown } | null;

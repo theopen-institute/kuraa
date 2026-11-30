@@ -32,7 +32,7 @@ function change(at: number, patch: Partial<Property>) {
 function changeType(at: number, type: PropertyType) {
   const p = properties.value[at]!;
   // Its default read as the new kind takes it (a text "yes" a checked box), else none.
-  change(at, { type, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
+  change(at, { type, finishes: type === 'checkbox' && p.finishes, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
 }
 /** A column (or the title), by its place among them all, moved up or down one. */
 function move(at: number, by: -1 | 1) {
@@ -58,7 +58,7 @@ function addNamed() {
   if ((OWN_KEYS as readonly string[]).includes(key)) return void (problem.value = S.keyOwn(key));
   if (properties.value.some((p) => p.key === key)) return void (problem.value = S.keyTaken(key));
   problem.value = '';
-  put([...properties.value, { key, name, type: newType.value, default: null, options: [] }]);
+  put([...properties.value, { key, name, type: newType.value, default: null, options: [], finishes: false }]);
   newName.value = '';
 }
 
@@ -74,7 +74,7 @@ const found = computed(() => {
   return [...by].map(([key, values]) => ({ key, count: values.length, type: guessType(values) })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 });
 function addFound(key: string, type: PropertyType) {
-  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [] }]);
+  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [], finishes: false }]);
 }
 
 /** A default as its field shows it, and as typed. */
@@ -125,6 +125,10 @@ function setOptions(at: number, text: string) {
             @change="setDefault(indexOf(p), ($event.target as HTMLInputElement).value)"
           />
           <datalist v-if="p.type === 'select'" :id="`set-column-options-${p.key}`"><option v-for="o in usedValues(items, p.key, 'select', p.options)" :key="o" :value="o" /></datalist>
+        </label>
+        <label v-if="p.type === 'checkbox'" class="set-column-finishes" :title="S.finishesHelp">
+          <input type="checkbox" :checked="p.finishes" :data-testid="`set-column-finishes:${p.key}`" @change="change(indexOf(p), { finishes: ($event.target as HTMLInputElement).checked })" />
+          {{ S.finishes }}
         </label>
         <input v-if="p.type === 'select'" class="set-column-options" :value="optionsText(p)" :placeholder="S.columnOptions" :aria-label="S.columnOptions" :data-testid="`set-column-options:${p.key}`" @change="setOptions(indexOf(p), ($event.target as HTMLInputElement).value)" />
         <span class="set-column-tools">

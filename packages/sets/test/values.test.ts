@@ -2,9 +2,9 @@
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
 import type { Property } from '../src/set.js';
-import { coerce, filtered, guessType, holds, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
+import { coerce, filtered, guessType, holds, isFinished, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
 
-const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [] });
+const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [], finishes: false });
 const DONE = prop('done', 'checkbox', false);
 const DUE = prop('due', 'date');
 const POINTS = prop('points', 'number', 1);
@@ -77,5 +77,14 @@ describe('a set’s values', () => {
     expect(guessType(['2026-01-02'])).toBe('date');
     expect(guessType([['a']])).toBe('tags');
     expect(guessType(['x', 1])).toBe('text');
+  });
+
+  it('takes a document as finished where a checkbox that finishes is checked, written or by default (0165)', () => {
+    // No checkbox says it finishes: nothing is finished.
+    expect([A, B, C].map((i) => isFinished(i, PROPS))).toEqual([false, false, false]);
+    const FINISHES = { ...DONE, finishes: true };
+    expect([A, B, C].map((i) => isFinished(i, [FINISHES]))).toEqual([true, false, false]);
+    // Checked by default: finished unless unchecked in its header.
+    expect([A, B, C].map((i) => isFinished(i, [{ ...FINISHES, default: true }]))).toEqual([true, true, false]);
   });
 });

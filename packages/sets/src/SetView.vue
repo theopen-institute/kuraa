@@ -16,7 +16,7 @@ import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clo
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import type { DocumentSet, Filter, Property } from './set.js';
-import { filtered, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
+import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import { setKnown } from './store.js';
@@ -112,11 +112,19 @@ const ordered = computed(() => {
   const at = new Map(names.value.map((n, i) => [n, i]));
   return [...items.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
 });
-const rows = computed(() => {
+/** Those every filter holds for, in order, finished or not. */
+const kept = computed(() => {
   const s = set.value;
   if (!s) return [];
   return sorted(filtered(ordered.value, s.list.filters, s.properties, titleOf), s.list.sort, s.properties, titleOf);
 });
+/** Whether a document is finished (0165): a checkbox that says so checked. */
+const finished = (i: SetItem) => isFinished(i, set.value?.properties ?? []);
+/** How many of those kept are finished: said at the list's foot, to show or hide them. */
+const finishedCount = computed(() => kept.value.filter(finished).length);
+const hideFinished = computed(() => set.value?.list.hideFinished === true);
+/** The rows shown: those kept, the finished ones too unless the list hides them. */
+const rows = computed(() => (hideFinished.value ? kept.value.filter((i) => !finished(i)) : kept.value));
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
 const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
@@ -401,7 +409,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           v-for="i in rows"
           :key="i.path"
           v-arrange="i.path"
-          :class="['set-row', dropClass(i), { dragging: dragging === i.path }]"
+          :class="['set-row', dropClass(i), { dragging: dragging === i.path, finished: finished(i) }]"
           role="row"
           :data-testid="`set-row:${i.path}`"
           :data-path="i.path"
@@ -469,12 +477,16 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         </div>
 
         <p v-if="!items.length" class="set-muted set-empty">{{ S.empty }}</p>
-        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ S.noneShown }}</p>
+        <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
         <form class="set-row set-new" @submit.prevent="addItem">
           <input v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" />
         </form>
       </div>
+      <p v-if="finishedCount" class="set-finished" data-testid="set-finished">
+        {{ S.finishedCount(finishedCount) }} ·
+        <button type="button" class="set-link" data-testid="set-finished-toggle" @click="change({ list: { hideFinished: !hideFinished } })">{{ hideFinished ? S.showFinished : S.hideFinished }}</button>
+      </p>
       <datalist v-for="p in properties.filter((x) => optionsOf(x).length)" :id="`set-options-${p.key}`" :key="p.key"><option v-for="o in optionsOf(p)" :key="o" :value="o" /></datalist>
     </template>
   </div>
@@ -521,7 +533,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-problem { color: var(--danger, #c33); font-size: 12px; }
 .set-found { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .set-found-head { font-size: 12px; color: var(--muted); margin-right: 4px; }
-.set-body-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+.set-body-toggle, .set-column-finishes { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 
 .set-rows { display: grid; column-gap: 8px; }
 .set-rows > .set-row, .set-rows > .set-empty { grid-column: 1 / -1; }
@@ -554,5 +566,9 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-body:hover { color: var(--text); }
 .set-empty { padding: 10px 6px; margin: 0; }
 .set-new { border-bottom: 0; }
+/* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
+.set-row.finished > .set-cell:not(.set-check), .set-row.finished > .set-body { opacity: 0.5; }
+.set-row.finished .set-item-title input { text-decoration: line-through; }
+.set-finished { margin: 8px 6px 0; font-size: 12px; color: var(--muted); }
 .set-new > input { border: 1px dashed var(--border); border-radius: 4px; background: none; font: inherit; padding: 3px 6px; }
 </style>

@@ -13,7 +13,7 @@ describe('a set’s file', () => {
 
   it('writes a set with nothing yet, and one with a checkbox, and reads each back as it was', () => {
     expect(readSet('x', writeSet(emptySet('x')))).toEqual(emptySet('x'));
-    const s: DocumentSet = { ...emptySet('todo'), properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false, options: [] }] };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false, options: [], finishes: false }] };
     const text = writeSet(s);
     expect(text).toContain('properties:\n  - key: done\n    name: Done\n    type: checkbox\n    default: false\n');
     expect(text).toContain('views:\n  - type: list\n');
@@ -49,18 +49,19 @@ describe('a set’s file', () => {
       '    sort: { key: due, order: descending }',
     ].join('\n'));
     expect(s.properties).toEqual([
-      { key: 'done', name: 'done', type: 'checkbox', default: true, options: [] },
-      { key: 'due', name: 'due', type: 'text', default: null, options: [] },
-      { key: 'stage', name: 'stage', type: 'select', default: null, options: ['todo', 'doing', '3'] },
+      { key: 'done', name: 'done', type: 'checkbox', default: true, options: [], finishes: false },
+      { key: 'due', name: 'due', type: 'text', default: null, options: [], finishes: false },
+      { key: 'stage', name: 'stage', type: 'select', default: null, options: ['todo', 'doing', '3'], finishes: false },
     ]);
     expect(s.list).toEqual({
       body: false,
       titleAt: 2,
+      hideFinished: false,
       filters: [{ key: 'done', op: 'unchecked', value: null }, { key: 'stage', op: 'is', value: 'doing' }],
       sort: { key: 'due', descending: true },
     });
     // Nothing a set can read: none of either, not an error.
-    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, titleAt: 0, filters: [], sort: null } });
+    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, titleAt: 0, hideFinished: false, filters: [], sort: null } });
     // A title's place that is no place: first.
     expect(readSet('x', 'views: [{ type: list, titleAt: -1 }]').list.titleAt).toBe(0);
     expect(readSet('x', 'views: [{ type: list, titleAt: one }]').list.titleAt).toBe(0);
@@ -99,6 +100,23 @@ describe('a set’s file', () => {
     expect(readSet('t', moved).list.titleAt).toBe(1);
     // Unchanged: as it was, byte for byte.
     expect(writeSet(s, was)).toBe(was);
+  });
+
+  it('says a checkbox finishes its document, and that the list hides finished ones, only where so (0165)', () => {
+    const s: DocumentSet = {
+      ...emptySet('todo'),
+      properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false, options: [], finishes: true }],
+      list: { ...emptySet('todo').list, hideFinished: true },
+    };
+    const text = writeSet(s);
+    expect(text).toContain('    default: false\n    finishes: true\n');
+    expect(text).toContain('  - type: list\n    hideFinished: true\n');
+    expect(readSet('todo', text)).toEqual(s);
+    // Unsaid: not finishing, shown; said of what is not a checkbox, or not as true: passed over.
+    expect(writeSet(emptySet('x'))).not.toMatch(/finishes|hideFinished/);
+    const odd = readSet('x', 'properties: [{ key: due, type: date, finishes: true }, { key: done, type: checkbox, finishes: "yes" }]\nviews: [{ type: list, hideFinished: 1 }]');
+    expect(odd.properties.map((p) => p.finishes)).toEqual([false, false]);
+    expect(odd.list.hideFinished).toBe(false);
   });
 
   it('makes keys from names', () => {

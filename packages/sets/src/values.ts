@@ -61,6 +61,11 @@ export function valueOf(item: Pick<SetItem, 'fields'>, p: Property): { value: Va
   return { value: p.default, imputed: true };
 }
 
+/** Whether a document is finished (0165): a checkbox that `finishes` is checked for it, written or by default. */
+export function isFinished(item: Pick<SetItem, 'fields'>, properties: readonly Property[]): boolean {
+  return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
+}
+
 /** What a person typed into a property's field, as its value (null: nothing). */
 export function parseInput(text: string, type: PropertyType): Value {
   const t = text.trim();

@@ -64,6 +64,24 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId(`set-check:${folder}/milk.md:done`).hover();
   await expect(page.getByTestId(`set-clear:${folder}/milk.md:done`)).toHaveCount(0);
 
+  // Done said to finish a document (0165): both checked, both faint; hidden from the list's foot, and shown again.
+  await expect(page.getByTestId('set-finished')).toHaveCount(0);
+  await page.getByTestId('set-column-finishes:done').check();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    default: false\n    finishes: true\n');
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId('set-finished')).toContainText('2 finished');
+  await page.getByTestId('set-finished-toggle').click();
+  await expect.poll(rowsIn(page)).toBe('');
+  await expect(page.getByTestId('set-none-shown')).toHaveText('Every document here is finished.');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    hideFinished: true\n');
+  await page.getByTestId('set-finished-toggle').click();
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('hideFinished');
+  // Not said any more: nothing finished, nothing to hide.
+  await page.getByTestId('set-column-finishes:done').uncheck();
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfinished\b/);
+  await expect(page.getByTestId('set-finished')).toHaveCount(0);
+
   // A document added by its title: its title alone in its header, in the list (not in the tree, 0149).
   await page.getByTestId('set-new').fill('Call the plumber');
   await page.getByTestId('set-new').press('Enter');

@@ -8,6 +8,7 @@
 //       name: Done            what the column is called (the key, if not said)
 //       type: checkbox        checkbox, text, number, date, select or tags
 //       default: false        what a document without the field is taken to have
+//       finishes: true        a checkbox's: checked, the document is finished (0165)
 //     - key: priority
 //       type: select
 //       options: [low, high]  a select's choices (any value used is offered too)
@@ -15,6 +16,7 @@
 //     - type: list            the first list is the one shown (others are kept as written)
 //       body: true            each document's text below its title
 //       titleAt: 1            the title's place among the columns: after the first (0, unsaid: first)
+//       hideFinished: true    finished documents not shown (unsaid: shown, faint; 0165)
 //       filter:               only the documents every condition holds for
 //         - key: done
 //           op: unchecked
@@ -53,6 +55,8 @@ export interface Property {
   default: Value;
   /** A select's choices, as the set names them. */
   options: string[];
+  /** A checkbox's (0165): checked, its document is finished, drawn faint and hidden where the list says. */
+  finishes: boolean;
 }
 
 /** How a condition compares (by the kind of value: OPS). */
@@ -77,6 +81,8 @@ export interface ListView {
   body: boolean;
   /** How many columns come before the title (0: it comes first; more than there are: last). */
   titleAt: number;
+  /** Finished documents (a checkbox that `finishes` checked, 0165) not shown; else shown, faint. */
+  hideFinished: boolean;
   filters: Filter[];
   sort: Sort | null;
 }
@@ -112,7 +118,7 @@ export function nameFor(key: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : key;
 }
 
-export const emptyList = (): ListView => ({ body: true, titleAt: 0, filters: [], sort: null });
+export const emptyList = (): ListView => ({ body: true, titleAt: 0, hideFinished: false, filters: [], sort: null });
 export const emptySet = (folder: string): DocumentSet => ({ folder, properties: [], list: emptyList() });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -136,7 +142,7 @@ export function readProperty(v: unknown): Property | null {
   if (!KEY.test(key) || (OWN_KEYS as readonly string[]).includes(key)) return null;
   const type = PROPERTY_TYPES.includes(o.type as PropertyType) ? (o.type as PropertyType) : 'text';
   const options = Array.isArray(o.options) ? [...new Set(o.options.map(words).filter((x): x is string => !!x))] : [];
-  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options };
+  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options, finishes: type === 'checkbox' && o.finishes === true };
 }
 
 /** A condition as the file says it; null where it cannot be one. */
@@ -162,6 +168,7 @@ function readList(v: unknown): ListView {
   return {
     body: o.body !== false,
     titleAt: titleAtOf(o.titleAt),
+    hideFinished: o.hideFinished === true,
     filters: Array.isArray(o.filter) ? o.filter.map(readFilter).filter((f): f is Filter => !!f) : [],
     sort: sortKey ? { key: sortKey, descending: s.order === 'descending' } : null,
   };
@@ -194,6 +201,7 @@ function propertyBody(p: Property): Record<string, unknown> {
   body.type = p.type;
   if (p.default !== null && !(Array.isArray(p.default) && !p.default.length)) body.default = p.default;
   if (p.type === 'select' && p.options.length) body.options = p.options;
+  if (p.type === 'checkbox' && p.finishes) body.finishes = true;
   return body;
 }
 
@@ -201,6 +209,7 @@ function listBody(l: ListView): Record<string, unknown> {
   const body: Record<string, unknown> = { type: 'list' };
   if (!l.body) body.body = false;
   if (l.titleAt > 0) body.titleAt = l.titleAt;
+  if (l.hideFinished) body.hideFinished = true;
   if (l.filters.length) body.filter = l.filters.map((f) => (f.value === null || f.value === '' ? { key: f.key, op: f.op } : { key: f.key, op: f.op, value: f.value }));
   if (l.sort) body.sort = { key: l.sort.key, order: l.sort.descending ? 'descending' : 'ascending' };
   return body;
@@ -229,7 +238,7 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
     const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
     const at = items.findIndex((x) => obj(x).type === 'list' || obj(x).type === undefined);
     // What the list says besides ours (a name, say) stays in it.
-    const known = ['type', 'body', 'titleAt', 'filter', 'sort'];
+    const known = ['type', 'body', 'titleAt', 'hideFinished', 'filter', 'sort'];
     const kept = at < 0 ? {} : Object.fromEntries(Object.entries(obj(items[at])).filter(([k]) => !known.includes(k)));
     const next = { ...list, ...kept };
     if (at < 0) items.unshift(next);

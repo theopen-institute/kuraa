@@ -5,8 +5,8 @@
 // Followed (⌘-click, or a click where the document may not be changed) by its
 // id, wherever the document is now.
 //
-// Where each id is comes from the host half (`GET ids`), again whenever it says
-// so; titles from the core's list of files, as it changes.
+// Where each id is, and each such document's title, come from the host half
+// (`GET ids`), again whenever it says they changed.
 import { defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
 import { documentIdOf } from '@kuraa/format-pandoc';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -51,10 +51,10 @@ function shown(id: string): Shown {
   if (!lookup || !ctx) return { path: null, text: docHref(id), tip: S.loading, state: 'loading' };
   const path = lookup.ids[id] ?? null;
   if (!path) return { path: null, text: docHref(id), tip: S.missing(id), state: 'missing' };
-  const file = ctx.files?.().find((f) => f.path === path);
-  const text = file?.title || path.slice(path.lastIndexOf('/') + 1);
+  // Its title as its header says now (the host half reads it with the id), else its filename.
+  const text = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
   const twice = lookup.twice[id];
-  const tip = S.opens(text, `${ctx.keyLabel('Mod')}-click`) + (twice ? `\n${S.twice(id, twice)}` : '');
+  const tip = S.opens(text, ctx.keyLabel('Mod-Click')) + (twice ? `\n${S.twice(id, twice)}` : '');
   return { path, text, tip, state: 'found' };
 }
 
@@ -150,7 +150,7 @@ export const linksClient = defineClientFeature({
   activate(ctx) {
     active = ctx;
     void load(ctx);
-    const stops = [ctx.onMessage(() => void load(ctx)), ctx.onFilesChange?.(redraw) ?? (() => {})];
+    const stops = [ctx.onMessage(() => void load(ctx))];
     addStyles();
     return () => {
       stops.forEach((s) => s());

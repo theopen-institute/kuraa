@@ -12,10 +12,10 @@
 //   its routes   GET ids     where each id is ({ ids, twice }: IdLookup)
 import { defineFeature, type FeatureContext, type FeatureResponse } from '@kuraa/feature-kit/host';
 import { idInHeader } from './contract.js';
-import { DocumentIds } from './ids.js';
+import { DocumentIds, type Carried } from './ids.js';
 import { S } from './strings.js';
 
-export { DocumentIds } from './ids.js';
+export { DocumentIds, type Carried } from './ids.js';
 export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
@@ -25,12 +25,13 @@ const MAX_BYTES = 4_000_000;
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const looksLikeFolder = (p: string) => !nameOf(p).includes('.');
 
-/** The id a document's header gives it now (its room's text, else its file's); null for none, or for what has no header. */
-async function idOf(ctx: FeatureContext, path: string, text?: string): Promise<string | null> {
+/** The id and title a document's header gives it now (its room's text, else its file's); null for no id, or what has no header. */
+async function carriedBy(ctx: FeatureContext, path: string, text?: string): Promise<Carried | null> {
   const type = ctx.typeOf(path);
   if (!type?.header || ctx.belongsTo(path) !== null) return null;
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
-  return t === null ? null : idInHeader(type.header.read(t));
+  const id = t === null ? null : idInHeader(type.header.read(t));
+  return id === null ? null : { id, title: type.title?.read(t!) ?? null };
 }
 
 export const linksFeature = defineFeature({
@@ -57,19 +58,19 @@ export const linksFeature = defineFeature({
     };
     const readAll = () => then(async () => {
       ids.clear();
-      for (const path of await ctx.list()) ids.set(path, await idOf(ctx, path));
+      for (const path of await ctx.list()) ids.set(path, await carriedBy(ctx, path));
     });
     const read = (paths: readonly string[]) => {
       // A folder renamed or deleted outside the app is said as the folder alone: everything is read again.
       if (paths.some(looksLikeFolder)) return readAll();
       return then(async () => {
-        for (const path of paths) ids.set(path, await idOf(ctx, path));
+        for (const path of paths) ids.set(path, await carriedBy(ctx, path));
       });
     };
     const ready = readAll();
 
     const stops = [
-      ctx.on('save', ({ path, text }) => then(async () => void ids.set(path, await idOf(ctx, path, text)))),
+      ctx.on('save', ({ path, text }) => then(async () => void ids.set(path, await carriedBy(ctx, path, text)))),
       ctx.on('commit', ({ paths }) => read(paths)),
       ctx.on('merge', ({ paths }) => read(paths)),
       ctx.on('rename', ({ from, to, folder }) => then(async () => void ids.move(from, to, folder))),

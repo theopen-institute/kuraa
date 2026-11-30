@@ -3,25 +3,32 @@
 // workspace. Pure, for the host half and its tests.
 import type { IdLookup } from './contract.js';
 
-export class DocumentIds {
-  private readonly byPath = new Map<string, string>();
+/** What a document's header says: its id, and its title (null: none). */
+export interface Carried {
+  id: string;
+  title: string | null;
+}
 
-  /** A document's id as its header now says (null: none, or it is gone). Whether anything changed. */
-  set(path: string, id: string | null): boolean {
-    if ((this.byPath.get(path) ?? null) === id) return false;
-    if (id === null) this.byPath.delete(path);
-    else this.byPath.set(path, id);
+export class DocumentIds {
+  private readonly byPath = new Map<string, Carried>();
+
+  /** A document's id and title as its header now says (null: no id, or it is gone). Whether anything changed. */
+  set(path: string, carried: Carried | null): boolean {
+    const was = this.byPath.get(path) ?? null;
+    if (was?.id === carried?.id && was?.title === carried?.title) return false;
+    if (carried === null) this.byPath.delete(path);
+    else this.byPath.set(path, { id: carried.id, title: carried.title });
     return true;
   }
 
   /** A file or folder renamed or moved (what was in a folder goes with it). Whether anything changed. */
   move(from: string, to: string, folder: boolean): boolean {
     let changed = false;
-    for (const [path, id] of [...this.byPath]) {
+    for (const [path, carried] of [...this.byPath]) {
       const inside = folder && path.startsWith(`${from}/`);
       if (path !== from && !inside) continue;
       this.byPath.delete(path);
-      this.byPath.set(inside ? `${to}${path.slice(from.length)}` : to, id);
+      this.byPath.set(inside ? `${to}${path.slice(from.length)}` : to, carried);
       changed = true;
     }
     return changed;
@@ -42,7 +49,7 @@ export class DocumentIds {
   }
 
   idOf(path: string): string | null {
-    return this.byPath.get(path) ?? null;
+    return this.byPath.get(path)?.id ?? null;
   }
 
   /**
@@ -52,8 +59,11 @@ export class DocumentIds {
    */
   lookup(first: (paths: string[]) => string = (paths) => paths[0]!): IdLookup {
     const paths = new Map<string, string[]>();
-    for (const [path, id] of this.byPath) paths.set(id, [...(paths.get(id) ?? []), path]);
-    const out: IdLookup = { ids: {}, twice: {} };
+    const out: IdLookup = { ids: {}, titles: {}, twice: {} };
+    for (const [path, { id, title }] of [...this.byPath].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      paths.set(id, [...(paths.get(id) ?? []), path]);
+      out.titles[path] = title;
+    }
     for (const [id, all] of [...paths].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
       all.sort();
       const chosen = all.length > 1 ? first(all) : all[0]!;

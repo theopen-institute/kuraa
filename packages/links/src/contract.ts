@@ -39,10 +39,12 @@ export const docHref = (id: string): string => `${DOC_SCHEME}${id}`;
 
 /**
  * Where each id is, as the host half says (`GET ids`): the path of the document
- * that carries it; and, where more than one carries the same id (a copy made
+ * that carries it; the title of each such document as its header says now (null
+ * where it has none); and, where more than one carries the same id (a copy made
  * outside the app), all of them, the one a link goes to first.
  */
 export interface IdLookup {
   ids: { [id: string]: string };
+  titles: { [path: string]: string | null };
   twice: { [id: string]: string[] };
 }

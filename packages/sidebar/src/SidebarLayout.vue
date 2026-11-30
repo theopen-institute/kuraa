@@ -2,9 +2,10 @@
 // The sidebar (0087): a layout, down the left of the window. Its header (0156),
 // the sidebar's width: the connection light, the workspace's name as a heading
 // (the core's menu of workspaces), and at the row's end ＋, a new document, with
-// ▾ for the core's menu (new files and folders, what the views add, Settings).
+// ▾ for the core's menu (new files and folders, what the views add).
 // Below it, down the far left, a strip of icons (0176):
 // the navigation views that are on, and Search, one shown at a time beside it,
+// and at its foot ⚙, Settings (0186),
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
 // onto the header goes to the top level. Put away (0168), the sidebar is drawn
@@ -54,6 +55,13 @@ const items = computed<Item[]>(() => {
   if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, keys: search.value.keys, search: true });
   return list;
 });
+/** Settings' icon at the strip's foot (0186): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
+const SETTINGS_ICON: FileIconType = {
+  paths: [
+    'M8.147 1.333h-0.293a1.333 1.333 0 0 0 -1.333 1.333v0.12a1.333 1.333 0 0 1 -0.667 1.153l-0.287 0.167a1.333 1.333 0 0 1 -1.333 0l-0.1 -0.053a1.333 1.333 0 0 0 -1.82 0.487l-0.147 0.253a1.333 1.333 0 0 0 0.487 1.82l0.1 0.067a1.333 1.333 0 0 1 0.667 1.147v0.34a1.333 1.333 0 0 1 -0.667 1.16l-0.1 0.06a1.333 1.333 0 0 0 -0.487 1.82l0.147 0.253a1.333 1.333 0 0 0 1.82 0.487l0.1 -0.053a1.333 1.333 0 0 1 1.333 0l0.287 0.167a1.333 1.333 0 0 1 0.667 1.153V13.333a1.333 1.333 0 0 0 1.333 1.333h0.293a1.333 1.333 0 0 0 1.333 -1.333v-0.12a1.333 1.333 0 0 1 0.667 -1.153l0.287 -0.167a1.333 1.333 0 0 1 1.333 0l0.1 0.053a1.333 1.333 0 0 0 1.82 -0.487l0.147 -0.26a1.333 1.333 0 0 0 -0.487 -1.82l-0.1 -0.053a1.333 1.333 0 0 1 -0.667 -1.16v-0.333a1.333 1.333 0 0 1 0.667 -1.16l0.1 -0.06a1.333 1.333 0 0 0 0.487 -1.82l-0.147 -0.253a1.333 1.333 0 0 0 -1.82 -0.487l-0.1 0.053a1.333 1.333 0 0 1 -1.333 0l-0.287 -0.167a1.333 1.333 0 0 1 -0.667 -1.153V2.667a1.333 1.333 0 0 0 -1.333 -1.333z',
+    'M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  ],
+};
 /** Search's icon in the strip: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
 
@@ -222,7 +230,7 @@ onBeforeUnmount(() => stopDrop());
             :data-testid="`${b.id}-button`"
             @click="ctx.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
-          <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add, Settings (0156). -->
+          <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
           <span class="new-split">
             <button
               type="button"
@@ -248,35 +256,44 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-body">
-      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked; with one
-           alone, none, unless the sidebar is away (0180), when it is the way back. -->
-      <div
-        v-if="items.length > 1 || (away && items.length > 0)"
-        ref="strip"
-        class="sidebar-strip"
-        role="tablist"
-        aria-orientation="vertical"
-        :aria-label="S.views"
-        data-testid="sidebar-strip"
-        @keydown="stripKey"
-      >
-        <button
-          v-for="it in items"
-          :key="it.key"
-          type="button"
-          role="tab"
-          :aria-selected="it.key === current?.key"
-          :aria-label="it.label"
-          :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
-          :tabindex="it.key === current?.key ? 0 : -1"
-          :title="tip(it)"
-          :class="{ active: it.key === current?.key }"
-          :data-testid="`sidebar-view:${it.key}`"
-          @click="clicked(it.key)"
+      <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked (with
+           one alone, no tabs); at its foot ⚙, Settings (0186), so the strip is always there, and away (0180) the way back. -->
+      <div class="sidebar-strip" data-testid="sidebar-strip">
+        <div
+          v-if="items.length > 1 || (away && items.length > 0)"
+          ref="strip"
+          class="sidebar-strip-tabs"
+          role="tablist"
+          aria-orientation="vertical"
+          :aria-label="S.views"
+          @keydown="stripKey"
         >
-          <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
-          <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
-        </button>
+          <button
+            v-for="it in items"
+            :key="it.key"
+            type="button"
+            role="tab"
+            :aria-selected="it.key === current?.key"
+            :aria-label="it.label"
+            :aria-keyshortcuts="it.keys ? ctx.keyLabel(it.keys) : undefined"
+            :tabindex="it.key === current?.key ? 0 : -1"
+            :title="tip(it)"
+            :class="{ active: it.key === current?.key }"
+            :data-testid="`sidebar-view:${it.key}`"
+            @click="clicked(it.key)"
+          >
+            <FileIcon v-if="it.icon || it.search" :icon="it.icon ?? SEARCH_ICON" />
+            <span v-else class="sidebar-strip-letter" aria-hidden="true">{{ it.label.trim().charAt(0).toUpperCase() }}</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="sidebar-strip-settings"
+          :title="S.settings"
+          :aria-label="S.settings"
+          data-testid="sidebar-settings"
+          @click="ctx.settings()"
+        ><FileIcon :icon="SETTINGS_ICON" /></button>
       </div>
       <div class="sidebar-main">
         <!-- Search's view (0176): its field (0156), and below, while something is typed, what it finds. -->
@@ -324,7 +341,10 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* The strip (0176): down the far left, below the header, its icons quiet, the one shown in the text's colour with the
    accent's mark at its left edge. */
-.sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-right: 1px solid var(--border); }
+.sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; padding: 8px 0; border-right: 1px solid var(--border); }
+.sidebar-strip-tabs { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* ⚙ at the strip's foot (0186), apart from the views. */
+.sidebar-strip .sidebar-strip-settings { margin-top: auto; }
 .sidebar-strip button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .sidebar-strip button:hover { background: var(--selected); }
 .sidebar-strip button:hover, .sidebar-strip button.active { color: var(--text); }

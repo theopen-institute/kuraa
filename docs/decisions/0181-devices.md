@@ -468,8 +468,11 @@ long; and a notebook's files, for captures.
   its colour as a `styleClass` (`highlight-yellow`), no body. A highlight is drawn and listed as a comment
   is (tinted, a bubble in the margin, its thread in the panel, replied to), said as *Highlighted on
   reMarkable* where it has no text; a commit's description counts it as a highlight.
-- **Not yet**: being told when the tablet syncs (the component's `changes`) does not yet reach an open
-  document: its marks are asked for as it opens and on Check again.
+- **Told when the tablet syncs** (*built after step 3*): while a host manages its person, it listens to each
+  paired device's `changes` (for reMarkable, `listen`), one subscription per device in the process, however
+  many workspaces it serves, made when one is paired, let go when the last host stops. A change lists what
+  the device has sent afresh when next asked, and tells everyone with a document open (`device-marks`, a
+  room message), whose annotations feature asks for its marks again (the devices service's `onMarks`).
 - **Tests**: the component's (9, the owner's document read for its four passages from five fragments, the
   page they added left out), the matcher's (5: the owner's four highlights found in the field note as its
   source has them, typography, a word broken over a line, markup, a passage changed since, none where

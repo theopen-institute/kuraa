@@ -20,7 +20,7 @@ import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -196,6 +196,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       },
       send: (device, path) => api.value.sendToDevice(device, path),
       marks: (path, fresh) => api.value.deviceMarks(path, fresh),
+      onMarks: (fn) => {
+        window.addEventListener(DEVICE_MARKS_CHANGED, fn);
+        return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
+      },
       onChange: (fn) => {
         window.addEventListener(DEVICES_CHANGED, fn);
         return () => window.removeEventListener(DEVICES_CHANGED, fn);

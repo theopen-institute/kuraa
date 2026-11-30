@@ -19,6 +19,9 @@ import { openComponents } from './settings.js';
 const CODE = 'abcdefgh';
 const TOKEN = 'tablet-pairing-not-for-pages';
 const SENT: { item: SentItem; file: Uint8Array }[] = [];
+/** Marks made on the tablet later, and who listens for it to sync. */
+const LATER: { kind: 'highlight'; id: string; text: string; colour: string }[] = [];
+const HEARING = new Set<() => void>();
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
@@ -42,8 +45,13 @@ const device: Device = {
             { kind: 'highlight' as const, id: 'p1:2', text: 'Nobody came for us', colour: 'green' },
             // Ink where the PDF (a page with no text) has nothing to place it by: about the page.
             { kind: 'ink' as const, id: 'p1:3', svg: INK, box: { x: 0, y: 100, w: 50, h: 20 } },
+            ...LATER,
           ] }];
         },
+      },
+      changes(fn: () => void) {
+        HEARING.add(fn);
+        return () => HEARING.delete(fn);
       },
       send: {
         formats: ['pdf'],
@@ -217,4 +225,22 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   const kept = items().find((i) => i.id.endsWith('p1:3')) as unknown as { body: { type: string; id?: string; value?: string }[] };
   expect(kept.body.map((b) => b.type)).toEqual(['TextualBody', 'Image']);
   expect(Buffer.from(kept.body[1]!.id!.replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString('utf8')).toBe(INK);
+});
+
+test('a sync on the device brings its new marks into the open document, unasked', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
+  const marks = page.getByTestId('feature-panel-annotations-comments').getByTestId('annotations-device-marks');
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
+  // Highlighted on the tablet, and the tablet synced: the host hears it, and the open document asks again.
+  LATER.push({ kind: 'highlight', id: 'p1:9', text: 'After the “flood”', colour: 'pink' });
+  await expect.poll(() => HEARING.size).toBeGreaterThan(0);
+  for (const fn of [...HEARING]) fn();
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
+  await expect(marks).toContainText('After the “flood”');
 });

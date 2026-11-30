@@ -1004,6 +1004,8 @@ function editor(ctx: FeatureEditorContext) {
   };
   store.loadMarks();
   const stopDevices = devices?.onChange(() => store.loadMarks(true));
+  // A device synced (the host tells each open document): its marks asked for again, what it has sent listed afresh.
+  const stopMarks = devices?.onMarks?.(() => store.loadMarks());
   const names = namesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
@@ -1184,6 +1186,7 @@ function editor(ctx: FeatureEditorContext) {
         destroy: () => {
           off?.();
           stopDevices?.();
+          stopMarks?.();
           closeOpen(store);
           store.listeners.delete(redraw);
           codes.listeners.delete(redraw);

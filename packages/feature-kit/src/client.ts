@@ -726,6 +726,8 @@ export interface DeviceService {
    * that could not be read, in words.
    */
   marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
+  /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. Absent in a core from before it. */
+  onMarks?(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

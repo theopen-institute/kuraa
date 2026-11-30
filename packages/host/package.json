@@ -46,6 +46,7 @@
     "@kuraa/format-rmarkdown": "workspace:*",
     "@kuraa/format-text": "workspace:*",
     "@kuraa/import": "workspace:*",
+    "@kuraa/links": "workspace:*",
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",

@@ -12,7 +12,7 @@ import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa/editor-kit';
 import type { HostApi, RunInfo } from './api.js';
 import type { Settings } from './settings.js';
 import type { EditorStatus } from './types.js';
@@ -748,7 +748,8 @@ const documentActions = {
     const v = view.value;
     if (!v || v.isDestroyed) return false;
     const tr = replaceWithText(v.state, props.type, text);
-    if (tr) v.dispatch(tr.scrollIntoView());
+    // A past version restored is the whole of it, its header too: an edit made on purpose, which the header lets through.
+    if (tr) v.dispatch(tr.setMeta(DELIBERATE_EDIT, true).scrollIntoView());
     return true;
   },
   /** Why saving is paused, if it is: a past version is not restored meanwhile. */

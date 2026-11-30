@@ -252,6 +252,20 @@ export class HostFeatures {
     return 'Nothing here compiles folders: Compile is off for this workspace.';
   }
 
+  /** Header fields the features in use give a document as it is made (0179), the first to give a field having it. */
+  newDocumentFields(path: string, text: string): Record<string, Json> {
+    const out: Record<string, Json> = {};
+    for (const [id, { session }] of this.open) {
+      if (!session.newDocument || !this.isOn(id)) continue;
+      try {
+        for (const [field, value] of Object.entries(session.newDocument(path, text) ?? {})) if (!(field in out)) out[field] = value;
+      } catch (e) {
+        this.port.log(`${id}: fields for the new document ${path}: ${(e as Error).message}`);
+      }
+    }
+    return out;
+  }
+
   /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
   isOn(id: string): boolean {
     return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.loaded.get(x)?.requires);

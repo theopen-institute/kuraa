@@ -5,6 +5,8 @@ import { expect, test, type Browser, type Page, type BrowserContext } from '@pla
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, NOTES } from './env.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -100,7 +102,7 @@ test('two browsers co-edit one paragraph and see each other', async ({ browser }
   expect(onDisk).toContain('Alice saw herons.');
   const untouched = NOTES.split('\n\n').filter((block) => !block.includes(PARAGRAPH));
   expect(onDisk).toContain(`\n${expected}\n`);
-  for (const block of untouched) expect(onDisk).toContain(block);
+  for (const block of untouched) expect(withoutId(onDisk)).toContain(block);
   await alice.getByTestId('document-menu-button').click();
   await expect(alice.getByTestId('save-state')).toHaveText('All changes saved');
 

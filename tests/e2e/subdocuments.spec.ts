@@ -6,6 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -78,7 +80,7 @@ test('Split at cursor makes what follows a new document after this one; Merge wi
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-split').click();
   await expect.poll(() => readIn(`${folder}/the-second.md`)).toContain('More of it.');
-  expect(readIn(`${folder}/the-second.md`)).toMatch(/^---\ntitle: The second\n---/);
+  expect(withoutId(readIn(`${folder}/the-second.md`))).toMatch(/^---\ntitle: The second\n---/);
   await expect(editor).not.toContainText('More of it.');
   await expect.poll(() => readIn(`${folder}/long.md`), { timeout: 15_000 }).not.toContain('More of it.');
   // Right after the one split, in the folder's order.

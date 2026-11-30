@@ -9,6 +9,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -59,7 +61,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
 
   // Checked: into its header, the field alone.
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
-  await expect.poll(() => readIn(`${folder}/milk.md`)).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
+  await expect.poll(() => withoutId(readIn(`${folder}/milk.md`))).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
   // Set, yet no × over the box to clear it (0164): a checkbox is changed by clicking it.
   await page.getByTestId(`set-check:${folder}/milk.md:done`).hover();
   await expect(page.getByTestId(`set-clear:${folder}/milk.md:done`)).toHaveCount(0);
@@ -100,7 +102,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId('set-new').press('Enter');
   await expect(page.getByTestId(`set-row:${folder}/call-the-plumber.md`)).toBeVisible();
   await expect(page.getByTestId(`file:${folder}/call-the-plumber.md`)).toHaveCount(0);
-  expect(readIn(`${folder}/call-the-plumber.md`)).toBe('---\ntitle: Call the plumber\n---\n\n');
+  expect(withoutId(readIn(`${folder}/call-the-plumber.md`))).toBe('---\ntitle: Call the plumber\n---\n\n');
   await expect(page.getByTestId('set-new')).toHaveValue('');
 
   // A column added from the fields the documents have: Due, a date, its values shown.

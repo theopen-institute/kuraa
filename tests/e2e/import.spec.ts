@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
 import { E2E } from './env.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
 
@@ -98,7 +100,7 @@ test('a Scrivener project’s folder imported at the top level: its binder as fo
   await page.getByTestId('import-run').click();
   await expect(page.getByTestId('import-made')).toContainText(`Made “Tides ${id}”: 2 documents, 1 folder in it, 1 comment.`, { timeout: 30_000 });
   await expect(page.getByTestId('import-left')).toContainText('snapshots');
-  expect(readIn(`Tides ${id}/Draft/high-water.md`)).toBe('---\ntitle: High water\nsynopsis: In it comes.\nstatus: First Draft\n---\n\nThe sea came in at dawn[^s1].\n\n[^s1]: The log.\n');
+  expect(withoutId(readIn(`Tides ${id}/Draft/high-water.md`))).toBe('---\ntitle: High water\nsynopsis: In it comes.\nstatus: First Draft\n---\n\nThe sea came in at dawn[^s1].\n\n[^s1]: The log.\n');
   // Its comment: the importing person's, on the words it was on.
   const own = readdirSync(join(E2E.dir, `Tides ${id}/Draft/high-water.md.annotations`));
   expect(own).toHaveLength(1);

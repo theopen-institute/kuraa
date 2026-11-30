@@ -1,7 +1,7 @@
 # 0179 · Links between documents
 
 **Status: steps 1 to 3 built, and `[[`** (the format; the component's lookup, drawing and following;
-ids given when linked to). Not yet: Link to document… with text selected, Linked from, Compile and
+ids given as documents are made, and when linked to where they have none). Not yet: Link to document… with text selected, Linked from, Compile and
 Preview, a copy given an id of its own.
 
 A link from one document to another that never breaks and never makes anyone else's document change:
@@ -91,16 +91,39 @@ id. A link to a file without an id stays as before, a relative path.
 
 ### Ids
 
-- **Given when linked to**, and only then: a document with none yet is given one as a link to it is
+- **Given as a document is made.** Every document made in Kuraa carries one from its first version,
+  in the commit that adds it: no change of anyone's later, and nothing to give when it is linked to.
+  The owner: *"I feel like they should get it when they're added, again to avoid the messy commit
+  problem. If a document doesn't have an id for whatever reason, then obviously it needs to be added
+  later."* The core asks the components in use for a new document's header fields
+  (`FeatureSession.newDocument`, new in the contract) wherever it makes a file (`makeFiles`: New
+  file…, an import, a split, a note copied in from Zotero, a component's `create`). Links gives a new
+  id; a document that comes with one keeps it, unless a document here has it already (a copy brought
+  in), which is given its own.
+  - **Only into a header there is.** A file made without one (a plain README) is not given a header for
+    an id: GitHub and others show a header as a table at the top. It is given one when first linked to.
+  - **A draft** ([0097](0097-starting-to-write.md): ＋, its file made when something is first typed)
+    begins with its id: its room starts as a header holding only the id, then an empty paragraph, so the
+    id is in its first version and nothing changes under the cursor as its title is typed (the title is
+    written first in that header). Putting the id in as the draft's file was first written was tried,
+    and changing the header under someone typing their title moved what they typed (into the id's line,
+    at the header's end; at its start, the page's title lost its cursor). Untouched, a draft still leaves
+    nothing behind: nothing is written until something is typed.
+- **Given when linked to, where it has none** (made outside Kuraa, or before this): as a link to it is
   made, where the person linking may change it, by the core's `setHeader` (on the host, one change at
   a time: the open document's edits written first, the field set, the room told, committed as a change
   of its own, once). The id it has is asked of the host first, from the document as it is now, so an id
   is never written over. Where the person may not change it, the link is a relative path, as before,
-  and they are told it works until the document is moved. Only documents something links to carry one.
-- **Not given in an edit.** Giving every document an id in its next edit was proposed first. Two
-  people editing a document at once would each give it one, and the room would keep both lines: a
-  header with a field twice is not read as fields at all (`readFields`), so the document would lose its
-  title too.
+  and they are told it works until the document is moved.
+- **Not given in an edit**, nor to every document at once. Giving a document an id in its next edit
+  was proposed: two people editing a document at once would each give it one, and the room would keep
+  both lines, and a header with a field twice is not read as fields at all (`readFields`), so the
+  document would lose its title too. Giving every document one at once would be the commit across the
+  workspace that ids are there to avoid, of documents not everyone may change.
+- **A past version restored** is restored whole, its header too (restoring was refused, saying it was
+  done, wherever the header differed: it is an edit made on purpose now, `DELIBERATE_EDIT`). A version
+  from before the document had an id takes the id away, and links to it no longer find it: *open*, to
+  be decided (keeping the id a document has now through a restore, say).
 - **Copies.** A copy made outside the app carries its original's id. Two documents with one id: a link
   goes to the first by path (every device holding the same files choosing the same one), and says so
   when pointed at. Giving the copy an id of its own: a later step.
@@ -163,7 +186,7 @@ paths, so 0109 passes them by.
    `doc:` let through; the source view as it is. *Built* (`PANDOC_VERSION` 7).
 2. **The component's lookup and drawing**: ids read from headers, the lookup kept up to date, links
    drawn as titles, marked when broken, followed by ⌘-click. *Built.*
-3. **Ids given** when linked to. *Built.*
+3. **Ids given** as documents are made (the contract's `newDocument`), and when linked to where they have none. *Built.*
 4. **Making links**: `[[` *(built)*, Link to document….
 5. **Linked from.**
 6. **Compile and Preview**: the filter.

@@ -2,7 +2,7 @@
 // compared with the document now, and restored as an edit that everyone sees
 // and that can be undone.
 import { expect, test, type Browser, type Page, type BrowserContext } from '@playwright/test';
-import { E2E, NOTES } from './env.js';
+import { E2E } from './env.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -28,8 +28,13 @@ async function open(browser: Browser, name: string, path: string): Promise<Page>
 }
 
 test('a past version is compared with now, and restored as an edit everyone sees and can undo', async ({ browser }) => {
-  const path = `runs/versions-${Date.now().toString(36)}.md`;
-  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: NOTES }) })).status).toBe(201);
+  const stamp = Date.now().toString(36);
+  const path = `runs/versions-${stamp}.md`;
+  // A text of its own, like no other here: git follows a new file's history into any file much like it (--follow finds
+  // copies), and this one's history is to be its own. As it was made (with the id it was given, 0179), to restore.
+  const text = `---\ntitle: Versions ${stamp}\n---\n\n# Harbour wall ${stamp}\n\nGulls on the breakwater ${stamp}.\n\nLight rain all morning.\n`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: text }) })).status).toBe(201);
+  const made = await (await api(`/api/files?path=${encodeURIComponent(path)}`)).text();
   const ada = await open(browser, 'Ada', path);
   const bo = await open(browser, 'Bo', path);
 
@@ -72,7 +77,7 @@ test('a past version is compared with now, and restored as an edit everyone sees
   await expect(ada.getByTestId('notice')).toContainText('Restored the version of');
   await expect(ada.getByTestId('editor')).not.toContainText('Clearer by noon.');
   await expect(bo.getByTestId('editor')).not.toContainText('Clearer by noon.');
-  await expect.poll(async () => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text(), { timeout: 10_000 }).toBe(NOTES);
+  await expect.poll(async () => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text(), { timeout: 10_000 }).toBe(made);
 
   // An edit like any other: undo brings the newer text back.
   await ada.getByTestId('editor').locator('h1:not(.doc-title)').click();

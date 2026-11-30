@@ -867,8 +867,14 @@ export class Host {
       const head = await this.git.head();
       const kept = await this.readUnsaved(key, type);
       const empty = type.parse('');
+      // Begun with what features give a new document (0179: its id), before anything is typed in it: in its first
+      // version, and never changed under the cursor while its title is typed. Nothing is written until something is.
+      // Its header, then what an empty document has (an empty paragraph, where the cursor goes from the title).
+      const begun = kept ? null : this.draftText(path, type);
+      const begunDoc = begun ? type.parse(begun).doc : null;
+      const start = begunDoc ? begunDoc.copy(begunDoc.content.append(empty.doc.content)) : null;
       return {
-        key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : null,
+        key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
       };
     }
@@ -3425,6 +3431,8 @@ export class Host {
       const done = new Set(paths.map((p) => this.resolvePath(p)));
       written = written.filter((abs) => !done.has(abs));
     };
+    // A new document's header as the features in use would have it (0179: its id), in its first version.
+    files = files.map((f) => (typeof f.data === 'string' ? { ...f, data: this.withNewFields(f.path, f.data) } : f));
     try {
       for (const f of files) {
         // Asked again here, in the queue: two asked for at once are not both made.
@@ -3444,6 +3452,41 @@ export class Host {
       const gone = files.filter((f) => written.includes(f.abs)).map((f) => f.path);
       if (gone.length) await this.git.stage(gone).catch(() => undefined);
       throw e;
+    }
+  }
+
+  /**
+   * A new file's text with the header fields features give a document as it is made (0179); as it was for a
+   * file of a type without header fields, where none are given, or where its header cannot be read as fields.
+   */
+  private withNewFields(path: string, text: string): string {
+    const header = this.typeFor(path)?.header;
+    // Only into a header there is (a document made with its title, say): a plain Markdown file (a README) is never
+    // given a header for them, which other places show (GitHub, as a table).
+    const has = header?.read(text);
+    if (!header || !has || !Object.keys(has).length) return text;
+    const fields = this.features.newDocumentFields(path, text);
+    if (!Object.keys(fields).length) return text;
+    try {
+      return header.write(text, fields);
+    } catch (e) {
+      this.log(`could not give the new document ${path} its fields: ${(e as Error).message}`);
+      return text;
+    }
+  }
+
+  /**
+   * What a draft (0097) begins with: a header of the fields features give a new document (0179), or nothing. It is
+   * the start of a document being made in Kuraa, whose title goes into that header as it is typed.
+   */
+  private draftText(path: string, type: DocumentType): string | null {
+    if (!type.header) return null;
+    const fields = this.features.newDocumentFields(path, '');
+    if (!Object.keys(fields).length) return null;
+    try {
+      return type.header.write('', fields);
+    } catch {
+      return null;
     }
   }
 

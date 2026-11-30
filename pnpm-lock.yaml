@@ -889,6 +889,9 @@ importers:
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc

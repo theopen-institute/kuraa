@@ -412,6 +412,19 @@ export interface FeatureSession {
    * outputs as for a document. A string says why there is nothing to render.
    */
   compileFolder?(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
+  /**
+   * Header fields for a document as it is made here (0179: its `document-id`),
+   * by its path and its text as it is to be written: asked of every feature in
+   * use, in turn, for each new document made with a header (New file, an
+   * import, a split, a note copied in), and set in it, so they are in its first
+   * version, in the commit that adds it, and no one else's change. A file made
+   * without a header (a plain README) is not asked about: no header is made for
+   * them.
+   * The first feature to give a field has it. Null, or nothing, for none.
+   * Asked while the host makes the file: quick, and never throwing (one that
+   * throws is logged and taken as giving none).
+   */
+  newDocument?(path: string, text: string): { [field: string]: Json } | null;
   close?(): void | Promise<void>;
 }
 

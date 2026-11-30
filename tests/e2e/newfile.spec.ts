@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(`/?token=${E2E.token}&name=Maker&email=make%40example.org`);
@@ -51,7 +53,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   const named = `tidal-notes-cafe-${stamp}.md`;
   await expect(page.getByTestId(`file:${named}`)).toContainText(`Tidal notes: Café ${stamp}`);
   expect(existsSync(join(E2E.dir, untitled))).toBe(false);
-  expect(readFileSync(join(E2E.dir, named), 'utf8')).toBe(`---\ntitle: "Tidal notes: Café ${stamp}"\n---\n\nBody.\n`);
+  expect(withoutId(readFileSync(join(E2E.dir, named), 'utf8'))).toBe(`---\ntitle: "Tidal notes: Café ${stamp}"\n---\n\nBody.\n`);
 
   // Given its title, then the app closed and opened again (it forgets what it made): still named after its title when left.
   // This one by its keys, ⌥⌘N (Ctrl+Alt+N), as ＋ (0156).
@@ -101,7 +103,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await expect(type).toHaveValue('pandoc-markdown');
   await rename.getByRole('button', { name: 'Rename' }).click();
   await expect(page.getByTestId(`file:tides-${stamp}.md`)).toContainText(`Tides again ${stamp}`);
-  expect(readFileSync(join(E2E.dir, `tides-${stamp}.md`), 'utf8')).toBe(`---\ntitle: "Tides again ${stamp}"\n---\n\nBody.\n`);
+  expect(withoutId(readFileSync(join(E2E.dir, `tides-${stamp}.md`), 'utf8'))).toBe(`---\ntitle: "Tides again ${stamp}"\n---\n\nBody.\n`);
 });
 
 test('renaming a document changes its title, and its filename with it or apart', async ({ page }) => {
@@ -134,7 +136,7 @@ test('renaming a document changes its title, and its filename with it or apart',
 
   const to = `runs/newer-name-${stamp}.md`;
   await expect(page.getByTestId(`file:${to}`)).toContainText(`Newer name ${stamp}`);
-  expect(readFileSync(join(E2E.dir, to), 'utf8')).toBe(`---\ntitle: Newer name ${stamp}\nauthor: Ada\n---\n\nBody.\n`);
+  expect(withoutId(readFileSync(join(E2E.dir, to), 'utf8'))).toBe(`---\ntitle: Newer name ${stamp}\nauthor: Ada\n---\n\nBody.\n`);
   expect(existsSync(join(E2E.dir, from))).toBe(false);
   expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Rename ${from} to ${to}`);
 

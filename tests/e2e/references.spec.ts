@@ -16,6 +16,8 @@ import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { markdownToNote, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
 import { openComponents } from './settings.js';
+/** A document's text without the id it was given as it was made (0179), which these checks are not about. */
+const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
 const KEY = 'good-key-1234';
 const MINE: ReferenceItem[] = [
@@ -279,7 +281,7 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   // Opened in the workspace: a copy, its citation by the key the workspace has, its title in its header.
   await note.getByTestId('library-note-copy').click();
   await expect(page.getByTestId('editor')).toContainText('refuge');
-  await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? readFileSync(join(dir, 'reading-notes.md'), 'utf8') : ''))
+  await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? withoutId(readFileSync(join(dir, 'reading-notes.md'), 'utf8')) : ''))
     .toBe('---\ntitle: "Reading notes"\nbibliography: references.json\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
 
   // The document open made a new note on the item (it only adds): as Zotero's editor saves notes, its citation by address.

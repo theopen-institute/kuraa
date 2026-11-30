@@ -12,7 +12,7 @@
 //   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
 //                GET id?path=   the id a document carries now, or null
 import { defineFeature, type FeatureContext, type FeatureResponse } from '@kuraa/feature-kit/host';
-import { idInHeader } from './contract.js';
+import { ID_FIELD, idInHeader, newDocumentId } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { S } from './strings.js';
 
@@ -80,6 +80,15 @@ export const linksFeature = defineFeature({
     ];
 
     return {
+      // A document made here is given its id as it is made (0179), in its first version: no change of anyone else's
+      // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
+      newDocument(path, text) {
+        const type = ctx.typeOf(path);
+        if (!type?.header || ctx.belongsTo(path) !== null) return null;
+        const own = idInHeader(type.header.read(text));
+        if (own && !(own in ids.lookup().ids)) return null;
+        return { [ID_FIELD]: newDocumentId() };
+      },
       routes: [
         {
           // The id a document carries now (its room's text, else its file's), before one is given it: never written over.

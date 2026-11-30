@@ -361,8 +361,20 @@ On 2026-11-30, with the owner's reMarkable Paper Pro and account, by `spikes/rem
    What the owner called page 2 is the page they added, the tablet's second: its ink and its text were
    read from the first; the PDF's own second page holds no marks.
 
-**Still to find out**, before step 3: whether writing while zoomed changes the units (not yet told apart
-in what was recorded); a page of another size (A4), and the Paper Pro Move (9:16), to confirm the
+9. **Zoom changes nothing of a stroke's units** (asked after step 2). The owner wrote two lines of about
+   the same width on the page they had added, the first unzoomed and the second zoomed: 456 and 444 units
+   wide, their pens' widths alike (9.9–11.4 and 8.6–11.2). So a stroke is in the page's units however the
+   page was shown.
+10. **Typing on a page anchors its ink to the typed text.** Before the owner typed on the page they had
+    added, its strokes were in the page's units from its top centre; after, they were in groups anchored
+    to characters of the text (a tree node's `anchor`: the character's id, `originX`, a threshold), their
+    points relative to the anchor, so moved by the text's layout. Strokes written after the text are
+    anchored to its end. A page of the PDF no one has typed on keeps its strokes in the page's units, so
+    step 3 places ink on such a page by the PDF's text; ink on a page with typed text (one added on the
+    tablet, a notebook's) needs the text laid out as the tablet lays it, and is shown as it is, with no
+    place in the document, until that is worked out.
+
+**Still to find out**, before step 3: a page of another size (A4), and the Paper Pro Move (9:16), to confirm the
 units follow the page fitted to the screen's width; what an account without Connect keeps, and for how
 long; and a notebook's files, for captures.
 

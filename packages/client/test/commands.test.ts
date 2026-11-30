@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defineClientFeature, type FeatureMenuItem } from '@kuraa/feature-kit/client';
-import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys } from '../src/commands.js';
+import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys, takenKeys } from '../src/commands.js';
 
 const feature = defineClientFeature({
   id: 'notes',
@@ -13,6 +13,16 @@ const feature = defineClientFeature({
 });
 
 describe('features’ commands (0091)', () => {
+  it('are refused keys the desktop app’s menu, the browser and editing keep, as the app’s own are (0189)', () => {
+    const grabby = defineClientFeature({ id: 'grabby', commands: [{ id: 'open', label: 'Open', keys: 'Mod-o' }, { id: 'all', label: 'All', keys: 'Mod-a' }, { id: 'fresh', label: 'Fresh', keys: 'Mod-n' }, { id: 'fine', label: 'Fine', keys: 'Mod-Alt-y' }] });
+    const { refused } = claimKeys(commandsOf(grabby, 'Grabby'), takenKeys({}));
+    expect(refused.map((r) => [r.command.id, r.by])).toEqual([
+      ['open', 'the app or the browser (openFolder)'],
+      ['all', 'the app or the browser (selectAll)'],
+      ['fresh', 'the app or the browser (newDocument)'],
+    ]);
+  });
+
   it('are a feature’s own and one for each of its panels', () => {
     const list = commandsOf(feature, 'Notes');
     expect(list.map((c) => [c.id, c.about, c.panel ?? null])).toEqual([

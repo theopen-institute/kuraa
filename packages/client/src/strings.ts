@@ -875,6 +875,8 @@ export const S = {
     featureOffHere: 'On for this workspace, but off on this computer: it does nothing here until it is on here too.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
+    /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
+    otherVersion: (written: number, speaks: number) => `Its part for this page was written for version ${written} of Kuraa’s components, and this Kuraa speaks version ${speaks}: it is not used here until it is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,

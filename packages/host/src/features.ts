@@ -21,7 +21,7 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
@@ -151,6 +151,9 @@ export type Mine = Map<string, Set<string>>;
 /** One entry of .kuraa/features.json. */
 type Entry = { on?: boolean } & FeatureSettings;
 
+/** A promise, or anything that answers later as one does. */
+const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
@@ -221,6 +224,10 @@ export class HostFeatures {
   private closed = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
+  /** The refresh under way, the next waiting for it (0189). */
+  private refreshing: Promise<void> = Promise.resolve();
+  /** Features being closed, by id, until they have (0189). */
+  private readonly closing = new Map<string, Promise<void>>();
   /** Told when the features on change, so contributions to their points may have (0146): by feature. */
   private readonly contributionListeners = new Map<string, Set<() => void>>();
 
@@ -253,8 +260,8 @@ export class HostFeatures {
    * on that compiles folders; a string says why not.
    */
   async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
-    for (const [id, { session }] of this.open) {
-      if (!session.compileFolder || !this.isOn(id)) continue;
+    for (const [, session] of this.sessionsInOrder()) {
+      if (!session.compileFolder) continue;
       return session.compileFolder(folder, request, format);
     }
     return 'Nothing here compiles folders: Compile is off for this workspace.';
@@ -263,8 +270,8 @@ export class HostFeatures {
   /** Links in what is about to be rendered, resolved by the features in use (0182), the first to resolve an address having it. */
   async renderLinks(of: RenderOf): Promise<ResolvedLinks> {
     const out: ResolvedLinks = {};
-    for (const [id, { session }] of this.open) {
-      if (!session.renderLinks || !this.isOn(id)) continue;
+    for (const [id, session] of this.sessionsInOrder()) {
+      if (!session.renderLinks) continue;
       try {
         for (const [href, to] of Object.entries(await session.renderLinks(of))) if (!(href in out)) out[href] = to;
       } catch (e) {
@@ -277,15 +284,33 @@ export class HostFeatures {
   /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */
   newDocumentFields(path: string, text: string): Record<string, Json> {
     const out: Record<string, Json> = {};
-    for (const [id, { session }] of this.open) {
-      if (!session.newDocument || !this.isOn(id)) continue;
+    for (const [id, session] of this.sessionsInOrder()) {
+      if (!session.newDocument) continue;
       try {
-        for (const [field, value] of Object.entries(session.newDocument(path, text) ?? {})) if (!(field in out)) out[field] = value;
+        const fields = session.newDocument(path, text) as unknown;
+        // Asked while the file is made: an answer that comes later (a promise) is none, said so (0189).
+        if (isThenable(fields)) {
+          fields.then(undefined, () => undefined);
+          throw new Error('newDocument() answered later (a promise); it answers at once, so it is taken as giving nothing');
+        }
+        for (const [field, value] of Object.entries((fields as Record<string, Json> | null) ?? {})) if (!(field in out)) out[field] = value;
       } catch (e) {
         this.port.log(`${id}: fields for the new document ${path}: ${(e as Error).message}`);
       }
     }
     return out;
+  }
+
+  /**
+   * The sessions of the features in use, in the order they are listed (0189): where the first to answer has it
+   * (compiling a folder, a new document's fields, a render's links), the same feature on every device, however they
+   * were turned off and on.
+   */
+  private sessionsInOrder(): [string, FeatureSession][] {
+    return [...this.loaded.keys()].flatMap((id) => {
+      const o = this.open.get(id);
+      return o && this.isOn(id) ? [[id, o.session] as [string, FeatureSession]] : [];
+    });
   }
 
   /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
@@ -314,17 +339,32 @@ export class HostFeatures {
    * host's queue too (after a merge), so nothing a feature does is waited for
    * here: its handlers and its closing may themselves write, through the queue.
    */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+    // One at a time (0189): two at once could both tell a feature of its settings, or an older reading land last.
+    const next = this.refreshing.then(() => this.refreshNow());
+    this.refreshing = next.catch(() => undefined);
+    return next;
+  }
+
+  private async refreshNow(): Promise<void> {
     if (this.closed) return;
     const before = this.entries;
     // A file that is not JSON (edited by hand, or merged outside the app with conflict markers) keeps what was last read.
-    this.entries = (await this.readEntries()) ?? this.entries;
-    this.recorded = (await this.readRecorded()) ?? this.recorded;
-    this.me = await this.port.person().catch(() => null);
+    const entries = await this.readEntries();
+    const recorded = await this.readRecorded();
+    const me = await this.port.person().catch(() => null);
+    // Closed meanwhile: nothing opened again after the host has closed its features.
+    if (this.closed) return;
+    this.entries = entries ?? this.entries;
+    this.recorded = recorded ?? this.recorded;
+    this.me = me;
     const wasOn = [...this.open.keys()].join(' ');
     for (const f of this.loaded.values()) {
       const on = this.isOn(f.id);
-      if (on && !this.open.has(f.id)) this.openFeature(f);
+      const closing = this.closing.get(f.id);
+      // Still closing from a moment ago: opened again once it has, never two sessions of one feature at once.
+      if (on && !this.open.has(f.id) && closing) void closing.then(() => this.refresh());
+      else if (on && !this.open.has(f.id)) this.openFeature(f);
       else if (!on && this.open.has(f.id)) void this.closeFeature(f.id);
       const settingsOf = (e: Entry | undefined) => stable(this.settingsOf(e ?? {}));
       if (on && settingsOf(before[f.id]) !== settingsOf(this.entries[f.id])) void this.emitTo(f.id, 'settings', { settings: this.settings(f.id) });
@@ -641,34 +681,72 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: HostFeature): void {
-    const bus = new HookBus();
-    const ctx = this.contextFor(f, bus);
-    let session: FeatureSession = {};
+    const entry = { session: {} as FeatureSession, bus: new HookBus() };
+    // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
+    const ctx = this.contextFor(f, () => entry.bus);
+    this.open.set(f.id, entry);
     try {
-      session = f.open?.(ctx) ?? {};
+      const made = f.open?.(ctx) as unknown;
+      if (isThenable(made)) {
+        // Written `async` (0189): its session taken once it comes, said so, where before it had no routes and was never closed.
+        this.port.log(`${f.id}: open() answered later (a promise); a feature's open() gives its session at once, and starts what takes longer from there. Taken once it comes`);
+        made.then((session) => {
+          if (this.open.get(f.id) === entry) entry.session = (session as FeatureSession | undefined) ?? {};
+          // Closed before it came: closed now.
+          else void Promise.resolve((session as FeatureSession | undefined)?.close?.()).catch(() => undefined);
+        }, (e: unknown) => this.failedToOpen(f.id, entry, e));
+      } else entry.session = (made as FeatureSession | undefined) ?? {};
     } catch (e) {
-      this.port.log(`${f.id}: could not open (${(e as Error).message})`);
+      this.failedToOpen(f.id, entry, e);
     }
-    this.open.set(f.id, { session, bus });
   }
 
-  private async closeFeature(id: string): Promise<void> {
+  /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
+  private failedToOpen(id: string, entry: { session: FeatureSession; bus: HookBus }, e: unknown): void {
+    this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
+    if (this.open.get(id) !== entry) return;
+    entry.bus = new HookBus();
+    entry.session = {};
+    this.contributionListeners.delete(id);
+  }
+
+  /** How long a feature is waited for as it closes (0189): the host's closing never hangs on one. */
+  static closeMs = 10_000;
+
+  private closeFeature(id: string): Promise<void> {
     const o = this.open.get(id);
-    if (!o) return;
+    if (!o) return this.closing.get(id) ?? Promise.resolve();
     this.open.delete(id);
     this.contributionListeners.delete(id);
-    try {
-      await o.session.close?.();
-    } catch (e) {
-      this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
-    }
+    const closed = (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          Promise.resolve().then(() => o.session.close?.()),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`still closing after ${HostFeatures.closeMs / 1000}s: no longer waited for`)), HostFeatures.closeMs);
+          }),
+        ]);
+      } catch (e) {
+        this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
+      } finally {
+        clearTimeout(timer);
+        this.closing.delete(id);
+      }
+    })();
+    this.closing.set(id, closed);
+    return closed;
   }
 
-  private contextFor(f: HostFeature, bus: HookBus): FeatureContext {
+  private contextFor(f: HostFeature, busOf: () => HookBus): FeatureContext {
     // Its own: this host's person's own files beside documents, and the files it declares.
     const own = (path: string) => {
       const doc = documentOf(path, f.companions ?? []);
       if (doc !== null) return this.me && ownerOf(path) === this.me ? { doc } : null;
+      // Never the core's (what is on, its suffixes, a folder's order), nor what is kept beside a document by any other
+      // feature, whatever it declares or a name of its matches (0189: `*.json`).
+      const base = path.slice(path.lastIndexOf('/') + 1);
+      if (path === FEATURES_FILE || path === COMPANIONS_FILE || base === ORDER_FILE || this.documentOf(path) !== null) return null;
       if ((f.files?.(this.settings(f.id)) ?? []).includes(path)) return { doc: null };
       // A file by its name, wherever it is (0088).
       const name = path.slice(path.lastIndexOf('/') + 1);
@@ -770,7 +848,7 @@ export class HostFeatures {
         return out;
       },
       documentOf: (path) => documentOf(path, f.companions ?? []),
-      on: (event, fn) => bus.on(event as HookEvent, {
+      on: (event, fn) => busOf().on(event as HookEvent, {
         after: async (payload: unknown) => {
           try {
             await fn(payload as never);
@@ -819,7 +897,8 @@ export class HostFeatures {
 
   /** Tell one feature. */
   private async emitTo<E extends FeatureEvent>(id: string, event: E, payload: FeatureEvents[E]): Promise<void> {
-    await this.open.get(id)?.bus.after(event as HookEvent, payload).catch((e: unknown) => this.port.log(`${id}: after ${event}: ${(e as Error).message}`));
+    // Each feature its own copy (0189): one that changes what it is told (sorts `paths`, say) changes it for no other.
+    await this.open.get(id)?.bus.after(event as HookEvent, structuredClone(payload)).catch((e: unknown) => this.port.log(`${id}: after ${event}: ${(e as Error).message}`));
   }
 
   /** A request to a feature's routes: /api/features/<id>/<rest>. */
@@ -834,5 +913,6 @@ export class HostFeatures {
   async close(): Promise<void> {
     this.closed = true;
     for (const id of [...this.open.keys()]) await this.closeFeature(id);
+    await Promise.all([...this.closing.values()]);
   }
 }

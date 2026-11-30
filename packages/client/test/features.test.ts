@@ -101,13 +101,20 @@ describe('features in the client', () => {
       { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
     ];
     const r = featureRelations(all, { files, nest, old });
-    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [] });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
     expect(r.get('old')!.addsTo).toEqual(['Nesting']);
     expect(r.get('old')!.passedOver).toEqual([
       { point: 'files.rows', version: 1, offered: [2], owner: 'Files' },
       { point: 'nowhere.x', version: 1, offered: [], owner: null },
     ]);
+  });
+
+  it('say of a client half written for another version of the feature API that it is not used (0189)', () => {
+    const later = { ...defineClientFeature({ id: 'later' }), apiVersion: 99 };
+    const r = featureRelations([{ ...status('later', true), label: 'Later' }], { later });
+    expect(r.get('later')!.otherVersion).toBe(99);
+    expect(featureRelations([status('a', true)], { a: defineClientFeature({ id: 'a' }) }).get('a')!.otherVersion).toBeNull();
   });
 
   it('keep margin marks clear of each other, in order down the page', () => {

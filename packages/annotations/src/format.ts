@@ -260,15 +260,29 @@ export function kindOf(item: Item): 'comment' | 'reply' | 'coding' | 'highlight'
 }
 
 /**
- * What an annotation says, as shown: its text; for a highlight with none (0178: one kept from a device, made with a
- * pen, not written), where it was made.
+ * An annotation's drawing (0178, step 3: ink kept from a device): a body that is an SVG image held in the annotation
+ * itself, as a `data:` address, to show as an image (which runs nothing); null where it has none.
+ */
+export function imageOf(item: Item): string | null {
+  const bodies = Array.isArray(item.body) ? item.body : [item.body];
+  for (const b of bodies) {
+    if (isObject(b) && b.type === 'Image' && typeof b.id === 'string' && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(b.id)) return b.id;
+  }
+  return null;
+}
+
+/**
+ * What an annotation says, as shown: its text; for one with none made on a device (0178: a highlight kept, or ink:
+ * made with a pen, not written), where it was made.
  */
 export function shownText(item: Item): string {
   const text = textOf(item);
-  if (text || item.motivation !== 'highlighting') return text;
+  if (text) return text;
   const g = item.generator;
   const from = isObject(g) && typeof g.name === 'string' && g.name ? g.name : null;
-  return from ? `Highlighted on ${from}` : 'Highlighted';
+  if (item.motivation === 'highlighting') return from ? `Highlighted on ${from}` : 'Highlighted';
+  if (imageOf(item)) return from ? `Written on ${from}` : 'Written by hand';
+  return text;
 }
 
 /**

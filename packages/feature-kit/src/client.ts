@@ -642,10 +642,14 @@ export interface DeviceMark {
   /** What it was made on, as named on the device; the page of the PDF (from 1), or null for a page added there. */
   sent: string;
   page: number | null;
-  kind: 'highlight';
-  /** The text, as the device read it from the page. */
-  text: string;
+  kind: 'highlight' | 'ink';
+  /** A highlight's text, as the device read it from the page; ink's: the words it is over, the line beside it, or the words it was near (else null). */
+  text: string | null;
+  /** A highlight's colour ('' for ink). */
   colour: string;
+  /** Ink (step 3): its drawing, an SVG made by the device's component of paths alone, and how it is placed. */
+  svg?: string;
+  placed?: 'over' | 'beside' | 'near' | 'anchored';
   /** Where it is in the document's source now, as an annotation names a passage; null where it is not found. */
   passage: { exact: string; prefix: string; suffix: string; start: number; end: number } | null;
 }

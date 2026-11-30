@@ -19,6 +19,7 @@ import { openComponents } from './settings.js';
 const CODE = 'abcdefgh';
 const TOKEN = 'tablet-pairing-not-for-pages';
 const SENT: { item: SentItem; file: Uint8Array }[] = [];
+const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
   id: 'tablet',
@@ -39,6 +40,8 @@ const device: Device = {
           return [{ id: 'p1', page: 0, marks: [
             { kind: 'highlight' as const, id: 'p1:1', text: 'I never trusted the council', colour: 'yellow' },
             { kind: 'highlight' as const, id: 'p1:2', text: 'Nobody came for us', colour: 'green' },
+            // Ink where the PDF (a page with no text) has nothing to place it by: about the page.
+            { kind: 'ink' as const, id: 'p1:3', svg: INK, box: { x: 0, y: 100, w: 50, h: 20 } },
           ] }];
         },
       },
@@ -158,7 +161,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe('');
 });
 
-test('marks made on the device shown as your own layer, and one kept as a highlight of yours', async ({ page }) => {
+test('marks made on the device shown as your own layer: a highlight kept as yours, and ink kept as a comment with its drawing', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   expect(SENT.length).toBeGreaterThan(0);
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -182,8 +185,12 @@ test('marks made on the device shown as your own layer, and one kept as a highli
   const marks = panel.getByTestId('annotations-device-marks');
   await expect(marks).toContainText('From your Tablet');
   await expect(marks).toContainText('Only you see these');
-  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(3);
   await expect(marks.getByTestId('annotations-device-mark').first()).toContainText('page 1');
+  // The ink: its drawing shown, about its page, to keep on the document.
+  const ink = marks.locator('[data-kind="ink"]');
+  await expect(ink.getByTestId('annotations-device-drawing')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await expect(ink).toContainText('Page 1');
 
   // Kept: a highlight of yours, a thread like a comment's, no longer among the marks.
   await marks.getByTestId('annotations-device-mark').first().getByTestId('annotations-keep').click();
@@ -191,11 +198,23 @@ test('marks made on the device shown as your own layer, and one kept as a highli
   await expect(thread).toHaveCount(1);
   await expect(thread.getByTestId('annotations-quote')).toHaveText('“I never *trusted* the council”');
   await expect(thread).toContainText('Highlighted on Tablet');
-  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
   await expect.poll(underlined).toBe(1);
+
+  // The ink kept: a comment of yours on the document, saying where it was, its drawing with it.
+  await ink.getByTestId('annotations-keep').click();
+  await expect(thread).toHaveCount(2);
+  const onDocument = thread.filter({ hasText: 'On the document' });
+  await expect(onDocument).toContainText('Page 1');
+  await expect(onDocument.getByTestId('annotations-drawing')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
 
   // In your annotations file beside the document, by the mark's own id; the other mark in no file.
   const folder = join(dir, 'paper.md.annotations');
   const items = () => (existsSync(folder) ? readdirSync(folder).filter((n) => n.endsWith('.jsonld')).flatMap((n) => JSON.parse(readFileSync(join(folder, n), 'utf8')).items as { id: string; motivation: string; generator?: { name: string } }[]) : []);
-  await expect.poll(() => items().map((i) => [i.id, i.motivation, i.generator?.name]), { timeout: 15_000 }).toEqual([['urn:kuraa:tablet:doc-0:p1:1', 'highlighting', 'Tablet']]);
+  await expect.poll(() => items().map((i) => [i.id, i.motivation, i.generator?.name]).sort(), { timeout: 15_000 }).toEqual([['urn:kuraa:tablet:doc-0:p1:1', 'highlighting', 'Tablet'], ['urn:kuraa:tablet:doc-0:p1:3', 'commenting', 'Tablet']]);
+  // The drawing is in the annotation itself, as an image: what keeping it put in the workspace.
+  const kept = items().find((i) => i.id.endsWith('p1:3')) as unknown as { body: { type: string; id?: string; value?: string }[] };
+  expect(kept.body.map((b) => b.type)).toEqual(['TextualBody', 'Image']);
+  expect(Buffer.from(kept.body[1]!.id!.replace(/^data:image\/svg\+xml;base64,/, ''), 'base64').toString('utf8')).toBe(INK);
 });

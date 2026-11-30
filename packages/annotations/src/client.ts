@@ -32,7 +32,10 @@
 //   the device through the host and shown as your own layer (underlined in the
 //   text, listed in the Comments panel under From your reMarkable): yours alone,
 //   in no file. Keep (one, or all) makes each an annotation of yours, a highlight
-//   (motivation `highlighting`), drawn and replied to as a comment is.
+//   (motivation `highlighting`), drawn and replied to as a comment is. Ink made
+//   there (step 3) the same: its drawing shown; kept, a comment of yours whose
+//   body is the drawing, on the words it is over or beside, or on the document,
+//   saying where it was.
 //
 // Yours are in the room, changed live; everyone else's are in the room while a
 // device of theirs is, else read from their files and found again by quote.
@@ -41,7 +44,7 @@ import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { browserStorage, defineClientFeature, type DeviceMark, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
-import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, isInline, isPoint, kindOf, readPage, shownText, textOf, type About, type Item } from './format.js';
+import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, imageOf, isInline, isPoint, kindOf, readPage, shownText, textOf, type About, type Item } from './format.js';
 import { S } from './strings.js';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
 import { openCodeBox, openMenu, type ScreenBox, type Suggestion } from './codebox.js';
@@ -154,28 +157,59 @@ function placedMarks(store: Store, doc: Node): Placed[] {
   return placed;
 }
 
-/** A device's mark kept: an annotation of yours, a highlight at its passage, called by the mark's own id. */
+/** Ink's drawing, as an image's address (an SVG of paths alone, made by the device's component: shown as an image, it runs nothing). */
+const drawingOf = (mark: DeviceMark) => (mark.svg ? `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(mark.svg)))}` : null);
+
+/** Where a device's mark was, in words, for one about the page rather than a passage. */
+function whereOn(mark: DeviceMark): string {
+  const page = mark.page === null ? `A page added on your ${mark.device.label}` : `Page ${mark.page}`;
+  if (mark.placed === 'near' && mark.text) return `${page}, near “${mark.text}”`;
+  if ((mark.placed === 'over' || mark.placed === 'beside') && mark.text) return `${page}, ${mark.placed} “${mark.text}” (not found in the text now)`;
+  return page;
+}
+
+/**
+ * A device's mark kept: an annotation of yours, called by the mark's own id. A highlight, at its passage. Ink, a
+ * comment whose body is its drawing: at its passage where it has one, else on the document, saying where it was.
+ */
 function keepMark(store: Store, mark: DeviceMark): boolean {
   const state = store.ctx.state;
   const view = store.view;
-  if (!state || !view || !mark.passage) return false;
-  const p = placedMarks(store, view.state.doc).find((x) => x.mark.id === mark.id);
-  if (!p) return false;
+  if (!state || !view) return false;
+  const p = mark.passage ? placedMarks(store, view.state.doc).find((x) => x.mark.id === mark.id) : undefined;
+  if (mark.kind === 'highlight' && !p) return false;
   const name = store.ctx.path.slice(store.ctx.path.lastIndexOf('/') + 1);
   const now = new Date().toISOString();
+  const drawing = drawingOf(mark);
+  const target: Json = p && mark.passage
+    ? { source: `../${name}`, ...(mark.kind === 'highlight' ? { styleClass: `highlight-${mark.colour}` } : {}), selector: [{ type: 'TextQuoteSelector', exact: mark.passage.exact, prefix: mark.passage.prefix, suffix: mark.passage.suffix }] }
+    : `../${name}`;
   const item: Item = {
     id: mark.id,
     type: 'Annotation',
-    motivation: 'highlighting',
+    motivation: mark.kind === 'highlight' ? 'highlighting' : 'commenting',
     created: now,
     modified: now,
     creator: creator(store.ctx, state.me),
     generator: { type: 'Software', name: mark.device.label },
-    target: { source: `../${name}`, styleClass: `highlight-${mark.colour}`, selector: [{ type: 'TextQuoteSelector', exact: mark.passage.exact, prefix: mark.passage.prefix, suffix: mark.passage.suffix }] },
+    ...(mark.kind === 'ink' && drawing ? { body: p ? { type: 'Image', id: drawing, format: 'image/svg+xml' } : [{ type: 'TextualBody', value: whereOn(mark), format: 'text/markdown', purpose: 'commenting' }, { type: 'Image', id: drawing, format: 'image/svg+xml' }] } : {}),
+    target,
   };
-  state.update({ set: { [mark.id]: { item, from: state.anchorAt(p.from, 1), to: state.anchorAt(p.to, -1) } as unknown as Json } });
+  state.update({ set: { [mark.id]: (p ? { item, from: state.anchorAt(p.from, 1), to: state.anchorAt(p.to, -1) } : { item }) as unknown as Json } });
   store.marksPlaced = null;
   return true;
+}
+
+/** An annotation's drawing, shown as an image under its text, where it has one. */
+function drawingEl(item: Item): HTMLElement | null {
+  const src = imageOf(item);
+  if (!src) return null;
+  const img = document.createElement('img');
+  img.className = 'kuraa-drawing';
+  img.src = src;
+  img.alt = shownText(item);
+  img.dataset.testid = 'annotations-drawing';
+  return img;
 }
 
 // ---------------------------------------------------------------------------
@@ -546,7 +580,7 @@ function openThread(store: Store, view: EditorView, id: string, owner?: HTMLElem
             cancel: stop,
           }));
         } else {
-          row.append(el('div', { cls: 'kuraa-text', text: shownText(a.item) }));
+          row.append(el('div', { cls: 'kuraa-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
           if (a.mine && state) {
             row.append(el('div', { cls: 'kuraa-card-tools' }, button('Edit', () => {
               editing = a.id;
@@ -1014,7 +1048,8 @@ function editor(ctx: FeatureEditorContext) {
         // Marks made on a device, not kept: underlined in their colour, yours alone (0178).
         if (commenting(ctx)) {
           for (const p of placedMarks(store, state.doc)) {
-            decos.push(Decoration.inline(p.from, p.to, { class: 'kuraa-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow}`, title: `Highlighted on ${p.mark.device.label}: keep it from the Comments panel` }));
+            const ink = p.mark.kind === 'ink';
+            decos.push(Decoration.inline(p.from, p.to, { class: 'kuraa-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}: keep it from the Comments panel` }));
           }
         }
         // Inline comments: each thread after its passage's block, in the order of the text; its passage shown while it is pointed at.
@@ -1419,7 +1454,8 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       box.append(el('h4', { text: `From your ${labels.join(' and ') || 'devices'}` }));
       box.append(el('p', { cls: 'kuraa-note', text: 'Only you see these, until you keep them: kept, each is a highlight of yours, which everyone who reads the document sees.' }));
       const placed = new Map(placedMarks(s, doc).map((p) => [p.mark.id, p]));
-      const keepable = fromDevice.filter((m) => placed.has(m.id));
+      // A highlight can be kept where it is found; ink always (on the document, where it has no passage).
+      const keepable = fromDevice.filter((m) => placed.has(m.id) || m.kind === 'ink');
       const bar = el('div', { cls: 'kuraa-bar' });
       if (state && keepable.length > 1) bar.append(button(`Keep all ${keepable.length}`, () => {
         for (const m of keepable) keepMark(s, m);
@@ -1432,16 +1468,25 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         const at = placed.get(m.id);
         const row = el('div', { cls: 'kuraa-device-mark-row', testid: 'annotations-device-mark' });
         row.dataset.mark = m.id;
-        const quote = at ? button(`“${m.text}”`, () => {
+        row.dataset.kind = m.kind;
+        const shown = m.kind === 'ink' ? (at && m.passage ? `${m.placed === 'beside' ? 'Beside' : 'On'} “${m.passage.exact}”` : whereOn(m)) : `“${m.text ?? ''}”`;
+        const quote = at ? button(shown, () => {
           view.focus();
           view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at.from, at.to)).scrollIntoView());
-        }, 'annotations-device-mark-quote', 'kuraa-quote') : el('blockquote', { text: m.text });
+        }, 'annotations-device-mark-quote', 'kuraa-quote') : el(m.kind === 'ink' ? 'p' : 'blockquote', { text: shown, cls: m.kind === 'ink' ? 'kuraa-note' : undefined });
         if (at) quote.title = 'Show it in the document';
-        quote.style.setProperty('--kuraa-mark', MARK_COLOURS[m.colour] ?? MARK_COLOURS.yellow!);
+        quote.style.setProperty('--kuraa-mark', m.kind === 'ink' ? '#555555' : (MARK_COLOURS[m.colour] ?? MARK_COLOURS.yellow!));
         row.append(quote);
+        const drawing = drawingOf(m);
+        if (drawing) {
+          const img = el('img', { cls: 'kuraa-drawing', testid: 'annotations-device-drawing' }) as HTMLImageElement;
+          img.src = drawing;
+          img.alt = `Written on ${m.device.label}`;
+          row.append(img);
+        }
         const where = m.page === null ? `a page added on your ${m.device.label}` : `page ${m.page}`;
-        row.append(el('div', { cls: 'kuraa-meta', text: at ? `${m.sent}, ${where}` : `${m.sent}, ${where}: not found in the text now` }));
-        if (at && state) row.append(el('div', { cls: 'kuraa-actions' }, button('Keep', () => {
+        row.append(el('div', { cls: 'kuraa-meta', text: at || m.kind === 'ink' ? `${m.sent}, ${where}` : `${m.sent}, ${where}: not found in the text now` }));
+        if ((at || m.kind === 'ink') && state) row.append(el('div', { cls: 'kuraa-actions' }, button(at || m.kind !== 'ink' ? 'Keep' : 'Keep, on the document', () => {
           keepMark(s, m);
           tell(s);
         }, 'annotations-keep')));
@@ -1484,7 +1529,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
           tell(s);
         }, textOf(a.item)));
       } else {
-        wrap.append(el('div', { cls: 'kuraa-text', text: shownText(a.item) }));
+        wrap.append(el('div', { cls: 'kuraa-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
         const actions = el('div', { cls: 'kuraa-actions' });
         if (!isReply && state) actions.append(button('Reply', () => {
           s.replyTo = a.id;
@@ -1959,6 +2004,7 @@ function injectStyle() {
 .kuraa-device-marks h4 { margin: 0 0 4px; font-size: 13px; }
 .kuraa-device-mark-row { margin: 8px 0; }
 .kuraa-device-mark-row .kuraa-quote { border-left: 3px solid var(--kuraa-mark, #e8c200); padding-left: 6px; }
+.kuraa-drawing { display: block; max-width: 100%; max-height: 160px; margin: 4px 0; background: #fff; border: 1px solid var(--border, #ddd); border-radius: 4px; }
 .kuraa-commented { background: color-mix(in srgb, var(--accent, #c08a00) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent, #c08a00) 45%, transparent); }
 .kuraa-commented-focus { background: color-mix(in srgb, var(--accent, #c08a00) 30%, transparent); }
 .kuraa-comments { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 24px; overflow: auto; font: 13px/1.45 var(--font, system-ui); }

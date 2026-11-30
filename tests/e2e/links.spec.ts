@@ -3,7 +3,8 @@
 // is, listed in Linked from, and in a render the document's title.
 import { expect, test, type Page } from '@playwright/test';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { E2E } from './env.js';
 import { openComponents } from './settings.js';
 
@@ -161,6 +162,32 @@ test('a link to a document reads as its title in Preview', async ({ page }) => {
   const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
   await expect(body).toContainText(`Up to Cliffs ${stamp} at noon, as Cliffs ${stamp} was written before.`);
   await expect(body).not.toContainText('doc:');
+});
+
+test('[[ and # link to a heading, shown after its document’s title, still found once the heading is reworded', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-heading-${stamp}`;
+  await make(`${folder}/harbour.md`, `---\ntitle: Harbour ${stamp}\n---\n\n# Arrival\n\nWe came.\n\n# The Quay\n\nBoats.\n`);
+  await make(`${folder}/log.md`, `---\ntitle: Log ${stamp}\n---\n\nSee\n`);
+  const harbour = (await idOf(`${folder}/harbour.md`))!;
+  await open(page, `${folder}/log.md`);
+  await endOf(page, 'See');
+  await page.keyboard.type(` [[Harbour ${stamp}#qua`);
+  const option = page.getByTestId('link-picker').getByTestId(`link-option:${folder}/harbour.md#the-quay`);
+  await expect(option).toBeVisible();
+  await page.keyboard.press('Enter');
+  const link = page.getByTestId('editor').getByTestId('doc-link');
+  await expect(link).toHaveText(`Harbour ${stamp} › The Quay`);
+  await expect.poll(() => text(`${folder}/log.md`), { timeout: 10_000 }).toContain(`See [doc:${harbour}#the-quay](doc:${harbour}#the-quay)`);
+
+  // Reworded outside the app: the link, as it was written, still finds it.
+  writeFileSync(join(E2E.dir, folder, 'harbour.md'), (await text(`${folder}/harbour.md`)).replace('# The Quay', '# The Old Quay'));
+  await expect(link).toHaveText(`Harbour ${stamp} › The Old Quay`, { timeout: 10_000 });
+  expect(await text(`${folder}/log.md`)).toContain(`[doc:${harbour}#the-quay](doc:${harbour}#the-quay)`);
+
+  // Followed: the document, at the heading.
+  await link.click({ modifiers: [MOD] });
+  await expect(page.getByTestId('editor')).toContainText('Boats.');
 });
 
 test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {

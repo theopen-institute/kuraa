@@ -12,15 +12,18 @@
 //   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
 //                GET id?path=   the id a document carries now, or null
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
+//                GET headings?path=      a document's headings as it is now, and what they were renamed from
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
-import { ID_FIELD, idInHeader, newDocumentId } from './contract.js';
+import { ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
 import { LinksCache, linksTo } from './linked.js';
+import { anchorNow, HeadingBook, headingsOf, type Heading } from './headings.js';
 import { S } from './strings.js';
 
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
+export { anchorNow, HeadingBook, headingsOf, pandocIdentifier, reworded, type Heading } from './headings.js';
 export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
@@ -39,22 +42,41 @@ async function carriedBy(ctx: FeatureContext, path: string, text?: string): Prom
   return id === null ? null : { id, title: type.title?.read(t!) ?? null };
 }
 
-/** The ids `doc:` links name in a text (and anything else written as one: only links are resolved by what is found). */
-const DOC_IDS = /\bdoc:([A-Za-z0-9][A-Za-z0-9_-]{0,63})/g;
+/** A document as a link may go to it: what its header carries (its id, its title) and its headings, read from its text as it is now. */
+async function readDoc(ctx: FeatureContext, path: string, text?: string): Promise<{ carried: Carried | null; headings: Heading[] | null }> {
+  const type = ctx.typeOf(path);
+  if (!type?.header || ctx.belongsTo(path) !== null) return { carried: null, headings: null };
+  const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
+  const id = t === null ? null : idInHeader(type.header.read(t));
+  if (t === null || id === null) return { carried: null, headings: null };
+  return { carried: { id, title: type.title?.read(t) ?? null }, headings: headingsOf(type.parse(t).doc, t) };
+}
+
+/** The ids `doc:` links name in a text, and the headings after them (and anything else written as one: only links are resolved by what is found). */
+const DOC_IDS = /\bdoc:([A-Za-z0-9][A-Za-z0-9_-]{0,63})(?:#([^\s#<>()[\]"'`\\]{1,200}))?/g;
 
 /**
  * Links to documents in what is about to be rendered (0182): to a document's section of a book, where it is in
  * it; else its words alone, an autolink (`<doc:…>`) its document's title as it is now. One no document here
  * carries the id of: its words as written.
  */
-export function resolvedLinks(of: RenderOf, lookup: { ids: { [id: string]: string }; titles: { [path: string]: string | null } }): ResolvedLinks {
+export function resolvedLinks(of: RenderOf, lookup: Pick<IdLookup, 'ids' | 'titles' | 'headings' | 'aliases'>): ResolvedLinks {
   const out: ResolvedLinks = {};
   for (const m of of.text.matchAll(DOC_IDS)) {
-    const href = `doc:${m[1]}`;
+    const href = `doc:${m[1]}${m[2] ? `#${m[2]}` : ''}`;
     if (href in out) continue;
     const path = lookup.ids[m[1]!] ?? null;
-    const anchor = path ? of.anchors[path] : undefined;
-    out[href] = { to: anchor ? `#${anchor}` : null, text: path ? lookup.titles[path] || nameOf(path) : null };
+    const begins = path ? of.anchors[path] : undefined;
+    const title = path ? lookup.titles[path] || nameOf(path) : null;
+    if (!m[2] || !path) {
+      out[href] = { to: begins ? `#${begins}` : null, text: title };
+      continue;
+    }
+    // A heading in it, followed through what it was renamed from: in a book, there; else its words with the document's.
+    const headings = lookup.headings?.[path] ?? [];
+    const now = anchorNow(m[2], headings, lookup.aliases?.[path]);
+    const heading = now ? headings.find((h) => h.anchor === now) : undefined;
+    out[href] = { to: begins ? `#${now ?? begins}` : null, text: heading ? `${title} › ${heading.text}` : title };
   }
   return out;
 }
@@ -66,10 +88,31 @@ export const linksFeature = defineFeature({
   onByDefault: true,
   open(ctx) {
     const ids = new DocumentIds();
+    /** Linked documents' headings, and what they were renamed from, as this device saw them (the aliases kept on it). */
+    let book = new HeadingBook();
+    const loaded = ctx.store.get('aliases').then((saved) => void (book = new HeadingBook(saved)), () => undefined);
+    /** Where each id is, each such document's title, headings and what they were renamed from. */
+    const lookup = (): IdLookup => {
+      const l = ids.lookup();
+      const headings: NonNullable<IdLookup['headings']> = {};
+      const aliases: NonNullable<IdLookup['aliases']> = {};
+      for (const p of new Set(Object.values(l.ids))) {
+        const h = book.of(p);
+        if (h) headings[p] = h.map(({ anchor, text, line }) => ({ anchor, text, line }));
+        const a = book.aliasesOf(p);
+        if (Object.keys(a).length) aliases[p] = a;
+      }
+      return { ...l, headings, aliases };
+    };
+    /** A document as read now: its id and title, and its headings (any reworded kept as aliases, on this device). */
+    const note = (path: string, r: { carried: Carried | null; headings: Heading[] | null }) => {
+      ids.set(path, r.carried);
+      if (book.note(path, r.carried ? r.headings : null)) void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+    };
     let sent = '';
-    /** Its client halves told, where any id has moved, come or gone. */
+    /** Its client halves told, where any id has moved, come or gone, or a linked document's headings changed. */
     const told = () => {
-      const now = JSON.stringify(ids.lookup());
+      const now = JSON.stringify(lookup());
       if (now === sent) return;
       sent = now;
       ctx.tell({ ids: true });
@@ -82,14 +125,16 @@ export const linksFeature = defineFeature({
       return next;
     };
     const readAll = () => then(async () => {
+      await loaded;
       ids.clear();
-      for (const path of await ctx.list()) ids.set(path, await carriedBy(ctx, path));
+      book.clear();
+      for (const path of await ctx.list()) note(path, await readDoc(ctx, path));
     });
     const read = (paths: readonly string[]) => {
       // A folder renamed or deleted outside the app is said as the folder alone: everything is read again.
       if (paths.some(looksLikeFolder)) return readAll();
       return then(async () => {
-        for (const path of paths) ids.set(path, await carriedBy(ctx, path));
+        for (const path of paths) note(path, await readDoc(ctx, path));
       });
     };
     const ready = readAll();
@@ -106,7 +151,7 @@ export const linksFeature = defineFeature({
       const copies: { path: string; of: string }[] = [];
       return then(async () => {
         const before = ids.lookup().ids;
-        for (const path of paths) ids.set(path, await carriedBy(ctx, path));
+        for (const path of paths) note(path, await readDoc(ctx, path));
         for (const path of paths) {
           const id = ids.idOf(path);
           const of = id ? before[id] : undefined;
@@ -125,12 +170,20 @@ export const linksFeature = defineFeature({
     };
 
     const stops = [
-      ctx.on('save', ({ path, text }) => then(async () => void ids.set(path, await carriedBy(ctx, path, text)))),
+      ctx.on('save', ({ path, text }) => then(async () => note(path, await readDoc(ctx, path, text)))),
       // What links to what may have changed too (a document's text): its client halves' Linked from asks again.
       ctx.on('commit', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
       ctx.on('merge', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
-      ctx.on('rename', ({ from, to, folder }) => then(async () => void ids.move(from, to, folder))),
-      ctx.on('delete', ({ path, folder }) => then(async () => void ids.remove(path, folder))),
+      ctx.on('rename', ({ from, to, folder }) => then(async () => {
+        ids.move(from, to, folder);
+        book.move(from, to, folder);
+        void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+      })),
+      ctx.on('delete', ({ path, folder }) => then(async () => {
+        ids.remove(path, folder);
+        book.remove(path, folder);
+        void ctx.store.set('aliases', book.saved()).catch(() => undefined);
+      })),
       ctx.on('disk', ({ paths, all }) => (all ? readAll() : copiesOnDisk(paths))),
     ];
 
@@ -148,9 +201,24 @@ export const linksFeature = defineFeature({
       renderLinks: async (of) => {
         await ready;
         await queue;
-        return resolvedLinks(of, ids.lookup());
+        return resolvedLinks(of, lookup());
       },
       routes: [
+        {
+          // A document's headings as it is now (any document: the [[…# list, before it is given an id), and what they were renamed from.
+          method: 'GET',
+          path: 'headings',
+          handle: async ({ query }): Promise<FeatureResponse> => {
+            const path = query.get('path') ?? '';
+            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
+            const type = ctx.typeOf(path);
+            const text = type ? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES })) : null;
+            if (!type || text === null) return { status: 404, body: { message: `No document ${path} here` } };
+            await ready;
+            const headings = headingsOf(type.parse(text).doc, text).map(({ anchor, text: words, level, line }) => ({ anchor, text: words, level, line }));
+            return { body: { headings, aliases: book.aliasesOf(path) } };
+          },
+        },
         {
           // What links to a document (0182): every document this device holds, read as it is now and parsed.
           method: 'GET',
@@ -190,7 +258,7 @@ export const linksFeature = defineFeature({
           handle: async (): Promise<FeatureResponse> => {
             await ready;
             await queue;
-            return { body: ids.lookup() as unknown as FeatureResponse['body'] };
+            return { body: lookup() as unknown as FeatureResponse['body'] };
           },
         },
       ],

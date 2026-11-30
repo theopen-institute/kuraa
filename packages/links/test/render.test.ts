@@ -27,3 +27,21 @@ describe('links to documents in a render', () => {
     });
   });
 });
+
+describe('links to a heading in a render', () => {
+  const withHeadings = {
+    ...lookup,
+    headings: { 'novel/storm.md': [{ anchor: 'the-old-harbour', text: 'The Old Harbour', line: 5 }] },
+    aliases: { 'novel/storm.md': { 'the-harbour': 'the-old-harbour' } },
+  };
+
+  it('in a book, to the heading, followed through what it was renamed from; otherwise its words with the document’s', () => {
+    const text = 'See [doc:a1#the-harbour](doc:a1#the-harbour), [doc:a1#gone](doc:a1#gone), [doc:b2#x](doc:b2#x).\n';
+    expect(resolvedLinks({ text, path: null, anchors: { 'novel/storm.md': 'kuraa-document-1' } }, withHeadings)).toEqual({
+      'doc:a1#the-harbour': { to: '#the-old-harbour', text: 'The Storm › The Old Harbour' },
+      'doc:a1#gone': { to: '#kuraa-document-1', text: 'The Storm' },
+      'doc:b2#x': { to: null, text: 'The Harbour' },
+    });
+    expect(resolvedLinks({ text, path: 'notes/day.md', anchors: {} }, withHeadings)['doc:a1#the-harbour']).toEqual({ to: null, text: 'The Storm › The Old Harbour' });
+  });
+});

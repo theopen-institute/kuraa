@@ -87,14 +87,14 @@ local function words(text)
 end
 
 local function resolved(target, content)
-  local id = target:match('^doc:([%w_%-]+)$')
+  local id, anchor = target:match('^doc:([%w_%-]+)#?([^#]*)$')
   if not id then return nil end
   docs = docs or documents(workspace(here))
   local doc = docs[id]
   if pandoc.utils.stringify(content) == target and doc then content = words(doc.title or path.filename(doc.file)) end
   if not doc then return content end
   -- Up (..) where it must: a document in another folder.
-  return pandoc.Link(content, path.make_relative(doc.file, here, true))
+  return pandoc.Link(content, path.make_relative(doc.file, here, true) .. (anchor ~= '' and ('#' .. anchor) or ''))
 end
 
 function Link(el)
@@ -111,7 +111,7 @@ end
 -- <doc:k7f3q2>, as Kuraa wrote it before: raw HTML to pandoc, which knows no doc: scheme.
 function RawInline(el)
   if el.format ~= 'html' then return nil end
-  local href = el.text:match('^<(doc:[%w_%-]+)>$')
+  local href = el.text:match('^<(doc:[%w_%-]+#?[^#<>%s]*)>$')
   if not href then return nil end
   return resolved(href, { pandoc.Str(href) })
 end

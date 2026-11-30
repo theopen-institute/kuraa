@@ -3,7 +3,7 @@
 // `[words](doc:k7f3q2)` a link as any other; `doc:` let through as a link's address.
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
-import { documentIdOf, pandocMarkdown as md, safeUrl } from '../src/index.js';
+import { documentIdOf, documentLinkOf, pandocMarkdown as md, safeUrl } from '../src/index.js';
 
 const schema = md.schema;
 const para = (...content: (PMNode | string)[]) =>
@@ -60,9 +60,24 @@ describe('links to a document by its id', () => {
   it('knows the id a link names, and lets doc: through as a link’s address', () => {
     expect(documentIdOf('doc:k7f3q2')).toBe('k7f3q2');
     expect(documentIdOf('DOC:k7f3q2')).toBe('k7f3q2');
-    for (const u of ['doc:', 'doc:a b', 'doc:../x', 'doc:k7f3q2#x', 'https://x.test', 'k7f3q2']) expect(documentIdOf(u), u).toBeNull();
+    for (const u of ['doc:', 'doc:a b', 'doc:../x', 'doc:k7f3q2#a#b', 'doc:k7f3q2#', 'https://x.test', 'k7f3q2']) expect(documentIdOf(u), u).toBeNull();
+    // A heading in it, after its id.
+    expect(documentIdOf('doc:k7f3q2#the-harbour')).toBe('k7f3q2');
+    expect(documentLinkOf('doc:k7f3q2#the-harbour')).toEqual({ id: 'k7f3q2', anchor: 'the-harbour' });
+    expect(documentLinkOf('doc:k7f3q2')).toEqual({ id: 'k7f3q2', anchor: null });
+    expect(documentLinkOf('doc:k7f3q2#a b')).toBeNull();
     expect(safeUrl('doc:k7f3q2', 'link')).toBe('doc:k7f3q2');
     expect(safeUrl('doc:k7f3q2', 'image')).toBeNull();
     expect(safeUrl('doc:javascript:alert(1)', 'link')).toBeNull();
+  });
+
+  it('reads and writes back a link to a heading in a document, of either kind', () => {
+    expect(inlines('See [doc:k7f3q2#the-harbour](doc:k7f3q2#the-harbour).\n')).toEqual([['text', 'See '], ['doc_link', 'k7f3q2'], ['text', '.']]);
+    const node = md.parse('See [doc:k7f3q2#the-harbour](doc:k7f3q2#the-harbour).\n').doc.firstChild!.child(1);
+    expect(node.attrs).toMatchObject({ id: 'k7f3q2', anchor: 'the-harbour', form: 'link' });
+    for (const src of ['See [doc:k7f3q2#the-harbour](doc:k7f3q2#the-harbour).\n', '<doc:k7f3q2#the-harbour>\n', '[the quay](doc:k7f3q2#the-harbour)\n']) {
+      expect(md.serialize(md.parse(src).doc)).toBe(src);
+    }
+    expect(md.serialize(para(schema.node('doc_link', { id: 'k7f3q2', anchor: 'the-harbour' })))).toBe('[doc:k7f3q2#the-harbour](doc:k7f3q2#the-harbour)\n');
   });
 });

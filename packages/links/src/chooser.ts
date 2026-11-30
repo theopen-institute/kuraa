@@ -1,14 +1,13 @@
 // Link to document… (0182): with text selected, a field to find a document by its title, and the list as `[[` shows
 // it; the one chosen makes the selected words a link to it (`[words](doc:id)`); with nothing selected, a link at the
 // cursor that shows its title (`<doc:id>`). Its own field, as typing in the document would replace the selection.
-import type { FeatureEditorContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { FeatureEditorContext } from '@kuraa/feature-kit/client';
 import { relativeTarget } from '@kuraa/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { docHref } from './contract.js';
-import { idFor, keep, kept, matching, titleOf, type PickerDeps } from './picker.js';
+import { idFor, keep, kept, optionElement, optionsFor, titleOf, type Option, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
-const SHOWN = 8;
 let open: (() => void) | null = null;
 
 export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps: PickerDeps): boolean {
@@ -33,7 +32,8 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   box.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - 300))}px`;
   box.style.top = `${Math.min(at.bottom + 4, window.innerHeight - 320)}px`;
 
-  let items: NavigationFile[] = [];
+  let items: Option[] = [];
+  let asking = 0;
   let active = 0;
   let done = false;
   const close = (back = true) => {
@@ -57,28 +57,18 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
       el.setAttribute('aria-selected', String(j === i));
     });
   };
-  const fill = () => {
-    items = matching(ctx.files?.() ?? [], field.value, ctx.path).slice(0, SHOWN);
+  const show = (options: Option[], none: string) => {
+    items = options;
     list.replaceChildren();
     if (!items.length) {
-      const none = document.createElement('div');
-      none.className = 'kuraa-link-none';
-      none.textContent = S.noMatch;
-      list.append(none);
+      const el = document.createElement('div');
+      el.className = 'kuraa-link-none';
+      el.textContent = none;
+      list.append(el);
       return;
     }
-    items.forEach((f, i) => {
-      const el = document.createElement('div');
-      el.className = 'kuraa-link-option';
-      el.setAttribute('role', 'option');
-      el.dataset.testid = `link-option:${f.path}`;
-      const title = document.createElement('span');
-      title.className = 'kuraa-link-option-title';
-      title.textContent = titleOf(f);
-      const where = document.createElement('span');
-      where.className = 'kuraa-link-option-path';
-      where.textContent = f.path;
-      el.append(title, where);
+    items.forEach((o, i) => {
+      const el = optionElement(o);
       el.addEventListener('mousedown', (e) => e.preventDefault());
       el.addEventListener('click', () => void choose(i));
       el.addEventListener('mousemove', () => highlight(i));
@@ -86,9 +76,22 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
     });
     highlight(0);
   };
+  const fill = () => {
+    const query = field.value;
+    const n = ++asking;
+    const options = optionsFor(ctx.files?.() ?? [], query, ctx.path, deps);
+    if (options instanceof Promise) {
+      show([], S.looking);
+      void options.then((o) => {
+        if (n === asking && !done) show(o, S.noHeadingMatch);
+      });
+    } else show(options, S.noMatch);
+  };
   const choose = async (i: number) => {
-    const file = items[i];
-    if (!file) return;
+    const option = items[i];
+    if (!option) return;
+    const file = option.file;
+    const anchor = option.heading?.anchor ?? '';
     const id = await idFor(ctx, deps, file);
     const place = close();
     if (!place || view.isDestroyed) return;
@@ -96,10 +99,10 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
     const state = view.state;
     const { doc_link: docLink } = state.schema.nodes;
     const { link } = state.schema.marks;
-    const href = id ? docHref(id) : relativeTarget(ctx.path, file.path);
+    const href = (id ? docHref(id) : relativeTarget(ctx.path, file.path)) + (anchor ? `#${anchor}` : '');
     if (a === b) {
       // Nothing selected: a link at the cursor, showing the document's title.
-      const node = id && docLink ? docLink.create({ id }) : state.schema.text(titleOf(file), link ? [link.create({ href })] : []);
+      const node = id && docLink ? docLink.create({ id, anchor }) : state.schema.text(titleOf(file), link ? [link.create({ href })] : []);
       view.dispatch(state.tr.insert(a, node).scrollIntoView());
     } else if (link) {
       view.dispatch(state.tr.removeMark(a, b, link).addMark(a, b, link.create({ href })).scrollIntoView());

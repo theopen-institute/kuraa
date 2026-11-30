@@ -45,6 +45,47 @@ export interface PickerDeps {
   knownId(path: string): string | null;
   /** The lookup asked again (after a document was given an id). */
   reload(): Promise<void>;
+  /** A document's headings as it is now (the host reads it), to link to one. */
+  headings(path: string): Promise<{ anchor: string; text: string; level: number }[]>;
+}
+
+/** What a list offers: a document, or a heading in one (typed after `#`: `Storm#harb`). */
+export interface Option {
+  file: NavigationFile;
+  heading?: { anchor: string; text: string; level: number };
+}
+
+/**
+ * What the list offers for what is typed: the documents that match it; or, with a `#` in it, the headings of the
+ * document that best matches what is before it, those whose words or identifier hold what is after it (asked of the
+ * host, so a moment later).
+ */
+export function optionsFor(files: readonly NavigationFile[], query: string, here: string, deps: Pick<PickerDeps, 'headings'>): Option[] | Promise<Option[]> {
+  const hash = query.indexOf('#');
+  if (hash < 0) return matching(files, query, here).slice(0, SHOWN).map((file) => ({ file }));
+  const file = matching(files, query.slice(0, hash), here)[0];
+  if (!file) return [];
+  const q = query.slice(hash + 1).trim().toLocaleLowerCase();
+  return deps.headings(file.path).then(
+    (hs) => hs.filter((h) => !q || h.text.toLocaleLowerCase().includes(q) || h.anchor.includes(q)).slice(0, SHOWN).map((heading) => ({ file, heading })),
+    () => [],
+  );
+}
+
+/** An option drawn in a list: its title (a heading's after its document's), and where it is. */
+export function optionElement(o: Option): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'kuraa-link-option';
+  el.setAttribute('role', 'option');
+  el.dataset.testid = `link-option:${o.file.path}${o.heading ? `#${o.heading.anchor}` : ''}`;
+  const title = document.createElement('span');
+  title.className = 'kuraa-link-option-title';
+  title.textContent = o.heading ? `${'  '.repeat(Math.max(0, o.heading.level - 1))}${o.heading.text}` : titleOf(o.file);
+  const where = document.createElement('span');
+  where.className = 'kuraa-link-option-path';
+  where.textContent = o.heading ? `${titleOf(o.file)} #${o.heading.anchor}` : o.file.path;
+  el.append(title, where);
+  return el;
 }
 
 const key = new PluginKey<PickerState>('kuraa-links-picker');
@@ -203,9 +244,11 @@ export function matching(files: readonly NavigationFile[], query: string, here: 
 
 class PickerView {
   private readonly dom: HTMLElement;
-  private items: NavigationFile[] = [];
+  private items: Option[] = [];
   private active = 0;
   private shown: Open | null = null;
+  /** Which asking of the host's for headings is the latest. */
+  private asking = 0;
 
   constructor(private readonly view: EditorView, private readonly ctx: FeatureEditorContext, private readonly deps: PickerDeps) {
     this.dom = document.createElement('div');
@@ -229,28 +272,31 @@ class PickerView {
   }
 
   private fill(open: Open): void {
-    this.items = matching(this.ctx.files?.() ?? [], open.query, this.ctx.path).slice(0, SHOWN);
+    const options = optionsFor(this.ctx.files?.() ?? [], open.query, this.ctx.path, this.deps);
+    const asking = ++this.asking;
+    if (options instanceof Promise) {
+      this.show([], S.looking);
+      void options.then((o) => {
+        if (asking !== this.asking || this.shown?.query !== open.query) return;
+        this.show(o, S.noHeadingMatch);
+        this.place(open);
+      });
+    } else this.show(options, S.noMatch);
+  }
+
+  private show(options: Option[], none: string): void {
+    this.items = options;
     this.active = 0;
     this.dom.replaceChildren();
-    if (!this.items.length) {
-      const none = document.createElement('div');
-      none.className = 'kuraa-link-none';
-      none.textContent = S.noMatch;
-      this.dom.append(none);
+    if (!options.length) {
+      const el = document.createElement('div');
+      el.className = 'kuraa-link-none';
+      el.textContent = none;
+      this.dom.append(el);
       return;
     }
-    this.items.forEach((f, i) => {
-      const el = document.createElement('div');
-      el.className = 'kuraa-link-option';
-      el.setAttribute('role', 'option');
-      el.dataset.testid = `link-option:${f.path}`;
-      const title = document.createElement('span');
-      title.className = 'kuraa-link-option-title';
-      title.textContent = f.title || f.path.slice(f.path.lastIndexOf('/') + 1);
-      const where = document.createElement('span');
-      where.className = 'kuraa-link-option-path';
-      where.textContent = f.path;
-      el.append(title, where);
+    options.forEach((o, i) => {
+      const el = optionElement(o);
       el.addEventListener('click', () => void this.choose(i));
       el.addEventListener('mousemove', () => this.highlight(i));
       this.dom.append(el);
@@ -302,9 +348,10 @@ class PickerView {
 
   /** A document chosen: the `[[…` typed replaced by a link to it. */
   private async choose(i: number): Promise<void> {
-    const file = this.items[i];
+    const option = this.items[i];
     const open = this.shown;
-    if (!file || !open) return;
+    if (!option || !open) return;
+    const file = option.file;
     const title = titleOf(file);
     const { doc_link: docLink } = this.view.state.schema.nodes;
     const { link } = this.view.state.schema.marks;
@@ -317,10 +364,11 @@ class PickerView {
       const state = this.view.state;
       this.view.dispatch(state.tr.insert(Math.min(at?.from ?? state.selection.from, state.doc.content.size), make(state)));
     };
-    const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) })] : []));
+    const anchor = option.heading?.anchor ?? '';
+    const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) + (anchor ? `#${anchor}` : '') })] : []));
     const id = docLink ? await idFor(this.ctx, this.deps, file) : null;
     if (!id || !docLink) return byPath();
-    put(() => docLink.create({ id }));
+    put(() => docLink.create({ id, anchor }));
   }
 
   destroy(): void {

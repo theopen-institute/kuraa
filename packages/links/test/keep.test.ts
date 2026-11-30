@@ -8,7 +8,7 @@ import { pandocMarkdown as md } from '@kuraa/format-pandoc';
 import { keep, kept, pickerPlugin } from '../src/picker.js';
 
 function view(text: string) {
-  let state = EditorState.create({ doc: md.parse(text).doc, plugins: [pickerPlugin({ readOnly: false } as FeatureEditorContext, { idOf: async () => null, knownId: () => null, reload: async () => {} })] });
+  let state = EditorState.create({ doc: md.parse(text).doc, plugins: [pickerPlugin({ readOnly: false } as FeatureEditorContext, { idOf: async () => null, knownId: () => null, reload: async () => {}, headings: async () => [] })] });
   const v = {
     get state() { return state; },
     dispatch: (tr: ReturnType<EditorState['tr']['setMeta']>) => { state = state.apply(tr); },

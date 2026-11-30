@@ -166,6 +166,8 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
   if (missing) return missing;
   const noTitles = new Set(o.noTitles);
   const parts: BookPart[] = [];
+  // Where each document with a heading of its own begins (0182): links to it go there.
+  const anchors: { [path: string]: string } = {};
   for (const i of items) {
     if (i.kind === 'folder') {
       parts.push(i);
@@ -174,9 +176,12 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
     const text = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (text === null) return `${i.path} could not be read.`;
     // A folder's own text (0147) has no heading of its own: its folder's is its title.
-    parts.push({ kind: 'document', level: i.level, title: i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null, text });
+    const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
+    const anchor = title ? `kuraa-document-${Object.keys(anchors).length + 1}` : undefined;
+    if (anchor) anchors[i.path] = anchor;
+    parts.push({ kind: 'document', level: i.level, title, text, ...(anchor ? { anchor } : {}) });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
   const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
-  return { text, folders: [...new Set(docs.map(folderOf))], files };
+  return { text, folders: [...new Set(docs.map(folderOf))], files, anchors };
 }

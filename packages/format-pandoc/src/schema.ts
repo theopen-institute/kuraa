@@ -191,11 +191,14 @@ export const pandocNodes: Record<string, NodeSpec> = {
   math_inline: { ...atom('math-inline', 'tex'), attrs: { tex: { default: '' }, display: { default: false } } },
   citation: atom('citation', 'text'),
   /**
-   * A link to a document by its id, written `<doc:k7f3q2>` (0182): its text is its address, which the
-   * links component draws as the document's title. One piece, as a citation is.
+   * A link to a document by its id whose words are its address (0182): `[doc:k7f3q2](doc:k7f3q2)`, which
+   * every Markdown reads as a link, or `<doc:k7f3q2>` as written before (plain Pandoc reads that as raw
+   * HTML), each written back as it was (`form`); the links component draws it as the document's title.
+   * One piece, as a citation is.
    */
   doc_link: {
     ...atom('doc-link', 'id'),
+    attrs: { id: { default: '' }, form: { default: 'link' } },
     toDOM: (node) => ['span', { class: 'doc-link', 'data-value': node.attrs.id }, `${DOC_SCHEME}${String(node.attrs.id)}`],
   },
   footnote_ref: atom('footnote-ref', 'label'),

@@ -8,6 +8,17 @@ export const S = {
   opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
   missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
   loading: 'Looking for the document…',
+  /** A copy made outside the app, given an id of its own (the commit's message). */
+  copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
+  /** Linked from: the documents that link to the open one. */
+  linkedFrom: 'Linked from',
+  noneLinks: 'No document links to this one.',
+  noDocument: 'Open a document to see what links to it.',
+  looking: 'Looking…',
+  /** Link to document…: the selected words a link to a document. */
+  linkDocument: 'Link to document…',
+  linkDocumentHelp: 'Make the selected words a link to a document (with nothing selected, a link showing its title)',
+  chooserPlaceholder: 'Find a document by its title',
   /** The `[[` list. */
   noMatch: 'No document by that name',
   byPath: (title: string) => `Linked to ${q(title)} by where it is: you may not change it, so it could not be given an id. The link works until it is moved.`,

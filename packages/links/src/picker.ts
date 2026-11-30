@@ -34,8 +34,8 @@ interface PickerState {
 
 interface PickerMeta {
   dismiss?: number | null;
-  pending?: { token: number; at: number };
-  settled?: number;
+  pending?: { token: number; at: number } | { token: number; at: number }[];
+  settled?: number | number[];
 }
 
 export interface PickerDeps {
@@ -48,6 +48,124 @@ export interface PickerDeps {
 }
 
 const key = new PluginKey<PickerState>('kuraa-links-picker');
+
+let tokens = 0;
+
+/** What a kept place was among, to find it again: the words it held, and those just before and after it in its paragraph. */
+interface Words {
+  from: number;
+  to: number;
+  quote: string;
+  before: string;
+  after: string;
+}
+const words = new Map<number, Words>();
+/** How much of the text around a place is kept to find it by. */
+const AROUND = 40;
+
+/** A textblock's text, each inline leaf one character, so an index in it is an offset from the block's start. */
+const textOf = (node: PMNode) => node.textBetween(0, node.content.size, undefined, '\ufffc');
+
+/** Where words are now, in a document: in the paragraph they were in, with as much of what was around them as is still there. */
+function findWords(doc: PMNode, w: Words): { from: number; to: number } | null {
+  const tries = [[w.before, w.after], [w.before.slice(-12), w.after.slice(0, 12)], [w.before.slice(-12), ''], ['', w.after.slice(0, 12)], ['', '']];
+  for (const [before, after] of tries) {
+    let found: { from: number; to: number } | null = null;
+    let best = Infinity;
+    doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true;
+      const text = textOf(node);
+      const needle = `${before}${w.quote}${after}`;
+      for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
+        const from = pos + 1 + i + before!.length;
+        // Of several, the nearest to where it was.
+        if (Math.abs(from - w.from) < best) {
+          best = Math.abs(from - w.from);
+          found = { from, to: from + w.quote.length };
+        }
+        if (!needle) break;
+      }
+      return false;
+    });
+    if (found && (w.quote || before || after)) return found;
+  }
+  return null;
+}
+
+/**
+ * Places in the document kept while something is chosen (an id given, a document found): their tokens. Mapped through
+ * what is typed here; and, as a room's edits arrive as the whole document put in again (which a mapped place does not
+ * survive), by the words they held and were among, found again.
+ */
+export function keep(view: EditorView, ...range: [number, number?][]): number[] {
+  const doc = view.state.doc;
+  const kept = range.map(([from, to = from]) => {
+    const $from = doc.resolve(from);
+    const block = $from.parent.isTextblock ? $from.parent : null;
+    const start = from - $from.parentOffset;
+    const text = block ? textOf(block) : '';
+    const sameBlock = block !== null && to <= start + block.content.size;
+    const w: Words = {
+      from, to,
+      quote: sameBlock ? text.slice(from - start, to - start) : '',
+      before: block ? text.slice(Math.max(0, from - start - AROUND), from - start) : '',
+      after: sameBlock ? text.slice(to - start, to - start + AROUND) : '',
+    };
+    const token = ++tokens;
+    words.set(token, w);
+    return { token, at: from, to };
+  });
+  view.dispatch(view.state.tr.setMeta(key, { pending: kept.flatMap((k) => [{ token: k.token, at: k.at }, { token: -k.token, at: k.to }]) }).setMeta('addToHistory', false));
+  return kept.map((k) => k.token);
+}
+
+/** Where kept places are now (null for one not found), and they are no longer kept. */
+export function kept(view: EditorView, keptTokens: number[]): ({ from: number; to: number } | null)[] {
+  const doc = view.state.doc;
+  const pending = key.getState(view.state)?.pending ?? [];
+  const at = keptTokens.map((t) => {
+    const w = words.get(t);
+    words.delete(t);
+    const from = pending.find((p) => p.token === t)?.at;
+    const to = pending.find((p) => p.token === -t)?.at;
+    if (!w) return from === undefined ? null : { from, to: to ?? from };
+    // Mapped, and still among the same words: there.
+    if (from !== undefined && to !== undefined && to <= doc.content.size) {
+      const $from = doc.resolve(from);
+      const start = from - $from.parentOffset;
+      const text = $from.parent.isTextblock ? textOf($from.parent) : '';
+      if (text.slice(from - start, to - start) === w.quote && text.slice(0, from - start).endsWith(w.before.slice(-12))) return { from, to };
+    }
+    return findWords(doc, w);
+  });
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, { settled: keptTokens.flatMap((t) => [t, -t]) }).setMeta('addToHistory', false));
+  return at;
+}
+
+/** What a document is shown as in a list: its title, else its filename. */
+export const titleOf = (file: NavigationFile): string => file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
+
+/**
+ * The id to link to a document by: the one it carries, else one given it now (in its header, by the core, a change of
+ * its own); null where it may not be given one (not this person's to change, or a header not to be read as fields),
+ * and then the link is by its path, which works until it is moved, and the person is told so.
+ */
+export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: NavigationFile): Promise<string | null> {
+  const known = deps.knownId(file.path);
+  if (known) return known;
+  try {
+    // The document as it is now: the lookup may be a moment behind, and an id it has must never be written over.
+    const has = await deps.idOf(file.path);
+    if (has) return has;
+    const id = newDocumentId();
+    await ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
+    void deps.reload();
+    return id;
+  } catch {
+    ctx.notify(S.byPath(titleOf(file)), 'info');
+    return null;
+  }
+}
 const pickers = new WeakMap<EditorView, PickerView>();
 
 function openAt(state: EditorState, dismissed: number | null): Open | null {
@@ -88,8 +206,6 @@ class PickerView {
   private items: NavigationFile[] = [];
   private active = 0;
   private shown: Open | null = null;
-  /** Links chosen, counted: each one's place is kept until it is put there. */
-  private made = 0;
 
   constructor(private readonly view: EditorView, private readonly ctx: FeatureEditorContext, private readonly deps: PickerDeps) {
     this.dom = document.createElement('div');
@@ -189,38 +305,22 @@ class PickerView {
     const file = this.items[i];
     const open = this.shown;
     if (!file || !open) return;
-    const title = file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
+    const title = titleOf(file);
     const { doc_link: docLink } = this.view.state.schema.nodes;
     const { link } = this.view.state.schema.marks;
-    // What was typed goes; where the link goes is kept (mapped through what is typed meanwhile: the id may take a moment).
-    const token = ++this.made;
-    this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null, pending: { token, at: open.from } }));
+    // What was typed goes; where the link goes is kept (through what is typed meanwhile: the id may take a moment).
+    this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null }));
+    const tokens = keep(this.view, [open.from]);
     const put = (make: (state: EditorState) => PMNode) => {
       if (this.view.isDestroyed) return;
+      const [at] = kept(this.view, tokens);
       const state = this.view.state;
-      const at = key.getState(state)?.pending.find((p) => p.token === token)?.at ?? state.selection.from;
-      this.view.dispatch(state.tr.insert(Math.min(at, state.doc.content.size), make(state)).setMeta(key, { settled: token }));
+      this.view.dispatch(state.tr.insert(Math.min(at?.from ?? state.selection.from, state.doc.content.size), make(state)));
     };
     const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) })] : []));
-    if (!docLink) return byPath();
-    let id = this.deps.knownId(file.path);
-    if (!id) {
-      try {
-        // The document as it is now: the lookup may be a moment behind, and an id it has must never be written over.
-        id = await this.deps.idOf(file.path);
-        if (!id) {
-          id = newDocumentId();
-          await this.ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
-          void this.deps.reload();
-        }
-      } catch {
-        // Not theirs to change (or its header not to be read as fields): a link by its path, which works until it is moved.
-        this.ctx.notify(S.byPath(title), 'info');
-        return byPath();
-      }
-    }
-    const made = id;
-    put(() => docLink.create({ id: made }));
+    const id = docLink ? await idFor(this.ctx, this.deps, file) : null;
+    if (!id || !docLink) return byPath();
+    put(() => docLink.create({ id }));
   }
 
   destroy(): void {
@@ -239,8 +339,9 @@ export function pickerPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugi
         let dismissed = meta && 'dismiss' in meta ? (meta.dismiss ?? null) : prev.dismissed === null ? null : tr.mapping.map(prev.dismissed);
         // The `[[` dismissed is gone: the next one opens the list again.
         if (dismissed !== null && state.doc.textBetween(dismissed, Math.min(dismissed + 2, state.doc.content.size), '\n', '\ufffc') !== '[[') dismissed = null;
-        const pending = [...prev.pending.map((p) => ({ token: p.token, at: tr.mapping.map(p.at, -1) })), ...(meta?.pending ? [meta.pending] : [])]
-          .filter((p) => p.token !== meta?.settled);
+        const settled = meta?.settled === undefined ? [] : ([] as number[]).concat(meta.settled);
+        const pending = [...prev.pending.map((p) => ({ token: p.token, at: tr.mapping.map(p.at, -1) })), ...(meta?.pending ? ([] as { token: number; at: number }[]).concat(meta.pending) : [])]
+          .filter((p) => !settled.includes(p.token));
         return { open: ctx.readOnly ? null : openAt(state, dismissed), dismissed, pending };
       },
     },

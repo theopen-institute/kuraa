@@ -107,7 +107,10 @@ export class Relay {
       },
       onLoadDocument: async ({ documentName, document }) => {
         const seed = await this.hooks.load(documentName);
-        if (!seed) throw new Error(`Unknown or stale room: ${documentName}`);
+        // Refused, as a room the client may not open (permission denied): it asks for the file's room again and moves to it
+        // (a client back after the host let go of its room, 0136). An answer, not a fault: thrown with no message, which
+        // Hocuspocus would print, with its stack, as an error.
+        if (!seed) throw { reason: 'permission-denied' };
         // Who changes which keys of whose feature maps (0082), for the host to write a person's file with only what they did.
         document.on('afterTransaction', (tr: Y.Transaction) => {
           if (!this.featureListeners.size) return;

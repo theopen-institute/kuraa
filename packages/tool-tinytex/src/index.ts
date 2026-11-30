@@ -17,7 +17,7 @@
 // the digest of its multi-architecture index (pins.json; scripts/pin-images.mjs
 // updates it), so that what is published under its tag next is not taken
 // unseen (0136).
-import { defineRunComponent, type Tool } from '@kuraa/run-kit';
+import { APT_UPDATE, defineRunComponent, type Tool } from '@kuraa/run-kit';
 import { ADD_SH, INSTALL_SH } from './scripts.js';
 import { missingParts, validPart } from './missing.js';
 import pins from './pins.json' with { type: 'json' };
@@ -37,7 +37,8 @@ const INSIDE = '/opt/kuraa/tools/tinytex';
 export const INSTALLER_BASE = pins.image;
 const INSTALLER_IMAGE = [
   `FROM ${INSTALLER_BASE}`,
-  'RUN apt-get update && apt-get install -y --no-install-recommends perl curl xz-utils ca-certificates fontconfig gpg \\',
+  `RUN ${APT_UPDATE} \\`,
+  ' && apt-get install -y --no-install-recommends perl curl xz-utils ca-certificates fontconfig gpg \\',
   ' && rm -rf /var/lib/apt/lists/*',
   '',
 ].join('\n');

@@ -896,8 +896,12 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         const src = slice(node);
         const link = m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') });
         // A document by its id (0182), `<doc:k7f3q2>`: one piece, drawn as the document's title.
-        const docId = link.attrs.auto && n.doc_link && String(node.url).startsWith(DOC_SCHEME) ? documentIdOf(node.url) : null;
-        if (docId && src === `<${String(node.url)}>`) return [n.doc_link!.create({ id: docId }, null, marks)];
+        // A document by its id, its words its address (0182): `[doc:k7f3q2](doc:k7f3q2)`, or `<doc:k7f3q2>` as written
+        // before; one piece, drawn as the document's title, written back as it was.
+        const url = String(node.url);
+        const docId = n.doc_link && url.startsWith(DOC_SCHEME) ? documentIdOf(url) : null;
+        if (docId && src === `<${url}>`) return [n.doc_link!.create({ id: docId, form: 'auto' }, null, marks)];
+        if (docId && src === `[${url}](${url})`) return [n.doc_link!.create({ id: docId, form: 'link' }, null, marks)];
         // An autolink's text is its address as written: nothing in it is a subscript, a citation or a command (0136).
         if (link.attrs.auto) return text((node.children ?? []).map((c) => String(c.value ?? '')).join(''), link.addToSet(marks));
         return sub(link);

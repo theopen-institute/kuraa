@@ -279,6 +279,16 @@ export interface FeatureContext {
    */
   write(path: string, text: string | null, o?: { by?: Person | null }): Promise<void>;
   /**
+   * Set fields of a document's header (0182: a copy's id of its own), as the
+   * core sets them: the open document's edits written first, the field set,
+   * everyone in it told, committed as a change of its own (credited to `by`).
+   * Any document this host's person may change, not only its own files; only
+   * its header. Undefined, null or '' takes a field away. Rejects, in words for
+   * people, what may not be changed or has no header to be read as fields.
+   * Absent in a core from before it.
+   */
+  setHeader?(path: string, fields: { [field: string]: Json }, o?: { message?: string; by?: Person | null }): Promise<void>;
+  /**
    * Move one of the files it declared to another it declares, as it is, in one
    * commit, so that its history follows it (a file kept somewhere new). Refused
    * where nothing is there to move, something is already where it would go, the
@@ -399,7 +409,26 @@ export interface CompiledFolder {
   text: string;
   folders: string[];
   files: { name: string; path: string }[];
+  /**
+   * Where each document begins in the book, by its path: the identifier of its
+   * heading (0182), for links to it to go there. A document without one (no
+   * heading of its own) is not linked to.
+   */
+  anchors?: { [path: string]: string };
 }
+
+/** What a render is of, for links in it to be resolved (0182). */
+export interface RenderOf {
+  /** The text rendered: a document's, or a book joined from several. */
+  text: string;
+  /** The document rendered, or null for a book. */
+  path: string | null;
+  /** Where each document begins in a book (CompiledFolder.anchors); none for a document. */
+  anchors: { [path: string]: string };
+}
+
+/** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
+export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
 /** A feature opened for one workspace. */
 export interface FeatureSession {
@@ -425,6 +454,13 @@ export interface FeatureSession {
    * throws is logged and taken as giving none).
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
+  /**
+   * Links of its own in what is about to be rendered (0182: `doc:` links),
+   * resolved: each by its address as written, to a section of the book
+   * (`#` and its anchor) or to its words alone, and the text an autolink reads
+   * as. Asked of every feature in use; the first to resolve an address has it.
+   */
+  renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
   close?(): void | Promise<void>;
 }
 

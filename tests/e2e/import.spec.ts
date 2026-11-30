@@ -33,17 +33,25 @@ async function word(markdown: string): Promise<Buffer> {
 }
 
 /**
- * Import… from a menu, right-clicked: again until it has Import…, which is the import component's, there once the page
- * knows which components are on. A right-click just as the page opens shows the menu without it, and waiting on that
- * menu waited for nothing (the test failing on GitHub's runners now and then).
+ * The page opened, and Import… chosen from a menu right-clicked as soon as it is there. Import… is the import
+ * component's, which the page knows is on once the host has said which components are: that answer is held back here
+ * until the menu is open (a busy computer), and the open menu gains Import… when it comes. A menu opened just as the
+ * page opened lacked it for as long as it was open (the test failing on GitHub's runners now and then).
  */
-async function importFrom(page: Page, target: Locator): Promise<void> {
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await target.click({ button: 'right' });
-    await expect(page.getByTestId('context:import')).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+async function openThenImport(page: Page, target: Locator): Promise<void> {
+  let answer!: () => void;
+  const held = new Promise<void>((ok) => (answer = ok));
+  await page.route('**/api/features', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await target.click({ button: 'right' });
+  await expect(page.getByTestId('context-menu')).toBeVisible();
+  await expect(page.getByTestId('context:import')).toHaveCount(0);
+  answer();
   await page.getByTestId('context:import').click();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
 test('a Word document imported into a folder: a document for each chapter, in order, opened', async ({ page }) => {
@@ -52,8 +60,7 @@ test('a Word document imported into a folder: a document for each chapter, in or
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/readme.md`, content: '# Imports\n' }) })).status).toBe(201);
   const docx = await word('---\ntitle: Harbour Book\n---\n\n# Arrival\n\nWe came by sea.\n\n# Departure\n\nWe left at dawn.\n');
 
-  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  await importFrom(page, page.getByTestId(`folder:${folder}`));
+  await openThenImport(page, page.getByTestId(`folder:${folder}`));
   const dialog = page.getByTestId('import-dialog');
   await expect(dialog).toContainText(`Import into “${folder}”`);
   await page.getByTestId('import-file').setInputFiles({ name: 'harbour.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
@@ -91,9 +98,8 @@ test('a Scrivener project’s folder imported at the top level: its binder as fo
   put('Files/search.indexes', 'not sent');
   put('Snapshots/T1.snapshots/x.rtf', rtf('An old version.'));
 
-  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   // The top level's menu: ＋, right-clicked.
-  await importFrom(page, page.getByTestId('new-menu'));
+  await openThenImport(page, page.getByTestId('new-menu'));
   await expect(page.getByTestId('import-dialog')).toContainText('Import');
   await page.getByTestId('import-folder').setInputFiles(project);
   await expect(page.getByTestId('import-chosen')).toContainText(`“Tides ${id}”, a Scrivener project (5 files to send)`);

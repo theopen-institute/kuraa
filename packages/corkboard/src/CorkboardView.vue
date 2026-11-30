@@ -43,10 +43,26 @@ async function loadCards() {
   const n = ++asked;
   try {
     const r = (await ctx.request('GET', `cards?folder=${encodeURIComponent(folder)}`)) as unknown as typeof cards.value;
-    if (n === asked) cards.value = r;
+    if (n === asked) cards.value = withWriting(r);
   } catch (e) {
     if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
   }
+}
+/**
+ * The fields saved here that the host has not yet said it wrote, by path, then field. Cards answering meanwhile (asked
+ * before the field was saved, or read by the host before it had it) are shown with them laid over, so they never put
+ * back the value they replace (a status just changed, the old one again until the next answer).
+ */
+const writing = new Map<string, Map<string, { value: unknown; n: number }>>();
+let written = 0;
+function withWriting(r: typeof cards.value): typeof cards.value {
+  if (!writing.size) return r;
+  const documents = { ...r.documents };
+  for (const [path, w] of writing) {
+    const card = documents[path];
+    if (card) documents[path] = { ...card, ...Object.fromEntries([...w].map(([field, { value }]) => [field, value])) };
+  }
+  return { ...r, documents };
 }
 const stopMessage = ctx.onMessage(() => void loadCards());
 void loadCards();
@@ -125,11 +141,18 @@ async function save(i: Item, field: string, value: unknown) {
   const next = field === 'target' ? (Number(String(value).replace(/[,_ ]/g, '')) >= 1 ? Math.round(Number(String(value).replace(/[,_ ]/g, ''))) : null) : String(value ?? '').trim() || null;
   if (next === was) return;
   // Shown at once; the host's word follows.
-  if (card) cards.value = { ...cards.value, documents: { ...cards.value.documents, [i.path]: { ...card, [field]: next } } };
+  const n = ++written;
+  writing.set(i.path, (writing.get(i.path) ?? new Map()).set(field, { value: next, n }));
+  cards.value = withWriting(cards.value);
   try {
     await ctx.host.documents.setHeader(i.path, { [key]: next });
   } catch (e) {
     ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
+  } finally {
+    // Unless saved again since: the host's word from here on, written or not.
+    const w = writing.get(i.path);
+    if (w?.get(field)?.n === n) w.delete(field);
+    if (w && !w.size) writing.delete(i.path);
   }
   void loadCards();
 }

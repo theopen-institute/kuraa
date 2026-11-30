@@ -114,7 +114,11 @@ export function headingsDown(text: string, by = 1): string {
 }
 
 /** A part of a book: a folder's heading, or a document (its title: null for none, or where its folder gives its documents none; and its text). */
-export type BookPart = { kind: 'folder'; name: string; level: number } | { kind: 'document'; title: string | null; text: string; level: number };
+export type BookPart = { kind: 'folder'; name: string; level: number } | {
+  kind: 'document'; title: string | null; text: string; level: number;
+  /** Its heading's identifier (0182: links to the document go there); none without a heading of its own. */
+  anchor?: string;
+};
 
 /** What a book says of itself (0106): its title page, and how it is put together. */
 export interface BookMeta {
@@ -186,7 +190,7 @@ export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): s
     } else {
       const first = body.split('\n', 1)[0]!.trim();
       const rest = first === `# ${p.title}` ? body.slice(body.indexOf('\n') + 1 || body.length) : body;
-      out.push(`${heading(p.level, p.title)}\n\n${headingsDown(rest.trim(), p.level)}`.trim());
+      out.push(`${heading(p.level, p.title)}${p.anchor ? ` {#${p.anchor}}` : ''}\n\n${headingsDown(rest.trim(), p.level)}`.trim());
     }
     afterDocument = true;
   }

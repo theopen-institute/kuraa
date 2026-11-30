@@ -23,6 +23,7 @@ import { alignWordStyles, layOut } from './layout.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { runTypst } from './typst.js';
 import { runPandoc } from './wasi.js';
+import { resolveLinks } from './links.js';
 
 const NAMES: Record<RenderFormat, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 /** What a render's log keeps. */
@@ -124,6 +125,9 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const read = await pandoc([`/work/${key}`, '-f', 'markdown', '-t', 'json', '-o', '/out/tree.json']);
   if (read) return { ok: false, message: `The document could not be rendered: ${read}`, log: await log() };
   const tree = JSON.parse(await readFile(join(out, 'tree.json'), 'utf8')) as unknown;
+
+  // Links the host resolved (0182: documents by their ids): where each goes, or its words alone.
+  resolveLinks(tree, req.links);
 
   // 2. What it refers to, copied in; the tree pointing at the copies.
   const images: Node[] = [];

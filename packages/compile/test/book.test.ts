@@ -78,6 +78,15 @@ describe('a book joined', () => {
     expect(book).toBe('---\ntitle: "The \\"Coast\\""\n---\n\n# Arrival\n\nWe came.\n\n## The quay\n\nBoats.\n\n# The North\n\n## Cliffs\n\nHigh.\n\n#### Gulls\n\nUntitled words.\n\n## Its own\n');
   });
 
+  it('gives a document’s heading its anchor, for links to it (0182), even as a chapter', () => {
+    const parts = [
+      { kind: 'document' as const, level: 1, title: 'Arrival', text: '# Arrival\n\nWe came.\n', anchor: 'kuraa-document-1' },
+      { kind: 'document' as const, level: 1, title: null, text: 'Untitled words.\n' },
+    ];
+    expect(joinBook('B', parts)).toContain('# Arrival {#kuraa-document-1}\n\nWe came.\n\nUntitled words.\n');
+    expect(joinBook({ title: 'B', numbering: 'chapters' }, parts)).toContain('# Chapter 1: Arrival {#kuraa-document-1}\n');
+  });
+
   it('keeps headings at ###### at most', () => {
     const deep = joinBook('B', [{ kind: 'folder', level: 7, name: 'Deep' }, { kind: 'document', level: 6, title: 'Six', text: '# Seven\n' }]);
     expect(deep).toContain('###### Deep\n\n###### Six\n\n###### Seven\n');

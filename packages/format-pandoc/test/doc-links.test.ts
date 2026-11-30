@@ -1,4 +1,5 @@
-// Links to a document by its id (0182): `<doc:k7f3q2>` one piece of its own, written back as it was;
+// Links to a document by its id (0182): `[doc:k7f3q2](doc:k7f3q2)` (and `<doc:k7f3q2>`, as written before) one piece
+// of its own, written back as it was;
 // `[words](doc:k7f3q2)` a link as any other; `doc:` let through as a link's address.
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -20,7 +21,8 @@ function inlines(src: string): [string, string, string?][] {
 }
 
 describe('links to a document by its id', () => {
-  it('reads <doc:id> as a document link, and [words](doc:id) as a link with its words', () => {
+  it('reads [doc:id](doc:id) and <doc:id> as a document link, and [words](doc:id) as a link with its words', () => {
+    expect(inlines('See [doc:k7f3q2](doc:k7f3q2) here.\n')).toEqual([['text', 'See '], ['doc_link', 'k7f3q2'], ['text', ' here.']]);
     expect(inlines('See <doc:k7f3q2> here.\n')).toEqual([['text', 'See '], ['doc_link', 'k7f3q2'], ['text', ' here.']]);
     expect(inlines('See [the storm](doc:k7f3q2).\n')).toEqual([['text', 'See '], ['text', 'the storm', 'doc:k7f3q2'], ['text', '.']]);
   });
@@ -29,6 +31,9 @@ describe('links to a document by its id', () => {
     for (const src of [
       'See <doc:k7f3q2> here.\n',
       '<doc:k7f3q2>\n',
+      'See [doc:k7f3q2](doc:k7f3q2) here.\n',
+      '[doc:k7f3q2](doc:k7f3q2) and <doc:a1>, side by side.\n',
+      '| a | b |\n|---|---|\n| [doc:k7f3q2](doc:k7f3q2) | x |\n',
       'See [the storm](doc:k7f3q2) and <doc:a1>, <doc:b2>.\n',
       '*In <doc:k7f3q2> it rains.*\n',
       '| a | b |\n|---|---|\n| <doc:k7f3q2> | x |\n',
@@ -37,13 +42,13 @@ describe('links to a document by its id', () => {
     }
   });
 
-  it('writes a document link made in the editor as <doc:id>', () => {
-    expect(md.serialize(para('See ', schema.node('doc_link', { id: 'k7f3q2' }), '.'))).toBe('See <doc:k7f3q2>.\n');
+  it('writes a document link made in the editor as [doc:id](doc:id), which every Markdown reads as a link', () => {
+    expect(md.serialize(para('See ', schema.node('doc_link', { id: 'k7f3q2' }), '.'))).toBe('See [doc:k7f3q2](doc:k7f3q2).\n');
   });
 
   it('leaves what only looks like one as it is', () => {
     // Another case of the scheme, an address with more in it, or text that is not its address: links as before.
-    for (const src of ['<Doc:k7f3q2>\n', '<doc:k7f3q2/x>\n', '<doc:>\n', '[doc:k7f3q2](doc:other)\n', '`<doc:k7f3q2>`\n']) {
+    for (const src of ['<Doc:k7f3q2>\n', '<doc:k7f3q2/x>\n', '<doc:>\n', '[doc:k7f3q2](doc:other)\n', '`<doc:k7f3q2>`\n', '[doc:k7f3q2](doc:k7f3q2 "a title")\n', '[*doc:k7f3q2*](doc:k7f3q2)\n']) {
       const doc = md.parse(src).doc;
       let found = false;
       doc.descendants((n) => { found ||= n.type.name === 'doc_link'; });

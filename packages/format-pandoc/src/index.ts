@@ -58,8 +58,9 @@ export const DOCUMENT_ICON: FileIcon = {
  * 6: a table's cells have prosemirror-tables' spans (always 1), and a pipe table's
  * short rows are read as wide as the rest (0159).
  * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0182).
+ * 8: and `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link, its form kept (0182).
  */
-export const PANDOC_VERSION = 7;
+export const PANDOC_VERSION = 8;
 
 export const pandocNodeViews: Record<string, NodeViewHint> = {
   code_block: { kind: 'code', languageAttr: 'info' },

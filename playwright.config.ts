@@ -9,14 +9,18 @@ process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')),
 
 // The web client's tests, run in each engine people browse with: Chromium (Chrome, Edge, and Windows' WebView2),
 // WebKit (Safari, and the webview a Tauri app gets on macOS and Linux) and Firefox.
-const WEB = /(app|collab|cues|text|run|click|newfile|notes|components|source|header|conflicts|devices|rules|spaces|hub|citations|references|images|tables|find|render|render-builtin|export|search|quick-open|versions|polish|tools|preferences|features|comments|coding|navigation|compile|composition|import|feature-contexts|feature-hooks|words|corkboard|sets|subdocuments|onetext|panes|motion|image-layout)\.spec\.ts/;
+const WEB = /(app|collab|cues|text|run|click|newfile|notes|components|source|header|conflicts|devices|rules|spaces|hub|citations|references|images|tables|find|render|render-builtin|export|search|quick-open|versions|polish|tools|preferences|features|comments|coding|navigation|compile|composition|import|feature-contexts|feature-hooks|words|corkboard|sets|subdocuments|onetext|panes|motion|image-layout|links)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
-  reporter: [['list']],
+  // On CI a test that fails is run once more (0188): one that passes then is reported flaky, not passed,
+  // each attempt's failure an annotation on the run (the github reporter) and its trace kept.
+  // Here it is not: a test that fails on a laptop is looked at there.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   // No motion (0117): nothing waits on an animation; motion.spec.ts turns it back on to see it.
   use: { baseURL: E2E.url, trace: 'retain-on-failure', reducedMotion: 'reduce' },
   projects: [

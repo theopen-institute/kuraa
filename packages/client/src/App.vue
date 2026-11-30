@@ -490,10 +490,21 @@ let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null 
 const layoutMount = computed(() => {
   const key = navLayoutKey.value;
   const l = navLayout.value;
-  if (!key || !l) return null;
+  // One that could not draw itself is none (0189): the core's own menu, not an empty column.
+  if (!key || !l || fh.layoutFailed.value === key) return null;
   if (drawnLayout?.key !== key) {
     const feature = l.feature;
-    drawnLayout = { key, mount: (el: HTMLElement) => feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents)) };
+    drawnLayout = {
+      key,
+      mount: (el: HTMLElement) => {
+        try {
+          return feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents));
+        } catch (e) {
+          fh.layoutCouldNotDraw(key);
+          throw e;
+        }
+      },
+    };
   }
   return drawnLayout.mount;
 });
@@ -1221,6 +1232,7 @@ async function refreshTree(selectPath?: string | null) {
       const shown = new Set(openPaths());
       const kept = restored;
       restored = false;
+      settleCutOff(now, shown);
       layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
@@ -1287,10 +1299,25 @@ const filesApi = computed(() => {
     get(target, key) {
       if (key === 'renameFile') {
         return async (from: string, to: string, ...rest: unknown[]) => {
-          const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
-          const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
-          layout.value = L.renamed(layout.value, from.replace(/\/+$/, ''), to.replace(/\/+$/, ''), (t) => t.kind === 'file' && shown.has(t.id));
-          return r;
+          const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
+          renaming.add(move);
+          keepLayout();
+          try {
+            const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
+            const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
+            renaming.delete(move);
+            layout.value = L.renamed(layout.value, move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
+            return r;
+          } catch (e) {
+            // Refused by the host: kept as they are. Not answered (the page going away cuts the request off, as it
+            // reloads): whether it was made is not known here, so kept as made, for a page that comes next, until
+            // the next file list says (settleCutOff).
+            if (e instanceof ApiError && e.status) {
+              renaming.delete(move);
+              keepLayout();
+            } else move.cut = true;
+            throw e;
+          }
         };
       }
       const v = Reflect.get(target, key, target) as unknown;
@@ -1501,12 +1528,33 @@ watch(api, () => {
   restored = true;
   tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
 }, { immediate: true });
+/**
+ * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
+ * and are kept where they are going meanwhile, so a page reloaded (or closed) before the answer finds them there.
+ * Kept only once answered, a new document's tab (left, its file named after its title) was closed by a reload just
+ * after, as a file gone, the person back at a blank page; or not, by whether the answer came first.
+ */
+/** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
+interface Renaming { from: string; to: string; cut?: boolean }
+const renaming = new Set<Renaming>();
+/** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
+function settleCutOff(now: Set<string>, shown: Set<string>) {
+  for (const m of [...renaming]) {
+    if (!m.cut) continue;
+    renaming.delete(m);
+    const made = ![...now].some((p) => p === m.from || p.startsWith(`${m.from}/`));
+    if (made) layout.value = L.renamed(layout.value, m.from, m.to, (t) => t.kind === 'file' && shown.has(t.path));
+    keepLayout();
+  }
+}
 // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
-watch([layout, drafts], ([l]) => {
+function keepLayout() {
   if (layoutOf !== layoutKey()) return;
-  const kept = L.closeWhere(l, (t) => t.kind === 'file' && drafts.value.has(t.path));
+  let kept = L.closeWhere(layout.value, (t) => t.kind === 'file' && drafts.value.has(t.path));
+  for (const m of renaming) kept = L.renamed(kept, m.from, m.to);
   browserStorage().local.set(layoutOf, JSON.stringify(kept));
-});
+}
+watch([layout, drafts], keepLayout);
 
 /** A file of the list, as shown (with its live title), by path. */
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);

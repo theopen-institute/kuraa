@@ -1,8 +1,9 @@
 # 0182 · Links between documents
 
-**Status: steps 1 to 3 built, and `[[`** (the format; the component's lookup, drawing and following;
-ids given as documents are made, and when linked to where they have none). Not yet: Link to document… with text selected, Linked from, Compile and
-Preview, a copy given an id of its own.
+**Status: built** (the format; the component's lookup, drawing and following; ids given as documents
+are made, when linked to where they have none, and to a copy; `[[` and Link to document…; Linked
+from; Compile and Preview; a restore keeping the id). Not built: a document dropped from the sidebar
+onto the text, and a Pandoc filter for rendering outside the app.
 
 A link from one document to another that never breaks and never makes anyone else's document change:
 the link names the document by an id the document carries in its header (`document-id`), and
@@ -77,13 +78,15 @@ use for their own; hyphenated, as Pandoc's and Quarto's fields are (`link-citati
 A link to it is one of two kinds:
 
 ```markdown
-See <doc:k7f3q2>, or the [storm chapter](doc:k7f3q2).
+See [doc:k7f3q2](doc:k7f3q2), or the [storm chapter](doc:k7f3q2).
 ```
 
-- **`<doc:k7f3q2>`**, an autolink, its text its own address: shown in Kuraa as the document's title
-  as it is now. What `[[` makes. Elsewhere (GitHub, a raw export) it shows `doc:k7f3q2`: not legible,
-  but something (the owner: *"print the doc:id there too, so at least something shows up in raw
-  exports"*).
+- **`[doc:k7f3q2](doc:k7f3q2)`**, a link whose words are its address: shown in Kuraa as the document's
+  title as it is now. What `[[` makes. Elsewhere, in every Markdown, a link reading `doc:k7f3q2`: not
+  legible, but something (the owner: *"print the doc:id there too, so at least something shows up in
+  raw exports"*). First written `<doc:k7f3q2>`, an autolink, until plain Pandoc was found to read that
+  as raw HTML, which a page shows as nothing (*Pandoc and `<doc:…>`*); what was written so is read as
+  the same link, and written back as it was.
 - **`[words](doc:k7f3q2)`**: the words written, kept as they are.
 
 `doc:` is no address anything outside Kuraa follows, and says only that what follows is a document's
@@ -128,9 +131,15 @@ id. A link to a file without an id stays as before, a relative path.
   now (`ClientFeature.restoreKeeps`, new in the contract; Links: `document-id`), and the core restores
   the version with them (`keepingFields`): only a field the document has now, the rest of the version
   as it was, even a version with no header (given one holding the id alone).
-- **Copies.** A copy made outside the app carries its original's id. Two documents with one id: a link
-  goes to the first by path (every device holding the same files choosing the same one), and says so
-  when pointed at. Giving the copy an id of its own: a later step.
+- **Copies.** A copy made outside the app carries its original's id. One made on this device (Finder,
+  an editor's Save As: a new file on the disk carrying an id its original, still there, carries) is
+  given an id of its own by this device, as a change of its own (*Give … an id of its own: it was a
+  copy of …*), through a new call of the host contract, `FeatureContext.setHeader` (a document's header
+  fields set as the core sets them, any document this person may change). The original is checked to
+  be still there, as a move outside the app is a new file and a file gone, which may come one at a
+  time. A copy that comes by a merge, or was made while the app was closed, keeps the id: two devices
+  would each give it another. Two documents with one id: a link goes to the first by path (every
+  device holding the same files choosing the same one), and says so when pointed at.
 - **In the header form** it shows as any other field, for now.
 
 ### Finding a document by its id
@@ -145,8 +154,9 @@ document they cannot see (said so, not shown as broken).
 
 ### In the editor (the Pandoc format)
 
-`<doc:…>` is an inline element of its own in the format (`doc_link`), as a citation is: one piece,
-never typed inside, written back as it was. `[words](doc:…)` is a link as any other. `doc:` is
+`[doc:…](doc:…)` (and `<doc:…>`) is an inline element of its own in the format (`doc_link`, its
+`form` the way it was written), as a citation is: one piece, never typed inside, written back as it
+was; one made in the editor is written `[doc:…](doc:…)` (`PANDOC_VERSION` 8). `[words](doc:…)` is a link as any other. `doc:` is
 let through as a link's address (`safeUrl`). The format knows the syntax only: with `@kuraa/links`
 off, `<doc:k7f3q2>` shows as its text, and no file changes.
 
@@ -165,19 +175,47 @@ The component draws, in the rich view:
   does, then any that hold it, then paths. ↑ ↓ choose, Enter or Tab puts `<doc:…>` in place of the
   `[[…` typed, Escape closes it (not opened there again until that `[[` is gone). Where the document
   must first be given an id, the link's place is kept through what is typed meanwhile.
-- With text selected, **Link to document…** (a command) makes it the link's words: `[words](doc:…)`.
+- **Link to document…** (⇧⌘L, in the shortcuts sheet; not offered beside every selection, which would put a bar there for everyone): a field to find a document by its
+  title, its own (typing in the document would replace the selection), and the list as `[[` shows it;
+  the one chosen makes the selected words a link to it, `[words](doc:…)`, or, with nothing selected,
+  puts `<doc:…>` at the cursor. Both give a document with no id one alike (`idFor`).
+- **Where the link goes is kept** while an id is given or a document found: mapped through what is
+  typed here, and found again by the words it held and was among, as a room's edits arrive as the
+  whole document put in again (y-prosemirror's), which a mapped place does not survive.
 - A document dropped from the sidebar onto the text: a later step.
 
 ### Linked from
 
-The document's details say which documents link to it, each opened by a click: worked out from the
-documents this device holds (their `doc:` links, and relative links to it), never kept.
+A panel beside the document (**Linked from…** in its ⋯ menu) lists the documents that link to it,
+each opened by a click: worked out by the host (`GET linked-from`) from the documents this device holds
+as they are now, each parsed, its `doc:` links by the id the document carries and relative links to
+its path, not what only looks like one (in code); never kept. Asked again as another document is
+opened, and as the workspace's texts change (a commit, a merge: the host half tells its client
+halves).
 
 ### Compile and Preview
 
-A Pandoc filter of the component's, run wherever Kuraa renders: a `doc:` link to a document in the
-book is a link to its section; to one outside it, its words (a `doc_link`, the document's title) as
-plain text. Shipped as a file too, for rendering with Pandoc outside the app.
+A render is given the links the components in use resolve (`RenderRequest.links` in run-kit,
+`FeatureSession.renderLinks` in the host contract), and pandoc.wasm's render applies them to the
+document's tree (`resolveLinks`), where nothing in code is a link:
+
+- **In a book** (Compile), a `doc:` link to a document in it goes to its section: Compile gives each
+  document with a heading of its own an anchor (`# Arrival {#kuraa-document-1}`) and says which
+  (`CompiledFolder.anchors`). A document without one (a folder's own text, one untitled) is not
+  linked to.
+- **Otherwise** (a document's Preview and Export, a document outside the book), its words alone; an
+  autolink, its document's title as it is now; one whose document is not found, as written.
+
+Not built: a filter shipped as a file, for rendering with Pandoc outside the app. A render where code
+runs (R Markdown, through an engine) is not given them yet.
+
+### Pandoc and `<doc:…>`
+
+Pandoc reads an autolink only for schemes it knows, and `doc:` is not one: plain Pandoc reads
+`<doc:k7f3q2>` as raw HTML, which a page shows as nothing. So a link whose words are its address is
+written `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link (the owner, offered it at the
+cost of a longer form: *"yes, switch"*). Kuraa's own renders take a `<doc:…>` written before as the
+link it is (`resolveLinks`, a raw `<…>` the host resolved).
 
 ### What does not change
 
@@ -191,6 +229,12 @@ paths, so 0109 passes them by.
 2. **The component's lookup and drawing**: ids read from headers, the lookup kept up to date, links
    drawn as titles, marked when broken, followed by ⌘-click. *Built.*
 3. **Ids given** as documents are made (the contract's `newDocument`), and when linked to where they have none. *Built.*
-4. **Making links**: `[[` *(built)*, Link to document….
-5. **Linked from.**
-6. **Compile and Preview**: the filter.
+4. **Making links**: `[[`, Link to document…. *Built.*
+5. **Linked from.** *Built.*
+6. **Compile and Preview**: links resolved for a render, a book's documents anchored. *Built.*
+7. **Copies** given an id of their own, on the device they are made on. *Built.*
+
+Tested: the format's round trip; the lookup, `[[`'s list, places kept, what links to what, links
+resolved, on a host (ids as made, drafts, copies, moves, Linked from), a real render; in the browser,
+in every engine, `[[` by id and to a document given one, the title as it is now, ⌘-click after a move,
+Linked from, Link to document…, Preview, and a restore keeping the id.

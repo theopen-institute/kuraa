@@ -162,9 +162,9 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const plus = page.getByRole('button', { name: 'New document', exact: true });
   const menu = page.getByTestId('context-menu');
   await plus.click({ button: 'right' });
-  // With what features add for the top level (0116): Compile… of the whole workspace, Import…; then Settings (0156).
-  // A document set is made from a folder's menu (0156).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'Settings…']);
+  // With what features add for the top level (0116): Compile… of the whole workspace, Import…. Settings is not in it
+  // (0186: the strip's ⚙). A document set is made from a folder's menu (0156).
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);
@@ -354,16 +354,32 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await expect(untitledRows).toHaveCount(before + 1);
 
   // The space below the files clicked: nothing open, a blank document again; left untouched, nothing written.
+  // The one written in, left, is named after its title: the host's answer held until the page has gone, as when it is
+  // reloaded (or closed) just after.
+  let renamed!: () => void;
+  const done = new Promise<void>((resolve) => (renamed = resolve));
+  let gone!: () => void;
+  const reloaded = new Promise<void>((resolve) => (gone = resolve));
+  await page.route(/\/api\/files$/, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    const response = await route.fetch();
+    renamed();
+    await reloaded;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
   await page.getByTestId('tree-space').click();
   await expect(current).toHaveCount(0);
   await expect(title).toHaveText('');
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(title).toBeFocused();
+  await done;
   await page.reload();
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
-  // The one written in, named after its title once left; the untouched ones, nowhere.
+  gone();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // Its tab kept, under its new name: open again, as it was left; the untouched ones, nowhere.
+  await expect(current).toHaveAttribute('data-path', `blank-page-${stamp}.md`);
+  await expect(title).toHaveText(`Blank page ${stamp}`);
   await expect(untitledRows).toHaveCount(before);
-  await expect(page.getByTestId(`file:blank-page-${stamp}.md`)).toBeVisible();
 });
 
 test('a blank document that opens late leaves the cursor where the person has gone meanwhile (0139)', async ({ page }) => {

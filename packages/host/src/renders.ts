@@ -26,7 +26,7 @@ import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, posix, resolve } from 'node:path';
-import { emptiedDir, emptyDir, type Renderer, type RenderFormat, type RenderResult } from '@kuraa/run-kit';
+import { emptiedDir, emptyDir, type Renderer, type RenderFormat, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import type { Runner } from './runner.js';
@@ -85,6 +85,8 @@ export interface CompiledBook {
   text: string;
   resources: string[];
   files?: { name: string; from: string }[];
+  /** Where each document begins in it, by path (0182): for links to it. */
+  anchors?: { [path: string]: string };
 }
 
 /** What renders a path: a folder (ending in `/`: 0093) is compiled to Markdown, and rendered as that. */
@@ -118,6 +120,8 @@ export class Renders {
      * the document's readers; null if not.
      */
     read(path: string, file: string): Promise<Buffer | null>;
+    /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
+    links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     log(m: string): void;
   }) {}
 
@@ -251,6 +255,14 @@ export class Renders {
     return entry;
   }
 
+  /** The links in what is rendered, resolved (0182): a document's text as its file has it, or the book joined. */
+  private async renderLinks(path: string, joined: CompiledBook | null): Promise<RenderLinks> {
+    if (!this.o.links) return {};
+    const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
+    if (text === null || !text.includes('doc:')) return {};
+    return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
+  }
+
   private async run(state: RenderState, person: PresenceUser | null): Promise<void> {
     const { path, format } = state;
     state.message = 'Rendering…';
@@ -288,6 +300,12 @@ export class Renders {
       return input;
     };
     const resources = joined ? { resources: joined.resources } : {};
+    // Links the components in use resolve (0182: a document by its id): to its section of a book, else its words alone.
+    const links = await this.renderLinks(path, joined).catch((e: Error) => {
+      this.o.log(`could not resolve the links in ${path}: ${e.message}`);
+      return {};
+    });
+    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
     try {
       let result: RenderResult;
@@ -305,14 +323,14 @@ export class Renders {
           signal: this.closing.signal,
           log: (m) => this.o.log(`${r.id} render: ${m}`),
           status: progress,
-        }, { input, format, ...resources });
+        }, { input, format, ...extra });
       } else {
         const found = route.engine;
         tools = this.o.runner.renderTools(person && person.email ? person : null, progress);
         const added: string[] = [];
         for (let round = 0; ; round++) {
           const ctx = await this.o.runner.renderContext(found.engine, scratch, this.closing.signal, progress, tools, asRendered(path));
-          result = await found.renderer.render(ctx, { input: round ? await prepare() : input, format, ...resources });
+          result = await found.renderer.render(ctx, { input: round ? await prepare() : input, format, ...extra });
           if (result.ok || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
           // Parts its tools lacked (LaTeX packages): added, then rendered again.
           const repair = await tools.repair(result.log);

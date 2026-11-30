@@ -185,6 +185,7 @@ export class Runner {
   private readonly active = new Map<string, Job>();
   private readonly idle = new Map<string, NodeJS.Timeout>();
   private readonly checked = new Map<string, { at: number; status: EnvironmentStatus }>();
+  private readonly checking = new Map<string, Promise<EnvironmentStatus>>();
   private closed = false;
   /** Aborted as the host closes: given to engines and environments with what they start. */
   private readonly closing = new AbortController();
@@ -300,18 +301,33 @@ export class Runner {
   }
 
 
-  private async status(env: Environment): Promise<EnvironmentStatus> {
+  /**
+   * Whether an environment is there, checked again once the last check is 10 seconds old: one check at a
+   * time, shared by all who ask while it is made (Podman's takes seconds on a Mac, where it runs in a
+   * machine of its own). `shown`: for what is only shown (the workspace's description, which the page
+   * waits on as it opens and after a file is made elsewhere), the last check's, while the next is made.
+   */
+  private async status(env: Environment, shown = false): Promise<EnvironmentStatus> {
     const hit = this.checked.get(env.id);
     if (hit && Date.now() - hit.at < 10_000) return hit.status;
-    const status = await env.check(this.o.options?.options?.[env.id]).catch((e: Error) => ({ available: false, message: e.message }));
-    this.checked.set(env.id, { at: Date.now(), status });
-    return status;
+    let checking = this.checking.get(env.id);
+    if (!checking) {
+      checking = env.check(this.o.options?.options?.[env.id])
+        .catch((e: Error): EnvironmentStatus => ({ available: false, message: e.message }))
+        .then((status) => {
+          this.checked.set(env.id, { at: Date.now(), status });
+          return status;
+        })
+        .finally(() => this.checking.delete(env.id));
+      this.checking.set(env.id, checking);
+    }
+    return shown && hit ? hit.status : checking;
   }
 
   async describe(): Promise<RunDescription> {
     if (!this.enabled) return { enabled: false, engines: [], allowInstalls: false, environment: null };
     const env = this.env!;
-    const status = await this.status(env);
+    const status = await this.status(env, true);
     return {
       enabled: true,
       engines: this.engines.map((e) => ({ id: e.id, label: e.label, handles: e.handles, packages: !!e.packages })),

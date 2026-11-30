@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { mergeLines, countMarkers, type DocumentType, type MergeSide } from '@kuraa/kernel';
 import { gitProblem, gitVersion, type Git } from './git.js';
+import { mergeFeatureFile } from './featureFiles.js';
 
 export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 
@@ -26,7 +27,8 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 3: files someone may not change keep this side's version (0066, keeps).
 // 4: a merge says which version made it (Kuraa-Merge), so others can make it again to check it (0066).
 // 5: git merges with no settings or attributes of this computer's or repository's (Git.forMerging).
-export const MERGE_VERSION = 5;
+// 6: .kuraa/features.json and .kuraa/companions.json merged as JSON (featureFiles.ts), not line by line.
+export const MERGE_VERSION = 6;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -172,7 +174,8 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
     }
     const [base, a, b] = [b1?.toString('utf8') ?? '', b2!.toString('utf8'), b3!.toString('utf8')];
     const type = opts.typeFor(path, a.slice(0, 256));
-    const merged = type?.merge ? type.merge(base, a, b, sides) : mergeLines(base, a, b, sides);
+    // The core's files about features as JSON, which a line's conflict would leave not JSON at all.
+    const merged = mergeFeatureFile(path, base, a, b) ?? (type?.merge ? type.merge(base, a, b, sides) : mergeLines(base, a, b, sides));
     if (merged.conflicts > 0) conflicts.push({ path, count: merged.conflicts });
     entries.push(`${mode} ${await write(merged.text)} 0\t${path}`);
   }

@@ -3,7 +3,8 @@
 // order; a synopsis written on a card, into the document's header; a card
 // dragged before another, the folder's order following; the outline, a status
 // changed in its row; a document opened from it, in place of the view; a row moved
-// twice quickly, a file list asked for before the second move answering after it.
+// twice quickly, a file list asked for before the second move answering after it;
+// a status changed twice quickly, the cards asked for before the second answering after it.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -162,4 +163,53 @@ test('a row moved twice in quick succession: a file list asked for before the se
   // A list still being fetched as the test ends is no failure (its fetch, outliving the test, was an error of its own).
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await expect.poll(rowsIn).toBe('b.md a.md');
+});
+
+test('a status changed while the cards asked for before it are on their way: they, answering after, do not put the old one back', async ({ page }) => {
+  const folder = `status-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'title: Arrival\nstatus: First draft', 'We came by sea.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.setItem('kuraa:folder-view', 'corkboard:outline'));
+  await page.getByTestId(`folder:${folder}`).click();
+  const status = page.getByTestId(`row-status:${folder}/a.md`);
+  await expect(status).toHaveValue('First draft');
+
+  // Every answer of the cards the page asks for from here, fetched when asked (so it says what the host had then), and
+  // answered only when let go: as a slow network, or a busy host, answers late.
+  const held: (() => Promise<void>)[] = [];
+  await page.route('**/api/features/*/cards?folder=*', (route) => {
+    // Fetched at once, held from the moment they are asked for.
+    const response = route.fetch();
+    response.catch(() => {});
+    held.push(async () => route.fulfill({ response: await response }));
+  });
+  const letGo = async () => {
+    for (const answer of held.splice(0)) await answer();
+  };
+
+  // Changed once: written, then the cards asked for again, which wait.
+  const written = page.waitForResponse((r) => r.url().endsWith('/api/documents/header'));
+  await status.fill('Second draft');
+  await status.press('Enter');
+  await written;
+  expect(readIn(`${folder}/a.md`)).toContain('status: Second draft\n');
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  // Changed again, the change itself held on its way to the host (sent on when let go), so every answer waiting comes
+  // before the host has it, saying the status the first change made.
+  const header: { send?: () => Promise<void> } = {};
+  await page.route('**/api/documents/header', (route) => {
+    header.send = () => route.continue();
+  });
+  await status.fill('Revised draft');
+  await status.press('Enter');
+  await expect.poll(() => !!header.send).toBe(true);
+  await letGo();
+  await page.waitForTimeout(300);
+  await expect(status).toHaveValue('Revised draft');
+  // The change sent on, and the cards from here answered as asked.
+  await header.send!();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await letGo();
+  await expect.poll(() => readIn(`${folder}/a.md`)).toContain('status: Revised draft\n');
+  await expect(status).toHaveValue('Revised draft');
 });

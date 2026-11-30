@@ -86,6 +86,10 @@ One was the test's:
   button in it. The test holds the page's timers (`page.clock`) until the click has reconnected.
   The "Unknown or stale room" printed in every run, with a stack, was a client back after the host
   let go of its room, refused as it should be: refused as before, with no message to print.
+And one found on the way, failing on main too when some specs ran before it: `panes.spec.ts`'s drag
+took a file's row where it was, below the sidebar's fold once the shared workspace held what earlier
+tests left; the drag now scrolls both ends into sight first, as a person would.
+
 Others had been put right since they failed: a Text view's editor read-only until the host said who
 may change it (`onetext.spec.ts`, e1561cb), and, in c0c7dc2, the strip's focus, a tab's scroll and a
 rename under typing.

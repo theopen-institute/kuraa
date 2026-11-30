@@ -81,6 +81,13 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await from.getByTestId(`linked-from:${folder}/notes.md`).click();
   await expect(page.getByTestId('editor')).toContainText('See');
   await expect(links.first()).toHaveText(`Great storm ${stamp}`);
+
+  // Its id is Links' own: not among the fields of Document settings, which lists its title.
+  await page.getByTestId(`file:${folder}/notes.md`).click({ button: 'right' });
+  await page.getByTestId('context:document-settings').click();
+  const header = page.getByTestId('header');
+  await expect(header.getByTestId('header-field:title')).toBeVisible();
+  await expect(header.getByTestId('header-field:document-id')).toBeHidden();
 });
 
 test('Link to document… makes the selected words a link to a document', async ({ page }) => {

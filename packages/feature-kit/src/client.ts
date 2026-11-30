@@ -65,6 +65,13 @@ export interface ClientFeature {
    * now is restored as the version had it.
    */
   restoreKeeps?: string[];
+  /**
+   * Header fields it keeps for itself (0182: `document-id`), not the writer's
+   * to fill in: not listed among a document's fields in Document settings
+   * (its YAML shows them, as it shows all). Changing a field there leaves them
+   * as they are.
+   */
+  ownHeaderFields?: string[];
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
   /**

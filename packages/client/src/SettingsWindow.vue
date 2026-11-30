@@ -56,7 +56,7 @@ const props = defineProps<{
   /** The open document, what it is called, and its header (if its format has one). */
   path: string | null;
   docName: string | null;
-  header: { view: EditorView; spec: HeaderSpec; version: number } | null;
+  header: { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] } | null;
   /** The open document's editor is not ready yet. */
   opening: boolean;
   workspace: WorkspaceInfo | null;

@@ -855,7 +855,7 @@ const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undef
 const header = computed(() => {
   const spec = type.value ? editorFor(type.value.id)?.header : undefined;
   const e = editor.value;
-  return spec && e?.view ? { view: e.view, spec, version: e.docVersion } : null;
+  return spec && e?.view ? { view: e.view, spec, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
 });
 /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
 const editorsOn = computed(() => Object.fromEntries(Object.entries(props.editors).filter(([id]) => !editorsOff.value.includes(id))));

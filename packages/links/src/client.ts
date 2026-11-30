@@ -174,6 +174,8 @@ export const linksClient = defineClientFeature({
   uses: ['documents'],
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
   restoreKeeps: [ID_FIELD],
+  // Its own, not the writer's to fill in: not listed among the document's fields in Document settings.
+  ownHeaderFields: [ID_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {
       idOf: async (path) => {

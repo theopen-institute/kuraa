@@ -421,6 +421,9 @@ export class HostApi {
   async unlinkReferenceNote(path: string, by: { name: string; email: string }) {
     await this.json<{ ok: boolean }>('/api/references/links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
+  async takeOverReferenceLink(path: string, by: { name: string; email: string }) {
+    return (await this.json<{ links: ReferenceLinkView[] }>('/api/references/links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) })).links;
+  }
   /** A note edited in place (0177, step 3): read to edit, what was typed sent, a key for an item cited in it. */
   editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`/api/references/note/edit?id=${encodeURIComponent(id)}`); }
   saveReferenceNote(id: string, text: string, base: string, version: number) {

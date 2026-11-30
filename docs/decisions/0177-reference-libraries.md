@@ -1,6 +1,6 @@
 # 0177 · Reference libraries
 
-**Status: built** (citing from Zotero, browsing it in the sidebar, and its notes: read, copied into the workspace, added from a document, linked to documents kept in step both ways, and edited in place: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built*, and what is *Still open* there).
+**Status: built** (citing from Zotero, browsing it in the sidebar, and its notes: read, copied into the workspace, added from a document, linked to documents kept in step both ways, and edited in place, images and all: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built*; not built: sending an image added in Kuraa to Zotero, and co-editing a note in place live).
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
@@ -375,17 +375,41 @@ linked, and opens that document rather than offering a copy.
   test in every engine (a note edited in place in its window: typed, saved once typing rests, in
   Zotero, nothing in the workspace).
 
-**Still open**, of what the record proposed for notes:
+**And what was still open.** The owner: *"Once that's done, merge"*, of the list that stood here.
 
-- Zotero's streaming API (a websocket telling of each new version): links are kept in step every
-  minute and on **Sync now** instead.
-- Another computer taking a link over: the text last in step is on the computer that linked it (above).
-- **Link to a Zotero note…** in a document's ⋯ menu: the Library's buttons do it instead (**New note
-  from this document**, **Link the open document to it**).
-- Images, either way (a note's attachments; images added in Kuraa, which need Zotero's file uploads):
-  a note with one cannot be linked or edited in place, only copied.
-- A note on its own (not an item's): read, edited and linked as any, where something names it; the
-  Library lists only an item's notes.
+- **Images.** A note's own image (`img data-attachment-key`) is read as an image carrying that key
+  and its size (`![the river](…){data-attachment-key="IMG00001" width=300}`) and written back as the
+  same attachment, so a note with its images is copied, linked and edited in place whole. Brought into
+  a document, each is fetched from Zotero (`ReferenceLibrary.image`: only an image the note names;
+  Zotero's answer a redirect to where it keeps files, fetched without the key, which goes to Zotero
+  alone), kept in the document's own folder (`<doc>.md.files/<key>.<ext>`, as the app keeps a
+  document's images) and committed; the document shows it from there. Edited in place, it is shown by
+  its alt text and kept. An image added in Kuraa is still not sent (Zotero's file uploads: not built),
+  and the document says so where it is linked.
+- **Notes on their own** (a library's, not an item's): an entry of the Library's collections tree
+  (*Notes on their own*), listing them in the items' place, each as an item's notes are
+  (`ReferenceLibrary.notes(null)`; a note's row a component of its own, `NoteList`).
+- **Zotero's streaming API**: `ReferenceSource.watch`, Zotero's a websocket to its stream subscribed
+  with the key (sent there alone), telling of each library's new version, made again when it drops
+  (after Zotero's `retry`, longer each time, at most five minutes). While the workspace has linked
+  documents, the host watches with the person's key, and keeps them in step a moment after a change;
+  the minute goes on meanwhile (`startLinks`).
+- **Taking a link over** (**Keep in step here**, on a link kept in step from another computer): only
+  where the document and the note are the same now, since nothing here tells which side changed since
+  they last were; else it says so (keep it in step from the computer that linked it, or link it again,
+  the note's text then the document's). From then on this computer keeps it in step.
+- **Link to a Zotero note…** in a Markdown document's ⋯ menu: a window over the page, an item found by
+  a few words, then one of its notes (the document takes its text, asked first) or **A new note, made
+  from this document**, which the document is then linked to.
+- **Tests**: the conversion's images (read with their keys and sizes, written back the same, one added
+  here not sent), an image fetched through the redirect without the key and only one the note names,
+  notes on their own listed apart, the stream (subscribed with the key, a library's new version told, made
+  again when dropped and longer each time, stopped), the host's (a copy with its image beside it; a link
+  taken over only where both are the same, then kept in step from here), and a browser test in every
+  engine (Link to a Zotero note… from the ⋯ menu, a new note made from the document, the two linked).
+
+**Not built**: sending an image added in Kuraa to Zotero (Zotero's file uploads), and co-editing a
+note in place live (a note to co-edit live is linked into a workspace, as the record has it).
 
 ### Zotero's notes, in two ways
 

@@ -763,6 +763,8 @@ export interface ReferenceService {
   links(now?: boolean): Promise<ReferenceLinkView[]>;
   /** A document unlinked from its note: the field taken out of its header; both stay. */
   unlink(path: string): Promise<void>;
+  /** A link kept in step from another computer kept in step here instead (only where the document and the note are the same now): how each stands. */
+  takeOver(path: string): Promise<ReferenceLinkView[]>;
   /** A note to edit in place (0177): its text and version, why it may not be edited here (if not), and what was typed here and not yet taken. */
   editNote(id: string): Promise<ReferenceNoteEditing>;
   /** What was typed in a note sent from the version it was read at (merged where it changed meanwhile, kept on this computer until taken). */

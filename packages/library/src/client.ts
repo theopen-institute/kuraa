@@ -6,6 +6,8 @@ import { createApp } from 'vue';
 import { defineClientFeature, type NavigationContext } from '@kuraa/feature-kit/client';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
+import LinkDialog from './LinkDialog.vue';
+import { linkAsked } from './store.js';
 import { S } from './strings.js';
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
@@ -40,5 +42,28 @@ export const libraryClient = defineClientFeature({
       app.mount(element);
       return () => app.unmount();
     },
+  }, {
+    // Link to a Zotero note… (0177, step 3): from a document's ⋯ menu, an item and one of its notes, or a new note.
+    id: 'link',
+    label: S.linkWindow,
+    about: 'document',
+    place: 'dialog',
+    help: false,
+    mount(element, ctx) {
+      const app = createApp(LinkDialog, { ctx });
+      app.mount(element);
+      return () => app.unmount();
+    },
   }],
+  // A Markdown document linked to a note in Zotero, from its own menu (only where keys are added here).
+  documentMenu: (ctx) => (/\.(md|markdown)$/i.test(ctx.path) && ctx.host.references
+    ? [{
+        label: S.linkMenu,
+        testid: 'menu-link-note',
+        run: () => {
+          linkAsked.value = ctx.path;
+          ctx.openPanel('link');
+        },
+      }]
+    : []),
 });

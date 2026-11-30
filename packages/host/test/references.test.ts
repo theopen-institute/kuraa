@@ -396,6 +396,34 @@ describe('reference libraries on a host', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 60_000);
 
+  it('takes over a link kept in step from another computer, only where the document and the note are the same now', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
+    // Linked on another computer: its header names the note, and nothing of it is kept here.
+    writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020], here.\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'From the other computer');
+    type Links = { links: { path: string; state: string }[] };
+    const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as Links).links;
+    expect(await links()).toEqual([expect.objectContaining({ path: 'paper.md', state: 'elsewhere' })]);
+    // Not the same as the note: nothing tells which changed, so not taken over.
+    const differs = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
+    expect(differs.status).toBe(409);
+    expect(((await differs.json()) as { error: string }).error).toMatch(/differ/);
+    // The same: kept in step here from now on.
+    writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020].\n`);
+    git(dir, 'commit', '-q', '-am', 'The same');
+    const r = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as Links).links).toEqual([expect.objectContaining({ path: 'paper.md', state: 'in-step' })]);
+    // And so: a change here goes to the note.
+    writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020], now from here.\n`);
+    git(dir, 'commit', '-q', '-am', 'Changed here');
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nAs argued [@okafor2020], now from here.\n']);
+  }, 30_000);
+
   it('links a document of the workspace to a note there is already: the note’s text the document’s, the note unchanged', async () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });

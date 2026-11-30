@@ -431,6 +431,39 @@ export const referenceLinkRoutes: Route[] = [
     send(res, 200, { links: await statusList(host) });
   }),
 
+  // A link kept in step from another computer, taken over here: only where the document and the note are the same now
+  // (else nothing tells which side changed since they last were), from the note as it is.
+  route('POST', '/api/references/links/take-over', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ path: given('path'), by: opaque }));
+    const path = host.relPath(b.path);
+    const text = await textOf(host, path);
+    const note = text ? linkOf(text) : null;
+    if (!text || !note) throw new HttpError(404, `${path} is not linked to a note.`);
+    const store = await readStore(host);
+    if (store[note]) return send(res, 200, { links: await statusList(host) });
+    const libs = await refs(host).onOpened(host.referenceSources.values());
+    const by = personOf(b.by);
+    const who = by?.email ? { name: by.name, email: by.email } : undefined;
+    const found = await readNote(host, libs, note, path, who);
+    if (!found) throw new HttpError(404, 'The note is not in your libraries switched on.');
+    const { read } = found;
+    let committed: string;
+    try {
+      committed = await host.git.out(['show', `HEAD:${path}`]);
+    } catch {
+      throw new HttpError(409, `${path} is not yet committed.`);
+    }
+    const titled = docOfNote(read.markdown).titled;
+    if (ending(noteOfDoc(committed, titled)) !== ending(read.markdown)) {
+      throw new HttpError(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
+    }
+    store[note] = { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}) };
+    await writeStore(host, store);
+    said(host, { path, note, state: 'in-step' });
+    send(res, 200, { links: await statusList(host) });
+  }),
+
   route('POST', '/api/references/links/unlink', async ({ host, req, res }) => {
     const b = await readChecked(req, body({ path: given('path'), by: opaque }));
     const path = host.relPath(b.path);

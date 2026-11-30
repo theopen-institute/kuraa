@@ -169,6 +169,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       linkNote: (id, folder) => api.value.linkReferenceNote(id, folder ?? '', o.person()),
       links: (now) => api.value.referenceLinks(now),
       unlink: (path) => api.value.unlinkReferenceNote(path, o.person()),
+      takeOver: (path) => api.value.takeOverReferenceLink(path, o.person()),
       editNote: (id) => api.value.editReferenceNote(id),
       saveNote: (id, text, base, version) => api.value.saveReferenceNote(id, text, base, version),
       search: async (text) => {

@@ -111,6 +111,15 @@ async function syncNow() {
   }
 }
 
+/** A link kept in step from another computer, kept in step here instead. */
+async function takeOver(path: string) {
+  try {
+    emit('links', await props.refs.takeOver(path));
+  } catch (e) {
+    warn(e);
+  }
+}
+
 async function unlink(path: string) {
   try {
     await props.refs.unlink(path);
@@ -140,6 +149,7 @@ async function unlink(path: string) {
             <div class="library-actions">
               <button type="button" class="primary" data-testid="library-linked-open" @click="ctx.openFile(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
               <button type="button" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>
+              <button v-if="linkOf(n.id)!.state === 'elsewhere'" type="button" :title="S.takeOverTitle" data-testid="library-take-over" @click="takeOver(linkOf(n.id)!.path)">{{ S.takeOver }}</button>
               <button type="button" class="library-link" data-testid="library-unlink" @click="unlink(linkOf(n.id)!.path)">{{ S.unlink }}</button>
             </div>
           </div>

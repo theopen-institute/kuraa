@@ -104,6 +104,7 @@ test.beforeAll(async () => {
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
   writeFileSync(join(dir, 'notes.md'), '---\ntitle: Notes\n---\n\nOn borders.\n');
+  writeFileSync(join(dir, 'memo.md'), '---\ntitle: Memo\n---\n\nTo be a note.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   host = await startHost({
@@ -360,4 +361,24 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   expect(execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' })).toBe(filesBefore);
   await win.getByTestId('note-close').click();
   await expect(win).toBeHidden();
+});
+
+test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a new note made from the document, the two linked (step 3)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:memo.md').click();
+  await expect(page.getByTestId('editor')).toContainText('To be a note.');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Link to a Zotero note…' }).click();
+  const win = page.getByTestId('link-window');
+  await expect(win).toContainText('memo.md');
+  await win.getByTestId('link-find').fill('hal');
+  await win.getByTestId('link-item:http://refs.test/items/HALL').click();
+  const before = ADDED_NOTES.length;
+  await win.getByTestId('link-new-note').click();
+  await expect(win).toBeHidden();
+  await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
+  expect(ADDED_NOTES.at(-1)!.html).toContain('To be a note.');
+  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
 });

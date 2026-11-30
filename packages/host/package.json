@@ -16,6 +16,8 @@
     "@kuraa/run-components": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "@kuraa/session": "workspace:*",
+    "@pdf-lib/fontkit": "1.1.1",
+    "@pdf-lib/standard-fonts": "1.0.0",
     "@scure/bip39": "^2.4.0",
     "@serenity-kit/opaque": "^1.1.0",
     "approx-string-match": "2.0.3",

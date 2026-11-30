@@ -351,6 +351,8 @@ export class Host {
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   private linkSync: (() => void) | undefined;
+  /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
+  private deviceWatch: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -522,6 +524,11 @@ export class Host {
       const { startLinks } = await import('./reference-links.js');
       this.linkSync = startLinks(this);
     }
+    if (this.options.managePerson && this.devices.size) {
+      // Loaded here, as the links are: it reaches the routes, which reach the host.
+      const { watchDevices } = await import('./device-marks.js');
+      this.deviceWatch = watchDevices(this);
+    }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
@@ -542,6 +549,7 @@ export class Host {
     this.watcher?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
+    this.deviceWatch?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -2126,6 +2134,11 @@ export class Host {
   /** Send a message to everyone with `path` open, on any branch or generation. */
   broadcastPath(path: string, message: RoomMessage): void {
     for (const rec of this.records.values()) if (rec.path === path) this.broadcast(rec, message);
+  }
+
+  /** Send a message to everyone with any document open. */
+  tellOpen(message: RoomMessage): void {
+    for (const rec of this.records.values()) this.broadcast(rec, message);
   }
 
   private broadcast(rec: RoomRecord, message: RoomMessage): void {

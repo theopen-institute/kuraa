@@ -3,6 +3,20 @@
 // read with pdf.js (6: it evaluates nothing of a PDF). Only the text's positions: nothing of the PDF is shown or run
 // (no fonts fetched, no scripts evaluated).
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+// pdf.js's worker, loaded here rather than by pdf.js (which, in Node, imports it by a path beside its own file: gone
+// once the host is bundled into one, as the desktop app's is). pdf.js uses a worker it finds already loaded.
+import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker ??= pdfjsWorker;
+import { Encodings, Font, FontNames } from '@pdf-lib/standard-fonts';
+
+/** A character's width in Times Roman's metrics (thousandths of the size), or an average one's where it has none. */
+const times = Font.load(FontNames.TimesRoman);
+const winAnsi = new Set(Encodings.WinAnsi.supportedCodePoints);
+const widthOf = (ch: string): number => {
+  const code = ch.codePointAt(0) ?? 32;
+  const metric = winAnsi.has(code) ? times.getWidthOfGlyph(Encodings.WinAnsi.encodeUnicodeCodePoint(code).name) : undefined;
+  return typeof metric === 'number' && metric > 0 ? metric : 500;
+};
 
 /** A character, from its left to its right edge, in points from the page's left. */
 export interface PdfChar { ch: string; x0: number; x1: number }
@@ -38,10 +52,18 @@ export async function pdfText(bytes: Uint8Array): Promise<PdfPage[]> {
         if (!line) lines.push((line = { base: r.base, y0: r.base - r.size * 0.8, y1: r.base + r.size * 0.2, chars: [] }));
         line.y0 = Math.min(line.y0, r.base - r.size * 0.8);
         line.y1 = Math.max(line.y1, r.base + r.size * 0.2);
+        // Each character as wide, in the run, as it is in a serif font of the standard ones (a closer guess than all
+        // alike, for a proportional font: an "i" narrower than an "m").
         const chars = [...r.str];
-        const each = r.w / Math.max(1, chars.length);
+        const widths = chars.map(widthOf);
+        const total = widths.reduce((a, b) => a + b, 0) || 1;
         if (line.chars.length) line.chars.push({ ch: ' ', x0: r.x, x1: r.x });
-        chars.forEach((ch, i) => line!.chars.push({ ch, x0: r.x + i * each, x1: r.x + (i + 1) * each }));
+        let x = r.x;
+        chars.forEach((ch, i) => {
+          const w = (r.w * widths[i]!) / total;
+          line!.chars.push({ ch, x0: x, x1: x + w });
+          x += w;
+        });
       }
       for (const l of lines) l.chars.sort((a, b) => a.x0 - b.x0);
       pages.push({ width, height, lines: lines.sort((a, b) => a.y0 - b.y0).map(({ y0, y1, chars }) => ({ y0, y1, chars })) });

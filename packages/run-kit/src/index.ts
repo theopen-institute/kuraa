@@ -873,6 +873,12 @@ export interface ReferenceLibrary {
   /** An item's file kept at the source (one of `files`, kind stored): its bytes, type and name; null if it has none such. Kept on this computer once fetched. */
   file?(item: string, key: string): Promise<{ bytes: Uint8Array; type: string; name: string | null } | null>;
   /**
+   * The same file as it comes (0185: its progress shown): its type, name and size (null where the source does not
+   * say), and its bytes as they arrive, from the source or from this computer where kept. Stopping early (the reader
+   * gone) leaves nothing half kept. Null if it has none such. Where a source has only `file`, the host uses that.
+   */
+  fileStream?(item: string, key: string): Promise<{ type: string; name: string | null; size: number | null; body: AsyncIterable<Uint8Array> } | null>;
+  /**
    * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
    * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,
    * nothing is sent and that is said (`cannot`, in words). Throws, in words, where the source refuses it (a

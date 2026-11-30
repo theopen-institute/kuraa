@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { DeviceMark, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -390,7 +390,9 @@ export class HostApi {
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
-  sendToDevice(device: string, path: string) { return this.json<{ name: string; folder: string[]; device: string }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path }) }); }
+  sendToDevice(device: string, path: string, comments?: SentComment[]) {
+    return this.json<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path, ...(comments ? { comments } : {}) }) });
+  }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
@@ -419,7 +421,33 @@ export class HostApi {
   referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
   async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
   /** One of an item's files kept at its library (0179). */
-  async referenceFile(item: string, key: string) { return (await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`)).blob(); }
+  /** One of an item's files (0179), read as it comes, `progress` told how far (0185), stopped by `signal`. */
+  async referenceFile(item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}) {
+    const res = await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
+    const said = Number(res.headers.get('content-length'));
+    const total = res.headers.has('content-length') && Number.isFinite(said) ? said : null;
+    const type = res.headers.get('content-type') ?? '';
+    if (!res.body) return res.blob();
+    const reader = res.body.getReader();
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    let got = 0;
+    o.progress?.(0, total);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        got += value.length;
+        o.progress?.(got, total);
+      }
+    } catch (e) {
+      if (o.signal?.aborted) throw e;
+      throw new ApiError(0, `The file stopped coming: ${(e as Error).message}`);
+    }
+    // Shorter than it was said to be: the source failed midway.
+    if (total !== null && got < total) throw new ApiError(0, 'The file stopped coming before it was whole.');
+    return new Blob(pieces, { type });
+  }
   referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });

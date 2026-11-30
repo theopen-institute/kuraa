@@ -94,7 +94,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alone left, faint until pointed at, kept on reload; an icon or search brings it back', async ({ page }) => {
+test('the sidebar put away (0168, 0180, 0187): by its keys or its icon, the strip alone left, the workspace\'s tile above it, faint until pointed at, kept on reload; the tile makes a new document; an icon or search brings it back', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -113,7 +113,7 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   const centreWidth = () => page.locator('.pane-centre').evaluate((el) => el.getBoundingClientRect().width);
   const before = await centreWidth();
 
-  // ⌘\ (Ctrl+\) from the page: the sidebar narrow, its strip and the connection's light alone, the page wider; no
+  // ⌘\ (Ctrl+\) from the page: the sidebar narrow, its strip and the workspace's tile alone (0187), the page wider; no
   // button of the core's in its place; the cursor still in the page.
   await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
   await page.keyboard.press(`${MOD}+Backslash`);
@@ -121,7 +121,9 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   await expect(tree).toBeHidden();
   await expect(page.getByTestId('workspace-name')).toHaveCount(0);
   await expect(page.getByTestId('new-menu')).toHaveCount(0);
-  await expect(page.getByTestId('connection-light')).toBeVisible();
+  const tile = page.getByTestId('workspace-tile');
+  await expect(tile).toBeVisible();
+  await expect(tile.locator('.workspace-tile-initial')).toHaveText(/^\S$/u);
   await expect(files).toBeVisible();
   await expect(page.getByTestId('show-navigation')).toHaveCount(0);
   expect(await centreWidth()).toBeGreaterThan(before + 200);
@@ -133,10 +135,22 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   await expect.poll(opacity).toBeLessThan(0.5);
   await files.hover();
   await expect.poll(opacity).toBe(1);
+  // The workspace's tile (0187): its initial, ＋ when pointed at; the light on its corner unseen while connected.
+  await expect(tile.locator('.workspace-tile-plus')).toBeHidden();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(tile.locator('.dot')).toBeHidden();
+  await tile.hover();
+  await expect(tile.locator('.workspace-tile-plus')).toBeVisible();
+  await expect(tile.locator('.workspace-tile-initial')).toBeHidden();
+  // Clicked: a new document, the cursor in its title, the sidebar still away.
+  await tile.click();
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  await expect(page.getByTestId('editor')).not.toContainText('The light on the water.');
+  expect(await width()).toBeLessThan(50);
 
   // Kept for you on reload; an icon clicked shows it again, at its view.
   await page.reload();
-  await expect(page.getByTestId('connection-light')).toBeVisible();
+  await expect(tile).toBeVisible();
   await expect.poll(width).toBeLessThan(50);
   await search.click();
   await expect.poll(width).toBeGreaterThan(200);
@@ -227,4 +241,104 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
   await page.keyboard.press(`${MOD}+Shift+F`);
   await expect(nav).not.toHaveClass(/\bnarrow\b/);
   await expect(page.getByTestId('search-input')).toBeFocused();
+});
+
+test('Settings at the foot of the strip, not in ＋\'s menu (0186): opened at the workspace, with the sidebar shown or put away', async ({ page }) => {
+  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
+  const strip = page.getByTestId('sidebar-strip');
+  const settings = page.getByTestId('sidebar-settings');
+  await expect(settings).toBeVisible();
+  await expect(settings).toHaveAccessibleName('Settings');
+  // Not one of the views' tabs, and below them, at the strip's foot.
+  await expect(strip.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
+  const last = strip.getByRole('tab').last();
+  const tabBottom = await last.evaluate((el) => el.getBoundingClientRect().bottom);
+  const settingsTop = await settings.evaluate((el) => el.getBoundingClientRect().top);
+  const stripBottom = await strip.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(settingsTop).toBeGreaterThan(tabBottom + 100);
+  expect(stripBottom - settingsTop).toBeLessThan(60);
+
+  // ＋'s menu is for making: no Settings in it.
+  await page.getByTestId('new-menu-more').click();
+  await expect(page.getByTestId('context:new-file')).toBeVisible();
+  await expect(page.getByTestId('context:settings')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await settings.click();
+  await expect(page.getByTestId('settings-window')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-workspace')).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+
+  // Put away: still there, and it opens Settings without bringing the sidebar back.
+  await page.locator('body').click({ position: { x: 600, y: 300 } });
+  await page.keyboard.press(`${MOD}+Backslash`);
+  const width = () => page.getByTestId('sidebar').evaluate((el) => el.getBoundingClientRect().width);
+  await expect.poll(width).toBeLessThan(50);
+  await settings.click();
+  await expect(page.getByTestId('settings-window')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await width()).toBeLessThan(50);
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect.poll(width).toBeGreaterThan(200);
+});
+
+test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by the arrow keys too, kept on reload, a double click its first width again', async ({ page }) => {
+  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.evaluate(() => {
+    localStorage.removeItem('kuraa:navigation-hidden');
+    localStorage.removeItem('kuraa:navigation-width');
+  });
+  await page.reload();
+  const nav = page.getByTestId('sidebar');
+  const edge = page.getByTestId('nav-divider');
+  const width = () => nav.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  await expect.poll(width).toBe(280);
+
+  // Dragged: wider, then as narrow as it goes (180px), then as wide (640px).
+  const box = (await edge.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const drag = async (to: number) => {
+    const b = (await edge.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(to, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(400);
+  await expect.poll(width).toBeGreaterThan(390);
+  expect(await width()).toBeLessThan(410);
+  await drag(20);
+  await expect.poll(width).toBe(180);
+  await drag(1200);
+  await expect.poll(width).toBe(640);
+
+  // The arrow keys, 16px a press; Home, as narrow as it goes.
+  await edge.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(width).toBe(624);
+  await expect(edge).toHaveAttribute('aria-valuenow', '624');
+  await page.keyboard.press('Home');
+  await expect.poll(width).toBe(180);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(width).toBe(196);
+
+  // Kept on reload; put away, no edge, and the narrow strip as before; back, the width chosen.
+  await page.reload();
+  await expect.poll(width).toBe(196);
+  await page.locator('body').click({ position: { x: 900, y: 400 } });
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect.poll(width).toBeLessThan(50);
+  await expect(edge).toHaveCount(0);
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect.poll(width).toBe(196);
+
+  // A double click: its first width again, forgotten.
+  await edge.dblclick();
+  await expect.poll(width).toBe(280);
+  expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-width'))).toBeNull();
 });

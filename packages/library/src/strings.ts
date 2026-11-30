@@ -1,5 +1,7 @@
 // The Library's words.
 
+const SETTINGS_PLACE = 'Settings › Components › Reference libraries';
+
 export const S = {
   title: 'Library',
   library: 'Library',
@@ -16,8 +18,11 @@ export const S = {
   nothing: 'Nothing here.',
   nothingFound: 'Nothing matches.',
   noSource: 'This host has no reference libraries.',
-  noKey: (label: string) => `Add your ${label} key in Settings › Components › Reference libraries to browse your library here.`,
-  allOff: 'Every library your key reaches is switched off, in Settings › Components › Reference libraries.',
+  /** Where your keys and libraries are set: a link to there where the core can open Settings (0183). */
+  settingsPlace: SETTINGS_PLACE,
+  settingsPlaceTitle: 'Open Settings there',
+  noKey: (label: string) => `Add your ${label} key in ${SETTINGS_PLACE} to browse your library here.`,
+  allOff: `Every library your key reaches is switched off, in ${SETTINGS_PLACE}.`,
   notHere: 'Reference libraries are reached with your own key, on the computer running this host.',
   cited: (key: string) => `Cited as @${key}`,
   citedIn: (key: string, file: string) => `Cited as @${key} in ${file}`,
@@ -54,8 +59,16 @@ export const S = {
   fileLinked: 'On the computer of whoever added it: not reachable from here',
   fileUnknown: 'A file',
   openLink: 'Open',
-  showFile: 'Show',
+  openFile: 'Open',
+  openPdf: 'Open PDF',
   saveFile: 'Save…',
+  saving: (got: string) => `Saving… ${got}`,
+  savingOf: (percent: number) => `Saving… ${percent}%`,
+  filePage: 'A file of your library',
+  fetching: (from?: string) => (from ? `Fetching from ${from}…` : 'Fetching…'),
+  progressOf: (got: string, total: string, percent: number) => `${got} of ${total} (${percent}%)`,
+  fileFailed: (why: string) => `The file could not be fetched: ${why}`,
+  tryAgain: 'Try again',
   pdfPages: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`,
   zoomOut: 'Smaller',
   zoomIn: 'Larger',

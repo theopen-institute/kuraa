@@ -29,7 +29,7 @@ import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
-import { workspaceFiles, workspaceReferences } from './workspaceFiles.js';
+import { DEVICE_MARKS_CHANGED, workspaceFiles, workspaceReferences } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
 import { APP_KEYS, isMac, keyMatches } from './keys.js';
@@ -453,6 +453,8 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
           emit('gone', m.to);
         }
         else if (m.type === 'tools') emit('toolsChanged');
+        // A device paired here synced (0181): what shows its marks asks again.
+        else if (m.type === 'device-marks') window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED));
         else if (m.type === 'feature') emit('featureMessage', m.feature, m.message, m.path);
         else if (m.type === 'save-status') {
           // Paused or failing stays in a banner until it is over (App.vue); then a note says so.

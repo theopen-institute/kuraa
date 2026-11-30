@@ -83,7 +83,7 @@ export class FakeZotero {
     if (url.host === 'files.zotero.test') {
       this.fileAsks.push({ path: url.pathname, key: headers.get('zotero-api-key') });
       const f = this.files.get(url.pathname.slice(1));
-      return f ? new Response(f.bytes, { status: 200, headers: { 'content-type': f.type } }) : new Response('Not found', { status: 404 });
+      return f ? new Response(f.bytes.slice().buffer as ArrayBuffer, { status: 200, headers: { 'content-type': f.type } }) : new Response('Not found', { status: 404 });
     }
     if (headers.get('zotero-api-key') !== this.key) return new Response('Forbidden', { status: 403 });
     const refusal = this.refusals.shift();

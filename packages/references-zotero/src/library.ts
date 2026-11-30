@@ -340,10 +340,11 @@ export class ZoteroLibrary implements ReferenceLibrary {
     return { total: found.length, items: found.slice(start, start + Math.max(0, q.limit)).map(({ e }) => this.itemOf(e, children)) };
   }
 
-  async notes(item: string): Promise<ReferenceNote[]> {
+  /** An item's notes; with `null`, the library's notes on their own (no item's). */
+  async notes(item: string | null): Promise<ReferenceNote[]> {
     const prefix = `http://zotero.org/${this.library}/items/`;
-    if (!item.startsWith(prefix)) return [];
-    const parent = item.slice(prefix.length);
+    if (item !== null && !item.startsWith(prefix)) return [];
+    const parent = item === null ? undefined : item.slice(prefix.length);
     const c = await this.load();
     return Object.entries(c.items)
       .filter(([, k]) => k.t === 'note' && k.p === parent && typeof k.n === 'string')

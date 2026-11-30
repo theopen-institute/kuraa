@@ -749,6 +749,8 @@ export interface ReferenceService {
   citeInDocument(id: string): Promise<boolean>;
   /** An item's notes (0177, step 3), and whether the key may read notes there. */
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
+  /** A library's notes on their own (no item's). */
+  libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */

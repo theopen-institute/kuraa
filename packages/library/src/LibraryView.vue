@@ -9,14 +9,16 @@
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
-import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
-import { editing } from './store.js';
+import NoteList from './NoteList.vue';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
 const PAGE = 50;
 const KEPT = 'kuraa:library';
+/** The collections tree's entry for notes on their own (a library's, not an item's). */
+const ON_THEIR_OWN = '\u0000notes';
 
 /** The core's reference libraries; absent in a core from before them. */
 const refs: ReferenceService | undefined = (() => {
@@ -80,7 +82,7 @@ const tree = computed(() => {
   walk(null, 0);
   return rows;
 });
-const collectionName = computed(() => collections.value.find((c) => c.id === collection.value)?.name ?? S.allItems);
+const collectionName = computed(() => (collection.value === ON_THEIR_OWN ? S.ownNotes : collections.value.find((c) => c.id === collection.value)?.name ?? S.allItems));
 
 async function loadSources() {
   if (!refs) return;
@@ -103,7 +105,8 @@ async function loadLibrary() {
     if (shown.value !== l) return;
     collections.value = r.collections;
     copy.value = { updated: r.updated, size: r.size, problem: r.problem };
-    if (collection.value && !r.collections.some((c) => c.id === collection.value)) collection.value = null;
+    if (collection.value && collection.value !== ON_THEIR_OWN && !r.collections.some((c) => c.id === collection.value)) collection.value = null;
+    void loadOwnNotes();
     // A copy being made the first time: looked at again until it is.
     if (!r.updated && !r.problem) poll = setTimeout(() => void loadLibrary().then(() => loadItems()), 2000);
   } catch (e) {
@@ -114,7 +117,7 @@ async function loadLibrary() {
 let asked = 0;
 async function loadItems(more = false) {
   const l = shown.value;
-  if (!refs || !l) return;
+  if (!refs || !l || collection.value === ON_THEIR_OWN) return;
   const n = ++asked;
   loading.value = true;
   try {
@@ -142,8 +145,6 @@ const changed = computed(() => cited.value.filter((c) => c.changed));
 
 async function choose(id: string) {
   notes.value = null;
-  openNote.value = null;
-  noteRead.value = null;
   if (selected.value === id) {
     selected.value = null;
     details.value = null;
@@ -164,34 +165,9 @@ async function choose(id: string) {
   }
 }
 
-// ── An item's notes (step 3): read below it, and copied into the workspace as a document of their own
+// ── An item's notes (step 3): listed in its details (NoteList: read, linked, copied, edited in place)
 
 const notes = shallowRef<ReferenceNoteView[] | null>(null);
-const openNote = ref<string | null>(null);
-const noteRead = shallowRef<ReferenceNoteReadView | null>(null);
-const copying = ref(false);
-
-async function readNote(id: string) {
-  if (openNote.value === id) {
-    openNote.value = null;
-    noteRead.value = null;
-    return;
-  }
-  openNote.value = id;
-  noteRead.value = null;
-  try {
-    const r = await refs!.note(id);
-    if (openNote.value === id) noteRead.value = r;
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  }
-}
-
-/** The folder of the document open, where a copy goes (none: the top). */
-function folderOpen(): string {
-  const p = props.ctx.selected();
-  return p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
-}
 
 /** The Markdown document open, from which a new note can be made. */
 const opened = ref(props.ctx.selected());
@@ -213,20 +189,6 @@ async function newNote(item: string) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
     adding.value = false;
-  }
-}
-
-async function copyNote(id: string) {
-  copying.value = true;
-  try {
-    const r = await refs!.copyNote(id, folderOpen());
-    // Just made: openFile asks the host for the files first, where the list does not have it yet.
-    props.ctx.openFile(r.path);
-    if (r.lost.length) props.ctx.notify(S.copiedLeaving(r.lost), 'info');
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  } finally {
-    copying.value = false;
   }
 }
 
@@ -317,73 +279,26 @@ onMounted(() => {
 // ── Documents linked to notes (step 3): kept in step both ways by the host
 
 const links = shallowRef<ReferenceLinkView[]>([]);
-const linking = ref(false);
-const syncing = ref(false);
-const linkOf = (note: string) => links.value.find((l) => l.note === note) ?? null;
 
-async function loadLinks(now = false) {
+async function loadLinks() {
   if (!refs) return;
   try {
-    links.value = await refs.links(now);
-  } catch (e) {
-    if (now) props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  }
+    links.value = await refs.links();
+  } catch { /* shown as not linked */ }
 }
 
-async function linkNote(id: string) {
-  linking.value = true;
+// ── Notes on their own (a library's, not an item's): shown in the items' place, chosen in the collections' tree
+
+/** The library's notes on their own. */
+const ownNotes = shallowRef<ReferenceNoteView[]>([]);
+async function loadOwnNotes() {
+  const l = shown.value;
+  if (!refs || !l) return;
   try {
-    const r = await refs!.linkNote(id, folderOpen());
-    await loadLinks();
-    props.ctx.openFile(r.path);
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  } finally {
-    linking.value = false;
-  }
-}
-
-/** The note a document of the workspace is linked to, if it is. */
-const linkedDoc = (path: string) => links.value.find((l) => l.path === path) ?? null;
-
-/** The note itself edited in place (0177, step 3), in the Library's window. */
-function editInPlace(id: string) {
-  editing.value = id;
-  props.ctx.openPanel('note');
-}
-
-/** The document open linked to a note there is already: it takes the note's text (asked first). */
-async function linkOpen(id: string, title: string) {
-  const path = openDocument.value;
-  if (!path || !refs) return;
-  if (!(await props.ctx.ui.askConfirm(S.linkOpenAsk(path, title || S.untitledNote), S.linkOpenOk))) return;
-  linking.value = true;
-  try {
-    await refs.linkDocument(id, path);
-    await loadLinks();
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
-  } finally {
-    linking.value = false;
-  }
-}
-
-async function syncNow() {
-  syncing.value = true;
-  try {
-    await loadLinks(true);
-  } finally {
-    syncing.value = false;
-  }
-}
-
-async function unlink(path: string) {
-  try {
-    await refs!.unlink(path);
-    await loadLinks();
-    props.ctx.notify(S.unlinked(path), 'info');
-  } catch (e) {
-    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+    const r = await refs.libraryNotes(l.source.id, l.library.id);
+    if (shown.value === l) ownNotes.value = r;
+  } catch {
+    ownNotes.value = [];
   }
 }
 onBeforeUnmount(() => {
@@ -438,6 +353,11 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
             <li role="treeitem" :aria-selected="collection === null">
               <button type="button" class="library-tree-row" :class="{ active: collection === null }" data-testid="library-all" @click="collection = null">{{ S.allItems }}</button>
             </li>
+            <li v-if="ownNotes.length" role="treeitem" :aria-selected="collection === ON_THEIR_OWN">
+              <button type="button" class="library-tree-row" :class="{ active: collection === ON_THEIR_OWN }" data-testid="library-own-notes" @click="collection = ON_THEIR_OWN">
+                <span class="library-tree-name">{{ S.ownNotes }}</span><span class="library-count">{{ ownNotes.length }}</span>
+              </button>
+            </li>
             <li v-for="r in tree" :key="r.c.id" role="treeitem" :aria-selected="collection === r.c.id" :aria-expanded="r.more ? expanded.has(r.c.id) : undefined">
               <div class="library-tree-line" :style="{ paddingLeft: `${r.depth * 12}px` }">
                 <button v-if="r.more" type="button" class="library-tree-caret" :aria-label="r.c.name" @click="toggle(r.c.id)">
@@ -453,8 +373,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
         </div>
 
         <div class="library-bar">
-          <span data-testid="library-total">{{ copy && !copy.updated && !copy.problem ? S.copying : S.items(total) }}</span>
-          <label class="library-sort">{{ S.sort }}
+          <span data-testid="library-total">{{ copy && !copy.updated && !copy.problem ? S.copying : collection === ON_THEIR_OWN ? S.notes(ownNotes.length) : S.items(total) }}</span>
+          <label v-if="collection !== ON_THEIR_OWN" class="library-sort">{{ S.sort }}
             <select v-model="sort" data-testid="library-sort">
               <option v-for="(label, k) in S.sorts" :key="k" :value="k">{{ label }}</option>
             </select>
@@ -463,7 +383,11 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
         <p v-if="copy?.problem" class="library-note warn" role="alert">{{ copy.problem }}</p>
         <p v-if="failed" class="library-note warn" role="alert">{{ failed }}</p>
 
-        <ol class="library-items" data-testid="library-items">
+        <!-- Notes on their own, in the items' place: as an item's are. -->
+        <div v-if="collection === ON_THEIR_OWN" class="library-items">
+          <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
+        </div>
+        <ol v-else class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
             <button type="button" class="library-row" :aria-expanded="selected === it.id" draggable="true" :title="S.dragTitle" @click="choose(it.id)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
@@ -485,42 +409,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
                   <template v-if="details.added">{{ S.added(day(details.added)) }}</template>
                 </p>
                 <!-- Its notes: each read below it, and made a document of the workspace's own. -->
-                <ul v-if="notes?.length" class="library-notes" data-testid="library-notes">
-                  <li v-for="n in notes" :key="n.id" :data-testid="`library-note:${n.id}`">
-                    <button type="button" class="library-note-title" :aria-expanded="openNote === n.id" @click="readNote(n.id)">
-                      <span class="library-caret" :class="{ open: openNote === n.id }" aria-hidden="true">›</span>{{ n.title || S.untitledNote }}
-                    </button>
-                    <div v-if="openNote === n.id" class="library-note-body">
-                      <template v-if="noteRead && noteRead.note.id === n.id">
-                        <!-- Drawn by the host from the Markdown's own schema: nothing of the note's HTML. -->
-                        <!-- eslint-disable-next-line vue/no-v-html -->
-                        <div class="library-note-text" data-testid="library-note-text" v-html="noteRead.shown" />
-                        <!-- Linked to a document of the workspace: how the two stand, and that document opened. -->
-                        <div v-if="linkOf(n.id)" class="library-link-state" data-testid="library-linked">
-                          <p>{{ S.linkedTo(linkOf(n.id)!.path) }} <span :class="`library-state-${linkOf(n.id)!.state}`" data-testid="library-link-state">{{ S.linkState[linkOf(n.id)!.state] }}</span></p>
-                          <p v-for="w in linkOf(n.id)!.why ?? []" :key="w" class="muted">{{ w }}</p>
-                          <div class="library-actions">
-                            <button type="button" class="primary" data-testid="library-linked-open" @click="ctx.openFile(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
-                            <button type="button" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>
-                            <button type="button" class="library-link" data-testid="library-unlink" @click="unlink(linkOf(n.id)!.path)">{{ S.unlink }}</button>
-                          </div>
-                        </div>
-                        <template v-else>
-                          <p v-if="noteRead.lost.length" class="muted">{{ S.copyLeaves(noteRead.lost) }}</p>
-                          <p v-if="noteRead.why?.length" class="muted" data-testid="library-cannot-link">{{ S.cannotLink(noteRead.why) }}</p>
-                          <div class="library-actions">
-                            <button type="button" class="primary" :disabled="linking || !!noteRead.why?.length" :title="S.linkTitle" data-testid="library-note-link" @click="linkNote(n.id)">{{ S.linkNote }}</button>
-                            <button type="button" :disabled="copying" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
-                          </div>
-                          <button v-if="openDocument && !linkedDoc(openDocument) && !noteRead.why?.length" type="button" class="library-link" :disabled="linking" :title="S.linkOpenTitle" data-testid="library-link-open" @click="linkOpen(n.id, n.title)">{{ S.linkOpen }}</button>
-                        </template>
-                        <!-- The note itself edited, in Zotero: in a window over the page. -->
-                        <button type="button" class="library-link" :title="S.editTitle" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
-                      </template>
-                      <p v-else class="muted">{{ S.loading }}</p>
-                    </div>
-                  </li>
-                </ul>
+                <NoteList v-if="notes?.length && refs" :ctx="ctx" :refs="refs" :notes="notes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
                 <p v-for="c in details.cited" :key="`${c.file} ${c.key}`" class="library-cited-in" data-testid="library-cited-in">
                   {{ S.citedIn(c.key, c.file) }}<template v-if="c.changed">: {{ S.differs }}
                     <button type="button" class="library-link" :disabled="updating" data-testid="library-update-one" @click="update([{ file: c.file, key: c.key }])">{{ S.update }}</button></template>

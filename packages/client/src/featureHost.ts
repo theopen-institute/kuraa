@@ -162,6 +162,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
       citeInDocument: (id) => citeInOpenDocument(id),
       notes: (item) => api.value.referenceNotes(item),
+      libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),

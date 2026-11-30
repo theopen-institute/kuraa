@@ -206,6 +206,17 @@ describe('an item’s notes (0177, step 3)', () => {
     expect(await lib.note!('http://zotero.org/users/4242/items/AAAA1111', () => null)).toBeNull();
   });
 
+  it('on their own (no item’s) are listed apart, and read as any', async () => {
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: HTML });
+    z.put('users/4242', { key: 'NOTE0009', itemType: 'note', note: '<div data-schema-version="8"><h1>Ideas</h1><p>Loose.</p></div>' });
+    const lib = open();
+    await lib.update();
+    expect((await lib.notes!(null)).map((n) => [n.id.slice(-8), n.title, n.parent])).toEqual([['NOTE0009', 'Ideas', null]]);
+    expect((await lib.notes!('http://zotero.org/users/4242/items/AAAA1111')).map((n) => n.id.slice(-8))).toEqual(['NOTE0001']);
+    expect((await lib.note!('http://zotero.org/users/4242/items/NOTE0009', () => null))!.markdown).toBe('# Ideas\n\nLoose.\n');
+  });
+
   it('are fetched again, alone, for a copy kept before their text was', async () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
     z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: HTML });

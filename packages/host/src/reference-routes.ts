@@ -434,6 +434,12 @@ export const referenceRoutes: Route[] = [
   route('GET', '/api/references/notes', async ({ host, res, q }) => {
     personal(host);
     const libs = await refs(host).onOpened(host.referenceSources.values());
+    // A library's notes on their own (no item's), by the library.
+    if (!q.get('item')) {
+      const l = libs.find((x) => x.source.id === q.get('source') && x.info.id === q.get('library'));
+      if (!l) throw new HttpError(404, 'That library is not one of yours switched on.');
+      return send(res, 200, { notes: l.lib.notes ? await l.lib.notes(null) : [], read: l.info.notes });
+    }
     const found = await findItem(libs, q.get('item') ?? '');
     if (!found) throw new HttpError(404, 'None of your libraries switched on has that item.');
     const lib = libs.find((l) => l.source.id === found.source.id && l.info.id === found.library.id)!;

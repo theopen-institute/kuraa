@@ -5,6 +5,7 @@ export const S = {
   library: 'Library',
   search: 'Search this library',
   allItems: 'All items',
+  ownNotes: 'Notes on their own',
   collections: 'Collections',
   sort: 'Sort by',
   sorts: { author: 'Author', year: 'Year', title: 'Title', added: 'Date added' } as const,

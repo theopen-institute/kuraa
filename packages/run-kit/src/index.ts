@@ -831,7 +831,7 @@ export interface ReferenceLibrary {
   /** A page of its items, from the copy, and how many there are in all (0177, step 2). Absent in a source written before it. */
   items?(q: ReferenceQuery): Promise<{ total: number; items: ReferenceItem[] }>;
   /** An item's notes, from the copy (0177, step 3), where the credential may read notes. Absent in a source written before it. */
-  notes?(item: string): Promise<ReferenceNote[]>;
+  notes?(item: string | null): Promise<ReferenceNote[]>;
   /**
    * A note read, from the copy (0177, step 3), its citations written with the keys `keyOf` gives for the items'
    * addresses (null: none, the citation kept as the text the source shows); null if it has no such note.

@@ -1,0 +1,125 @@
+// Signing in to a server from a browser (0164), in Chromium, whose virtual authenticator (DevTools' WebAuthn) makes
+// and uses passkeys as a phone's or laptop's would: someone who only uses a browser joins from an invite link, saves
+// their recovery key, works in the app, signs out and in; someone with the Kuraa app approves a browser from it.
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import createTestnet from 'hyperdht/testnet.js';
+import { startHost } from '../../packages/host/src/index.js';
+import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
+import { joinServer, startServer } from '../../packages/server/src/index.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+import { openSettings } from './settings.js';
+
+const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
+const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
+
+const freePort = () => new Promise<number>((done) => {
+  const s = createServer();
+  s.listen(0, '127.0.0.1', () => {
+    const { port } = s.address() as { port: number };
+    s.close(() => done(port));
+  });
+});
+
+/** A browser with a passkey authenticator of its own (a laptop's, unlocking with its owner's touch). */
+async function withPasskeys(context: BrowserContext, page: Page): Promise<void> {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+}
+
+test('someone with only a browser joins from a link, and someone with the app approves a browser from it', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const testnet = await createTestnet(3);
+  const peers = { bootstrap: testnet.bootstrap as never };
+  const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  // Ada's workspace, on her computer: her identity is this computer's (KURAA_PERSON, the tests' own).
+  const ada = (await readPerson()) ?? (await createPerson('Ada'));
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-signin-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'plan.md'), '---\ntitle: Survey plan\n---\n\nWalk the transect.\n');
+  git(dir, 'add', '-A');
+  git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initial');
+  const a = await startHost({ features: standardFeatures, dir, staticDir: STATIC, timings: TIMINGS, managePerson: true, invites: {}, peers: { ...peers, person: ada } });
+  await a.host.peersForInvites();
+  const port = await freePort();
+  const server = await startServer({
+    data: mkdtempSync(join(tmpdir(), 'kuraa-e2e-server-')), port: 0, peerPort: 0, dhtPort: 0, ...peers,
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: STATIC, name: 'Field server', seatTimings: TIMINGS },
+  });
+  const origin = server.web!.origin;
+  try {
+    await joinServer(await a.host.peers!.inviteLink({ hours: 1, once: true, role: 'server' }), server.data);
+
+    // Bo, with only a browser: the server's address leads to signing in; he joins from Ada's link.
+    const bo = await browser.newContext();
+    const page = await bo.newPage();
+    await withPasskeys(bo, page);
+    await page.goto(origin);
+    await expect(page).toHaveURL(`${origin}/auth/`);
+    await expect(page.getByRole('heading', { name: 'Sign in to Field server' })).toBeVisible();
+    await page.getByTestId('auth-join').click();
+    await page.getByTestId('auth-invitation').fill(await a.host.peers!.inviteLink({ hours: 1, once: true }));
+    await page.getByTestId('auth-name').fill('Bo');
+    await page.getByTestId('auth-join-continue').click();
+    // His recovery key, shown once: made in his browser.
+    await expect(page.getByTestId('auth-recovery-key')).toContainText('kuraa-recovery:', { timeout: 60_000 });
+    await expect(page.getByTestId('auth-open')).toBeDisabled();
+    await page.getByTestId('auth-saved').check();
+    await page.getByTestId('auth-open').click();
+    // The app, as on a computer of his own: the workspace, its plan, edited live (its room, through the server), his
+    // change reaching Ada's computer as any computer's does.
+    await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('file:plan.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Walk the transect.');
+    await editor.getByText('Walk the transect.').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Bo counts birds.');
+    await expect.poll(() => readFileSync(join(dir, 'plan.md'), 'utf8'), { timeout: 60_000 }).toContain('Bo counts birds.');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await expect(page.getByTestId('settings-signed-in')).toContainText('Signed in to Field server as Bo');
+    // No host address or access code to change: the server keeps them.
+    await expect(page.getByTestId('settings-connection')).toHaveCount(0);
+    // Signing out, then in again with his passkey.
+    await page.getByTestId('sign-out').click();
+    await expect(page).toHaveURL(`${origin}/auth/`);
+    await page.getByTestId('auth-passkey').click();
+    await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+
+    // Ada, at a browser of her own: the page shows a code, which her app approves (Settings › You › Sign in on a server).
+    const adaWeb = await browser.newContext();
+    const web = await adaWeb.newPage();
+    await withPasskeys(adaWeb, web);
+    await web.goto(`${origin}/auth/`);
+    await web.getByTestId('auth-pair').click();
+    const code = (await web.getByTestId('auth-code').textContent())!.trim();
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const app = await (await browser.newContext()).newPage();
+    await app.goto(`${a.url}/?token=${a.token}&name=Ada`);
+    await openSettings(app);
+    await app.getByTestId('settings-tab-you').click();
+    await app.getByTestId('open-server-sign-in').click();
+    await app.getByTestId('server-address').fill(origin);
+    await app.getByTestId('server-code').fill(code);
+    await app.getByTestId('server-continue').click();
+    await expect(app.getByTestId('server-confirm')).toContainText(`Field server (localhost) asks to sign you in there as ${ada.name}`);
+    // Which browser is waiting, so no one approves a code someone else's browser shows.
+    await expect(app.getByTestId('server-browser')).toContainText('The browser waiting: Chrome on');
+    await app.getByTestId('server-approve').click();
+    await expect(app.getByTestId('server-approved')).toBeVisible();
+    // Her browser makes its passkey, and is in: the plan, from her seat.
+    await web.getByTestId('auth-make-passkey').click();
+    await expect(web.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+  } finally {
+    await server.close();
+    await a.close();
+    await testnet.destroy();
+  }
+});

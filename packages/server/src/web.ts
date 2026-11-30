@@ -61,6 +61,8 @@ interface Pairing {
   id: string;
   code: string;
   created: number;
+  /** The browser waiting, as it says (its kind and system), told to the app approving it: approve only one's own. */
+  browser: string;
   /** The key a new seat would have, kept until the code is approved. */
   pending: KeyPair;
   /** Approved: the seat, and the question its passkey answers. */
@@ -101,7 +103,9 @@ export class Web {
     this.server = this.o.tls ? createHttps({ ...this.o.tls, minVersion: 'TLSv1.2' }, handler) : createHttp(handler);
     this.server.on('upgrade', (req, socket, head) => void this.upgrade(req, socket as Socket, head).catch(() => socket.destroy()));
     await new Promise<void>((done, fail) => {
-      this.server!.once('error', fail);
+      this.server!.once('error', (e: NodeJS.ErrnoException) => fail(e.code === 'EACCES'
+        ? new Error(`Port ${this.o.port} needs leave to be used: on Linux, sysctl net.ipv4.ip_unprivileged_port_start=80; or another --web-port, or --behind-proxy`)
+        : e.code === 'EADDRINUSE' ? new Error(`Port ${this.o.port} is taken by something else: --web-port names another`) : e));
       this.server!.listen(this.o.port, this.o.host, () => done());
     });
     this.address = this.server.address() as AddressInfo;
@@ -189,7 +193,13 @@ export class Web {
       if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
       return this.api(req, res, path.slice('/auth/api'.length), method, url);
     }
-    // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone.
+    // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
+    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/.
+    if (path.startsWith('/auth/assets/')) {
+      req.url = (req.url ?? '').slice('/auth'.length);
+      serveStaticFrom(this.o.staticDir, req, res);
+      return;
+    }
     if (path === '/auth' || path.startsWith('/auth/')) return this.page(req, res, '/auth.html');
     if (path.startsWith('/assets/') || path === '/favicon.ico' || path === '/icon.svg') {
       serveStaticFrom(this.o.staticDir, req, res);
@@ -272,7 +282,7 @@ export class Web {
         const id = randomBytes(16).toString('base64url');
         let code = '';
         for (const b of randomBytes(8)) code += CODE_LETTERS[b % CODE_LETTERS.length];
-        this.pairings.set(id, { id, code, created: Date.now(), pending: crypto.keyPair() });
+        this.pairings.set(id, { id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair() });
         return send(res, 201, { id, code: `${code.slice(0, 4)}-${code.slice(4)}`, expires: Date.now() + PENDING_MS });
       }
       if (pair && !pair[2] && method === 'GET') {
@@ -459,7 +469,7 @@ export class Web {
       const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
       if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending) });
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), browser: p.browser, asked: p.created });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     const { vouched } = await readJson(req);

@@ -704,6 +704,7 @@ export const S = {
     serverContinue: 'Continue',
     serverConfirm: (server: string, domain: string, you: string) => `${server} (${domain}) asks to sign you in there as ${you}.`,
     serverKey: 'Its key: ',
+    serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you.`,
     serverTrust: 'Approve only a server you trust. It keeps a key that signs as you there, so whoever runs it could make changes in your name. You can block it any time under your computers.',
     serverApprove: 'Approve',
     serverApproved: 'Approved. Finish in your browser: make a passkey there, and you are signed in.',

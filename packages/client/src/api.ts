@@ -590,4 +590,7 @@ export interface ServerAsk {
   key: string;
   /** Your name, as your identity says it. */
   you: string;
+  /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
+  browser?: string;
+  asked?: number;
 }

@@ -388,7 +388,10 @@ export class Seats {
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });
     this.log(`${e.name}'s seat started`);
-    void this.copyIn(id);
+    // Its person's workspaces copied in: a moment waited for, so the first list the app asks for has them, here or
+    // under way (listed as opening, the app asking again until they are here).
+    const copying = this.copyIn(id);
+    await Promise.race([copying, new Promise((r) => setTimeout(r, 3000))]);
     return hub;
   }
 
@@ -401,11 +404,11 @@ export class Seats {
     const e = this.get(id);
     if (!r || !e) return;
     r.looked = Date.now();
-    for (const w of await this.o.server.workspacesOf(e.person)) {
-      if (!this.running.has(id)) return;
+    const before = new Set(r.hub.hub.list().map((x) => x.id));
+    // All at once: each listed as opening while it is copied, so none waits behind another unseen.
+    await Promise.all((await this.o.server.workspacesOf(e.person)).map(async (w) => {
       const src = await this.o.server.source(w.workspace);
-      if (!src) continue;
-      const before = new Set(r.hub.hub.list().map((x) => x.id));
+      if (!src || !this.running.has(id)) return;
       try {
         // One the seat holds already is the one held (copyFrom), copied no more.
         const got = await r.hub.hub.copyFrom(src);
@@ -413,7 +416,7 @@ export class Seats {
       } catch (err) {
         this.log(`could not copy ${w.name} to ${e.name}'s seat: ${(err as Error).message}`);
       }
-    }
+    }));
   }
 
   /** Stop a seat's hub, if it runs. */

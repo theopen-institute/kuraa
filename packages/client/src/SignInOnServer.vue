@@ -47,6 +47,7 @@ function cancel(): void {
     <template v-else-if="asked">
       <p data-testid="server-confirm">{{ S.person.serverConfirm(asked.name, asked.domain, asked.you) }}</p>
       <p class="menu-facts">{{ S.person.serverKey }}<code>{{ asked.server.slice(0, 16) }}…</code></p>
+      <p v-if="asked.browser" class="menu-facts" data-testid="server-browser">{{ S.person.serverBrowser(asked.browser, Math.max(0, Math.round((Date.now() - (asked.asked ?? Date.now())) / 60_000))) }}</p>
       <p class="menu-facts">{{ S.person.serverTrust }}</p>
       <div class="menu-actions">
         <button type="button" class="primary" :disabled="busy" data-testid="server-approve" @click="approve">{{ S.person.serverApprove }}</button>

@@ -26,6 +26,8 @@ export default defineConfig({
     // The Tauri app (0127): driven through its own control (tauri-app.ts), no browser launched.
     { name: 'tauri', testMatch: /tauri\.spec\.ts/ },
     { name: 'dev', testMatch: /dev\.spec\.ts/, use: { browserName: 'chromium' } },
+    // Signing in to a server with a passkey (0164): Chromium's virtual authenticator (DevTools' WebAuthn) makes them.
+    { name: 'signin', testMatch: /signin\.spec\.ts/, use: { browserName: 'chromium' } },
   ],
   webServer: {
     // A shared host on a fresh workspace, serving the built web client (built for the tests: with the example feature, 0082).

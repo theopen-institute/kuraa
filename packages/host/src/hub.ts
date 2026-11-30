@@ -529,13 +529,18 @@ export class Hub {
   }
 
   list(): HubWorkspace[] {
-    return this.entries.map((e) => ({
+    // Copies under way (0164: a seat's, from its server): listed as opening, so the app asks again until they are here.
+    const copying = [...this.copying.values()].filter((c) => !this.entries.some((e) => e.id === c.id)).map((c) => ({ id: c.id, name: c.name, path: c.dir, peers: true, opening: true }));
+    return [...this.entries.map((e) => ({
       id: e.id, name: e.name, path: e.dir, peers: !!this.hosts.get(e.id)?.host.peers,
       ...(this.errors.has(e.id) ? { error: this.errors.get(e.id) } : {}),
       ...(this.opening.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
-    }));
+    })), ...copying];
   }
+
+  /** Copies under way (copyFrom), by id: listed as opening. */
+  private readonly copying = new Map<string, { id: string; name: string; dir: string }>();
 
   private freeId(name: string): string {
     const base = slugOf(name);
@@ -748,6 +753,7 @@ export class Hub {
       const id = this.freeId(src.name);
       this.reserved.add(id);
       this.joiningWorkspaces.add(src.workspace.id);
+      this.copying.set(id, { id, name: src.name, dir: join(this.root, id) });
       return { id, dir: join(this.root, id) };
     });
     if ('held' in prep) return prep.held;
@@ -781,6 +787,7 @@ export class Hub {
       });
     } finally {
       this.reserved.delete(id);
+      this.copying.delete(id);
       this.joiningWorkspaces.delete(src.workspace.id);
     }
   }

@@ -280,12 +280,14 @@ test('a file renamed under someone typing: what the host did not yet have of the
   await create(from, '# Renamed\n\nBefore the rename.\n\nAnother paragraph.\n');
   // What the page sends the host, held back at will: typed, and not yet with the host (a slow line, a moment's gap).
   let held = false;
+  let keptBack = 0;
   await page.routeWebSocket(/\/collab/, (ws) => {
     const server = ws.connectToServer();
     // Only of the rooms open when the holding starts: the room the page moves to is heard at once.
     const later = held;
     ws.onMessage((m) => {
       if (later || !held) server.send(m);
+      else keptBack++;
     });
   });
   await openApp(page);
@@ -296,6 +298,9 @@ test('a file renamed under someone typing: what the host did not yet have of the
   await expect.poll(() => readFileSync(join(E2E.dir, from), 'utf8'), { timeout: 10_000 }).toContain('The host has this.');
   held = true;
   await page.keyboard.type(' Typed as it was renamed.');
+  // What was typed is held back from the host (not read from the new file as the rename answers: told of the move
+  // while it is still being made, the page may already have taken what it typed to the new name, as it should).
+  await expect.poll(() => keptBack).toBeGreaterThan(0);
   // Renamed elsewhere (another window, another person): the room closes, and the page is told where the file went.
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'PATCH',
@@ -303,7 +308,6 @@ test('a file renamed under someone typing: what the host did not yet have of the
     body: JSON.stringify({ from, to }),
   });
   expect(res.status).toBe(200);
-  expect(readFileSync(join(E2E.dir, to), 'utf8')).not.toContain('Typed as it was renamed.');
   await expect(page.getByTestId('editor')).toContainText('The host has this. Typed as it was renamed.', { timeout: 15_000 });
   await expect.poll(() => readFileSync(join(E2E.dir, to), 'utf8'), { timeout: 10_000 }).toContain('Before the rename. The host has this. Typed as it was renamed.');
 });

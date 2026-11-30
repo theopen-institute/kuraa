@@ -97,12 +97,14 @@ test('each tab where it was left: scrolled as it was when shown again, and after
   expect((await doc(`${folder}/short.md`, 'Short', 'Only this.')).status).toBe(201);
   await page.setViewportSize({ width: 1200, height: 600 });
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  const scroller = () => page.getByTestId('pane').first().locator('.editor-scroll').first();
+  // The live editor's, not the file as read from disk shown while it opens (scrolled, it goes, and the live one is at 0).
+  const scroller = () => page.getByTestId('pane').first().locator('.editor-scroll:not(.editor-preview)');
   const scrolled = () => scroller().evaluate((e) => Math.round(e.scrollTop));
 
   await page.getByTestId(`file:${folder}/long.md`).click();
   await page.getByTestId(`tab:${folder}/long.md`).dblclick();
-  await expect(page.getByTestId('pane').first().getByText('Paragraph 80 of the long one.')).toBeAttached();
+  await expect(scroller().getByText('Paragraph 80 of the long one.')).toBeAttached();
+  await expect(scroller()).toBeVisible();
   await scroller().evaluate((e) => (e.scrollTop = 900));
   await expect.poll(scrolled).toBe(900);
   // Another tab shown, then this one again: where it was.

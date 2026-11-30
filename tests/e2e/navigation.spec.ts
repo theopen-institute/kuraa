@@ -193,6 +193,11 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
   await expect(page.getByTestId('search-input')).toBeVisible();
 
   // Kept for this workspace on reload.
+  // The file list slow to come after the reload (a busy computer): ⇧⌘E below, before it comes, still puts the focus in the files.
+  await page.route('**/api/tree', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 700));
+    await r.continue();
+  });
   await page.reload();
   await expect(page.getByTestId('sidebar-view:search')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('search-input')).toBeVisible();
@@ -205,6 +210,7 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
   await expect(files).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId(`file:${path}`)).toBeVisible();
   await expect(page.locator('.sidebar-files [role="treeitem"][tabindex="0"]')).toBeFocused();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 
   // The icon of the view shown, clicked: the sidebar put away (0168), narrow (0180); its keys show it again, at that view.
   const nav = page.getByTestId('sidebar');

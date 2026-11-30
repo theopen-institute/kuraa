@@ -469,6 +469,13 @@ async function focusRow(path: string) {
   el?.scrollIntoView({ block: 'nearest' });
 }
 
+// The space below the rows takes the focus while there are none (a new document there): given the focus as the tree
+// was still loading (⇧⌘E as the view is shown), it hands it to the row in the Tab order once there are rows.
+const space = useTemplateRef<HTMLElement>('space');
+watch(() => items.value.length > 0, (has) => {
+  if (has && space.value && document.activeElement === space.value && tabStop.value) void focusRow(tabStop.value);
+});
+
 function onTreeKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement;
   // Keys on a row itself, not on its buttons.
@@ -567,6 +574,7 @@ revealFolderOf(selected.value);
     </ul>
     <!-- Right-click here for a new file or folder at the top level. -->
     <div
+      ref="space"
       class="tree-space"
       data-testid="tree-space"
       :tabindex="items.length ? -1 : 0"

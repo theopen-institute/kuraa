@@ -24,6 +24,7 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
   return [
     group(h.findYourWay, [
       { does: h.newDocument, keys: newDocument },
+      { does: h.navigation, keys: [APP_KEYS.navigation] },
       { does: h.find, keys: [APP_KEYS.find] },
       { does: h.findNext, keys: [APP_KEYS.findNext] },
     ]),

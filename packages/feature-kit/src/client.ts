@@ -175,6 +175,13 @@ export interface LayoutContext extends FeatureClientContext {
   views(): { key: string; label: string; mount(element: HTMLElement): () => void }[];
   /** Move a file or folder into a folder ('' for the top), as a drop on the layout. */
   move(path: string, folder: string): void;
+  /**
+   * Hide navigation (0168): the layout put away, still mounted, until it is
+   * shown again by its keys or the core's quiet button where it was.
+   */
+  hideNavigation(): void;
+  /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
+  navigationKeys(): string;
 }
 
 /** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */

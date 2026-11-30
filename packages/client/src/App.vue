@@ -1753,6 +1753,8 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     folderMount: folderMountOf(tab),
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
+    // Its tabs drawn only while there are more than one (one pane, one tab: the pane all of the main area).
+    tabsShown: groupIds.value.length > 1 || (layout.value.groups[id]?.tabs.length ?? 0) > 1,
     // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
     atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
   };
@@ -1866,6 +1868,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             @beforeinput="keepTab(v.id)"
           >
             <TabStrip
+              v-show="v.tabsShown"
               :group="v.id"
               :tabs="shownTabs(v.id)"
               :shown="v.tab?.id ?? null"

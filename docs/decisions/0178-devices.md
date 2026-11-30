@@ -57,9 +57,10 @@ ability it needs: Export offers **Send to ‹device›** for every device that c
 the Comments panel brings in marks from every device that gives them. A component that offers more
 abilities later goes on working where it is.
 
-**Reference libraries stay a kind of their own.** They share this kind's way of keeping a
-credential (per person, on this computer, in the component's subpanel), and the host's code for that
-is shared. But what they are for (citing) is not what a device is for. Whether they become one
+**Reference libraries stay a kind of their own.** A Zotero key and a reMarkable pairing are kept
+the same way (per person, on this computer, in the component's subpanel), by the same code in the
+host. That code is what the two kinds share. No credential is shared, and none is kept anywhere
+but the person's own settings. But what they are for (citing) is not what a device is for. Whether they become one
 ability of the same connection is left for a decision of its own, should it be wanted.
 
 The contract is written with more than one device in mind, so that reMarkable does not fix its shape:
@@ -73,6 +74,16 @@ on a device. Someone without one sees the comments like any others.
 ## What is decided
 
 ### Whose it is, and where each part is kept
+
+**A pairing is a setting of the person's, not workspace data.** The owner:
+
+> "Personal credentials should not be stored in the workspace. They're configuration details, not
+> workspace data. That's an important distinction. They're user or device settings. If we need a way
+> to sync that, that's a separate problem to tackle."
+
+So a pairing is kept with the person's settings on this computer, as a reference library's key is
+(0173 on `worktree-zotero`), and as [0018](0018-untrusted-users.md) has it, a workspace brings no
+secrets. What reaches the workspace is only what came of using the device: the marks, as annotations.
 
 | What | Whose | Kept in |
 | --- | --- | --- |
@@ -323,8 +334,9 @@ long; and a notebook's files, for captures.
 
 ## The build order
 
-1. **The kind, pairing, and sending.** The contract and its tab (**Devices**), the shared keeping of a
-   credential (with reference libraries'). `@kuraa/device-remarkable` with its narrow layer, pairing in
+1. **The kind, pairing, and sending.** The contract and its tab (**Devices**). The host's code for keeping a
+   person's credential in their settings, taken out of reference libraries' so both kinds use it.
+   `@kuraa/device-remarkable` with its narrow layer, pairing in
    the You column, **Send to reMarkable** in Export and Compile, the origin written into the PDF. Tests
    against a cloud of their own (the protocol as rmfakecloud serves it, recording every request), with
    no network.
@@ -354,7 +366,8 @@ long; and a notebook's files, for captures.
 - **A bridge with reference libraries**: an item's PDF from Zotero sent to the tablet, its highlights
   back to Zotero as annotations. That would need Zotero's file and annotation writes, which its step 3
   has not reached.
-- **Whether a pairing goes with a person to their other computers** (with their identity, sealed) or is
-  made on each. On each for now, as reference libraries' keys.
+- **A person's settings, credentials among them, kept in step across their own computers.** Not this
+  record's: a problem of its own, for a person's settings as a whole, never through a workspace. Until
+  then a pairing is made on each computer, as a reference library's key is entered on each.
 - **Moving superseded sends** into `Kuraa/<workspace>/Older` on the tablet. That would be a write to
   an existing document, which this record does not allow.

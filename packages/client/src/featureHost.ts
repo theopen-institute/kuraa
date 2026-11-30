@@ -48,7 +48,7 @@ export interface FeatureHostOptions {
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string): boolean;
   /** A feature's page in the main area (0179), and the one shown. */
-  showPage?(feature: string, page: string, arg: Json): boolean;
+  showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
   /** Settings, opened at a place (0183). */
   openSettings?(place: SettingsPlace): void;
@@ -169,7 +169,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       citeInDocument: (id) => citeInOpenDocument(id),
       notes: (item) => api.value.referenceNotes(item),
       libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
-      file: (item, key) => api.value.referenceFile(item, key),
+      file: (item, key, opts) => api.value.referenceFile(item, key, opts),
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
@@ -236,7 +236,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     keyLabel,
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view) => o.showFolder?.(folder, view) ?? false,
-    showPage: (feature, page, arg) => o.showPage?.(feature, page, arg) ?? false,
+    showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
     openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),

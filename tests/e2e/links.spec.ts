@@ -49,7 +49,7 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await page.keyboard.press('Enter');
   const links = page.getByTestId('editor').getByTestId('doc-link');
   await expect(links.first()).toHaveText(`Storm ${stamp}`);
-  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`See <doc:${storm}>`);
+  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`See [doc:${storm}](doc:${storm})`);
 
   // One with no id yet is given one, in its own header, as the link is made.
   // A document without a title is listed, and shown, by its filename: found here by its path.
@@ -59,12 +59,12 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await expect(links.nth(1)).toHaveText('plain.md', { timeout: 10_000 });
   await expect.poll(() => idOf(`${folder}/plain.md`), { timeout: 10_000 }).not.toBeNull();
   const plain = (await idOf(`${folder}/plain.md`))!;
-  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`<doc:${storm}> and <doc:${plain}>`);
+  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`[doc:${storm}](doc:${storm}) and [doc:${plain}](doc:${plain})`);
 
   // Retitled: the link shows the title as it is now; nothing in the linking document changes.
   expect((await api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path: `${folder}/storm.md`, fields: { title: `Great storm ${stamp}` }, by: { name: 'Ada', email: 'ada@example.org', color: '#d33' } }) })).status).toBe(200);
   await expect(links.first()).toHaveText(`Great storm ${stamp}`, { timeout: 10_000 });
-  expect(await text(`${folder}/notes.md`)).toContain(`See <doc:${storm}>`);
+  expect(await text(`${folder}/notes.md`)).toContain(`See [doc:${storm}](doc:${storm})`);
 
   // Moved: the same link opens it where it is now.
   expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: `${folder}/storm.md`, to: `${folder}/moved/storm.md` }) })).status).toBe(200);
@@ -116,13 +116,13 @@ test('a link to a document reads as its title in Preview', async ({ page }) => {
   const folder = `runs/links-render-${stamp}`;
   await make(`${folder}/cliffs.md`, `---\ntitle: Cliffs ${stamp}\n---\n\nHigh.\n`);
   const cliffs = (await idOf(`${folder}/cliffs.md`))!;
-  await make(`${folder}/walk.md`, `---\ntitle: Walk ${stamp}\n---\n\nUp to <doc:${cliffs}> at noon.\n`);
+  await make(`${folder}/walk.md`, `---\ntitle: Walk ${stamp}\n---\n\nUp to [doc:${cliffs}](doc:${cliffs}) at noon, as <doc:${cliffs}> was written before.\n`);
   await open(page, `${folder}/walk.md`);
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-export').click();
   const panel = page.getByTestId('preview-panel');
   await expect(panel.getByTestId('render-status')).toContainText('Rendered to HTML.', { timeout: 60_000 });
   const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
-  await expect(body).toContainText(`Up to Cliffs ${stamp} at noon.`);
+  await expect(body).toContainText(`Up to Cliffs ${stamp} at noon, as Cliffs ${stamp} was written before.`);
   await expect(body).not.toContainText('doc:');
 });

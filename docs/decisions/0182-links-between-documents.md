@@ -3,8 +3,7 @@
 **Status: built** (the format; the component's lookup, drawing and following; ids given as documents
 are made, when linked to where they have none, and to a copy; `[[` and Link to document…; Linked
 from; Compile and Preview; a restore keeping the id). Not built: a document dropped from the sidebar
-onto the text, a Pandoc filter for rendering outside the app, and `<doc:…>` as plain Pandoc reads it
-(see *Pandoc and `<doc:…>`*, open).
+onto the text, and a Pandoc filter for rendering outside the app.
 
 A link from one document to another that never breaks and never makes anyone else's document change:
 the link names the document by an id the document carries in its header (`document-id`), and
@@ -79,13 +78,15 @@ use for their own; hyphenated, as Pandoc's and Quarto's fields are (`link-citati
 A link to it is one of two kinds:
 
 ```markdown
-See <doc:k7f3q2>, or the [storm chapter](doc:k7f3q2).
+See [doc:k7f3q2](doc:k7f3q2), or the [storm chapter](doc:k7f3q2).
 ```
 
-- **`<doc:k7f3q2>`**, an autolink, its text its own address: shown in Kuraa as the document's title
-  as it is now. What `[[` makes. Elsewhere it shows `doc:k7f3q2` where the Markdown is CommonMark
-  (GitHub): not legible, but something (the owner: *"print the doc:id there too, so at least
-  something shows up in raw exports"*). Plain Pandoc does not: see *Pandoc and `<doc:…>`*.
+- **`[doc:k7f3q2](doc:k7f3q2)`**, a link whose words are its address: shown in Kuraa as the document's
+  title as it is now. What `[[` makes. Elsewhere, in every Markdown, a link reading `doc:k7f3q2`: not
+  legible, but something (the owner: *"print the doc:id there too, so at least something shows up in
+  raw exports"*). First written `<doc:k7f3q2>`, an autolink, until plain Pandoc was found to read that
+  as raw HTML, which a page shows as nothing (*Pandoc and `<doc:…>`*); what was written so is read as
+  the same link, and written back as it was.
 - **`[words](doc:k7f3q2)`**: the words written, kept as they are.
 
 `doc:` is no address anything outside Kuraa follows, and says only that what follows is a document's
@@ -153,8 +154,9 @@ document they cannot see (said so, not shown as broken).
 
 ### In the editor (the Pandoc format)
 
-`<doc:…>` is an inline element of its own in the format (`doc_link`), as a citation is: one piece,
-never typed inside, written back as it was. `[words](doc:…)` is a link as any other. `doc:` is
+`[doc:…](doc:…)` (and `<doc:…>`) is an inline element of its own in the format (`doc_link`, its
+`form` the way it was written), as a citation is: one piece, never typed inside, written back as it
+was; one made in the editor is written `[doc:…](doc:…)` (`PANDOC_VERSION` 8). `[words](doc:…)` is a link as any other. `doc:` is
 let through as a link's address (`safeUrl`). The format knows the syntax only: with `@kuraa/links`
 off, `<doc:k7f3q2>` shows as its text, and no file changes.
 
@@ -207,13 +209,13 @@ document's tree (`resolveLinks`), where nothing in code is a link:
 Not built: a filter shipped as a file, for rendering with Pandoc outside the app. A render where code
 runs (R Markdown, through an engine) is not given them yet.
 
-### Pandoc and `<doc:…>` *(open)*
+### Pandoc and `<doc:…>`
 
 Pandoc reads an autolink only for schemes it knows, and `doc:` is not one: plain Pandoc reads
-`<doc:k7f3q2>` as raw HTML, which a page shows as nothing. Kuraa's own renders take it as the link it
-is (`resolveLinks`, a raw `<…>` the host resolved); outside the app (plain Pandoc, Quarto), an autolink
-to a document is lost. `[doc:k7f3q2](doc:k7f3q2)`, a link whose words are its address, would be read
-as a link by every Markdown, at the cost of a longer form: for the owner to decide.
+`<doc:k7f3q2>` as raw HTML, which a page shows as nothing. So a link whose words are its address is
+written `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link (the owner, offered it at the
+cost of a longer form: *"yes, switch"*). Kuraa's own renders take a `<doc:…>` written before as the
+link it is (`resolveLinks`, a raw `<…>` the host resolved).
 
 ### What does not change
 

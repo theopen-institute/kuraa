@@ -80,7 +80,7 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
   });
 
   it('follows the links the host resolved (0182): to a section of the book, or their words alone, an autolink its title', async () => {
-    const input = doc('# Arrival {#kuraa-document-1}\n\nSee <doc:a1>, the [storm chapter](doc:a1), and <doc:b2> and [the quay](doc:b2). A [site](https://example.org).\n');
+    const input = doc('# Arrival {#kuraa-document-1}\n\nSee [doc:a1](doc:a1), the [storm chapter](doc:a1), and <doc:b2> and [the quay](doc:b2). A [site](https://example.org).\n');
     rmSync(scratch, { recursive: true, force: true });
     mkdirSync(scratch);
     const r = await pandocRenderer.render(ctx(), { input, format: 'html', links: { 'doc:a1': { to: '#kuraa-document-1', text: 'The Storm' }, 'doc:b2': { to: null, text: 'The Harbour' } } });

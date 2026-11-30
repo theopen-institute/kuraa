@@ -9,6 +9,7 @@ const to = (text: string, from = 'notes/day.md', target = 'novel/storm.md', id: 
 describe('what links to a document', () => {
   it('counts its doc: links, of either kind, by the id it carries', () => {
     expect(to('See <doc:a1>.\n')).toBe(true);
+    expect(to('See [doc:a1](doc:a1).\n')).toBe(true);
     expect(to('See [the storm](doc:a1).\n')).toBe(true);
     expect(to('- In a list, *see <doc:a1>*.\n')).toBe(true);
     expect(to('See <doc:b2>.\n')).toBe(false);

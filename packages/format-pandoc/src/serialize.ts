@@ -319,7 +319,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         return a.display ? `$$${tex}$$` : `$${tex}$`;
       }
       case 'doc_link':
-        return `<doc:${a.id}>`;
+        return a.form === 'auto' ? `<doc:${a.id}>` : `[doc:${a.id}](doc:${a.id})`;
       case 'footnote_ref':
         return `[^${a.label}]`;
       case 'inline_note':

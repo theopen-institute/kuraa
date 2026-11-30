@@ -125,8 +125,8 @@ so on) and it is formatted as you type; Backspace straight afterwards undoes the
 full list is in [decision 0008](docs/decisions/0008-markdown-cues.md). Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. With your Zotero API key added in Settings › You and a library chosen in Settings ›
-Workspace, `@` offers that library too (*From Zotero*): taking an item copies its entry into the
+marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
+offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
 with or without Zotero; the key stays on your computer
 ([decision 0173](docs/decisions/0173-reference-libraries.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,

@@ -8,12 +8,12 @@ import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
 
-/** The reference library the workspace cites from (0173), through the host, with this person's key. */
+/** This person's reference libraries (0173), through the host, with their own key. */
 export function workspaceReferences(api: HostApi, by: () => { name: string; email: string }): EditorReferences {
   return {
     async search(text, file) {
-      const r = await api.searchReferences(text, file).catch(() => ({ items: [], source: undefined, reason: undefined }));
-      return { label: r.source?.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
+      const r = await api.searchReferences(text, file).catch(() => ({ items: [], label: undefined, reason: undefined }));
+      return { label: r.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
     },
     async cite(id, file) {
       try {

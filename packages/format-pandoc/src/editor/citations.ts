@@ -8,8 +8,8 @@
 // bibliography, as "Author (Year) Title": arrows choose, Enter or Tab takes,
 // Escape closes. Citations show as chips naming what they cite ("Smith 2020");
 // a key the bibliography does not have is marked. Below the document's own
-// entries, the picker offers the reference library the workspace cites from
-// (0173: Zotero), whose entries are copied into the bibliography when taken.
+// entries, the picker offers the reference libraries of whoever types (0173:
+// Zotero, with their own key), whose entries are copied into the bibliography when taken.
 import { DELIBERATE_EDIT, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
@@ -269,8 +269,8 @@ export function citationRules(schema: Schema): InputRule[] {
 // The picker
 //
 // The document's own bibliography first; then, below a line, the matches of the
-// reference library the workspace cites from (0173: Zotero, through the host,
-// searched in this computer's copy). Taking one of those puts its entry in the
+// reference libraries of whoever types (0173: Zotero, through the host, with
+// their key, searched in this computer's copies). Taking one puts its entry in the
 // bibliography (the host's, as the workspace's file), then the citation in the
 // text, with `bibliography:` added to the header if it did not name that file.
 
@@ -448,7 +448,9 @@ class PickerView {
     this.dom.replaceChildren();
     const own: Option[] = this.bib.search(p.query).map((entry, i) => ({ entry, el: this.option(describeEntry(entry) || entry.key, `@${entry.key}`, `citation-option:${entry.key}`, i) }));
     const lib = this.library?.query === p.query ? this.library : null;
-    const theirs: Option[] = (lib?.items ?? []).map((match, j) => ({ match, el: this.option(describeMatch(match) || match.id, match.key ? `@${match.key}` : '', `citation-library:${match.id}`, own.length + j) }));
+    // Its own key, if it has one, and its library, where matches come from more than one.
+    const side = (m: ReferenceMatch) => [m.key ? `@${m.key}` : '', m.library ?? ''].filter(Boolean).join(' · ');
+    const theirs: Option[] = (lib?.items ?? []).map((match, j) => ({ match, el: this.option(describeMatch(match) || match.id, side(match), `citation-library:${match.id}`, own.length + j) }));
     this.items = [...own, ...theirs];
     for (const it of own) this.dom.append(it.el);
     if (theirs.length) {

@@ -49,30 +49,38 @@ absent in a core from before them, and absent where the host has no reference li
 
 | What | Whose | Kept in |
 | --- | --- | --- |
-| The API key | the person | this computer's app data, a file only its owner can read (`writePrivate`, as keys are). **You** in Settings |
-| Which library a workspace cites from (`My Library`, or a group by its id) | the workspace | `.kuraa/references.json` in the workspace (no secret in it). **Workspace** in Settings |
+| The API key | the person | this computer's app data, a file only its owner can read (`writePrivate`, as keys are). The source's subpanel under Settings › Components (You column) |
+| Which libraries `@` searches: every one the key reaches, less those switched off | the person | with the key. The same subpanel |
 | A copy of the library, for searching and browsing | the person, on this computer | the app's cache folder, never in the workspace |
 | A note edited in place: the text last read, and what Zotero has not yet taken | the person, on this computer | the app's data, beside the copy of the library, until Zotero takes it |
 | The entries cited | the workspace | its bibliography file, in git, as any file |
 
-A workspace names a library and never holds a key. That keeps [0018](0018-untrusted-users.md)'s rule
-that a workspace brings neither code nor secrets. A group library suits a shared workspace: each
-co-author reaches it with their own key, and someone whose key cannot reach it, or who has none,
-still has every entry already cited and renders the documents as before.
+A workspace holds neither a key nor a choice of library: only the entries cited. That keeps
+[0018](0018-untrusted-users.md)'s rule that a workspace brings neither code nor secrets. Which library
+to cite from is a convenience for whoever types `@`, not something a document depends on, since
+citing copies the entry into the workspace. So each co-author cites from their own libraries, with
+their own key: their *My Library*, and the groups they share. Someone with no key, or whose key
+reaches other libraries, still has every entry already cited and renders the documents as before.
+
+The owner, of a first build that kept the library in the workspace's settings: *"Couldn't this be a
+user-level setting?"*, and then, of where it is set: *"this is a component, isn't it? Given that,
+should the configuration settings go there instead?"* So everything of a reference library is in
+the source's subpanel under Settings › Components, in its You column, as a component's settings
+of yours are ([0095](0095-components-in-one-table.md)). A workspace naming a group that it suggests (its
+matches first, for those in the group) is left for later, if wanted.
 
 On a server seat ([0170](0170-signing-in-to-a-server-from-a-browser.md)) the key is kept on the
 server, as the seat is. That server can read it, and Settings says so where the key is entered.
 
 ### Citing puts the entry in the workspace
 
-Typing `@` offers the workspace's bibliography first, then the library's matches below a line
-(*From Zotero*), searched in the copy on this computer, so it works offline and needs no request per
-key typed. Taking one from the library:
+Typing `@` offers the workspace's bibliography first, then the matches of your libraries below a line
+(*From Zotero*, each saying which library it is in where more than one is searched), searched in the
+copies on this computer, so it works offline and needs no request per key typed. Taking one:
 
 1. writes its entry into the workspace's bibliography file. That is the file the document's header
    names, if it is CSL JSON or CSL YAML. If there is none, it is `references.json` at the workspace's
-   top level (the workspace's setting may name another), and `bibliography:` is added to the header,
-   relative to the document;
+   top level, and `bibliography:` is added to the header, relative to the document;
 2. puts the citation in the text, as now.
 
 Because the entry is in the workspace, the document renders anywhere, for anyone, offline, with
@@ -99,8 +107,8 @@ item again finds its key.
 
 The component keeps each library it is asked for up to date by Zotero's versions: everything once,
 then only what changed since the last version (`since`, `Last-Modified-Version`, and `/deleted` for
-what was removed). It brings the copy up to date when a workspace that cites from the library opens,
-when `@` is first typed in a while, and on request. It heeds Zotero's `Backoff` and `Retry-After`. Items
+what was removed). It brings the copy up to date when its settings are looked at, when `@` is first
+typed in a while, and on request. It heeds Zotero's `Backoff` and `Retry-After`. Items
 are given to Kuraa as CSL JSON, with a few fields of their own (key, collections, the item's type,
 whether it has attachments or notes), so nothing outside the component depends on Zotero's schema.
 
@@ -155,9 +163,10 @@ entry came from.
   beside the person's key (`writePrivate`), with the account it reaches, shared by every workspace one
   process serves. Keys, searching and citing only where the host manages its person (`managePerson`,
   as their identity, [0047](0047-browser-equals-desktop.md)): on a host open to the network nobody uses
-  its owner's key. The workspace's choice in `.kuraa/references.json` (`{ source, library, name, file }`,
-  the name for those whose key cannot reach it), committed and credited; anyone who may change that
-  file may choose. Citing writes the entry through `Host.changeText` (as `setHeader`: an open room's
+  its owner's key. The libraries switched off are kept with the key (`off`), so a group joined later is
+  searched, and a key replaced keeps them. Searching asks every library switched on and takes their
+  matches in turns, each library's best first; citing finds the item in whichever has it (an item's id
+  is its address, the same in no two). Citing writes the entry through `Host.changeText` (as `setHeader`: an open room's
   edits written first, the room told after), or makes the file (into a space where the folder is one,
   0069), and commits it as *Cite hall2017 from Zotero*, credited. A key that is not one Pandoc reads is
   passed over for one made from the family name (`slugify`, so any script, 0158) and the year.
@@ -168,16 +177,17 @@ entry came from.
   through edits meanwhile. If the header does not name the file the entry went into, `bibliography:` is
   added to it in the same change (marked deliberate, as the header is kept from what is typed in the
   page). A failure is said as a notice.
-- **Settings**: a tab of its own under Components (**Reference libraries**: whose key is here, what
-  the workspace cites from, **Settings…** opening both); your key under **You** (a password field;
-  once added, whose it is and what it reaches in each library, and **Remove key**); what the workspace
-  cites from under **Workspace** (chosen from the libraries your key reaches, with the copy on this
-  computer and **Update now**; someone without a key sees what was chosen). Each part tells the others
-  when it changes, as Settings keeps every section mounted.
+- **Settings**: a tab of its own under Components (**Reference libraries**: a row for each source,
+  saying whose key is here and how many of its libraries are searched, its **Settings…** opening a
+  subpanel, *for you alone, on this device*). There: your key (a password field; once added, whose it
+  is, and **Remove key**), then each library it reaches with a switch, what the key may do there and
+  the copy on this computer (its size and when it was brought up to date, or that it is being made,
+  looked at again until it is), and **Update now**.
 - **Tests**: the component's (11), the host's (`references.test.ts`: the key kept and never shown,
+  every library searched, each match saying which it is in, one switched off left out and kept so,
   citing committed and credited, a key kept once written, a bibliography the document names, a broken
   one refused, no key used on a host open to the network), the header's, and a browser test
-  (`references.spec.ts`, every engine) driving Settings and `@` against a source of its own.
+  (`references.spec.ts`, every engine) driving the subpanel and `@` against a source of its own.
 
 ### Zotero's notes, in two ways
 
@@ -345,10 +355,10 @@ says why, rather than guessing.
 ### Safety
 
 - **The key is only ever on this computer**: never in a workspace, a commit, a log, a page or an
-  error message. The page is told only whose key it is and what it allows. Removing it in **You**
+  error message. The page is told only whose key it is and what it allows. Removing it in its subpanel
   deletes the file and the copies of libraries kept with it.
 - **Help asks for a read-only key** for steps 1 and 2 (*Allow library access*, with notes access only
-  to see notes, and write access left off). After connecting, **You** says what this key allows, in each
+  to see notes, and write access left off). After connecting, its subpanel says what this key allows, in each
   library. Kuraa never asks for more than it uses.
 - **Nothing is written to Zotero** before step 3, and then only as step 3 says: notes added or changed
   under a version precondition, never deleted, never items or collections.
@@ -356,8 +366,8 @@ says why, rather than guessing.
 ## The build order
 
 1. *Built.* **The kind and Zotero, for citing.** The contract and its tab. `@kuraa/references-zotero`: checking
-   a key, the libraries it reaches, the copy kept up to date, search. The key in **You**, the library in
-   **Workspace**. `@` offers Zotero's matches and writes cited entries into the workspace. Tests against a
+   a key, the libraries it reaches, the copies kept up to date, search. The key and which libraries are
+   searched in the source's subpanel under Components. `@` offers their matches and writes cited entries into the workspace. Tests against a
    Zotero of their own (no network in the test run). A run against the real API, by hand, waits for a
    key: it was not made while building.
 2. **Browsing.** A feature's panel (it `uses: ['references']`): collections as a tree, search, an item's
@@ -378,7 +388,7 @@ says why, rather than guessing.
    - **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
      too…** and **Unlink** between the two ways.
 
-   Writing needs a key with write access, which **You** says plainly: *This key can change your Zotero
+   Writing needs a key with write access, which the subpanel says plainly: *This key can change your Zotero
    library*. Kuraa asks for it only when a note is first edited or linked.
 
 ## Not decided

@@ -96,7 +96,7 @@ watch(() => props.api, (api) => {
 }, { immediate: true });
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
-// ── Reference libraries (0173): your key for each, and what the open workspace cites from, in a subpanel.
+// ── Reference libraries (0173): your key for each, and which of its libraries are searched, in a subpanel (yours alone).
 const references = shallowRef<ReferencesInfo | null>(null);
 function loadReferences() {
   const api = props.api;
@@ -108,16 +108,15 @@ watch(() => props.api, () => {
   references.value = null;
   loadReferences();
 }, { immediate: true });
-// A key added or the library chosen (here, under You or under Workspace: ReferencesSection says so) shows in its row.
+// A key added or a library switched in the subpanel (ReferencesSection says so) shows in its row.
 onMounted(() => window.addEventListener('kuraa:references-changed', loadReferences));
 onBeforeUnmount(() => window.removeEventListener('kuraa:references-changed', loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
 const subTitle = computed(() => subSync.value?.label ?? subReferences.value?.label ?? subPanel.value?.label ?? '');
-/** What a source's row says: whose key is here, what the workspace cites from. */
+/** What a source's row says: whose key is here, and how many of its libraries are searched. */
 function referencesAbout(s: ReferencesInfo['sources'][number]): string {
-  const w = references.value?.workspace;
-  const cites = w?.source === s.id ? ` ${S.components.referencesCites(w.name || w.library)}` : '';
-  return (s.account ? S.components.referencesYours(s.account.name) : S.components.referencesNoKey) + cites;
+  if (!s.account) return S.components.referencesNoKey;
+  return S.components.referencesYours(s.account.name, s.account.libraries.filter((l) => l.on).length, s.account.libraries.length);
 }
 
 // ── What the host runs: its components, and the tools it downloads.
@@ -299,7 +298,8 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
         <SyncsSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="sub.kind === 'references'" class="settings-part" :data-testid="`subpanel-references:${sub.id}`">
-        <ReferencesSection :api="api" :only="sub.id" :workspace-name="workspaceName" />
+        <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
+        <ReferencesSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
         <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : S.components.featureSettingsYou }}</p>
@@ -579,7 +579,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </tr>
             </tbody>
 
-            <!-- Reference libraries (0173): your key, and what the workspace cites from, in a subpanel. -->
+            <!-- Reference libraries (0173): your key, and which libraries are searched, in a subpanel (yours alone). -->
             <tbody v-else-if="shown === 'references'">
               <tr v-for="x in references?.sources ?? []" :key="x.id" class="component-row" :data-testid="`component-references:${x.id}`">
                 <td class="component-text">

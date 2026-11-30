@@ -21,7 +21,6 @@ import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
-import ReferencesSection from './ReferencesSection.vue';
 
 const props = defineProps<{
   api: HostApi;
@@ -64,10 +63,6 @@ defineExpose({ pending });
         <SubpanelLink :title="S.person.recoveryTitle" testid="open-recovery" @open="sub = 'recovery'" />
       </template>
     </section>
-    <!-- Your keys for reference libraries (0173): kept on this computer, never shown again. -->
-    <div v-show="!sub" class="settings-references" data-testid="you-references">
-      <ReferencesSection :api="api" part="you" :workspace-name="null" />
-    </div>
     <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
     <section v-if="shell.signedIn" v-show="!sub" class="settings-part" data-testid="settings-signed-in">
       <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>

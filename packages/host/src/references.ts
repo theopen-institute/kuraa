@@ -6,52 +6,23 @@
 //   workspace, a commit, a log or a page: the page is told only whose it is and
 //   what it reaches. The copies of libraries are kept beside it
 //   (`references/cache/<source>/`), and go with it when it is removed.
-// - The library a workspace cites from is the workspace's
-//   (`.kuraa/references.json`: the source, the library's id and name, and the
-//   bibliography file; no secret).
+// - What a person cites from is theirs too: every library their key reaches,
+//   less those they switch off (kept with the key, so a group joined later is
+//   on). Nothing of it is in a workspace: a library is a convenience for whoever
+//   types @, each with their own key; what a document needs is what citing
+//   copies into its bibliography.
 // - Citing puts the entry in the workspace's bibliography (CSL JSON), written
 //   sorted by key, with only what citing needs, so a document renders anywhere
 //   with Pandoc alone, and anyone in the workspace reads only what is cited.
 import { dirname, join } from 'node:path';
 import { mkdir, readFile, rm } from 'node:fs/promises';
-import { z } from 'zod';
 import { slugify } from '@kuraa/kernel';
-import { readWorkspaceFile, type CslItem, type ReferenceAccount, type ReferenceItem, type ReferenceLibrary, type ReferenceSource } from '@kuraa/run-kit';
+import type { CslItem, ReferenceAccount, ReferenceItem, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 
-/** Where a workspace says what it cites from. */
-export const REFERENCES_SETTING = '.kuraa/references.json';
-/** The bibliography entries cited from a library go into, where the workspace names none. */
+/** The bibliography entries cited from a library go into, where the document names none. */
 export const DEFAULT_BIBLIOGRAPHY = 'references.json';
-
-export interface ReferencesSetting {
-  source: string;
-  library: string;
-  /** The library's name, for those whose key cannot reach it (or who have none). */
-  name: string;
-  /** The bibliography, from the workspace's top. */
-  file: string;
-}
-
-const SettingIn = z.object({
-  source: z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/),
-  library: z.string().min(1).max(100),
-  name: z.string().max(200).catch(''),
-  file: z.string().regex(/^[^/].*\.json$/i).catch(DEFAULT_BIBLIOGRAPHY),
-});
-
-/** What the workspace cites from, or null if it says nothing (or nothing that can be read). */
-export async function readSetting(root: string): Promise<ReferencesSetting | null> {
-  try {
-    const r = SettingIn.safeParse(JSON.parse((await readWorkspaceFile(root, REFERENCES_SETTING)).toString('utf8')));
-    return r.success ? r.data : null;
-  } catch {
-    return null;
-  }
-}
-
-export const settingText = (s: ReferencesSetting) => `${JSON.stringify(s, null, 2)}\n`;
 
 // ---------------------------------------------------------------------------
 // The person's credentials and copies, one for every workspace this process serves
@@ -59,6 +30,8 @@ export const settingText = (s: ReferencesSetting) => `${JSON.stringify(s, null, 
 interface Kept {
   credential: string;
   account: ReferenceAccount;
+  /** The libraries switched off: not searched, and not brought up to date. */
+  off?: string[];
 }
 
 /** How long a copy is used before it is brought up to date again, on its own, when searched. */
@@ -96,11 +69,38 @@ export class PersonReferences {
   async connect(source: ReferenceSource, credential: string): Promise<ReferenceAccount> {
     await mkdir(this.cacheDir(source.id), { recursive: true });
     const account = await source.connect(credential.trim(), { cacheDir: this.cacheDir(source.id), log: this.log });
+    // A key replaced keeps what was switched off, of the libraries it still reaches.
+    const off = ((await this.credential(source.id))?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
     await this.forget(source.id);
-    await mkdir(this.dir, { recursive: true });
-    await writePrivate(this.file(source.id), JSON.stringify({ credential: credential.trim(), account }));
-    this.kept.set(source.id, Promise.resolve({ credential: credential.trim(), account }));
+    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}) });
     return account;
+  }
+
+  private async keep(source: string, k: Kept): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    await writePrivate(this.file(source), JSON.stringify(k));
+    this.kept.set(source, Promise.resolve(k));
+  }
+
+  /** The libraries the credential reaches that are searched: those it may read, less those switched off. */
+  async onLibraries(source: string): Promise<ReferenceLibraryInfo[]> {
+    const k = await this.credential(source);
+    return k ? k.account.libraries.filter((l) => l.read && !k.off?.includes(l.id)) : [];
+  }
+
+  /** A library switched on or off (off: no longer searched, nor brought up to date; its copy stays for when it is on again). */
+  async setOn(source: string, library: string, on: boolean): Promise<void> {
+    const k = await this.credential(source);
+    if (!k || !k.account.libraries.some((l) => l.id === library)) throw new Error('Your key does not reach that library.');
+    const off = new Set(k.off ?? []);
+    if (on) off.delete(library);
+    else off.add(library);
+    await this.keep(source, { credential: k.credential, account: k.account, ...(off.size ? { off: [...off] } : {}) });
+    if (!on) {
+      this.open.get(`${source}:${library}`)?.close();
+      this.open.delete(`${source}:${library}`);
+      this.failed.delete(`${source}:${library}`);
+    }
   }
 
   /** The credential removed from this computer, with the copies kept with it. */
@@ -133,8 +133,23 @@ export class PersonReferences {
     return lib;
   }
 
-  /** Bring a library's copy up to date: awaited if it never was, else in the background once it is stale (or `now`). */
-  async refresh(source: ReferenceSource, lib: ReferenceLibrary, library: string, o: { now?: boolean } = {}): Promise<void> {
+  /** Every library switched on of the sources given, opened, in the order the sources and their accounts list them. */
+  async onOpened(sources: Iterable<ReferenceSource>): Promise<{ source: ReferenceSource; info: ReferenceLibraryInfo; lib: ReferenceLibrary }[]> {
+    const out: { source: ReferenceSource; info: ReferenceLibraryInfo; lib: ReferenceLibrary }[] = [];
+    for (const source of sources) {
+      for (const info of await this.onLibraries(source.id)) {
+        const lib = await this.library(source, info.id);
+        if (lib) out.push({ source, info, lib });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Bring a library's copy up to date: awaited if it never was (or `now`), else in the background once it is stale;
+   * with `background`, never awaited (a copy never made is begun, and shown as it comes).
+   */
+  async refresh(source: ReferenceSource, lib: ReferenceLibrary, library: string, o: { now?: boolean; background?: boolean } = {}): Promise<void> {
     const id = `${source.id}:${library}`;
     const updated = lib.updated();
     const run = () => lib.update().then(() => {
@@ -143,7 +158,8 @@ export class PersonReferences {
       this.failed.set(id, e.message);
       this.log(`${source.label}: could not bring ${library} up to date: ${e.message}`);
     });
-    if (o.now || !updated) return run();
+    if (o.now) return run();
+    if (!updated) return o.background ? void run() : run();
     if (Date.now() - Date.parse(updated) > STALE_MS) void run();
   }
 

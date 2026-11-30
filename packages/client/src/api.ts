@@ -156,21 +156,19 @@ export interface PeopleInfo {
 
 /** One library a reference key reaches (0173), and what it may do there. */
 export interface ReferenceLibraryInfo { id: string; name: string; read: boolean; notes: boolean; write: boolean }
+/** A library your key reaches, whether @ searches it, and this computer's copy of it (while it is on). */
+export interface YourReferenceLibrary extends ReferenceLibraryInfo {
+  on: boolean;
+  copy: { updated: string | null; size: number; problem: string | null } | null;
+}
 /** Whose a reference key is, and what it reaches: never the key itself. */
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
-/** What a workspace cites from (`.kuraa/references.json`). */
-export interface ReferencesSettingInfo { source: string; library: string; name: string; file: string }
-export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string }
-/** The reference sources the host's components bring (Zotero), whose key each has here, and what the workspace cites from. */
+export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }
+/** The reference sources the host's components bring (Zotero), whose key each has here, and its libraries. */
 export interface ReferencesInfo {
   /** Keys are added here: the host manages its person (0047). */
   canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: ReferenceAccountInfo | null }[];
-  workspace: ReferencesSettingInfo | null;
-  /** This computer's copy of the workspace's library, where this person's key reaches it. */
-  copy: { updated: string | null; size: number; problem: string | null } | null;
-  /** Why this person cannot cite from the library the workspace names, if they cannot. */
-  reason: string | null;
+  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null }[];
 }
 
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */
@@ -369,14 +367,15 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
-  /** Reference libraries (0173): the sources, whose key each has here (never the key), what the workspace cites from. */
+  /** Reference libraries (0173): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
-  citeFrom(source: string, library: string, by: { name: string; email: string }) { return this.json<{ workspace: ReferencesSettingInfo | null }>('/api/references/workspace', { method: 'POST', body: JSON.stringify({ source, library, by }) }); }
-  updateReferences() { return this.json<{ updated: string | null; size: number }>('/api/references/update', { method: 'POST' }); }
+  /** A library your key reaches switched on (searched when you type @) or off. */
+  setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
+  updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
   searchReferences(q: string, file: string | null, limit = 8) {
-    return this.json<{ items: ReferenceMatchInfo[]; source?: { id: string; label: string }; library?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
+    return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
   }
   cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>('/api/references/cite', { method: 'POST', body: JSON.stringify({ item, file: file ?? '', by }) }); }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */

@@ -1,9 +1,10 @@
-// Reference libraries (decision 0173): your key added in Settings › You (kept on
-// this computer, never shown again), the library the workspace cites from chosen
-// in Settings › Workspace, and typing @ offering that library's items below the
-// document's own bibliography; taking one copies its entry into references.json,
-// names that file in the header, and cites it. A source of the test's own stands
-// in for Zotero, on a host of the test's own.
+// Reference libraries (decision 0173), yours alone: your key added in the
+// source's subpanel under Settings › Components (kept on this computer, never
+// shown again), each library it reaches searched unless switched off there, and
+// typing @ offering their items below the document's own bibliography; taking
+// one copies its entry into references.json, names that file in the header, and
+// cites it. A source of the test's own stands in for Zotero, on a host of the
+// test's own.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,12 +14,19 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
-import { openSettings } from './settings.js';
+import { openComponents } from './settings.js';
 
 const KEY = 'good-key-1234';
-const ITEMS: ReferenceItem[] = [
+const MINE: ReferenceItem[] = [
   { id: 'http://refs.test/items/HALL', citationKey: null, csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
   { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
+];
+const GROUP: ReferenceItem[] = [
+  { id: 'http://refs.test/items/HALE', citationKey: null, csl: { type: 'book', title: 'Harbours', author: [{ family: 'Hale', given: 'Bo' }], issued: { 'date-parts': [[2019]] } } },
+];
+const LIBRARIES = [
+  { id: 'lib/1', name: 'My Library', read: true, notes: false, write: false },
+  { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
 ];
 
 const source: ReferenceSource = {
@@ -28,19 +36,20 @@ const source: ReferenceSource = {
   credential: { label: 'API key', help: 'Any key the test knows.' },
   async connect(credential) {
     if (credential !== KEY) throw new Error('Refs did not accept this key.');
-    return { name: 'ana', libraries: [{ id: 'lib/1', name: 'Refuge project', read: true, notes: false, write: false }] };
+    return { name: 'ana', libraries: LIBRARIES };
   },
-  open() {
+  open(_credential, library) {
+    const items = library === 'lib/1' ? MINE : GROUP;
     let updated: string | null = null;
     return {
       async update() { updated = new Date().toISOString(); },
       updated: () => updated,
-      size: () => ITEMS.length,
+      size: () => items.length,
       async search(text, limit) {
         const t = text.toLowerCase();
-        return ITEMS.filter((i) => JSON.stringify(i.csl).toLowerCase().includes(t)).slice(0, limit);
+        return items.filter((i) => JSON.stringify(i.csl).toLowerCase().includes(t)).slice(0, limit);
       },
-      async item(id) { return ITEMS.find((i) => i.id === id) ?? null; },
+      async item(id) { return items.find((i) => i.id === id) ?? null; },
       close() {},
     };
   },
@@ -73,44 +82,35 @@ test.afterAll(async () => {
   await host?.close();
 });
 
-test('a key added, the library chosen, and @ citing from it into the workspace’s bibliography', async ({ page }) => {
+test('a key added and its libraries switched under Components, and @ citing from them into the workspace’s bibliography', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › You: the key, checked, kept, never shown again.
-  await openSettings(page);
-  await page.getByTestId('settings-tab-you').click();
-  const you = page.getByTestId('you-references');
-  await you.getByTestId('references-key').fill('wrong-key-0000');
-  await you.getByTestId('references-connect').click();
-  await expect(you).toContainText('Refs did not accept this key.');
-  await you.getByTestId('references-key').fill(KEY);
-  await you.getByTestId('references-connect').click();
-  await expect(you.getByTestId('references-account')).toContainText('the key of ana');
-  await expect(you.getByTestId('references-library:lib/1')).toContainText('Refuge project');
+  // Settings › Components › Reference libraries: a row of its own, its settings in a subpanel.
+  await openComponents(page, 'references');
+  await expect(page.getByTestId('component-references:refs')).toContainText('Your key: not added.');
+  await page.getByTestId('references-settings:refs').click();
+  const panel = page.getByTestId('subpanel-references:refs');
+  await panel.getByTestId('references-key').fill('wrong-key-0000');
+  await panel.getByTestId('references-connect').click();
+  await expect(panel).toContainText('Refs did not accept this key.');
+  await panel.getByTestId('references-key').fill(KEY);
+  await panel.getByTestId('references-connect').click();
+  await expect(panel.getByTestId('references-account')).toContainText('the key of ana');
   await expect(page.getByTestId('settings-window')).not.toContainText(KEY);
 
-  // Settings › Workspace: what it cites from, kept in the workspace.
-  await page.getByTestId('settings-tab-workspace').click();
-  await page.getByTestId('workspace-references').getByTestId('references-cites-from').selectOption({ label: 'Refuge project' });
-  const setting = () => {
-    try {
-      return JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as unknown;
-    } catch {
-      return null; // not there yet, or being written
-    }
-  };
-  await expect.poll(setting).toMatchObject({ source: 'refs', library: 'lib/1', name: 'Refuge project' });
-
-  // Settings › Components: a tab of its own, saying whose key is here and what the workspace cites from.
-  await page.getByTestId('settings-tab-components').click();
-  await page.getByTestId('kind:references').click();
-  await expect(page.getByTestId('component-references:refs')).toContainText('Your key: ana. This workspace cites from Refuge project.');
+  // Every library it reaches on, its copy made on this computer.
+  await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
+  await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
+  await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
+  await expect(panel.getByTestId('references-library:lib/2')).toContainText('1 item on this computer');
+  await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('component-references:refs')).toContainText('Your key: ana; 2 of 2 libraries searched.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
-  // @ offers the library below the document's own bibliography (it has none yet).
+  // @ offers both libraries below the document's own bibliography (it has none yet), each match saying which it is in.
   await page.getByTestId('file:paper.md').click();
   const editor = page.getByTestId('editor');
   await editor.getByText('As shown.').click();
@@ -119,6 +119,8 @@ test('a key added, the library chosen, and @ citing from it into the workspace�
   const picker = page.getByTestId('citation-picker');
   await expect(picker.getByTestId('citation-library-heading')).toHaveText('From Refs');
   await expect(picker.getByTestId('citation-library:http://refs.test/items/HALL')).toContainText('Hall (2017) The City as a Refuge');
+  await expect(picker.getByTestId('citation-library:http://refs.test/items/HALL')).toContainText('My Library');
+  await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toContainText('Refuge group');
   await page.keyboard.press('Enter');
 
   // Cited: a chip naming it, the entry in references.json (without its abstract), the header naming the file.
@@ -128,10 +130,29 @@ test('a key added, the library chosen, and @ citing from it into the workspace�
   expect(entries[0]).toMatchObject({ id: 'hall2017', title: 'The City as a Refuge', custom: { refs: 'http://refs.test/items/HALL' } });
   expect(entries[0]).not.toHaveProperty('abstract');
   await expect.poll(() => readFileSync(join(dir, 'paper.md'), 'utf8'), { timeout: 15_000 }).toBe('---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown. by @hall2017\n');
+  // Nothing of the libraries in the workspace's settings.
+  expect(existsSync(join(dir, '.kuraa/references.json'))).toBe(false);
 
   // Typed again: now the document's own entry, offered first; the library does not offer it again.
   await page.keyboard.type(' and @hal');
   await expect(picker.getByTestId('citation-option:hall2017')).toBeVisible();
   await expect(picker.getByTestId('citation-library:http://refs.test/items/HALL')).toHaveCount(0);
+  await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The group switched off: no longer offered.
+  await openComponents(page, 'references');
+  await page.getByTestId('references-settings:refs').click();
+  await page.getByTestId('references-on:lib/2').uncheck();
+  await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
+  await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('component-references:refs')).toContainText('1 of 2 libraries searched.');
+  await page.keyboard.press('Escape');
+  await editor.getByText('As shown.', { exact: false }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' @hale');
+  await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toHaveCount(0);
+  await page.waitForTimeout(400); // past the wait before the library is asked
+  await expect(picker.getByTestId('citation-library-heading')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });

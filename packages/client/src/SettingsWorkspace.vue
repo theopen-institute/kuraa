@@ -22,7 +22,6 @@ import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
-import ReferencesSection from './ReferencesSection.vue';
 import MemberView from './MemberView.vue';
 import type { Who } from './peopleView.js';
 
@@ -78,10 +77,6 @@ async function leave() {
       <div v-show="!member" class="workspace-main">
       <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
-      <!-- What it cites from (0173): the workspace's, chosen from the libraries your key reaches. -->
-      <div class="settings-references" data-testid="workspace-references">
-        <ReferencesSection :api="api" part="workspace" :workspace-name="workspace.name" />
-      </div>
       <details class="settings-part menu-details">
         <summary>{{ S.common.details }}</summary>
         <span class="menu-facts" data-testid="workspace-details">{{ S.menu.workspaceDetails(workspace.branch, workspace.head?.slice(0, 7) ?? null) }}</span>

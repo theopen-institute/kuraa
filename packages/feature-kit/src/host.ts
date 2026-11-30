@@ -399,7 +399,26 @@ export interface CompiledFolder {
   text: string;
   folders: string[];
   files: { name: string; path: string }[];
+  /**
+   * Where each document begins in the book, by its path: the identifier of its
+   * heading (0182), for links to it to go there. A document without one (no
+   * heading of its own) is not linked to.
+   */
+  anchors?: { [path: string]: string };
 }
+
+/** What a render is of, for links in it to be resolved (0182). */
+export interface RenderOf {
+  /** The text rendered: a document's, or a book joined from several. */
+  text: string;
+  /** The document rendered, or null for a book. */
+  path: string | null;
+  /** Where each document begins in a book (CompiledFolder.anchors); none for a document. */
+  anchors: { [path: string]: string };
+}
+
+/** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
+export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
 /** A feature opened for one workspace. */
 export interface FeatureSession {
@@ -425,6 +444,13 @@ export interface FeatureSession {
    * throws is logged and taken as giving none).
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
+  /**
+   * Links of its own in what is about to be rendered (0182: `doc:` links),
+   * resolved: each by its address as written, to a section of the book
+   * (`#` and its anchor) or to its words alone, and the text an autolink reads
+   * as. Asked of every feature in use; the first to resolve an address has it.
+   */
+  renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
   close?(): void | Promise<void>;
 }
 

@@ -456,6 +456,7 @@ export class Host {
       madeFrom: (path) => this.madeFrom(path),
       compile: (folder, request, format) => this.compileForRender(folder, request, format),
       read: (path, file) => this.readForRender(path, file),
+      links: (of) => this.features.renderLinks(of),
       log: (m) => this.log(m),
     });
     if (this.runner.enabled) {
@@ -3283,7 +3284,7 @@ export class Host {
         // A folder that is a link, or outside: nothing there is found.
       }
     }
-    return { text: book.text, resources: [...new Set(resources)], files };
+    return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}) };
   }
 
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds. */

@@ -11,7 +11,7 @@
 //
 //   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
 //                GET id?path=   the id a document carries now, or null
-import { defineFeature, type FeatureContext, type FeatureResponse } from '@kuraa/feature-kit/host';
+import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
 import { ID_FIELD, idInHeader, newDocumentId } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { S } from './strings.js';
@@ -33,6 +33,26 @@ async function carriedBy(ctx: FeatureContext, path: string, text?: string): Prom
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
   const id = t === null ? null : idInHeader(type.header.read(t));
   return id === null ? null : { id, title: type.title?.read(t!) ?? null };
+}
+
+/** The ids `doc:` links name in a text (and anything else written as one: only links are resolved by what is found). */
+const DOC_IDS = /\bdoc:([A-Za-z0-9][A-Za-z0-9_-]{0,63})/g;
+
+/**
+ * Links to documents in what is about to be rendered (0182): to a document's section of a book, where it is in
+ * it; else its words alone, an autolink (`<doc:…>`) its document's title as it is now. One no document here
+ * carries the id of: its words as written.
+ */
+export function resolvedLinks(of: RenderOf, lookup: { ids: { [id: string]: string }; titles: { [path: string]: string | null } }): ResolvedLinks {
+  const out: ResolvedLinks = {};
+  for (const m of of.text.matchAll(DOC_IDS)) {
+    const href = `doc:${m[1]}`;
+    if (href in out) continue;
+    const path = lookup.ids[m[1]!] ?? null;
+    const anchor = path ? of.anchors[path] : undefined;
+    out[href] = { to: anchor ? `#${anchor}` : null, text: path ? lookup.titles[path] || nameOf(path) : null };
+  }
+  return out;
 }
 
 export const linksFeature = defineFeature({
@@ -88,6 +108,12 @@ export const linksFeature = defineFeature({
         const own = idInHeader(type.header.read(text));
         if (own && !(own in ids.lookup().ids)) return null;
         return { [ID_FIELD]: newDocumentId() };
+      },
+      // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.
+      renderLinks: async (of) => {
+        await ready;
+        await queue;
+        return resolvedLinks(of, ids.lookup());
       },
       routes: [
         {

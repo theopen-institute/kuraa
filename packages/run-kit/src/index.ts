@@ -353,6 +353,13 @@ export type ToolUse =
     canDownload: boolean;
   };
 
+/**
+ * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as
+ * written: where each goes (`#…`, a section of a book joined from several), or null for its words alone;
+ * and, for one whose text is its address (an autolink), the text it reads as (null: as written).
+ */
+export type RenderLinks = { [href: string]: { to: string | null; text: string | null } };
+
 export interface RenderRequest {
   /**
    * The document, on the host: inside the workspace, or, joined from several
@@ -367,6 +374,8 @@ export interface RenderRequest {
    * from documents in several (0093). Renderers that cannot use them leave them.
    */
   resources?: string[];
+  /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
+  links?: RenderLinks;
 }
 
 export interface RenderResult {

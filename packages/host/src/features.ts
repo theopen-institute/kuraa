@@ -23,7 +23,7 @@ import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEven
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
-  type CompiledFolder, type ConvertedFile, type EditedDocument, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
+  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
@@ -250,6 +250,20 @@ export class HostFeatures {
       return session.compileFolder(folder, request, format);
     }
     return 'Nothing here compiles folders: Compile is off for this workspace.';
+  }
+
+  /** Links in what is about to be rendered, resolved by the features in use (0182), the first to resolve an address having it. */
+  async renderLinks(of: RenderOf): Promise<ResolvedLinks> {
+    const out: ResolvedLinks = {};
+    for (const [id, { session }] of this.open) {
+      if (!session.renderLinks || !this.isOn(id)) continue;
+      try {
+        for (const [href, to] of Object.entries(await session.renderLinks(of))) if (!(href in out)) out[href] = to;
+      } catch (e) {
+        this.port.log(`${id}: links for a render: ${(e as Error).message}`);
+      }
+    }
+    return out;
   }
 
   /** Header fields the features in use give a document as it is made (0182), the first to give a field having it. */

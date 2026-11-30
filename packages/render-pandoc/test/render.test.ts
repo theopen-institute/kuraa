@@ -79,6 +79,20 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect(entries(epub.file!).some((e) => /^EPUB\/media\/.*\.png$/.test(e))).toBe(true);
   });
 
+  it('follows the links the host resolved (0182): to a section of the book, or their words alone, an autolink its title', async () => {
+    const input = doc('# Arrival {#kuraa-document-1}\n\nSee <doc:a1>, the [storm chapter](doc:a1), and <doc:b2> and [the quay](doc:b2). A [site](https://example.org).\n');
+    rmSync(scratch, { recursive: true, force: true });
+    mkdirSync(scratch);
+    const r = await pandocRenderer.render(ctx(), { input, format: 'html', links: { 'doc:a1': { to: '#kuraa-document-1', text: 'The Storm' }, 'doc:b2': { to: null, text: 'The Harbour' } } });
+    expect(r.ok).toBe(true);
+    const page = readFileSync(join(scratch, r.output!), 'utf8');
+    expect(page).toMatch(/<a href="#kuraa-document-1"[^>]*>The Storm<\/a>/);
+    expect(page).toMatch(/<a href="#kuraa-document-1"[^>]*>storm chapter<\/a>/);
+    expect(page).toMatch(/and The Harbour and the\s+quay\./);
+    expect(page).toContain('<a href="https://example.org">site</a>');
+    expect(page).not.toContain('doc:');
+  });
+
   it('uses the files its header names: a bibliography, a cover; for a book joined by the host, those beside it', async () => {
     writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
     const input = doc('---\ntitle: The Coast\nbibliography: refs.bib\ncover-image: art/pixel.png\n---\n\nAs shown [@doe].\n');

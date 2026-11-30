@@ -38,6 +38,9 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(book.text).toMatch(/^---\ntitle: "The Coast"\n---/);
     expect(book.folders.sort()).toEqual(['novel', 'novel/coast']);
     expect(book.files).toEqual([]);
+    // Where each document with a heading begins (0182): links to it go there.
+    expect(book.anchors).toEqual({ 'novel/b.md': 'kuraa-document-1', 'novel/a.md': 'kuraa-document-2', 'novel/coast/cliffs.md': 'kuraa-document-3' });
+    expect(book.text).toContain('# Boats {#kuraa-document-1}');
   });
 
   it('leaves out what is asked, puts a Word template beside a Word book, and says why there is nothing', async () => {

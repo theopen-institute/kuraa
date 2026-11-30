@@ -1,10 +1,12 @@
 // Pairing words (0170): a line that would otherwise be pasted (an invite link, an
 // identity) handed from one computer to another by a short code read out or typed,
-// such as `427-guitar-sunset`, while both are online.
+// such as `maple guitar sunset`, while both are online.
 //
-// The code is a nameplate (the number) and words. The nameplate is no secret: it
-// says where the two meet, a DHT topic made from it, as found by anyone who knows
-// or guesses it. The words are the secret, and never leave either computer: the two
+// The code is three words: the first a nameplate, the others the secret. The
+// nameplate is no secret: it says where the two meet, a DHT topic made from it, as
+// found by anyone who knows or guesses it (a topic made from the secret words would
+// give them away: anyone seeing it announced could try every pair against it). The
+// secret words never leave either computer: the two
 // prove to each other they know them by OPAQUE (a password-authenticated key
 // exchange, @serenity-kit/opaque), which also gives them a key no one else has; the
 // line goes over that key. Whoever has not the words learns from a try only that
@@ -30,10 +32,8 @@ export const PAIR_PROTOCOL = 'kuraa-pair/1';
 export type PairKind = 'invite' | 'identity';
 const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:' };
 
-/** How many words a code has: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
+/** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
 export const WORDS = 2;
-/** The nameplates: 1 to this. */
-const NAMEPLATES = 999;
 /** Answers to logins an offer gives before it gives up: a guesser's tries, and an honest joiner's typos. */
 export const ATTEMPTS = 3;
 /** How long an offer stands, unless told otherwise. */
@@ -42,43 +42,44 @@ export const OFFER_MS = 10 * 60_000;
 export const REDEEM_MS = 60_000;
 /** How long one exchange may take once connected. */
 const EXCHANGE_MS = 20_000;
-/** After wrong words, how long a redeemer waits for another offer on the number before saying so. */
+/** After wrong words, how long a redeemer waits for another offer on the nameplate before saying so. */
 const WRONG_GRACE_MS = 5_000;
-/** Offers on the same nameplate a redeemer tries before it stops (another's offer on the same number, or a decoy). */
+/** Offers on the same nameplate a redeemer tries before it stops (another's offer on the same word, or a decoy). */
 const PEERS_TRIED = 4;
 /** OPAQUE's key stretching: the record never leaves memory, so stretching guards little; the light setting. */
 const STRETCH = 'memory-constrained' as const;
 const USER = 'kuraa-pair';
 
-export interface PairCode { nameplate: number; words: string[] }
+/** A code: its nameplate (the first word, where the two meet) and its secret words. */
+export interface PairCode { nameplate: string; words: string[] }
+
+const word = () => wordlist[randomInt(wordlist.length)]!;
 
 /** A new code. */
 export function makeCode(): PairCode {
-  return { nameplate: randomInt(1, NAMEPLATES + 1), words: Array.from({ length: WORDS }, () => wordlist[randomInt(wordlist.length)]!) };
+  return { nameplate: word(), words: Array.from({ length: WORDS }, word) };
 }
 
-export const formatCode = (code: PairCode) => [String(code.nameplate), ...code.words].join('-');
+export const formatCode = (code: PairCode) => [code.nameplate, ...code.words].join(' ');
 
 /**
- * A code as typed: the number and the words in any case, by hyphens, spaces or
- * commas. A word may be given by its first four letters, which no other word
- * in the list shares. Null if it is not one.
+ * A code as typed: its words in any case, by spaces, hyphens or commas. A word
+ * may be given by its first four letters, which no other word in the list
+ * shares. Null if it is not one.
  */
 export function parseCode(typed: string): PairCode | null {
   const parts = typed.trim().toLowerCase().split(/[\s,.-]+/).filter(Boolean);
-  if (parts.length !== WORDS + 1 || !/^\d{1,3}$/.test(parts[0]!)) return null;
-  const nameplate = Number(parts[0]);
-  if (nameplate < 1 || nameplate > NAMEPLATES) return null;
+  if (parts.length !== WORDS + 1) return null;
   const words: string[] = [];
-  for (const p of parts.slice(1)) {
+  for (const p of parts) {
     const w = wordlist.includes(p) ? p : p.length >= 4 ? wordlist.find((x) => x.startsWith(p.slice(0, 4))) : undefined;
     if (!w) return null;
     words.push(w);
   }
-  return { nameplate, words };
+  return { nameplate: words[0]!, words: words.slice(1) };
 }
 
-const topicOf = (nameplate: number) => crypto.hash(Buffer.from(`${PAIR_PROTOCOL}\0topic\0${nameplate}`));
+const topicOf = (nameplate: string) => crypto.hash(Buffer.from(`${PAIR_PROTOCOL}\0topic\0${nameplate}`));
 const passwordOf = (code: PairCode) => `${PAIR_PROTOCOL}\0${code.nameplate}\0${code.words.join(' ')}`;
 
 /** The keys the exchange's session key gives: one for the line, one for saying it arrived. */
@@ -136,7 +137,7 @@ export interface PairOptions {
 export type OfferEnd = 'paired' | 'expired' | 'refused' | 'cancelled';
 
 export interface PairOffer {
-  /** The code to read out or show, as `427-guitar-sunset`. */
+  /** The code to read out or show, as `maple guitar sunset`. */
   code: string;
   /** Once the offer stands: findable by the code. */
   ready: Promise<void>;
@@ -240,7 +241,7 @@ export class PairError extends Error {
  */
 export async function redeemPairing(typed: string, o: PairOptions & { ms?: number } = {}): Promise<{ kind: PairKind; line: string }> {
   const code = parseCode(typed);
-  if (!code) throw new PairError(`Not a pairing code: a number and ${WORDS} words, as 427-guitar-sunset`, 'code');
+  if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
   await opaque.ready;
   const password = passwordOf(code);
   const dht = await useDht(o.bootstrap);
@@ -259,10 +260,10 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
       };
       const timer = setTimeout(() => fail(wrong
         ? new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words')
-        : new PairError('No computer is offering this code: check the number, and that the other computer still shows it', 'nobody')), o.ms ?? REDEEM_MS);
+        : new PairError('No computer is offering this code: check the first word, and that the other computer still shows the code', 'nobody')), o.ms ?? REDEEM_MS);
       timer.unref?.();
 
-      // One offer at a time, so a decoy or another's offer on the same number costs the right one nothing.
+      // One offer at a time, so a decoy or another's offer on the same first word costs the right one nothing.
       const next = () => {
         if (busy) return;
         const conn = waiting.shift();
@@ -280,7 +281,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
             conn.destroy();
             if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
             else next();
-            // Wrong words, and no other offer on the number waiting: said soon, not when the search would end.
+            // Wrong words, and no other offer on the first word waiting: said soon, not when the search would end.
             if (wrong && !busy) {
               clearTimeout(grace);
               grace = setTimeout(() => {

@@ -16,7 +16,7 @@ afterAll(async () => {
 const invite = 'kuraa-invite:' + Buffer.from('a|b|c').toString('base64url');
 const identity = 'kuraa-id:' + Buffer.from('{"name":"A"}').toString('base64url');
 
-/** The same number, other words. */
+/** The same first word, other secret words. */
 function wrongWords(code: string): string {
   const c = parseCode(code)!;
   let other = makeCode();
@@ -25,18 +25,18 @@ function wrongWords(code: string): string {
 }
 
 describe('a pairing code', () => {
-  it('is a number and words, read back however it is typed', () => {
+  it('is words, the first where the two meet, read back however it is typed', () => {
     const c = makeCode();
     expect(c.words).toHaveLength(WORDS);
     const s = formatCode(c);
-    expect(s).toMatch(/^\d{1,3}(-[a-z]+)+$/);
+    expect(s).toMatch(new RegExp(`^[a-z]+( [a-z]+){${WORDS}}$`));
     expect(parseCode(s)).toEqual(c);
-    expect(parseCode(`  ${c.nameplate}  ${c.words.join(', ').toUpperCase()} `)).toEqual(c);
+    expect(parseCode(`  ${c.nameplate.toUpperCase()} - ${c.words.join(', ').toUpperCase()} `)).toEqual(c);
     // A word by its first four letters, which no other word shares.
-    expect(parseCode('427 guit suns')).toEqual({ nameplate: 427, words: ['guitar', 'sunset'] });
-    expect(parseCode('427-guitar')).toBeNull();
-    expect(parseCode('0-guitar-sunset')).toBeNull();
-    expect(parseCode('427-guitar-zzzz')).toBeNull();
+    expect(parseCode('mapl-guit-suns')).toEqual({ nameplate: 'maple', words: ['guitar', 'sunset'] });
+    expect(parseCode('maple guitar')).toBeNull();
+    expect(parseCode('427 guitar sunset')).toBeNull();
+    expect(parseCode('maple guitar zzzz')).toBeNull();
   });
 });
 
@@ -54,7 +54,7 @@ describe('pairing', () => {
   it('hands over an identity too, typed loosely', async () => {
     const offer = offerPairing('identity', identity, { bootstrap: bootstrap() });
     await offer.ready;
-    const typed = offer.code.replace(/-/g, ' ').toUpperCase();
+    const typed = offer.code.replace(/ /g, '-').toUpperCase();
     expect(await redeemPairing(typed, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'identity', line: identity });
     expect(await offer.done).toBe('paired');
   }, 40_000);

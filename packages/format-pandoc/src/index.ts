@@ -9,7 +9,7 @@ import { pandocReferences } from './references.js';
 import { pandocHeader } from './header.js';
 import { markdownProse } from './prose.js';
 
-export { pandocMarks, pandocNodes, safeUrl } from './schema.js';
+export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, pandocMarks, pandocNodes, safeUrl } from './schema.js';
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
 export { pandocTitle } from './title.js';
 export { pandocReferences } from './references.js';
@@ -57,8 +57,9 @@ export const DOCUMENT_ICON: FileIcon = {
  * is math within its paragraph, and no longer takes in the rest of the file (0136).
  * 6: a table's cells have prosemirror-tables' spans (always 1), and a pipe table's
  * short rows are read as wide as the rest (0159).
+ * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0179).
  */
-export const PANDOC_VERSION = 6;
+export const PANDOC_VERSION = 7;
 
 export const pandocNodeViews: Record<string, NodeViewHint> = {
   code_block: { kind: 'code', languageAttr: 'info' },
@@ -67,6 +68,7 @@ export const pandocNodeViews: Record<string, NodeViewHint> = {
   math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
   raw_inline: { kind: 'atom', attr: 'text', className: 'raw-inline' },
   citation: { kind: 'atom', attr: 'text', className: 'citation' },
+  doc_link: { kind: 'atom', attr: 'id', className: 'doc-link', prefix: 'doc:' },
   math_inline: { kind: 'atom', attr: 'tex', className: 'math-inline', prefix: '$', suffix: '$' },
   // Footnotes, inline notes and their references are drawn by the editor module (./editor/notes.ts).
 };

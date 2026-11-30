@@ -1,5 +1,6 @@
 import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
 import type { ParsedDocument } from '@kuraa/kernel';
+import { DOC_SCHEME, documentIdOf } from './schema.js';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmTable } from 'micromark-extension-gfm-table';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
@@ -894,6 +895,9 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       case 'link': {
         const src = slice(node);
         const link = m.link!.create({ href: node.url, title: node.title ?? null, auto: src.startsWith('<') });
+        // A document by its id (0179), `<doc:k7f3q2>`: one piece, drawn as the document's title.
+        const docId = link.attrs.auto && n.doc_link && node.url.startsWith(DOC_SCHEME) ? documentIdOf(node.url) : null;
+        if (docId && src === `<${node.url}>`) return [n.doc_link!.create({ id: docId }, null, marks)];
         // An autolink's text is its address as written: nothing in it is a subscript, a citation or a command (0136).
         if (link.attrs.auto) return text((node.children ?? []).map((c) => String(c.value ?? '')).join(''), link.addToSet(marks));
         return sub(link);

@@ -108,5 +108,8 @@ app, signed in at once with no passkey made; recovering on one, the passkey aske
 out leaves none; at a library's computer, approved from the app, in at once, Settings saying so, and
 nothing kept.
 
-Seen while testing, not changed here: with a page holding a room open through a seat, the server took
-minutes to close (the test now closes its pages first).
+Seen while testing, and fixed: with a browser's page open, the server took minutes to close (a nightly
+update's restart held up with it). Its web side waited for every browser connection to end (`server.close`)
+before ending them (`closeAllConnections`), where the hub ended them first; now it ends them first too, as
+does the port 80 redirect. `signin.spec.ts` closes the server with its pages still open, in under ten
+seconds.

@@ -160,7 +160,10 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
     onChange: (fn) => void listeners.push(fn),
     close: async () => {
       clearInterval(timer);
-      await new Promise<void>((done) => http.close(() => done()));
+      // Its connections ended now, not waited for (a browser keeps one open).
+      const closed = new Promise<void>((done) => http.close(() => done()));
+      http.closeAllConnections();
+      await closed;
     },
   };
 }

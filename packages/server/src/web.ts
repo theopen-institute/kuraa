@@ -126,8 +126,12 @@ export class Web {
   async close(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     for (const s of this.sockets) s.destroy();
-    await new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
-    this.server?.closeAllConnections?.();
+    // Every connection ended now, not waited for: a browser's page keeps its own open (kept alive, and requests passed
+    // on to a seat), and close() alone waits for them to end, which took minutes with a page open (a nightly update's
+    // restart, held up). The seats, closed after this, keep what their rooms had.
+    const closed = new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
+    this.server?.closeAllConnections();
+    await closed;
   }
 
   /** Codes, questions and counts gone stale. */

@@ -200,9 +200,11 @@ test('someone with only a browser joins from a link, and someone with the app ap
     const shared = await kept(library);
     expect([...shared.keys, ...shared.databases].filter((k) => k.startsWith('kuraa@') || k.startsWith('kuraa:'))).toEqual([]);
   } finally {
-    // The pages first: a room still open in one holds its seat's hub from stopping.
-    for (const c of browser.contexts()) await c.close();
+    // With its pages still open (a room among them): the server closes at once all the same (it took minutes, its
+    // web side waiting for the browsers' connections to end).
+    const closing = Date.now();
     await server.close();
+    expect(Date.now() - closing).toBeLessThan(10_000);
     await a.close();
     await testnet.destroy();
   }

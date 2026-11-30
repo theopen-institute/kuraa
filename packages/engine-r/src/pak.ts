@@ -11,6 +11,7 @@
 // the image lacks them. A file whose sum is not the one pinned is never
 // installed: a build that is not is passed over for the source, and a source
 // that is not stops the image's build.
+import { APT_UPDATE } from '@kuraa/run-kit';
 import pins from './pins.json' with { type: 'json' };
 
 const pak = pins.pak as { version: string; source: { file: string; sha256: string }; binaries: Record<string, Record<string, string>> };
@@ -50,7 +51,8 @@ else
     || curl -fsSL -o "$source" "https://cloud.r-project.org/src/contrib/Archive/pak/$source"
   checked "$source"
   if ! command -v curl-config >/dev/null; then
-    apt-get update && apt-get install -y --no-install-recommends libcurl4-openssl-dev && rm -rf /var/lib/apt/lists/*
+    ${APT_UPDATE}
+    apt-get install -y --no-install-recommends libcurl4-openssl-dev && rm -rf /var/lib/apt/lists/*
   fi
   R CMD INSTALL "$source"
 fi

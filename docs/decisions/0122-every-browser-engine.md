@@ -73,8 +73,14 @@ opens to the tests, so that part of it runs in Chromium alone.
 - Spell-checking's own dictionary (*Add to dictionary*) is Chromium's (the desktop app's). The owner:
   *"Spell check should use native tools wherever possible, always. I don't want electron's anyway."*
   A webview has the system's; the Tauri shell is to use it.
-- *Nothing open is a blank document* (`newfile.spec.ts`) fails now and then in a full Chromium run,
-  never on its own: after a reload, nothing has focus (the page itself), with the title there and no
-  dialog open. The editor's "start in the title" (`focusTitle`, `Editor.vue`) gives up for good if
-  the editable title is not there when it looks (it then focuses the view, and says it is done), so
-  a page slow to load can miss it. Not fixed here.
+- *Nothing open is a blank document* (`newfile.spec.ts`) failed now and then (Chromium, then Firefox
+  on CI): after a reload, nothing had focus, with the title there and no dialog open. It was not
+  "start in the title" (`focusTitle`) giving up: the title there was that of the document written
+  in before, open again, not a blank one. That document's tab is kept (it was written in, 0178),
+  and leaving it names its file after its title; the tab followed the new name only once the host
+  answered, so a reload just before that kept it under the old name, which the reloaded page then
+  closed as a file gone, and showed a blank page. The test, written before tabs, expected that blank
+  page, and failed whenever the answer came first. Fixed: the panes kept in the browser have a rename
+  or move not yet answered as made (`renaming`, `keepLayout` in `App.vue`; one refused put back, one
+  cut off unanswered settled by the next file list), so the reloaded page opens the document under its
+  new name either way, as the test now expects; it holds the host's answer until the page has gone.

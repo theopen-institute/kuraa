@@ -1,6 +1,7 @@
 // Document sets' words (0142).
 import type { Op, PropertyType } from './set.js';
 import type { InnateKey } from './innate.js';
+import type { FilterKind } from './values.js';
 
 const n = (x: number) => x.toLocaleString();
 const items = (x: number) => `${n(x)} ${x === 1 ? 'document' : 'documents'}`;
@@ -37,16 +38,23 @@ export const S = {
   clear: (name: string, d: string) => (d ? `Clear ${name}: the set’s default (${d}) again` : `Clear ${name}`),
   saveFailed: (why: string) => `Not saved: ${why}`,
   dragHint: 'Drag to arrange, or press Alt+↑ or Alt+↓ on one: the file tree follows',
-  sortedHint: 'Sorted: choose “Folder order” to arrange them by hand',
+  sortedHint: 'Sorted: choose Sort › Folder order to arrange them by hand',
   // The toolbar.
   filter: 'Filter',
   filters: (x: number) => (x ? `Filter · ${n(x)}` : 'Filter'),
   columns: 'Columns',
-  sortBy: 'Sort',
+  sort: (name: string | null) => (name ? `Sort · ${name}` : 'Sort'),
   folderOrder: 'Folder order',
-  ascending: 'Ascending',
-  descending: 'Descending',
   sortHeader: (name: string) => `Sort by ${name}`,
+  // Sort (0175).
+  sortWord: 'By',
+  sortField: 'Sort by',
+  sortOrder: 'Order',
+  /** Which way a sort goes, as its kind of value reads: ascending, then descending. */
+  orderWords: (kind: FilterKind): [string, string] =>
+    kind === 'date' ? ['Oldest first', 'Newest first'] : kind === 'number' ? ['Lowest first', 'Highest first'] : kind === 'checkbox' ? ['Unchecked first', 'Checked first'] : ['A → Z', 'Z → A'],
+  sortHelp: 'Documents without a value come last either way. Choose Folder order to arrange them by hand again.',
+  folderOrderHelp: 'As arranged: drag a row, or press Alt+↑ or Alt+↓ on one. A column’s heading sorts by it too.',
   // Filters.
   where: 'Where',
   and: 'and',

@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -408,7 +408,17 @@ export class HostApi {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
   }
   newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
-    return this.json<{ note: ReferenceNoteView }>('/api/references/note/new', { method: 'POST', body: JSON.stringify({ item, file, by }) });
+    return this.json<{ note: ReferenceNoteView; linked: string | null }>('/api/references/note/new', { method: 'POST', body: JSON.stringify({ item, file, by }) });
+  }
+  /** Linked documents (0177, step 3): one made from a note, how each stands (kept in step first, `now`), one unlinked. */
+  linkReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
+    return this.json<{ path: string; already?: boolean }>('/api/references/note/link', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+  }
+  async referenceLinks(now = false) {
+    return (await this.json<{ links: ReferenceLinkView[] }>(now ? '/api/references/links/sync' : '/api/references/links', now ? { method: 'POST', body: '{}' } : undefined)).links;
+  }
+  async unlinkReferenceNote(path: string, by: { name: string; email: string }) {
+    await this.json<{ ok: boolean }>('/api/references/links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
   updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
     return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });

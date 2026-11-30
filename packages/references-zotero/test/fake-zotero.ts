@@ -42,6 +42,8 @@ export class FakeZotero {
   readonly refusals: { status: number; headers?: Record<string, string> }[] = [];
   /** What was written, in order: the library, the write token, the objects. */
   readonly posted: { library: string; token: string | null; objects: Record<string, unknown>[] }[] = [];
+  /** What was changed, in order. */
+  readonly patched: { library: string; key: string; since: number; note: string }[] = [];
   private made = 0;
 
   /** Add or change an item, as an edit in Zotero does: the library's version goes up. */
@@ -87,6 +89,20 @@ export class FakeZotero {
       return json({ key: this.key, userID: this.userID, username: 'ana', access: { user: this.access, groups } });
     }
     if (path === `/users/${this.userID}/groups`) return json(this.groups.map((g) => ({ id: g.id, data: { name: g.name } })), { 'total-results': String(this.groups.length) });
+    // Writing: an item changed, only if it is still at the version said (else 412).
+    if ((init?.method ?? 'GET') === 'PATCH') {
+      const pm = /^\/((?:users|groups)\/\d+)\/items\/(\w+)$/.exec(path);
+      const item = pm ? this.libraries.get(pm[1]!)?.get(pm[2]!) : undefined;
+      if (!pm || !item) return new Response('Not found', { status: 404 });
+      const may = pm[1]!.startsWith('users/') ? this.access.write : this.groups.some((g) => `groups/${g.id}` === pm[1] && g.write);
+      if (!may) return new Response('Write access denied', { status: 403 });
+      const since = Number(headers.get('if-unmodified-since-version'));
+      if (item.version > since) return new Response(null, { status: 412, headers: { 'last-modified-version': String(this.version) } });
+      const change = JSON.parse(String(init?.body)) as { note?: string };
+      this.patched.push({ library: pm[1]!, key: pm[2]!, since, note: change.note ?? '' });
+      this.put(pm[1]!, { ...item, ...(change.note !== undefined ? { note: change.note } : {}) });
+      return new Response(null, { status: 204, headers: { 'last-modified-version': String(this.version) } });
+    }
     // Writing: new items, where the key may write in that library.
     if ((init?.method ?? 'GET') === 'POST') {
       const pm = /^\/((?:users|groups)\/\d+)\/items$/.exec(path);

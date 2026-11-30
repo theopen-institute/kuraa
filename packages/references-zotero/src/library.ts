@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
-import { markdownToNote, noteTitle, noteToMarkdown } from './note.js';
+import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js';
 
 /** How many items one request fetches: the most Zotero gives. */
 const BATCH = 50;
@@ -357,13 +357,33 @@ export class ZoteroLibrary implements ReferenceLibrary {
     const k = (await this.load()).items[id.slice(prefix.length)];
     if (!k || k.t !== 'note' || typeof k.n !== 'string') return null;
     const read = noteToMarkdown(k.n, keyOf);
+    // Whether it goes to a document and back unchanged: its citations named back by the keys `keyOf` gave them.
+    const byKey = new Map(read.cites.map((uri) => [keyOf(uri), uri] as const).filter((e): e is [string, string] => !!e[0]));
+    const trip = roundTrip(k.n, keyOf, { uriOf: (key) => byKey.get(key) ?? null });
     return {
       note: { id, parent: k.p ? this.address(k.p) : null, title: noteTitle(k.n), version: k.v },
       markdown: read.markdown,
       shown: read.shown,
       cites: read.cites,
       lost: read.lost,
+      why: trip.why,
     };
+  }
+
+  async updateNote(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }> {
+    const prefix = `http://zotero.org/${this.library}/items/`;
+    if (!id.startsWith(prefix)) throw new Error('That note is not in this library.');
+    const key = id.slice(prefix.length);
+    const written = markdownToNote(markdown, w);
+    if (written.cannot.length) return { cannot: written.cannot };
+    // Nothing sent that would change nothing: the note as the copy has it at that version, the same.
+    const k = (await this.load()).items[key];
+    if (k?.v === version && k.n === written.html) return { version };
+    const r = await this.api.patch(`/${this.library}/items/${key}`, { note: written.html }, version);
+    if (r.status === 412) return { changed: true };
+    // The copy brought up to date, so it holds the note as Zotero has it now.
+    await this.update().catch(() => undefined);
+    return { version: r.version ?? (await this.load()).items[key]?.v ?? version };
   }
 
   async addNote(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }> {

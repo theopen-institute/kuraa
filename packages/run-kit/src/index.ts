@@ -785,6 +785,11 @@ export interface ReferenceNoteRead {
   cites: string[];
   /** What it holds that a document cannot hold the same, in words; none where it comes through whole. */
   lost: string[];
+  /**
+   * Why it cannot be kept in step with a document both ways (0177, step 3: linking), in words: what is lost, what
+   * would not go back, or a conversion that does not come back the same; none where it can be.
+   */
+  why?: string[];
 }
 
 /** How a document's citations are named at a source, for a note written from it (0177, step 3). */
@@ -837,6 +842,13 @@ export interface ReferenceLibrary {
    * credential that may not write). Absent in a source written before it.
    */
   addNote?(parent: string | null, markdown: string, w: ReferenceNoteWriting): Promise<{ note: ReferenceNote } | { cannot: string[] }>;
+  /**
+   * A note changed at the source to `markdown` (0177, step 3: a linked document kept in step), only if it is still
+   * at `version`: its new version; `changed` where it changed meanwhile (nothing written: merge, and send again);
+   * `cannot` where the text holds what a note cannot (nothing written). Nothing is sent that would change nothing.
+   * Throws, in words, where the source refuses it. Absent in a source written before it.
+   */
+  updateNote?(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }>;
   close(): void;
 }
 

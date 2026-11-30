@@ -54,7 +54,15 @@ export class ZoteroApi {
     return this.send<T>('POST', new URL(this.base + path), { 'Content-Type': 'application/json', ...headers }, JSON.stringify(body));
   }
 
-  private async send<T>(method: 'GET' | 'POST', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {
+  /**
+   * PATCH an object (0177, step 3: a note changed), only if it is still at `version` (If-Unmodified-Since-Version):
+   * 412 is an answer, not an error (it changed meanwhile), as 204 is (done, the new version in `version`).
+   */
+  patch(path: string, body: unknown, version: number): Promise<Answer<null>> {
+    return this.send<null>('PATCH', new URL(this.base + path), { 'Content-Type': 'application/json', 'If-Unmodified-Since-Version': String(version) }, JSON.stringify(body));
+  }
+
+  private async send<T>(method: 'GET' | 'POST' | 'PATCH', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.backoffUntil - Date.now();
       if (wait > 0) await this.sleep(wait);
@@ -79,7 +87,7 @@ export class ZoteroApi {
       const version = r.headers.get('last-modified-version');
       const total = r.headers.get('total-results');
       const meta = { status: r.status, version: version === null ? null : Number(version), total: total === null ? null : Number(total) };
-      if (r.status === 304) return { ...meta, body: null as T };
+      if (r.status === 304 || r.status === 204 || (r.status === 412 && method === 'PATCH')) return { ...meta, body: null as T };
       if (!r.ok) throw new Error(await problem(r, method));
       return { ...meta, body: (await r.json()) as T };
     }

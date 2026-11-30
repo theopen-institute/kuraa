@@ -150,9 +150,11 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
   const files = strip.getByTestId('sidebar-view:files:files');
   const search = strip.getByTestId('sidebar-view:search');
   // The file tree first, Search after it; the file tree shown.
-  await expect(strip.getByRole('tab')).toHaveCount(2);
+  // Then the other components' views: the Library (0177), on by default.
+  await expect(strip.getByRole('tab')).toHaveCount(3);
   await expect(strip.getByRole('tab').nth(0)).toHaveAccessibleName('Files');
   await expect(strip.getByRole('tab').nth(1)).toHaveAccessibleName('Search');
+  await expect(strip.getByRole('tab').nth(2)).toHaveAccessibleName('Library');
   await expect(files).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId(`file:${path}`)).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);

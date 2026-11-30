@@ -29,6 +29,8 @@ const ITEMS = [
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
 const NOTE = 'http://refs.test/items/NOTE';
+/** The note as Zotero has it now: its text where changed (else made from the workspace's keys), its version, what was sent to it. */
+const NOTE_NOW: { text: string | null; version: number; sent: string[] } = { text: null, version: 9, sent: [] };
 /** What the test source was asked to add as notes. */
 const ADDED: { library: string; parent: string | null; markdown: string; okafor: string | null; data: unknown }[] = [];
 /** The group's: one item. */
@@ -78,8 +80,18 @@ function testSource(): ReferenceSource {
         async note(id, keyOf) {
           if (library !== 'lib/1' || id !== NOTE) return null;
           const key = keyOf(ITEMS[1]!.id);
-          const markdown = `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.\n`;
-          return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: 9 }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [] };
+          const markdown = NOTE_NOW.text ?? `# Reading notes\n\nAs argued ${key ? `[@${key}]` : '(Okafor, 2020)'}.\n`;
+          return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: NOTE_NOW.version }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [], why: [] };
+        },
+        // A note changed, as Zotero does: only if it is still at the version said.
+        async updateNote(id, markdown, version) {
+          if (id !== NOTE) throw new Error('no such note');
+          if (markdown.includes('[^')) return { cannot: ['a footnote'] };
+          if (version !== NOTE_NOW.version) return { changed: true };
+          NOTE_NOW.text = markdown;
+          NOTE_NOW.version++;
+          NOTE_NOW.sent.push(markdown);
+          return { version: NOTE_NOW.version };
         },
         // A new note: what it was asked to add, and how its citations were named; refused where a note cannot hold it.
         async addNote(parent, markdown, w) {
@@ -106,6 +118,7 @@ describe('reference libraries on a host', () => {
   const search = async (q: string, file = '') => (await api(`/api/references/search?q=${q}${file ? `&file=${file}` : ''}`)).json() as Promise<Found>;
 
   beforeEach(async () => {
+    Object.assign(NOTE_NOW, { text: null, version: 9, sent: [] });
     dir = mkdtempSync(join(tmpdir(), 'kuraa-references-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -267,6 +280,59 @@ describe('reference libraries on a host', () => {
     expect(((await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json()) as { path: string }).path).toBe('notes/reading-notes-2.md');
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
+
+  it('links a document to a note and keeps the two in step both ways: merged, sent only from the version last in step, never what a note cannot hold', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string; why?: string[] }[] }).links;
+    const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
+    const commit = (text: string) => {
+      writeFileSync(join(dir, 'reading-notes.md'), text);
+      git(dir, 'commit', '-q', '-am', 'Edited');
+    };
+
+    // Linked: the note's text the document's, what it cites cited, its address in the header.
+    const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
+    expect(r.path).toBe('reading-notes.md');
+    expect(doc()).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020].\n`);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
+    // Linked again: the document it is linked to, not another.
+    expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
+    expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual([]);
+
+    // Changed in Zotero: merged into the document, committed as from it, credited to who linked it.
+    Object.assign(NOTE_NOW, { text: '# Reading notes\n\nAs argued [@okafor2020].\n\nAdded in Zotero.\n', version: 10 });
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(doc()).toContain('As argued [@okafor2020].\n\nAdded in Zotero.\n');
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/From Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
+    expect(NOTE_NOW.sent).toEqual([]);
+
+    // Changed in the document, once committed: sent, from the version last in step.
+    commit(doc().replace('Added in Zotero.', 'Added in Zotero.\n\nAdded in Kuraa.'));
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nAs argued [@okafor2020].\n\nAdded in Zotero.\n\nAdded in Kuraa.\n']);
+    expect(NOTE_NOW.version).toBe(11);
+
+    // Both changed, in different places: merged, the document written, the merge sent.
+    NOTE_NOW.text = '# Reading notes\n\nAs argued [@okafor2020], at length.\n\nAdded in Zotero.\n\nAdded in Kuraa.\n';
+    NOTE_NOW.version = 12;
+    commit(doc().replace('Added in Kuraa.', 'Added in Kuraa, again.'));
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(doc()).toContain('As argued [@okafor2020], at length.\n\nAdded in Zotero.\n\nAdded in Kuraa, again.\n');
+    expect(NOTE_NOW.text).toBe('# Reading notes\n\nAs argued [@okafor2020], at length.\n\nAdded in Zotero.\n\nAdded in Kuraa, again.\n');
+
+    // What a note cannot hold: not sent, and why; the note as it was.
+    const before = NOTE_NOW.text;
+    commit(`${doc()}\nA footnote.[^1]\n\n[^1]: Here.\n`);
+    expect(await links()).toEqual([expect.objectContaining({ state: 'not-sent', why: ['It holds a footnote, which a note cannot.'] })]);
+    expect(NOTE_NOW.text).toBe(before);
+
+    // Unlinked: the field gone from the header; both stay.
+    expect((await post('/api/references/links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);
+    expect(doc()).not.toContain('zotero-note');
+    expect(await links()).toEqual([]);
+  }, 60_000);
 
   it('adds a new note on an item from a document (it only adds), its title first, its citations by address; refused where it cannot be', async () => {
     await start();

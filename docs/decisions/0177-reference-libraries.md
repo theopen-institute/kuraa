@@ -1,6 +1,6 @@
 # 0177 · Reference libraries
 
-**Status: steps 1 and 2 built, step 3 in part** (citing from Zotero, browsing it in the sidebar, and its notes read, copied into the workspace and added from a document: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built so far*); editing a note in place and linking proposed.
+**Status: steps 1 and 2 built, step 3 in part** (citing from Zotero, browsing it in the sidebar, and its notes read, copied into the workspace, added from a document, and linked to documents kept in step both ways: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built so far*); editing a note in place proposed.
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
@@ -247,7 +247,7 @@ compiles against either.
 
 The owner: *"add drag and drop from the panel, then move on to step 3"*. Built in the order below,
 each its own commit: the conversion, reading, a copy, and the first writing to Zotero, which only adds.
-Editing a note in place and linking, which change what is in Zotero, are still to come.
+Editing a note in place and linking, which change what is in Zotero, came after: linking built (below), editing in place still to come.
 
 - **The conversion** (`@kuraa/references-zotero/note`): a note read into the Pandoc schema by
   ProseMirror's own DOM parser on a DOM of linkedom's, with rules for what Zotero's editor writes
@@ -288,6 +288,54 @@ Editing a note in place and linking, which change what is in Zotero, are still t
   copied with their citations put in the bibliography, a new note from a document), and a browser test
   in every engine (a note read in the Library, opened in the workspace, and the document made a new
   note on its item).
+
+**Then linking, before editing in place.** The owner, after trying the above with their own key:
+*"It all seems to be working. Keep going forward"*. The build order put editing in place first, as
+building every part of writing to Zotero with no git. Built, it would be the riskier: a room that is
+not a file is a change to the host's rooms (3,600 lines, every one of them a file's: loaded from it,
+flushed to it, committed, led by one device), while a linked document is a file like any other. So
+linking came first, its writing (`updateNote`, the version precondition, the merge) the part editing
+in place will share.
+
+And the owner, of a note they had sent to Zotero: *"my "Hi there" note … is now there twice"*. Zotero
+had it once; the workspace had the document twice, the second the copy **Open in the workspace** made
+of the note the first had become. So that button is now **Copy into the workspace**, and **New note
+from this document** links the document to the note it makes: the Library then shows the note
+linked, and opens that document rather than offering a copy.
+
+- **Linking** (`reference-links.ts`): a document's header names its note (`zotero-note: <address>`).
+  **Link into the workspace** on a note makes a document of it (its first heading the title, in the
+  header; what it cites put in the bibliography first), only where the note goes both ways unchanged
+  (`ReferenceNoteRead.why`, from `roundTrip`; else the panel says why, and offers a copy). Linked
+  again, it is the document already linked that opens. **New note from this document** links the
+  document too. **Unlink** takes the field out of the header; the note and the document both stay.
+- **Kept in step** (`syncLinks`) every minute while the host runs (where it manages its person and has
+  a reference source), and on **Sync now**: the libraries brought up to date, then each linked
+  document. A change in the note is merged into the document by the Pandoc format's own three-way
+  merge, against the text last in step, written as an outside change (an open room is told) and
+  committed as *From Zotero: ‹title›*, credited to who linked it. A committed change in the document
+  (only what is committed: what is being typed goes once it is) is sent with the version last in step
+  (`ReferenceLibrary.updateNote`, Zotero's `If-Unmodified-Since-Version`; 412, *changed meanwhile*,
+  is merged at the next round). Nothing is sent that would change nothing (the note's HTML compared),
+  nor what a note cannot hold (the link says what: *It holds a footnote, which a note cannot*), nor a
+  conflict (resolved in the document, then sent). How each link stands is shown on the note in the
+  Library: in step, changes not sent, a conflict, kept in step from another computer, the note gone.
+- **Where the text last in step is kept: on this computer, not in git.** The record says each sync's
+  commit carries a trailer (`Kuraa-Zotero: <note> <version>`), and a change from Zotero is a commit on
+  a branch of its own, merged. That needs commits made by hand with git's plumbing, beside the host's
+  own (signed, permitted, credited, 0174's rules), and empty commits for each send. Built instead: the
+  version and text last in step kept beside the person's key (`references/links/<workspace>.json`,
+  readable only by them), so the computer that linked it keeps it in step, and another says so
+  (*kept in step from another computer*). The same three-way merge, the same precondition, nothing
+  overwritten unseen; what is lost is that another computer cannot take a link over. The trailers stay
+  the way to that, if wanted.
+- **Tests**: a note changed (sent from the version read at, refused and nothing written from one gone
+  by, nothing sent that changes nothing or that a note cannot hold, why a note cannot be linked), the
+  host's (linked with its citations, linked again opening the same; a change in Zotero merged in and
+  committed as from it, credited; one in the document sent from the version last in step; both changed
+  in different places, merged and sent; a footnote not sent, saying why; unlinked), and a browser test
+  in every engine (a note linked into the workspace; a change in Zotero in the document once synced;
+  what is typed here sent once committed).
 
 ### Zotero's notes, in two ways
 
@@ -486,7 +534,7 @@ says why, rather than guessing.
      then editing an existing note. It builds every part of writing to Zotero that linking needs, with
      no git;
    - *Built.* **Open in the workspace**, one way, as a copy (no link);
-   - **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
+   - *Built* (before editing in place, the text last in step kept on this computer: see *Step 3, as built so far*). **linking**, both ways, as above (Zotero as a branch of one file), with **Keep in the workspace
      too…** and **Unlink** between the two ways.
 
    Writing needs a key with write access, which the subpanel says plainly: *This key can change your Zotero

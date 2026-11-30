@@ -47,15 +47,16 @@ import { unportablePath } from './files.js';
 import type { Host } from './host.js';
 import { pathForTitle, relativeTarget } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
+import { keepLink, LINK_FIELD } from './reference-links.js';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
-const refs = (host: Host) => personReferences((m) => host.log(m));
+export const refs = (host: Host) => personReferences((m) => host.log(m));
 
 const NOT_HERE = 'Reference libraries are reached with your own key, only on the computer running this host, while it is not open to the network.';
 
-function personal(host: Host): void {
+export function personal(host: Host): void {
   if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
 }
 
@@ -66,7 +67,7 @@ function sourceOf(host: Host, id: unknown) {
 }
 
 /** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings. */
-function bibliographyPath(host: Host, file: string): string {
+export function bibliographyPath(host: Host, file: string): string {
   const path = host.relPath(file);
   if (!/\.json$/i.test(path)) throw new HttpError(400, 'Entries are added to a CSL JSON bibliography (a .json file)');
   if (/^(\.kuraa|\.git)(\/|$)/.test(path)) throw new HttpError(400, `${path} is not a bibliography`);
@@ -76,7 +77,7 @@ function bibliographyPath(host: Host, file: string): string {
 }
 
 /** The text of a workspace file, or null if there is none. Never through a link (0037). */
-async function textOf(host: Host, path: string): Promise<string | null> {
+export async function textOf(host: Host, path: string): Promise<string | null> {
   if (!existsSync(host.resolvePath(path))) return null;
   return (await readWorkspaceFile(host.dir, path)).toString('utf8');
 }
@@ -100,7 +101,7 @@ async function onLibrary(host: Host, source: string | null, library: string | nu
 // ---------------------------------------------------------------------------
 // What the workspace cites (step 2): the entries of its CSL JSON files that say where they came from
 
-interface Cited {
+export interface Cited {
   file: string;
   key: string;
   source: string;
@@ -115,7 +116,7 @@ const citedCache = new Map<string, { stamp: string; cited: Cited[] }>();
 const BIBLIOGRAPHY_MAX = 8 * 1024 * 1024;
 
 /** Every entry in the workspace's CSL JSON files cited from a source (`custom.<source>`), by file. */
-async function citedIn(host: Host): Promise<Cited[]> {
+export async function citedIn(host: Host): Promise<Cited[]> {
   const sources = [...host.referenceSources.keys()];
   const out: Cited[] = [];
   for (const path of await host.listFiles()) {
@@ -154,7 +155,7 @@ function sameEntry(a: unknown, b: unknown): boolean {
 }
 
 /** An item from whichever library switched on has it. */
-async function findItem(libs: Awaited<ReturnType<ReturnType<typeof refs>['onOpened']>>, id: string, source?: string) {
+export async function findItem(libs: Awaited<ReturnType<ReturnType<typeof refs>['onOpened']>>, id: string, source?: string) {
   for (const l of libs) {
     if (source && l.source.id !== source) continue;
     const item = await l.lib.item(id);
@@ -486,7 +487,20 @@ export const referenceRoutes: Route[] = [
     }
     const r = await l.lib.addNote(found.item.id, markdown, { uriOf: (key) => byKey.get(key)?.id ?? null, itemData: (uri) => data.get(uri) });
     if ('cannot' in r) throw new HttpError(422, `Not sent to ${l.source.label}: the document holds what a note cannot: ${r.cannot.join('; ')}.`);
-    send(res, 200, { note: r.note });
+    // The document linked to the note made from it: the two kept in step, and the Library opens it rather than a copy.
+    const by = personOf(b.by);
+    const linked = !host.peers || (await host.peers.access(path)).canWrite;
+    if (linked) {
+      await host.serial(async () => {
+        await host.requireWritable();
+        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id }))) return null;
+        return host.commitPaths([path], `Link ${path} to a new note in ${l.source.label}`, by && by.email ? [by] : []);
+      });
+      const keys = new Map((await citedIn(host)).map((c) => [c.id, c.key]));
+      const read = await l.lib.note?.(r.note.id, (uri) => keys.get(uri) ?? null);
+      await keepLink(host, r.note.id, { version: read?.note.version ?? r.note.version, base: read?.markdown ?? markdown, titled: !!title, ...(by?.email ? { by: { name: by.name, email: by.email } } : {}) });
+    }
+    send(res, 200, { note: r.note, linked: linked ? path : null });
   }),
 
   route('POST', '/api/references/note/copy', async ({ host, req, res }) => {

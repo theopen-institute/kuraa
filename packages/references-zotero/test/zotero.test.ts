@@ -257,6 +257,49 @@ describe('a new note (0177, step 3: it only adds)', () => {
   });
 });
 
+describe('a note changed (0177, step 3: linking)', () => {
+  const open = () => zoteroSource({ base: 'https://zotero.test', fetch: z.fetch, sleep: noWait }).open(z.key, 'users/4242', ctx());
+  const NOTE = 'http://zotero.org/users/4242/items/NOTE0001';
+  const w = { uriOf: () => null };
+  const setup = async () => {
+    z.access.write = true;
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: '<div data-schema-version="8">\n<h1>Notes</h1>\n<p>First.</p>\n</div>' });
+    const lib = open();
+    await lib.update();
+    return lib;
+  };
+
+  it('says whether a note can be kept in step with a document, and why not', async () => {
+    const lib = await setup();
+    expect((await lib.note!(NOTE, () => null))!.why).toEqual([]);
+    z.put('users/4242', { key: 'NOTE0002', itemType: 'note', parentItem: 'AAAA1111', note: '<div data-schema-version="8"><p style="text-align: center">Centred.</p></div>' });
+    await lib.update();
+    expect((await lib.note!('http://zotero.org/users/4242/items/NOTE0002', () => null))!.why).toEqual(['aligned or indented paragraphs']);
+  });
+
+  it('is sent only from the version it was read at; changed meanwhile, nothing is written', async () => {
+    const lib = await setup();
+    const at = (await lib.note!(NOTE, () => null))!.note.version;
+    const r = await lib.updateNote!(NOTE, '# Notes\n\nFirst.\n\nSecond.\n', at, w);
+    expect('version' in r && r.version).toBeGreaterThan(at);
+    expect(z.patched).toEqual([{ library: 'users/4242', key: 'NOTE0001', since: at, note: '<div data-schema-version="8">\n<h1>Notes</h1>\n<p>First.</p>\n<p>Second.</p>\n</div>' }]);
+    // The copy holds it as Zotero now has it.
+    expect((await lib.note!(NOTE, () => null))!.markdown).toBe('# Notes\n\nFirst.\n\nSecond.\n');
+    // From a version gone by: refused, nothing written.
+    expect(await lib.updateNote!(NOTE, '# Notes\n\nOther.\n', at, w)).toEqual({ changed: true });
+    expect(z.patched).toHaveLength(1);
+  });
+
+  it('sends nothing that would change nothing, nor what a note cannot hold', async () => {
+    const lib = await setup();
+    const at = (await lib.note!(NOTE, () => null))!.note.version;
+    expect(await lib.updateNote!(NOTE, '# Notes\n\nFirst.\n', at, w)).toEqual({ version: at });
+    expect(await lib.updateNote!(NOTE, 'A note.[^1]\n\n[^1]: Here.\n', at, w)).toEqual({ cannot: ['a footnote'] });
+    expect(z.patched).toEqual([]);
+  });
+});
+
 describe('an item’s own citation key', () => {
   it('is Zotero’s field, else Better BibTeX’s line in Extra, else none', () => {
     expect(ownCitationKey({ citationKey: 'smith2020' })).toBe('smith2020');

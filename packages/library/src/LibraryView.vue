@@ -9,7 +9,7 @@
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
-import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteReadView, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import { S } from './strings.js';
 
@@ -205,7 +205,8 @@ async function newNote(item: string) {
   adding.value = true;
   try {
     const r = await refs!.newNote(item, path);
-    props.ctx.notify(S.noteAdded(r.note.title || S.untitledNote), 'info');
+    props.ctx.notify(r.linked ? S.noteAddedLinked(r.note.title || S.untitledNote, r.linked) : S.noteAdded(r.note.title || S.untitledNote), 'info');
+    void loadLinks();
     if (selected.value === item) notes.value = (await refs!.notes(item)).notes;
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
@@ -302,13 +303,63 @@ const offFiles = props.ctx.onChange(() => {
   filesTimer = setTimeout(() => {
     void loadCited();
     void loadItems();
+    void loadLinks();
   }, 500);
 });
 const offRefs = refs?.onChange(() => void loadSources()) ?? (() => undefined);
 onMounted(() => {
   void loadSources();
   void loadCited();
+  void loadLinks();
 });
+
+// ── Documents linked to notes (step 3): kept in step both ways by the host
+
+const links = shallowRef<ReferenceLinkView[]>([]);
+const linking = ref(false);
+const syncing = ref(false);
+const linkOf = (note: string) => links.value.find((l) => l.note === note) ?? null;
+
+async function loadLinks(now = false) {
+  if (!refs) return;
+  try {
+    links.value = await refs.links(now);
+  } catch (e) {
+    if (now) props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  }
+}
+
+async function linkNote(id: string) {
+  linking.value = true;
+  try {
+    const r = await refs!.linkNote(id, folderOpen());
+    await loadLinks();
+    props.ctx.openFile(r.path);
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    linking.value = false;
+  }
+}
+
+async function syncNow() {
+  syncing.value = true;
+  try {
+    await loadLinks(true);
+  } finally {
+    syncing.value = false;
+  }
+}
+
+async function unlink(path: string) {
+  try {
+    await refs!.unlink(path);
+    await loadLinks();
+    props.ctx.notify(S.unlinked(path), 'info');
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  }
+}
 onBeforeUnmount(() => {
   offFiles();
   offRefs();
@@ -418,10 +469,24 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
                         <!-- Drawn by the host from the Markdown's own schema: nothing of the note's HTML. -->
                         <!-- eslint-disable-next-line vue/no-v-html -->
                         <div class="library-note-text" data-testid="library-note-text" v-html="noteRead.shown" />
-                        <p v-if="noteRead.lost.length" class="muted">{{ S.copyLeaves(noteRead.lost) }}</p>
-                        <div class="library-actions">
-                          <button type="button" :disabled="copying" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
+                        <!-- Linked to a document of the workspace: how the two stand, and that document opened. -->
+                        <div v-if="linkOf(n.id)" class="library-link-state" data-testid="library-linked">
+                          <p>{{ S.linkedTo(linkOf(n.id)!.path) }} <span :class="`library-state-${linkOf(n.id)!.state}`" data-testid="library-link-state">{{ S.linkState[linkOf(n.id)!.state] }}</span></p>
+                          <p v-for="w in linkOf(n.id)!.why ?? []" :key="w" class="muted">{{ w }}</p>
+                          <div class="library-actions">
+                            <button type="button" class="primary" data-testid="library-linked-open" @click="ctx.openFile(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
+                            <button type="button" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>
+                            <button type="button" class="library-link" data-testid="library-unlink" @click="unlink(linkOf(n.id)!.path)">{{ S.unlink }}</button>
+                          </div>
                         </div>
+                        <template v-else>
+                          <p v-if="noteRead.lost.length" class="muted">{{ S.copyLeaves(noteRead.lost) }}</p>
+                          <p v-if="noteRead.why?.length" class="muted" data-testid="library-cannot-link">{{ S.cannotLink(noteRead.why) }}</p>
+                          <div class="library-actions">
+                            <button type="button" class="primary" :disabled="linking || !!noteRead.why?.length" :title="S.linkTitle" data-testid="library-note-link" @click="linkNote(n.id)">{{ S.linkNote }}</button>
+                            <button type="button" :disabled="copying" :title="S.copyTitle" data-testid="library-note-copy" @click="copyNote(n.id)">{{ S.copyNote }}</button>
+                          </div>
+                        </template>
                       </template>
                       <p v-else class="muted">{{ S.loading }}</p>
                     </div>
@@ -508,5 +573,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
 .library-note-text :is(ul, ol) { padding-left: 18px; }
 .library-note-text pre { white-space: pre-wrap; }
 .library-note-text .bracketed-span { background: var(--accent-soft); border-radius: 2px; }
+.library-link-state p { margin: 0 0 4px; }
+.library-state-not-sent, .library-state-conflict, .library-state-gone, .library-state-problem { color: var(--warn, #b45309); }
 .library-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: 12px; }
 </style>

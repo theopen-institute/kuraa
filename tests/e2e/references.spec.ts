@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
-import { markdownToNote, noteToMarkdown } from '../../packages/references-zotero/src/note.js';
+import { markdownToNote, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
 import { openComponents } from './settings.js';
 
 const KEY = 'good-key-1234';
@@ -29,6 +29,8 @@ const NOTE_ID = 'http://refs.test/items/NOTE';
 /** The notes Zotero would have been sent. */
 const ADDED_NOTES: { parent: string | null; html: string }[] = [];
 const NOTE_HTML = `<div data-schema-version="9"><h1>Reading notes</h1><p>On <strong>refuge</strong>, as <span class="citation" data-citation="${encodeURIComponent(JSON.stringify({ citationItems: [{ uris: ['http://refs.test/items/OKAF'], locator: '12', label: 'page' }], properties: {} }))}">(Okafor, 2020, p. 12)</span> says.</p></div>`;
+/** The note as Zotero has it now, changed by linking or by the test. */
+const ZOTERO_NOTE = { html: NOTE_HTML, version: 4 };
 const LIBRARIES = [
   { id: 'lib/1', name: 'My Library', read: true, notes: true, write: true },
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
@@ -65,8 +67,19 @@ const source: ReferenceSource = {
       async notes(item) { return library === 'lib/1' && item === MINE[0]!.id ? [{ id: NOTE_ID, parent: item, title: 'Reading notes', version: 4 }] : []; },
       async note(id, keyOf) {
         if (library !== 'lib/1' || id !== NOTE_ID) return null;
-        const read = noteToMarkdown(NOTE_HTML, keyOf);
-        return { note: { id, parent: MINE[0]!.id, title: 'Reading notes', version: 4 }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost };
+        const read = noteToMarkdown(ZOTERO_NOTE.html, keyOf);
+        const byKey = new Map(read.cites.map((u) => [keyOf(u), u] as const).filter((e): e is [string, string] => !!e[0]));
+        const trip = roundTrip(ZOTERO_NOTE.html, keyOf, { uriOf: (k) => byKey.get(k) ?? null });
+        return { note: { id, parent: MINE[0]!.id, title: 'Reading notes', version: ZOTERO_NOTE.version }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost, why: trip.why };
+      },
+      // A note changed, as Zotero does: only from the version it is at, through the real conversion.
+      async updateNote(id, markdown, version, w) {
+        const written = markdownToNote(markdown, w);
+        if (written.cannot.length) return { cannot: written.cannot };
+        if (version !== ZOTERO_NOTE.version) return { changed: true };
+        ZOTERO_NOTE.html = written.html;
+        ZOTERO_NOTE.version++;
+        return { version: ZOTERO_NOTE.version };
       },
       // A new note, written through the real conversion: what Zotero would have been sent.
       async addNote(parent, markdown, w) {
@@ -274,4 +287,44 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   expect(ADDED_NOTES[0]!.parent).toBe('http://refs.test/items/HALL');
   expect(ADDED_NOTES[0]!.html).toMatch(/^<div data-schema-version="8"[^>]*>\n<h1>Reading notes<\/h1>\n<p>On <strong>refuge<\/strong>, as <span class="citation" data-citation="/);
   expect(decodeURIComponent(/data-citation="([^"]+)"/.exec(ADDED_NOTES[0]!.html)![1]!)).toContain('"uris":["http://refs.test/items/OKAF"],"locator":"12","label":"page"');
+});
+
+test('a note linked into the workspace, kept in step both ways: a change in Zotero comes in, one typed here goes back (step 3)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
+  await hall.getByRole('button', { name: /Hall/ }).click();
+  const note = hall.getByTestId('library-note:http://refs.test/items/NOTE');
+  await note.getByRole('button', { name: /Reading notes/ }).click();
+
+  // Linked: a document of its own (beside the copy made before), its header naming the note; opened.
+  await note.getByTestId('library-note-link').click();
+  const file = join(dir, 'reading-notes-2.md');
+  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`zotero-note: ${NOTE_ID}`);
+  await expect(page.getByTestId('editor')).toContainText('refuge');
+  await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
+  await expect(note.getByTestId('library-link-state')).toHaveText('in step');
+
+  // Changed in Zotero: in the document once kept in step.
+  ZOTERO_NOTE.html = ZOTERO_NOTE.html.replace('</div>', '<p>Added in Zotero.</p></div>');
+  ZOTERO_NOTE.version++;
+  await note.getByTestId('library-sync').click();
+  await expect.poll(() => readFileSync(file, 'utf8')).toContain('Added in Zotero.');
+  await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
+
+  // Typed here: sent to Zotero once committed.
+  const added = page.getByTestId('editor').locator('p', { hasText: 'Added in Zotero.' });
+  await added.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' And in Kuraa.');
+  await expect(added).toHaveText('Added in Zotero. And in Kuraa.');
+  await expect.poll(async () => {
+    await note.getByTestId('library-sync').click();
+    return ZOTERO_NOTE.html;
+  }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
+  await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 });

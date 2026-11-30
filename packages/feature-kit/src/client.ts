@@ -646,6 +646,17 @@ export interface ReferenceNoteReadView {
   shown: string;
   cites: string[];
   lost: string[];
+  /** Why it cannot be kept in step with a document both ways (linked), in words; none where it can. */
+  why?: string[];
+}
+
+/** A document linked to a note, and how it stands (0177, step 3). */
+export interface ReferenceLinkView {
+  path: string;
+  note: string;
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  why?: string[];
+  at?: string;
 }
 
 /** An entry of the workspace's bibliography cited from a library. */
@@ -689,7 +700,13 @@ export interface ReferenceService {
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */
   copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
   /** A new note on an item, made from a document (it only adds): rejects, saying why, where the key may not write or the document holds what a note cannot. */
-  newNote(item: string, path: string): Promise<{ note: ReferenceNoteView }>;
+  newNote(item: string, path: string): Promise<{ note: ReferenceNoteView; linked: string | null }>;
+  /** A document made from a note and linked to it, kept in step both ways (0177, step 3); the one already linked to it, if there is one. Rejects, saying why, where the note cannot be kept in step. */
+  linkNote(id: string, folder?: string): Promise<{ path: string; already?: boolean }>;
+  /** The workspace's documents linked to notes, and how each stands; with `now`, kept in step first. */
+  links(now?: boolean): Promise<ReferenceLinkView[]>;
+  /** A document unlinked from its note: the field taken out of its header; both stay. */
+  unlink(path: string): Promise<void>;
   /** Be told when the person's keys or libraries change (in Settings). Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

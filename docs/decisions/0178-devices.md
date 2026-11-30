@@ -181,9 +181,11 @@ Zotero refuses a stale version. So reading the tablet's files needs no Python (r
 our own: an established library over code of our own, as everywhere.
 
 Three things in rmapi-js are worked around, each with what the spike saw (below): its listing of a
-large library sometimes never finishes; its `getHighlightPages` misses a Paper Pro's highlights; and its
-page parser is reached only through `getRmPages`. Each is to be reported upstream, with the owner's
-leave, and the component's own tests cover them.
+large library sometimes never finishes, so the component lists the library itself; its
+`getHighlightPages` misses a Paper Pro's highlights, so step 2 reads them from the page's scene; and its
+page parser is reached only through `getRmPages` (and needs a polyfill only another of its modules
+loads). Each is to be reported upstream, with the owner's leave: `spikes/remarkable/mwe` reproduces
+them against a stand-in for the cloud, no account needed, with drafts of the issues.
 
 The risk is upkeep, not difficulty. The protocol is reverse-engineered, and reMarkable has changed it
 without notice: schema 4 broke clients for months. So the component fails in words, never guesses,
@@ -343,16 +345,23 @@ On 2026-11-30, with the owner's reMarkable Paper Pro and account, by `spikes/rem
 6. **`listen`** told of each sync of the tablet as it happened (three in the minute the owner synced),
    and did not drop in the 25 minutes it ran.
 7. **rmapi-js's listing sometimes never finishes**: one run in three, on this library, left a
-   promise unsettled with nothing else to wait on, so Node simply ended. Each listing is given a time
-   limit and tried again, and the component keeps its folder's id rather than looking for it each
-   time.
+   promise unsettled, and Node simply ended. Looked into after step 1: `listItems` asks for every
+   item's files at once (530–600 requests in flight for 397 items) and gives no request a time limit;
+   on reMarkable's cloud one request (its headers or its body) stalls in about half of all listings (3
+   of 6). With at most 16 requests at once, 0 of 6 (about 45 s each); with at most 64, 0 of 6, as fast as
+   with none (13–21 s). A cloud of our own, which never stalls, does not reproduce it (15 of 15). So the
+   component lists the library itself: the list of items, then each item's metadata, at most 32 at once,
+   each with a time limit and tried again (the owner's library, from nothing kept, in about 20 s, three
+   times of three; with the copy kept, 3 s).
 8. **Recorded for the tests**: the document as the cloud holds it (its page list, its PDF, the `.rm`
    files of a page with highlights, an underline, a circle, an arrow and a margin note, and of a page
-   added on the tablet). It is the owner's handwriting, so it is kept out of git until they say which
-   of it may be a test's.
+   added on the tablet, written on and typed on: *Here*, read back from its text). The owner: *"Yes, you
+   may use those recorded marks as test files."* They go into the component's tests with step 2.
+   What the owner called page 2 is the page they added, the tablet's second: its ink and its text were
+   read from the first; the PDF's own second page holds no marks.
 
-**Still to find out**, before or during step 1: whether writing while zoomed changes the units (no
-page was marked zoomed); a page of another size (A4), and the Paper Pro Move (9:16), to confirm the
+**Still to find out**, before step 3: whether writing while zoomed changes the units (not yet told apart
+in what was recorded); a page of another size (A4), and the Paper Pro Move (9:16), to confirm the
 units follow the page fitted to the screen's width; what an account without Connect keeps, and for how
 long; and a notebook's files, for captures.
 

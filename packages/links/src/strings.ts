@@ -8,6 +8,11 @@ export const S = {
   opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
   missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
   loading: 'Looking for the document…',
+  /** Linked from: the documents that link to the open one. */
+  linkedFrom: 'Linked from',
+  noneLinks: 'No document links to this one.',
+  noDocument: 'Open a document to see what links to it.',
+  looking: 'Looking…',
   /** The `[[` list. */
   noMatch: 'No document by that name',
   byPath: (title: string) => `Linked to ${q(title)} by where it is: you may not change it, so it could not be given an id. The link works until it is moved.`,

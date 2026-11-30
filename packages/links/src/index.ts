@@ -11,12 +11,15 @@
 //
 //   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
 //                GET id?path=   the id a document carries now, or null
+//                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
 import { ID_FIELD, idInHeader, newDocumentId } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
+import { linksTo } from './linked.js';
 import { S } from './strings.js';
 
 export { DocumentIds, type Carried } from './ids.js';
+export { linksTo } from './linked.js';
 export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
@@ -92,8 +95,9 @@ export const linksFeature = defineFeature({
 
     const stops = [
       ctx.on('save', ({ path, text }) => then(async () => void ids.set(path, await carriedBy(ctx, path, text)))),
-      ctx.on('commit', ({ paths }) => read(paths)),
-      ctx.on('merge', ({ paths }) => read(paths)),
+      // What links to what may have changed too (a document's text): its client halves' Linked from asks again.
+      ctx.on('commit', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
+      ctx.on('merge', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
       ctx.on('rename', ({ from, to, folder }) => then(async () => void ids.move(from, to, folder))),
       ctx.on('delete', ({ path, folder }) => then(async () => void ids.remove(path, folder))),
       ctx.on('disk', ({ paths, all }) => (all ? readAll() : read(paths))),
@@ -116,6 +120,28 @@ export const linksFeature = defineFeature({
         return resolvedLinks(of, ids.lookup());
       },
       routes: [
+        {
+          // What links to a document (0182): every document this device holds, read as it is now and parsed.
+          method: 'GET',
+          path: 'linked-from',
+          handle: async ({ query }): Promise<FeatureResponse> => {
+            const path = query.get('path') ?? '';
+            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
+            await ready;
+            await queue;
+            const id = ids.idOf(path);
+            const documents: { path: string; title: string | null }[] = [];
+            for (const from of (await ctx.list()).sort()) {
+              const type = ctx.typeOf(from);
+              if (from === path || !type?.title || ctx.belongsTo(from) !== null) continue;
+              const text = (await ctx.live(from)) ?? (await ctx.read(from, { maxBytes: MAX_BYTES }));
+              // Only what might link to it is parsed: its id, or its name, written in it.
+              if (text === null || !((id && text.includes(id)) || text.includes(nameOf(path)) || text.includes(encodeURI(nameOf(path))))) continue;
+              if (linksTo(type.parse(text).doc, from, path, id)) documents.push({ path: from, title: type.title.read(text) });
+            }
+            return { body: { documents } };
+          },
+        },
         {
           // The id a document carries now (its room's text, else its file's), before one is given it: never written over.
           method: 'GET',

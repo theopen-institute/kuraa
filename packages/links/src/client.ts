@@ -13,6 +13,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
 import { docHref, ID_FIELD, type IdLookup } from './contract.js';
+import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
@@ -151,7 +152,11 @@ export const linksClient = defineClientFeature({
   activate(ctx) {
     active = ctx;
     void load(ctx);
-    const stops = [ctx.onMessage(() => void load(ctx))];
+    const stops = [ctx.onMessage((m) => {
+      const said = (m ?? {}) as { ids?: boolean; texts?: boolean };
+      if (said.ids) void load(ctx);
+      if (said.texts) textsChanged();
+    })];
     addStyles();
     return () => {
       stops.forEach((s) => s());
@@ -179,6 +184,9 @@ export const linksClient = defineClientFeature({
     };
     return { plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)] };
   },
+  // The documents that link to the open one (0182).
+  panels: [linkedFromPanel],
+  documentMenu: (ctx) => [{ label: `${S.linkedFrom}…`, testid: 'menu-linked-from', run: () => ctx.openPanel(LINKED_FROM) }],
   openLink(href, _from, ctx) {
     const id = documentIdOf(href);
     if (!id) return false;
@@ -207,6 +215,13 @@ function addStyles(): void {
 .kuraa-link-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kuraa-link-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
 .kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
+.kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
+.kuraa-linked-note { margin: 0; color: var(--muted, #666); }
+.kuraa-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.kuraa-linked-item { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.kuraa-linked-item:hover, .kuraa-linked-item:focus-visible { background: var(--selected, #eee); }
+.kuraa-linked-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kuraa-linked-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
   document.head.append(style);
 }

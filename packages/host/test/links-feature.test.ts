@@ -125,6 +125,17 @@ describe('Links: ids', () => {
     expect(read('off.md')).toBe('---\ntitle: Off\n---\n');
   });
 
+  it('says which documents link to one: by its id, or by its path, not by what only looks like a link', async () => {
+    mkdirSync(join(dir, 'notes'), { recursive: true });
+    writeFileSync(join(dir, 'notes/day.md'), '---\ntitle: A day\n---\n\nSee <doc:k7f3q2ab>.\n');
+    writeFileSync(join(dir, 'notes/old.md'), '---\ntitle: Old\n---\n\nSee [it](../storm.md).\n');
+    writeFileSync(join(dir, 'notes/code.md'), '---\ntitle: Code\n---\n\n`<doc:k7f3q2ab>`\n');
+    const linkedFrom = async (p: string) => (await (await api(`/api/features/links/linked-from?path=${encodeURIComponent(p)}`)).json()) as { documents: { path: string; title: string | null }[] };
+    expect((await linkedFrom('storm.md')).documents).toEqual([{ path: 'notes/day.md', title: 'A day' }, { path: 'notes/old.md', title: 'Old' }]);
+    expect((await linkedFrom('part/calm.md')).documents).toEqual([]);
+    expect((await api('/api/features/links/linked-from?path=../x.md')).status).toBe(400);
+  });
+
   it('says where each id is, and each such document’s title, as they are renamed, moved outside the app and retitled', async () => {
     expect(await lookup()).toEqual({ ids: { k7f3q2ab: 'storm.md' }, titles: { 'storm.md': 'The Storm' }, twice: {} });
     expect(await (await api('/api/features/links/id?path=storm.md')).json()).toEqual({ id: 'k7f3q2ab' });

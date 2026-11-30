@@ -256,7 +256,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* What the status bar used to say in passing: a note in the editor's corner. */
 .notice-toast {
   position: fixed; right: 16px; bottom: 16px; max-width: min(420px, 80vw); z-index: 20;
-  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px;
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px;
   background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-size: 13px;
 }
 .notice-toast.warn { border-color: var(--warn); color: var(--warn); }
@@ -724,9 +724,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .welcome-question { margin: 0; font-size: 15px; }
 .modal.settings-dialog > p.muted { margin: 0; font-size: 13px; }
 
-/* Notes with something to do (an outside edit to open or compare). */
+/* Notes with something to do (an outside edit to open or compare, an update to restart for): the buttons on a
+   line below the words, the first at the left and the last (the one to do) at the right. */
 .notice-text { flex: 1; }
-.notice-actions { display: flex; gap: 6px; flex: none; }
+.notice-actions { display: flex; gap: 6px; flex: 1 0 100%; justify-content: flex-end; }
+.notice-actions button:first-child:not(:last-child) { margin-right: auto; }
 .notice-actions button { font-size: 12px; }
 
 /* Details for experts (commit ids, branches) in the menu. */

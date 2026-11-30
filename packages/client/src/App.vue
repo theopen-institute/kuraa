@@ -751,8 +751,9 @@ onMounted(() => {
   // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
   // is in its release notes, which open in the browser (0143).
   props.shell.onUpdateReady?.((version, notes) => {
+    // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
     const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
-    if (notes && /^https:\/\//i.test(notes)) actions.push({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
+    if (notes && /^https:\/\//i.test(notes)) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
     notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
   });
 });

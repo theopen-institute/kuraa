@@ -37,9 +37,10 @@ function dismiss() {
     data-testid="notice"
   >
     <span class="notice-text">{{ notice.text }}</span>
+    <button type="button" class="notice-dismiss" :aria-label="S.common.dismiss" @click="dismiss">×</button>
+    <!-- On a line of their own, below the words: the last (the one to do) at the right. -->
     <span v-if="notice.actions?.length" class="notice-actions">
       <button v-for="a in notice.actions" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
     </span>
-    <button type="button" class="notice-dismiss" :aria-label="S.common.dismiss" @click="dismiss">×</button>
   </div>
 </template>

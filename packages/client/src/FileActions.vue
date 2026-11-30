@@ -282,7 +282,7 @@ async function move(from: string, folder: string): Promise<boolean> {
 // The menus: a file has what is done to that file (opening it is a click); a
 // folder or the top level, what goes in it. ＋ is the top level's, with what the
 // views add.
-const menu = shallowRef<{ x: number; y: number; items: ContextItem[]; plus?: boolean } | null>(null);
+const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean } | null>(null);
 
 function menuItems(path: string, plus = false): ContextItem[] {
   const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
@@ -318,10 +318,21 @@ function menuItems(path: string, plus = false): ContextItem[] {
 
 /** The menu for a file, a folder (ending in `/`) or the top level (''), at a point. */
 function fileMenu(path: string, at: { x: number; y: number }) {
-  // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
-  const extra = path === '' ? topItems() : [];
-  menu.value = { x: at.x, y: at.y, items: [...menuItems(path), ...extra] };
+  menu.value = { x: at.x, y: at.y, path };
 }
+
+/**
+ * The open menu's items, made again as what they come from changes while it is open: a menu opened as the page opens,
+ * before the host has said which components are on, gains theirs (Import…) when it has.
+ */
+const menuList = computed((): ContextItem[] => {
+  const m = menu.value;
+  if (!m) return [];
+  // ＋'s: Settings at its foot (0156), the sidebar's header having no ⚙ of its own.
+  if (m.plus) return [...menuItems('', true), ...topItems(), { label: S.tree.settings, run: () => emit('settings'), divided: true, testid: 'context:settings' }];
+  // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
+  return [...menuItems(m.path), ...(m.path === '' ? topItems() : [])];
+});
 
 /** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Compile…), after the core's. */
 function topItems(): ContextItem[] {
@@ -341,9 +352,7 @@ function newMenu(at: HTMLElement) {
   }
   plusAt = at;
   const box = at.getBoundingClientRect();
-  // Settings at its foot (0156): the sidebar's header has no ⚙ of its own.
-  const settings: ContextItem = { label: S.tree.settings, run: () => emit('settings'), divided: true, testid: 'context:settings' };
-  menu.value = { x: box.left, y: box.bottom + 2, items: [...menuItems('', true), ...topItems(), settings], plus: true };
+  menu.value = { x: box.left, y: box.bottom + 2, path: '', plus: true };
 }
 function menuClosed(outside?: Event) {
   closedByPlus = !!menu.value?.plus && !!outside && !!plusAt?.contains(outside.target as Node);
@@ -356,7 +365,7 @@ defineExpose({ create, newFolder, rename, remove, move, place, sortByName, fileM
 </script>
 
 <template>
-  <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menu.items" @close="menuClosed" />
+  <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menuList" @close="menuClosed" />
   <NewFileDialog
     v-if="creating !== null"
     :folder="creating"

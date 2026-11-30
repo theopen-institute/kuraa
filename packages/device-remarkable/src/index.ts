@@ -8,7 +8,10 @@
 // Step 1 sends documents: a PDF added to `Kuraa/<folder>/` on the tablet, never
 // replacing anything (folder.ts keeps the component to that folder), and says
 // when the tablet has synced. Reading the marks made on what was sent is step 2.
+import { readFileSync } from 'node:fs';
+import { chmod, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
+import { join } from 'node:path';
 import { auth, AuthError, register, RegisterError, remarkable, ResponseError, type RemarkableOptions } from 'rmapi-js';
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
@@ -107,9 +110,33 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
     open(credential: string, ctx: DeviceContext): DeviceConnection {
       let made: { at: number; api: Promise<Remarkable> } | null = null;
       /** A session, asked for again once it is old (they expire). */
+      // rmapi-js's copy of the library's small files (each by its hash), kept in the component's own folder on this
+      // computer: listing a library of hundreds of items reads every one the first time (most of a minute on the
+      // spike's), and after that only what changed, across restarts too. Documents' own files are not kept.
+      const cacheFile = join(ctx.cacheDir, 'cloud.json');
+      let kept: string | undefined;
+      try {
+        kept = readFileSync(cacheFile, 'utf8');
+      } catch { /* none yet */ }
+      const keep = async () => {
+        try {
+          const a = await made?.api;
+          if (!a) return;
+          // Only what the library still holds: given a while (it may read what it lacks), not waited on past it.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([a.pruneCache().catch(() => undefined), new Promise((r) => (timer = setTimeout(r, 20_000)))]);
+          clearTimeout(timer);
+          // It names the person's documents: readable only by them, as their pairing is.
+          await writeFile(cacheFile, a.dumpCache(), { mode: 0o600 });
+          await chmod(cacheFile, 0o600);
+        } catch (e) {
+          ctx.log(`reMarkable: could not keep the copy of the library's list: ${(e as Error).message}`);
+        }
+      };
       const api = (): Promise<Remarkable> => {
         if (!made || Date.now() - made.at > sessionMs) {
-          const opts: RemarkableOptions = { ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}), maxCachedBytes: 256 * 1024 };
+          const opts: RemarkableOptions = { ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}), maxCachedBytes: 256 * 1024, ...(kept ? { cache: kept } : {}) };
+          kept = undefined;
           const p = remarkable(credential, opts).catch((e: unknown) => {
             made = null;
             throw inWords(e, 'when signing in');
@@ -128,6 +155,8 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return await (await folder()).add(file, format, name, path);
             } catch (e) {
               throw inWords(e, `when sending ${name}`);
+            } finally {
+              void keep();
             }
           },
           async sent() {
@@ -135,6 +164,8 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return (await (await folder()).documents()).filter((d) => d.format !== 'notebook').map(({ format: _f, ...d }) => d);
             } catch (e) {
               throw inWords(e, 'when listing what was sent');
+            } finally {
+              void keep();
             }
           },
           async file(item) {

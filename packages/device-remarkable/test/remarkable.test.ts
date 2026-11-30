@@ -2,7 +2,7 @@
 // (fake-cloud.ts), through rmapi-js's own code: pairing in words, a document
 // sent into Kuraa's own folder, nothing else in the person's library written to,
 // what was sent listed and read back, and a listing that never finishes tried again.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -115,6 +115,28 @@ describe('reMarkable, as a device (0178)', () => {
     await import('node:fs').then((fs) => fs.writeFileSync(join(dir, 'folder.json'), JSON.stringify({ top: 'gone' })));
     await c.send!.send(PDF, 'pdf', 'Two', []);
     expect(JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top).toBe(top);
+  });
+
+  it('keeps its copy of the library’s list on this computer, so after a restart only what changed is read', async () => {
+    const me = await person();
+    for (let i = 0; i < 5; i++) await me.putPdf(`Mine ${i}`, PDF, { parent: '' });
+    const d = device();
+    const { credential } = await d.pair('abcdefgh', ctx);
+    const first = d.open(credential, ctx);
+    opened.push(first);
+    await first.send!.send(PDF, 'pdf', 'One', []);
+    await expect.poll(() => existsSync(join(dir, 'cloud.json'))).toBe(true);
+    // It names the person's documents: theirs alone to read.
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'cloud.json')).mode & 0o777).toBe(0o600);
+    first.close();
+    // As after a restart: a new connection, the same folder of its own.
+    const again = d.open(credential, ctx);
+    opened.push(again);
+    const from = cloud.requests.length;
+    expect((await again.send!.sent()).map((x) => x.name)).toEqual(['One']);
+    const read = cloud.requests.slice(from).filter((r) => r.method === 'GET' && r.path.startsWith('/sync/v3/files/'));
+    // Nothing read again but the root's list, which has not changed either: every item's files were kept.
+    expect(read).toEqual([]);
   });
 
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {

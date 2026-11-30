@@ -190,6 +190,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return r.devices.filter((d) => d.account && d.send).map((d) => ({ id: d.id, label: d.label, formats: d.send!.formats }));
       },
       send: (device, path) => api.value.sendToDevice(device, path),
+      marks: (path, fresh) => api.value.deviceMarks(path, fresh),
       onChange: (fn) => {
         window.addEventListener(DEVICES_CHANGED, fn);
         return () => window.removeEventListener(DEVICES_CHANGED, fn);

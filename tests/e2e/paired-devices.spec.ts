@@ -6,7 +6,7 @@
 // renderer of its own makes the PDF, on a host of the test's own.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,16 @@ const device: Device = {
   },
   open() {
     return {
+      // On the first page of what was sent: two passages of paper.md as rendered (curly quotes, no Markdown).
+      marks: {
+        async marks(item) {
+          if (!SENT.some((s) => s.item.id === item.id)) throw new Error('not sent');
+          return [{ id: 'p1', page: 0, marks: [
+            { kind: 'highlight' as const, id: 'p1:1', text: 'I never trusted the council', colour: 'yellow' },
+            { kind: 'highlight' as const, id: 'p1:2', text: 'Nobody came for us', colour: 'green' },
+          ] }];
+        },
+      },
       send: {
         formats: ['pdf'],
         async send(file, _format, name, folder) {
@@ -86,7 +96,7 @@ test.beforeAll(async () => {
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'Owner');
   git('config', 'user.email', 'owner@example.org');
-  writeFileSync(join(dir, 'paper.md'), '---\ntitle: Field Note\n---\n\nAfter the flood.\n');
+  writeFileSync(join(dir, 'paper.md'), '---\ntitle: Field Note\n---\n\nAfter the “flood”, I never *trusted* the council.\n\nNobody came for us.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   host = await startHost({
@@ -146,4 +156,46 @@ test('a device paired under Components, and a document sent to it from Export', 
   expect(origin).toMatchObject({ path: 'paper.md', commit: expect.stringMatching(/^[0-9a-f]{40}$/) });
   // Nothing of it in the workspace.
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe('');
+});
+
+test('marks made on the device shown as your own layer, and one kept as a highlight of yours', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  expect(SENT.length).toBeGreaterThan(0);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  // Comments on for the workspace.
+  await openComponents(page);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
+  await page.getByTestId('feature-annotations').check();
+  expect((await saved).status()).toBe(200);
+  await page.getByTestId('settings-close').click();
+  const editor = page.getByTestId('editor');
+  // Each mark underlined (a mark over an italic word is drawn in pieces: counted once).
+  const underlined = () => editor.locator('.kuraa-device-mark').evaluateAll((els) => new Set(els.map((e) => e.getAttribute('data-device-mark'))).size);
+  await expect.poll(underlined).toBe(2);
+
+  // The Comments panel: from your Tablet, yours alone until kept.
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const marks = panel.getByTestId('annotations-device-marks');
+  await expect(marks).toContainText('From your Tablet');
+  await expect(marks).toContainText('Only you see these');
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(2);
+  await expect(marks.getByTestId('annotations-device-mark').first()).toContainText('page 1');
+
+  // Kept: a highlight of yours, a thread like a comment's, no longer among the marks.
+  await marks.getByTestId('annotations-device-mark').first().getByTestId('annotations-keep').click();
+  const thread = panel.getByTestId('annotations-thread');
+  await expect(thread).toHaveCount(1);
+  await expect(thread.getByTestId('annotations-quote')).toHaveText('“I never *trusted* the council”');
+  await expect(thread).toContainText('Highlighted on Tablet');
+  await expect(marks.getByTestId('annotations-device-mark')).toHaveCount(1);
+  await expect.poll(underlined).toBe(1);
+
+  // In your annotations file beside the document, by the mark's own id; the other mark in no file.
+  const folder = join(dir, 'paper.md.annotations');
+  const items = () => (existsSync(folder) ? readdirSync(folder).filter((n) => n.endsWith('.jsonld')).flatMap((n) => JSON.parse(readFileSync(join(folder, n), 'utf8')).items as { id: string; motivation: string; generator?: { name: string } }[]) : []);
+  await expect.poll(() => items().map((i) => [i.id, i.motivation, i.generator?.name]), { timeout: 15_000 }).toEqual([['urn:kuraa:tablet:doc-0:p1:1', 'highlighting', 'Tablet']]);
 });

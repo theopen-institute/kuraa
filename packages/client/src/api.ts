@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { DeviceMark, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -388,6 +388,8 @@ export class HostApi {
   pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
   unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
+  /** The marks made on what was sent of a document (0178, step 2), each placed in its text now. */
+  deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
   sendToDevice(device: string, path: string) { return this.json<{ name: string; folder: string[]; device: string }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path }) }); }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }

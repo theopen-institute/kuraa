@@ -634,6 +634,22 @@ export interface DeviceView {
   formats: string[];
 }
 
+/** A mark made on a device on what was sent of a document (0178, step 2). */
+export interface DeviceMark {
+  /** Its id, the same on every computer: what an annotation made of it is called. */
+  id: string;
+  device: { id: string; label: string };
+  /** What it was made on, as named on the device; the page of the PDF (from 1), or null for a page added there. */
+  sent: string;
+  page: number | null;
+  kind: 'highlight';
+  /** The text, as the device read it from the page. */
+  text: string;
+  colour: string;
+  /** Where it is in the document's source now, as an annotation names a passage; null where it is not found. */
+  passage: { exact: string; prefix: string; suffix: string; start: number; end: number } | null;
+}
+
 /**
  * The person's paired devices (0178): what a document can be sent to, with
  * their own pairing, kept with their settings on this computer. Nothing of a
@@ -647,6 +663,13 @@ export interface DeviceService {
    * `/`), to a device: what it is called there, in which folder. Rejects, saying why, where it cannot be.
    */
   send(device: string, path: string): Promise<{ name: string; folder: string[]; device: string }>;
+  /**
+   * The marks made on what was sent of a document (0178, step 2: highlights), from every device paired that gives
+   * them, each placed in the document's text as it is now: the person's alone, read from the devices, written
+   * nowhere. `fresh`: what each device has is listed again now (else at most a minute old). `problems`: a device
+   * that could not be read, in words.
+   */
+  marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */
   onChange(fn: () => void): () => void;
 }

@@ -254,9 +254,21 @@ function findPoint(text: string, p: Extract<About, { kind: 'passage' }>): { from
   return best && best.score >= Math.min(whole, Math.max(8, Math.ceil(whole / 2))) ? { from: best.at, to: best.at } : null;
 }
 
-/** An annotation's kind, from its motivation: a comment, a reply, a coding, or one this version does not show. */
-export function kindOf(item: Item): 'comment' | 'reply' | 'coding' | 'other' {
-  return item.motivation === 'commenting' ? 'comment' : item.motivation === 'replying' ? 'reply' : item.motivation === 'classifying' ? 'coding' : 'other';
+/** An annotation's kind, from its motivation: a comment, a reply, a coding, a highlight (0178: kept from a device), or one this version does not show. */
+export function kindOf(item: Item): 'comment' | 'reply' | 'coding' | 'highlight' | 'other' {
+  return item.motivation === 'commenting' ? 'comment' : item.motivation === 'replying' ? 'reply' : item.motivation === 'classifying' ? 'coding' : item.motivation === 'highlighting' ? 'highlight' : 'other';
+}
+
+/**
+ * What an annotation says, as shown: its text; for a highlight with none (0178: one kept from a device, made with a
+ * pen, not written), where it was made.
+ */
+export function shownText(item: Item): string {
+  const text = textOf(item);
+  if (text || item.motivation !== 'highlighting') return text;
+  const g = item.generator;
+  const from = isObject(g) && typeof g.name === 'string' && g.name ? g.name : null;
+  return from ? `Highlighted on ${from}` : 'Highlighted';
 }
 
 /**
@@ -335,16 +347,16 @@ export function creatorColourOf(item: Item): string | null {
 export function describePages(before: string | null, after: string | null): string | null {
   const was = new Map(readPage(before).map((i) => [String(i.id), i]));
   const now = new Map(readPage(after).map((i) => [String(i.id), i]));
-  const count = { comment: [0, 0, 0], reply: [0, 0, 0], coding: [0, 0, 0], other: [0, 0, 0] } as Record<'comment' | 'reply' | 'coding' | 'other', number[]>;
+  const count = { comment: [0, 0, 0], reply: [0, 0, 0], coding: [0, 0, 0], highlight: [0, 0, 0], other: [0, 0, 0] } as Record<'comment' | 'reply' | 'coding' | 'highlight' | 'other', number[]>;
   for (const [id, i] of now) {
     const w = was.get(id);
     if (!w) count[kindOf(i)]![0]!++;
     else if (JSON.stringify(canonical(w, true)) !== JSON.stringify(canonical(i, true))) count[kindOf(i)]![2]!++;
   }
   for (const [id, i] of was) if (!now.has(id)) count[kindOf(i)]![1]!++;
-  const words = { comment: ['comment', 'comments'], reply: ['reply', 'replies'], coding: ['coding', 'codings'], other: ['annotation', 'annotations'] } as const;
+  const words = { comment: ['comment', 'comments'], reply: ['reply', 'replies'], coding: ['coding', 'codings'], highlight: ['highlight', 'highlights'], other: ['annotation', 'annotations'] } as const;
   const parts: string[] = [];
-  for (const k of ['coding', 'comment', 'reply', 'other'] as const) {
+  for (const k of ['coding', 'comment', 'highlight', 'reply', 'other'] as const) {
     const [added, removed, changed] = count[k];
     const say = (n: number, what: string) => n && parts.push(`${n} ${words[k][n === 1 ? 0 : 1]} ${what}`);
     say(added!, 'added');

@@ -50,6 +50,14 @@ export interface ClientFeature {
    * it), or null. Asked again when it says its marks changed (`marksChanged`).
    */
   marks?(path: string, ctx: FeatureClientContext): FileMark | null;
+  /**
+   * A link followed in a document (⌘-click, or a click where the document may
+   * not be changed), by its address as written, from the document `from`
+   * (null: none open): true if this feature took it (0182: `doc:`, a document
+   * by its id). Asked before the core opens a web address or a file; the first
+   * feature to take it has it.
+   */
+  openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
   /**

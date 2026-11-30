@@ -607,6 +607,9 @@ importers:
       '@kuraa/library':
         specifier: workspace:*
         version: link:../library
+      '@kuraa/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -910,6 +913,9 @@ importers:
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/links':
+        specifier: workspace:*
+        version: link:../links
       '@kuraa/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
@@ -994,6 +1000,27 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/links:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
 
   packages/onetext:
     dependencies:

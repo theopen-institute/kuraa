@@ -1,0 +1,145 @@
+// Links between documents (docs/decisions/0182-links-between-documents.md) on a
+// host: a document made here is given its id as it is made, in the commit that
+// adds it (New file, a component's new files); one that comes with an id keeps
+// it, unless another document has it already; and where each id is, followed as
+// documents are renamed, moved outside the app and retitled.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { linksFeature } from '@kuraa/links';
+import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { startHost, type RunningHost } from '../src/index.js';
+
+const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
+const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+const ID_LINE = /^document-id: ([a-z0-9]{8})$/m;
+
+async function until<T>(get: () => Promise<T>, ok: (v: T) => boolean, what: string, ms = 10_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await get();
+    if (ok(v)) return v;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}: ${JSON.stringify(v)}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+describe('Links: ids', () => {
+  let dir: string;
+  let running: RunningHost;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const lookup = async () => (await (await api('/api/features/links/ids')).json()) as { ids: Record<string, string>; titles: Record<string, string | null>; twice: Record<string, string[]> };
+  const make = async (path: string, content: string) => {
+    const r = await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
+    expect(r.status).toBe(201);
+  };
+  const read = (p: string) => readFileSync(join(dir, p), 'utf8');
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-links-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    mkdirSync(join(dir, 'part'), { recursive: true });
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    writeFileSync(join(dir, 'part/calm.md'), '---\ntitle: Calm\n---\n\nStill.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, timings: FAST, features: [linksFeature] });
+  });
+
+  const clients: HeadlessClient[] = [];
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
+    await running.close().catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('gives a document made here its id as it is made, in the commit that adds it', async () => {
+    await make('new.md', '---\ntitle: New\n---\n');
+    const id = ID_LINE.exec(read('new.md'))?.[1];
+    expect(id).toBeTruthy();
+    // In its first version: the commit that made it, and no other.
+    expect(git(dir, 'log', '--format=%s', '--', 'new.md')).toBe('Create new.md');
+    expect(git(dir, 'show', 'HEAD:new.md')).toContain(`document-id: ${id}`);
+
+    // A header with a title and more keeps all of it.
+    await make('titled.md', '---\ntitle: Titled\nauthor: Ana\n---\n\nText.\n');
+    expect(read('titled.md')).toMatch(/^---\ntitle: Titled\nauthor: Ana\ndocument-id: [a-z0-9]{8}\n---\n\nText\.\n$/);
+
+    // A component's new files too (an import, a split), through the core's own making of files.
+    await running.host.createFiles([{ path: 'imported/one.md', text: '---\ntitle: One\n---\n\nText.\n' }, { path: 'imported/data.csv', text: 'a,b\n' }], { message: 'Import' });
+    expect(read('imported/one.md')).toMatch(ID_LINE);
+    expect(read('imported/data.csv')).toBe('a,b\n');
+
+    // A plain Markdown file (a README) is never given a header for it: it is given one when it is first linked to.
+    await make('README.md', '# Read me\n');
+    expect(read('README.md')).toBe('# Read me\n');
+    await make('empty.md', '');
+    expect(read('empty.md')).toBe('');
+
+    const ids = await until(lookup, (l) => Object.keys(l.ids).length === 4, 'the new documents in the lookup');
+    expect(Object.values(ids.ids).sort()).toEqual(['imported/one.md', 'new.md', 'storm.md', 'titled.md']);
+  });
+
+  it('begins a draft (New file, 0097) with its id, before anything is typed: nothing on disk until something is, then in its first commit', async () => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent('drafts/harbour.md')}&draft=1`)).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ANA, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    // In the room from the start, so nothing changes under the cursor as its title is typed.
+    const id = ID_LINE.exec(pandocMarkdown.serialize(c.read()))?.[1];
+    expect(id).toBeTruthy();
+    // Untouched: nothing on disk.
+    await new Promise((r) => setTimeout(r, 600));
+    expect(existsSync(join(dir, 'drafts'))).toBe(false);
+    // Its title typed (the page writes it into the header, first), then more.
+    c.write(pandocMarkdown.parse(`---\ntitle: Harbour\ndocument-id: ${id}\n---\n\nLog, day one.\n`).doc);
+    await until(async () => (existsSync(join(dir, 'drafts/harbour.md')) ? read('drafts/harbour.md') : ''), (t) => t.includes('Log, day one.'), 'the file made');
+    expect(read('drafts/harbour.md')).toBe(`---\ntitle: Harbour\ndocument-id: ${id}\n---\n\nLog, day one.\n`);
+    await until(async () => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md'), (h) => h !== '', 'the file committed');
+    const first = git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md').split('\n').pop()!;
+    expect(git(dir, 'show', `${first}:drafts/harbour.md`)).toContain(`document-id: ${id}`);
+  });
+
+  it('keeps the id a document comes with, unless another document has it already: a copy is given its own', async () => {
+    await make('moved-in.md', '---\ntitle: From elsewhere\ndocument-id: zz99yy88\n---\n');
+    expect(read('moved-in.md')).toContain('document-id: zz99yy88');
+    await lookup();
+    await make('copy.md', '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    const id = ID_LINE.exec(read('copy.md'))?.[1];
+    expect(id).toBeTruthy();
+    expect(id).not.toBe('k7f3q2ab');
+  });
+
+  it('leaves what is not a document as it is, and gives nothing while it is off', async () => {
+    await make('notes.txt', 'plain\n');
+    expect(read('notes.txt')).toBe('plain\n');
+    await api('/api/features/links', { method: 'PATCH', body: JSON.stringify({ on: false, by: ANA }) });
+    await make('off.md', '---\ntitle: Off\n---\n');
+    expect(read('off.md')).toBe('---\ntitle: Off\n---\n');
+  });
+
+  it('says where each id is, and each such document’s title, as they are renamed, moved outside the app and retitled', async () => {
+    expect(await lookup()).toEqual({ ids: { k7f3q2ab: 'storm.md' }, titles: { 'storm.md': 'The Storm' }, twice: {} });
+    expect(await (await api('/api/features/links/id?path=storm.md')).json()).toEqual({ id: 'k7f3q2ab' });
+    expect(await (await api('/api/features/links/id?path=part/calm.md')).json()).toEqual({ id: null });
+    expect((await api('/api/features/links/id?path=../x.md')).status).toBe(400);
+
+    // Renamed in the app.
+    const r = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'storm.md', to: 'the-storm.md' }) });
+    expect(r.status).toBe(200);
+    await until(lookup, (l) => l.ids.k7f3q2ab === 'the-storm.md', 'the rename followed');
+
+    // Moved into a folder, and retitled, outside the app (Finder, an editor).
+    renameSync(join(dir, 'the-storm.md'), join(dir, 'part/storm.md'));
+    writeFileSync(join(dir, 'part/storm.md'), read('part/storm.md').replace('The Storm', 'The Great Storm'));
+    const moved = await until(lookup, (l) => l.ids.k7f3q2ab === 'part/storm.md' && l.titles['part/storm.md'] === 'The Great Storm', 'the move outside the app followed');
+    expect(moved.titles).toEqual({ 'part/storm.md': 'The Great Storm' });
+  });
+});

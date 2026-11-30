@@ -190,6 +190,14 @@ export const pandocNodes: Record<string, NodeSpec> = {
   raw_inline: atom('raw-inline', 'text'),
   math_inline: { ...atom('math-inline', 'tex'), attrs: { tex: { default: '' }, display: { default: false } } },
   citation: atom('citation', 'text'),
+  /**
+   * A link to a document by its id, written `<doc:k7f3q2>` (0182): its text is its address, which the
+   * links component draws as the document's title. One piece, as a citation is.
+   */
+  doc_link: {
+    ...atom('doc-link', 'id'),
+    toDOM: (node) => ['span', { class: 'doc-link', 'data-value': node.attrs.id }, `${DOC_SCHEME}${String(node.attrs.id)}`],
+  },
   footnote_ref: atom('footnote-ref', 'label'),
   /** An inline note, ^[text]; `text` is the note's markdown source. */
   inline_note: atom('inline-note', 'text'),
@@ -212,6 +220,19 @@ function atom(className: string, attr: string): NodeSpec {
  * (javascript:, file:, data: for links) is drawn without an address, so a
  * document can never run code or reach local files by being viewed or clicked.
  */
+/** A link to a document by its id (0182): `doc:` and the id the document's header gives (`document-id`). */
+export const DOC_SCHEME = 'doc:';
+/** A document's id, as a link may name it. */
+export const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+/** The id a link's address names (`doc:k7f3q2` → `k7f3q2`), or null for any other address. */
+export function documentIdOf(href: unknown): string | null {
+  const u = String(href ?? '').trim();
+  if (u.slice(0, DOC_SCHEME.length).toLowerCase() !== DOC_SCHEME) return null;
+  const id = u.slice(DOC_SCHEME.length);
+  return DOCUMENT_ID.test(id) ? id : null;
+}
+
 export function safeUrl(url: unknown, kind: 'link' | 'image'): string | null {
   const u = String(url ?? '').trim();
   if (!u) return null;
@@ -219,6 +240,8 @@ export function safeUrl(url: unknown, kind: 'link' | 'image'): string | null {
   if (!scheme) return u.startsWith('//') ? null : u; // relative (protocol-relative goes elsewhere: refuse)
   if (scheme === 'http' || scheme === 'https') return u;
   if (kind === 'link' && scheme === 'mailto') return u;
+  // A document of the workspace by its id (0182): nothing outside the app follows it.
+  if (kind === 'link' && documentIdOf(u)) return u;
   if (kind === 'image' && /^data:image\/(png|jpeg|gif|webp);/i.test(u)) return u;
   return null;
 }

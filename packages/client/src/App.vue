@@ -1260,6 +1260,8 @@ const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(nu
  * workspace, written relative to this document, opened here.
  */
 function openLink(href: string, from: string | null = path.value) {
+  // A component's own kind of link first (0182: a document by its id).
+  if (fh.openLink(href, from ?? null)) return;
   if (/^(https?|mailto):/i.test(href)) {
     window.open(href, '_blank', 'noopener');
     return;

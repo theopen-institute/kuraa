@@ -1,0 +1,50 @@
+// Links between documents (docs/decisions/0182-links-between-documents.md): what
+// other components may rely on. A document's permanent id is a field of its
+// header (`document-id`); a link names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`),
+// and where the document is and what it is called are looked up, never written
+// into the link.
+
+/** The header field a document's id is kept in. */
+export const ID_FIELD = 'document-id';
+
+/** What a link's address begins with: a document by its id. */
+export const DOC_SCHEME = 'doc:';
+
+/** A document's id, as the Pandoc format reads one in a link (`documentIdOf`). */
+export const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/** A new id: eight lowercase letters and digits, at random (36⁸, about 2.8 × 10¹²). */
+export function newDocumentId(): string {
+  const bytes = new Uint8Array(8);
+  let out = '';
+  // A byte is one of 256; 252 (7 × 36) of them map evenly onto 36 characters, so the four from 252 up are passed over.
+  while (out.length < 8) {
+    globalThis.crypto.getRandomValues(bytes);
+    for (const b of bytes) if (b < 252 && out.length < 8) out += ALPHABET[b % 36];
+  }
+  return out;
+}
+
+/** The id a header's fields give a document, or null (none, or not one a link could name). */
+export function idInHeader(fields: Record<string, unknown> | null | undefined): string | null {
+  const v = fields?.[ID_FIELD];
+  const id = typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? String(v) : '';
+  return DOCUMENT_ID.test(id) ? id : null;
+}
+
+/** The address of a link to the document with this id. */
+export const docHref = (id: string): string => `${DOC_SCHEME}${id}`;
+
+/**
+ * Where each id is, as the host half says (`GET ids`): the path of the document
+ * that carries it; the title of each such document as its header says now (null
+ * where it has none); and, where more than one carries the same id (a copy made
+ * outside the app), all of them, the one a link goes to first.
+ */
+export interface IdLookup {
+  ids: { [id: string]: string };
+  titles: { [path: string]: string | null };
+  twice: { [id: string]: string[] };
+}

@@ -539,6 +539,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
+  /** A link followed in a document, offered to the features first (0182): whether one took it. */
+  function openLink(href: string, from: string | null): boolean {
+    for (const f of features.value) {
+      try {
+        if (f.feature.openLink?.(href, from, f.ctx)) return true;
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.feature.id} could not follow a link`, e);
+      }
+    }
+    return false;
+  }
   /** Items features add to a file's right-click menu. */
   function fileMenu(path: string): ContextItem[] {
     return features.value.flatMap((f) => {
@@ -623,7 +634,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
+    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink,
     layout, fallback, views, folderViews, pages,
   };
 }

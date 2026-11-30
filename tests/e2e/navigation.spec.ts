@@ -74,3 +74,50 @@ test('a file this tab remembers that is no longer there: a blank document, not a
   await expect(title).toHaveText('');
   await expect(page.getByTestId('editor')).not.toContainText('High water.');
 });
+
+test('the sidebar put away (0167): by its keys or its button, a quiet button where it was, kept on reload; search brings it back', async ({ page }) => {
+  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const id = Date.now().toString(36);
+  const path = `hide-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Quiet ${id}\n---\n\nThe light on the water.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('editor')).toContainText('The light on the water.');
+  const nav = page.locator('.layout-area > nav');
+  const show = page.getByTestId('show-navigation');
+  const centreWidth = () => page.locator('.pane-centre').evaluate((el) => el.getBoundingClientRect().width);
+  const before = await centreWidth();
+
+  // ⌘\ (Ctrl+\) from the page: the sidebar gone, the page wider, the quiet button where it was; the cursor still in the page.
+  await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect(nav).toBeHidden();
+  await expect(show).toBeVisible();
+  expect(await centreWidth()).toBeGreaterThan(before + 200);
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Still here.');
+  await expect(page.getByTestId('editor')).toContainText('The light on the water. Still here.');
+
+  // Kept for you on reload; the quiet button shows it again.
+  await page.reload();
+  await expect(show).toBeVisible();
+  await expect(nav).toBeHidden();
+  await show.click();
+  await expect(nav).toBeVisible();
+  await expect(show).toHaveCount(0);
+
+  // The sidebar's own button puts it away; the keys show it again.
+  await nav.hover();
+  await page.getByTestId('hide-navigation').click();
+  await expect(nav).toBeHidden();
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect(nav).toBeVisible();
+
+  // Search asked for while it is away (⇧⌘F): the sidebar back, the cursor in the search field.
+  await page.keyboard.press(`${MOD}+Backslash`);
+  await expect(nav).toBeHidden();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  await expect(nav).toBeVisible();
+  await expect(page.getByTestId('search-input')).toBeFocused();
+});

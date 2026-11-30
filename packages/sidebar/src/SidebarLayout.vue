@@ -3,12 +3,13 @@
 // the connection light, the workspace's name as a heading (the core's menu of
 // workspaces), and at the row's end ＋, a new document, with ▾ for the core's
 // menu (new files and folders, what the views add, Settings); below, the
-// workspace's search field, the header's width. Below, the navigation views that
+// workspace's search field, the header's width. Before the row's buttons, one
+// that puts the sidebar away (0167), seen when the sidebar is pointed at. Below, the navigation views that
 // are on: with more than one, a row of their names chooses one, remembered for
 // you in this browser, by workspace. While something is typed in the search
 // field, what the search finds is there instead. A file dragged onto the header
 // goes to the top level.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import type { LayoutContext, SearchField } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
@@ -83,9 +84,12 @@ const field: SearchField = {
 const searching = computed(() => !!search.value && workspace.value.open && query.value.trim() !== '');
 const mountResults = (el: HTMLElement) => ctx.mountSearch(el, field);
 // Its keys (⇧⌘F): the cursor in the field, what is there chosen.
+// After the page is drawn again: the sidebar, put away (0167), is shown again for it first.
 const stopAsked = ctx.onSearchAsked(() => {
-  input.value?.focus();
-  input.value?.select();
+  void nextTick(() => {
+    input.value?.focus();
+    input.value?.select();
+  });
 });
 onBeforeUnmount(stopAsked);
 /** Escape: what is typed cleared, the files again; with nothing typed, out of the field. */
@@ -138,6 +142,16 @@ onBeforeUnmount(() => stopDrop());
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
         <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
+        <!-- The sidebar put away (0167): quiet, seen when the sidebar is pointed at; the core shows it again. -->
+        <button
+          type="button"
+          class="sidebar-icon-button sidebar-hide"
+          :title="`${S.hide} (${ctx.keyLabel(ctx.navigationKeys())})`"
+          :aria-label="S.hide"
+          :aria-keyshortcuts="ctx.keyLabel(ctx.navigationKeys())"
+          data-testid="hide-navigation"
+          @click="ctx.hideNavigation()"
+        ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
         <template v-if="workspace.open">
           <!-- The workspace's panels that have an icon, as buttons. -->
           <button
@@ -239,6 +253,10 @@ onBeforeUnmount(() => stopDrop());
 .pane-header .sidebar-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .pane-header .sidebar-icon-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-icon-button svg { display: block; }
+/* Put away (0167): unseen until the sidebar is pointed at, or the button has the focus. */
+.pane-header .sidebar-hide { opacity: 0; transition: opacity 0.15s; }
+.pane-left:hover .sidebar-hide, .pane-header .sidebar-hide:focus-visible { opacity: 1; }
+@media (hover: none) { .pane-header .sidebar-hide { opacity: 1; } }
 .new-split { display: flex; flex: none; height: 28px; border-radius: 7px; background: var(--accent); color: var(--bg); overflow: hidden; }
 .pane-header .new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 .pane-header .new-split button:hover:not(:disabled), .pane-header .new-split button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 16%, transparent); }

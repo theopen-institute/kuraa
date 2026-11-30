@@ -15,7 +15,7 @@ import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits } from './Editor.vue';
@@ -237,6 +237,29 @@ onBeforeUnmount(() => {
 watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
 });
+
+// Navigation hidden (0167): the layout put away (still mounted, so its place and search are as they were), for a
+// quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
+const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
+const navHidden = ref((() => {
+  try { return localStorage.getItem(NAV_HIDDEN_KEY) === '1'; } catch { return false; }
+})());
+function setNavHidden(hidden: boolean) {
+  if (hidden === navHidden.value) return;
+  // Put away with the focus in it: the focus to the page, where the writing is.
+  const inside = hidden && !!document.activeElement?.closest('.layout-area');
+  navHidden.value = hidden;
+  try {
+    if (hidden) localStorage.setItem(NAV_HIDDEN_KEY, '1');
+    else localStorage.removeItem(NAV_HIDDEN_KEY);
+  } catch { /* storage unavailable: for this page only */ }
+  if (inside) {
+    (document.activeElement as HTMLElement | null)?.blur();
+    editor.value?.view?.focus();
+  }
+}
+// The search asked for (⇧⌘F) is in the sidebar: shown for it.
+onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
 watch(toolsKey, () => fh.toolsChanged());
 
 // Navigation (0087): a layout places it, views show the files; the core draws
@@ -325,6 +348,8 @@ const navApp: NavigationApp = {
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
   newDocumentKeys: () => newDocumentKeys[0]!,
+  hideNavigation: () => setNavHidden(true),
+  navigationKeys: () => APP_KEYS.navigation,
   search: () => {
     const s = fh.search.value?.spec;
     return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys } : null;
@@ -729,6 +754,9 @@ const onKey = (e: KeyboardEvent) => {
   } else if (k(APP_KEYS.newDocument)) {
     e.preventDefault();
     newDocument();
+  } else if (k(APP_KEYS.navigation) && layoutMount.value && !pageAlone.value) {
+    e.preventDefault();
+    setNavHidden(!navHidden.value);
   } else {
     // A feature's command or panel, by its keys (0082, 0089, 0091).
     fh.commandKey(e);
@@ -1327,10 +1355,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     </div>
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
-    <div :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount }]">
+    <div :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount }]">
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="layoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
+      <!-- Navigation hidden (0167): where it was, a quiet button that shows it again. -->
+      <button
+        v-if="layoutMount && navHidden"
+        type="button"
+        class="nav-show"
+        :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
+        :aria-label="S.app.showNavigation"
+        :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
+        data-testid="show-navigation"
+        @click="setNavHidden(false)"
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <FallbackMenu
         v-if="fallback && (ready || hub)"
         :workspaces="workspaceItems"

@@ -346,8 +346,25 @@ export interface NavigationContext extends FeatureClientContext {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
+/** The kinds of component Settings › Components has a tab for (0183). */
+export type ComponentKind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
+
+/**
+ * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
+ * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
+ * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ */
+export type SettingsPlace =
+  | { section: 'you' | 'document' | 'workspace' | 'host' }
+  | { section: 'components'; kind?: ComponentKind; id?: string };
+
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
+  /**
+   * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
+   * Not given by a core from before it.
+   */
+  openSettings?(place: SettingsPlace): void;
   /** The feature as the host says it stands for the open workspace (its settings among it). */
   status(): FeatureStatus;
   /** You, as the app knows you. */

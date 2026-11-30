@@ -18,7 +18,7 @@ export const S = {
   added: 'added',
   netAbout: 'Net: how many more words there are. Added: the words written, so rewriting counts even where the length stays.',
   dayTarget: 'Target for a day, in words added',
-  dayAbout: 'From the workspace’s history, on every device: each save counts on the day it was made, for everyone it names. Your target is kept in this browser.',
+  dayAbout: 'From the workspace’s history, on every device: each save counts on the day it was made, for everyone it names. Your target is kept on this device.',
   daysTitle: 'The last seven days',
   everyone: 'Everyone today',
   you: ' (you)',

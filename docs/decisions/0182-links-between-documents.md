@@ -175,7 +175,7 @@ The component draws, in the rich view:
   does, then any that hold it, then paths. ↑ ↓ choose, Enter or Tab puts `<doc:…>` in place of the
   `[[…` typed, Escape closes it (not opened there again until that `[[` is gone). Where the document
   must first be given an id, the link's place is kept through what is typed meanwhile.
-- **Link to document…** (⇧⌘L, and offered beside selected words): a field to find a document by its
+- **Link to document…** (⇧⌘L, in the shortcuts sheet; not offered beside every selection, which would put a bar there for everyone): a field to find a document by its
   title, its own (typing in the document would replace the selection), and the list as `[[` shows it;
   the one chosen makes the selected words a link to it, `[words](doc:…)`, or, with nothing selected,
   puts `<doc:…>` at the cursor. Both give a document with no id one alike (`idFor`).

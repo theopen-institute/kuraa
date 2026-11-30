@@ -189,8 +189,6 @@ export const linksClient = defineClientFeature({
     return {
       plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)],
       commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
-      // Beside selected words: made a link to a document.
-      selectionActions: (view) => (ctx.readOnly || view.state.selection.empty ? [] : [{ command: LINK_DOCUMENT }]),
     };
   },
   commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],

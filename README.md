@@ -984,6 +984,10 @@ pnpm test:e2e --project web       # the browser tests in Chromium only (or --pro
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](docs/decisions/0122-every-browser-engine.md)).
 GitHub runs them on every push to main and every pull request (the Browsers workflow, a job for each).
+There a test that fails is run once more: one that then passes is reported **flaky** (each failed
+attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
+or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first
+([0184](docs/decisions/0184-flaky-tests.md)). On this computer a test is never run twice.
 Beside another checkout's run, give a run its own port, temporary folder and output folder:
 `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output /private/tmp/k2/results`.
 

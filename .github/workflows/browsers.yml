@@ -49,10 +49,12 @@ jobs:
       # The browser this job runs, with what it needs from the system.
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm test:e2e --project ${{ matrix.project }}
-      # A failure's trace, to open with `pnpm exec playwright show-trace`.
-      - if: failure()
+      # A failure's trace, to open with `pnpm exec playwright show-trace`: a test that failed, and a flaky
+      # one's failed attempt (0184), so kept when the job passed too.
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 7
+          if-no-files-found: ignore

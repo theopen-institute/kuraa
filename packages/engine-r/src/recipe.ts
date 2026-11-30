@@ -11,7 +11,7 @@
 // when the image is built, with the network, so allow only images you trust.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
+import { APT_UPDATE, readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
 import { MANIFEST, readManifest } from './packages.js';
 import { checkedLock } from './renv-lock.js';
 import { INSTALL_PAK, pakSums } from './pak.js';
@@ -99,7 +99,9 @@ export function imageRecipe(requirements: unknown, workspace: string, options?: 
   // System libraries ragg needs to draw plots, then the driver's packages.
   const lines = [
     `FROM ${image}`,
-    'RUN apt-get update && apt-get install -y --no-install-recommends \\',
+    // The package lists fetched whole, or tried again (APT_UPDATE, 0184): a mirror not reached left some old.
+    `RUN ${APT_UPDATE} \\`,
+    ' && apt-get install -y --no-install-recommends \\',
     `    ${['libfontconfig1-dev', 'libfreetype6-dev', 'libharfbuzz-dev', 'libfribidi-dev', 'libpng-dev', 'libtiff5-dev', 'libjpeg-dev', 'libwebp-dev', 'curl', 'xz-utils', ...system].join(' ')} \\`,
     ' && rm -rf /var/lib/apt/lists/*',
     `RUN install2.r --error --skipinstalled evaluate jsonlite knitr ragg rmarkdown ${packages.join(' ')}`.trimEnd(),

@@ -1,0 +1,16 @@
+{
+  "name": "rmapi-js-repro",
+  "private": true,
+  "description": "Minimal reproductions for rmapi-js 14.4.3 against a local stand-in for reMarkable's cloud (no account needed), and one optional run against a real account.",
+  "type": "module",
+  "scripts": {
+    "hang": "node 1-no-time-limit.mjs",
+    "highlights": "node 2-highlights-in-scene.mjs",
+    "exports": "node 3-parser-not-exported.mjs",
+    "polyfill": "node 3b-parser-needs-its-polyfill.mjs",
+    "live": "node 4-live-hang.mjs"
+  },
+  "dependencies": {
+    "rmapi-js": "14.4.3"
+  }
+}

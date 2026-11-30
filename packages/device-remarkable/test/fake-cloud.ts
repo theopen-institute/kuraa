@@ -39,8 +39,13 @@ export class FakeCloud {
   private readonly sessions = new Set<string>();
   /** The account, as session tokens name it. */
   account = { email: 'ana@example.org', name: 'Ana', level: 'connect' };
-  /** Reads of the library to answer with nothing at all (as the real cloud's listing sometimes seems to): how many more. */
+  /** Reads of the library to answer with nothing at all (as a request to the real cloud sometimes is): how many more. */
   stall = 0;
+  /** Reads of the library under way now, and the most at once. */
+  inflight = 0;
+  peak = 0;
+  /** A file to answer a read of with nothing at all, once: the first whose name (rmapi-js's `rm-filename`) ends so. */
+  stallFile: string | null = null;
   private server: Server | null = null;
   url = '';
 
@@ -96,6 +101,17 @@ export class FakeCloud {
     if (method === 'GET' && path.startsWith('/sync/') && this.stall > 0) {
       this.stall--;
       return new Promise(() => undefined);
+    }
+    if (method === 'GET' && this.stallFile && (req.headers['rm-filename'] as string | undefined)?.endsWith(this.stallFile)) {
+      this.stallFile = null;
+      return new Promise(() => undefined);
+    }
+    if (method === 'GET' && path.startsWith('/sync/v3/files/')) {
+      this.inflight++;
+      this.peak = Math.max(this.peak, this.inflight);
+      // Answered a moment later, as over a network, so that reads made at once overlap.
+      await new Promise((r) => setTimeout(r, 2));
+      this.inflight--;
     }
     if (method === 'GET' && path === '/sync/v4/root') return { status: 200, body: JSON.stringify({ hash: this.root, generation: this.generation, schemaVersion: 4 }) };
     if (method === 'PUT' && path === '/sync/v3/root') {

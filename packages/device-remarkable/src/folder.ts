@@ -6,34 +6,40 @@
 // reachable: `Cloud` is the part of rmapi-js this file is given, and nothing else
 // of the component holds a client.
 //
-// Every call has a time limit: rmapi-js's listing of a large library sometimes
-// never finishes (the spike: one run in three), and its requests have no time
-// limit of their own. A listing, which changes nothing, is tried again; adding,
-// which might have gone through, is not.
+// Every call has a time limit, and the library is listed here, not by rmapi-js's
+// listItems(): that asks for every item's files at once (530–600 requests for the
+// owner's 397 items) with no time limit on any, and on reMarkable's cloud one of
+// them stalls in about half of all listings, so the listing never finishes (the
+// spike; docs/decisions/0178-devices.md). Here each item's metadata is read with
+// at most `concurrency` requests at once (64 at once never stalled there), each
+// with a time limit, tried again where it is not answered. Reading changes
+// nothing, so it is tried again; adding, which might have gone through, is not.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CollectionEntry, DocumentEntry, Entry, ItemRef, remarkable } from 'rmapi-js';
+import type { ItemRef, remarkable } from 'rmapi-js';
 import type { SentItem } from '@kuraa/run-kit';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
 
 /** What of rmapi-js the folder uses: reading, making a folder, adding a document. No call that changes or removes. */
-export type Cloud = Pick<Remarkable, 'listItems' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
+export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
 
 /** The folder at the top of the library Kuraa keeps to. */
 export const TOP = 'Kuraa';
 
 export interface Limits {
-  /** The longest a listing may take before it is tried again. */
+  /** The longest reading the library's list, or one item's metadata, may take before it is tried again. */
   listMs: number;
-  /** The longest adding a document or a folder, or reading one, may take. */
+  /** The longest adding a document or a folder, or reading a document's file, may take. */
   callMs: number;
-  /** How many times a listing is tried. */
+  /** How many times a read is tried. */
   tries: number;
+  /** The most items read at once. */
+  concurrency: number;
 }
 
-export const LIMITS: Limits = { listMs: 45_000, callMs: 120_000, tries: 3 };
+export const LIMITS: Limits = { listMs: 30_000, callMs: 120_000, tries: 3, concurrency: 32 };
 
 export class TimedOut extends Error {}
 
@@ -50,8 +56,30 @@ async function within<T>(ms: number, what: string, p: Promise<T>): Promise<T> {
   }
 }
 
-const isFolder = (e: Entry): e is CollectionEntry => e.type === 'CollectionType';
-const isDocument = (e: Entry): e is DocumentEntry => e.type === 'DocumentType';
+/** An item of the library, as the folder needs it: never its content. */
+interface Item {
+  id: string;
+  /** Its version: the hash of its state, another once anything of it changes. */
+  hash: string;
+  name: string;
+  /** Its folder's id: '' at the top, 'trash' in the trash. */
+  parent: string;
+  folder: boolean;
+}
+
+/** `fn` over `items`, at most `n` at once, in order. */
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
 
 /** The folder's ids, remembered on this computer (in the component's own folder there) so they need not be looked for each time. */
 interface Remembered { top?: string }
@@ -71,12 +99,12 @@ export class KuraaFolder {
     await writeFile(join(this.cacheDir, 'folder.json'), JSON.stringify(r));
   }
 
-  /** Every item in the library: tried again where it does not finish (a fresh listing then). */
-  private async list(refresh = false): Promise<Entry[]> {
+  /** A read, with a time limit, tried again where it is not answered. */
+  private async read<T>(what: string, fn: (attempt: number) => Promise<T>): Promise<T> {
     let last: Error | null = null;
     for (let i = 0; i < this.limits.tries; i++) {
       try {
-        return await within(this.limits.listMs, 'with the list of your documents', this.cloud.listItems(refresh || i > 0));
+        return await within(this.limits.listMs, what, fn(i));
       } catch (e) {
         last = e as Error;
         if (!(e instanceof TimedOut)) throw e;
@@ -85,20 +113,30 @@ export class KuraaFolder {
     throw last!;
   }
 
+  /** Every item in the library (its name, its folder, whether it is one), each item's metadata read at most `concurrency` at once. */
+  private async list(refresh = false): Promise<Item[]> {
+    const what = 'with the list of your documents';
+    const refs = await this.read(what, (i) => this.cloud.listRefs(refresh || i > 0));
+    return pool(refs, this.limits.concurrency, async (ref) => {
+      const m = await this.read(what, () => this.cloud.getMetadata(ref));
+      return { id: ref.id, hash: ref.hash, name: m.visibleName, parent: m.parent ?? '', folder: m.type === 'CollectionType' };
+    });
+  }
+
   /** The top folder, if it is there (not in the trash). */
-  private top(items: Entry[], id?: string): CollectionEntry | undefined {
-    const live = items.filter((e): e is CollectionEntry => isFolder(e) && e.parent !== 'trash');
-    return (id ? live.find((e) => e.id === id && !e.parent) : undefined) ?? live.find((e) => !e.parent && e.visibleName === TOP);
+  private top(items: Item[], id?: string): Item | undefined {
+    const live = items.filter((e) => e.folder && e.parent !== 'trash');
+    return (id ? live.find((e) => e.id === id && !e.parent) : undefined) ?? live.find((e) => !e.parent && e.name === TOP);
   }
 
   /** The folders below the top one an item is in, by name; null if it is not under it. */
-  private pathOf(items: Entry[], top: string, parent: string | undefined): string[] | null {
+  private pathOf(items: Item[], top: string, parent: string): string[] | null {
     const names: string[] = [];
     for (let at = parent, n = 0; at && n < 64; n++) {
       if (at === top) return names.reverse();
       const f = items.find((e) => e.id === at);
-      if (!f || !isFolder(f)) return null;
-      names.push(f.visibleName);
+      if (!f || !f.folder) return null;
+      names.push(f.name);
       at = f.parent;
     }
     return null;
@@ -116,7 +154,7 @@ export class KuraaFolder {
     if (r.top !== top) await this.remember({ ...r, top });
     let at = top;
     for (const name of path) {
-      const found = items.find((e) => isFolder(e) && e.parent === at && e.visibleName === name);
+      const found = items.find((e) => e.folder && e.parent === at && e.name === name);
       at = found ? found.id : (await within(this.limits.callMs, `when making the folder ${name}`, this.cloud.putFolder(name, { parent: at }))).id;
     }
     return at;
@@ -137,13 +175,17 @@ export class KuraaFolder {
     const items = await this.list(true);
     const top = this.top(items, (await this.remembered()).top);
     if (!top) return [];
-    const out: (SentItem & { format: 'pdf' | 'epub' | 'notebook' })[] = [];
-    for (const e of items) {
-      if (!isDocument(e)) continue;
-      const folder = this.pathOf(items, top.id, e.parent);
-      if (folder) out.push({ id: e.id, version: e.hash, name: e.visibleName, folder, format: e.fileType });
-    }
-    return out;
+    const under = items.flatMap((e) => {
+      const folder = e.folder ? null : this.pathOf(items, top.id, e.parent);
+      return folder ? [{ e, folder }] : [];
+    });
+    // What each is (a PDF, an EPUB, a notebook): read only for those under the top folder.
+    return pool(under, this.limits.concurrency, async ({ e, folder }) => {
+      const content = await this.read(`with ${e.name}`, () => this.cloud.getContent({ id: e.id, hash: e.hash }));
+      const type = (content as { fileType?: unknown }).fileType;
+      const format = type === 'pdf' || type === 'epub' ? type : 'notebook';
+      return { id: e.id, version: e.hash, name: e.name, folder, format };
+    });
   }
 
   /** A document's file, as sent; only one under the top folder. */

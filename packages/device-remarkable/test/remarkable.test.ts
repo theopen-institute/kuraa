@@ -18,7 +18,7 @@ describe('reMarkable, as a device (0178)', () => {
   let dir: string;
   let ctx: DeviceContext;
   const hosts = () => ({ authHost: cloud.url, rawHost: cloud.url, uploadHost: cloud.url });
-  const device = () => remarkableDevice({ ...hosts(), limits: { listMs: 400, callMs: 5_000, tries: 3 } });
+  const device = () => remarkableDevice({ ...hosts(), limits: { listMs: 400, callMs: 5_000, tries: 3, concurrency: 8 } });
   /** The person's own client: what is in their library, apart from Kuraa. */
   const person = async (): Promise<Remarkable> => {
     cloud.codes.add('personal');
@@ -138,6 +138,29 @@ describe('reMarkable, as a device (0178)', () => {
     // Nothing read again but the root's list, which has not changed either: every item's files were kept.
     expect(read).toEqual([]);
   });
+
+  it('lists a library item by item, a few at once, so one item the cloud never answers is read again, not waited on', async () => {
+    const me = await person();
+    for (let i = 0; i < 40; i++) await me.putPdf(`Mine ${i}`, PDF, { parent: '' });
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    // Another computer, with nothing kept: every item's metadata read, one of them never answered the first time.
+    const other = mkdtempSync(join(tmpdir(), 'kuraa-rm-other-'));
+    try {
+      const octx = { cacheDir: other, log: () => {} };
+      cloud.codes.add('qrstuvwx');
+      const fresh = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
+      opened.push(fresh);
+      cloud.peak = 0;
+      cloud.stallFile = '.metadata';
+      expect((await fresh.send!.sent()).map((x) => x.name)).toEqual(['Ours']);
+      expect(cloud.stallFile).toBeNull();
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+    expect(cloud.peak).toBeLessThanOrEqual(8);
+    expect(cloud.peak).toBeGreaterThan(1);
+  }, 20_000);
 
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();

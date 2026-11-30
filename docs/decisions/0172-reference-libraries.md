@@ -4,8 +4,9 @@
 place outside the workspace where a person keeps what they cite, reached with their own
 credentials. **Zotero** (its web API, by an API key) is the first. Citing from it puts the entry in
 the workspace's bibliography file, so a document stays ordinary Pandoc that anyone in the workspace
-can render. Browsing a whole library comes next. Notes in Zotero come last, and only in the ways
-listed under step 3.
+can render. Browsing a whole library comes next. Last, a document may be **linked to a Zotero note**
+and kept in step both ways: the note's text in Zotero and in git, merged through git's history, never
+overwritten unseen, and stopped (saying why) wherever the two cannot hold the same thing.
 
 The owner:
 
@@ -132,6 +133,116 @@ export interface ReferenceLibrary {
 the workspace. Writing into the workspace's bibliography is the core's, the same whichever library an
 entry came from.
 
+### A document linked to a Zotero note, kept in step both ways
+
+The owner, asked what "note files" meant:
+
+> "Zotero allows creating note files inside items. I would like to be able to link a document to a
+> zotero note file and (if it can be done well) allow two-way sync (so the file is in both zotero and
+> git)"
+
+A Markdown document in the workspace may be **linked** to a note in Zotero, one of an item's notes or
+a standalone one. The note's text is then the document's text, in both places: edited in Kuraa, it
+reaches Zotero; edited in Zotero, it comes into the document and into git, merged with whatever was
+written meanwhile.
+
+**The link is in the document's header**, as the note's address (no secret):
+
+```yaml
+zotero-note: http://zotero.org/groups/123456/items/NOTE2345
+```
+
+So it goes with the document when it is renamed or moved, merges with it, and every device knows of
+it. The header is not part of the note: only the body goes to Zotero. Pandoc ignores the field when it
+renders. Only Pandoc Markdown documents (`.md`) may be linked. An R Markdown document's chunks have no
+place in a note.
+
+**Linking.** From a document's ⋯ menu, **Link to a Zotero note…**: an item is chosen, then one of its
+notes, or **A new note**, made from the document. From the browsing panel (step 2), an item's note →
+**Open in the workspace** makes a document linked to it, in the folder chosen. What linking shows
+before it is done:
+
+- a note from someone's own *My Library* linked into a shared workspace: *Everyone in this workspace
+  will read this note*;
+- a document linked to a note in a group library: *Everyone in the group ‹name› will read this
+  document*. Only its current text goes to Zotero, never its history.
+
+Unlinking keeps both: the document stays in the workspace and the note stays in Zotero.
+
+**Who keeps it in step.** The person who linked it, from any of their computers whose key may write
+notes in that library. Document settings says so (*Kept in step with Zotero by Ana*). Someone else with
+such a key may take it over there. Everyone else edits the document as they edit any other, and their
+changes reach Zotero through the person who keeps it in step. In a workspace with permissions
+([0066](0066-permissions-without-a-centre.md)), a change from Zotero comes in only if that person may
+change the document.
+
+**When.** Kuraa to Zotero: after the document's changes are committed (the host's idle commit, 30
+seconds by default), never at each key. Zotero to Kuraa: while the host runs, Zotero's streaming API (a
+websocket telling of each new version of a library the key reaches), and a check on starting and every
+few minutes in case it drops. **It is not live co-editing**: someone typing in Zotero's own editor
+while someone types in Kuraa has their changes merged at the next sync, not as they type. That is said
+in Document settings.
+
+### How the two sides are merged: Zotero as a branch of one file
+
+A merge needs the text both sides started from. Kuraa keeps it in git, nowhere else:
+
+- **Each sync's commit carries a trailer**, `Kuraa-Zotero: <note address> <note version>`: the
+  document's text in that commit is the note at that version.
+- **A change in Zotero** is made a commit whose parent is the last commit with the note's trailer, its
+  file the note as Markdown. It is then merged into the workspace as any change from elsewhere: by the
+  same merge, paragraph by paragraph, and taken into a live room as an outside change is
+  ([0077](0077-one-leader-per-room.md)).
+- **Both changed the same sentence**: a conflict in the document, shown as any other. Zotero is sent
+  the text only once it is resolved, so a conflict never reaches Zotero.
+- **The merged text is sent with the version it was merged against** (`If-Unmodified-Since-Version`).
+  If the note changed meanwhile, Zotero refuses it (412), and Kuraa fetches the note and merges again.
+  Nothing in Zotero is ever overwritten unseen.
+- **Nothing is sent that would change nothing.** Each side is compared with the other after converting
+  both the same way, so the two never send the same text back and forth.
+
+Because the starting text is found in the history, any device can sync, and so can someone who takes
+the link over, with nothing kept on one computer. Changes from Zotero are committed as the work of the
+person keeping the note in step (*From Zotero*), with Zotero's name for whoever made them in a trailer
+(group libraries say who last changed a note).
+
+### Converting, and what makes it done well
+
+Zotero's note editor is built on ProseMirror, as Kuraa's editor is, and saves a small, fixed HTML (a
+`div` with `data-schema-version`). The note is read into the Pandoc format's own schema, with rules for
+Zotero's HTML, and written out by its serializer. Going back, it is the schema's own document written
+as Zotero's HTML. On the host, the DOM it needs is a library's (linkedom, say). It is two established
+pieces, ProseMirror's parsing and the format's serializer, with none of our own parsing of HTML.
+
+| In Zotero's note | In the document |
+| --- | --- |
+| paragraphs, headings 1–6, lists, quotes, code blocks, rules, tables, links; bold, italic, strikethrough, sub- and superscript, code | the same |
+| math (`span.math`, `pre.math`) | Pandoc math |
+| citations (`span.citation`, naming items by their address) | Pandoc citations, the items put in the workspace's bibliography as citing does; back as Zotero's citations, by the same addresses |
+| highlights and underlines from PDF annotations, their links into the PDF, text and background colours, underline | bracketed spans with their attributes (`[text]{.highlight data-annotation="…"}`), shown as such in the editor and returned exactly |
+| images (attachments of the note, `img data-attachment-key`) | files in `images/` beside the document, each with its key as an attribute |
+
+**What only one side can hold stops that side's changes, and says so.** Kuraa has things a note has
+not: footnotes, fenced divs, definition lists, citations of items not in the library, images added in
+Kuraa (until uploading them is built). While a linked document holds one, its changes are **not sent to
+Zotero**. The editor marks the part, and Document settings says why (*Not sent to Zotero: a footnote,
+which a Zotero note cannot hold*). Changes from Zotero still come in. They are never sent as the
+nearest thing a note has, which would come back changed and undo the document's text. The other way, a
+note holding something Kuraa cannot write back the same is not linked: Kuraa offers to open it as a
+copy, saying what it holds.
+
+**Each link is checked when it is made**: the note is converted to Markdown and back, and linked only
+if it comes back the same. A note in a `data-schema-version` the component does not know (Zotero
+changing its editor) stops being synced, saying so, and goes on being read.
+
+**Nothing is deleted.** A document deleted or unlinked leaves the note in Zotero. A note trashed or
+deleted in Zotero leaves the document, its link marked, and syncing stops, saying so.
+
+**Done well, then, means**: text, headings, lists, tables, math, citations and annotations' highlights
+go both ways without loss; nothing in Zotero is ever overwritten unseen; a conflict is a conflict in the
+document, never a lost change; and where the two cannot agree, the sync stops for that document and
+says why, rather than guessing.
+
 ### Safety
 
 - **The key is only ever on this computer**: never in a workspace, a commit, a log, a page or an
@@ -140,7 +251,8 @@ entry came from.
 - **Help asks for a read-only key** for steps 1 and 2 (*Allow library access*, with notes access only
   to see notes, and write access left off). After connecting, **You** says what this key allows, in each
   library. Kuraa never asks for more than it uses.
-- **Nothing is written to Zotero** before step 3, and then only as step 3 says.
+- **Nothing is written to Zotero** before step 3, and then only as step 3 says: notes added or changed
+  under a version precondition, never deleted, never items or collections.
 
 ## The build order
 
@@ -153,23 +265,25 @@ entry came from.
    workspace already cites. Entries cited in the workspace that have changed in Zotero can be updated,
    when asked for (*3 cited entries changed in Zotero: Update*). Never on their own, as a change to the
    bibliography changes the rendered documents.
-3. **Notes, if safe.** In this order, each a step of its own:
-   - **reading** an item's notes in the panel, where the key may read notes. Zotero keeps them as
-     HTML, shown as Markdown by an established converter;
-   - **adding** a note to an item. It only adds and replaces nothing, so it is the safest write;
-   - **changing** a note. It is sent with the version it was read at (`If-Unmodified-Since-Version`),
-     so a note changed in Zotero meanwhile is refused (412) and never overwritten. Kuraa then shows
-     both and keeps the text typed. Nothing is ever deleted from Zotero by Kuraa.
+3. **Notes and linked documents**, each a step of its own:
+   - **the conversion**, both ways, with its tests: Zotero's notes as they are saved (recorded from
+     each schema version), converted to Markdown and back unchanged, and the Pandoc format's documents
+     the same the other way;
+   - **reading** an item's notes in the panel, where the key may read notes;
+   - **Open in the workspace**, one way, as a copy (no link): the conversion used before anything is
+     written to Zotero;
+   - **linking**, both ways, as above: **A new note** first (it only adds), then linking an existing
+     note.
 
    Writing needs a key with write access, which **You** says plainly: *This key can change your Zotero
-   library*. HTML that does not come back the same from Markdown (tables, colours, annotations' links
-   into PDFs) leaves that note read-only in Kuraa rather than lose what it holds.
+   library*. Kuraa asks for it only when a link is first made.
 
 ## Not decided
 
-- **What "note files" means**, which shapes step 3: Zotero's own notes, changed from Kuraa and
-  written back (as above), or **literature notes**, a Markdown document in the workspace for each item,
-  linked to it and perhaps bringing in its PDF annotations, or both. Asked of the owner.
+- Images added to a linked document in Kuraa, uploaded to Zotero as the note's attachments (Zotero's
+  file uploads, which need the key's file access). Until then such a document's changes are not sent.
+- Who keeps a note in step once that person leaves the workspace: for now someone takes it over by
+  hand, as Document settings offers.
 - Whether a person's key goes with them to their other computers (with their identity, sealed) or is
   entered on each. On each for now.
 - Zotero's **local API** (the desktop app's `localhost:23119`: no key, offline, read-only until Zotero

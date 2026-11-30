@@ -5,9 +5,10 @@ component, **devices**: something a person reads, writes or records on away from
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
 **abilities**: it can be **sent** a document, give back the **marks** made on what it was sent,
 give **captures** (new material made on it), and say when it has **changed**. **reMarkable** is the
-first, and has all four. Kuraa sends a document to it as a PDF, and brings back what was marked on it
-(highlights, and handwriting near the text) as that person's annotations on the document
-([0082](0082-annotations.md)). The tablet never changes a document's text. Kuraa only adds to the
+first, and has all four. Kuraa sends a document to it as a PDF, and shows what was marked on it (highlights,
+and handwriting near the text) over the document, to that person. The marks stay on the tablet: one
+reaches the workspace, as the person's annotation ([0082](0082-annotations.md)), only when they keep
+it. The tablet never changes a document's text. Kuraa only adds to the
 tablet, in a folder of its own, and changes or deletes nothing there.
 
 The owner, having seen the reference libraries' work (Zotero, on branch `worktree-zotero`, *Reference
@@ -37,7 +38,8 @@ or the same with reference libraries made one ability among the others, the owne
 | A new version of the document onto the same copy on the tablet | no | the tablet keeps marks by page. Replaced pages would put old marks on the wrong text. Each version sent is a new document |
 | A notebook's typed text and a document, both ways | not now | the notebook format changes with the tablet's software, and a notebook written wrongly is a person's notes lost |
 
-So "two-way" means **documents go to the device, and marks come back**. A document's text is
+So "two-way" means **documents go to the device, and marks are shown in Kuraa**, kept in the
+workspace only when the person chooses. A document's text is
 written in Kuraa, never on the device. That is how a tablet is used for drafts anyway: print, mark up,
 revise. It also means nothing the device does can overwrite a document.
 
@@ -54,7 +56,7 @@ e-reader might take documents and give back only highlights. A voice recorder or
 gives only captures. So the kind is **one connection** (the pairing, whose account it is, how it is
 kept) with **abilities** that a component offers or not, each optional. Each part of Kuraa uses the
 ability it needs: Export offers **Send to ‹device›** for every device that can be sent a document,
-the Comments panel brings in marks from every device that gives them. A component that offers more
+the Comments panel shows marks from every device that gives them. A component that offers more
 abilities later goes on working where it is.
 
 **Reference libraries stay a kind of their own.** A Zotero key and a reMarkable pairing are kept
@@ -67,9 +69,9 @@ The contract is written with more than one device in mind, so that reMarkable do
 an e-reader that is sent documents and gives back highlights, and a recorder that gives only captures.
 It is checked against them in words, not in code. Only reMarkable's component is built.
 
-The marks come back as **ordinary annotations**, in the person's own annotations file. Nothing in the
-workspace knows a device was involved except where an annotation came from. A workspace never depends
-on a device. Someone without one sees the comments like any others.
+Marks a person keeps become **ordinary annotations**, in their own annotations file. Nothing in the
+workspace knows a device was involved except where a kept annotation came from. A workspace never
+depends on a device. Someone without one sees kept marks like any other comments, and nothing else.
 
 ## What is decided
 
@@ -83,7 +85,8 @@ on a device. Someone without one sees the comments like any others.
 
 So a pairing is kept with the person's settings on this computer, as a reference library's key is
 (0173 on `worktree-zotero`), and as [0018](0018-untrusted-users.md) has it, a workspace brings no
-secrets. What reaches the workspace is only what came of using the device: the marks, as annotations.
+secrets. The device's data stays with the device (below): what reaches the workspace is only the marks
+a person chooses to keep, as their annotations.
 
 | What | Whose | Kept in |
 | --- | --- | --- |
@@ -91,11 +94,12 @@ secrets. What reaches the workspace is only what came of using the device: the m
 | What the component remembers of the device (its own folder's id, a copy of the files read, by hash) | the person, on this computer | the app's cache folder |
 | The documents sent | the person | the device's cloud, for reMarkable in `Kuraa/<workspace>/` |
 | Where a document sent came from | the document sent | the PDF itself (below) |
-| The marks brought back | the person | their annotations file on the document (`<doc>.annotations/@<identity ID>.jsonld`, [0082](0082-annotations.md)), in git |
+| The marks, and where each was placed in the document | the person | the device, and the app's cache on this computer. Never the workspace |
+| A mark the person keeps | the person | their annotations file on the document (`<doc>.annotations/@<identity ID>.jsonld`, [0082](0082-annotations.md)), in git |
 
 A workspace holds no pairing and no record of what was sent. On a server seat
 ([0170](0170-signing-in-to-a-server-from-a-browser.md)) the pairing is kept on the server, which can
-read it, and the subpanel says so where it is made. Pairing, sending and bringing marks in happen only
+read it, and the subpanel says so where it is made. Pairing, sending and showing or keeping marks happen only
 where the host manages its person, as reference libraries' keys do: on a host open to the network,
 nobody uses its owner's pairing.
 
@@ -207,7 +211,7 @@ would be saved.
 
 - **Where:** `Kuraa/<workspace name>/` on the tablet, named by the title and when it was sent
   (*Chapter 3 · 30 Nov 14:05*). Each send is a new document. Older sends stay, for the person to
-  delete on the tablet when they like. Their marks have already come back, or still can.
+  delete on the tablet when they like. Their marks are shown for as long as they are on the tablet.
 - **What it says first, once per workspace:** *This document will be stored in your reMarkable cloud*,
   with who can read it now. Where the document is in a space with a narrower audience
   ([0066](0066-permissions-without-a-centre.md)), interviews, say, it says that the copy on the tablet
@@ -218,9 +222,21 @@ would be saved.
   the send. Any of the person's computers with the pairing can read it, and nothing else needs
   keeping. The person's identity is not written, since it is their own cloud.
 
-### Bringing marks back
+### Marks stay on the device: shown in Kuraa, kept only when chosen
 
-**What comes back.** Only documents in `Kuraa/` whose PDF says they came from this workspace. Each
+**A device's data stays with the device.** The owner, of a first draft that brought every mark into
+the workspace as an annotation, its ink as image files in git:
+
+> "Zotero notes can be embedded deliberately, but otherwise by default data should stay with
+> zotero/remarkable. If this is just caching, find a different way."
+
+So marks are **read from the tablet and shown**, never copied into the workspace on their own. They
+are the person's own layer over the document, as their reMarkable has them now: a mark erased on the
+tablet is gone from Kuraa at the next sync. A mark reaches the workspace only when the person **keeps**
+it, one at a time or all of a document's. Kept, it is an ordinary annotation, theirs, which their
+co-authors see.
+
+**What is read.** Only documents in `Kuraa/` whose PDF says they came from this workspace. Each
 page's:
 
 - **Highlights**, with their text, colour and rectangles. The tablet splits a passage into a
@@ -238,50 +254,56 @@ established library (`approx-string-match`, as Hypothesis finds passages), after
 of both sides:
 
 - A highlight's text is looked for in the document's text **as it was at the commit sent**, near
-  where its page falls, among the files the PDF names. It becomes an annotation with
-  `TextQuoteSelector` and `TextPositionSelector` there. It is then carried to the current text the way
-  every annotation is re-found after edits (0082). A passage no longer there is kept and listed as
-  *no longer found*, as any annotation's is.
+  where its page falls, among the files the PDF names, and carried to the current text the way every
+  annotation is re-found after edits (0082). A passage no longer there is listed as *no longer
+  found*, as any annotation's is.
 - An ink mark is placed by the PDF's own text at that spot, read with pdf.js: the words under it if it
   lies over text (an underline, a circle), otherwise the line beside it (a note in the margin, an
   arrow's point). That text is then found as a highlight's is.
 - What cannot be placed (ink on an added page, over a figure, beside text the source does not hold,
-  such as a rendered bibliography) becomes a comment on the **whole document**, saying where it was:
+  such as a rendered bibliography) is shown on the **whole document**, saying where it was:
   *Page 7, beside the reference list*.
 
-**As what.** In the W3C model ([0082](0082-annotations.md)):
+**Shown how, and to whom.** In the page as the annotations feature shows its own (highlights as
+highlights, ink beside its passage), and in the Comments panel under *From reMarkable*, with a filter
+of its own. Only to the person who paired, and only on a computer where they have: no one else can
+read their reMarkable, and Kuraa does not copy it for them. Where the marks were placed is worked out
+on the host from the copy of the tablet's files in the app's cache, and kept there, never in the
+workspace.
+
+**Keeping a mark** (*Keep*, on a mark; *Keep all*, on a document's marks from the device) makes it
+an annotation in the person's own annotations file ([0082](0082-annotations.md)), committed as *Kept
+3 marks from reMarkable on Chapter 3*, credited to them. Replying to a mark, or turning it into a
+comment, keeps it first, since what is replied to must be in the workspace. In the W3C model:
 
 - a highlight: `"motivation": "highlighting"`, with no body, its colour as a `styleClass`. This adds
   highlights to the annotations feature: shown as highlights in the page and listed in the Comments
-  panel (*Highlighted on reMarkable*). One can be replied to, and turned into a comment.
+  panel. One can be replied to, and turned into a comment.
 - ink: `"motivation": "commenting"`, its body the SVG (`{"type": "Image", "format": "image/svg+xml",
   "id": "<file>"}`), the file in the person's annotations folder
-  (`<doc>.annotations/@<identity ID>/rm-<id>.svg`). This adds image bodies to comments.
-- Each annotation's id is made from the mark's own (the document's, the page's, and the CRDT id the
-  tablet gave the highlight or the group's first stroke): `urn:kuraa:remarkable:<doc>:<page>:<item>`.
-  Bringing marks back again finds the ones already there by their ids, so nothing comes twice, on
-  whichever computer it runs. A mark erased on the tablet leaves its annotation, which may have
-  replies by then.
+  (`<doc>.annotations/@<identity ID>/rm-<id>.svg`). This adds image bodies to comments. A kept ink
+  mark is the one way the tablet's data becomes a file in git, and only because it was kept.
+- Each kept annotation's id is made from the mark's own (the document's, the page's, and the CRDT id
+  the tablet gave the highlight or the group's first stroke): `urn:kuraa:remarkable:<doc>:<page>:<item>`.
+  So a mark already kept is not offered again, on whichever computer, and keeping twice changes
+  nothing. A kept mark erased on the tablet stays kept: it is the workspace's now.
 
-**When.** On request (the Comments panel's **Bring in marks**, from every device that gives them).
-On its own while the host runs: when the device says it has changed (for reMarkable, `listen`: a
-tablet finished syncing), and a check on starting. Only documents in `Kuraa/` whose version changed
-are read. **Who:** only the person who paired. The marks go into their own annotations file, which
-only their devices write (0082). They are committed as *Marks from reMarkable on Chapter 3*,
-credited to them.
+**When.** Marks are read when the device says it has changed (for reMarkable, `listen`: a tablet
+finished syncing), on starting, and on request (**Check for marks**). Only documents in `Kuraa/`
+whose version changed are read. Nothing is committed by reading: only keeping commits.
 
-**Handwriting is kept as ink, not read as text.** The tablet turns handwriting into text only when
+**Handwriting stays ink, not read as text.** The tablet turns handwriting into text only when
 asked, on the tablet, and that text is not in the page's files. Reading it in Kuraa would need a
 recogniser on this computer, or sending the ink elsewhere. Not decided.
 
 ### What fails, and how it says so
 
-- The cloud refuses or answers in a shape rmapi-js does not know (`ValidationError`): nothing is
-  brought in, and the subpanel says *reMarkable's cloud answered in a way Kuraa does not know yet*,
+- The cloud refuses or answers in a shape rmapi-js does not know (`ValidationError`): no marks are
+  shown from it, and the subpanel says *reMarkable's cloud answered in a way Kuraa does not know yet*,
   with the version of the component. Nothing is guessed.
 - A call that does not finish in its time is tried again, then said (*reMarkable's cloud did not
   answer*), never left waiting.
-- A page whose files cannot be read: its marks are left out, the rest come in, and the comment list
+- A page whose files cannot be read: its marks are left out, the rest are shown, and the Comments panel
   says which page.
 - A document in `Kuraa/` with no Kuraa origin, or another workspace's: left alone.
 - Without reMarkable's Connect subscription the cloud keeps documents for a limited time (to be
@@ -340,11 +362,13 @@ long; and a notebook's files, for captures.
    the You column, **Send to reMarkable** in Export and Compile, the origin written into the PDF. Tests
    against a cloud of their own (the protocol as rmfakecloud serves it, recording every request), with
    no network.
-2. **Highlights back.** The `highlighting` motivation in the annotations feature (shown, listed,
-   replied to), highlights read from the scene, fragments joined, approximate finding against the
-   commit sent, ids from the tablet's, **Bring in marks** and `listen`.
-3. **Ink back.** Grouping strokes, the units turned into points, SVG, placing by the PDF's text,
-   comments with image bodies, the whole-document fallback.
+2. **Highlights shown, and kept when chosen.** Highlights read from the scene, fragments joined,
+   approximate finding against the commit sent, where they were placed kept in the app's cache, a
+   layer of marks the annotations feature shows to the person alone (*From reMarkable*), **Check for
+   marks** and `listen`. **Keep** and **Keep all**: the `highlighting` motivation in the annotations
+   feature (shown, listed, replied to), ids from the tablet's.
+3. **Ink shown, and kept when chosen.** Grouping strokes, the units turned into points, SVG, placing
+   by the PDF's text, the whole-document fallback; kept, a comment with an image body.
 4. **Comments onto the next version sent.** The workspace's comments on a document, drawn into the
    PDF's margins (or as PDF annotations) when it is sent again, so the thread goes on, on the tablet.
 5. **Captures: notebooks into the workspace, one way.** A notebook in a folder chosen becomes a new

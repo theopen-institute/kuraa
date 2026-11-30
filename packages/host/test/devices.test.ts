@@ -22,6 +22,7 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 
 /** What the test device was sent. */
 const SENT: { item: SentItem; file: Uint8Array }[] = [];
+const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let cacheSeen: string | null = null;
 
 function testDevice(): Device {
@@ -45,6 +46,11 @@ function testDevice(): Device {
             return [{ id: 'p1', page: 0, marks: [
               { kind: 'highlight', id: 'p1:1', text: 'After the “flood”, the ﬁrst', colour: 'yellow' },
               { kind: 'highlight', id: 'p1:2', text: 'Something that was never in the field note at all', colour: 'green' },
+              // A circle round the end of the line (from the page's middle, 88–106 points from its top).
+              { kind: 'ink', id: 'p1:3', svg: INK, box: { x: 0, y: 88, w: 80, h: 18 } },
+            ] }, { id: 'p2', page: null, marks: [
+              // On a page added on the tablet, kept relative to typed text: about the page.
+              { kind: 'ink', id: 'p2:1', svg: INK, box: null },
             ] }];
           },
         },
@@ -73,7 +79,10 @@ const testRenderer: Renderer = {
   async unavailable() { return null; },
   async render(ctx) {
     const doc = await PDFDocument.create();
-    doc.addPage().drawText('A field note');
+    // A line of the document's text, a hundred points from the top, from 100 points left of the middle.
+    const page = doc.addPage();
+    const { width, height } = page.getSize();
+    page.drawText('After the flood, the first thing.', { x: width / 2 - 100, y: height - 100, size: 12 });
     mkdirSync(join(ctx.scratch, 'out'), { recursive: true });
     writeFileSync(join(ctx.scratch, 'out', 'document.pdf'), await doc.save());
     return { ok: true, output: 'out/document.pdf', message: 'Rendered.', log: '' };
@@ -184,13 +193,19 @@ describe('devices on a host', () => {
     }
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
     const head = git(dir, 'rev-parse', 'HEAD');
-    type Marks = { marks: { id: string; device: { label: string }; page: number | null; text: string; colour: string; passage: { exact: string } | null }[]; problems: string[] };
+    type Marks = { marks: { id: string; kind: string; device: { label: string }; page: number | null; text: string | null; colour: string; svg?: string; placed?: string; passage: { exact: string } | null }[]; problems: string[] };
     const got = await (await api('/api/devices/marks?path=paper.md&fresh=1')).json() as Marks;
     expect(got.problems).toEqual([]);
-    expect(got.marks.map((m) => [m.text, m.passage?.exact ?? null, m.page, m.colour])).toEqual([
+    expect(got.marks.filter((m) => m.kind === 'highlight').map((m) => [m.text, m.passage?.exact ?? null, m.page, m.colour])).toEqual([
       ['After the “flood”, the ﬁrst', 'After the "flood", the *first*', 1, 'yellow'],
       ['Something that was never in the field note at all', null, 1, 'green'],
     ]);
+    // Ink: placed by the PDF's text under it, then in the document's; on a page added on the tablet, about the page.
+    const ink = got.marks.filter((m) => m.kind === 'ink');
+    expect(ink.map((m) => [m.id, m.placed, m.page, m.svg === INK])).toEqual([['urn:kuraa:tablet:doc-0:p1:3', 'over', 1, true], ['urn:kuraa:tablet:doc-0:p2:1', 'anchored', null, true]]);
+    expect(ink[0]!.text).toMatch(/first thing\.$/);
+    expect(ink[0]!.passage?.exact).toMatch(/\*first\* thing\.$/);
+    expect(ink[1]!.passage).toBeNull();
     expect(got.marks[0]!.id).toBe('urn:kuraa:tablet:doc-0:p1:1');
     // Another document of the workspace: nothing sent of it, so no marks.
     writeFileSync(join(dir, 'other.md'), 'After the "flood", the first thing.\n');

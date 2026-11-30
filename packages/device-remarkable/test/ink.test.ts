@@ -18,9 +18,11 @@ describe('ink as marks (0178, step 3)', () => {
       line('1:4', -500, 900, -100, 900), // an underline, far below
     ]);
     expect(marks.map((m) => [m.id, (m.svg.match(/<path /g) ?? []).length])).toEqual([['p:1:1', 3], ['p:1:4', 1]]);
-    // In fractions of the page's width (1620), from its top left: x from the page's centre, y from its top.
-    expect(marks[0]!.box).toEqual({ x: 810 / 1620, y: 100 / 1620, w: 160 / 1620, h: 10 / 1620 });
-    expect(inkMarks('p', [line('1:1', 0, 100, 40, 100)], 1404)[0]!.box!.x).toBeCloseTo(702 / 1404);
+    // In the file's points (229 units to the inch on a Paper Pro): x from the page's middle, y from its top.
+    const k = 229 / 72;
+    expect(marks[0]!.box).toEqual({ x: 0, y: 100 / k, w: 160 / k, h: 10 / k });
+    expect(marks[1]!.box!.x).toBeCloseTo(-500 / k);
+    expect(inkMarks('p', [line('1:1', -226, 100, 40, 100)], 226)[0]!.box!.x).toBeCloseTo(-72);
   });
 
   it('leaves out an eraser’s strokes, and never joins ink anchored to typed text with ink that is not', () => {

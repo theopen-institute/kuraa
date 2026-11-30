@@ -953,9 +953,9 @@ export interface DeviceInk {
   /** The strokes, drawn: an SVG document of the component's own making, with nothing in it but paths. */
   svg: string;
   /**
-   * Where it is on the page, in fractions of the page's width, from its top left (so y may pass 1 on a page taller
-   * than wide); null where the device keeps it relative to something else on the page (a reMarkable's ink on a page
-   * with typed text, anchored to the text).
+   * Where it is on the page, in the file's points: `x` from the page's middle (left of it negative), `y` from its
+   * top; null where the device keeps it relative to something else on the page (a reMarkable's ink on a page with
+   * typed text, anchored to the text).
    */
   box: { x: number; y: number; w: number; h: number } | null;
 }

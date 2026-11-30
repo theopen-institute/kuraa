@@ -184,11 +184,10 @@ describe('reMarkable, as a device (0178)', () => {
       ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
       ['described the same sequence:', 'green'],
     ]);
-    // Ink: the underline, the circle, the note in the margin (ten strokes, past the page's edge), the arrow; where each
-    // is, in fractions of the page's width, as the spike drew them back onto the PDF.
+    // Ink: the underline, the circle, the note in the margin (ten strokes, past the text), the arrow; where each is, in
+    // the PDF's points from the page's top middle (its left half negative).
     const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
-    const round = (n: number) => Math.round(n * 100) / 100;
-    expect(ink.map((m) => [m.box && round(m.box.x), m.box && round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[0.15, 1.01, 1], [0.69, 0.88, 1], [0.93, 0.47, 10], [0.94, 0.8, 2]]);
+    expect(ink.map((m) => [m.box && Math.round(m.box.x), m.box && Math.round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[-178, 514, 1], [97, 450, 1], [219, 238, 10], [226, 407, 2]]);
     for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
     // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
     expect(added.marks.every((m) => m.kind === 'ink' && m.box === null)).toBe(true);

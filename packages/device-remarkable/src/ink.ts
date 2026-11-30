@@ -3,18 +3,20 @@
 // drawn as an SVG made here from the strokes' numbers alone, and placed on the
 // page in fractions of its width.
 //
-// A stroke's points are in the page's units, from its top centre, whatever the
-// zoom it was written at (the spike: two lines of the owner's, unzoomed and
-// zoomed, 456 and 444 units wide). A page's width in those units is the tablet's
-// screen's (the page fitted to it): 1620 on a Paper Pro, as measured on a Letter
-// PDF there; another model or page size may say otherwise (`pageWidth`). Strokes in
-// a group anchored to typed text are relative to a character of it: drawn, but
-// not placed (`box` null).
+// A stroke's points are in the page's own points at the tablet's resolution (229
+// dots to the inch on a Paper Pro: 229/72 to a point), from the page's top
+// centre, whatever the zoom it was written at or the screen it was shown on: the
+// spike, against what the owner said they had marked (an underline under "who had
+// been helped before spoke", a circle round "and some"), and two lines of theirs
+// written unzoomed and zoomed, 456 and 444 units wide. A highlight's rectangles
+// are in the same units. Another model may have another resolution (`dpi`).
+// Strokes in a group anchored to typed text are relative to a character of it:
+// drawn, but not placed (`box` null).
 import { crdtKey, rmBrushes, rmColors } from 'rmapi-js';
 import type { DeviceInk } from '@kuraa/run-kit';
 
-/** A page's width in a stroke's units, where nothing says otherwise: a Paper Pro's screen. */
-export const PAGE_WIDTH = 1620;
+/** A stroke's units to the inch, where nothing says otherwise: a Paper Pro's. */
+export const DPI = 229;
 
 /** How near strokes are to be one mark: their boxes this many units apart at most (about 4 mm on a Paper Pro). */
 const NEAR = 36;
@@ -65,7 +67,8 @@ export function svgOf(strokes: Stroke[]): string {
  * Strokes as marks: those near one another (their boxes, or a chain of them) one mark, in the order they were first
  * drawn; an eraser's strokes left out. Anchored and unanchored strokes are never one mark.
  */
-export function inkMarks(pageId: string, strokes: Stroke[], pageWidth = PAGE_WIDTH): DeviceInk[] {
+export function inkMarks(pageId: string, strokes: Stroke[], dpi = DPI): DeviceInk[] {
+  const k = dpi / 72;
   const drawn = strokes.filter((s) => s.points.length && !/eraser|eraseArea/i.test(String(rmBrushes[s.tool as keyof typeof rmBrushes] ?? '')));
   const boxes = drawn.map(boxOf);
   const group = drawn.map((_, i) => i);
@@ -80,7 +83,7 @@ export function inkMarks(pageId: string, strokes: Stroke[], pageWidth = PAGE_WID
   return [...marks.values()].map((ids) => {
     const set = ids.map((i) => drawn[i]!);
     const b = ids.map((i) => boxes[i]!).reduce((a, x) => ({ x0: Math.min(a.x0, x.x0), y0: Math.min(a.y0, x.y0), x1: Math.max(a.x1, x.x1), y1: Math.max(a.y1, x.y1) }));
-    const box = set[0]!.anchored ? null : { x: (b.x0 + pageWidth / 2) / pageWidth, y: b.y0 / pageWidth, w: (b.x1 - b.x0) / pageWidth, h: (b.y1 - b.y0) / pageWidth };
+    const box = set[0]!.anchored ? null : { x: b.x0 / k, y: b.y0 / k, w: (b.x1 - b.x0) / k, h: (b.y1 - b.y0) / k };
     return { kind: 'ink' as const, id: `${pageId}:${set[0]!.id}`, svg: svgOf(set), box };
   });
 }

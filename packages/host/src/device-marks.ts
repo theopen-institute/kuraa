@@ -13,9 +13,16 @@
 // match, as Hypothesis finds passages), and what it matched is taken back to the
 // source: a passage as the annotations format names one (0082: the quote, 32
 // characters either side, and where it starts and ends).
+//
+// Placing ink (step 3): by the PDF's own text where it lies (pdf-text.ts): the
+// words it is over (a circle, an underline), else the line beside it (a note in
+// the margin, an arrow), each then placed as a highlight's text is; else it is
+// about the page, and says what it was near. Ink the device keeps relative to
+// typed text (a page added on the tablet) is about the page it is on.
 import search from 'approx-string-match';
-import { readWorkspaceFile, type Device, type DeviceConnection, type DeviceHighlight, type SentItem } from '@kuraa/run-kit';
+import { readWorkspaceFile, type Device, type DeviceConnection, type DeviceHighlight, type DeviceInk, type SentItem } from '@kuraa/run-kit';
 import { originOf, personDevices, workspaceOrigin, type Origin } from './devices.js';
+import { pdfText, placeInk, type PdfPage } from './pdf-text.js';
 import type { Host } from './host.js';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */
@@ -176,15 +183,35 @@ export interface DeviceMarkView {
   /** What it was made on: the item's name on the device, and the PDF's page (from 1; null for a page added there). */
   sent: string;
   page: number | null;
-  kind: 'highlight';
-  text: string;
+  kind: 'highlight' | 'ink';
+  /** A highlight's text; ink's: the words it is over or the line beside it, or the words it was near (else null). */
+  text: string | null;
+  /** A highlight's colour ('' for ink, whose drawing has its own). */
   colour: string;
-  /** Where it is in the document now; null where it is not found (the text changed since, or never in it). */
+  /** Ink: its drawing (an SVG of the component's own making), and how it is placed. */
+  svg?: string;
+  placed?: 'over' | 'beside' | 'near' | 'anchored';
+  /** Where it is in the document now; null where it is not found (the text changed since, or never in it), or ink is about the page. */
   passage: Passage | null;
 }
 
-/** Each item's origin, read once (what an item sent says of where it came from never changes): by device and id. */
-const origins = new Map<string, Promise<Origin | null>>();
+/** Each item's PDF, read once (what was sent never changes), with where it came from and, when asked, its text: by device and id. */
+const sentFiles = new Map<string, { origin: Promise<Origin | null>; text: () => Promise<PdfPage[] | null> }>();
+/** The most items' files kept in memory at once (the oldest let go first). */
+const SENT_FILES = 64;
+
+function sentFile(device: Device, connection: DeviceConnection, item: SentItem) {
+  const key = `${device.id}\0${item.id}`;
+  let f = sentFiles.get(key);
+  if (!f) {
+    const bytes = connection.send!.file(item).catch(() => null);
+    let text: Promise<PdfPage[] | null> | null = null;
+    f = { origin: bytes.then((b) => (b ? originOf(b) : null)), text: () => (text ??= bytes.then((b) => (b ? pdfText(b).catch(() => null) : null))) };
+    sentFiles.set(key, f);
+    if (sentFiles.size > SENT_FILES) sentFiles.delete(sentFiles.keys().next().value!);
+  }
+  return f;
+}
 /** What each device has sent, listed at most this often (it lists the whole library), unless asked afresh. */
 const SENT_MS = 60_000;
 const listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
@@ -224,19 +251,32 @@ export async function marksFor(host: Host, path: string, o: { fresh?: boolean } 
     if (!connection?.send || !connection.marks) continue;
     try {
       for (const item of await sentOf(device, connection, !!o.fresh)) {
-        const key = `${device.id}\0${item.id}`;
-        let origin = origins.get(key);
-        if (!origin) {
-          origin = connection.send.file(item).then(originOf, () => null);
-          origins.set(key, origin);
-        }
-        const from = await origin;
+        const file = sentFile(device, connection, item);
+        const from = await file.origin;
         if (!from || from.workspace !== workspace || !madeFrom(from, path)) continue;
         for (const page of await connection.marks.marks(item)) {
-          for (const m of page.marks as DeviceHighlight[]) {
-            const passage = placeHighlight(source, m.text);
+          const common = { device: { id: device.id, label: device.label }, sent: item.name, page: page.page === null ? null : page.page + 1 };
+          for (const m of page.marks as (DeviceHighlight | DeviceInk)[]) {
+            const id = `urn:kuraa:${device.id}:${item.id}:${m.id}`;
+            if (m.kind === 'highlight') {
+              const passage = placeHighlight(source, m.text);
+              if (!passage && from.path !== path) continue;
+              marks.push({ id, ...common, kind: 'highlight', text: m.text, colour: m.colour, passage });
+              continue;
+            }
+            // Ink: by the PDF's text where it lies, on a page of the PDF; about the page otherwise.
+            let placed: DeviceMarkView['placed'] = 'anchored';
+            let text: string | null = null;
+            let passage: Passage | null = null;
+            const pdf = m.box && page.page !== null ? (await file.text())?.[page.page] : undefined;
+            if (m.box && pdf) {
+              const at = placeInk(pdf, { x0: pdf.width / 2 + m.box.x, y0: m.box.y, x1: pdf.width / 2 + m.box.x + m.box.w, y1: m.box.y + m.box.h });
+              placed = at.how;
+              text = at.text;
+              passage = at.how !== 'near' && at.text ? placeHighlight(source, at.text) : null;
+            }
             if (!passage && from.path !== path) continue;
-            marks.push({ id: `urn:kuraa:${device.id}:${item.id}:${m.id}`, device: { id: device.id, label: device.label }, sent: item.name, page: page.page === null ? null : page.page + 1, kind: 'highlight', text: m.text, colour: m.colour, passage });
+            marks.push({ id, ...common, kind: 'ink', text, colour: '', svg: m.svg, placed, passage });
           }
         }
       }

@@ -17,7 +17,7 @@ import { auth, AuthError, register, RegisterError, remarkable, ResponseError, ty
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 
-export { inkMarks, PAGE_WIDTH, strokesOf, svgOf, type Stroke } from './ink.js';
+export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 
 export interface RemarkableHosts {
@@ -30,8 +30,8 @@ export interface RemarkableHosts {
 
 export interface DeviceOptions extends RemarkableHosts {
   limits?: Limits;
-  /** A page's width in a stroke's units (ink.ts): a Paper Pro's screen, unless said. */
-  pageWidth?: number;
+  /** A stroke's units to the inch (ink.ts): a Paper Pro's, unless said. */
+  dpi?: number;
   /** How long a session is used before another is asked for (they expire; a day, as reMarkable's are now). */
   sessionMs?: number;
 }
@@ -149,7 +149,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         }
         return made.api;
       };
-      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.pageWidth);
+      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi);
       const stops = new Set<() => void>();
       return {
         send: {

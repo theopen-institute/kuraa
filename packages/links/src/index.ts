@@ -9,7 +9,8 @@
 // merge, or on the disk (Finder, git outside the app), never kept in the
 // workspace. Its client halves are told when that changes.
 //
-//   its routes   GET ids     where each id is ({ ids, twice }: IdLookup)
+//   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
+//                GET id?path=   the id a document carries now, or null
 import { defineFeature, type FeatureContext, type FeatureResponse } from '@kuraa/feature-kit/host';
 import { idInHeader } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -80,6 +81,16 @@ export const linksFeature = defineFeature({
 
     return {
       routes: [
+        {
+          // The id a document carries now (its room's text, else its file's), before one is given it: never written over.
+          method: 'GET',
+          path: 'id',
+          handle: async ({ query }): Promise<FeatureResponse> => {
+            const path = query.get('path') ?? '';
+            if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
+            return { body: { id: (await carriedBy(ctx, path))?.id ?? null } };
+          },
+        },
         {
           method: 'GET',
           path: 'ids',

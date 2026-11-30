@@ -13,6 +13,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
 import { docHref, type IdLookup } from './contract.js';
+import { pickerPlugin, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
 /** This component's context while it is in use. */
@@ -160,7 +161,22 @@ export const linksClient = defineClientFeature({
       }
     };
   },
-  editor: () => ({ plugins: () => [linksPlugin()] }),
+  // A document given an id when first linked to (its header set by the core, as a change of its own).
+  uses: ['documents'],
+  editor: (ctx) => {
+    const deps: PickerDeps = {
+      idOf: async (path) => {
+        const r = (await ctx.request('GET', `id?path=${encodeURIComponent(path)}`)) as { id?: string | null };
+        return r.id ?? null;
+      },
+      knownId: (path) => {
+        for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
+        return null;
+      },
+      reload: () => load(ctx),
+    };
+    return { plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)] };
+  },
   openLink(href, _from, ctx) {
     const id = documentIdOf(href);
     if (!id) return false;
@@ -183,6 +199,12 @@ function addStyles(): void {
 .kuraa-doc-link-text { text-decoration-style: dotted; }
 .kuraa-doc-link-missing, .kuraa-doc-link-missing.kuraa-doc-link { color: var(--warn, #a15c00); text-decoration: underline wavy; text-decoration-color: var(--warn, #a15c00); }
 .kuraa-doc-link-loading { color: var(--muted, #666); }
+.kuraa-link-picker { position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 280px; overflow: auto; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); font: 13px var(--font, system-ui); }
+.kuraa-link-option { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.kuraa-link-option.active { background: var(--selected, #eee); }
+.kuraa-link-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kuraa-link-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
+.kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
 `;
   document.head.append(style);
 }

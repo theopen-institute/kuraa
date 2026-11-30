@@ -1,6 +1,8 @@
 # 0179 · Links between documents
 
-**Status: proposed** (decided with the owner; built in the steps below, none yet).
+**Status: steps 1 to 3 built, and `[[`** (the format; the component's lookup, drawing and following;
+ids given when linked to). Not yet: Link to document… with text selected, Linked from, Compile and
+Preview, a copy given an id of its own.
 
 A link from one document to another that never breaks and never makes anyone else's document change:
 the link names the document by an id the document carries in its header (`document-id`), and
@@ -89,20 +91,26 @@ id. A link to a file without an id stays as before, a relative path.
 
 ### Ids
 
-- **Given as a document is written.** A document someone may change, open and edited, is given an id
-  in that edit, if it has none (one more line in its header, in the commit the edit makes anyway).
-  Kuraa's own new documents (New file, import, split) are given one as they are made.
-- **Given when linked to**, where the document has none yet and the person linking may change it: in
-  its own commit, once. Where they may not, the link is a relative path, as before.
-- **Copies.** A copy made outside the app carries its original's id. Two documents with one id: the
-  one longest at its path keeps it (by its history), the link goes there, and the other is given a new
-  id when next written by someone who may change it.
-- **Hidden** in the header form, as what Kuraa keeps rather than what the writer says.
+- **Given when linked to**, and only then: a document with none yet is given one as a link to it is
+  made, where the person linking may change it, by the core's `setHeader` (on the host, one change at
+  a time: the open document's edits written first, the field set, the room told, committed as a change
+  of its own, once). The id it has is asked of the host first, from the document as it is now, so an id
+  is never written over. Where the person may not change it, the link is a relative path, as before,
+  and they are told it works until the document is moved. Only documents something links to carry one.
+- **Not given in an edit.** Giving every document an id in its next edit was proposed first. Two
+  people editing a document at once would each give it one, and the room would keep both lines: a
+  header with a field twice is not read as fields at all (`readFields`), so the document would lose its
+  title too.
+- **Copies.** A copy made outside the app carries its original's id. Two documents with one id: a link
+  goes to the first by path (every device holding the same files choosing the same one), and says so
+  when pointed at. Giving the copy an id of its own: a later step.
+- **In the header form** it shows as any other field, for now.
 
 ### Finding a document by its id
 
-The component's host half keeps a lookup from ids to paths, read from the documents' headers this
-device holds, kept on this device (its `store`), brought up to date from what changed (`disk`,
+The component's host half keeps a lookup from ids to paths, with each such document's title, read
+from the documents' headers this device holds (the title with the id, as the page's list of files is
+not told of a change made outside the app), kept on this device (its `store`), brought up to date from what changed (`disk`,
 `merge`, `commit`, `rename`); never synced, never committed. A move made anywhere (in the app, in
 Finder, by git, on another device) changes nothing in any link: the id goes with the file. A
 document in a private folder is found only by those who hold it; for others, the link is one to a
@@ -118,17 +126,19 @@ off, `<doc:k7f3q2>` shows as its text, and no file changes.
 The component draws, in the rich view:
 
 - a `doc_link` as the document's title now; a link to a document marked as one (not a web link);
-- a link whose document is not found, marked as broken (*No document has this id here*), or as one
-  this device does not hold;
+- a link whose document is not found, marked as broken: *No document here has the id …*, which may
+  mean deleted, or in a folder this person cannot read (the two are not told apart);
 - ⌘-click (a click where the document may not be changed: [0136](0136-what-a-review-of-the-whole-application-found.md))
   opening the document.
 
 ### Making a link
 
-- **`[[`** typed in the rich view opens a list of the workspace's documents by title, narrowed as one
-  types (as Quick Open's, [0157](0157-quick-open.md)); choosing one puts `<doc:…>` there. With text
-  selected, **Link to document…** (the editor's link menu, and a command) makes it the link's words:
-  `[words](doc:…)`.
+- **`[[`** typed in the rich view opens a list of the workspace's documents by title (not the one
+  open), narrowed as one types: titles that begin with what is typed first, then those with a word that
+  does, then any that hold it, then paths. ↑ ↓ choose, Enter or Tab puts `<doc:…>` in place of the
+  `[[…` typed, Escape closes it (not opened there again until that `[[` is gone). Where the document
+  must first be given an id, the link's place is kept through what is typed meanwhile.
+- With text selected, **Link to document…** (a command) makes it the link's words: `[words](doc:…)`.
 - A document dropped from the sidebar onto the text: a later step.
 
 ### Linked from
@@ -150,10 +160,10 @@ paths, so 0109 passes them by.
 ## Steps
 
 1. **The format**: `doc_link`, read and written back unchanged (the round trip and the fuzz test),
-   `doc:` let through; the source view as it is.
+   `doc:` let through; the source view as it is. *Built* (`PANDOC_VERSION` 7).
 2. **The component's lookup and drawing**: ids read from headers, the lookup kept up to date, links
-   drawn as titles, marked when broken, followed by ⌘-click.
-3. **Ids given**: in an edit, to new documents, when linked to; copies; hidden in the header form.
-4. **Making links**: `[[`, Link to document….
+   drawn as titles, marked when broken, followed by ⌘-click. *Built.*
+3. **Ids given** when linked to. *Built.*
+4. **Making links**: `[[` *(built)*, Link to document….
 5. **Linked from.**
 6. **Compile and Preview**: the filter.

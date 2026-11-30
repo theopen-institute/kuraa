@@ -1,0 +1,12 @@
+// What Links says (0179), in one place, as the client's strings are.
+const q = (s: string) => `‘${s}’`;
+
+export const S = {
+  label: 'Links',
+  description: 'Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.',
+  /** A link's tooltip, and what following one says. */
+  opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
+  missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
+  loading: 'Looking for the document…',
+  twice: (id: string, paths: string[]) => `More than one document has the id ${id} (${paths.join(', ')}): this link opens the first.`,
+};

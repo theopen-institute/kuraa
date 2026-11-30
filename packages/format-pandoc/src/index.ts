@@ -68,7 +68,6 @@ export const pandocNodeViews: Record<string, NodeViewHint> = {
   math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
   raw_inline: { kind: 'atom', attr: 'text', className: 'raw-inline' },
   citation: { kind: 'atom', attr: 'text', className: 'citation' },
-  doc_link: { kind: 'atom', attr: 'id', className: 'doc-link', prefix: 'doc:' },
   math_inline: { kind: 'atom', attr: 'tex', className: 'math-inline', prefix: '$', suffix: '$' },
   // Footnotes, inline notes and their references are drawn by the editor module (./editor/notes.ts).
 };

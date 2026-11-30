@@ -13,7 +13,8 @@ function inlines(src: string): [string, string, string?][] {
   const out: [string, string, string?][] = [];
   md.parse(src).doc.firstChild!.forEach((n) => {
     const link = n.marks.find((m) => m.type.name === 'link');
-    out.push([n.type.name, n.isText ? n.text! : String(n.attrs.id ?? ''), ...(link ? [String(link.attrs.href)] : [])]);
+    const said = n.isText ? n.text! : String(n.attrs.id ?? '');
+    out.push(link ? [n.type.name, said, String(link.attrs.href)] : [n.type.name, said]);
   });
   return out;
 }

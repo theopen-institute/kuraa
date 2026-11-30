@@ -49,7 +49,7 @@ async function load() {
     if (n !== asked) return;
     // While the set's own changes are on their way, what is shown is what was asked for.
     if (!saving) set.value = r.set;
-    items.value = r.items;
+    items.value = withWriting(r.items);
     // A set with no columns yet (one just made): its columns, to choose them.
     if (first && r.set && !r.set.properties.length) showColumns.value = true;
     first = false;
@@ -186,15 +186,38 @@ const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.valu
 const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
 
 // A document's values: shown at once as set, the host's word following.
-async function setField(i: SetItem, key: string, value: unknown) {
-  const fields = { ...i.fields };
+/**
+ * The values set here that the host has not yet said it wrote, by path, then key. A list answering meanwhile (asked
+ * before the value was set, or read by the host before it had it) is shown with them laid over it, so it never puts
+ * back the value they replace (a box just checked, unchecked again until the next list).
+ */
+const writing = new Map<string, Map<string, { value: unknown; n: number }>>();
+let written = 0;
+/** An item with a value set: none (null, '', []) takes the field away. */
+function withValue(x: SetItem, key: string, value: unknown): SetItem {
+  const fields = { ...x.fields };
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) delete fields[key];
   else fields[key] = value;
-  items.value = items.value.map((x) => (x.path === i.path ? { ...x, fields, ...(key === 'title' ? { title: typeof value === 'string' && value ? value : null } : {}) } : x));
+  return { ...x, fields, ...(key === 'title' ? { title: typeof value === 'string' && value ? value : null } : {}) };
+}
+/** A list as the host said it, with the values still being written laid over it. */
+function withWriting(list: SetItem[]): SetItem[] {
+  if (!writing.size) return list;
+  return list.map((x) => [...(writing.get(x.path) ?? [])].reduce((y, [key, w]) => withValue(y, key, w.value), x));
+}
+async function setField(i: SetItem, key: string, value: unknown) {
+  const n = ++written;
+  writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));
+  items.value = items.value.map((x) => (x.path === i.path ? withValue(x, key, value) : x));
   try {
     await ctx.host.documents.setHeader(i.path, { [key]: value ?? null });
   } catch (e) {
     ctx.notify(S.saveFailed(ctx.explain(e).text), 'warn');
+  } finally {
+    // Unless set again since: the host's word from here on, written or not.
+    const w = writing.get(i.path);
+    if (w?.get(key)?.n === n) w.delete(key);
+    if (w && !w.size) writing.delete(i.path);
   }
   void load();
 }

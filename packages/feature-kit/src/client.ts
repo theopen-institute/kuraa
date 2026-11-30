@@ -127,6 +127,14 @@ export interface FeatureLayout {
    * drawn.
    */
   navigation: boolean;
+  /**
+   * Its column's width, in px, while navigation is put away (0180): the layout
+   * kept in sight that narrow (a strip of icons, say), told so by
+   * navigationHidden(), and brought back with showNavigation(). Without it, the
+   * column goes while navigation is away, and the core's quiet button where it
+   * was shows it again (0168).
+   */
+  narrow?: number;
   mount(element: HTMLElement, ctx: LayoutContext): () => void;
 }
 
@@ -155,7 +163,7 @@ export interface LayoutContext extends FeatureClientContext {
    */
   workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
-  /** Be told when the workspace, its connection, the views or the panels' buttons change. Returns how to stop. */
+  /** Be told when the workspace, its connection, the views, the panels' buttons or navigationHidden() change. Returns how to stop. */
   onChange(fn: () => void): () => void;
   /** The core's menu of workspaces (switch, add, sync, Settings), under an element. */
   workspaceMenu(at: HTMLElement): void;
@@ -194,9 +202,14 @@ export interface LayoutContext extends FeatureClientContext {
   move(path: string, folder: string): void;
   /**
    * Hide navigation (0168): the layout put away, still mounted, until it is
-   * shown again by its keys or the core's quiet button where it was.
+   * shown again by its keys, or by the layout drawn narrow (FeatureLayout.narrow,
+   * 0180), or else by the core's quiet button where it was.
    */
   hideNavigation(): void;
+  /** Show navigation again, put away (0180): for a layout drawn narrow meanwhile. */
+  showNavigation(): void;
+  /** Whether navigation is put away (0168): a layout with a narrow form (0180) draws it, in its narrow column. */
+  navigationHidden(): boolean;
   /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
   navigationKeys(): string;
 }

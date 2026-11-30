@@ -21,6 +21,7 @@
     "@kuraa/preview": "workspace:*",
     "@kuraa/quickopen": "workspace:*",
     "@kuraa/onetext": "workspace:*",
+    "@kuraa/beside": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",

@@ -159,11 +159,7 @@ export interface TreeContext {
   attachRow(el: HTMLElement, get: () => DropAt): () => void;
 }
 
-/**
- * What a drag of the tree carries (0161: Pragmatic drag and drop's, kept in the page, never in the drag's data):
- * `{ kind: DRAGGED, path }`. The sidebar's header takes it too (to the top level), by this kind.
- */
-export const DRAGGED = 'kuraa-path';
+export { DRAGGED } from './contract.js';
 
 /**
  * An element of the tree as the drag sees it: a folder's space (`folder` alone: onto it, at its end), or a row

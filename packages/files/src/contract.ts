@@ -10,6 +10,13 @@ type TreeFile = NavigationFile;
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
+/**
+ * What a drag of the tree carries (0161: Pragmatic drag and drop's, kept in the page, never in the drag's data):
+ * `{ kind: DRAGGED, path }`. The sidebar's header takes it too (to the top level), by this kind, and the pane beside
+ * the main area (0178) a document's.
+ */
+export const DRAGGED = 'kuraa-path';
+
 /** What the sidebar shows for a file: a document's title, or its filename (a document without a title, or not a document). */
 export const shownName = (f: { path: string; title?: string | null }): string => f.title || nameOf(f.path);
 

@@ -211,6 +211,11 @@ next, ↑ from a title back into the one before, and ↗ opens one on its own ([
 Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
 for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
+A second document can be **beside** the one open (or beside a folder's view), both written in: **Open beside** on a
+file's menu or the ⋯ menu, drag a document from the file tree onto the pane, or choose one in it by a few letters of its
+title. **⇄** swaps it with the document open; ⌥⌘B (Ctrl+Alt+B) shows the pane or puts it away; drag the divider to share
+the page ([0178](docs/decisions/0178-a-document-beside.md)).
+
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows

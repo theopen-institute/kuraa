@@ -48,6 +48,7 @@ import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
+import PaneDivider from './PaneDivider.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
@@ -203,6 +204,7 @@ const fh = useFeatureHost({
 watch(() => status.value?.runner, () => fh.codeChanged());
 const features = fh.features;
 const sidePanel = fh.sidePanel;
+const besidePanel = fh.besidePanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
@@ -245,6 +247,13 @@ onBeforeUnmount(() => {
 watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
 });
+
+// The pane beside the main area (0178): the share of the row it takes, as the divider was last left. Kept for you in
+// this browser.
+const BESIDE_SHARE_KEY = 'kuraa:beside-share';
+const storedShare = Number(browserStorage().local.get(BESIDE_SHARE_KEY));
+const besideShare = ref(storedShare >= 0.2 && storedShare <= 0.8 ? storedShare : 0.5);
+const keepBesideShare = () => browserStorage().local.set(BESIDE_SHARE_KEY, besideShare.value.toFixed(3));
 
 // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
 // quieter page; ⌘\ (Ctrl+\) or the quiet button where it was shows it again. Kept for you in this browser.
@@ -1407,6 +1416,8 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         @settings="openSettings(ready ? 'workspace' : 'you')"
       />
 
+      <!-- The main area, and a second pane beside it where a component draws one (0178), the row between them shared. -->
+      <div :class="['centre-row', { 'beside-open': !!besidePanel }]" :style="besidePanel ? { '--beside': `${(besideShare * 100).toFixed(1)}%` } : undefined">
       <main class="pane pane-centre">
         <div v-if="hub && chosen === null && hubKnown" class="empty">
           <div class="no-workspace" data-testid="no-workspace">
@@ -1538,6 +1549,23 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
           />
         </div>
       </main>
+      <template v-if="besidePanel">
+        <PaneDivider :share="besideShare" @share="(n) => (besideShare = n)" @done="keepBesideShare" />
+        <FeaturePanel
+          :key="`${besidePanel.active.feature.id}:${besidePanel.panel.id}`"
+          :active="besidePanel.active"
+          :panel="besidePanel.panel"
+          :path="path && type && !viewing ? path : null"
+          :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+          :view="() => editor?.view ?? null"
+          :state="() => editor?.featureState(besidePanel!.active.feature.id) ?? null"
+          :document="openDocument"
+          :asks="besidePanel.asks"
+          :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
+          @close="fh.closePanel(besidePanel.active.feature.id, besidePanel.panel.id)"
+        />
+      </template>
+      </div>
 
       <HistoryPanel
         v-if="historyOpen"

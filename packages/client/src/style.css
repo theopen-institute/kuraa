@@ -165,6 +165,18 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* A row's buttons show on hover, and while it has the keyboard's focus (not every folder around it). */
 
 .pane-centre { display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
+/* The main area and the pane beside it (0178), in navigation's next column: a row they share, the divider between. */
+.centre-row { display: flex; min-width: 0; min-height: 0; }
+/* Short of room (a side panel open too), the pane beside gives way first: the main area keeps 320px, or half. */
+.centre-row > .pane-centre { flex: 1 0 0; min-width: min(320px, 50%); }
+.centre-row > .feature-beside { flex: 0 1 var(--beside, 50%); min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+.feature-beside-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pane-divider { flex: 0 0 auto; width: 1px; position: relative; background: var(--border); cursor: col-resize; touch-action: none; }
+/* Easier to take hold of than it looks: 4px either side of its line. */
+.pane-divider::before { content: ''; position: absolute; inset: 0 -4px; z-index: 2; }
+.pane-divider:hover, .pane-divider.dragging, .pane-divider:focus-visible { background: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent); }
+/* While it is dragged, the text either side is not chosen by the pointer. */
+.centre-row:has(.pane-divider.dragging) { user-select: none; cursor: col-resize; }
 .centre-stack, .editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .empty { margin: auto; color: var(--muted); }
 .loading { padding: 24px; color: var(--muted); }
@@ -296,6 +308,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .panes { --nav: 236px; }
   .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   .pane-right { display: none; }
+  /* Too narrow for two panes side by side (0178): the main area alone. */
+  .centre-row > .feature-beside, .centre-row > .pane-divider { display: none; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
@@ -962,7 +976,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
 .app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel,
-.app.page-alone .pane-right, .app.page-alone .feature-over { display: none !important; }
+.app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .feature-beside, .app.page-alone .pane-divider { display: none !important; }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-menu-button:hover, .app.page-alone .document-menu-button:focus-visible { opacity: 1; }

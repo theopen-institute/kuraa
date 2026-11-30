@@ -1060,7 +1060,7 @@ export interface FeatureDocumentContext extends FeatureClientContext {
 }
 
 /** Where a panel is drawn (FeaturePanel.place). */
-export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot';
+export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot' | 'beside';
 
 /** A panel the feature draws: beside the open document, or about the workspace. */
 export interface FeaturePanel {
@@ -1091,6 +1091,13 @@ export interface FeaturePanel {
    * - `foot` (0120): a document's panel in a strip at the foot of the page,
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
+   *
+   * - `beside` (0178): a second pane, sharing the main area with what is shown
+   *   there (a document, a folder's view) side by side, the divider between
+   *   them dragged to size it; one at a time, all of it the panel's own (no
+   *   heading of the client's), open beside a `side` panel. A `workspace`
+   *   panel: it stays as documents are opened and folders shown. Not while
+   *   the page is alone, nor where the window is too narrow for two.
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.

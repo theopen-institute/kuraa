@@ -112,6 +112,9 @@ export const S = {
     openFolder: 'Open a folder…',
     /** The quiet button where the sidebar was, while it is hidden (0168). */
     showNavigation: 'Show the sidebar',
+    /** The divider between the main area and the pane beside it (0178). */
+    paneDivider: 'Share between the two panes',
+    paneDividerTip: 'Drag to share the page between the two panes; double-click for half each',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
     noType: (path: string) => `Kuraa cannot open ${path}: no kind of document it knows uses this name.`,
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,

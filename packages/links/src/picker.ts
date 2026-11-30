@@ -51,18 +51,94 @@ const key = new PluginKey<PickerState>('kuraa-links-picker');
 
 let tokens = 0;
 
-/** Places in the document kept (mapped through what is typed meanwhile) while something is chosen: their tokens. */
-export function keep(view: EditorView, ...at: number[]): number[] {
-  const kept = at.map((a) => ({ token: ++tokens, at: a }));
-  view.dispatch(view.state.tr.setMeta(key, { pending: kept }).setMeta('addToHistory', false));
+/** What a kept place was among, to find it again: the words it held, and those just before and after it in its paragraph. */
+interface Words {
+  from: number;
+  to: number;
+  quote: string;
+  before: string;
+  after: string;
+}
+const words = new Map<number, Words>();
+/** How much of the text around a place is kept to find it by. */
+const AROUND = 40;
+
+/** A textblock's text, each inline leaf one character, so an index in it is an offset from the block's start. */
+const textOf = (node: PMNode) => node.textBetween(0, node.content.size, undefined, '\ufffc');
+
+/** Where words are now, in a document: in the paragraph they were in, with as much of what was around them as is still there. */
+function findWords(doc: PMNode, w: Words): { from: number; to: number } | null {
+  const tries = [[w.before, w.after], [w.before.slice(-12), w.after.slice(0, 12)], [w.before.slice(-12), ''], ['', w.after.slice(0, 12)], ['', '']];
+  for (const [before, after] of tries) {
+    let found: { from: number; to: number } | null = null;
+    let best = Infinity;
+    doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true;
+      const text = textOf(node);
+      const needle = `${before}${w.quote}${after}`;
+      for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
+        const from = pos + 1 + i + before!.length;
+        // Of several, the nearest to where it was.
+        if (Math.abs(from - w.from) < best) {
+          best = Math.abs(from - w.from);
+          found = { from, to: from + w.quote.length };
+        }
+        if (!needle) break;
+      }
+      return false;
+    });
+    if (found && (w.quote || before || after)) return found;
+  }
+  return null;
+}
+
+/**
+ * Places in the document kept while something is chosen (an id given, a document found): their tokens. Mapped through
+ * what is typed here; and, as a room's edits arrive as the whole document put in again (which a mapped place does not
+ * survive), by the words they held and were among, found again.
+ */
+export function keep(view: EditorView, ...range: [number, number?][]): number[] {
+  const doc = view.state.doc;
+  const kept = range.map(([from, to = from]) => {
+    const $from = doc.resolve(from);
+    const block = $from.parent.isTextblock ? $from.parent : null;
+    const start = from - $from.parentOffset;
+    const text = block ? textOf(block) : '';
+    const sameBlock = block !== null && to <= start + block.content.size;
+    const w: Words = {
+      from, to,
+      quote: sameBlock ? text.slice(from - start, to - start) : '',
+      before: block ? text.slice(Math.max(0, from - start - AROUND), from - start) : '',
+      after: sameBlock ? text.slice(to - start, to - start + AROUND) : '',
+    };
+    const token = ++tokens;
+    words.set(token, w);
+    return { token, at: from, to };
+  });
+  view.dispatch(view.state.tr.setMeta(key, { pending: kept.flatMap((k) => [{ token: k.token, at: k.at }, { token: -k.token, at: k.to }]) }).setMeta('addToHistory', false));
   return kept.map((k) => k.token);
 }
 
-/** Where kept places are now (null for one not kept), and they are no longer kept. */
-export function kept(view: EditorView, keptTokens: number[]): (number | null)[] {
+/** Where kept places are now (null for one not found), and they are no longer kept. */
+export function kept(view: EditorView, keptTokens: number[]): ({ from: number; to: number } | null)[] {
+  const doc = view.state.doc;
   const pending = key.getState(view.state)?.pending ?? [];
-  const at = keptTokens.map((t) => pending.find((p) => p.token === t)?.at ?? null);
-  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, { settled: keptTokens }).setMeta('addToHistory', false));
+  const at = keptTokens.map((t) => {
+    const w = words.get(t);
+    words.delete(t);
+    const from = pending.find((p) => p.token === t)?.at;
+    const to = pending.find((p) => p.token === -t)?.at;
+    if (!w) return from === undefined ? null : { from, to: to ?? from };
+    // Mapped, and still among the same words: there.
+    if (from !== undefined && to !== undefined && to <= doc.content.size) {
+      const $from = doc.resolve(from);
+      const start = from - $from.parentOffset;
+      const text = $from.parent.isTextblock ? textOf($from.parent) : '';
+      if (text.slice(from - start, to - start) === w.quote && text.slice(0, from - start).endsWith(w.before.slice(-12))) return { from, to };
+    }
+    return findWords(doc, w);
+  });
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, { settled: keptTokens.flatMap((t) => [t, -t]) }).setMeta('addToHistory', false));
   return at;
 }
 
@@ -232,14 +308,14 @@ class PickerView {
     const title = titleOf(file);
     const { doc_link: docLink } = this.view.state.schema.nodes;
     const { link } = this.view.state.schema.marks;
-    // What was typed goes; where the link goes is kept (mapped through what is typed meanwhile: the id may take a moment).
-    const token = ++tokens;
-    this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null, pending: { token, at: open.from } }));
+    // What was typed goes; where the link goes is kept (through what is typed meanwhile: the id may take a moment).
+    this.view.dispatch(this.view.state.tr.delete(open.from, open.to).setMeta(key, { dismiss: null }));
+    const tokens = keep(this.view, [open.from]);
     const put = (make: (state: EditorState) => PMNode) => {
       if (this.view.isDestroyed) return;
+      const [at] = kept(this.view, tokens);
       const state = this.view.state;
-      const at = key.getState(state)?.pending.find((p) => p.token === token)?.at ?? state.selection.from;
-      this.view.dispatch(state.tr.insert(Math.min(at, state.doc.content.size), make(state)).setMeta(key, { settled: token }));
+      this.view.dispatch(state.tr.insert(Math.min(at?.from ?? state.selection.from, state.doc.content.size), make(state)));
     };
     const byPath = () => put((state) => state.schema.text(title, link ? [link.create({ href: relativeTarget(this.ctx.path, file.path) })] : []));
     const id = docLink ? await idFor(this.ctx, this.deps, file) : null;

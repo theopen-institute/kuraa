@@ -1,0 +1,128 @@
+// Links between documents (docs/decisions/0182-links-between-documents.md): made by typing [[ or with Link to
+// document…, written by the id the document carries, shown as its title as it is now, followed by ⌘-click wherever it
+// is, listed in Linked from, and in a render the document's title.
+import { expect, test, type Page } from '@playwright/test';
+import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { E2E } from './env.js';
+
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+const api = (path: string, init: RequestInit = {}) =>
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+const make = async (path: string, content: string) => expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+const text = async (path: string) => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text();
+const idOf = async (path: string) => /^document-id: ([a-z0-9]{8})$/m.exec(await text(path))?.[1] ?? null;
+
+async function open(page: Page, path: string) {
+  await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  // The editor made again with the components on (Links among them: its [[ list there, hidden), which a selection made
+  // before would not survive.
+  await expect(page.getByTestId('link-picker')).toBeAttached();
+}
+
+/** The cursor at the end of the paragraph holding these words (once the document is there, its room joined). */
+async function endOf(page: Page, words: string) {
+  const p = page.getByTestId('editor').locator('p', { hasText: words });
+  await expect(p).toBeVisible();
+  await expect(page.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+  await p.click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+}
+
+test('[[ links to a document by its id, shown as its title as it is now, followed by ⌘-click, and listed in Linked from', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/links-${stamp}`;
+  await make(`${folder}/storm.md`, `---\ntitle: Storm ${stamp}\n---\n\nRain all day.\n`);
+  await make(`${folder}/plain.md`, `# Plain ${stamp}\n\nNo header.\n`);
+  await make(`${folder}/notes.md`, `---\ntitle: Notes ${stamp}\n---\n\nSee\n`);
+  const storm = (await idOf(`${folder}/storm.md`))!;
+  expect(storm).toBeTruthy();
+  expect(await idOf(`${folder}/plain.md`)).toBeNull();
+  await open(page, `${folder}/notes.md`);
+
+  // [[ and a few letters: the documents by title; Enter puts a link there, shown as the title.
+  await endOf(page, 'See');
+  await page.keyboard.type(` [[Storm ${stamp}`);
+  const picker = page.getByTestId('link-picker');
+  await expect(picker.getByTestId(`link-option:${folder}/storm.md`)).toBeVisible();
+  await page.keyboard.press('Enter');
+  const links = page.getByTestId('editor').getByTestId('doc-link');
+  await expect(links.first()).toHaveText(`Storm ${stamp}`);
+  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`See <doc:${storm}>`);
+
+  // One with no id yet is given one, in its own header, as the link is made.
+  // A document without a title is listed, and shown, by its filename: found here by its path.
+  await page.keyboard.type(` and [[links-${stamp}/plain`);
+  await expect(picker.getByTestId(`link-option:${folder}/plain.md`)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(links.nth(1)).toHaveText('plain.md', { timeout: 10_000 });
+  await expect.poll(() => idOf(`${folder}/plain.md`), { timeout: 10_000 }).not.toBeNull();
+  const plain = (await idOf(`${folder}/plain.md`))!;
+  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`<doc:${storm}> and <doc:${plain}>`);
+
+  // Retitled: the link shows the title as it is now; nothing in the linking document changes.
+  expect((await api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path: `${folder}/storm.md`, fields: { title: `Great storm ${stamp}` }, by: { name: 'Ada', email: 'ada@example.org', color: '#d33' } }) })).status).toBe(200);
+  await expect(links.first()).toHaveText(`Great storm ${stamp}`, { timeout: 10_000 });
+  expect(await text(`${folder}/notes.md`)).toContain(`See <doc:${storm}>`);
+
+  // Moved: the same link opens it where it is now.
+  expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: `${folder}/storm.md`, to: `${folder}/moved/storm.md` }) })).status).toBe(200);
+  const where = async () => ((await (await api('/api/features/links/ids')).json()) as { ids: Record<string, string> }).ids[storm];
+  await expect.poll(where, { timeout: 10_000 }).toBe(`${folder}/moved/storm.md`);
+  await links.first().click({ modifiers: [MOD] });
+  await expect(page.getByTestId('editor')).toContainText('Rain all day.');
+
+  // Linked from: the notes, opened by a click.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-linked-from').click();
+  const from = page.getByTestId('linked-from');
+  await expect(from.getByTestId(`linked-from:${folder}/notes.md`)).toContainText(`Notes ${stamp}`);
+  await from.getByTestId(`linked-from:${folder}/notes.md`).click();
+  await expect(page.getByTestId('editor')).toContainText('See');
+  await expect(links.first()).toHaveText(`Great storm ${stamp}`);
+});
+
+test('Link to document… makes the selected words a link to a document', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-words-${stamp}`;
+  await make(`${folder}/quay.md`, `---\ntitle: Quay ${stamp}\n---\n\nBoats.\n`);
+  await make(`${folder}/day.md`, `---\ntitle: Day ${stamp}\n---\n\nWe walked to the harbour\n`);
+  const quay = (await idOf(`${folder}/quay.md`))!;
+  await open(page, `${folder}/day.md`);
+  // The last word selected, and still so a moment later: the room's first edits, arriving as the whole document put in
+  // again, may take a selection made as it opened back to the start; then it is made again, as a person would.
+  await expect(async () => {
+    await endOf(page, 'We walked');
+    for (let i = 0; i < 'harbour'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe('harbour');
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.press(`${MOD}+Shift+L`);
+  const field = page.getByTestId('link-chooser-field');
+  await expect(field).toBeFocused();
+  await field.fill(`Quay ${stamp}`);
+  await expect(page.getByTestId('link-chooser').getByTestId(`link-option:${folder}/quay.md`)).toBeVisible();
+  await field.press('Enter');
+  await expect(page.getByTestId('link-chooser')).toHaveCount(0);
+  await expect.poll(() => text(`${folder}/day.md`), { timeout: 10_000 }).toContain(`We walked to the [harbour](doc:${quay})`);
+  await expect(page.getByTestId('editor').locator('a', { hasText: 'harbour' })).toHaveAttribute('href', `doc:${quay}`);
+});
+
+test('a link to a document reads as its title in Preview', async ({ page }) => {
+  test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
+  test.setTimeout(120_000);
+  const stamp = Date.now().toString(36);
+  const folder = `runs/links-render-${stamp}`;
+  await make(`${folder}/cliffs.md`, `---\ntitle: Cliffs ${stamp}\n---\n\nHigh.\n`);
+  const cliffs = (await idOf(`${folder}/cliffs.md`))!;
+  await make(`${folder}/walk.md`, `---\ntitle: Walk ${stamp}\n---\n\nUp to <doc:${cliffs}> at noon.\n`);
+  await open(page, `${folder}/walk.md`);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
+  const panel = page.getByTestId('preview-panel');
+  await expect(panel.getByTestId('render-status')).toContainText('Rendered to HTML.', { timeout: 60_000 });
+  const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
+  await expect(body).toContainText(`Up to Cliffs ${stamp} at noon.`);
+  await expect(body).not.toContainText('doc:');
+});

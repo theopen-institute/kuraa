@@ -15,7 +15,7 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   if (ctx.readOnly || !view.editable) return false;
   open?.();
   const { from, to } = view.state.selection;
-  const tokens = keep(view, from, to);
+  const tokens = keep(view, [from, to]);
   const box = document.createElement('div');
   box.className = 'kuraa-link-picker kuraa-link-chooser';
   box.dataset.testid = 'link-chooser';
@@ -42,9 +42,9 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
     open = null;
     box.remove();
     document.removeEventListener('mousedown', outside, true);
-    const places = kept(view, tokens);
+    const [place] = kept(view, tokens);
     if (back && !view.isDestroyed) view.focus();
-    return places;
+    return place;
   };
   const outside = (e: MouseEvent) => {
     if (!box.contains(e.target as Node)) close(false);
@@ -90,8 +90,9 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
     const file = items[i];
     if (!file) return;
     const id = await idFor(ctx, deps, file);
-    const [a, b] = close() ?? [null, null];
-    if (a === null || a === undefined || b === null || b === undefined || view.isDestroyed) return;
+    const place = close();
+    if (!place || view.isDestroyed) return;
+    const { from: a, to: b } = place;
     const state = view.state;
     const { doc_link: docLink } = state.schema.nodes;
     const { link } = state.schema.marks;

@@ -1,5 +1,6 @@
 // The sidebar's client half (0087): a layout that gives navigation (it offers
-// the workspaces and Settings, through the core's menu of workspaces).
+// the workspaces, through the core's menu of workspaces, and Settings, by ⚙ at
+// the foot of its strip: 0183).
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import SidebarLayout from './SidebarLayout.vue';

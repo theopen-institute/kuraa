@@ -16,6 +16,7 @@ export interface NavigationApp {
   workspace(): ReturnType<LayoutContext['workspace']>;
   connection(): ConnectionInfo;
   workspaceMenu(at: HTMLElement): void;
+  settings(): void;
   newMenu(at: HTMLElement): void;
   newMenuOpen(): boolean;
   newDocument(): void;
@@ -91,6 +92,7 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     connection: () => app.connection(),
     onChange: (fn) => events.layout.add(fn),
     workspaceMenu: (at) => app.workspaceMenu(at),
+    settings: () => app.settings(),
     newMenu: (at) => app.newMenu(at),
     newMenuOpen: () => app.newMenuOpen(),
     newDocument: () => app.newDocument(),

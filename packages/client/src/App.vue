@@ -51,6 +51,7 @@ import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
+import NavDivider from './NavDivider.vue';
 import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
@@ -309,6 +310,38 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
+// Navigation's width (0183): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
+// than leaves the page NAV_PAGE_MIN), kept for you in this browser; none chosen, the column's first width (--nav).
+const NAV_WIDTH_KEY = 'kuraa:navigation-width';
+const NAV_MIN = 180;
+const NAV_MAX = 640;
+const NAV_PAGE_MIN = 360;
+const readNavWidth = () => {
+  const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
+  return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;
+};
+const navWidth = ref<number | null>(readNavWidth());
+const windowWidth = ref(window.innerWidth);
+const onWindowResize = () => (windowWidth.value = window.innerWidth);
+window.addEventListener('resize', onWindowResize);
+onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
+const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
+/** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
+const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
+/** The column's style: put away, its narrow form's width (0180), where it has one; else the width chosen, if any. */
+const navStyle = computed(() => {
+  if (!layoutMount.value) return undefined;
+  if (navHidden.value) return navNarrow.value !== null ? { '--nav': `${navNarrow.value}px` } : undefined;
+  return navWidth.value !== null ? { '--nav': `${navDrawn.value}px` } : undefined;
+});
+function navWidthDone() {
+  if (navWidth.value === null) browserStorage().local.remove(NAV_WIDTH_KEY);
+  else browserStorage().local.set(NAV_WIDTH_KEY, String(navWidth.value));
+}
+function navWidthReset() {
+  navWidth.value = null;
+  navWidthDone();
+}
 // The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
 onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
@@ -396,6 +429,7 @@ const navApp: NavigationApp = {
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
   },
+  settings: () => openSettings(ready.value ? 'workspace' : 'you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -1803,11 +1837,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
 
     <div
       :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
-      :style="navHidden && layoutMount && navNarrow !== null ? { '--nav': `${navNarrow}px` } : undefined"
+      :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
+      <!-- Its edge (0183): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
+      <NavDivider
+        v-if="layoutMount && !navHidden"
+        :width="navDrawn"
+        :min="NAV_MIN"
+        :max="navMax"
+        @width="(w) => (navWidth = w)"
+        @reset="navWidthReset"
+        @done="navWidthDone"
+      />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): where it was, a quiet button that shows it again. -->
       <button
         v-if="layoutMount && navHidden && navNarrow === null"
@@ -2062,7 +2106,6 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
-      @settings="openSettings(ready ? 'workspace' : 'you')"
     />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />

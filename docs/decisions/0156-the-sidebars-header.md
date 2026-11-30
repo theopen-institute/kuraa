@@ -1,6 +1,6 @@
 # 0156 · The sidebar's header, search in the sidebar, and a key for a new document
 
-**Status: built.** The sidebar's header has two rows: the workspace's name as the sidebar's heading
+**Status: built; revised by [0183](0183-settings-in-the-strip-and-the-sidebars-width.md)** (Settings is no longer in ＋'s menu: ⚙ at the foot of the strip). The sidebar's header has two rows: the workspace's name as the sidebar's heading
 with ＋ at its end, then the search field. What the search finds is listed in the file tree's place;
 Search is no longer a panel beside the document. A new document has keys of its own. It revises
 [0076](0076-a-quieter-sidebar.md) (Settings only in the workspace menu), [0089](0089-preview-search-and-outline-are-components.md)

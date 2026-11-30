@@ -50,8 +50,6 @@ const emit = defineEmits<{
   permissions: [path: string];
   /** A place to show: made or moved there (its folder opened), or a folder renamed from `from`. */
   reveal: [path: string, from?: string];
-  /** Settings, from ＋'s menu (0156). */
-  settings: [];
 }>();
 
 /**
@@ -330,7 +328,7 @@ function topItems(): ContextItem[] {
   return [...views, ...features].map((i, n) => ({ ...i, divided: n === 0 }));
 }
 
-/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, what the views add, and Settings, under the button. */
+/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, and what the views add, under the button. Settings is not in it (0183): the layout has its own button for it. */
 let plusAt: HTMLElement | null = null;
 /** ＋'s menu was just closed by pressing ＋ itself: the click that follows only closed it. */
 let closedByPlus = false;
@@ -341,9 +339,7 @@ function newMenu(at: HTMLElement) {
   }
   plusAt = at;
   const box = at.getBoundingClientRect();
-  // Settings at its foot (0156): the sidebar's header has no ⚙ of its own.
-  const settings: ContextItem = { label: S.tree.settings, run: () => emit('settings'), divided: true, testid: 'context:settings' };
-  menu.value = { x: box.left, y: box.bottom + 2, items: [...menuItems('', true), ...topItems(), settings], plus: true };
+  menu.value = { x: box.left, y: box.bottom + 2, items: [...menuItems('', true), ...topItems()], plus: true };
 }
 function menuClosed(outside?: Event) {
   closedByPlus = !!menu.value?.plus && !!outside && !!plusAt?.contains(outside.target as Node);

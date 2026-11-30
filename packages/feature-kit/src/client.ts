@@ -182,6 +182,8 @@ export interface LayoutContext extends FeatureClientContext {
   onChange(fn: () => void): () => void;
   /** The core's menu of workspaces (switch, add, sync, Settings), under an element. */
   workspaceMenu(at: HTMLElement): void;
+  /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0183). */
+  settings(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
   newMenu(at: HTMLElement): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */

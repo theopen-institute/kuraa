@@ -94,7 +94,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alone left, faint until pointed at, kept on reload; an icon or search brings it back', async ({ page }) => {
+test('the sidebar put away (0168, 0180, 0187): by its keys or its icon, the strip alone left, the workspace\'s tile above it, faint until pointed at, kept on reload; the tile makes a new document; an icon or search brings it back', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -113,7 +113,7 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   const centreWidth = () => page.locator('.pane-centre').evaluate((el) => el.getBoundingClientRect().width);
   const before = await centreWidth();
 
-  // ⌘\ (Ctrl+\) from the page: the sidebar narrow, its strip and the connection's light alone, the page wider; no
+  // ⌘\ (Ctrl+\) from the page: the sidebar narrow, its strip and the workspace's tile alone (0187), the page wider; no
   // button of the core's in its place; the cursor still in the page.
   await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
   await page.keyboard.press(`${MOD}+Backslash`);
@@ -121,7 +121,9 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   await expect(tree).toBeHidden();
   await expect(page.getByTestId('workspace-name')).toHaveCount(0);
   await expect(page.getByTestId('new-menu')).toHaveCount(0);
-  await expect(page.getByTestId('connection-light')).toBeVisible();
+  const tile = page.getByTestId('workspace-tile');
+  await expect(tile).toBeVisible();
+  await expect(tile.locator('.workspace-tile-initial')).toHaveText(/^\S$/u);
   await expect(files).toBeVisible();
   await expect(page.getByTestId('show-navigation')).toHaveCount(0);
   expect(await centreWidth()).toBeGreaterThan(before + 200);
@@ -133,10 +135,22 @@ test('the sidebar put away (0168, 0180): by its keys or its icon, the strip alon
   await expect.poll(opacity).toBeLessThan(0.5);
   await files.hover();
   await expect.poll(opacity).toBe(1);
+  // The workspace's tile (0187): its initial, ＋ when pointed at; the light on its corner unseen while connected.
+  await expect(tile.locator('.workspace-tile-plus')).toBeHidden();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(tile.locator('.dot')).toBeHidden();
+  await tile.hover();
+  await expect(tile.locator('.workspace-tile-plus')).toBeVisible();
+  await expect(tile.locator('.workspace-tile-initial')).toBeHidden();
+  // Clicked: a new document, the cursor in its title, the sidebar still away.
+  await tile.click();
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  await expect(page.getByTestId('editor')).not.toContainText('The light on the water.');
+  expect(await width()).toBeLessThan(50);
 
   // Kept for you on reload; an icon clicked shows it again, at its view.
   await page.reload();
-  await expect(page.getByTestId('connection-light')).toBeVisible();
+  await expect(tile).toBeVisible();
   await expect.poll(width).toBeLessThan(50);
   await search.click();
   await expect.poll(width).toBeGreaterThan(200);

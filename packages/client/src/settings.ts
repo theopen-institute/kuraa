@@ -1,4 +1,5 @@
-// Per-user settings, kept in this browser.
+// Per-user settings, kept in this browser (for whoever is signed in here: 0173).
+import { browserStorage } from '@kuraa/feature-kit/storage';
 //
 // Access codes are kept by the host they were given for (its origin), and a
 // code is only ever sent to that host: a link naming another host, or the
@@ -45,7 +46,7 @@ export function hostOf(hostUrl: string): string {
 
 function readStored(): Stored {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Stored;
+    const v = JSON.parse(browserStorage().local.get(KEY) ?? '{}') as Stored;
     return v && typeof v === 'object' ? v : {};
   } catch {
     return {};
@@ -82,7 +83,7 @@ export function saveSettings(s: Settings): void {
     if (s.token) tokens[hostOf(s.hostUrl)] = s.token;
     for (const old of Object.keys(tokens).slice(0, -KEPT_HOSTS)) delete tokens[old];
     const kept: Stored = { name: s.name, email: s.email, color: s.color, hostUrl: s.hostUrl, tokens };
-    localStorage.setItem(KEY, JSON.stringify(kept));
+    browserStorage().local.set(KEY, JSON.stringify(kept));
   } catch {
     // Storage unavailable: settings last for this page only.
   }

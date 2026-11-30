@@ -747,11 +747,17 @@ const personRoutes: Route[] = [
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
     let vouched;
     try {
-      vouched = keys.vouchFor(p, key);
+      // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
+      vouched = keys.vouchFor(p, key, p.name, { held: true });
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    await askServer(address, code, '', { vouched });
+    // The browser's own key for changes to the workspace (0174, step 3), made there as it asked: vouched for too, so
+    // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
+    const asked = await askServer(address, code, `?person=${p.id}`);
+    const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
+    const presentProof = present ? keys.vouchFor(p, present).proof : null;
+    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {
@@ -809,7 +815,7 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) ? 403 : 400, (e as Error).message);
+    throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) || /^A server keeps the key that signs for you here/.test((e as Error).message) ? 403 : 400, (e as Error).message);
   }
 }
 

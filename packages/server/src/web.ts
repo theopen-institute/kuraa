@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, type Hub, type KeyPair } from '@kuraa/host';
+import { SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
 import type { Seats, SeatEntry } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -66,15 +66,28 @@ interface Pairing {
   /** Approved: the seat, and the question its passkey answers. */
   seat?: string;
   challenge?: string;
+  /** A shared or public computer (0173): approved, it is signed in at once, no passkey made on it. */
+  shared?: boolean;
+  /** The browser's own present key (0174, step 3), made as it asks: the app approving it vouches for it too. */
+  present?: string;
+  /** Its identity's word for that key, from the app approving it (hex), handed to the browser. */
+  presentProof?: string;
+  /** A one-time public key of the browser's (ECDH P-256, base64url), for a browser approving it to hand it keys sealed for it. */
+  box?: string;
+  /** Those keys, sealed for it by the browser that approved it: passed on, unread. */
+  keys?: unknown;
 }
 
 interface Asked {
   challenge: string;
   created: number;
-  /** For a sign-up: the link and name; for a new passkey: the seat. */
+  /** For a sign-up: the link and name, and the key its place here will have (0174); for a new passkey: the seat. */
   invitation?: string;
   name?: string;
+  pending?: KeyPair;
   seat?: string;
+  /** Signing in as on a shared or public computer (0173). */
+  shared?: boolean;
 }
 
 export class Web {
@@ -121,8 +134,12 @@ export class Web {
   async close(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     for (const s of this.sockets) s.destroy();
-    await new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
-    this.server?.closeAllConnections?.();
+    // Every connection ended now, not waited for: a browser's page keeps its own open (kept alive, and requests passed
+    // on to a seat), and close() alone waits for them to end, which took minutes with a page open (a nightly update's
+    // restart, held up). The seats, closed after this, keep what their rooms had.
+    const closed = new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
+    this.server?.closeAllConnections();
+    await closed;
   }
 
   /** Codes, questions and counts gone stale. */
@@ -205,15 +222,15 @@ export class Web {
       return;
     }
 
-    const seat = await this.o.seats.session(cookieOf(req));
-    if (!seat) {
+    const signedIn = await this.o.seats.sessionOf(cookieOf(req));
+    if (!signedIn) {
       if (method === 'GET' && (req.headers.accept ?? '').includes('text/html')) {
         res.writeHead(303, { location: `/auth/${url.search}` });
         return void res.end();
       }
       return send(res, 401, { error: 'Sign in first' });
     }
-    return this.pass(req, res, seat, url);
+    return this.pass(req, res, signedIn.seat, url, signedIn.session.shared === true);
   }
 
   /** A page of the sign-in app, from the built client, with a policy of its own. */
@@ -231,7 +248,7 @@ export class Web {
   }
 
   /** The options a browser makes a passkey by, for a seat (or a person not yet one: a sign-up). */
-  private async registration(userName: string, seat?: SeatEntry): Promise<{ id: string; options: unknown }> {
+  private async registration(userName: string, seat?: SeatEntry, shared = false): Promise<{ id: string; options: unknown }> {
     const exclude = seat ? (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, transports: p.transports })) : [];
     const options = await generateRegistrationOptions({
       ...this.rp(),
@@ -242,9 +259,14 @@ export class Web {
       excludeCredentials: exclude,
       // Found by the browser itself when signing in: no name to type.
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      // Its PRF secret on (0174, step 2), which seals the person's keys in their browser: a security key gives one only
+      // to a passkey made asking for it.
+      extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
+      // On a shared computer (0173), a passkey kept on a phone or a security key, not on the computer.
+      ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
     });
     const id = randomBytes(16).toString('base64url');
-    this.asked.set(id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}) });
+    this.asked.set(id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
     return { id, options };
   }
 
@@ -264,10 +286,11 @@ export class Web {
     };
   }
 
-  /** Signed in: a session, as a cookie. */
-  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage): Promise<void> {
-    const token = await this.o.seats.newSession(seat.id, labelOf(req));
-    res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor(SESSION_MOST_MS / 1000)}`);
+  /** Signed in: a session, as a cookie (on a shared computer, one the browser lets go of as it closes: 0173). */
+  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false): Promise<void> {
+    const token = await this.o.seats.newSession(seat.id, labelOf(req), { shared });
+    const age = shared ? '' : `; Max-Age=${Math.floor(SESSION_MOST_MS / 1000)}`;
+    res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${age}`);
   }
 
   private async api(req: IncomingMessage, res: ServerResponse, path: string, method: string, url: URL): Promise<void> {
@@ -278,10 +301,16 @@ export class Web {
       }
       // Someone with the Kuraa app: a code for it to approve.
       if (path === '/pair' && method === 'POST') {
+        const { shared, present, box } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
         const id = randomBytes(16).toString('base64url');
         // Words, read aloud or typed (0172): as pairing words are (words.ts).
         const code = formatWords(randomWords(SIGN_IN_WORDS));
-        this.pairings.set(id, { id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair() });
+        this.pairings.set(id, {
+          id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair(), ...(shared === true ? { shared: true } : {}),
+          // Its own key for changes to the workspace (0174, step 3), and where keys may be sealed for it.
+          ...(typeof present === 'string' && /^[0-9a-f]{64}$/.test(present) ? { present } : {}),
+          ...(typeof box === 'string' && /^[A-Za-z0-9_-]{40,200}$/.test(box) ? { box } : {}),
+        });
         return send(res, 201, { id, code, expires: Date.now() + PENDING_MS });
       }
       if (pair && !pair[2] && method === 'GET') {
@@ -290,12 +319,22 @@ export class Web {
         if (!p.seat) return send(res, 200, { state: 'waiting' });
         const seat = this.o.seats.get(p.seat);
         if (!seat) return send(res, 404, { error: 'Start again' });
+        // Its keys (0174, step 3): the app's word for the key it made, or keys another browser sealed for it.
+        const v = await this.o.seats.vouched(seat.id);
+        const given = { ...(p.presentProof && v ? { present: { id: v.id, name: v.name, personKey: v.personKey, proof: p.presentProof } } : {}), ...(p.keys ? { keys: p.keys } : {}) };
+        // A shared computer: the approval signs it in, for this visit; no passkey is left on it (0173).
+        if (p.shared) {
+          this.pairings.delete(p.id);
+          await this.signIn(res, seat, req, true);
+          this.log(`${seat.name} signed in on a shared computer`);
+          return send(res, 200, { state: 'signed-in', name: seat.name, ...given });
+        }
         if (!p.challenge) {
           const r = await this.registration(seat.name, seat);
           p.challenge = r.id;
-          return send(res, 200, { state: 'approved', name: seat.name, ask: r.id, options: r.options });
+          return send(res, 200, { state: 'approved', name: seat.name, ask: r.id, options: r.options, ...given });
         }
-        return send(res, 200, { state: 'approved', name: seat.name });
+        return send(res, 200, { state: 'approved', name: seat.name, ...given });
       }
       if (pair && pair[2] && method === 'POST') {
         const p = this.pairings.get(pair[1]!);
@@ -307,7 +346,7 @@ export class Web {
         await this.o.seats.addPasskey(seat.id, passkey);
         await this.signIn(res, seat, req);
         this.log(`${seat.name} signed in, with a new passkey`);
-        return send(res, 200, { name: seat.name });
+        return send(res, 200, { name: seat.name, credential: passkey.id });
       }
 
       // Their passkey.
@@ -318,7 +357,7 @@ export class Web {
         return send(res, 200, { ask: id, options });
       }
       if (path === '/signin/finish' && method === 'POST') {
-        const { ask, response } = await readJson(req);
+        const { ask, response, shared } = await readJson(req);
         const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
         if (typeof ask === 'string') this.asked.delete(ask);
         const r = response as AuthenticationResponseJSON | undefined;
@@ -331,13 +370,14 @@ export class Web {
         }).catch(() => ({ verified: false as const, authenticationInfo: null }));
         if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
         await this.o.seats.usedPasskey(found.seat.id, found.passkey.id, v.authenticationInfo.newCounter);
-        await this.signIn(res, found.seat, req);
+        await this.signIn(res, found.seat, req, shared === true);
         return send(res, 200, { name: found.seat.name });
       }
 
-      // Someone who only uses a browser: an invite link, their name, a passkey, a recovery key their browser keeps.
+      // Someone who only uses a browser: an invite link, their name, a passkey; their identity made in their browser
+      // (0174, step 2), with a recovery key and a present key, which never come here but as their browser seals them.
       if (path === '/join' && method === 'POST') {
-        const { invitation, name } = await readJson(req);
+        const { invitation, name, shared } = await readJson(req);
         if (typeof invitation !== 'string' || typeof name !== 'string' || !name.trim() || name.length > 80) return send(res, 400, { error: 'An invite link and your name, please' });
         let link;
         try {
@@ -348,16 +388,23 @@ export class Web {
         if (link.expires !== 0 && link.expires < Date.now()) return send(res, 400, { error: 'This invite link has expired: ask for a new one' });
         if (link.grant?.role === 'server') return send(res, 400, { error: 'This link is for a server, not a person' });
         if (!(await this.o.server.source(link.workspace.id))) return send(res, 400, { error: `This link is for a workspace ${this.o.name} does not hold: open it in the Kuraa app, or on that workspace’s server` });
-        const r = await this.registration(name.trim());
-        Object.assign(this.asked.get(r.id)!, { invitation: invitation.trim(), name: name.trim() });
-        return send(res, 200, { ask: r.id, options: r.options });
+        const r = await this.registration(name.trim(), undefined, shared === true);
+        // The key their place here will have, for their identity to vouch for (marked held) in their browser.
+        const pending = crypto.keyPair();
+        Object.assign(this.asked.get(r.id)!, { invitation: invitation.trim(), name: name.trim(), pending });
+        return send(res, 200, { ask: r.id, options: r.options, seatKey: pending.publicKey.toString('hex') });
       }
       if (path === '/join/finish' && method === 'POST') {
-        const { ask, response, recovery } = await readJson(req);
-        if (typeof ask !== 'string' || typeof recovery !== 'string' || !/^[0-9a-f]{64}$/.test(recovery)) return send(res, 400, { error: 'Start again' });
+        const { ask, response, events, seatVouch, present } = await readJson(req);
+        if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
         const { asked, passkey } = await this.registered(ask, response, req);
-        if (!asked.invitation || !asked.name) return send(res, 400, { error: 'Start again' });
-        const made = await this.o.seats.create(asked.name, recovery);
+        if (!asked.invitation || !asked.name || !asked.pending) return send(res, 400, { error: 'Start again' });
+        let made;
+        try {
+          made = await this.o.seats.createFromBrowser({ events, seatVouch, present, pending: asked.pending });
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
         try {
           await this.o.seats.addPasskey(made.seat.id, passkey);
           const hub = await this.o.seats.open(made.seat.id);
@@ -366,23 +413,29 @@ export class Web {
           await made.undo();
           return send(res, 400, { error: `Could not join: ${(e as Error).message}` });
         }
-        await this.signIn(res, made.seat, req);
+        await this.signIn(res, made.seat, req, asked.shared === true);
         this.log(`${made.seat.name} joined from a browser`);
-        return send(res, 200, { name: made.person.name, events: made.person.events });
+        return send(res, 200, { name: made.seat.name, credential: passkey.id });
       }
 
-      // A lost passkey, for someone whose identity this server keeps: their recovery key, and a new passkey.
+      // A lost passkey (or an identity this server kept, 0170, taken into the browser): recovered there with the
+      // recovery key, which never comes here (0174, step 2). First the key of their place here, to vouch for.
+      if (path === '/recover/seat' && method === 'POST') {
+        const { id } = await readJson(req);
+        const found = typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) ? await this.o.seats.seatOfIdentity(id) : null;
+        if (!found) return send(res, 404, { error: 'This server does not keep a place for that identity: recover it in the Kuraa app, and sign in from there' });
+        return send(res, 200, { seatKey: found.key });
+      }
       if (path === '/recover' && method === 'POST') {
-        const { line, next } = await readJson(req);
-        if (typeof line !== 'string' || typeof next !== 'string' || !/^[0-9a-f]{64}$/.test(next)) return send(res, 400, { error: 'Your recovery key, please (it starts with kuraa-recovery:)' });
-        let made;
+        const { events, seatVouch, present, shared } = await readJson(req);
+        let seat;
         try {
-          made = await this.o.seats.recover(line.trim(), next);
+          seat = await this.o.seats.recoverInBrowser({ events, seatVouch, present });
         } catch (e) {
           return send(res, 400, { error: (e as Error).message });
         }
-        const r = await this.registration(made.seat.name, made.seat);
-        return send(res, 200, { ask: r.id, options: r.options, name: made.person.name, events: made.person.events });
+        const r = await this.registration(seat.name, seat, shared === true);
+        return send(res, 200, { ask: r.id, options: r.options, name: seat.name });
       }
       if (path === '/recover/finish' && method === 'POST') {
         const { ask, response } = await readJson(req);
@@ -391,17 +444,34 @@ export class Web {
         const seat = asked.seat ? this.o.seats.get(asked.seat) : null;
         if (!seat) return send(res, 400, { error: 'Start again' });
         await this.o.seats.addPasskey(seat.id, passkey);
-        await this.signIn(res, seat, req);
-        return send(res, 200, { name: seat.name });
+        await this.signIn(res, seat, req, asked.shared === true);
+        return send(res, 200, { name: seat.name, credential: passkey.id });
       }
 
       // Signed in: who, their passkeys, another passkey, another browser approved, signing out.
       const cookie = cookieOf(req);
-      const seat = await this.o.seats.session(cookie);
-      if (!seat) return send(res, 401, { error: 'Sign in first' });
+      const signedIn = await this.o.seats.sessionOf(cookie);
+      if (!signedIn) return send(res, 401, { error: 'Sign in first' });
+      const { seat } = signedIn;
       if (path === '/me' && method === 'GET') {
         const passkeys = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed }));
-        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name });
+        // Its id: whose storage in this browser to forget on signing out (0173).
+        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name, seat: seat.id, shared: signedIn.session.shared === true });
+      }
+      // Their keys, sealed in their browser by each passkey (0174, step 2): what this server keeps of them, unread.
+      if (path === '/vault' && method === 'GET') {
+        const present = await this.o.seats.present(seat.id);
+        return send(res, 200, { present: present.map((p) => p.key), sealed: await this.o.seats.vault(seat.id) });
+      }
+      if (path === '/vault' && method === 'POST') {
+        const { credential, sealed } = await readJson(req);
+        if (typeof credential !== 'string' || !(await this.o.seats.present(seat.id)).length) return send(res, 400, { error: 'Your keys are not kept in your browser here' });
+        try {
+          await this.o.seats.seal(seat.id, credential, sealed);
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
+        return send(res, 200, { ok: true });
       }
       if (path === '/passkeys' && method === 'POST') {
         const r = await this.registration(seat.name, seat);
@@ -413,7 +483,7 @@ export class Web {
         const { asked, passkey } = await this.registered(ask, response, req);
         if (asked.seat !== seat.id) return send(res, 400, { error: 'Start again' });
         await this.o.seats.addPasskey(seat.id, passkey);
-        return send(res, 200, { ok: true });
+        return send(res, 200, { ok: true, credential: passkey.id });
       }
       const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
       if (passkey && method === 'DELETE') {
@@ -424,10 +494,29 @@ export class Web {
         }
         return send(res, 200, { ok: true });
       }
-      if (path === '/approve-here' && method === 'POST') {
+      // A browser's own present key (0174, step 3), its identity's word for it given to it (by the app approving it, or
+      // a browser holding the identity), with the key's own: theirs from now on, signing changes from that browser.
+      if (path === '/present' && method === 'POST') {
+        try {
+          await this.o.seats.addPresent(seat.id, await readJson(req));
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
+        return send(res, 200, { ok: true });
+      }
+      // Approving another browser: first which one is waiting, and where to seal keys for it (0174, step 3).
+      if (path === '/approve-here/ask' && method === 'POST') {
         const { code } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
+        return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null });
+      }
+      if (path === '/approve-here' && method === 'POST') {
+        const { code, keys } = await readJson(req);
+        const p = typeof code === 'string' ? this.pairingByCode(code) : null;
+        if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
+        // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
+        if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
         p.seat = seat.id;
         this.log(`${seat.name} approved another browser`);
         return send(res, 200, { ok: true });
@@ -471,12 +560,17 @@ export class Web {
       const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
       if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), browser: p.browser, asked: p.created });
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { vouched } = await readJson(req);
-    const v = (await personKeys()).readVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
+    const { vouched, present } = await readJson(req);
+    const keys = await personKeys();
+    const v = keys.readVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
     if (!v) return send(res, 400, { error: 'This approval is not signed for this seat' });
+    // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
+    const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
+    if (p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)
+      && crypto.verify(vouchMessage(p.present, v.id, v.name), Buffer.from(proof, 'hex'), Buffer.from(v.personKey, 'hex'))) p.presentProof = proof;
     if (!(await this.o.server.workspacesOf(v.id)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
     try {
       const seat = await this.o.seats.approve(v, p.pending);
@@ -490,7 +584,7 @@ export class Web {
   // Passing on to a seat -----------------------------------------------------
 
   /** A request to the seat's hub, with its access code, as from this computer; the app's page told whose it is. */
-  private async pass(req: IncomingMessage, res: ServerResponse, seat: SeatEntry, url: URL): Promise<void> {
+  private async pass(req: IncomingMessage, res: ServerResponse, seat: SeatEntry, url: URL, shared: boolean): Promise<void> {
     const hub = await this.o.seats.open(seat.id);
     this.o.seats.touch(seat.id);
     const target = new URL(hub.url);
@@ -511,7 +605,9 @@ export class Web {
       const parts: Buffer[] = [];
       up.on('data', (d: Buffer) => parts.push(d));
       up.on('end', () => {
-        const meta = `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: seat.name, server: this.o.name }))}" />`;
+        // The seat's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
+        // `keys`: changes to the workspace are signed in their browsers, by a present key of each (0174, steps 2 and 3).
+        const meta = `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: seat.name, server: this.o.name, seat: seat.id, ...(shared ? { shared } : {}), ...(seat.kind !== 'held' ? { keys: true } : {}) }))}" />`;
         const html = Buffer.from(Buffer.concat(parts).toString('utf8').replace('<head>', `<head>\n    ${meta}`));
         delete h['content-length'];
         delete h.etag;

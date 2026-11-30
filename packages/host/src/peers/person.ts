@@ -16,7 +16,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, vouchMessage } from './records.js';
-import { incept, nextDigest, readEvent, resolve, rotate, type KeyEvent } from './kel.js';
+import { incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
+import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, type KeyPair } from '../keys.js';
 
 export interface Person {
@@ -284,14 +285,17 @@ export interface Vouched {
   personKey: string;
   /** The identity's log, as the computer that vouched knew it. */
   events: KeyEvent[];
-  /** The identity's signature over vouchMessage(key, id, name), hex. */
+  /** The identity's signature over vouchMessage(key, id, name, held), hex. */
   proof: string;
+  /** The key is held by a server (0174: a seat): marked in what the identity signed, so it changes nothing about the workspace. */
+  held?: true;
 }
 
 /** Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. */
-export function vouchFor(p: Person, key: string, name = p.name): Vouched {
+export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean } = {}): Vouched {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
-  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name), p.secretKey).toString('hex') };
+  const held = o.held === true;
+  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), p.secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
 }
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
@@ -303,8 +307,29 @@ export function readVouched(v: unknown, key: string): Vouched | null {
   if (events.some((e) => !e)) return null;
   const state = resolve(events as KeyEvent[]);
   if (!state || state.disputed || state.id !== x.id || state.current !== x.personKey) return null;
-  if (!crypto.verify(vouchMessage(key, x.id, x.name), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
-  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof };
+  const held = x.held === true;
+  if (!crypto.verify(vouchMessage(key, x.id, x.name, held), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
+  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) };
+}
+
+/** An identity's log as given whole (0174: made in a browser), each event checked, resolved; null if it is not one. */
+export function resolveLog(events: unknown[]): IdentityState | null {
+  const read = events.map(readEvent);
+  if (!read.length || read.some((e) => !e)) return null;
+  return resolve(read as KeyEvent[]);
+}
+
+/**
+ * A present key's vouch (0174, step 2), checked against the identity's word for a seat (`v`): the same identity,
+ * key and name, signed by that key (its key now) and by the present key itself. Null if not one.
+ */
+export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
+  const x = p as Partial<PresentVouch> | null;
+  if (!x || typeof x.key !== 'string' || !/^[0-9a-f]{64}$/.test(x.key) || typeof x.proof !== 'string' || typeof x.keyProof !== 'string') return null;
+  if (!/^[0-9a-f]{128}$/.test(x.proof) || !/^[0-9a-f]{128}$/.test(x.keyProof)) return null;
+  const m = vouchMessage(x.key, v.id, v.name);
+  if (!crypto.verify(m, Buffer.from(x.proof, 'hex'), Buffer.from(v.personKey, 'hex')) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
+  return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof };
 }
 
 // This computer's signing key, for this person (0035) ---------------------------

@@ -1,6 +1,8 @@
 // Composition mode's settings (0120): each person's, kept in this browser, as
 // Words keeps a day's target (0094). Read where storage cannot be (a private
 // window): the defaults.
+import { browserStorage } from '@kuraa/feature-kit/client';
+
 export interface CompositionPrefs {
   /** Typewriter scrolling: the line being written stays at one height on the screen. */
   typewriter: boolean;
@@ -18,7 +20,7 @@ const listeners = new Set<(p: CompositionPrefs) => void>();
 
 function read(): CompositionPrefs {
   try {
-    const v = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as Partial<CompositionPrefs> | null;
+    const v = JSON.parse(browserStorage().local.get(KEY) ?? 'null') as Partial<CompositionPrefs> | null;
     return {
       typewriter: typeof v?.typewriter === 'boolean' ? v.typewriter : DEFAULTS.typewriter,
       count: typeof v?.count === 'boolean' ? v.count : DEFAULTS.count,
@@ -33,11 +35,7 @@ export const prefs = (): CompositionPrefs => current;
 
 export function setPref<K extends keyof CompositionPrefs>(key: K, value: CompositionPrefs[K]): void {
   current = { ...current, [key]: value };
-  try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // Not kept (a private window): for this page only.
-  }
+  browserStorage().local.set(KEY, JSON.stringify(current));
   for (const fn of [...listeners]) fn(current);
 }
 

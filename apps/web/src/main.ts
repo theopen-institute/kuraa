@@ -1,5 +1,7 @@
 // The web shell: the client with the standard document types (the same ones the
 // host loads), their editor modules, and the standard features' client halves.
+// First: whose storage in this browser the app and its components use (0173), before any of them loads.
+import './scope.js';
 import '@kuraa/client/style.css';
 import { mountApp, type ClientFeature } from '@kuraa/client';
 import { standardTypes } from '@kuraa/formats';

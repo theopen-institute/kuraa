@@ -13,7 +13,9 @@
 //   seats/index.json              each seat: its id, its person, their name, how it is theirs
 //   seats/<id>/signing.json       its signing key
 //   seats/<id>/vouch.json         their identity's word for the key (a seat approved from their computer)
-//   seats/<id>/person.json        or their identity (someone who only uses a browser), revoked.json beside it
+//   seats/<id>/person.json        or their identity (someone who only uses a browser, from before 0174), revoked.json beside it
+//   seats/<id>/present.json       their present keys' vouches (0174: one made in each browser they sign in from), never a secret half
+//   seats/<id>/vault.json         their keys, sealed in their browser by each passkey (PRF), which nothing here opens
 //   seats/<id>/passkeys.json      the passkeys that sign in to it
 //   seats/<id>/sessions.json      its sessions, by the hash of each one's token
 //   seats/<id>/workspaces/        its hub's folder; devices/ its device keys, by workspace
@@ -23,10 +25,25 @@ import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
 import { standardRunComponents } from '@kuraa/run-components';
-import { keptKey, personKeys, startHub, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type RunningHub, type Vouched } from '@kuraa/host';
+import { keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched } from '@kuraa/host';
 
-/** How a seat is its person's: their identity elsewhere vouched for its key, or it keeps their identity. */
-export type SeatKind = 'vouched' | 'held';
+/**
+ * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,
+ * with a present key there too, 0174 step 2: `browser`), or it keeps their identity (`held`, from before 0174).
+ */
+export type SeatKind = 'vouched' | 'browser' | 'held';
+
+/** Keys sealed by a passkey in the browser (0174), as the server keeps them: unread. */
+export interface Sealed {
+  v: 1;
+  iv: string;
+  ct: string;
+}
+
+const isSealed = (s: unknown): s is Sealed => {
+  const x = s as Partial<Sealed> | null;
+  return !!x && x.v === 1 && typeof x.iv === 'string' && /^[A-Za-z0-9_-]{16}$/.test(x.iv) && typeof x.ct === 'string' && /^[A-Za-z0-9_-]{20,4000}$/.test(x.ct);
+};
 
 export interface SeatEntry {
   id: string;
@@ -55,11 +72,16 @@ export interface Session {
   created: number;
   seen: number;
   label: string;
+  /** Signed in as on a shared or public computer (0173): nothing kept in the browser, and a shorter life. */
+  shared?: true;
 }
 
 /** How long a session lasts unused, and at most (0170). */
 export const SESSION_IDLE_MS = 14 * 24 * 3600_000;
 export const SESSION_MOST_MS = 60 * 24 * 3600_000;
+/** The same on a shared computer (0173): its page open counts as used, so these end a page left closed, or open all day. */
+export const SHARED_SESSION_IDLE_MS = 30 * 60_000;
+export const SHARED_SESSION_MOST_MS = 12 * 3600_000;
 /** How long a seat's hub runs after its last request, with no room open. */
 const IDLE_MS = 15 * 60_000;
 /** How often the server's workspaces its person is in are looked for in a running seat. */
@@ -168,6 +190,7 @@ export class Seats {
     const key = e ? await this.key(e.id) : pending;
     if (!readVouched(v, key.publicKey.toString('hex'))) throw new Error('This approval is not signed for this seat’s key');
     if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
+    if (e?.kind === 'browser') throw new Error('Your identity here is in your browser: sign in with your passkey, or your recovery key');
     if (!e) {
       e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
       await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
@@ -183,50 +206,136 @@ export class Seats {
   }
 
   /**
-   * A seat for someone who only uses a browser (0170): their identity made here,
-   * committed to a recovery key made in their browser (only its public half
-   * given). Removed again if what follows fails (`undo`).
+   * A seat for someone who only uses a browser, their identity made and kept there (0174, step 2): its log, its
+   * word for the seat's key (`pending`, marked held) and for a present key made there too; never a secret half.
    */
-  async create(name: string, recoveryPublic: string): Promise<{ seat: SeatEntry; person: Person; undo(): Promise<void> }> {
+  async createFromBrowser(o: { events: unknown; seatVouch: unknown; present: unknown; pending: KeyPair }): Promise<{ seat: SeatEntry; undo(): Promise<void> }> {
+    const keys = await personKeys();
+    const seatKey = o.pending.publicKey.toString('hex');
+    const v = keys.readVouched({ ...(o.seatVouch as object), events: o.events }, seatKey);
+    if (!v || !v.held || v.events.length !== 1) throw new Error('Your identity’s word for your place here cannot be read: start again');
+    const present = keys.readPresentVouch(o.present, v);
+    if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
+    if (this.byPerson(v.id)) throw new Error('This identity has a place here already: sign in with your passkey');
     const id = randomBytes(8).toString('hex');
     const dir = this.dir(id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     try {
-      const person = await (await personKeys()).createPersonFor(name, recoveryPublic, join(dir, 'person.json'));
-      await this.key(id);
-      const seat: SeatEntry = { id, person: person.id, name: person.name, kind: 'held', created: Date.now() };
+      await writePrivate(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey, secretKey: o.pending.secretKey.toString('hex') }));
+      await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
+      await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
+      const seat: SeatEntry = { id, person: v.id, name: v.name, kind: 'browser', created: Date.now() };
       this.entries.push(seat);
       await this.save();
-      return { seat, person, undo: () => this.remove(id) };
+      return { seat, undo: () => this.remove(id) };
     } catch (e) {
       await rm(dir, { recursive: true, force: true });
       throw e;
     }
   }
 
-  /** A seat's identity, where it keeps one (someone who only uses a browser). */
-  async person(id: string): Promise<Person | null> {
-    return (await personKeys()).readPerson(join(this.dir(id), 'person.json'));
+  /** The seat an identity has here, whose identity is in their browser or kept here (recovering it, 0174), and its key. */
+  async seatOfIdentity(person: string): Promise<{ seat: SeatEntry; key: string } | null> {
+    const seat = this.byPerson(person);
+    if (!seat || seat.kind === 'vouched') return null;
+    return { seat, key: (await this.key(seat.id)).publicKey.toString('hex') };
   }
 
   /**
-   * Recover the identity a seat keeps, with its recovery key (0170), the next one
-   * made in the browser; every passkey and session of the seat dropped (whoever had
-   * the lost one is signed out). The seat's own key is kept, still theirs.
+   * Recover an identity in the browser (0174, step 2): its log, rotated there by its recovery key (which never comes
+   * here), the seat's key kept; its word, by its new key, for the seat's key and for a new present key. An identity
+   * this server kept (0170) leaves it so: its copy here is deleted, and counts for nothing new. Every passkey,
+   * session and sealing of the seat dropped (whoever had the lost passkey is signed out).
    */
-  async recover(line: string, nextRecoveryPublic: string): Promise<{ seat: SeatEntry; person: Person }> {
+  async recoverInBrowser(o: { events: unknown; seatVouch: unknown; present: unknown }): Promise<SeatEntry> {
     const keys = await personKeys();
-    const who = keys.readRecoveryLine(line);
-    const seat = this.byPerson(who.id);
-    if (!seat || seat.kind !== 'held') throw new Error('This server does not keep that identity: recover it on your own computer, and sign in from there');
+    const events = Array.isArray(o.events) ? o.events : [];
+    const state = keys.resolveLog(events);
+    if (!state || state.disputed || state.events.length < 2) throw new Error('This recovery cannot be read: start again');
+    const found = await this.seatOfIdentity(state.id);
+    if (!found) throw new Error('This server does not keep a place for that identity: recover it in the Kuraa app, and sign in from there');
+    const { seat, key } = found;
     const dir = this.dir(seat.id);
-    const keep = [(await this.key(seat.id)).publicKey.toString('hex')];
-    const person = await keys.recoverPersonFor(line, keep, nextRecoveryPublic, join(dir, 'person.json'));
-    await writePrivate(join(dir, 'passkeys.json'), '[]');
-    await writePrivate(join(dir, 'sessions.json'), '[]');
+    // The log as this seat has it, which the recovery must go on from.
+    const before = seat.kind === 'held' ? (await keys.readPerson(join(dir, 'person.json')))?.events : (JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')) as Vouched).events;
+    if (!before || JSON.stringify(state.events.slice(0, before.length)) !== JSON.stringify(before) || state.events.length <= before.length) throw new Error('This recovery is not of this identity as it is here: use your latest recovery key');
+    const last = state.events[state.events.length - 1]!;
+    if (last.t !== 'rot' || !last.keep.includes(key)) throw new Error('This recovery does not keep your place here: start again');
+    const v = keys.readVouched({ ...(o.seatVouch as object), events: state.events }, key);
+    if (!v || !v.held || v.id !== seat.person) throw new Error('Your identity’s word for your place here cannot be read: start again');
+    const present = keys.readPresentVouch(o.present, v);
+    if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
     await this.stop(seat.id);
-    this.log(`${seat.name}'s identity recovered with its recovery key`);
-    return { seat, person };
+    await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
+    // Its present keys made anew: those before, vouched for by its old key, the rotation does not keep.
+    await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
+    for (const f of ['passkeys.json', 'sessions.json']) await writePrivate(join(dir, f), '[]');
+    await writePrivate(join(dir, 'vault.json'), '{}');
+    await rm(join(dir, 'person.json'), { force: true });
+    seat.kind = 'browser';
+    seat.name = v.name;
+    await this.save();
+    this.log(`${seat.name}'s identity recovered in their browser`);
+    return seat;
+  }
+
+  /** A seat's person's present keys (0174): one for each browser given one, each vouched for by their identity. */
+  async present(id: string): Promise<PresentVouch[]> {
+    try {
+      const v = JSON.parse(await readFile(join(this.dir(id), 'present.json'), 'utf8')) as PresentVouch | PresentVouch[];
+      return Array.isArray(v) ? v : [v];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Their identity's word for the seat's key (a seat whose identity is elsewhere: their computer, or browser). */
+  async vouched(id: string): Promise<Vouched | null> {
+    const e = this.get(id);
+    if (!e || e.kind === 'held') return null;
+    const keys = await personKeys();
+    try {
+      return keys.readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), (await this.key(id)).publicKey.toString('hex'));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A browser's present key (0174, step 3), vouched for by their identity (from their computer, or another browser
+   * holding it) and by the key itself: kept, and the seat started again to sign with it too.
+   */
+  async addPresent(id: string, given: unknown): Promise<void> {
+    const v = await this.vouched(id);
+    const present = v && (await personKeys()).readPresentVouch(given, v);
+    if (!present) throw new Error('This key’s vouch cannot be read: sign in again');
+    const list = (await this.present(id)).filter((p) => p.key !== present.key);
+    await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify([...list, present], null, 1));
+    await this.stop(id);
+  }
+
+  /** Their keys, sealed in their browser by each passkey (0174): by the passkey's credential ID. */
+  async vault(id: string): Promise<Record<string, Sealed>> {
+    try {
+      const v = JSON.parse(await readFile(join(this.dir(id), 'vault.json'), 'utf8')) as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(v).filter((e): e is [string, Sealed] => isSealed(e[1])));
+    } catch {
+      return {};
+    }
+  }
+
+  /** Keep their keys as one of the seat's passkeys sealed them. */
+  async seal(id: string, credential: string, sealed: unknown): Promise<void> {
+    if (!isSealed(sealed)) throw new Error('Not sealed keys');
+    if (!(await this.passkeys(id)).some((p) => p.id === credential)) throw new Error('That passkey does not sign in here');
+    const v = await this.vault(id);
+    v[credential] = sealed;
+    await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
+  }
+
+  /** A seat's identity, where it keeps one (someone who only uses a browser). */
+  async person(id: string): Promise<Person | null> {
+    return (await personKeys()).readPerson(join(this.dir(id), 'person.json'));
   }
 
   /** A seat, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
@@ -262,6 +371,12 @@ export class Seats {
     const list = await this.passkeys(id);
     if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
     await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
+    // Its sealing of their keys goes with it.
+    const v = await this.vault(id);
+    if (credential in v) {
+      delete v[credential];
+      await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
+    }
   }
 
   /** The seat and passkey a credential id is for, if any. */
@@ -284,20 +399,26 @@ export class Seats {
   }
 
   /** A new session for a seat: its token, for the cookie (only its hash kept). */
-  async newSession(id: string, label: string): Promise<string> {
+  async newSession(id: string, label: string, o: { shared?: boolean } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const now = Date.now();
     const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
-    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120) });
+    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.shared ? { shared: true as const } : {}) });
     await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
     return `${id}.${token}`;
   }
 
-  /**
-   * The seat a session's token is for, while it lasts: noted as seen (on the disk
-   * at most once an hour, so a busy page does not write at every request).
-   */
+  /** The seat a session's token is for, while it lasts (as `sessionOf`). */
   async session(cookie: string | undefined): Promise<SeatEntry | null> {
+    return (await this.sessionOf(cookie))?.seat ?? null;
+  }
+
+  /**
+   * The seat a session's token is for, and the session, while it lasts: noted as seen (on the
+   * disk at most once an hour, so a busy page does not write at every request; each minute, for
+   * a shared computer's, whose life unused is shorter).
+   */
+  async sessionOf(cookie: string | undefined): Promise<{ seat: SeatEntry; session: Session } | null> {
     const m = cookie ? /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/.exec(cookie) : null;
     const seat = m ? this.get(m[1]!) : null;
     if (!m || !seat) return null;
@@ -306,11 +427,11 @@ export class Seats {
     const s = list.find((x) => x.hash === hash);
     const now = Date.now();
     if (!s || !live(s, now)) return null;
-    if (now - s.seen > 3600_000) {
+    if (now - s.seen > (s.shared ? 60_000 : 3600_000)) {
       s.seen = now;
       await writePrivate(join(this.dir(seat.id), 'sessions.json'), JSON.stringify(list.filter((x) => live(x, now)), null, 1)).catch(() => undefined);
     }
-    return seat;
+    return { seat, session: s };
   }
 
   async sessions(id: string): Promise<Session[]> {
@@ -359,7 +480,7 @@ export class Seats {
     const dir = this.dir(id);
     const signing = await this.key(id);
     const keys = await personKeys();
-    let who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'>;
+    let who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile' | 'present'>;
     if (e.kind === 'held') {
       const person = await keys.readPerson(join(dir, 'person.json'));
       if (!person) throw new Error('This seat’s identity cannot be read');
@@ -367,7 +488,9 @@ export class Seats {
     } else {
       const vouched = keys.readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
       if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
-      who = { vouched, person: null };
+      // Their present keys (0174), one in each browser given one: changes to the workspace signed there, as they confirm.
+      const present = await this.present(id);
+      who = { vouched, person: null, ...(present.length ? { present: { signer: new WaitingSigner(present.map((p) => p.key)), vouches: present } } : {}) };
     }
     const hub = await startHub({
       root: join(dir, 'workspaces'),
@@ -383,7 +506,7 @@ export class Seats {
       },
       // Formats and features to read with; no code run on a server (0099), so none for its seats either.
       hosts: { features: standardFeatures, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
-      peers: { ...this.o.peers, ...who, signing, lan: false, computer: `seat:${id}` } as PeerOptions,
+      peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });
@@ -457,4 +580,7 @@ export class Seats {
   }
 }
 
-const live = (s: Session, now: number) => now - s.seen < SESSION_IDLE_MS && now - s.created < SESSION_MOST_MS;
+const live = (s: Session, now: number) =>
+  s.shared
+    ? now - s.seen < SHARED_SESSION_IDLE_MS && now - s.created < SHARED_SESSION_MOST_MS
+    : now - s.seen < SESSION_IDLE_MS && now - s.created < SESSION_MOST_MS;

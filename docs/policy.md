@@ -44,7 +44,13 @@ were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`)
    identity) is still theirs for what it signed in the past of the policy its revokers had
    (`policyHeads` on the revocation), and no one's for anything else; a revocation from before,
    which says none, leaves all it signed counting. One whose parents are not all here waits, left
-   out, as does everything after it.
+   out, as does everything after it. Under rules 14 ([0174](decisions/0174-keys-a-server-holds-change-no-one.md)),
+   a key **held by a server** (a seat's: marked so in a vouch its identity and the key signed, or in
+   the key's own `held` record) changes nothing about the workspace: a `grant`, `revoke`, `unlink`,
+   `owner`, `rule`, `perm`, `space` or `drop` it signs, or a `join` by a link whose grant it signed,
+   counts only if it is in the past of every one of that key's `held` records (each names the policy
+   operations its device had, `policyHeads`). A key marked only in a vouch, with no `held` of its
+   own, changes nothing at all.
 2. **One order.** Operations are put in one order: parents first, then the lowest ID among those
    ready.
 3. **Each judged by its own past.** Going through that order, each operation is judged against the
@@ -128,6 +134,11 @@ the latest it knows once it runs it.
 What rules 13 adds: the override rules in steps 3 and 4; a `space` made with a nonce; links with
 keys of their own preferred, every admin's device unlinking each link for anyone without one while it
 could still let anyone in.
+
+What rules 14 adds ([0174](decisions/0174-keys-a-server-holds-change-no-one.md)): keys held by a
+server change nothing about the workspace (step 1), beyond what their own `held` records had.
+Judged, as a revoked key's cutoff is, by an operation's place in the history, so an operation made
+after a mark is in no mark's past whatever parents its maker chose.
 
 ## What always holds
 

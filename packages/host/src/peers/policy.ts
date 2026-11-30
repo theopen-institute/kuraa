@@ -231,7 +231,14 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
 
 /** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 13;
+export const KNOWN_RULES = 14;
+
+/**
+ * The operations that change the workspace itself (0174): who is in it and their roles, who may change and who
+ * reads what, its links, its owner, its computers. Under rules 14, signed by a key a server holds, they count only
+ * where its own word allowed them (`heldKey`), as does a join by a link such a key granted.
+ */
+export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop']);
 
 /** Make an operation, signed with a person's signing key. */
 export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
@@ -376,6 +383,12 @@ export interface PolicyContext {
    * undefined, not revoked.
    */
   cutKey?: (signingKey: string) => string[] | null | undefined;
+  /**
+   * A signing key held by a server (0174): the policy operations each of its own marks had (`held` records), of
+   * which an operation changing the workspace that it signed counts only if in the past of every one; [[]] where
+   * only a vouch marks it (nothing it signs changes the workspace); undefined, not held. Under rules 14.
+   */
+  heldKey?: (signingKey: string) => string[][] | undefined;
   /** Work every operation's past out whole, never along the line (tests: the two must agree). */
   whole?: boolean;
 }
@@ -1368,6 +1381,13 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
     // A key its person revoked: only what its revoker had seen of what it signed (0072).
     const cut = ctx.cutKey?.(e.signer);
     if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
+    // Under rules 14 (0174): a change to the workspace signed by a key a server holds, or a join by a link one granted,
+    // only where every mark of that key's own had it in its past (none: nothing). Old parents do not get round it: an
+    // operation made after a mark is in no mark's past, whatever its parents.
+    if (rules >= 14) {
+      const held = CHANGES_WORKSPACE.has(e.op.t) ? ctx.heldKey?.(e.signer) : e.op.t === 'join' ? ctx.heldKey?.(e.op.granter) : undefined;
+      if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
+    }
     const past = anc.get(e.id)!;
     const after = past.hasAll(taken);
     let before: State | undefined;

@@ -12,6 +12,7 @@
 // list being read again, must not make new ones.
 import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
+import { browserStorage } from '@kuraa/feature-kit/storage';
 import type { Settings } from './settings.js';
 
 /** The id of the one workspace of an address that is a single workspace’s host, not a hub. */
@@ -88,8 +89,7 @@ export function useWorkspaces(options: {
         folder.value = answer.folder ?? null;
         // Some still opening (0103): asked again shortly, to learn how each stands once it has opened.
         if (list.some((w) => w.opening)) again(asked);
-        let stored: string | null = null;
-        try { stored = localStorage.getItem(chosenKey()); } catch { /* storage unavailable */ }
+        const stored = browserStorage().local.get(chosenKey());
         const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);
         chosen.value = [prefer, chosen.value, preferred(), stored, list.find((w) => !w.error)?.id].find(ok) ?? null;
       }
@@ -111,7 +111,7 @@ export function useWorkspaces(options: {
     if (active()) void load();
   }, { immediate: true });
   watch(chosen, (id) => {
-    try { if (id && !direct.value) localStorage.setItem(chosenKey(), id); } catch { /* storage unavailable */ }
+    if (id && !direct.value) browserStorage().local.set(chosenKey(), id);
   });
 
   /** The address answers, and a workspace is open. */

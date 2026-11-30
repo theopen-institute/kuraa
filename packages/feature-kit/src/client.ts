@@ -14,6 +14,7 @@ import type { EditorView } from 'prosemirror-view';
 import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
+export * from './storage.js';
 
 export interface ClientFeature {
   apiVersion: number;

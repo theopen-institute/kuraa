@@ -82,10 +82,12 @@ const choices = computed(() => [
 
 const writeFromAbove = computed(() => (info.value?.fromAbove.write ? S.permissions.fromRule(info.value.fromAbove.write.path, info.value.fromAbove.write.by.map(nameOf)) : S.permissions.anyone));
 const readFromAbove = computed(() => (info.value?.fromAbove.read ? S.permissions.readFromRule(info.value.fromAbove.read.path, info.value.fromAbove.read.audience.map(nameOf)) : S.readers.everyone.toLowerCase()));
-const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.value?.canWrite) && !everything.value && !info.value?.readersLocked);
+/** Signed in on a server (0174): who reads and changes what is not changed from here, but in the Kuraa app. */
+const held = computed(() => !!people.value?.held);
+const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.value?.canWrite) && !everything.value && !info.value?.readersLocked && !held.value);
 /** Who reads everything besides (0110): the owner (and the workspace's servers, which work for the owner: not named). */
 const readsEverything = computed(() => S.readers.readsEverything(!!people.value?.owner && people.value.owner === me.value));
-const canRule = computed(() => !!info.value?.admin);
+const canRule = computed(() => !!info.value?.admin && !held.value);
 /** Who can change it now, for someone who may not say. */
 const writersNow = computed(() => {
   const own = info.value?.own?.write;
@@ -142,6 +144,7 @@ async function save() {
     <form class="modal naming readers permissions" data-testid="permissions-dialog" @submit.prevent="save">
       <h2 id="permissions-title">{{ everything ? S.permissions.titleEverything : folder ? S.permissions.titleFolder(name) : S.permissions.title(name) }}</h2>
       <p v-if="loaded && !people?.founded" class="naming-hint">{{ S.readers.notShared }}</p>
+      <p v-if="held" class="naming-hint" data-testid="permissions-held">{{ S.devices.heldHere }}</p>
       <template v-else-if="people && info">
         <fieldset v-if="!everything" class="permissions-part" :disabled="!canRead" data-testid="permissions-read">
           <legend>{{ S.permissions.read }}</legend>

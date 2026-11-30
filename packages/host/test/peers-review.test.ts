@@ -15,7 +15,7 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { Git } from '../src/git.js';
 import { BLOCKED_HERE, Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
-import { WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink } from '../src/peers/link.js';
@@ -488,7 +488,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
     // And its owner says it is judged by today's rules, once.
     expect(await id.adoptRules(adaKey)).toBe(true);
     expect(await id.adoptRules(adaKey)).toBe(false);
-    expect((await id.policy()).rulesVersion).toBe(13);
+    expect((await id.policy()).rulesVersion).toBe(KNOWN_RULES);
   });
 
   it('a device still in starts nothing afresh', async () => {

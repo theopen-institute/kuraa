@@ -47,9 +47,12 @@ const CONTROL = 'kuraa/control/1';
  * spaces made with a nonce; the owner's `rules`, by which a workspace's history
  * is judged: an older device reads none of them); 14: 0136 (a refused change
  * stays refused merged beside an allowed change to the same file: an older
- * device judged it by the order of the merge's parents, and took it).
+ * device judged it by the order of the merge's parents, and took it); 15: 0174
+ * (keys a server holds, marked in a vouch or in their own `held`, change nothing
+ * about the workspace under rules 14: an older device reads a marked vouch as
+ * signed wrongly and `held` as no known kind, and would count what they sign).
  */
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

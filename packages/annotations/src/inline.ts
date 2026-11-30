@@ -9,6 +9,7 @@
 // (the editor's widget gives the same element back each time it draws), and
 // drawn again only where what it shows changed, the focus and what is typed
 // kept, so a reply arriving does not take a reply being written away.
+import { browserStorage } from '@kuraa/feature-kit/client';
 import { composer } from './commentbox.js';
 
 export interface Message {
@@ -67,17 +68,13 @@ export interface ThreadView {
 const FOLDED_KEY = 'kuraa:inline-folded';
 const loadFolded = (): Set<string> => {
   try {
-    const v = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as unknown;
+    const v = JSON.parse(browserStorage().local.get(FOLDED_KEY) ?? '[]') as unknown;
     return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   } catch {
     return new Set();
   }
 };
-const saveFolded = (ids: Set<string>) => {
-  try {
-    localStorage.setItem(FOLDED_KEY, JSON.stringify([...ids].slice(-500)));
-  } catch { /* for this page only */ }
-};
+const saveFolded = (ids: Set<string>) => browserStorage().local.set(FOLDED_KEY, JSON.stringify([...ids].slice(-500)));
 
 /** Hues far enough apart to tell people by. */
 const HUES = 10;

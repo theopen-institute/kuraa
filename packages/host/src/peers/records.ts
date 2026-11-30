@@ -43,7 +43,7 @@ import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 
-export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack';
+export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held';
 
 export interface MemberRecord {
   v: 1;
@@ -70,8 +70,10 @@ export interface MemberRecord {
   signer?: string;
   /** signs: the signing key's signature (signsMessage); vouch, revoke-key: the person's (vouchMessage, revokeKeyMessage). Hex. */
   proof?: string;
-  /** vouch: the signing key's own signature over the same (vouchMessage). Hex. */
+  /** vouch: the signing key's own signature over the same (vouchMessage). held: the key's signature over heldMessage. Hex. */
   keyProof?: string;
+  /** vouch: the key is held by a server (0174), as the identity signed it (vouchMessage's held form): it changes nothing about the workspace. */
+  held?: true;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
@@ -94,13 +96,17 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const policy = r.signer !== undefined ? ['signer', r.signer] : [];
   const heads = r.heads !== undefined ? ['heads', r.heads.join(',')] : [];
   const policyHeads = r.policyHeads !== undefined ? ['policyHeads', r.policyHeads.join(',')] : [];
-  return Buffer.from(['kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads].join('\0'));
+  const held = r.held ? ['held'] : [];
+  return Buffer.from(['kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held].join('\0'));
 }
 
 /** What a signing key signs to say a device signs with it. */
 export const signsMessage = (device: string) => Buffer.from(`kuraa-signs\0${device}`);
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
-export const vouchMessage = (key: string, person: string, name: string) => Buffer.from(`kuraa-vouch\0${key}\0${person}\0${name}`);
+// Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off.
+export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(`${held ? 'kuraa-vouch-held' : 'kuraa-vouch'}\0${key}\0${person}\0${name}`);
+/** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
+export const heldMessage = (key: string) => Buffer.from(`kuraa-held\0${key}`);
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(`kuraa-revoke-key\0${key}`);
 
@@ -150,7 +156,7 @@ const policyHeads = z.array(hexKey).max(1000);
 const anyRecord = z.object({
   v: z.literal(1), workspace: z.string(), subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: z.string().optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -162,7 +168,9 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   anyRecord.extend({ kind: z.literal('signs'), proof: signature }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
-  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: z.string(), keyProof: signature }),
+  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: z.string(), keyProof: signature, held: z.literal(true).optional() }),
+  // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
+  anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: hexKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
@@ -181,9 +189,10 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'signs' && !proven(signsMessage(rec.by), rec.subject)) return null;
   // Whether the key that signed is the identity's (and counts) is for whoever reads the records with the identity's log (identity.ts).
   if (kind === 'vouch') {
-    const m = vouchMessage(rec.subject, rec.person!, rec.name!);
+    const m = vouchMessage(rec.subject, rec.person!, rec.name!, rec.held === true);
     if (!proven(m, rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
   }
+  if (kind === 'held' && !proven(heldMessage(rec.subject), rec.subject, rec.keyProof)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
   return rec;
@@ -213,7 +222,7 @@ export interface Standing {
 export const forAdmins = (k: RecordKind) => k === 'remove';
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in

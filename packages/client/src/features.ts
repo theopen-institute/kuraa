@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person } from '@kuraa/feature-kit/client';
+import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -52,6 +52,8 @@ export interface FeatureApp {
   /** One of a feature's pages in the main area (0179), and the one shown. */
   showPage(feature: string, page: string, arg: Json): boolean;
   shownPage(feature: string): { page: string; arg: Json } | null;
+  /** Settings, opened at a place (0183). */
+  openSettings(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged(): void;
   /** A feature's marks on files changed (0093): navigation asks again. */
@@ -248,6 +250,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     showFolder: (folder, view) => app.showFolder(folder, view),
     showPage: (page, arg) => app.showPage(feature.id, page, arg),
     shownPage: () => app.shownPage(feature.id),
+    openSettings: (place) => app.openSettings(place),
     filesChanged: () => app.filesChanged(),
     marksChanged: () => app.marksChanged(),
     typeOf: (path) => app.typeOf(path),

@@ -1,5 +1,7 @@
 // The Library's words.
 
+const SETTINGS_PLACE = 'Settings › Components › Reference libraries';
+
 export const S = {
   title: 'Library',
   library: 'Library',
@@ -16,8 +18,11 @@ export const S = {
   nothing: 'Nothing here.',
   nothingFound: 'Nothing matches.',
   noSource: 'This host has no reference libraries.',
-  noKey: (label: string) => `Add your ${label} key in Settings › Components › Reference libraries to browse your library here.`,
-  allOff: 'Every library your key reaches is switched off, in Settings › Components › Reference libraries.',
+  /** Where your keys and libraries are set: a link to there where the core can open Settings (0183). */
+  settingsPlace: SETTINGS_PLACE,
+  settingsPlaceTitle: 'Open Settings there',
+  noKey: (label: string) => `Add your ${label} key in ${SETTINGS_PLACE} to browse your library here.`,
+  allOff: `Every library your key reaches is switched off, in ${SETTINGS_PLACE}.`,
   notHere: 'Reference libraries are reached with your own key, on the computer running this host.',
   cited: (key: string) => `Cited as @${key}`,
   citedIn: (key: string, file: string) => `Cited as @${key} in ${file}`,

@@ -1,4 +1,4 @@
-// A component's ProseMirror plugin, guarded (0183): a plugin that throws in its state,
+// A component's ProseMirror plugin, guarded (0189): a plugin that throws in its state,
 // its props, its view or its node views would otherwise throw on every transaction of
 // the editor it is in, remote changes among them, and a feature's editor half is in
 // every document. Guarded, its first failure is said once, with whose plugin it is,

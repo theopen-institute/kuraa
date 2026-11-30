@@ -39,7 +39,7 @@ import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
-import type { SettingsSection } from './settingsSections.js';
+import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
@@ -51,6 +51,7 @@ import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
+import NavDivider from './NavDivider.vue';
 import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
@@ -212,7 +213,8 @@ const fh = useFeatureHost({
     await refreshTree();
   },
   showFolder: (folder, view) => showFolder(folder, view),
-  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
+  openSettings: (place) => openSettingsAt(place),
   shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
@@ -309,6 +311,38 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
+// Navigation's width (0186): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
+// than leaves the page NAV_PAGE_MIN), kept for you in this browser; none chosen, the column's first width (--nav).
+const NAV_WIDTH_KEY = 'kuraa:navigation-width';
+const NAV_MIN = 180;
+const NAV_MAX = 640;
+const NAV_PAGE_MIN = 360;
+const readNavWidth = () => {
+  const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
+  return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;
+};
+const navWidth = ref<number | null>(readNavWidth());
+const windowWidth = ref(window.innerWidth);
+const onWindowResize = () => (windowWidth.value = window.innerWidth);
+window.addEventListener('resize', onWindowResize);
+onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
+const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
+/** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
+const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
+/** The column's style: put away, its narrow form's width (0180), where it has one; else the width chosen, if any. */
+const navStyle = computed(() => {
+  if (!layoutMount.value) return undefined;
+  if (navHidden.value) return navNarrow.value !== null ? { '--nav': `${navNarrow.value}px` } : undefined;
+  return navWidth.value !== null ? { '--nav': `${navDrawn.value}px` } : undefined;
+});
+function navWidthDone() {
+  if (navWidth.value === null) browserStorage().local.remove(NAV_WIDTH_KEY);
+  else browserStorage().local.set(NAV_WIDTH_KEY, String(navWidth.value));
+}
+function navWidthReset() {
+  navWidth.value = null;
+  navWidthDone();
+}
 // The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
 onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));
@@ -396,6 +430,7 @@ const navApp: NavigationApp = {
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
   },
+  settings: () => openSettings(ready.value ? 'workspace' : 'you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -687,10 +722,19 @@ async function switchWorkspace(id: string) {
  */
 const settingsOpen = ref(false);
 const settingsSection = ref<SettingsSection>('you');
+/** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
+const settingsAt = shallowRef<ComponentsPlace | null>(null);
 function openSettings(section?: SettingsSection) {
   docMenu.value = null;
   if (section) settingsSection.value = section;
+  settingsAt.value = null;
   settingsOpen.value = true;
+}
+/** Settings at a place (0183): a section, or in Components a kind's tab and one component's own settings. */
+function openSettingsAt(place: SettingsPlace) {
+  const { section, ...at } = place;
+  openSettings(section);
+  if (section === 'components') settingsAt.value = at;
 }
 /** ⌘,: Settings, at what is in front of you: the open document, else the workspace. */
 function openSettingsHere() {
@@ -937,13 +981,13 @@ const mainPage = computed(() => {
 });
 /**
  * A feature's page shown in the main area, in a document's place (0179): a tab of the active pane, a preview as a
- * file from the file tree is (0178), named by its `arg`'s `title` where it has one. Whether it was (the feature has
- * none such, else).
+ * file from the file tree is (0178), unless kept (0185: a tab of its own beside the one shown), named by its `arg`'s
+ * `title` where it has one. Whether it was (the feature has none such, else).
  */
-function showPage(feature: string, page: string, arg: Json): boolean {
+function showPage(feature: string, page: string, arg: Json, o: { keep?: boolean } = {}): boolean {
   const key = `${feature}:${page}`;
   if (!fh.pages.value.some((p) => p.key === key)) return false;
-  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: true });
+  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: !o.keep });
   return true;
 }
 /** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */
@@ -1177,6 +1221,7 @@ async function refreshTree(selectPath?: string | null) {
       const shown = new Set(openPaths());
       const kept = restored;
       restored = false;
+      settleCutOff(now, shown);
       layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
@@ -1243,10 +1288,25 @@ const filesApi = computed(() => {
     get(target, key) {
       if (key === 'renameFile') {
         return async (from: string, to: string, ...rest: unknown[]) => {
-          const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
-          const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
-          layout.value = L.renamed(layout.value, from.replace(/\/+$/, ''), to.replace(/\/+$/, ''), (t) => t.kind === 'file' && shown.has(t.id));
-          return r;
+          const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
+          renaming.add(move);
+          keepLayout();
+          try {
+            const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
+            const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
+            renaming.delete(move);
+            layout.value = L.renamed(layout.value, move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
+            return r;
+          } catch (e) {
+            // Refused by the host: kept as they are. Not answered (the page going away cuts the request off, as it
+            // reloads): whether it was made is not known here, so kept as made, for a page that comes next, until
+            // the next file list says (settleCutOff).
+            if (e instanceof ApiError && e.status) {
+              renaming.delete(move);
+              keepLayout();
+            } else move.cut = true;
+            throw e;
+          }
         };
       }
       const v = Reflect.get(target, key, target) as unknown;
@@ -1457,12 +1517,33 @@ watch(api, () => {
   restored = true;
   tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
 }, { immediate: true });
+/**
+ * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
+ * and are kept where they are going meanwhile, so a page reloaded (or closed) before the answer finds them there.
+ * Kept only once answered, a new document's tab (left, its file named after its title) was closed by a reload just
+ * after, as a file gone, the person back at a blank page; or not, by whether the answer came first.
+ */
+/** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
+interface Renaming { from: string; to: string; cut?: boolean }
+const renaming = new Set<Renaming>();
+/** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
+function settleCutOff(now: Set<string>, shown: Set<string>) {
+  for (const m of [...renaming]) {
+    if (!m.cut) continue;
+    renaming.delete(m);
+    const made = ![...now].some((p) => p === m.from || p.startsWith(`${m.from}/`));
+    if (made) layout.value = L.renamed(layout.value, m.from, m.to, (t) => t.kind === 'file' && shown.has(t.path));
+    keepLayout();
+  }
+}
 // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
-watch([layout, drafts], ([l]) => {
+function keepLayout() {
   if (layoutOf !== layoutKey()) return;
-  const kept = L.closeWhere(l, (t) => t.kind === 'file' && drafts.value.has(t.path));
+  let kept = L.closeWhere(layout.value, (t) => t.kind === 'file' && drafts.value.has(t.path));
+  for (const m of renaming) kept = L.renamed(kept, m.from, m.to);
   browserStorage().local.set(layoutOf, JSON.stringify(kept));
-});
+}
+watch([layout, drafts], keepLayout);
 
 /** A file of the list, as shown (with its live title), by path. */
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
@@ -1743,6 +1824,8 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     folderMount: folderMountOf(tab),
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
+    // Its tabs drawn only while there are more than one (one pane, one tab: the pane all of the main area).
+    tabsShown: groupIds.value.length > 1 || (layout.value.groups[id]?.tabs.length ?? 0) > 1,
     // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
     atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
   };
@@ -1803,11 +1886,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
 
     <div
       :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
-      :style="navHidden && layoutMount && navNarrow !== null ? { '--nav': `${navNarrow}px` } : undefined"
+      :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
+      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
+      <NavDivider
+        v-if="layoutMount && !navHidden"
+        :width="navDrawn"
+        :min="NAV_MIN"
+        :max="navMax"
+        @width="(w) => (navWidth = w)"
+        @reset="navWidthReset"
+        @done="navWidthDone"
+      />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): where it was, a quiet button that shows it again. -->
       <button
         v-if="layoutMount && navHidden && navNarrow === null"
@@ -1856,6 +1949,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             @beforeinput="keepTab(v.id)"
           >
             <TabStrip
+              v-show="v.tabsShown"
               :group="v.id"
               :tabs="shownTabs(v.id)"
               :shown="v.tab?.id ?? null"
@@ -2062,7 +2156,6 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
-      @settings="openSettings(ready ? 'workspace' : 'you')"
     />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
@@ -2109,6 +2202,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :shell="shell"
       :settings="settings"
       :section="settingsSection"
+      :at="settingsAt"
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"

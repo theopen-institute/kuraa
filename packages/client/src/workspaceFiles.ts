@@ -12,6 +12,8 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
 export const REFERENCES_CHANGED = 'kuraa:references-changed';
 /** A device paired or its pairing removed (Settings › Components › Devices): what shows it, and what sends to it, look again. */
 export const DEVICES_CHANGED = 'kuraa:devices-changed';
+/** A device paired here says it changed (0181: a tablet synced; the host tells each open document): marks may be others. */
+export const DEVICE_MARKS_CHANGED = 'kuraa:device-marks-changed';
 
 /** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */
 const inserters = new Set<{ insert: (id: string, at?: number) => Promise<boolean>; lastFocused: () => number; at: number; path?: string }>();

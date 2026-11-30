@@ -1,4 +1,4 @@
-// The core's two files about features (.kuraa/features.json, .kuraa/companions.json, 0183):
+// The core's two files about features (.kuraa/features.json, .kuraa/companions.json, 0189):
 // how they are written, the same bytes on every device, and how two versions of one
 // are merged, as JSON rather than line by line. Merged as lines, two devices turning
 // on different features at once made a conflict, its markers left the file no longer

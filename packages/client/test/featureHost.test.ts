@@ -1,4 +1,4 @@
-// How features stand, asked of the host: no answer is not "no features" (0183).
+// How features stand, asked of the host: no answer is not "no features" (0189).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 import { defineClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';

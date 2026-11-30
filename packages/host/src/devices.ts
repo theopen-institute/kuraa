@@ -18,6 +18,7 @@ import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';
+import { withComments, type SentComment } from './device-comments.js';
 
 interface Kept {
   credential: string;
@@ -28,6 +29,9 @@ interface Kept {
 export class PersonDevices {
   private readonly store: PersonCredentials<Kept>;
   private readonly open = new Map<string, DeviceConnection>();
+  /** Who is told when a device says it changed, by device; and how to stop hearing it (one subscription each, however many listen). */
+  private readonly listeners = new Map<string, Set<() => void>>();
+  private readonly hearing = new Map<string, () => void>();
 
   constructor(dir: string, private readonly log: (m: string) => void = () => undefined) {
     this.store = new PersonCredentials<Kept>(dir, (v) => !!v.account && typeof v.account.name === 'string');
@@ -43,6 +47,8 @@ export class PersonDevices {
     const { credential, account } = await device.pair(secret, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
     this.forget(device.id);
     await this.store.keep(device.id, { credential, account });
+    // Whoever was listening for it hears the new pairing's changes.
+    void this.hear(device);
     return account;
   }
 
@@ -53,8 +59,44 @@ export class PersonDevices {
   }
 
   private forget(device: string): void {
+    this.hearing.get(device)?.();
+    this.hearing.delete(device);
     this.open.get(device)?.close();
     this.open.delete(device);
+  }
+
+  /**
+   * Be told when a paired device says it changed (a tablet synced), as long as it is paired: one subscription to the
+   * device however many listen (every workspace a process serves), made when the first listens, stopped when the last
+   * goes. A device that tells nothing, or is not paired, tells nothing. Returns how to stop.
+   */
+  onChange(device: Device, fn: () => void): () => void {
+    let set = this.listeners.get(device.id);
+    if (!set) this.listeners.set(device.id, (set = new Set()));
+    set.add(fn);
+    void this.hear(device);
+    return () => {
+      set.delete(fn);
+      if (set.size) return;
+      this.hearing.get(device.id)?.();
+      this.hearing.delete(device.id);
+    };
+  }
+
+  /** Subscribe to the device's changes, where someone listens, it is paired and it can tell, if not already. */
+  private async hear(device: Device): Promise<void> {
+    if (this.hearing.has(device.id) || !this.listeners.get(device.id)?.size) return;
+    const c = await this.connection(device);
+    if (!c?.changes || this.hearing.has(device.id)) return;
+    this.hearing.set(device.id, c.changes(() => {
+      for (const fn of [...(this.listeners.get(device.id) ?? [])]) {
+        try {
+          fn();
+        } catch (e) {
+          this.log(`${device.label}: what listened for its changes failed: ${(e as Error).message}`);
+        }
+      }
+    }));
   }
 
   /** The device opened with its pairing, once; null if it is not paired. */
@@ -146,9 +188,10 @@ const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').rep
 
 /**
  * Send a document's latest PDF to a device: into `<workspace name>/` in the device's own place, named by its title
- * and when, with where it came from written into it. Throws, in words, where it cannot be.
+ * and when, with where it came from written into it; with its comments drawn in, where they are given (step 4:
+ * device-comments.ts). Throws, in words, where it cannot be.
  */
-export async function sendDocument(host: Host, device: Device, path: string): Promise<SentItem> {
+export async function sendDocument(host: Host, device: Device, path: string, comments?: SentComment[]): Promise<SentItem & { inMargin?: number; atEnd?: number }> {
   const connection = await personDevices((m) => host.log(m)).connection(device);
   if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
   if (!connection.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
@@ -159,6 +202,8 @@ export async function sendDocument(host: Host, device: Device, path: string): Pr
   const now = new Date();
   const made = await host.renders.madeFrom(path, 'pdf');
   const stamped = await withOrigin(new Uint8Array(pdf), { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: now.toISOString() });
-  const name = `${nameable(await titleOf(host, path))} · ${sentStamp(now)}`;
-  return connection.send.send(stamped, 'pdf', name, [nameable(host.name)]);
+  const drawn = comments?.length ? await withComments(stamped, comments) : null;
+  const name = `${nameable(await titleOf(host, path))}${drawn ? ' (with comments)' : ''} · ${sentStamp(now)}`;
+  const item = await connection.send.send(drawn?.pdf ?? stamped, 'pdf', name, [nameable(host.name)]);
+  return drawn ? { ...item, inMargin: drawn.inMargin, atEnd: drawn.atEnd } : item;
 }

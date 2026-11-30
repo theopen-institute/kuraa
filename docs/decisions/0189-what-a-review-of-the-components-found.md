@@ -1,4 +1,4 @@
-# 0183 · What a review of the components found, and what changed
+# 0189 · What a review of the components found, and what changed
 
 > Changes how two versions of `.kuraa/features.json` and `.kuraa/companions.json` are merged
 > ([0025](0025-merging.md), [0082](0082-annotations.md)): `MERGE_VERSION` is now 6, so devices on an

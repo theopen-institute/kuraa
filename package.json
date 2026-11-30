@@ -12,6 +12,7 @@
     "typecheck": "vue-tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "flaky": "node scripts/flaky.mjs",
     "dev": "tsx scripts/dev.ts",
     "try": "tsx scripts/try.ts",
     "host": "tsx packages/host/src/cli.ts",

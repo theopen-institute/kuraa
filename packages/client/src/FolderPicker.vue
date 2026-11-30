@@ -59,7 +59,8 @@ useDialog(root, () => emit('cancel'));
           <span class="sr-only">{{ S.folderPicker.path }}</span>
           <input v-model="typed" name="path" spellcheck="false" autocomplete="off" data-testid="folder-picker-path">
         </label>
-        <button type="submit" :disabled="busy">{{ S.folderPicker.go }}</button>
+        <!-- Never held back by a listing still coming (home's, as it opens): a disabled submit button drops Enter in the path. -->
+        <button type="submit">{{ S.folderPicker.go }}</button>
       </div>
       <ErrorBanner v-if="error" :error="error" inline />
       <ul class="folder-picker-list" :aria-label="S.folderPicker.folders" data-testid="folder-picker-list">

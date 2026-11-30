@@ -22,6 +22,10 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 
 /** What the test device was sent. */
 const SENT: { item: SentItem; file: Uint8Array }[] = [];
+/** Who listens for the test device's changes (its subscriptions, as made), and how many were made. */
+const HEARING = new Set<() => void>();
+let subscriptions = 0;
+let serial = 0;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let cacheSeen: string | null = null;
 
@@ -57,12 +61,18 @@ function testDevice(): Device {
         send: {
           formats: ['pdf'],
           async send(file, _format, name, folder) {
-            const item = { id: `doc-${SENT.length}`, version: 'v1', name, folder };
+            // An id never used before, as a device's are (what the host keeps of an item is by it).
+            const item = { id: `doc-${++serial}`, version: 'v1', name, folder };
             SENT.push({ item, file });
             return item;
           },
           async sent() { return SENT.map((s) => s.item); },
           async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
+        },
+        changes(fn) {
+          subscriptions++;
+          HEARING.add(fn);
+          return () => HEARING.delete(fn);
         },
         close() {},
       };
@@ -202,17 +212,57 @@ describe('devices on a host', () => {
     ]);
     // Ink: placed by the PDF's text under it, then in the document's; on a page added on the tablet, about the page.
     const ink = got.marks.filter((m) => m.kind === 'ink');
-    expect(ink.map((m) => [m.id, m.placed, m.page, m.svg === INK])).toEqual([['urn:kuraa:tablet:doc-0:p1:3', 'over', 1, true], ['urn:kuraa:tablet:doc-0:p2:1', 'anchored', null, true]]);
+    expect(ink.map((m) => [m.id, m.placed, m.page, m.svg === INK])).toEqual([[`urn:kuraa:tablet:${SENT[0]!.item.id}:p1:3`, 'over', 1, true], [`urn:kuraa:tablet:${SENT[0]!.item.id}:p2:1`, 'anchored', null, true]]);
     expect(ink[0]!.text).toMatch(/first thing\.$/);
     expect(ink[0]!.passage?.exact).toMatch(/\*first\* thing\.$/);
     expect(ink[1]!.passage).toBeNull();
-    expect(got.marks[0]!.id).toBe('urn:kuraa:tablet:doc-0:p1:1');
+    expect(got.marks[0]!.id).toBe(`urn:kuraa:tablet:${SENT[0]!.item.id}:p1:1`);
     // Another document of the workspace: nothing sent of it, so no marks.
     writeFileSync(join(dir, 'other.md'), 'After the "flood", the first thing.\n');
     expect(((await (await api('/api/devices/marks?path=other.md')).json()) as Marks).marks).toEqual([]);
     // Reading marks writes nothing to the workspace.
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
     expect(git(dir, 'status', '--porcelain')).toBe('?? other.md');
+  }, 30_000);
+
+  it('hears a paired device’s changes once, however many workspaces listen; a change lists what was sent afresh', async () => {
+    subscriptions = 0;
+    HEARING.clear();
+    await start();
+    // A second workspace served by the same process (as a hub serves several): the same person's device.
+    const other = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
+    git(other, 'init', '-q', '-b', 'main');
+    git(other, 'commit', '-q', '--allow-empty', '-m', 'Initial');
+    const second = await startHost({ dir: other, timings: FAST, managePerson: true, run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    try {
+      // Not paired: nothing to hear. Paired: one subscription for both.
+      expect(subscriptions).toBe(0);
+      await post('/api/devices/pair', { device: 'tablet', code: CODE });
+      await expect.poll(() => subscriptions).toBe(1);
+      expect(HEARING.size).toBe(1);
+
+      expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
+      for (let i = 0; i < 100; i++) {
+        const info = await (await api('/api/renders?path=paper.md')).json() as { renders: { format: string; state: string }[] };
+        if (info.renders.find((x) => x.format === 'pdf')?.state === 'done') break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      type Marks = { marks: { id: string }[] };
+      const ids = async (fresh = false) => ((await (await api(`/api/devices/marks?path=paper.md${fresh ? '&fresh=1' : ''}`)).json()) as Marks).marks.map((m) => m.id.split(':')[3]);
+      // Listed afresh (nothing sent yet), the listing kept a while.
+      expect(await ids(true)).toEqual([]);
+      expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
+      expect(await ids()).toEqual([]);
+      // The device says it changed (a tablet synced): listed afresh when next asked.
+      for (const fn of [...HEARING]) fn();
+      expect(new Set(await ids())).toEqual(new Set([SENT[0]!.item.id]));
+    } finally {
+      await second.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+    // Both hosts stopped listening: the subscription let go.
+    await running.close();
+    expect(HEARING.size).toBe(0);
   }, 30_000);
 
   it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {

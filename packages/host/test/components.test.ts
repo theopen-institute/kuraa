@@ -2,7 +2,7 @@
 // through the run-kit contract; loading, the version check, choosing where
 // code runs, unsandboxed environments, and what a workspace may ask for. Uses
 // components from outside the packages (fixtures/), which start no real process.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -270,6 +270,65 @@ describe('sessions', () => {
     const last = t.messages.filter((m) => m.type === 'run-session').pop() as { session: RunSessionInfo };
     expect(last.session).toMatchObject({ state: 'stopped', id: null, steps: [] });
     expect(t.runner.session('doc.Rmd').state).toBe('none');
+    await t.runner.close();
+    rmSync(t.root, { recursive: true, force: true });
+  });
+});
+
+describe('whether the environment is there', () => {
+  /** An environment whose checks end when the test says, counting them; a runner on it. */
+  function setup() {
+    const checks: ((available: boolean) => void)[] = [];
+    const environment: Environment = {
+      id: 'slow', label: 'Slow', sandboxed: true,
+      check: () => new Promise((r) => checks.push((available) => r({ available, message: available ? '' : 'gone' }))),
+      start: async () => { throw new Error('unused'); },
+    };
+    const engine: Engine = { id: 'e', label: 'E', handles: ['e'], open: () => { throw new Error('unused'); } };
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
+    const runner = new Runner({
+      root, stateDir: join(root, 'state'),
+      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map() },
+      options: { engines: ['e'] },
+      broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+    });
+    return { runner, checks, root };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  afterEach(() => void vi.useRealTimers());
+
+  it('is checked once for all who ask while a check is made', async () => {
+    const t = setup();
+    const both = Promise.all([t.runner.describe(), t.runner.catalog()]);
+    await settle();
+    expect(t.checks).toHaveLength(1);
+    t.checks[0]!(true);
+    const [described, catalog] = await both;
+    expect(described.environment).toMatchObject({ available: true });
+    expect(catalog.environments[0]).toMatchObject({ available: true });
+    await t.runner.close();
+    rmSync(t.root, { recursive: true, force: true });
+  });
+
+  it('the description shown is the last check’s while the next is made; what runs code waits for the next', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t = setup();
+    const first = t.runner.describe();
+    await settle();
+    t.checks[0]!(true);
+    await first;
+    vi.setSystemTime(Date.now() + 11_000);
+    // Older than 10 seconds: checked again, the description not waiting for it.
+    expect((await t.runner.describe()).environment).toMatchObject({ available: true });
+    expect(t.checks).toHaveLength(2);
+    let catalogued = false;
+    const catalog = t.runner.catalog().then((c) => { catalogued = true; return c; });
+    await settle();
+    expect(catalogued).toBe(false);
+    expect(t.checks).toHaveLength(2); // the same check
+    t.checks[1]!(false);
+    expect((await catalog).environments[0]).toMatchObject({ available: false, message: 'gone' });
+    expect((await t.runner.describe()).environment).toMatchObject({ available: false });
     await t.runner.close();
     rmSync(t.root, { recursive: true, force: true });
   });

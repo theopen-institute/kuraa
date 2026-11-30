@@ -44,7 +44,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import type { MatchTarget } from './docActions.js';
+import { keepingFields, type MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -592,7 +592,10 @@ async function restoreVersion() {
     ? await askConfirm(S.versions.restoreAsk(date), S.versions.restore)
     : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
   if (!ok || viewing.value !== v) return;
-  if (!editor.value?.replaceText(v.text)) {
+  // What components keep through a restore as it is now (0182: the document's id, which links name it by).
+  const now = editor.value?.text();
+  const text = type.value && now != null ? keepingFields(type.value, v.text, now, fh.restoreKeeps()) : v.text;
+  if (!editor.value?.replaceText(text)) {
     notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
     return;
   }

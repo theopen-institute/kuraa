@@ -539,6 +539,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
+  /** Header fields a past version restored keeps as they are now (0182), as the features in use say. */
+  function restoreKeeps(): string[] {
+    return [...new Set(features.value.flatMap((f) => f.feature.restoreKeeps ?? []))];
+  }
   /** A link followed in a document, offered to the features first (0182): whether one took it. */
   function openLink(href: string, from: string | null): boolean {
     for (const f of features.value) {
@@ -634,7 +638,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink,
+    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps,
     layout, fallback, views, folderViews, pages,
   };
 }

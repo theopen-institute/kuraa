@@ -103,3 +103,26 @@ test('a link clicked in a past version does not take the page away from the app'
   await expect(past).toContainText('of the day.');
   await expect(ada.getByTestId('status')).toContainText('Connected');
 });
+
+test('a version restored from before the document had its id keeps the id it has now, which links name it by (0182)', async ({ browser }) => {
+  const stamp = Date.now().toString(36);
+  const path = `runs/versions-id-${stamp}.md`;
+  const id = `v${stamp}`.slice(0, 8);
+  // Made without a header (so with no id), then given one, as a link to it would: its first version has none.
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Breakwater ${stamp}\n\nCold at dawn.\n` }) })).status).toBe(201);
+  const given = await api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields: { 'document-id': id }, by: { name: 'Ada', email: 'ada@example.org', color: '#d33' } }) });
+  expect(given.status).toBe(200);
+  const ada = await open(browser, 'Ada', path);
+  await ada.getByTestId('document-menu-button').click();
+  await ada.getByTestId('document-menu').getByRole('menuitemcheckbox', { name: 'History' }).click();
+  const entries = ada.getByTestId('history').locator('li');
+  await expect(entries).toHaveCount(2);
+  await entries.last().click();
+  const past = ada.getByTestId('past-version');
+  await expect(past).toContainText('Cold at dawn.');
+  await past.getByTestId('restore-version').click();
+  await ada.getByTestId('ask').getByRole('button', { name: 'Restore' }).click();
+  await expect(past).toHaveCount(0);
+  // The version as it was, the id kept.
+  await expect.poll(async () => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text(), { timeout: 10_000 }).toBe(`---\ndocument-id: ${id}\n---\n\n# Breakwater ${stamp}\n\nCold at dawn.\n`);
+});

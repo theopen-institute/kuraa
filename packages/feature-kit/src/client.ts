@@ -58,6 +58,13 @@ export interface ClientFeature {
    * feature to take it has it.
    */
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
+  /**
+   * Header fields a past version restored keeps as the document has them now
+   * (0182: `document-id`, which links name the document by: a version from
+   * before it had one would take it away). A field the document does not have
+   * now is restored as the version had it.
+   */
+  restoreKeeps?: string[];
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
   /**

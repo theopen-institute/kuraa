@@ -12,7 +12,7 @@ import { documentIdOf } from '@kuraa/format-pandoc';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
-import { docHref, type IdLookup } from './contract.js';
+import { docHref, ID_FIELD, type IdLookup } from './contract.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
 
@@ -163,6 +163,8 @@ export const linksClient = defineClientFeature({
   },
   // A document given an id when first linked to (its header set by the core, as a change of its own).
   uses: ['documents'],
+  // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
+  restoreKeeps: [ID_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {
       idOf: async (path) => {

@@ -1,0 +1,35 @@
+// A past version restored keeps what components say it keeps as the document has it now (0182: its id, which
+// links name it by), and is otherwise the version as it was.
+import { describe, expect, it } from 'vitest';
+import { pandocMarkdown as md } from '@kuraa/format-pandoc';
+import { keepingFields } from '../src/docActions.js';
+
+const NOW = '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain, then sun.\n';
+const keep = ['document-id'];
+
+describe('a past version restored', () => {
+  it('keeps the id the document has now, where the version had none', () => {
+    expect(keepingFields(md, '---\ntitle: Storm\n---\n\nRain.\n', NOW, keep)).toBe('---\ntitle: Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+  });
+
+  it('keeps it where the version had another (a copy’s, before it was given its own)', () => {
+    expect(keepingFields(md, '---\ntitle: Storm\ndocument-id: zz99yy88\n---\n\nRain.\n', NOW, keep)).toBe('---\ntitle: Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+  });
+
+  it('keeps it in a version from before the document had a header', () => {
+    const restored = keepingFields(md, 'Rain.\n', NOW, keep);
+    expect(md.header!.read(restored)).toEqual({ 'document-id': 'k7f3q2ab' });
+    expect(restored).toContain('Rain.\n');
+  });
+
+  it('is the version as it was otherwise: the same id, nothing kept, none now, or a header that cannot be read', () => {
+    const same = '---\ntitle: Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n';
+    expect(keepingFields(md, same, NOW, keep)).toBe(same);
+    expect(keepingFields(md, '---\ntitle: Storm\n---\n\nRain.\n', NOW, [])).toBe('---\ntitle: Storm\n---\n\nRain.\n');
+    expect(keepingFields(md, '---\ntitle: Storm\n---\n\nRain.\n', '---\ntitle: The Storm\n---\n', keep)).toBe('---\ntitle: Storm\n---\n\nRain.\n');
+    const broken = '---\ntitle: [unclosed\n---\n\nRain.\n';
+    expect(keepingFields(md, broken, NOW, keep)).toBe(broken);
+    // Its other fields as the version had them: its title, here.
+    expect(md.title!.read(keepingFields(md, '---\ntitle: Storm\n---\n', NOW, keep))).toBe('Storm');
+  });
+});

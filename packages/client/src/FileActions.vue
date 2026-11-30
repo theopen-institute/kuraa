@@ -328,7 +328,7 @@ function topItems(): ContextItem[] {
   return [...views, ...features].map((i, n) => ({ ...i, divided: n === 0 }));
 }
 
-/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, and what the views add, under the button. Settings is not in it (0183): the layout has its own button for it. */
+/** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, and what the views add, under the button. Settings is not in it (0186): the layout has its own button for it. */
 let plusAt: HTMLElement | null = null;
 /** ＋'s menu was just closed by pressing ＋ itself: the click that follows only closed it. */
 let closedByPlus = false;

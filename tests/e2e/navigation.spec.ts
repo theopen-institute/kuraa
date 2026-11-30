@@ -229,7 +229,7 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('Settings at the foot of the strip, not in ＋\'s menu (0183): opened at the workspace, with the sidebar shown or put away', async ({ page }) => {
+test('Settings at the foot of the strip, not in ＋\'s menu (0186): opened at the workspace, with the sidebar shown or put away', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
@@ -271,7 +271,7 @@ test('Settings at the foot of the strip, not in ＋\'s menu (0183): opened at th
   await expect.poll(width).toBeGreaterThan(200);
 });
 
-test('the sidebar\'s edge (0183): dragged wider or narrower, within bounds, by the arrow keys too, kept on reload, a double click its first width again', async ({ page }) => {
+test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by the arrow keys too, kept on reload, a double click its first width again', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);

@@ -1,4 +1,4 @@
-# 0183 · Settings in the strip, and the sidebar's width
+# 0186 · Settings in the strip, and the sidebar's width
 
 **Status: built.** Settings moves from ＋'s menu to an icon of its own at the foot of the sidebar's
 strip, and the sidebar is made wider or narrower by dragging its edge. It revises

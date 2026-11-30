@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The edge of navigation's column (0183): dragged to make the sidebar wider or narrower, or moved by the arrow keys
+// The edge of navigation's column (0186): dragged to make the sidebar wider or narrower, or moved by the arrow keys
 // while it has the focus (a window splitter, as ARIA has one); a double click gives it its first width again. The
 // column is the core's (0168), so this is too, whatever layout draws in it. What it says is the width, in px, as the
 // pointer or the keys take it; `done` once let go, to keep it.

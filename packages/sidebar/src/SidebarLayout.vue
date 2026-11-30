@@ -5,7 +5,7 @@
 // ▾ for the core's menu (new files and folders, what the views add).
 // Below it, down the far left, a strip of icons (0176):
 // the navigation views that are on, and Search, one shown at a time beside it,
-// and at its foot ⚙, Settings (0183),
+// and at its foot ⚙, Settings (0186),
 // the choice remembered for you in this browser, by workspace. Search's view is
 // its field, and what the search finds for what is typed there. A file dragged
 // onto the header goes to the top level. Put away (0168), the sidebar is drawn
@@ -55,7 +55,7 @@ const items = computed<Item[]>(() => {
   if (search.value) list.splice(Math.min(1, list.length), 0, { key: SEARCH, label: search.value.placeholder, keys: search.value.keys, search: true });
   return list;
 });
-/** Settings' icon at the strip's foot (0183): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
+/** Settings' icon at the strip's foot (0186): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
 const SETTINGS_ICON: FileIconType = {
   paths: [
     'M8.147 1.333h-0.293a1.333 1.333 0 0 0 -1.333 1.333v0.12a1.333 1.333 0 0 1 -0.667 1.153l-0.287 0.167a1.333 1.333 0 0 1 -1.333 0l-0.1 -0.053a1.333 1.333 0 0 0 -1.82 0.487l-0.147 0.253a1.333 1.333 0 0 0 0.487 1.82l0.1 0.067a1.333 1.333 0 0 1 0.667 1.147v0.34a1.333 1.333 0 0 1 -0.667 1.16l-0.1 0.06a1.333 1.333 0 0 0 -0.487 1.82l0.147 0.253a1.333 1.333 0 0 0 1.82 0.487l0.1 -0.053a1.333 1.333 0 0 1 1.333 0l0.287 0.167a1.333 1.333 0 0 1 0.667 1.153V13.333a1.333 1.333 0 0 0 1.333 1.333h0.293a1.333 1.333 0 0 0 1.333 -1.333v-0.12a1.333 1.333 0 0 1 0.667 -1.153l0.287 -0.167a1.333 1.333 0 0 1 1.333 0l0.1 0.053a1.333 1.333 0 0 0 1.82 -0.487l0.147 -0.26a1.333 1.333 0 0 0 -0.487 -1.82l-0.1 -0.053a1.333 1.333 0 0 1 -0.667 -1.16v-0.333a1.333 1.333 0 0 1 0.667 -1.16l0.1 -0.06a1.333 1.333 0 0 0 0.487 -1.82l-0.147 -0.253a1.333 1.333 0 0 0 -1.82 -0.487l-0.1 0.053a1.333 1.333 0 0 1 -1.333 0l-0.287 -0.167a1.333 1.333 0 0 1 -0.667 -1.153V2.667a1.333 1.333 0 0 0 -1.333 -1.333z',
@@ -257,7 +257,7 @@ onBeforeUnmount(() => stopDrop());
     </div>
     <div class="sidebar-body">
       <!-- Below the header, the strip down the far left (0176): the views and Search, as icons, the one shown marked (with
-           one alone, no tabs); at its foot ⚙, Settings (0183), so the strip is always there, and away (0180) the way back. -->
+           one alone, no tabs); at its foot ⚙, Settings (0186), so the strip is always there, and away (0180) the way back. -->
       <div class="sidebar-strip" data-testid="sidebar-strip">
         <div
           v-if="items.length > 1 || (away && items.length > 0)"
@@ -343,7 +343,7 @@ onBeforeUnmount(() => stopDrop());
    accent's mark at its left edge. */
 .sidebar-strip { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; padding: 8px 0; border-right: 1px solid var(--border); }
 .sidebar-strip-tabs { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* ⚙ at the strip's foot (0183), apart from the views. */
+/* ⚙ at the strip's foot (0186), apart from the views. */
 .sidebar-strip .sidebar-strip-settings { margin-top: auto; }
 .sidebar-strip button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
 .sidebar-strip button:hover { background: var(--selected); }

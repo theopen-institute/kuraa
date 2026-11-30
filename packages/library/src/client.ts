@@ -8,6 +8,7 @@ import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
 import LinkDialog from './LinkDialog.vue';
 import ItemPage from './ItemPage.vue';
+import FilePage from './FilePage.vue';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 
@@ -62,6 +63,15 @@ export const libraryClient = defineClientFeature({
     label: S.itemPage,
     mount(element, ctx) {
       const app = createApp(ItemPage, { ctx });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  }, {
+    // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.
+    id: 'file',
+    label: S.filePage,
+    mount(element, ctx) {
+      const app = createApp(FilePage, { ctx });
       app.mount(element);
       return () => app.unmount();
     },

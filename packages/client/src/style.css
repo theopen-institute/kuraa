@@ -106,7 +106,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .layout-area { display: contents; }
 .layout-none { background: var(--panel); border-right: 1px solid var(--border); }
 .panes.no-layout { --nav: 40px; }
-/* Navigation's edge (0183): dragged to make its column wider or narrower (its width set on .panes, as --nav). Easier to
+/* Navigation's edge (0186): dragged to make its column wider or narrower (its width set on .panes, as --nav). Easier to
    take hold of than it looks: 4px either side of the column's edge, over the layout's own border, which it lights. */
 .nav-divider { position: absolute; z-index: 20; top: 0; bottom: 0; left: calc(var(--nav) - 5px); width: 9px; cursor: col-resize; touch-action: none; outline: none; }
 .nav-divider::before { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background-color 0.15s; }

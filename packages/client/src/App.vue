@@ -39,7 +39,7 @@ import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
-import type { SettingsSection } from './settingsSections.js';
+import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
@@ -213,7 +213,8 @@ const fh = useFeatureHost({
     await refreshTree();
   },
   showFolder: (folder, view) => showFolder(folder, view),
-  showPage: (feature, page, arg) => showPage(feature, page, arg),
+  showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
+  openSettings: (place) => openSettingsAt(place),
   shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
   // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
@@ -310,7 +311,7 @@ function setNavHidden(hidden: boolean) {
     editor.value?.view?.focus();
   }
 }
-// Navigation's width (0183): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
+// Navigation's width (0186): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
 // than leaves the page NAV_PAGE_MIN), kept for you in this browser; none chosen, the column's first width (--nav).
 const NAV_WIDTH_KEY = 'kuraa:navigation-width';
 const NAV_MIN = 180;
@@ -721,10 +722,19 @@ async function switchWorkspace(id: string) {
  */
 const settingsOpen = ref(false);
 const settingsSection = ref<SettingsSection>('you');
+/** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
+const settingsAt = shallowRef<ComponentsPlace | null>(null);
 function openSettings(section?: SettingsSection) {
   docMenu.value = null;
   if (section) settingsSection.value = section;
+  settingsAt.value = null;
   settingsOpen.value = true;
+}
+/** Settings at a place (0183): a section, or in Components a kind's tab and one component's own settings. */
+function openSettingsAt(place: SettingsPlace) {
+  const { section, ...at } = place;
+  openSettings(section);
+  if (section === 'components') settingsAt.value = at;
 }
 /** ⌘,: Settings, at what is in front of you: the open document, else the workspace. */
 function openSettingsHere() {
@@ -971,13 +981,13 @@ const mainPage = computed(() => {
 });
 /**
  * A feature's page shown in the main area, in a document's place (0179): a tab of the active pane, a preview as a
- * file from the file tree is (0178), named by its `arg`'s `title` where it has one. Whether it was (the feature has
- * none such, else).
+ * file from the file tree is (0178), unless kept (0185: a tab of its own beside the one shown), named by its `arg`'s
+ * `title` where it has one. Whether it was (the feature has none such, else).
  */
-function showPage(feature: string, page: string, arg: Json): boolean {
+function showPage(feature: string, page: string, arg: Json, o: { keep?: boolean } = {}): boolean {
   const key = `${feature}:${page}`;
   if (!fh.pages.value.some((p) => p.key === key)) return false;
-  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: true });
+  layout.value = L.open(layout.value, { kind: 'page', page: key, arg }, { preview: !o.keep });
   return true;
 }
 /** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */
@@ -1777,6 +1787,8 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     folderMount: folderMountOf(tab),
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
+    // Its tabs drawn only while there are more than one (one pane, one tab: the pane all of the main area).
+    tabsShown: groupIds.value.length > 1 || (layout.value.groups[id]?.tabs.length ?? 0) > 1,
     // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
     atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
   };
@@ -1842,7 +1854,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Its edge (0183): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
+      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
       <NavDivider
         v-if="layoutMount && !navHidden"
         :width="navDrawn"
@@ -1900,6 +1912,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             @beforeinput="keepTab(v.id)"
           >
             <TabStrip
+              v-show="v.tabsShown"
               :group="v.id"
               :tabs="shownTabs(v.id)"
               :shown="v.tab?.id ?? null"
@@ -2152,6 +2165,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :shell="shell"
       :settings="settings"
       :section="settingsSection"
+      :at="settingsAt"
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"

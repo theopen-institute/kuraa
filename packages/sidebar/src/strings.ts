@@ -8,7 +8,7 @@ export const S = {
   newDocument: 'New document',
   /** ▾ beside ＋: its menu, of a file of another kind, a folder, and what the views add (0156). */
   newMore: 'More: a new file or folder',
-  /** ⚙ at the foot of the strip (0183). */
+  /** ⚙ at the foot of the strip (0186). */
   settings: 'Settings',
   /** × in the search field: what is typed cleared (0156). */
   clearSearch: 'Clear the search',

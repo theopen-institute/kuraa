@@ -132,7 +132,7 @@ export const S = {
     openFolder: 'Open a folder…',
     /** The quiet button where the sidebar was, while it is hidden (0168). */
     showNavigation: 'Show the sidebar',
-    /** The edge of the sidebar's column (0183), dragged to make it wider or narrower. */
+    /** The edge of the sidebar's column (0186), dragged to make it wider or narrower. */
     navigationWidth: 'Width of the sidebar',
     navigationWidthTip: 'Drag to make the sidebar wider or narrower; double-click for its first width',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',

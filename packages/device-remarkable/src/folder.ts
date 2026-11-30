@@ -17,7 +17,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
-import type { DeviceHighlight, MarkedPage, SentItem } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '@kuraa/run-kit';
+import { inkMarks, PAGE_WIDTH, strokesOf } from './ink.js';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
@@ -101,7 +102,7 @@ async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): P
 interface Remembered { top?: string }
 
 export class KuraaFolder {
-  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS) {}
+  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly pageWidth = PAGE_WIDTH) {}
 
   private async remembered(): Promise<Remembered> {
     try {
@@ -205,9 +206,9 @@ export class KuraaFolder {
   }
 
   /**
-   * The highlights made on a document sent, page by page: read from each page's own file (a Paper Pro keeps them
-   * there, as glyph items of the page's scene, not in files of their own). A passage over several lines is one
-   * fragment a line; fragments that follow on, in one colour, are joined.
+   * The marks made on a document sent, page by page: its highlights, read from each page's own file (a Paper Pro
+   * keeps them there, as glyph items of the page's scene, not in files of their own; a passage over several lines is
+   * one fragment a line, and fragments that follow on, in one colour, are joined); then its ink (ink.ts).
    */
   async marks(item: SentItem): Promise<MarkedPage[]> {
     const doc = (await this.documents()).find((d) => d.id === item.id);
@@ -227,7 +228,8 @@ export class KuraaFolder {
         if (!g.text.trim()) continue;
         fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length });
       }
-      const marks = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      const highlights = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      const marks: (DeviceHighlight | DeviceInk)[] = [...highlights, ...inkMarks(p.id, strokesOf(page.blocks), this.pageWidth)];
       if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
     }
     return out;

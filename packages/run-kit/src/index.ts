@@ -887,7 +887,7 @@ export interface ReferenceSource {
 // offers or not, each optional: step 1 is being sent a document, and saying when
 // the device changed; the marks made on what was sent, and captures (new material
 // made on the device), are later steps, added as optional members: marks are
-// step 2's (highlights; ink is step 3's).
+// steps 2 and 3's (highlights, then ink).
 
 /** What the host gives a device's component: a folder of its own for what it remembers, and a log. */
 export interface DeviceContext {
@@ -942,16 +942,34 @@ export interface DeviceHighlight {
   start?: number;
 }
 
+/**
+ * Ink made on a device (step 3): strokes lying close together (a word written in the margin, a circle, an
+ * underline, an arrow), drawn as an SVG of their own.
+ */
+export interface DeviceInk {
+  kind: 'ink';
+  /** Its id on the device, which never changes (a reMarkable's: the page's and the CRDT id of its first stroke). */
+  id: string;
+  /** The strokes, drawn: an SVG document of the component's own making, with nothing in it but paths. */
+  svg: string;
+  /**
+   * Where it is on the page, in fractions of the page's width, from its top left (so y may pass 1 on a page taller
+   * than wide); null where the device keeps it relative to something else on the page (a reMarkable's ink on a page
+   * with typed text, anchored to the text).
+   */
+  box: { x: number; y: number; w: number; h: number } | null;
+}
+
 /** A page of what was sent, with the marks made on it. */
 export interface MarkedPage {
   /** The page's id on the device. */
   id: string;
   /** Its page in the file sent, from 0; null for a page added on the device. */
   page: number | null;
-  marks: DeviceHighlight[];
+  marks: (DeviceHighlight | DeviceInk)[];
 }
 
-/** Giving back the marks made on what was sent (step 2: highlights). */
+/** Giving back the marks made on what was sent (step 2: highlights; step 3: ink). */
 export interface DeviceMarks {
   /** The marks on an item sent, page by page (only pages with marks). Throws, in words for people. */
   marks(item: SentItem): Promise<MarkedPage[]>;

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { register, remarkable } from 'rmapi-js';
-import type { DeviceConnection, DeviceContext } from '@kuraa/run-kit';
+import type { DeviceConnection, DeviceContext, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa/run-kit';
 import { remarkableDevice, TOP, type Remarkable } from '../src/index.js';
 import { FakeCloud } from './fake-cloud.js';
 
@@ -164,7 +164,7 @@ describe('reMarkable, as a device (0178)', () => {
     expect(cloud.peak).toBeGreaterThan(1);
   }, 20_000);
 
-  it('reads the highlights made on a Paper Pro from each page’s own file, a passage over two lines joined', async () => {
+  it('reads the marks made on a Paper Pro from each page’s own file: highlights, a passage over two lines joined, and ink', async () => {
     const c = await open();
     await c.send!.send(PDF, 'pdf', 'Ours', []);
     const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
@@ -173,19 +173,30 @@ describe('reMarkable, as a device (0178)', () => {
     const item = (await c.send!.sent()).find((x) => x.id === doc)!;
     expect(item.name).toBe('A Field Note · 30 Nov, 13:43');
     const pages = await c.marks!.marks(item);
-    // The first page of the PDF: five fragments, two of them one passage over two lines; the page added on the tablet
-    // (handwriting and typing, no highlight) is not among them.
-    expect(pages.map((p) => [p.page, p.marks.length])).toEqual([[0, 4]]);
-    const marks = pages[0]!.marks;
-    expect(marks.map((m) => [m.text, m.colour])).toEqual([
+    // The first page of the PDF, and the page added on the tablet (between it and the PDF's second, which has none).
+    expect(pages.map((p) => p.page)).toEqual([0, null]);
+    const [first, added] = pages as [MarkedPage, MarkedPage];
+    // Highlights: five fragments, two of them one passage over two lines.
+    const highlights = first.marks.filter((m): m is DeviceHighlight => m.kind === 'highlight');
+    expect(highlights.map((m) => [m.text, m.colour])).toEqual([
       ['I never trusted the council', 'yellow'],
       ['reached the affluent streets first', 'green'],
       ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
       ['described the same sequence:', 'green'],
     ]);
-    // Each by the page's id and the first fragment's own, which never change.
-    expect(new Set(marks.map((m) => m.id)).size).toBe(4);
-    for (const m of marks) expect(m.id.startsWith(`${pages[0]!.id}:`)).toBe(true);
+    // Ink: the underline, the circle, the note in the margin (ten strokes, past the page's edge), the arrow; where each
+    // is, in fractions of the page's width, as the spike drew them back onto the PDF.
+    const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
+    const round = (n: number) => Math.round(n * 100) / 100;
+    expect(ink.map((m) => [m.box && round(m.box.x), m.box && round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[0.15, 1.01, 1], [0.69, 0.88, 1], [0.93, 0.47, 10], [0.94, 0.8, 2]]);
+    for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
+    // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
+    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null)).toBe(true);
+    expect(added.marks.length).toBeGreaterThan(0);
+    // Each by the page's id and the first fragment's or stroke's own, which never change.
+    const marks = [...first.marks, ...added.marks];
+    expect(new Set(marks.map((m) => m.id)).size).toBe(marks.length);
+    for (const m of first.marks) expect(m.id.startsWith(`${first.id}:`)).toBe(true);
     // Reading marks writes nothing.
     expect(cloud.requests.filter((r) => r.method === 'PUT' && (r.file ?? '').startsWith(doc))).toEqual([]);
   });

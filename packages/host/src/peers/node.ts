@@ -23,7 +23,7 @@ import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import { gitEnv, gitPath, spawnGit, type Git } from '../git.js';
 import { GitBridge } from './bridge.js';
-import { bootstrapNode, useDht } from './dht.js';
+import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
 import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
 import { joinLan } from './lan.js';
@@ -1061,6 +1061,9 @@ export class PeerNode {
     return !this.access?.policy.founded || this.access.personOf.has(key);
   }
 
+  /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
+  private readonly dhtPassedOver = new Set<string>();
+
   private noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
     const before = JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]);
     // Said only to devices it is paired with: a hello without it says nothing either way.
@@ -1072,9 +1075,21 @@ export class PeerNode {
     const relays = (Array.isArray(h.relays) ? h.relays : []).filter(isRelayKey);
     if (relays.length) this.hints.relays = [...new Set([...relays, ...this.hints.relays])].slice(0, 8);
     if (JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]) !== before) this.saveHints();
-    // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts).
-    const node = parseAddress(h.dht);
-    if (node) (this.swarm?.dht as unknown as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
+    // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts). The DHT takes an IPv4
+    // address alone: a name (a server's --public-address) is looked up first, and one it cannot take is passed over,
+    // never thrown here, where it would stop this hello and the link with it.
+    const at = parseAddress(h.dht);
+    if (at) {
+      void dhtNodeAt(at).then((node) => {
+        if (!node) {
+          // Said once: each hello names it again.
+          if (!this.dhtPassedOver.has(at.host)) this.o.log(`peers: ${h.dht} is no DHT node to start from (not an IPv4 address, nor a name with one): passed over`);
+          this.dhtPassedOver.add(at.host);
+          return;
+        }
+        (this.swarm?.dht as unknown as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
+      }).catch((e: Error) => this.o.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
+    }
   }
 
   /**

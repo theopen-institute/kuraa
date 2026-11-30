@@ -7,7 +7,7 @@
 // document last written in, at its cursor, as typing @ does) and Open in Zotero.
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
@@ -112,6 +112,22 @@ async function loadLibrary() {
     failed.value = e instanceof Error ? e.message : String(e);
   }
 }
+
+// The next page of items asked for as the list's end comes within reach of its bottom: watched anew after each page,
+// so a short list that still shows its end goes on to the next.
+const list = useTemplateRef<HTMLElement>('list');
+const end = useTemplateRef<HTMLElement>('end');
+let endSeen: IntersectionObserver | null = null;
+watch([end, items], () => {
+  endSeen?.disconnect();
+  endSeen = null;
+  if (!end.value || typeof IntersectionObserver === 'undefined') return;
+  endSeen = new IntersectionObserver((seen) => {
+    if (seen.some((e) => e.isIntersecting) && !loading.value && items.value.length < total.value) void loadItems(true);
+  }, { root: list.value, rootMargin: '0px 0px 400px 0px' });
+  endSeen.observe(end.value);
+}, { flush: 'post' });
+onBeforeUnmount(() => endSeen?.disconnect());
 
 let asked = 0;
 async function loadItems(more = false) {
@@ -322,7 +338,7 @@ function who(names: string[]): string {
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
           <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
         </div>
-        <ol v-else class="library-items" data-testid="library-items">
+        <ol v-else ref="list" class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
             <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
@@ -331,7 +347,8 @@ function who(names: string[]): string {
             </button>
           </li>
           <li v-if="!items.length && !loading && copy?.updated" class="library-note">{{ text || collection ? S.nothingFound : S.nothing }}</li>
-          <li v-if="items.length < total">
+          <!-- The next page asked for as this comes into view (and More, where that does not come about). -->
+          <li v-if="items.length < total" ref="end" data-testid="library-end">
             <button type="button" class="library-more" :disabled="loading" data-testid="library-more" @click="loadItems(true)">{{ loading ? S.loading : S.more }}</button>
           </li>
         </ol>

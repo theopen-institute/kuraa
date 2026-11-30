@@ -43,6 +43,10 @@ The main area showed a document, or a folder in a component's folder view
 - **The PDF**, its first, shown at once beside the rest (the details in a column of their own, the PDF
   the rest of the width; one above the other in a narrow window).
 
+The sidebar's list goes on as it is scrolled: the next page of items (fifty at a time) is asked for as its end
+comes within reach of its bottom, **More** staying for where that does not come about. The owner: *"Also, add
+infinity scroll (auto next page) to the zotero list."*
+
 The sidebar's rows no longer open below themselves: a click shows the page, the row marked while it
 is shown. They are still dragged into a document to cite there.
 

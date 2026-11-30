@@ -47,6 +47,11 @@ const MINE: ReferenceItem[] = [
 ];
 const GROUP: ReferenceItem[] = [
   { id: 'http://refs.test/items/HALE', citationKey: null, csl: { type: 'book', title: 'Harbours', author: [{ family: 'Hale', given: 'Bo' }], issued: { 'date-parts': [[2019]] } } },
+  // More than a page of the list's: 120 more, which no search of the tests' finds.
+  ...Array.from({ length: 120 }, (_, i): ReferenceItem => ({
+    id: `http://refs.test/items/ZZ${String(i).padStart(3, '0')}`, citationKey: null,
+    csl: { type: 'book', title: `Volume ${i}`, author: [{ family: `Zyx${String(i).padStart(3, '0')}`, given: 'Q' }], issued: { 'date-parts': [[1990]] } },
+  })),
 ];
 const NOTE_ID = 'http://refs.test/items/NOTE';
 /** The notes Zotero would have been sent. */
@@ -169,7 +174,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
-  await expect(panel.getByTestId('references-library:lib/2')).toContainText('1 item on this computer');
+  await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items on this computer');
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId('component-references:refs')).toContainText('Your key: ana; 2 of 2 libraries searched.');
   await page.keyboard.press('Escape');
@@ -455,4 +460,25 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await page.getByTestId('file:memo.md').click();
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeVisible();
+});
+
+test('the Library’s list goes on as it is scrolled: the next page asked for as its end comes near (0179)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  await call('/api/references/key', { source: 'refs', key: KEY });
+  await call('/api/references/library', { source: 'refs', library: 'lib/2', on: true });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await page.getByTestId('sidebar-view:library:library').click();
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'Refuge group' });
+  await expect(library.getByTestId('library-total')).toHaveText('121 items');
+  const rows = library.locator('[data-testid^="library-item:"]');
+  await expect(rows).toHaveCount(50);
+  // Scrolled to its end: the next page, and the one after, with no button pressed.
+  const list = library.getByTestId('library-items');
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(rows).toHaveCount(100);
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(rows).toHaveCount(121);
+  await expect(library.getByTestId('library-end')).toHaveCount(0);
 });

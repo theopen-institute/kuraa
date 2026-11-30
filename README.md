@@ -106,7 +106,7 @@ section changes them. In the app the URL and token are the **host address** and 
 **Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](docs/decisions/0060-one-settings-window.md)). **You**:
-your name, email and cursor colour, kept in this browser and saved as each is changed; your key
+your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer; and, where the app does not run the host itself, the host address and access
 code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
@@ -179,7 +179,7 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 
 The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
 opens a panel to set a target for the document (kept in its header as
-`target-words`) and one for a day (yours, in this browser), and to see everyone's words today and
+`target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
 counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
 book's total, and a target for the book. **Details…** in the ⋯ menu gives each document a synopsis, a
@@ -259,9 +259,9 @@ CSV files are not searched. **⌘P** goes to a file by a few letters of its titl
 devices sync as they connect and the personal backup every few minutes
 ([0076](docs/decisions/0076-a-quieter-sidebar.md)).
 
-Settings are in one window of four sections, each saying who it applies to and where it is kept
-([decision 0064](docs/decisions/0064-four-kinds-of-settings.md)): **You** (your name, email and
-colour, your key, and how each kind of document is edited for you; in this browser), **Document**
+Settings are in one window of four sections, each saying first who it applies to and where it is kept
+([decision 0064](docs/decisions/0064-four-kinds-of-settings.md), [0169](docs/decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
+colour, your key, and how each kind of document is edited for you; on this device), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, and removing it from the
 list; in the workspace) and **Host** (its settings, only its owner changes them; and every component

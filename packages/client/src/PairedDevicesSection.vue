@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Devices (decision 0178: what a person reads, writes or records on away from
+// Devices (decision 0181: what a person reads, writes or records on away from
 // Kuraa, not their computers, which DevicesSection lists), in a device's subpanel under Settings › Components,
 // You column (0095): your pairing with it. A setting of yours, kept on this
 // computer by the host: the pairing is never shown (the page is told only whose

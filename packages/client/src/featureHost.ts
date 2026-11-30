@@ -10,6 +10,7 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import type { Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -46,6 +47,9 @@ export interface FeatureHostOptions {
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string): boolean;
+  /** A feature's page in the main area (0179), and the one shown. */
+  showPage?(feature: string, page: string, arg: Json): boolean;
+  shownPage?(feature: string): { page: string; arg: Json } | null;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
@@ -163,6 +167,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       citeInDocument: (id) => citeInOpenDocument(id),
       notes: (item) => api.value.referenceNotes(item),
       libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
+      file: (item, key) => api.value.referenceFile(item, key),
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
@@ -183,7 +188,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => window.removeEventListener(REFERENCES_CHANGED, fn);
       },
     },
-    // The person's paired devices (0178), through the host, with their own pairing.
+    // The person's paired devices (0181), through the host, with their own pairing.
     devices: {
       list: async () => {
         const r = await api.value.pairedDevices();
@@ -229,6 +234,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     keyLabel,
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view) => o.showFolder?.(folder, view) ?? false,
+    showPage: (feature, page, arg) => o.showPage?.(feature, page, arg) ?? false,
+    shownPage: (feature) => o.shownPage?.(feature) ?? null,
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
     typeOf: (p) => o.typeOf(p),
@@ -607,6 +614,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const views = computed(() => (ready.value ? navFeatures.value.flatMap((f) => (f.feature.views ?? []).map((view) => ({ active: f, view }))) : []));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.folderViews ?? []).map((view) => ({ active: f, view, key: `${f.feature.id}:${view.id}` }))) : []));
+  /** The pages features show in the main area (0179), each by its feature's id and its own. */
+  const pages = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.pages ?? []).map((page) => ({ active: f, page, key: `${f.feature.id}:${page.id}` }))) : []));
 
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
@@ -615,7 +624,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors,
-    layout, fallback, views, folderViews,
+    layout, fallback, views, folderViews, pages,
   };
 }
 

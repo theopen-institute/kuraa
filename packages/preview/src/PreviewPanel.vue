@@ -5,7 +5,7 @@
 // time the document is written to its file. A render that needs a tool this
 // computer lacks (LaTeX, for a PDF) offers to download it, and renders again
 // once it is there (decision 0045). And sent, as a PDF, to a device the person
-// has paired (decision 0178: a reMarkable), rendered first. A component (0089):
+// has paired (decision 0181: a reMarkable), rendered first. A component (0089):
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type DeviceView, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
@@ -58,7 +58,7 @@ onBeforeUnmount(() => {
   clearTimeout(exportTimer);
 });
 
-// ── Devices (0178): those paired here that take a PDF, each a button beside the formats. A core from before them has none.
+// ── Devices (0181): those paired here that take a PDF, each a button beside the formats. A core from before them has none.
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {

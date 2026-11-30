@@ -1,4 +1,4 @@
-// reMarkable as a device (decision 0178), against a cloud of the tests' own
+// reMarkable as a device (decision 0181), against a cloud of the tests' own
 // (fake-cloud.ts), through rmapi-js's own code: pairing in words, a document
 // sent into Kuraa's own folder, nothing else in the person's library written to,
 // what was sent listed and read back, and a listing that never finishes tried again.
@@ -14,7 +14,7 @@ import { FakeCloud } from './fake-cloud.js';
 
 const PDF = new TextEncoder().encode('%PDF-1.4\n% a document of the test’s own\n%%EOF\n');
 
-describe('reMarkable, as a device (0178)', () => {
+describe('reMarkable, as a device (0181)', () => {
   let cloud: FakeCloud;
   let dir: string;
   let ctx: DeviceContext;

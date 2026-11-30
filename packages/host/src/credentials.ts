@@ -1,10 +1,10 @@
-// A person's credentials for what they reach outside Kuraa (decisions 0177, 0178):
+// A person's credentials for what they reach outside Kuraa (decisions 0177, 0181):
 // a reference library's key, a device's pairing. Settings of theirs, not workspace
 // data: each kept on this computer beside their key (`<kind>/<id>.json`, readable
 // only by its owner, written whole), never in a workspace, a commit, a log or a
 // page. Beside each, a folder of the component's own for what it remembers
 // (`<kind>/cache/<id>/`), removed with it. Keeping them in step across a person's
-// computers is a problem of its own (0178), not this one.
+// computers is a problem of its own (0181), not this one.
 import { join } from 'node:path';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { writePrivate } from './keys.js';

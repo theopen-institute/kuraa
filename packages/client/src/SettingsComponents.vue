@@ -115,7 +115,7 @@ onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
 onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
 
-// ── Devices (0178): your pairing with each, in a subpanel (yours alone).
+// ── Devices (0181): your pairing with each, in a subpanel (yours alone).
 const pairedDevices = shallowRef<PairedDevicesInfo | null>(null);
 function loadDevices() {
   const api = props.api;

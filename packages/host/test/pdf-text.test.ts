@@ -1,4 +1,4 @@
-// Placing ink made on a device by the PDF's own text (docs/decisions/0178-devices.md, step 3), on the owner's
+// Placing ink made on a device by the PDF's own text (docs/decisions/0181-devices.md, step 3), on the owner's
 // field note as Kuraa rendered and sent it, at the four places their ink is (as @kuraa/device-remarkable reads
 // them from their page: points from the page's top, x from its middle). What the owner said they marked: an
 // underline under "who had been helped before spoke", a circle round "and some".
@@ -16,7 +16,7 @@ const CIRCLE = { x: 97.21, y: 449.74, w: 40.6, h: 25.47 };
 const NOTE_INK = { x: 218.58, y: 238.29, w: 67.93, h: 61.65 };
 const ARROW = { x: 226.01, y: 407.4, w: 35.86, h: 12.89 };
 
-describe('placing ink by a PDF’s text (0178, step 3)', () => {
+describe('placing ink by a PDF’s text (0181, step 3)', () => {
   it('reads a PDF’s text as lines, each character where it is', async () => {
     const pages = await pdfText(PDF);
     expect(pages.map((p) => [Math.round(p.width), Math.round(p.height)])).toEqual([[612, 792], [612, 792]]);

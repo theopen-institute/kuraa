@@ -1,5 +1,5 @@
 // A PDF's text, line by line, each character where it is on its page (decision
-// 0178, step 3: placing ink made on a device by the words under or beside it),
+// 0181, step 3: placing ink made on a device by the words under or beside it),
 // read with pdf.js (6: it evaluates nothing of a PDF). Only the text's positions: nothing of the PDF is shown or run
 // (no fonts fetched, no scripts evaluated).
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';

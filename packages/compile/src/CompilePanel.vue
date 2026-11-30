@@ -288,7 +288,7 @@ async function compile() {
   }
 }
 
-// ── Devices (0178): the book compiled as a PDF sent to one paired here (a reMarkable), as it was compiled.
+// ── Devices (0181): the book compiled as a PDF sent to one paired here (a reMarkable), as it was compiled.
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {

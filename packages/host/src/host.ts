@@ -316,7 +316,7 @@ export class Host {
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
   /** Reference libraries people cite from (0177), by id: the sources the run components bring (Zotero). */
   readonly referenceSources = new Map<string, ReferenceSource>();
-  /** Devices people send documents to (0178), by id: those the run components bring (reMarkable). */
+  /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
   readonly devices = new Map<string, Device>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;

@@ -13,7 +13,7 @@
 //   @kuraa/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key (decision 0177)
 //   @kuraa/device-remarkable  reMarkable, a device people send documents to,
-//                       paired with their own account (decision 0178)
+//                       paired with their own account (decision 0181)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being

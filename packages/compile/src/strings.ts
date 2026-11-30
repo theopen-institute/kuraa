@@ -46,7 +46,7 @@ export const S = {
   compile: 'Compile',
   compiling: 'Compiling…',
   saveAgain: 'Save again',
-  /** Devices (0178): the book compiled as a PDF, sent to a device the person has paired. */
+  /** Devices (0181): the book compiled as a PDF, sent to a device the person has paired. */
   sendTo: (label: string) => `Send to ${label}`,
   sendToTitle: (label: string) => `Send the book just compiled, as a PDF, to your ${label}`,
   sending: (label: string) => `Sending to your ${label}…`,

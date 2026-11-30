@@ -3,7 +3,7 @@
 // syncs (places the workspace keeps a copy: the online copy, decision 0059) and
 // renderers (documents rendered with no environment: decision 0107) and
 // reference sources (libraries people cite from: decision 0177) and
-// devices (what people send documents to, by their own pairing: decision 0178),
+// devices (what people send documents to, by their own pairing: decision 0181),
 // separate components that meet only through @kuraa/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component

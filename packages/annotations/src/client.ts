@@ -27,7 +27,7 @@
 //   define, colour, nest, merge, delete); the Retrieve panel (every passage
 //   coded with a code, and those under it, across the workspace).
 //
-// - Marks made on a device (docs/decisions/0178-devices.md, step 2): the
+// - Marks made on a device (docs/decisions/0181-devices.md, step 2): the
 //   highlights made on a reMarkable on what was sent of the document, read from
 //   the device through the host and shown as your own layer (underlined in the
 //   text, listed in the Comments panel under From your reMarkable): yours alone,
@@ -117,7 +117,7 @@ interface Store {
   inlineNew: { from: Json; to: Json; quote: string; whole: boolean } | null;
   /** The inline comment whose thread is pointed at or written in: its passage shown in the text. */
   inlineHover: string | null;
-  /** Marks made on a device on what was sent of the document (0178): read through the host, yours alone, in no file. */
+  /** Marks made on a device on what was sent of the document (0181): read through the host, yours alone, in no file. */
   marks: DeviceMark[];
   /** What the devices said where they could not be read, or marks not asked for yet; null where all is well. */
   marksNote: string | null;
@@ -982,7 +982,7 @@ function editor(ctx: FeatureEditorContext) {
   injectStyle();
   const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null, marks: [], marksNote: null, marksPlaced: null, loadMarks: () => undefined };
   const codes = codesOf(ctx);
-  // Marks made on a device (0178): asked of the host for the live document, as it opens, when a device is paired or
+  // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
   let devices: FeatureEditorContext['host']['devices'];
   try {
@@ -1045,7 +1045,7 @@ function editor(ctx: FeatureEditorContext) {
         const shown = collect(store, state.doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
         const decos = commenting(ctx) ? shown.filter((s) => threaded(s.kind) && !isInline(s.item)).map((s) =>
           Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'kuraa-commented kuraa-commented-focus' : 'kuraa-commented', 'data-annotation': s.id })) : [];
-        // Marks made on a device, not kept: underlined in their colour, yours alone (0178).
+        // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
         if (commenting(ctx)) {
           for (const p of placedMarks(store, state.doc)) {
             const ink = p.mark.kind === 'ink';
@@ -1445,7 +1445,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
 
-    // Marks made on a device on what was sent of this document (0178): yours alone, in no file, until kept.
+    // Marks made on a device on what was sent of this document (0181): yours alone, in no file, until kept.
     const keptIds = new Set(all.map((a) => a.id));
     const fromDevice = s.marks.filter((m) => !keptIds.has(m.id));
     if (fromDevice.length || s.marksNote) {
@@ -2109,7 +2109,7 @@ function forWorkspace(ctx: FeatureClientContext): () => void {
 
 export const annotationsClient = defineClientFeature({
   id: 'annotations',
-  // Marks made on a device (0178), shown as the person's own layer and kept as highlights.
+  // Marks made on a device (0181), shown as the person's own layer and kept as highlights.
   uses: ['devices'],
   activate: forWorkspace,
   editor,

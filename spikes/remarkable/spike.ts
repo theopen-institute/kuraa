@@ -1,4 +1,4 @@
-// Decision 0178's spike: what reMarkable's cloud does, tried by hand against a real account.
+// Decision 0181's spike: what reMarkable's cloud does, tried by hand against a real account.
 // Not part of the app. Run from the repository's top:
 //
 //   node_modules/.bin/tsx spikes/remarkable/spike.ts pair <one-time code>

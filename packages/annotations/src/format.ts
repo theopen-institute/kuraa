@@ -254,13 +254,13 @@ function findPoint(text: string, p: Extract<About, { kind: 'passage' }>): { from
   return best && best.score >= Math.min(whole, Math.max(8, Math.ceil(whole / 2))) ? { from: best.at, to: best.at } : null;
 }
 
-/** An annotation's kind, from its motivation: a comment, a reply, a coding, a highlight (0178: kept from a device), or one this version does not show. */
+/** An annotation's kind, from its motivation: a comment, a reply, a coding, a highlight (0181: kept from a device), or one this version does not show. */
 export function kindOf(item: Item): 'comment' | 'reply' | 'coding' | 'highlight' | 'other' {
   return item.motivation === 'commenting' ? 'comment' : item.motivation === 'replying' ? 'reply' : item.motivation === 'classifying' ? 'coding' : item.motivation === 'highlighting' ? 'highlight' : 'other';
 }
 
 /**
- * An annotation's drawing (0178, step 3: ink kept from a device): a body that is an SVG image held in the annotation
+ * An annotation's drawing (0181, step 3: ink kept from a device): a body that is an SVG image held in the annotation
  * itself, as a `data:` address, to show as an image (which runs nothing); null where it has none.
  */
 export function imageOf(item: Item): string | null {
@@ -272,7 +272,7 @@ export function imageOf(item: Item): string | null {
 }
 
 /**
- * What an annotation says, as shown: its text; for one with none made on a device (0178: a highlight kept, or ink:
+ * What an annotation says, as shown: its text; for one with none made on a device (0181: a highlight kept, or ink:
  * made with a pen, not written), where it was made.
  */
 export function shownText(item: Item): string {

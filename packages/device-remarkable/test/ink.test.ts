@@ -1,4 +1,4 @@
-// Ink as marks (decision 0178, step 3): strokes near one another one mark, an eraser's left out, anchored and
+// Ink as marks (decision 0181, step 3): strokes near one another one mark, an eraser's left out, anchored and
 // unanchored never together, placed in fractions of the page's width, drawn as paths and nothing else.
 import { describe, expect, it } from 'vitest';
 import { inkMarks, svgOf, type Stroke } from '../src/ink.js';
@@ -11,7 +11,7 @@ const line = (id: string, x0: number, y0: number, x1: number, y1: number, o: Par
   points: [{ x: x0, y: y0, width: 8 }, { x: x1, y: y1, width: 8 }], ...o,
 });
 
-describe('ink as marks (0178, step 3)', () => {
+describe('ink as marks (0181, step 3)', () => {
   it('makes one mark of strokes near one another, or in a chain, and another of those far off', () => {
     const marks = inkMarks('p', [
       line('1:1', 0, 100, 40, 100), line('1:2', 60, 100, 100, 100), line('1:3', 120, 110, 160, 110), // a word, letter by letter

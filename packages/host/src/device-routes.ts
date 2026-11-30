@@ -1,4 +1,4 @@
-// The HTTP routes for devices (decision 0178; devices.ts keeps them), added to
+// The HTTP routes for devices (decision 0181; devices.ts keeps them), added to
 // http.ts's table. A pairing is its person's, a setting of theirs, so pairing,
 // and sending with it, is only where the host manages its person (managePerson:
 // a hub on this computer, 0047), as their identity and their reference

@@ -1,4 +1,4 @@
-// Placing a device's highlights in a document's source (docs/decisions/0178-devices.md, step 2): the text as the
+// Placing a device's highlights in a document's source (docs/decisions/0181-devices.md, step 2): the text as the
 // tablet read it from the rendered PDF, found in the Markdown it was rendered from. The four passages are those
 // the owner highlighted on their reMarkable, on field-note.md rendered by Kuraa's own renderer (the spike).
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { placeHighlight, readable, readableQuote } from '../src/device-marks.js'
 
 const NOTE = readFileSync(new URL('./field-note.md', import.meta.url), 'utf8');
 
-describe('placing a highlight made on a device (0178, step 2)', () => {
+describe('placing a highlight made on a device (0181, step 2)', () => {
   it('finds each passage the owner highlighted, as the source has it, its markup and line breaks within', () => {
     const exact = (t: string) => placeHighlight(NOTE, t)?.exact;
     expect(exact('I never trusted the council')).toBe('I never trusted the council');

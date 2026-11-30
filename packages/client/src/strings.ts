@@ -96,6 +96,26 @@ export const S = {
     changeCode: 'Change the access code…',
   },
 
+  /** The main area's panes and their tabs (0178). */
+  panes: {
+    divider: 'Share between the panes',
+    dividerTip: 'Drag to share the room between the panes; double-click for equal shares',
+    tabs: 'Open in this pane',
+    close: (name: string) => `Close ${name}`,
+    closeTab: 'Close',
+    closeOthers: 'Close the others',
+    keep: 'Keep open',
+    preview: 'A preview: the next file opened takes its place, until it is written in or double-clicked',
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    split: 'Split the pane: what it shows, again to the right (⌥: below)',
+    openToSide: 'Open to the side',
+    empty: 'Nothing open here. Open a file from the file tree, or drag one here.',
+    chosen: (n: number) => `${n.toLocaleString()} chosen`,
+    /** A new document's tab, before it has a title or a file (0097). */
+    untitled: 'New document',
+  },
+
   app: {
     title: 'Kuraa',
     /** Above a document in a set (0167): the folders it is in, to go back to. */
@@ -230,6 +250,8 @@ export const S = {
     findNext: 'Next match',
     newDocument: 'New document',
     navigation: 'Hide or show the sidebar',
+    splitRight: 'Split the pane: what it shows, again to the right',
+    splitDown: 'Split the pane: what it shows, again below',
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',

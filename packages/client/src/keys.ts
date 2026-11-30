@@ -21,6 +21,9 @@ export const APP_KEYS = {
   newDocument: 'Mod-Alt-n',
   /** The sidebar (navigation) hidden or shown again (0168). */
   navigation: 'Mod-\\',
+  /** The active pane split, what it shows in a new one to its right, or below it (0178). */
+  splitRight: "Mod-'",
+  splitDown: "Mod-Shift-'",
   find: 'Mod-f',
   findNext: 'Mod-g',
   undo: 'Mod-z',
@@ -75,7 +78,7 @@ export function keyLabel(spec: string, mac = isMac()): string {
 function codeFor(key: string): string | null {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
-  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash' } as Record<string, string>)[key] ?? null;
+  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', "'": 'Quote' } as Record<string, string>)[key] ?? null;
 }
 
 /**

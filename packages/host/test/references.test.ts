@@ -25,7 +25,7 @@ const article = (family: string, year: number, title: string, more: CslItem = {}
 const item = (id: string, csl: CslItem, citationKey: string | null = null): ReferenceItem => ({ id: `http://refs.test/items/${id}`, citationKey, csl });
 
 const ITEMS = [
-  { ...item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'), collections: ['C1'] },
+  { ...item('HALL', article('Hall', 2017, 'The City as a Refuge', { abstract: 'Private reading notes.', note: 'tex.x: y', 'citation-key': 'hall2017city', 'container-title': 'Urban Studies' }), 'hall2017city'), collections: ['C1'], files: [{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall 2017.pdf', kind: 'stored' as const }, { key: 'DATA0001', title: 'Data', type: 'text/csv', name: 'data.csv', kind: 'stored' as const }] },
   item('OKAF', article('Okafor', 2020, 'Borders')),
 ];
 // Its own address each run: what a run before kept on this computer for it (a draft, a link) is not this run's.
@@ -88,6 +88,13 @@ function testSource(): ReferenceSource {
         },
         async image(id, key) {
           return id === NOTE && key === 'IMG00001' && NOTE_NOW.image ? { bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' } : null;
+        },
+        // HALL's files kept at the library: a PDF, and data of a type the page does not show.
+        async file(item, key) {
+          if (item !== ITEMS[0]!.id) return null;
+          if (key === 'PDF00001') return { bytes: new Uint8Array([37, 80, 68, 70]), type: 'application/pdf', name: 'hall 2017.pdf' };
+          if (key === 'DATA0001') return { bytes: new Uint8Array([97, 44, 98]), type: 'text/csv', name: 'data.csv' };
+          return null;
         },
         // A note changed, as Zotero does: only if it is still at the version said.
         async updateNote(id, markdown, version) {
@@ -211,6 +218,26 @@ describe('reference libraries on a host', () => {
     // What the bibliography holds is not offered again from the libraries.
     expect((await search('a', 'references.json')).items).toEqual([]);
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('gives an item’s files with it, and one kept at the library as the workspace’s are given: a PDF shown, nothing run, another saved (0179)', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const one = await (await api(`/api/references/item?id=${encodeURIComponent(ITEMS[0]!.id)}`)).json() as { files: { key: string }[] };
+    expect(one.files.map((f) => f.key)).toEqual(['PDF00001', 'DATA0001']);
+    const file = (key: string) => api(`/api/references/file?item=${encodeURIComponent(ITEMS[0]!.id)}&key=${key}`);
+    const pdf = await file('PDF00001');
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(pdf.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(pdf.headers.get('content-disposition')).toBeNull();
+    expect(new Uint8Array(await pdf.arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70]));
+    // A type the page does not show: only a download, by its name.
+    const data = await file('DATA0001');
+    expect(data.headers.get('content-type')).toBe('application/octet-stream');
+    expect(data.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''data.csv");
+    expect((await file('NOPE0001')).status).toBe(404);
   }, 30_000);
 
   it('browses a library: its collections, a page of items marked where cited, an item whole and where it is cited (step 2)', async () => {

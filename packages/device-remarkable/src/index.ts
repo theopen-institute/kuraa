@@ -1,4 +1,4 @@
-// reMarkable, as a device (decision 0178): a person's tablet, reached through
+// reMarkable, as a device (decision 0181): a person's tablet, reached through
 // reMarkable's cloud with a pairing they make once from a one-time code, by
 // rmapi-js (reMarkable publishes no API; the protocol is worked out by others).
 // The host keeps the pairing with the person's settings on this computer and

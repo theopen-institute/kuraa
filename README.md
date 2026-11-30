@@ -128,8 +128,9 @@ bibliography the header names, and citations show as "Smith 2020", a key the bib
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections,
-an item's details, **Cite** at the cursor or by dragging, **Open in Zotero**, an item's notes read, edited in
+with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections;
+an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
+([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
@@ -143,7 +144,7 @@ Kuraa adds only to that folder, and nothing of the tablet comes into the workspa
 there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
 reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see
-([decision 0178](docs/decisions/0178-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -218,6 +219,14 @@ another as one text, each written in where it stands (its own file, its own room
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
 Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
 for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
+
+The main area is **panes with tabs**, split as you like. A click in the file tree opens a document in the pane you are
+working in, as a preview (its tab's title in italics) that the next click takes the place of, until you write in it or
+double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
+**Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
+pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
+document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes, and where you were in each tab, are kept in this browser,
+for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
@@ -1014,7 +1023,7 @@ apps say as they say it.
 | `packages/env-podman` | Environment component: a locked-down Podman container |
 | `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
-| `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0178](docs/decisions/0178-devices.md)) |
+| `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |

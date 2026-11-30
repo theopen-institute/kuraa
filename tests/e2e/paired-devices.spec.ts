@@ -1,4 +1,4 @@
-// Devices (decision 0178), yours alone: a device paired in its subpanel under
+// Devices (decision 0181), yours alone: a device paired in its subpanel under
 // Settings › Components › Devices (what pairing reaches said first; the pairing
 // kept on this computer, never shown), and a document sent to it from the Export
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where

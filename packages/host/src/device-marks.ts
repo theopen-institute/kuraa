@@ -1,4 +1,4 @@
-// The marks made on a device on what was sent to it (decision 0178, step 2):
+// The marks made on a device on what was sent to it (decision 0181, step 2):
 // read from the device, placed in the document, never written anywhere. A
 // device's data stays with the device: what is shown is the person's own layer
 // over the document, worked out here each time it is asked for, and kept only in

@@ -78,6 +78,11 @@ export interface ClientFeature {
    */
   folderViews?: FolderView[];
   /**
+   * Pages of its own, shown in the main area in a document's place (0179: an item of a reference library, whole),
+   * asked for by `showPage` with what to show. Opening a document, or showing a folder, takes it away.
+   */
+  pages?: FeaturePage[];
+  /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
    * finds below it (the sidebar: Search's view in its strip, 0176). The
@@ -122,6 +127,14 @@ export interface FeatureLayout {
    * drawn.
    */
   navigation: boolean;
+  /**
+   * Its column's width, in px, while navigation is put away (0180): the layout
+   * kept in sight that narrow (a strip of icons, say), told so by
+   * navigationHidden(), and brought back with showNavigation(). Without it, the
+   * column goes while navigation is away, and the core's quiet button where it
+   * was shows it again (0168).
+   */
+  narrow?: number;
   mount(element: HTMLElement, ctx: LayoutContext): () => void;
 }
 
@@ -150,7 +163,7 @@ export interface LayoutContext extends FeatureClientContext {
    */
   workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
-  /** Be told when the workspace, its connection, the views or the panels' buttons change. Returns how to stop. */
+  /** Be told when the workspace, its connection, the views, the panels' buttons or navigationHidden() change. Returns how to stop. */
   onChange(fn: () => void): () => void;
   /** The core's menu of workspaces (switch, add, sync, Settings), under an element. */
   workspaceMenu(at: HTMLElement): void;
@@ -189,9 +202,14 @@ export interface LayoutContext extends FeatureClientContext {
   move(path: string, folder: string): void;
   /**
    * Hide navigation (0168): the layout put away, still mounted, until it is
-   * shown again by its keys or the core's quiet button where it was.
+   * shown again by its keys, or by the layout drawn narrow (FeatureLayout.narrow,
+   * 0180), or else by the core's quiet button where it was.
    */
   hideNavigation(): void;
+  /** Show navigation again, put away (0180): for a layout drawn narrow meanwhile. */
+  showNavigation(): void;
+  /** Whether navigation is put away (0168): a layout with a narrow form (0180) draws it, in its narrow column. */
+  navigationHidden(): boolean;
   /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
   navigationKeys(): string;
 }
@@ -385,6 +403,13 @@ export interface FeatureClientContext {
    */
   showFolder?(folder: string, view?: string): boolean;
   /**
+   * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
+   * it was. Not given by a core from before it.
+   */
+  showPage?(page: string, arg: Json): boolean;
+  /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
+  shownPage?(): { page: string; arg: Json } | null;
+  /**
    * Files its host half made or changed (0142: a document added to a set, a
    * set's folder made): the file list, and navigation, asked for again. Not
    * given by a core from before it.
@@ -542,6 +567,25 @@ export interface FolderView {
   only?(folder: string): boolean;
 }
 
+/**
+ * A page of a component's own in the main area, in a document's place (0179): an item of a reference library,
+ * whole. Asked for by `showPage(id, arg)`; drawn anew for another `arg`. It is a tab of the pane worked in (0178), a
+ * preview as a file from the file tree is: named by `arg.title` where `arg` is an object with one (which does not
+ * make it another page), else by its `label`.
+ */
+export interface FeaturePage {
+  id: string;
+  /** What it is, for people: 'An item of your library'. */
+  label: string;
+  mount(element: HTMLElement, ctx: FeaturePageContext): () => void;
+}
+
+/** What a page is given: the feature's own context, with what it is to show. */
+export interface FeaturePageContext extends NavigationContext {
+  /** What it shows, as `showPage` was given it. */
+  arg(): Json;
+}
+
 /** What a folder view is given: navigation's, and the folder it shows. */
 export interface FolderViewContext extends NavigationContext {
   /** The folder shown ('' the top level); '' too where it shows a selection. */
@@ -621,11 +665,11 @@ export interface CoreHost {
   documents: DocumentService;
   /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
   references?: ReferenceService;
-  /** The person's paired devices (0178: a reMarkable), to send documents to. Absent in a core from before it. */
+  /** The person's paired devices (0181: a reMarkable), to send documents to. Absent in a core from before it. */
   devices?: DeviceService;
 }
 
-/** A device paired here that documents can be sent to (0178). */
+/** A device paired here that documents can be sent to (0181). */
 export interface DeviceView {
   id: string;
   /** What people call it: 'reMarkable'. */
@@ -634,7 +678,7 @@ export interface DeviceView {
   formats: string[];
 }
 
-/** A mark made on a device on what was sent of a document (0178, step 2). */
+/** A mark made on a device on what was sent of a document (0181, step 2). */
 export interface DeviceMark {
   /** Its id, the same on every computer: what an annotation made of it is called. */
   id: string;
@@ -655,7 +699,7 @@ export interface DeviceMark {
 }
 
 /**
- * The person's paired devices (0178): what a document can be sent to, with
+ * The person's paired devices (0181): what a document can be sent to, with
  * their own pairing, kept with their settings on this computer. Nothing of a
  * device comes into the workspace by sending.
  */
@@ -668,7 +712,7 @@ export interface DeviceService {
    */
   send(device: string, path: string): Promise<{ name: string; folder: string[]; device: string }>;
   /**
-   * The marks made on what was sent of a document (0178, step 2: highlights), from every device paired that gives
+   * The marks made on what was sent of a document (0181, step 2: highlights), from every device paired that gives
    * them, each placed in the document's text as it is now: the person's alone, read from the devices, written
    * nowhere. `fresh`: what each device has is listed again now (else at most a minute old). `problems`: a device
    * that could not be read, in words.
@@ -716,6 +760,8 @@ export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
   collections: string[];
   /** Where the workspace cites it, and whether the entry there says other than the item now. */
   cited: { file: string; key: string; changed: boolean }[];
+  /** Its files (0179): each kept at the library (stored, fetched with `file`), on the disk of whoever added it (linked), or a web page (link, at `url`). */
+  files: { key: string; title: string; type: string; name: string | null; kind: 'stored' | 'linked' | 'link'; url?: string }[];
 }
 
 /** A note of a library (0177, step 3). */
@@ -806,6 +852,8 @@ export interface ReferenceService {
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
+  /** One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. */
+  file(item: string, key: string): Promise<Blob>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
   note(id: string): Promise<ReferenceNoteReadView>;
   /** A note made a document of its own in `folder` (a copy, not linked; what it cites put in the bibliography first): its path, and what it held that the document does not. */
@@ -1231,6 +1279,13 @@ export interface FeatureSettingsPanel {
   inline?: boolean;
   mount(element: HTMLElement, ctx: FeatureClientContext): () => void;
 }
+
+/**
+ * What a drag of a workspace file within the page carries (0161, 0178): `{ kind: FILE_DRAG, path }`, as Pragmatic
+ * drag and drop's data, kept in the page. A navigation view's rows carry it; the main area's panes take it (a file
+ * dropped on a pane opens there, or in a new pane beside it), as the sidebar's header does (to the top level).
+ */
+export const FILE_DRAG = 'kuraa-path';
 
 export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion'>): ClientFeature {
   return { apiVersion: FEATURE_API_VERSION, ...feature };

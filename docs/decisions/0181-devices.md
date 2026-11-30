@@ -1,4 +1,4 @@
-# 0178 · Devices: what a person carries, reached with their own pairing; reMarkable the first
+# 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
 **Status: steps 1 to 3 built** (sending; highlights shown and kept; ink shown and kept: see *Step 1, as
 built*, *Step 2, as built* and *Step 3, as built*); steps 4 and 5 proposed; the spike run (*The spike, as run*). The owner, after step 1:
@@ -13,8 +13,8 @@ reaches the workspace, as the person's annotation ([0082](0082-annotations.md)),
 it. The tablet never changes a document's text. Kuraa only adds to the
 tablet, in a folder of its own, and changes or deletes nothing there.
 
-The owner, having seen the reference libraries' work (Zotero, on branch `worktree-zotero`, *Reference
-libraries*):
+The owner, having seen the reference libraries' work (Zotero, then on a branch of its own:
+[0177](0177-reference-libraries.md)):
 
 > "Now, evaluate the way forward for a similar kind of api sync done not with a reference library but
 > rather the Remarkable tablet device. Is two way sync between kuraa and remarkable feasible? They're
@@ -86,7 +86,7 @@ depends on a device. Someone without one sees kept marks like any other comments
 > to sync that, that's a separate problem to tackle."
 
 So a pairing is kept with the person's settings on this computer, as a reference library's key is
-(0173 on `worktree-zotero`), and as [0018](0018-untrusted-users.md) has it, a workspace brings no
+([0177](0177-reference-libraries.md)), and as [0018](0018-untrusted-users.md) has it, a workspace brings no
 secrets. The device's data stays with the device (below): what reaches the workspace is only the marks
 a person chooses to keep, as their annotations.
 

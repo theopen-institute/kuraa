@@ -1,4 +1,4 @@
-// Kuraa's own folder in a person's reMarkable cloud (decision 0178), and the only
+// Kuraa's own folder in a person's reMarkable cloud (decision 0181), and the only
 // calls the component makes there. A pairing may read, change and delete
 // everything in the person's cloud; Kuraa keeps itself to this: list what is
 // under `Kuraa`, make a folder inside it, add a document inside it, read a
@@ -10,7 +10,7 @@
 // listItems(): that asks for every item's files at once (530–600 requests for the
 // owner's 397 items) with no time limit on any, and on reMarkable's cloud one of
 // them stalls in about half of all listings, so the listing never finishes (the
-// spike; docs/decisions/0178-devices.md). Here each item's metadata is read with
+// spike; docs/decisions/0181-devices.md). Here each item's metadata is read with
 // at most `concurrency` requests at once (64 at once never stalled there), each
 // with a time limit, tried again where it is not answered. Reading changes
 // nothing, so it is tried again; adding, which might have gone through, is not.

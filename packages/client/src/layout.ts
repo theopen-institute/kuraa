@@ -1,0 +1,381 @@
+// The main area's panes (0178): a tree of splits, each a row or a column of what is in it, and at its leaves
+// groups, each with its tabs, one of them shown. One group is the active one: the open document is its tab's,
+// and what is opened goes there. Plain data and pure functions: every change makes a new layout, so the app keeps
+// one in a ref, draws it, and keeps it in the browser as JSON.
+
+import type { Json } from '@kuraa/feature-kit';
+
+/**
+ * What a tab shows: a file, a folder (or files chosen together, 0150) in one of the folder views, or a page of a
+ * component's own (0179: an item of a reference library), by `feature:page`, with what it shows.
+ */
+export type TabTarget =
+  | { kind: 'file'; path: string }
+  | { kind: 'folder'; view: string; folder: string; paths?: string[] }
+  | { kind: 'page'; page: string; arg: Json };
+
+/** A page's argument as it says which thing it shows: without the title that only names its tab. */
+const pageKey = (arg: Json): string => {
+  if (arg && typeof arg === 'object' && !Array.isArray(arg) && 'title' in arg) {
+    const { title: _title, ...rest } = arg;
+    return JSON.stringify(rest);
+  }
+  return JSON.stringify(arg);
+};
+
+export type Tab = TabTarget & {
+  id: string;
+  /**
+   * A preview tab (as editors have them): opened by a click in the file tree, and taken by the next file opened
+   * so, unless it is kept: written in, double-clicked, or opened to be kept.
+   */
+  preview?: boolean;
+};
+
+export interface Group {
+  id: string;
+  tabs: Tab[];
+  /** The tab shown, by id; null when the group has none. */
+  shown: string | null;
+}
+
+export type Node = { group: string } | Split;
+export interface Split {
+  /** A row (side by side) or a column (one over the other). */
+  dir: 'row' | 'column';
+  children: Node[];
+  /** Each child's share of the split, summing to 1. */
+  sizes: number[];
+}
+
+export interface Layout {
+  root: Node;
+  groups: Record<string, Group>;
+  /** The active group's id. */
+  active: string;
+}
+
+/** Where something lands beside a group: a side of it (a new group there), or in it. */
+export type Side = 'left' | 'right' | 'up' | 'down';
+
+/** The smallest share a pane is given by dragging a divider. */
+export const MIN_SHARE = 0.1;
+
+let made = 0;
+/** A new id, unique in this page (and unlike any kept from before it). */
+export const newId = (prefix: string): string => `${prefix}${Date.now().toString(36)}${(made++).toString(36)}`;
+
+export const isSplit = (n: Node): n is Split => 'dir' in n;
+
+/** A layout of one group, empty or with a tab. */
+export function single(tab?: TabTarget, preview = false): Layout {
+  const id = newId('g');
+  const tabs = tab ? [{ ...tab, id: newId('t'), ...(preview ? { preview: true } : {}) }] : [];
+  return { root: { group: id }, groups: { [id]: { id, tabs, shown: tabs[0]?.id ?? null } }, active: id };
+}
+
+/** Whether two targets are the same thing shown. */
+export function sameTarget(a: TabTarget, b: TabTarget): boolean {
+  if (a.kind === 'file' || b.kind === 'file') return a.kind === 'file' && b.kind === 'file' && a.path === b.path;
+  if (a.kind === 'page' || b.kind === 'page') return a.kind === 'page' && b.kind === 'page' && a.page === b.page && pageKey(a.arg) === pageKey(b.arg);
+  return a.view === b.view && a.folder === b.folder && (a.paths ?? []).join('\n') === (b.paths ?? []).join('\n');
+}
+
+/** The tab a group shows, if any. */
+export const shownTab = (g: Group | undefined): Tab | null => (g && g.shown ? g.tabs.find((t) => t.id === g.shown) ?? null : null);
+
+/** The groups in reading order: left to right, top to bottom, as the tree has them. */
+export function groupOrder(l: Layout): string[] {
+  const out: string[] = [];
+  const walk = (n: Node) => (isSplit(n) ? n.children.forEach(walk) : out.push(n.group));
+  walk(l.root);
+  return out;
+}
+
+const withGroup = (l: Layout, g: Group): Layout => ({ ...l, groups: { ...l.groups, [g.id]: g } });
+
+/**
+ * Open something in a group (the active one, if none is said): its tab shown where the group has one; else in place
+ * of the group's preview tab when this opens as a preview too; else a new tab after the one shown. Opened to be kept,
+ * a preview tab of the same thing is kept from then on.
+ */
+export function open(l: Layout, target: TabTarget, o: { group?: string; preview?: boolean } = {}): Layout {
+  const gid = o.group && l.groups[o.group] ? o.group : l.active;
+  const g = l.groups[gid]!;
+  const has = g.tabs.find((t) => sameTarget(t, target));
+  if (has) {
+    const tabs = !o.preview && has.preview ? g.tabs.map((t) => (t === has ? keptTab(t) : t)) : g.tabs;
+    return { ...withGroup(l, { ...g, tabs, shown: has.id }), active: gid };
+  }
+  const tab: Tab = { ...target, id: newId('t'), ...(o.preview ? { preview: true } : {}) };
+  const preview = o.preview ? g.tabs.find((t) => t.preview) : undefined;
+  let tabs: Tab[];
+  if (preview) tabs = g.tabs.map((t) => (t === preview ? tab : t));
+  else {
+    const at = g.tabs.findIndex((t) => t.id === g.shown);
+    tabs = [...g.tabs.slice(0, at + 1), tab, ...g.tabs.slice(at + 1)];
+  }
+  return { ...withGroup(l, { ...g, tabs, shown: tab.id }), active: gid };
+}
+
+const keptTab = (t: Tab): Tab => {
+  const { preview: _preview, ...kept } = t;
+  return kept;
+};
+
+/** A tab made to show something else in its place (a folder in another of its views), keeping whether it is a preview. */
+export function retarget(l: Layout, group: string, tab: string, target: TabTarget): Layout {
+  const g = l.groups[group];
+  const t = g?.tabs.find((x) => x.id === tab);
+  if (!g || !t) return l;
+  const next = { ...target, id: t.id, ...(t.preview ? { preview: true } : {}) } as Tab;
+  return withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? next : x)) });
+}
+
+/** A tab kept: no longer a preview. */
+export function keep(l: Layout, group: string, tab: string): Layout {
+  const g = l.groups[group];
+  const t = g?.tabs.find((x) => x.id === tab);
+  if (!g || !t?.preview) return l;
+  return withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? keptTab(x) : x)) });
+}
+
+/** A group made the active one, and a tab of it shown, if said. */
+export function activate(l: Layout, group: string, tab?: string): Layout {
+  const g = l.groups[group];
+  if (!g) return l;
+  const shown = tab && g.tabs.some((t) => t.id === tab) ? tab : g.shown;
+  if (l.active === group && shown === g.shown) return l;
+  return { ...withGroup(l, { ...g, shown }), active: group };
+}
+
+/**
+ * A tab closed: the one beside it shown in its place (the one after it, else before). A group left with none goes,
+ * unless it is the only one; the active group then the one nearest it.
+ */
+export function close(l: Layout, group: string, tab: string): Layout {
+  const g = l.groups[group];
+  const at = g ? g.tabs.findIndex((t) => t.id === tab) : -1;
+  if (!g || at < 0) return l;
+  const tabs = g.tabs.filter((t) => t.id !== tab);
+  if (!tabs.length && Object.keys(l.groups).length > 1) return removeGroup(l, group);
+  const shown = g.shown === tab ? (tabs[at] ?? tabs[at - 1])?.id ?? null : g.shown;
+  return withGroup(l, { ...g, tabs, shown });
+}
+
+/** Every tab of a group closed but one. */
+export function closeOthers(l: Layout, group: string, tab: string): Layout {
+  const g = l.groups[group];
+  if (!g || !g.tabs.some((t) => t.id === tab)) return l;
+  return withGroup(l, { ...g, tabs: g.tabs.filter((t) => t.id === tab), shown: tab });
+}
+
+/** A group taken out of the tree; its share goes to the neighbour before it (else after), and a split left with one child is that child. */
+export function removeGroup(l: Layout, group: string): Layout {
+  if (!l.groups[group] || Object.keys(l.groups).length <= 1) return l;
+  const order = groupOrder(l);
+  const near = order[order.indexOf(group) + 1] ?? order[order.indexOf(group) - 1]!;
+  const remove = (n: Node): Node | null => {
+    if (!isSplit(n)) return n.group === group ? null : n;
+    const kept: { node: Node; size: number }[] = [];
+    let freed = 0;
+    let freedAt = -1;
+    n.children.forEach((c, i) => {
+      const r = remove(c);
+      if (r) kept.push({ node: r, size: n.sizes[i]! });
+      else {
+        freed += n.sizes[i]!;
+        freedAt = kept.length;
+      }
+    });
+    if (!kept.length) return null;
+    if (kept.length === 1) return kept[0]!.node;
+    if (freedAt >= 0) kept[Math.max(0, freedAt - 1)]!.size += freed;
+    const total = kept.reduce((s, k) => s + k.size, 0) || 1;
+    return { dir: n.dir, children: kept.map((k) => k.node), sizes: kept.map((k) => k.size / total) };
+  };
+  const { [group]: _gone, ...groups } = l.groups;
+  return { root: remove(l.root) ?? { group: near }, groups, active: l.active === group ? near : l.active };
+}
+
+/**
+ * A new group beside one (on the side said), with a tab in it, made active. Beside it in its split where that
+ * runs the same way (the group's share halved between them); else the group becomes a split of the two.
+ */
+export function split(l: Layout, group: string, side: Side, tab: TabTarget | Tab | null): Layout {
+  if (!l.groups[group]) return l;
+  const id = newId('g');
+  const t: Tab | null = tab ? { ...tab, id: newId('t'), ...('preview' in tab && tab.preview ? { preview: true } : {}) } : null;
+  const fresh: Group = { id, tabs: t ? [t] : [], shown: t?.id ?? null };
+  const dir: Split['dir'] = side === 'left' || side === 'right' ? 'row' : 'column';
+  const before = side === 'left' || side === 'up';
+  const place = (n: Node, parent: Split | null): Node => {
+    if (!isSplit(n)) {
+      if (n.group !== group) return n;
+      // Its parent runs the same way: it takes the new one in (below); else the group becomes a split of the two.
+      if (parent?.dir === dir) return n;
+      return { dir, children: before ? [{ group: id }, n] : [n, { group: id }], sizes: [0.5, 0.5] };
+    }
+    const at = n.dir === dir ? n.children.findIndex((c) => !isSplit(c) && c.group === group) : -1;
+    if (at >= 0) {
+      const half = n.sizes[at]! / 2;
+      const children = [...n.children];
+      const sizes = [...n.sizes];
+      children.splice(before ? at : at + 1, 0, { group: id });
+      sizes.splice(at, 1, half, half);
+      return { dir: n.dir, children, sizes };
+    }
+    return { dir: n.dir, children: n.children.map((c) => place(c, n)), sizes: n.sizes };
+  };
+  return { root: place(l.root, null), groups: { ...l.groups, [id]: fresh }, active: id };
+}
+
+/**
+ * A tab moved: within its group (to an index), or into another group (at an index, or at its end), shown and made
+ * active there. A group left with none goes, unless it is the only one.
+ */
+export function move(l: Layout, from: string, tab: string, to: string, index?: number): Layout {
+  const a = l.groups[from];
+  const b = l.groups[to];
+  const t = a?.tabs.find((x) => x.id === tab);
+  if (!a || !b || !t) return l;
+  if (from === to) {
+    const rest = a.tabs.filter((x) => x.id !== tab);
+    const at = Math.max(0, Math.min(index ?? rest.length, rest.length));
+    return { ...withGroup(l, { ...a, tabs: [...rest.slice(0, at), t, ...rest.slice(at)], shown: tab }), active: from };
+  }
+  // The same thing open there already: that tab is shown, this one closed.
+  const there = b.tabs.find((x) => sameTarget(x, t));
+  let next: Layout;
+  if (there) next = withGroup(l, { ...b, shown: there.id });
+  else {
+    const at = Math.max(0, Math.min(index ?? b.tabs.length, b.tabs.length));
+    next = withGroup(l, { ...b, tabs: [...b.tabs.slice(0, at), t, ...b.tabs.slice(at)], shown: t.id });
+  }
+  next = { ...next, active: to };
+  return close(next, from, tab);
+}
+
+/** A tab moved into a new group beside another (or its own) group, on a side of it. */
+export function moveToSide(l: Layout, from: string, tab: string, beside: string, side: Side): Layout {
+  const t = l.groups[from]?.tabs.find((x) => x.id === tab);
+  if (!t || !l.groups[beside]) return l;
+  // Its own group's only tab, beside itself: nothing to do.
+  if (from === beside && l.groups[from]!.tabs.length === 1) return l;
+  const { id: _id, ...target } = t;
+  const next = split(l, beside, side, target);
+  const made = next.active;
+  return { ...close(next, from, tab), active: made };
+}
+
+/** A split's shares changed (a divider dragged): the split found by its path of child indexes from the root. */
+export function resize(l: Layout, at: number[], sizes: number[]): Layout {
+  const set = (n: Node, depth: number): Node => {
+    if (!isSplit(n)) return n;
+    if (depth === at.length) return { ...n, sizes: sizes.length === n.children.length ? sizes : n.sizes };
+    return { ...n, children: n.children.map((c, i) => (i === at[depth] ? set(c, depth + 1) : c)) };
+  };
+  return { ...l, root: set(l.root, 0) };
+}
+
+/** The shares two neighbours take when the divider between them is moved to `share` of their two shares together. */
+export function shareBetween(sizes: number[], index: number, share: number): number[] {
+  const both = sizes[index]! + sizes[index + 1]!;
+  const min = Math.min(MIN_SHARE, both / 2);
+  const first = Math.min(both - min, Math.max(min, share * both));
+  const out = [...sizes];
+  out[index] = first;
+  out[index + 1] = both - first;
+  return out;
+}
+
+/** Files moved or renamed (a file, or a folder and all in it): every tab of one, and every folder tab of one, follows (but those `skip` says). */
+export function renamed(l: Layout, from: string, to: string, skip?: (t: Tab) => boolean): Layout {
+  const moved = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+  let changed = false;
+  const groups: Record<string, Group> = {};
+  for (const [id, g] of Object.entries(l.groups)) {
+    const tabs = g.tabs.map((t) => {
+      if (skip?.(t)) return t;
+      if (t.kind === 'page') return t;
+      if (t.kind === 'file') {
+        const p = moved(t.path);
+        if (p === t.path) return t;
+        changed = true;
+        return { ...t, path: p };
+      }
+      const folder = moved(t.folder);
+      const paths = t.paths?.map(moved);
+      if (folder === t.folder && (!paths || paths.every((p, i) => p === t.paths![i]))) return t;
+      changed = true;
+      return { ...t, folder, ...(paths ? { paths } : {}) };
+    });
+    groups[id] = { ...g, tabs };
+  }
+  return changed ? { ...l, groups } : l;
+}
+
+/** Tabs closed where `gone` says so (a file deleted, a folder view no longer offered), as `close` closes them. */
+export function closeWhere(l: Layout, gone: (t: Tab) => boolean): Layout {
+  let next = l;
+  for (const g of Object.values(l.groups)) for (const t of g.tabs) if (gone(t)) next = close(next, g.id, t.id);
+  return next;
+}
+
+/** Where each group is drawn, and each divider, as shares of the main area (0..1), from the tree. */
+export interface Placed {
+  groups: Record<string, Rect>;
+  dividers: { at: number[]; index: number; dir: Split['dir']; rect: Rect; sizes: number[]; span: number }[];
+}
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export function place(l: Layout): Placed {
+  const out: Placed = { groups: {}, dividers: [] };
+  const walk = (n: Node, r: Rect, at: number[]) => {
+    if (!isSplit(n)) {
+      out.groups[n.group] = r;
+      return;
+    }
+    let offset = 0;
+    n.children.forEach((c, i) => {
+      const size = n.sizes[i]!;
+      const cr = n.dir === 'row' ? { x: r.x + offset * r.w, y: r.y, w: size * r.w, h: r.h } : { x: r.x, y: r.y + offset * r.h, w: r.w, h: size * r.h };
+      walk(c, cr, [...at, i]);
+      offset += size;
+      if (i < n.children.length - 1) {
+        const rect = n.dir === 'row' ? { x: r.x + offset * r.w, y: r.y, w: 0, h: r.h } : { x: r.x, y: r.y + offset * r.h, w: r.w, h: 0 };
+        out.dividers.push({ at, index: i, dir: n.dir, rect, sizes: n.sizes, span: n.dir === 'row' ? r.w : r.h });
+      }
+    });
+  };
+  walk(l.root, { x: 0, y: 0, w: 1, h: 1 }, []);
+  return out;
+}
+
+/** A layout read back from what was kept (JSON), or null where it is not one: every group in the tree, and only those. */
+export function parse(text: string | null): Layout | null {
+  if (!text) return null;
+  try {
+    const l = JSON.parse(text) as Layout;
+    const seen = new Set<string>();
+    const ok = (n: Node): boolean => {
+      if (!n || typeof n !== 'object') return false;
+      if (!isSplit(n)) return typeof n.group === 'string' && !!l.groups?.[n.group] && !seen.has(n.group) && !!seen.add(n.group);
+      return (n.dir === 'row' || n.dir === 'column') && Array.isArray(n.children) && n.children.length >= 2 && Array.isArray(n.sizes)
+        && n.sizes.length === n.children.length && n.sizes.every((s) => typeof s === 'number' && s > 0) && n.children.every(ok);
+    };
+    if (!ok(l.root) || seen.size !== Object.keys(l.groups).length || !l.groups[l.active]) return null;
+    for (const g of Object.values(l.groups)) {
+      if (!Array.isArray(g.tabs)) return null;
+      g.tabs = g.tabs.filter((t) => t && typeof t.id === 'string' && ((t.kind === 'file' && typeof t.path === 'string') || (t.kind === 'folder' && typeof t.view === 'string' && typeof t.folder === 'string') || (t.kind === 'page' && typeof t.page === 'string' && 'arg' in t)));
+      if (!g.tabs.some((t) => t.id === g.shown)) g.shown = g.tabs[0]?.id ?? null;
+    }
+    return l;
+  } catch {
+    return null;
+  }
+}

@@ -1,4 +1,4 @@
-// Decision 0178's spike, after read: the Paper Pro's highlights, read from the page files themselves
+// Decision 0181's spike, after read: the Paper Pro's highlights, read from the page files themselves
 // (getHighlightPages finds none there), against pdf.js's text and positions; overlay.pdf's pages as PNGs.
 //   node_modules/.bin/tsx spikes/remarkable/glyphs.ts spikes/remarkable/out/<document id>  (after unzipping archive.zip into files/)
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// Ink on a reMarkable page (decision 0178, step 3): strokes grouped into marks
+// Ink on a reMarkable page (decision 0181, step 3): strokes grouped into marks
 // (those lying close together: a word, a circle, an underline, an arrow), each
 // drawn as an SVG made here from the strokes' numbers alone, and placed on the
 // page in fractions of its width.

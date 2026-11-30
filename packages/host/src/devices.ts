@@ -1,4 +1,4 @@
-// Devices (decision 0178): what a person reads, writes or records on away from
+// Devices (decision 0181): what a person reads, writes or records on away from
 // Kuraa (a reMarkable), reached with their own pairing, and what sending a
 // document to one puts there.
 //

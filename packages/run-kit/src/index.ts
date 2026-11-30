@@ -869,6 +869,12 @@ export interface ReferenceSource {
   connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
   /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
   open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
+  /**
+   * Be told, as it happens, of each library the credential reaches that has a new version (0177: linked documents
+   * kept in step at once): its id. Returns how to stop. Absent in a source that cannot tell (they are asked every
+   * minute instead).
+   */
+  watch?(credential: string, onChange: (library: string) => void, ctx: ReferenceContext): () => void;
 }
 
 // ---------------------------------------------------------------------------

@@ -6,8 +6,10 @@
 import { defineRunComponent, type ReferenceAccount, type ReferenceLibraryInfo, type ReferenceSource } from '@kuraa/run-kit';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { ZoteroLibrary } from './library.js';
+import { watchZotero, type StreamOptions } from './stream.js';
 
 export { ZoteroApi, ZOTERO_API, type ApiOptions } from './api.js';
+export { watchZotero, ZOTERO_STREAM, type StreamOptions } from './stream.js';
 export { ZoteroLibrary, LIBRARY, familyNames, ownCitationKey, yearOf } from './library.js';
 
 interface KeyInfo {
@@ -53,7 +55,7 @@ export async function connectZotero(key: string, o: ApiOptions = {}): Promise<Re
 }
 
 /** Zotero as a reference source; `o` points it elsewhere, for tests. */
-export function zoteroSource(o: ApiOptions = {}): ReferenceSource {
+export function zoteroSource(o: ApiOptions & { stream?: StreamOptions } = {}): ReferenceSource {
   return {
     id: 'zotero',
     label: 'Zotero',
@@ -65,6 +67,7 @@ export function zoteroSource(o: ApiOptions = {}): ReferenceSource {
     },
     connect: (key) => connectZotero(key, o),
     open: (key, library, ctx) => new ZoteroLibrary(key.trim(), library, ctx, o),
+    watch: (key, onChange, ctx) => watchZotero(key.trim(), onChange, { ...o.stream, log: (m) => ctx.log(m) }),
   };
 }
 

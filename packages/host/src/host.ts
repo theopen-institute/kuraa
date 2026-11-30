@@ -348,7 +348,7 @@ export class Host {
   private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
-  private linkSync: NodeJS.Timeout | undefined;
+  private linkSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -515,9 +515,8 @@ export class Host {
     this.gitPoll.unref();
     if (this.options.managePerson && this.referenceSources.size) {
       // Loaded here, not imported above: it reaches the routes, which reach the host.
-      const { syncLinks, LINK_SYNC_MS } = await import('./reference-links.js');
-      this.linkSync = setInterval(() => void syncLinks(this).catch((e: Error) => this.log(`could not keep linked notes in step: ${e.message}`)), LINK_SYNC_MS);
-      this.linkSync.unref();
+      const { startLinks } = await import('./reference-links.js');
+      this.linkSync = startLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -538,7 +537,7 @@ export class Host {
     this.renders?.close();
     this.watcher?.close();
     clearInterval(this.gitPoll);
-    clearInterval(this.linkSync);
+    this.linkSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).

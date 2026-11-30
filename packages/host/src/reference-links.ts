@@ -352,6 +352,56 @@ export async function keepLink(host: Host, note: string, s: LinkState): Promise<
   await writeStore(host, store);
 }
 
+/**
+ * Linked documents kept in step while the host runs: every minute, and, while the workspace has any, a moment after
+ * a source tells of a change (Zotero's streaming API, `ReferenceSource.watch`, with the person's key). Returns how
+ * to stop.
+ */
+export function startLinks(host: Host): () => void {
+  const watchers = new Map<string, { credential: string; stop: () => void }>();
+  const keep = () => void syncLinks(host).catch((e: Error) => host.log(`could not keep linked notes in step: ${e.message}`));
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  const nudge = () => {
+    if (soon) return;
+    soon = setTimeout(() => {
+      soon = null;
+      keep();
+    }, 2000);
+    soon.unref?.();
+  };
+  const tick = async () => {
+    keep();
+    try {
+      const any = (await linkedDocs(host)).length > 0;
+      for (const s of host.referenceSources.values()) {
+        const k = any && s.watch ? await refs(host).credential(s.id) : null;
+        const w = watchers.get(s.id);
+        if (w && w.credential !== k?.credential) {
+          w.stop();
+          watchers.delete(s.id);
+        }
+        if (k && s.watch && !watchers.has(s.id)) {
+          const ctx = { cacheDir: join(dirname(personFile()), 'references', 'cache', s.id), log: (m: string) => host.log(m) };
+          watchers.set(s.id, { credential: k.credential, stop: s.watch(k.credential, () => nudge(), ctx) });
+        }
+      }
+    } catch (e) {
+      host.log(`could not watch for changes to linked notes: ${(e as Error).message}`);
+    }
+  };
+  const timer = setInterval(() => void tick(), LINK_SYNC_MS);
+  timer.unref?.();
+  const first = setTimeout(() => void tick(), 5000);
+  first.unref?.();
+  return () => {
+    clearInterval(timer);
+    clearTimeout(first);
+    if (soon) clearTimeout(soon);
+    for (const w of watchers.values()) w.stop();
+    watchers.clear();
+  };
+}
+
 async function statusList(host: Host): Promise<LinkStatus[]> {
   const known = statuses.get(host) ?? new Map<string, LinkStatus>();
   const store = await readStore(host);

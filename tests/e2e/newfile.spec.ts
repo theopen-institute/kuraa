@@ -162,9 +162,9 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const plus = page.getByRole('button', { name: 'New document', exact: true });
   const menu = page.getByTestId('context-menu');
   await plus.click({ button: 'right' });
-  // With what features add for the top level (0116): Compile… of the whole workspace, Import…; then Settings (0156).
-  // A document set is made from a folder's menu (0156).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…', 'Settings…']);
+  // With what features add for the top level (0116): Compile… of the whole workspace, Import…. Settings is not in it
+  // (0186: the strip's ⚙). A document set is made from a folder's menu (0156).
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);

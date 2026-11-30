@@ -16,6 +16,8 @@
     "@kuraa/run-components": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "@kuraa/session": "workspace:*",
+    "@scure/bip39": "^2.4.0",
+    "@serenity-kit/opaque": "^1.1.0",
     "b4a": "^1.9.0",
     "blind-relay": "^1.6.1",
     "chokidar": "6.0.0",

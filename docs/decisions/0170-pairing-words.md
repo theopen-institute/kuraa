@@ -1,0 +1,64 @@
+# 0170 · Pairing words: a line handed over by a short code
+
+> Adds a way to carry the lines of [0035](0035-identities-and-signing-keys.md) (`kuraa-id:`) and
+> [0121](0121-server-review.md) (`kuraa-invite:`) from one computer to another. Neither line,
+> nor what reads it, changes.
+
+**Status: the protocol built (`peers/pairing.ts`), not yet offered in the app.** The owner asked
+whether the lines people copy and paste could be random words instead of random characters. The
+lines carry hundreds of bytes (an identity's log, an invite's signed grant), hundreds of words. They
+asked for words that carry the lines over rather than replace them: *"Begin implementing the pairing
+words protocol."* Recovery words (the recovery key's seed as 24 words) are left for later.
+
+## What it is
+
+One computer offers a line under a code such as **`427-guitar-sunset`**; the other types it, and gets
+the line, exactly as if it had been pasted, to read as it would be read pasted (`decodeLink`,
+`importPerson`). The words give nothing by themselves: they get the line across safely, once.
+
+- **The number is a nameplate**, not a secret: where the two meet, a DHT topic made from it
+  (`kuraa-pair/1`, 1–999). The offering computer announces itself there; the other looks it up.
+- **The words are the secret** (2 from BIP39's English list of 2048, by `@scure/bip39`: 22 bits),
+  and never leave either computer. The two prove to each other they know them by **OPAQUE**, a
+  password-authenticated key exchange (`@serenity-kit/opaque`, built on the audited Rust
+  `opaque-ke`), which also gives them a key no one else has. The line goes sealed under that key
+  (ChaCha20-Poly1305), and the taker says it arrived under it too, so the offer ends only when the
+  line was really taken.
+- **The offering computer is OPAQUE's server**: it registers the password with itself, keeping the
+  record in memory and never sending it, and each computer that connects logs in. Someone without
+  the words learns from a try only that their guess was wrong.
+- **A try is spent when the offer answers a login** (the answer alone tells the client whether its
+  words were right), and an offer answers **3** before it gives up: a guesser's chance is 3 in 4
+  million per code. It stands **10 minutes** unless taken.
+- **The taker tries each offer on the number once** (up to four: another person's offer on the same
+  number, or a decoy), one at a time. Hyperswarm dials a device again when a connection closes;
+  without this, one mistyped code cost several of the offer's tries.
+- What arrives is given back **whatever its kind**: the code is spent, so an identity typed where an
+  invite was expected is handed back to say so (or use), not dropped.
+
+## Why these, and not others
+
+- **A PAKE, not a key made from the words.** A key pair derived from the code would let anyone who
+  sees the announcement try every code offline in seconds and take the key. With OPAQUE, every guess
+  needs the offering computer's answer, once.
+- **OPAQUE, though it is made for servers holding passwords.** The JavaScript packages for the
+  balanced PAKEs that fit one-off codes better (SPAKE2, CPace) are unmaintained or barely used; a
+  CPace of our own on audited curve code would be little code but our own protocol. OPAQUE through
+  `@serenity-kit/opaque` is maintained, widely used and has no dependencies; playing both parts of
+  registration on the offering computer is what makes it one-off. Its key stretching guards a stored
+  record, which there is not, so the light setting (`memory-constrained`).
+- **The DHT, not a server's mailbox.** Every computer can reach it, and a workspace need not have a
+  server. A mailbox on a kuraa-server could be added as a second meeting place.
+
+## What it cannot do, and what is left
+
+- **Both computers online at once.** A link emailed and used days later, or used by many people,
+  is still pasted.
+- **Anyone watching the nameplates can spend a code's tries**, so it must be made again: a nuisance,
+  not a way in (magic-wormhole has the same). Two people offering on the same number at once may
+  spend one of each other's tries; with 999 numbers and offers of minutes this is rare.
+- **English words only, for now.** BIP39 has lists in ten languages; the protocol's version would say
+  which. The pasted line stays the way for everyone.
+- **Not yet in the app**: offering a code where an invite link or *Copy identity* is shown, and
+  typing one where a link or an identity is pasted (Add workspace, Settings › You), through the host's
+  API, with the process's DHT bootstrap.

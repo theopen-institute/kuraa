@@ -1,0 +1,102 @@
+// Pairing words (peers/pairing.ts, 0170): a line handed from one computer to
+// another by a short code, over a local DHT; wrong words learn nothing and cost
+// one of the code's few tries; an offer ends when taken, refused or expired.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { ATTEMPTS, PairError, WORDS, formatCode, makeCode, offerPairing, parseCode, redeemPairing } from '../src/peers/pairing.js';
+
+let testnet: Testnet;
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+
+const invite = 'kuraa-invite:' + Buffer.from('a|b|c').toString('base64url');
+const identity = 'kuraa-id:' + Buffer.from('{"name":"A"}').toString('base64url');
+
+/** The same number, other words. */
+function wrongWords(code: string): string {
+  const c = parseCode(code)!;
+  let other = makeCode();
+  while (other.words.join() === c.words.join()) other = makeCode();
+  return formatCode({ nameplate: c.nameplate, words: other.words });
+}
+
+describe('a pairing code', () => {
+  it('is a number and words, read back however it is typed', () => {
+    const c = makeCode();
+    expect(c.words).toHaveLength(WORDS);
+    const s = formatCode(c);
+    expect(s).toMatch(/^\d{1,3}(-[a-z]+)+$/);
+    expect(parseCode(s)).toEqual(c);
+    expect(parseCode(`  ${c.nameplate}  ${c.words.join(', ').toUpperCase()} `)).toEqual(c);
+    // A word by its first four letters, which no other word shares.
+    expect(parseCode('427 guit suns')).toEqual({ nameplate: 427, words: ['guitar', 'sunset'] });
+    expect(parseCode('427-guitar')).toBeNull();
+    expect(parseCode('0-guitar-sunset')).toBeNull();
+    expect(parseCode('427-guitar-zzzz')).toBeNull();
+  });
+});
+
+describe('pairing', () => {
+  const bootstrap = () => testnet.bootstrap;
+
+  it('hands the line over to whoever types the code, and the offer ends taken', async () => {
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await offer.ready;
+    const got = await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 });
+    expect(got).toEqual({ kind: 'invite', line: invite });
+    expect(await offer.done).toBe('paired');
+  }, 40_000);
+
+  it('hands over an identity too, typed loosely', async () => {
+    const offer = offerPairing('identity', identity, { bootstrap: bootstrap() });
+    await offer.ready;
+    const typed = offer.code.replace(/-/g, ' ').toUpperCase();
+    expect(await redeemPairing(typed, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'identity', line: identity });
+    expect(await offer.done).toBe('paired');
+  }, 40_000);
+
+  it('refuses wrong words, which leave the offer standing for the right ones', async () => {
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await offer.ready;
+    const e = await redeemPairing(wrongWords(offer.code), { bootstrap: bootstrap(), ms: 20_000 }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(PairError);
+    expect((e as PairError).reason).toBe('words');
+    expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+    expect(await offer.done).toBe('paired');
+  }, 60_000);
+
+  it(`gives up after ${ATTEMPTS} wrong tries: the right words then find no one`, async () => {
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await offer.ready;
+    for (let i = 0; i < ATTEMPTS; i++) {
+      const e = await redeemPairing(wrongWords(offer.code), { bootstrap: bootstrap(), ms: 20_000 }).catch((x: unknown) => x);
+      expect((e as PairError).reason).toBe('words');
+    }
+    expect(await offer.done).toBe('refused');
+    const e = await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 3_000 }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(PairError);
+  }, 120_000);
+
+  it('says when no one offers the code', async () => {
+    const e = await redeemPairing(formatCode(makeCode()), { bootstrap: bootstrap(), ms: 2_000 }).catch((x: unknown) => x);
+    expect((e as PairError).reason).toBe('nobody');
+  }, 20_000);
+
+  it('refuses what is not a code, and an offer of a line not of its kind', async () => {
+    expect(((await redeemPairing('guitar sunset').catch((x: unknown) => x)) as PairError).reason).toBe('code');
+    expect(() => offerPairing('invite', identity)).toThrow('kuraa-invite:');
+  });
+
+  it('expires, or is called off', async () => {
+    const short = offerPairing('invite', invite, { bootstrap: bootstrap(), ms: 500 });
+    expect(await short.done).toBe('expired');
+    const off = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await off.ready;
+    await off.cancel();
+    expect(await off.done).toBe('cancelled');
+  }, 20_000);
+});

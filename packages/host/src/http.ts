@@ -640,6 +640,33 @@ const keysDo = async (fn: () => Promise<unknown>) => {
   }
 };
 
+/**
+ * Ask a server's web side about a code a browser there shows (0170): GET, or POST
+ * with `body`. Only over HTTPS (or to this computer, for trying it out); its answer,
+ * or why not, in its words.
+ */
+async function askServer(address: string, code: string, query: string, body?: unknown): Promise<Record<string, unknown>> {
+  let origin: string;
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) throw new Error();
+    origin = u.origin;
+  } catch {
+    throw new HttpError(400, 'The server’s address, as the page there shows it (https://…)');
+  }
+  const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 8) throw new HttpError(400, 'The code has eight letters and numbers (ABCD-EFGH)');
+  let r: Response;
+  try {
+    r = await fetch(`${origin}/auth/api/approve/${c}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+  } catch (e) {
+    throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
+  }
+  const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!r.ok) throw new HttpError(r.status === 404 || r.status === 403 || r.status === 400 ? r.status : 502, String(answer.error ?? `${origin} answered ${r.status}`));
+  return answer;
+}
+
 /** A body with a line of keys (an identity's, or its recovery key). */
 const LineIn = body({ line: given('line') });
 
@@ -698,6 +725,31 @@ const personRoutes: Route[] = [
     });
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
+  }),
+  // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches
+  // for the key of its seat there (person.ts, vouchFor), never leaving this computer.
+  route('POST', '/api/person/server/ask', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { address, code } = await readChecked(req, body({ address: given('address'), code: given('code') }));
+    const p = await (await personKeys()).readPerson();
+    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
+    const answer = await askServer(address, code, `?person=${p.id}`);
+    send(res, 200, { ...answer, you: p.name });
+  }),
+  route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { address, code, key } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key') }));
+    const keys = await personKeys();
+    const p = await keys.readPerson();
+    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
+    let vouched;
+    try {
+      vouched = keys.vouchFor(p, key);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    await askServer(address, code, '', { vouched });
+    send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {
     await hostPerson(host);

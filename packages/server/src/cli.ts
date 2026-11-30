@@ -10,7 +10,18 @@
 //   [--dht-port 5872] [--no-serve-dht] its DHT node on this UDP port, for members to start from; never the public DHT
 //                                      (open TCP and UDP 5872 in the firewall; 0 for either: any free port)
 //   [--bootstrap host:port]... [--relay <key>]...   a private network's DHT nodes; relays
-//   [--port 4322] [--host 127.0.0.1] [--token T]   its own API, for join and list: it serves no app (headless, for now)
+//   [--port 4322] [--host 127.0.0.1] [--token T]   its own API, for join and list
+//   [--web-domain docs.example.org]    its web side (0170): people in its workspaces sign in from a browser,
+//                                      each to a seat of their own; without it, headless
+//     [--tls-cert <file> --tls-key <file>]   certificates of its own (read again when they change); with
+//                                      neither, from Let's Encrypt ([--acme-email a@b] [--acme-staging];
+//                                      it asks on port 80, [--http-port 80])
+//     [--behind-proxy]                 plain HTTP on this computer, behind a proxy that does HTTPS
+//                                      ([--trust-proxy <address>]... for one on another computer)
+//     [--web-port 443] [--web-host ::]  where it listens (behind a proxy: 4323, on 127.0.0.1)
+//     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
+//     [--name <name>]                  what it is called to people (default: the domain)
+//     [--static <folder>]              the web client (default: the one it came with)
 //   [--auto-update]                    a release, installed, updates itself (0052); a release that
 //                                      changes how devices sync, once one of its devices runs it (0112)
 //   [--auto-update-all]                and such a release at once
@@ -25,7 +36,9 @@
 // server new-key [--force]             a new key (0112): run while it runs, it blocks its own key in every
 //                                      workspace it holds; run again once stopped, it puts the old key aside
 //                                      and deletes every copy, to be invited again with the new one
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
@@ -179,6 +192,28 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const peerPort = whole('peer-port', values['peer-port'], 0) ?? PEER_PORT;
   const dhtPort = whole('dht-port', values['dht-port'], 0) ?? PEER_PORT;
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
+  // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
+  const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static'] as const;
+  if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
+  if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
+  const web = values['web-domain']
+    ? {
+        domain: values['web-domain'],
+        staticDir,
+        ...(values['tls-cert'] ? { tlsCert: values['tls-cert'] } : {}),
+        ...(values['tls-key'] ? { tlsKey: values['tls-key'] } : {}),
+        ...(values['behind-proxy'] ? { behindProxy: true } : {}),
+        ...(values['web-port'] !== undefined ? { port: whole('web-port', values['web-port'], 0) } : {}),
+        ...(values['web-host'] ? { host: values['web-host'] } : {}),
+        ...(values['http-port'] !== undefined ? { httpPort: whole('http-port', values['http-port'], 1) } : {}),
+        ...(values['web-origin'] ? { origin: values['web-origin'] } : {}),
+        ...(values['trust-proxy'] ? { trustProxy: values['trust-proxy'] } : {}),
+        ...(values['acme-email'] ? { email: values['acme-email'] } : {}),
+        ...(values['acme-staging'] ? { staging: true } : {}),
+        ...(values.name ? { name: values.name } : {}),
+      }
+    : undefined;
   const started = startServer({
     data,
     host: values.host,
@@ -195,6 +230,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(values['keep-removed-days'] !== undefined ? { keepRemovedDays: whole('keep-removed-days', values['keep-removed-days'], 0) ?? 7 } : {}),
     version: o.released?.build.version ?? null,
     updates: !(o.autoUpdate || values['auto-update'] || values['auto-update-all']) || !o.released ? 'off' : o.autoUpdateAll || values['auto-update-all'] ? 'all' : 'compatible',
+    ...(web ? { web } : {}),
   });
   starting = started;
   server = await started.catch((e: Error) => {
@@ -206,7 +242,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   say(`${o.released ? `kuraa ${o.released.build.version}, ` : ''}${runsAsService() ? 'as a service' : 'by hand'}`);
   say(`key:        ${server.key}`);
   say(`data:       ${server.data}`);
-  say(`api:        ${server.hub.url}  (for ${name} join and list; no app: headless)`);
+  say(`api:        ${server.hub.url}  (for ${name} join and list)`);
+  if (server.web) say(`sign in at:  ${server.web.origin}  (people in its workspaces, from a browser; listening at ${server.web.url})`);
+  else say('no --web-domain: headless, no one signs in from a browser');
   say(`ports:      TCP ${peerPort || 'any'} (members' connections), UDP ${dhtPort || 'any'} (its DHT node)`);
   if (values['public-address']) say(`reached at: ${values['public-address']}`);
   else say('no --public-address: members are not told where it is, and reach it through the DHT, as any device');
@@ -258,6 +296,19 @@ function parse(argv: string[]) {
       'auto-update-all': { type: 'boolean' },
       force: { type: 'boolean' },
       'keep-removed-days': { type: 'string' },
+      'web-domain': { type: 'string' },
+      'tls-cert': { type: 'string' },
+      'tls-key': { type: 'string' },
+      'behind-proxy': { type: 'boolean' },
+      'web-port': { type: 'string' },
+      'web-host': { type: 'string' },
+      'http-port': { type: 'string' },
+      'web-origin': { type: 'string' },
+      'trust-proxy': { type: 'string', multiple: true },
+      'acme-email': { type: 'string' },
+      'acme-staging': { type: 'boolean' },
+      name: { type: 'string' },
+      static: { type: 'string' },
     },
   });
 }

@@ -1,4 +1,4 @@
-# 0170 · Pairing words: a line handed over by a short code
+# 0171 · Pairing words: a line handed over by a short code
 
 > Adds a way to carry the lines of [0035](0035-identities-and-signing-keys.md) (`kuraa-id:`) and
 > [0121](0121-server-review.md) (`kuraa-invite:`) from one computer to another. Neither line,

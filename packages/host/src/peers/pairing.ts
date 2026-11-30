@@ -1,4 +1,4 @@
-// Pairing words (0170): a line that would otherwise be pasted (an invite link, an
+// Pairing words (0171): a line that would otherwise be pasted (an invite link, an
 // identity) handed from one computer to another by a short code read out or typed,
 // such as `maple guitar sunset`, while both are online.
 //

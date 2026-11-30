@@ -1,0 +1,283 @@
+// Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md):
+// with a passkey; the first time, approved by the person's Kuraa app (a short code), or joining from
+// an invite link (their identity made on the server, their recovery key made here and kept by them);
+// a lost passkey replaced with that recovery key. And, signed in (/auth/account), their passkeys,
+// approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
+import './auth.css';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
+import { newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+
+const root = document.getElementById('auth')!;
+let server = { name: 'this server', domain: location.hostname, signedIn: false };
+
+// --- A little DOM ----------------------------------------------------------
+
+type Child = Node | string | null | false | undefined;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  const { dataset, ...rest } = props;
+  Object.assign(e, rest);
+  if (dataset) Object.assign(e.dataset, dataset);
+  for (const c of children) if (c) e.append(c);
+  return e;
+}
+const button = (text: string, onclick: () => void, o: { primary?: boolean; link?: boolean; testid?: string } = {}) =>
+  el('button', { type: 'button', textContent: text, className: o.primary ? 'primary' : o.link ? 'link' : '', onclick, ...(o.testid ? { dataset: { testid: o.testid } } : {}) });
+const show = (...children: Child[]) => {
+  root.replaceChildren(...children.filter((c): c is Node | string => !!c));
+  root.querySelector<HTMLElement>('input, textarea, button.primary')?.focus();
+};
+const errorLine = () => el('p', { className: 'error', role: 'alert' });
+
+/** A JSON request to this server's sign-in API: the answer, or why not (its words). */
+async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+  const res = await fetch(`/auth/api${path}`, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
+  const answer = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(answer.error ?? `The server answered ${res.status}`);
+  return answer;
+}
+
+/** Why a passkey was not made or used, in plain words. */
+function passkeyProblem(e: unknown): string {
+  const name = (e as { name?: string }).name;
+  if (name === 'NotAllowedError' || name === 'AbortError') return 'The passkey was cancelled, or took too long. Try again.';
+  if (name === 'InvalidStateError') return 'This device already has a passkey for you here.';
+  return (e as Error).message || 'Something went wrong with the passkey.';
+}
+
+/** Run `fn` from a button, showing what goes wrong in `err`, the button off meanwhile. */
+function busy(b: HTMLButtonElement, err: HTMLElement, fn: () => Promise<void>): () => void {
+  return () => {
+    err.textContent = '';
+    b.disabled = true;
+    void fn().catch((e: unknown) => {
+      err.textContent = passkeyProblem(e);
+    }).finally(() => {
+      b.disabled = false;
+    });
+  };
+}
+
+const intoApp = () => location.replace(`/${location.search}`);
+
+// --- The first screen ------------------------------------------------------
+
+function start(): void {
+  if (!browserSupportsWebAuthn()) {
+    show(el('h1', { textContent: `Sign in to ${server.name}` }), el('p', { className: 'error', textContent: 'This browser cannot use passkeys. Use a recent Chrome, Edge, Firefox or Safari.' }));
+    return;
+  }
+  const err = errorLine();
+  const signIn = button('Sign in with a passkey', () => undefined, { primary: true, testid: 'auth-passkey' });
+  signIn.onclick = busy(signIn, err, async () => {
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/signin', {});
+    const response = await startAuthentication({ optionsJSON: options });
+    await call('/signin/finish', { ask, response });
+    intoApp();
+  });
+  show(
+    el('h1', { textContent: `Sign in to ${server.name}` }),
+    el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
+    el('div', { className: 'stack' }, signIn, err),
+    el('h2', { textContent: 'First time here?' }),
+    el('div', { className: 'stack' },
+      button('I use the Kuraa app on my computer', pair, { testid: 'auth-pair' }),
+      button('I have an invite link', join, { testid: 'auth-join' }),
+    ),
+    el('hr'),
+    el('p', { className: 'muted' }, 'Lost your passkey? ', button('Use your recovery key', recover, { link: true, testid: 'auth-recover' })),
+  );
+}
+
+// --- Approved from the Kuraa app (or a browser signed in) --------------------
+
+function pair(): void {
+  const err = errorLine();
+  show(el('h1', { textContent: 'Approve this browser' }), el('p', { className: 'muted', textContent: 'Getting a code…' }), err);
+  void (async () => {
+    const { id, code } = await call<{ id: string; code: string }>('/pair', {});
+    show(
+      el('h1', { textContent: 'Approve this browser' }),
+      el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Sign in on a server…' }), ', and give it this server’s address and this code:'),
+      el('p', { className: 'key', textContent: location.origin }),
+      el('div', { className: 'code', textContent: code, dataset: { testid: 'auth-code' } }),
+      el('p', { className: 'muted', textContent: 'Signed in here in another browser already? Approve this one from there: your name › Approve a browser.' }),
+      el('p', { className: 'muted', textContent: 'Waiting for your approval… The code lasts ten minutes.' }),
+      err,
+      button('Back', start, { link: true }),
+    );
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1500));
+      if (!document.body.contains(err)) return;
+      const s = await call<{ state: string; name?: string; ask?: string; options?: PublicKeyCredentialCreationOptionsJSON }>(`/pair/${id}`).catch((e: Error) => {
+        err.textContent = e.message;
+        return null;
+      });
+      if (!s) return;
+      if (s.state === 'approved' && s.options) return makePasskey(id, s.name ?? '', s.options);
+    }
+  })().catch((e: Error) => {
+    err.textContent = e.message;
+  });
+}
+
+function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON): void {
+  const err = errorLine();
+  const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
+  make.onclick = busy(make, err, async () => {
+    const response = await startRegistration({ optionsJSON: options });
+    await call(`/pair/${pairing}/passkey`, { response });
+    intoApp();
+  });
+  show(
+    el('h1', { textContent: `Approved, ${name}` }),
+    el('p', { textContent: 'Now make a passkey for this server: your device keeps it, and signs you in with your fingerprint, face or screen lock from now on.' }),
+    el('div', { className: 'stack' }, make, err),
+  );
+}
+
+// --- Joining from an invite link (someone who only uses a browser) -----------
+
+function join(): void {
+  const err = errorLine();
+  const link = el('textarea', { id: 'invitation', placeholder: 'kuraa-invite:…', spellcheck: false, dataset: { testid: 'auth-invitation' } });
+  const name = el('input', { id: 'name', autocomplete: 'name', dataset: { testid: 'auth-name' } });
+  const go = button('Continue', () => undefined, { primary: true, testid: 'auth-join-continue' });
+  go.onclick = busy(go, err, async () => {
+    if (!link.value.trim() || !name.value.trim()) throw new Error('Your invite link and your name, please.');
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/join', { invitation: link.value.trim(), name: name.value.trim() });
+    const response = await startRegistration({ optionsJSON: options });
+    // Made here, kept by you: only its public half goes to the server.
+    const key = await newRecoveryKey();
+    show(el('h1', { textContent: 'Joining…' }), el('p', { className: 'muted', textContent: 'Copying the workspace to your place on this server. This can take a moment.' }));
+    try {
+      const done = await call<{ name: string; events: unknown[] }>('/join/finish', { ask, response, recovery: key.publicKey });
+      saveRecoveryKey(done.name, key, done.events, 'Joined');
+    } catch (e) {
+      join();
+      document.querySelector('.error')!.textContent = (e as Error).message;
+    }
+  });
+  show(
+    el('h1', { textContent: 'Join with an invite link' }),
+    el('p', { className: 'muted', textContent: 'Someone in a workspace on this server gave you a link. Your place here is made for you, with a passkey to sign in by.' }),
+    el('label', { htmlFor: 'invitation', textContent: 'Invite link' }), link,
+    el('label', { htmlFor: 'name', textContent: 'Your name, as others will see it' }), name,
+    el('div', { className: 'stack' }, go, err),
+    button('Back', start, { link: true }),
+  );
+}
+
+/** The recovery key, shown once: kept by the person, never sent. */
+function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], heading: string): void {
+  const line = recoveryLine(name, key, events);
+  const saved = el('input', { type: 'checkbox', id: 'saved', dataset: { testid: 'auth-saved' } });
+  const open = button('Open Kuraa', intoApp, { primary: true, testid: 'auth-open' });
+  open.disabled = true;
+  saved.onchange = () => {
+    open.disabled = !saved.checked;
+  };
+  const copy = button('Copy', () => void navigator.clipboard.writeText(line).then(() => {
+    copy.textContent = 'Copied';
+  }));
+  const download = button('Download', () => {
+    const a = el('a', { href: URL.createObjectURL(new Blob([`${line}\n`], { type: 'text/plain' })), download: 'kuraa-recovery-key.txt' });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  show(
+    el('h1', { textContent: `${heading}, ${name}` }),
+    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your passkey, it gets you back in, here or in the Kuraa app. It is shown only now: this server never had it.'),
+    el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
+    el('div', { className: 'row' }, copy, download),
+    el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
+    el('label', {}, saved, ' I’ve saved it somewhere safe'),
+    el('div', { className: 'stack' }, open),
+  );
+}
+
+// --- A lost passkey, replaced with the recovery key --------------------------
+
+function recover(): void {
+  const err = errorLine();
+  const line = el('textarea', { id: 'line', placeholder: 'kuraa-recovery:…', spellcheck: false, dataset: { testid: 'auth-recovery-line' } });
+  const go = button('Continue', () => undefined, { primary: true, testid: 'auth-recover-continue' });
+  go.onclick = busy(go, err, async () => {
+    if (!line.value.trim().startsWith('kuraa-recovery:')) throw new Error('Your recovery key starts with kuraa-recovery:');
+    // The next one, made here like the first: only its public half is sent.
+    const next = await newRecoveryKey();
+    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string; events: unknown[] }>('/recover', { line: line.value.trim(), next: next.publicKey });
+    const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
+    const err2 = errorLine();
+    make.onclick = busy(make, err2, async () => {
+      const response = await startRegistration({ optionsJSON: r.options });
+      await call('/recover/finish', { ask: r.ask, response });
+      saveRecoveryKey(r.name, next, r.events, 'Recovered');
+    });
+    show(
+      el('h1', { textContent: `Recovered, ${r.name}` }),
+      el('p', { textContent: 'Your old passkeys no longer sign in here, and everywhere you were signed in is signed out. Make a new passkey; then save your new recovery key (the one you used is spent).' }),
+      el('div', { className: 'stack' }, make, err2),
+    );
+  });
+  show(
+    el('h1', { textContent: 'Use your recovery key' }),
+    el('p', { className: 'muted', textContent: 'For someone whose identity this server keeps (you joined here from an invite link). If you use the Kuraa app, recover your identity there, then sign in from it.' }),
+    el('label', { htmlFor: 'line', textContent: 'Recovery key' }), line,
+    el('div', { className: 'stack' }, go, err),
+    button('Back', start, { link: true }),
+  );
+}
+
+// --- Signed in: your sign-in here ------------------------------------------
+
+interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string }
+
+async function account(): Promise<void> {
+  const me = await call<Me>('/me');
+  const err = errorLine();
+  const day = (t: number | null) => (t ? new Date(t).toLocaleDateString() : 'never');
+  const add = button('Add a passkey', () => undefined, { testid: 'auth-add-passkey' });
+  add.onclick = busy(add, err, async () => {
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {});
+    const response = await startRegistration({ optionsJSON: options });
+    await call('/passkeys/finish', { ask, response });
+    await account();
+  });
+  const code = el('input', { id: 'code', placeholder: 'ABCD-EFGH', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
+  const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
+  approve.onclick = busy(approve, err, async () => {
+    await call('/approve-here', { code: code.value });
+    code.value = '';
+    err.textContent = 'Approved: that browser can make its passkey now.';
+  });
+  const out = button('Sign out', () => void call('/signout', {}).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
+  const others = button('Sign out everywhere else', () => void call('/signout-others', {}).then(() => account()));
+  show(
+    el('h1', { textContent: me.name }),
+    el('p', { className: 'muted', textContent: `Signed in to ${me.server}${me.sessions > 1 ? `, in ${me.sessions} places` : ''}.` }),
+    el('h2', { textContent: 'Passkeys' }),
+    el('ul', { className: 'list' }, ...me.passkeys.map((p) => el('li', {},
+      el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}` })),
+      me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), (e: Error) => { err.textContent = e.message; })) : null,
+    ))),
+    add,
+    el('h2', { textContent: 'Approve a browser' }),
+    el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
+    el('div', { className: 'row' }, code, approve),
+    err,
+    el('hr'),
+    el('div', { className: 'row' }, out, others),
+    el('p', {}, button('Back to Kuraa', intoApp, { link: true })),
+  );
+}
+
+void (async () => {
+  server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
+  if (location.pathname.startsWith('/auth/account')) {
+    if (!server.signedIn) return start();
+    return account().catch(() => start());
+  }
+  if (server.signedIn) return intoApp();
+  start();
+})();

@@ -1,4 +1,4 @@
-// Pairing words (peers/pairing.ts, 0170): a line handed from one computer to
+// Pairing words (peers/pairing.ts, 0171): a line handed from one computer to
 // another by a short code, over a local DHT; wrong words learn nothing and cost
 // one of the code's few tries; an offer ends when taken, refused or expired.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -221,12 +221,12 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     person: () => app.person(),
     // The policy's people, by the names their identities give (0136): what a person's own files are shown as.
     people: async () => {
-      const p = await app.api().peers();
+      const p = await forThisWorkspace(app.api, (api) => api.peers());
       const out: { [id: string]: string } = {};
       if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.name.trim();
       return out;
     },
-    request: (method, path, body) => app.api().featureRequest(feature.id, method, path, body, app.person()),
+    request: (method, path, body) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person())),
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());
       app.changed();
@@ -243,7 +243,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     onFilesChange: (fn) => app.onFilesChange(fn),
     onMessage: (fn) => messages.on(feature.id, fn),
     openMatch: (path, target) => app.openMatch(path, target),
-    host: servicesFor(feature, app.host),
+    host: servicesFor(feature, app.host, app.api),
     explain: (error) => app.explain(error),
     keyLabel: (keys) => app.keyLabel(keys),
     moveFile: (from, to) => app.moveFile(from, to),
@@ -267,23 +267,120 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
 }
 
 /**
+ * An answer asked of one workspace that comes once another is open (0189): never
+ * given to the feature as the open workspace's (Links had looked one workspace's
+ * links up in another's ids). A feature's context is the same in every workspace
+ * of the page, so it cannot tell by itself.
+ */
+export class WorkspaceChanged extends Error {
+  constructor() {
+    super('Another workspace was opened while this was being asked: its answer is not used.');
+    this.name = 'WorkspaceChanged';
+  }
+}
+
+/** Ask the workspace open now; rejected (WorkspaceChanged) where another is open by the time the answer comes. */
+export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => Promise<T>): Promise<T> {
+  const at = current();
+  const answer = await ask(at);
+  if (current() !== at) throw new WorkspaceChanged();
+  return answer;
+}
+
+/** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
+function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(service)) {
+    out[k] = typeof v !== 'function' ? v : (...args: unknown[]) => {
+      const at = current();
+      const r = (v as (...a: unknown[]) => unknown)(...args);
+      return r instanceof Promise ? r.then((answer) => {
+        if (current() !== at) throw new WorkspaceChanged();
+        return answer;
+      }) : r;
+    };
+  }
+  return out as T;
+}
+
+/**
  * The host's services a feature is given (0091): those it says it uses. Using
  * one it did not say throws, saying so, so what each feature asks of the host
- * is in its definition.
+ * is in its definition. With `current` (the workspace's API now), an answer
+ * that comes once another workspace is open is refused (0189).
  */
-export function servicesFor(feature: ClientFeature, host: CoreHost): CoreHost {
+export function servicesFor(feature: ClientFeature, host: CoreHost, current?: () => unknown): CoreHost {
   const uses = new Set<CoreService>(feature.uses ?? []);
   const out = {} as CoreHost;
+  const made = new Map<CoreService, unknown>();
   for (const name of Object.keys(host) as CoreService[]) {
     Object.defineProperty(out, name, {
       enumerable: true,
       get: () => {
         if (!uses.has(name)) throw new Error(`The feature ${feature.id} uses the host's ${name} without saying so (uses: ['${name}']).`);
-        return host[name];
+        const service = host[name];
+        if (!current || !service) return service;
+        if (!made.has(name)) made.set(name, forWorkspaceOnly(service, current));
+        return made.get(name);
       },
     });
   }
   return out;
+}
+
+/**
+ * A feature's context for its `activate` (0189), whose subscriptions (to messages,
+ * files, contributions, the page alone, and the host's services' `on…`) are all
+ * undone by `undo`, after the feature's own stop: one it forgot is not carried into
+ * the next workspace, nor made twice by an `activate` run again. Everything else is
+ * the context's own, the same functions.
+ */
+export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientContext; undo(): void } {
+  const stops = new Set<() => void>();
+  const track = <A extends unknown[]>(on: (...args: A) => () => void) => (...args: A): (() => void) => {
+    const stop = on(...args);
+    const once = () => {
+      if (!stops.delete(once)) return;
+      stop();
+    };
+    stops.add(once);
+    return once;
+  };
+  const host = {} as CoreHost;
+  const made = new Map<CoreService, unknown>();
+  for (const name of Object.keys(ctx.host) as CoreService[]) {
+    Object.defineProperty(host, name, {
+      enumerable: true,
+      // Asked of the context's own each time: one the feature did not say it uses still throws, saying so.
+      get: () => {
+        const service = ctx.host[name] as object | undefined;
+        if (!service) return service;
+        if (!made.has(name)) {
+          made.set(name, Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v])));
+        }
+        return made.get(name);
+      },
+    });
+  }
+  return {
+    ctx: {
+      ...ctx,
+      host,
+      onMessage: track(ctx.onMessage),
+      onPageAlone: track(ctx.onPageAlone),
+      ...(ctx.onFilesChange ? { onFilesChange: track(ctx.onFilesChange) } : {}),
+      ...(ctx.onContributions ? { onContributions: track(ctx.onContributions) } : {}),
+    },
+    undo: () => {
+      for (const stop of [...stops]) {
+        try {
+          stop();
+        } catch (e) {
+          console.error('[kuraa] a subscription did not stop cleanly', e);
+        }
+      }
+    },
+  };
 }
 
 /**

@@ -9,9 +9,11 @@
 //
 //   its routes   GET sets, set?folder=; POST set, item; DELETE set?folder=
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
+//   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
 import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { pathForTitle } from '@kuraa/kernel';
-import { emptySet, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
+import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
+import { Histories } from './history.js';
 import type { SetItem } from './values.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
@@ -137,6 +139,8 @@ export const setsFeature = defineFeature({
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     // One change of a set's file at a time: each reads it, changes it and writes it, and two at once would lose one.
     let last: Promise<unknown> = Promise.resolve();
+    // Documents' histories, for the innate columns (0166): what each commit changed kept while the workspace is open.
+    const histories = new Histories(ctx);
     const one = <T>(fn: () => Promise<T>): Promise<T> => {
       const next = last.then(fn, fn);
       last = next.catch(() => undefined);
@@ -163,7 +167,14 @@ export const setsFeature = defineFeature({
             const folder = folderParam(req.query.get('folder') ?? '');
             const text = await ctx.read(setFileOf(folder));
             if (text === null) return { set: null, items: [] };
-            return { set: readSet(folder, text) as unknown as Json, items: (await itemsOf(ctx, folder)) as unknown as Json };
+            const set = readSet(folder, text);
+            const items = await itemsOf(ctx, folder);
+            // Their histories, only where a column shows them: the history is read for nothing else.
+            if (set.properties.some((p) => isInnate(p.key))) {
+              const of = await histories.of(items.map((i) => i.path));
+              for (const i of items) i.history = of.get(i.path);
+            }
+            return { set: set as unknown as Json, items: items as unknown as Json };
           }),
         },
         {

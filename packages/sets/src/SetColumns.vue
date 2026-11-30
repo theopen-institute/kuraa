@@ -6,7 +6,7 @@
 // (every document's field left as it is) and added: by name, or from the
 // fields the documents' headers have that the set does not show.
 import { computed, ref } from 'vue';
-import { KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type Property, type PropertyType } from './set.js';
+import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
 import { S } from './strings.js';
 
@@ -77,6 +77,12 @@ function addFound(key: string, type: PropertyType) {
   put([...properties.value, { key, name: nameFor(key), type, default: null, options: [], finishes: false }]);
 }
 
+/** The innate columns (0166) the set does not show: to add, as the title is, from the document's own history. */
+const innateMissing = computed(() => INNATE.filter((k) => !properties.value.some((p) => p.key === k)));
+function addInnate(key: InnateKey) {
+  put([...properties.value, innateProperty(key)]);
+}
+
 /** A default as its field shows it, and as typed. */
 const defaultText = (p: Property) => shown(p.default);
 function setDefault(at: number, text: string) {
@@ -100,6 +106,15 @@ function setOptions(at: number, text: string) {
           <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" data-testid="set-column-up:title" @click="move(i, -1)">↑</button>
           <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" data-testid="set-column-down:title" @click="move(i, 1)">↓</button>
           <span class="set-x set-x-space" aria-hidden="true">×</span>
+        </span>
+      </div>
+      <div v-else-if="isInnate(p.key)" class="set-column set-column-title" :data-testid="`set-column:${p.key}`">
+        <span class="set-column-name">{{ p.name }}</span>
+        <span class="set-help">{{ S.innateHelp }}</span>
+        <span class="set-column-tools">
+          <button type="button" class="set-x" :disabled="i === 0" :title="S.moveUp" :aria-label="S.moveUp" :data-testid="`set-column-up:${p.key}`" @click="move(i, -1)">↑</button>
+          <button type="button" class="set-x" :disabled="i === entries.length - 1" :title="S.moveDown" :aria-label="S.moveDown" :data-testid="`set-column-down:${p.key}`" @click="move(i, 1)">↓</button>
+          <button type="button" class="set-x" :title="S.remove(p.name)" :aria-label="S.remove(p.name)" :data-testid="`set-column-remove:${p.key}`" @click="remove(i)">×</button>
         </span>
       </div>
       <div v-else class="set-column" :data-testid="`set-column:${p.key}`">
@@ -149,6 +164,10 @@ function setOptions(at: number, text: string) {
     <div v-if="found.length" class="set-found">
       <span class="set-found-head">{{ S.found }}</span>
       <button v-for="f in found" :key="f.key" type="button" class="set-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
+    </div>
+    <div v-if="innateMissing.length" class="set-found">
+      <span class="set-found-head">{{ S.innateFound }}</span>
+      <button v-for="k in innateMissing" :key="k" type="button" class="set-chip" :data-testid="`set-innate-add:${k}`" @click="addInnate(k)">＋ {{ S.innate[k] }}</button>
     </div>
     <label class="set-body-toggle">
       <input type="checkbox" :checked="set.list.body" data-testid="set-show-body" @change="emit('update', { body: ($event.target as HTMLInputElement).checked })" />

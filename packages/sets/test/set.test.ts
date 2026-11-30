@@ -119,6 +119,30 @@ describe('a set’s file', () => {
     expect(odd.list.hideFinished).toBe(false);
   });
 
+  it('keeps innate columns by key alone, among the properties, sorted and filtered on as they are (0166)', () => {
+    const s = readSet('x', [
+      'properties:',
+      '  - key: done',
+      '    type: checkbox',
+      '  - key: file.modified',
+      '    name: Changed',
+      '    type: checkbox',
+      '  - key: file.elsewhere',
+      '  - key: file.created-by',
+      'views:',
+      '  - type: list',
+      '    filter: [{ key: file.modified, op: ge, value: 2026-11-01 }]',
+      '    sort: { key: file.modified, order: descending }',
+    ].join('\n'));
+    // What it is called and its kind are Kuraa's; a key with a `.` Kuraa does not know is passed over.
+    expect(s.properties.map((p) => [p.key, p.name, p.type])).toEqual([['done', 'done', 'checkbox'], ['file.modified', 'Modified', 'date'], ['file.created-by', 'Created by', 'text']]);
+    expect(s.list.filters).toEqual([{ key: 'file.modified', op: 'ge', value: '2026-11-01' }]);
+    expect(s.list.sort).toEqual({ key: 'file.modified', descending: true });
+    const text = writeSet(s);
+    expect(text).toContain('  - key: file.modified\n  - key: file.created-by\n');
+    expect(readSet('x', text)).toEqual(s);
+  });
+
   it('makes keys from names', () => {
     expect(keyFor('Due date')).toBe('due-date');
     expect(keyFor('Priorité!')).toBe('priorite');

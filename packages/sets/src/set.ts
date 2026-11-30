@@ -12,6 +12,8 @@
 //     - key: priority
 //       type: select
 //       options: [low, high]  a select's choices (any value used is offered too)
+//     - key: file.modified    a column of each document's own (0166), from its history: file.created,
+//                             file.created-by, file.modified, file.modified-by (no header field has a `.`)
 //   views:
 //     - type: list            the first list is the one shown (others are kept as written)
 //       body: true            each document's text below its title
@@ -36,6 +38,10 @@
 import { isMap, isSeq, parseDocument, stringify } from 'yaml';
 // (A default is read as documents' fields are: ./values imports only types from here.)
 import { coerce } from './values.js';
+import { S } from './strings.js';
+import { INNATE, isInnate, type InnateKey } from './innate.js';
+
+export { INNATE, isInnate, type InnateKey };
 
 export const SET_FILE = '.kuraa-set.yml';
 
@@ -100,6 +106,11 @@ export const OWN_KEYS = ['title', 'body'] as const;
 /** A header field's key as a set may name it. */
 export const KEY = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,59}$/;
 
+/** An innate column, as a property: a date's (when) or a text's (by whom), named as Kuraa names it. */
+export const innateProperty = (key: InnateKey): Property => ({ key, name: S.innate[key], type: key.endsWith('-by') ? 'text' : 'date', default: null, options: [], finishes: false });
+/** A key a column, a condition or a sort may be on: a header field's, or an innate column's. */
+export const columnKey = (key: string): boolean => KEY.test(key) || isInnate(key);
+
 /** A key for a property's name: `Due date` → `due-date` (empty if nothing of it will do). */
 export function keyFor(name: string): string {
   return name
@@ -139,6 +150,7 @@ const words = (v: unknown): string | null => (typeof v === 'string' && v.trim() 
 export function readProperty(v: unknown): Property | null {
   const o = obj(v);
   const key = typeof o.key === 'string' ? o.key.trim() : '';
+  if (isInnate(key)) return innateProperty(key);
   if (!KEY.test(key) || (OWN_KEYS as readonly string[]).includes(key)) return null;
   const type = PROPERTY_TYPES.includes(o.type as PropertyType) ? (o.type as PropertyType) : 'text';
   const options = Array.isArray(o.options) ? [...new Set(o.options.map(words).filter((x): x is string => !!x))] : [];
@@ -149,7 +161,7 @@ export function readProperty(v: unknown): Property | null {
 export function readFilter(v: unknown): Filter | null {
   const o = obj(v);
   const key = typeof o.key === 'string' ? o.key.trim() : '';
-  if (!KEY.test(key) || !OPS.includes(o.op as Op)) return null;
+  if (!columnKey(key) || !OPS.includes(o.op as Op)) return null;
   const value = o.value;
   return {
     key,
@@ -164,7 +176,7 @@ export const titleAtOf = (v: unknown): number => (typeof v === 'number' && Numbe
 function readList(v: unknown): ListView {
   const o = obj(v);
   const s = obj(o.sort);
-  const sortKey = typeof s.key === 'string' && KEY.test(s.key.trim()) ? s.key.trim() : null;
+  const sortKey = typeof s.key === 'string' && columnKey(s.key.trim()) ? s.key.trim() : null;
   return {
     body: o.body !== false,
     titleAt: titleAtOf(o.titleAt),
@@ -196,6 +208,8 @@ export function readSet(folder: string, text: string): DocumentSet {
 
 /** A property as the file has it: only what is not as it would be taken to be. */
 function propertyBody(p: Property): Record<string, unknown> {
+  // An innate column: its key alone, the rest Kuraa's.
+  if (isInnate(p.key)) return { key: p.key };
   const body: Record<string, unknown> = { key: p.key };
   if (p.name !== p.key) body.name = p.name;
   body.type = p.type;

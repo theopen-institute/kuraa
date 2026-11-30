@@ -15,7 +15,7 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
-import type { DocumentSet, Filter, Property } from './set.js';
+import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
@@ -134,7 +134,7 @@ const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * a checkbox's as wide as its heading, a number's a little wider, the title widest, then ↗.
  */
-const width = (p: Property | null) => (!p ? 'minmax(12em, 3fr)' : p.type === 'checkbox' ? 'max-content' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
+const width = (p: Property | null) => (!p ? 'minmax(12em, 3fr)' : isInnate(p.key) ? 'minmax(7em, max-content)' : p.type === 'checkbox' ? 'max-content' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
 const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width), '26px'].join(' ') }));
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
@@ -211,6 +211,12 @@ const cell = (i: SetItem, p: Property) => valueOf(i, p);
 function fieldText(i: SetItem, p: Property): string {
   const k = draftKey(i, p.key);
   return k in drafts.value ? drafts.value[k]! : shown(cell(i, p).value);
+}
+/** An innate column's value as it reads (0166): a moment here, as this place writes one, or who; '' for none. */
+function innateText(i: SetItem, p: Property): string {
+  const v = cell(i, p).value;
+  if (typeof v !== 'string' || !v) return '';
+  return p.type === 'date' ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : v;
 }
 function saveField(i: SetItem, p: Property, text: string) {
   forgetDraft(i, p.key);
@@ -430,8 +436,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
               />
             </span>
             <span v-else role="cell" :class="['set-cell', { num: p.type === 'number', 'set-check': p.type === 'checkbox', 'set-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
+              <span
+                v-if="isInnate(p.key)"
+                class="set-innate"
+                :title="innateText(i, p) ? undefined : S.notCommitted"
+                :data-testid="`set-innate:${i.path}:${p.key}`"
+              >{{ innateText(i, p) }}</span>
               <input
-                v-if="p.type === 'checkbox'"
+                v-else-if="p.type === 'checkbox'"
                 type="checkbox"
                 :checked="cell(i, p).value === true"
                 :aria-label="`${p.name}: ${titleOf(i)}`"
@@ -452,7 +464,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
                 @keydown.esc="revert($event, i, p.key)"
               />
               <button
-                v-if="!cell(i, p).imputed && p.type !== 'checkbox'"
+                v-if="!cell(i, p).imputed && p.type !== 'checkbox' && !isInnate(p.key)"
                 type="button"
                 class="set-x set-clear"
                 :title="S.clear(p.name, shown(p.default))"
@@ -554,6 +566,7 @@ button.set-chip { cursor: pointer; padding-right: 8px; }
 .set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
 .set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: 2px 4px; color: var(--text); }
 .set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
+.set-innate { padding: 2px 5px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
 /* A default, taken and not written: faint, until set. */
 .set-imputed input:not([type='checkbox']) { color: var(--muted); font-style: italic; }

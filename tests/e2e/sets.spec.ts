@@ -82,6 +82,19 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfinished\b/);
   await expect(page.getByTestId('set-finished')).toHaveCount(0);
 
+  // Innate columns (0166): Modified and Modified by, from each document's history; milk last changed by its box,
+  // checked by Writer here. Kept by key alone; taken away again, gone from the set's file.
+  await page.getByTestId('set-innate-add:file.modified').click();
+  await page.getByTestId('set-innate-add:file.modified-by').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: file.modified\n  - key: file.modified-by\n');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toContainText('Writer');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified`)).not.toBeEmpty();
+  await expect(page.getByTestId('set-innate-add:file.modified')).toHaveCount(0);
+  await page.getByTestId('set-column-remove:file.modified').click();
+  await page.getByTestId('set-column-remove:file.modified-by').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('file.modified');
+  await expect(page.getByTestId(`set-innate:${folder}/milk.md:file.modified-by`)).toHaveCount(0);
+
   // A document added by its title: its title alone in its header, in the list (not in the tree, 0149).
   await page.getByTestId('set-new').fill('Call the plumber');
   await page.getByTestId('set-new').press('Enter');

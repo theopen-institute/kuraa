@@ -1,7 +1,7 @@
 // A document set's values (0142): a field read as its property's type, the
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
-import type { Property } from '../src/set.js';
+import { innateProperty, type Property } from '../src/set.js';
 import { coerce, filtered, guessType, holds, isFinished, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
 
 const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [], finishes: false });
@@ -86,5 +86,24 @@ describe('a set’s values', () => {
     expect([A, B, C].map((i) => isFinished(i, [FINISHES]))).toEqual([true, false, false]);
     // Checked by default: finished unless unchecked in its header.
     expect([A, B, C].map((i) => isFinished(i, [{ ...FINISHES, default: true }]))).toEqual([true, true, false]);
+  });
+
+  it('reads innate columns from a document’s history: a moment by its day here, who as their names (0166)', () => {
+    const MOD = innateProperty('file.modified');
+    const BY = innateProperty('file.modified-by');
+    const CREATED = innateProperty('file.created');
+    const late = new Date(2026, 10, 30, 23, 30).toISOString();
+    const a = { ...A, history: { created: null, modified: { date: late, by: ['Ana', 'Bo'] } } };
+    const b = { ...B, history: { created: null, modified: { date: '2026-01-01T00:00:00.000Z', by: [] } } };
+    expect(valueOf(a, MOD)).toEqual({ value: late, imputed: false });
+    expect(valueOf(a, BY).value).toBe('Ana, Bo');
+    expect(valueOf(a, CREATED).value).toBeNull();
+    expect(valueOf(C, MOD).value).toBeNull();
+    // A day compared as it is here, whatever the moment's day in UTC.
+    expect(holds(a, { key: 'file.modified', op: 'is', value: '2026-11-30' }, [MOD], titleOf)).toBe(true);
+    expect(holds(a, { key: 'file.modified-by', op: 'contains', value: 'bo' }, [BY], titleOf)).toBe(true);
+    expect(holds(C, { key: 'file.created', op: 'empty', value: null }, [CREATED], titleOf)).toBe(true);
+    // Newest first; without a history, last.
+    expect(sorted([C, b, a], { key: 'file.modified', descending: true }, [MOD], titleOf).map((i) => i.path)).toEqual(['a.md', 'b.md', 'c.md']);
   });
 });

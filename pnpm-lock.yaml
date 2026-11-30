@@ -1010,6 +1010,12 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/references-zotero:
+    dependencies:
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
+
   packages/render-pandoc:
     dependencies:
       '@kuraa/run-kit':
@@ -1033,6 +1039,9 @@ importers:
       '@kuraa/env-podman':
         specifier: workspace:*
         version: link:../env-podman
+      '@kuraa/references-zotero':
+        specifier: workspace:*
+        version: link:../references-zotero
       '@kuraa/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc

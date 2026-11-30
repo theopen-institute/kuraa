@@ -29,7 +29,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
-import type { Sync, SyncSession } from '@kuraa/run-kit';
+import type { ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -314,6 +314,8 @@ export class Host {
    * opened for this workspace at start. None without such a component.
    */
   readonly syncs = new Map<string, { sync: Sync; session: SyncSession }>();
+  /** Reference libraries people cite from (0172), by id: the sources the run components bring (Zotero). */
+  readonly referenceSources = new Map<string, ReferenceSource>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -408,6 +410,7 @@ export class Host {
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
+    for (const [id, source] of components.references) this.referenceSources.set(id, source);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -3024,6 +3027,23 @@ export class Host {
     } catch (e) {
       throw new HttpError(409, (e as Error).message);
     }
+    if (next === text) return false;
+    await this.writeAtomic(abs, next);
+    if (rec) await this.applyOutside(rec, next, true);
+    return true;
+  }
+
+  /**
+   * Change a file that is there, as setHeader changes a header (0172: the bibliography a citation is put in):
+   * where it is open, its room's edits written first and the room told after. `change` gets the text and
+   * returns the new text, or the same to change nothing. Not committed here.
+   */
+  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
+    const rec = this.records.get(`${await this.git.branch()}:${path}`);
+    if (rec) await this.flushNow(rec);
+    const abs = this.resolvePath(path);
+    const text = await this.readText(abs, path);
+    const next = change(text);
     if (next === text) return false;
     await this.writeAtomic(abs, next);
     if (rec) await this.applyOutside(rec, next, true);

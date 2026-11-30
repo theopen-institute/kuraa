@@ -13,6 +13,9 @@
 //   Sync         a place the workspace keeps a copy and syncs with, beyond its
 //                own devices (sync-git: the online copy). Not about running
 //                code, but loaded the same way, so it lives in this contract.
+//   ReferenceSource  a place outside the workspace a person keeps what they
+//                cite, reached with their own credential (references-zotero:
+//                Zotero, by an API key; decision 0172). Loaded the same way.
 //
 // The two never know each other's implementation. They meet only through this
 // contract: an engine asks the environment it is given to start a process
@@ -689,6 +692,86 @@ export interface Sync {
 }
 
 // ---------------------------------------------------------------------------
+// Reference libraries (decision 0172)
+//
+// A place outside the workspace where a person keeps what they cite (Zotero),
+// reached with that person's own credential (an API key), which the host keeps
+// on this computer and never gives a page or a workspace. The component is given
+// a folder of its own for the copy of each library it keeps, and asks nothing of
+// the workspace: writing what is cited into the workspace's bibliography is the
+// host's, the same whichever source an entry came from. Items are given as CSL
+// JSON, so nothing outside the component depends on the source's own schema.
+
+/** An item as CSL JSON: `type`, `title`, `author`, `issued`, … (only what a source has). */
+export type CslItem = Record<string, unknown>;
+
+/** What the host gives a reference source, beyond the credential. */
+export interface ReferenceContext {
+  /** A folder of its own on this computer, for the copies of libraries it keeps. Made before it is given. */
+  cacheDir: string;
+  log(message: string): void;
+}
+
+/** One library a credential reaches, and what it may do there. */
+export interface ReferenceLibraryInfo {
+  /** Its id, as the source names it: `users/123`, `groups/456` for Zotero. */
+  id: string;
+  /** What people call it: 'My Library', a group's name. */
+  name: string;
+  /** Whether its items may be read, its notes read (0172, step 3), and it changed. */
+  read: boolean;
+  notes: boolean;
+  write: boolean;
+}
+
+/** Who a credential is, and the libraries it reaches. */
+export interface ReferenceAccount {
+  /** Its name at the source: the Zotero username. */
+  name: string;
+  libraries: ReferenceLibraryInfo[];
+}
+
+/** One item of a library. */
+export interface ReferenceItem {
+  /** Its address, which never changes: `http://zotero.org/users/123/items/ABCD2345`. */
+  id: string;
+  /** The citation key the item says it has (Zotero 8's own field, or Better BibTeX's in Extra), if any. */
+  citationKey: string | null;
+  /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
+  csl: CslItem;
+}
+
+/** A library opened, kept as a copy on this computer. */
+export interface ReferenceLibrary {
+  /** Bring the copy up to date with the source (only what changed since it last was). Throws, in words for people. */
+  update(): Promise<void>;
+  /** When the copy was last brought up to date (ISO), or null if it never was. */
+  updated(): string | null;
+  /** Items matching what was typed (a key, an author, a year, words of a title), best first, from the copy. */
+  search(text: string, limit: number): Promise<ReferenceItem[]>;
+  /** One item by its address, from the copy; null if it has none such. */
+  item(id: string): Promise<ReferenceItem | null>;
+  /** How many items the copy holds. */
+  size(): number;
+  close(): void;
+}
+
+export interface ReferenceSource {
+  /** Its id, which the API names it by: 'zotero'. */
+  id: string;
+  /** What people call it: 'Zotero'. */
+  label: string;
+  /** A sentence on what it is. */
+  description?: string;
+  /** What the credential is called ('API key'), an example of one, and how to get one (with which permissions). */
+  credential: { label: string; placeholder?: string; help?: string };
+  /** Check a credential: who it is and what it reaches. Throws, in words for people, if it is not one. */
+  connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
+  /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
+  open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
+}
+
+// ---------------------------------------------------------------------------
 // Components
 
 export interface RunComponent {
@@ -704,6 +787,8 @@ export interface RunComponent {
   syncs?: Sync[];
   /** Renderers of documents that need no environment (decision 0107). */
   renderers?: Renderer[];
+  /** Reference libraries people cite from, by their own credential (decision 0172). */
+  references?: ReferenceSource[];
 }
 
 export function defineRunComponent(component: Omit<RunComponent, 'apiVersion'>): RunComponent {

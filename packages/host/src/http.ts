@@ -21,6 +21,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
+import { referenceRoutes } from './reference-routes.js';
 import { writingRoutes } from './writing.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { ownerOf } from '@kuraa/feature-kit/host';
@@ -1014,7 +1015,7 @@ const featureRoutes: Route[] = [
   })),
 ];
 
-const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...syncRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...syncRoutes, ...referenceRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

@@ -6,10 +6,11 @@
 // (0066). Making one turns syncing on, if it was not. The links made here are
 // listed, to revoke.
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { HostApi, InviteLinkInfo } from './api.js';
+import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
 import { useDialog } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
+import PairingCode from './PairingCode.vue';
 
 const props = defineProps<{ api: HostApi; workspace: string; syncing: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -30,6 +31,12 @@ const made = shallowRef<{ code: string; once: boolean; expires: number } | null>
 const links = shallowRef<InviteLinkInfo[]>([]);
 const busy = ref(false);
 const copied = ref(false);
+/** The link made shown as a pairing code's words (0171), for someone with Kuraa open now. */
+const words = ref(false);
+const pairing = computed<PairingSource | null>(() => {
+  const line = made.value?.code;
+  return line ? { start: () => props.api.offerPairing('invite', line), state: (id) => props.api.pairingState(id), cancel: (id) => props.api.cancelPairing(id) } : null;
+});
 const error = shallowRef<unknown>(null);
 
 async function loadLinks() {
@@ -48,6 +55,7 @@ async function create() {
   busy.value = true;
   error.value = null;
   copied.value = false;
+  words.value = false;
   try {
     const r = await props.api.createLink({ hours: EXPIRY[expiry.value]!.hours, once: forWhom.value === 'one', role: asAdmin.value && forWhom.value === 'one' ? 'admin' : 'member' });
     made.value = { code: r.link, once: r.once, expires: r.expires };
@@ -123,6 +131,7 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
           <textarea :value="made.code" readonly rows="4" spellcheck="false" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
         </label>
         <p class="naming-hint">{{ S.invite.howToUse }}</p>
+        <PairingCode v-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" />
       </template>
 
       <section v-if="links.length" class="invite-links" data-testid="invite-links">
@@ -143,6 +152,7 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         </template>
         <template v-else>
           <button type="button" @click="made = null">{{ S.invite.another }}</button>
+          <button v-if="!words" type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
           <button type="button" data-testid="invite-copy" @click="copy">{{ copied ? S.common.copied : S.common.copy }}</button>
           <button type="button" class="primary" @click="emit('close')">{{ S.common.done }}</button>
         </template>

@@ -82,10 +82,12 @@ export interface PersonShell {
   get(): Promise<PersonInfo>;
   /** Make your identity; an error message, or null. */
   create(name: string): Promise<string | null>;
-  /** Keep your identity, copied from another computer; an error message, or null. */
+  /** Keep your identity, copied from another computer (its line, or a pairing code's words); an error message, or null. */
   import(line: string): Promise<string | null>;
   /** Put your identity on the clipboard, as one line to import on another computer. */
   copy(): Promise<boolean>;
+  /** Your identity shown as a pairing code (0171), for another computer to type instead of pasting it. */
+  pairing: import('./api.js').PairingSource;
   /** Revoke one of your signing keys (a lost computer's); an error message, or null. */
   revoke(key: string): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */

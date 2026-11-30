@@ -44,7 +44,8 @@ import { HttpError } from './errors.js';
 import { Git, gitVersion } from './git.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, readBody, readChecked, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { isPairCode } from './words.js';
 import { body, checked, opaque } from './input.js';
 import { z } from 'zod';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
@@ -180,7 +181,7 @@ async function shared(dir: string): Promise<boolean> {
  * opening the workspace it made.
  */
 export interface JoinStatus {
-  step: 'waiting' | JoinProgress['step'] | 'opening';
+  step: 'pairing' | 'waiting' | JoinProgress['step'] | 'opening';
   slowNetwork: boolean;
   from?: string;
   /** Copying: how far, as git says it. */
@@ -598,6 +599,16 @@ export class Hub {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
     };
+    // A pairing code's words (0171): the link fetched first from the computer showing them, then joined by.
+    if (isPairCode(invitation)) {
+      tell({ step: 'pairing', slowNetwork: false });
+      try {
+        invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap }, invitation, 'invite');
+      } catch (e) {
+        if (progress) this.joins.delete(progress);
+        throw e;
+      }
+    }
     tell({ step: 'waiting', slowNetwork: false });
     this.joiningNow++;
     try {

@@ -4,7 +4,7 @@
 > [0121](0121-server-review.md) (`kuraa-invite:`) from one computer to another. Neither line,
 > nor what reads it, changes.
 
-**Status: the protocol built (`peers/pairing.ts`), not yet offered in the app.** The owner asked
+**Status: built, and in the app.** The owner asked
 whether the lines people copy and paste could be random words instead of random characters. The
 lines carry hundreds of bytes (an identity's log, an invite's signed grant), hundreds of words. They
 asked for words that carry the lines over rather than replace them: *"Begin implementing the pairing
@@ -66,6 +66,22 @@ gets the line, exactly as if it had been pasted, to read as it would be read pas
   spend one of each other's tries; with 2048 first words and offers of minutes this is rare.
 - **English words only, for now.** BIP39 has lists in ten languages; the protocol's version would say
   which. The pasted line stays the way for everyone.
-- **Not yet in the app**: offering a code where an invite link or *Copy identity* is shown, and
-  typing one where a link or an identity is pasted (Add workspace, Settings › You), through the host's
-  API, with the process's DHT bootstrap.
+
+## In the app
+
+Asked next: *"put it in the app"*.
+
+- **Shown**: an invite link just made, **Show as words** beside Copy (the invite dialog); your
+  identity, **Show as words** beside Copy identity (Settings › You › Sign in from another device).
+  The words in large type, *Waiting for the other computer…* until they are used, then *Done: the
+  other computer has it*, or that the code expired or was refused, with **New code**. Leaving the
+  dialog or the panel stops the code (`PairingCode.vue`).
+- **Typed where the line is pasted**: Add a workspace › Join from an invite link takes the link or
+  the three words (the hub's join fetches the link first, its progress saying so: `pairing`); Sign
+  in here, as you on another computer, takes the identity or its words (`/api/person/import`). What
+  is typed as words is read as a code, which says what is wrong if it is not one (a word misspelt).
+  Words carrying the other kind of line are refused saying where to type them; the code is spent.
+- **The host's API**: `POST /api/pair` (`kind`: `invite` with the link made, by whoever may make
+  links; or `identity`, made by the host from the identity on the computer, never sent by the app),
+  `GET /api/pair/<id>` (how it is going), `DELETE /api/pair/<id>`. Both ends use the process's one DHT
+  node, with the host's or hub's bootstrap servers (`bootstrapNode`, now in `dht.ts`, so they share it).

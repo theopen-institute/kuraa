@@ -23,8 +23,8 @@ import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
-import { formatWords, parseWords, randomWords } from '../words.js';
-import { useDht } from './dht.js';
+import { PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from '../words.js';
+import { bootstrapNode, useDht } from './dht.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/1';
 
@@ -33,7 +33,7 @@ export type PairKind = 'invite' | 'identity';
 const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:' };
 
 /** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
-export const WORDS = 2;
+export const WORDS = PAIR_CODE_WORDS - 1;
 /** Answers to logins an offer gives before it gives up: a guesser's tries, and an honest joiner's typos. */
 export const ATTEMPTS = 3;
 /** How long an offer stands, unless told otherwise. */
@@ -117,7 +117,7 @@ function channelOn(conn: SwarmConnection, onmessage: (m: Message) => void, onclo
 }
 
 export interface PairOptions {
-  /** DHT bootstrap servers (none: the public network). */
+  /** DHT bootstrap servers, as `host:port` or nodes (none: the public network); the process's DHT node for them. */
   bootstrap?: unknown[];
 }
 
@@ -166,7 +166,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
     const reg = opaque.client.startRegistration({ password });
     const { registrationResponse } = opaque.server.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
     const { registrationRecord } = opaque.client.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH });
-    const dht = await useDht(o.bootstrap);
+    const dht = await useDht(o.bootstrap?.map(bootstrapNode));
     if (ended) return void (await dht.destroy());
     swarm = new Hyperswarm({ dht });
     swarm.on('connection', (conn) => {
@@ -232,7 +232,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
   await opaque.ready;
   const password = passwordOf(code);
-  const dht = await useDht(o.bootstrap);
+  const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const swarm = new Hyperswarm({ dht });
   try {
     return await new Promise<{ kind: PairKind; line: string }>((resolve, reject) => {

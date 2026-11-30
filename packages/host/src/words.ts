@@ -14,6 +14,16 @@ import { wordlist } from '@scure/bip39/wordlists/english.js';
  */
 export const SIGN_IN_WORDS = 4;
 
+/** The words of a pairing code (0171): a nameplate and two secret words. */
+export const PAIR_CODE_WORDS = 3;
+
+/**
+ * Whether what was typed is words, meant as a pairing code, rather than a line
+ * (`kuraa-…:`): read as a code then, which says what is wrong with it if it is
+ * not one (a word misspelt, one too few).
+ */
+export const isPairCode = (typed: string) => /^[a-z]+([\s,.-]+[a-z]+)+[\s,.]*$/i.test(typed.trim()) && !/^kuraa-/i.test(typed.trim());
+
 /** `n` words, each chosen at random. */
 export const randomWords = (n: number): string[] => Array.from({ length: n }, () => wordlist[randomInt(wordlist.length)]!);
 

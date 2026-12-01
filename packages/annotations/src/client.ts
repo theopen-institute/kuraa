@@ -17,6 +17,11 @@
 //   browser); and those no longer found, whose passages are gone.
 // - Recent comments (a panel of the workspace): everyone's newest, each opening
 //   at its passage.
+// - On the document as a whole (0082, revision): its comments and its codes at
+//   the top of the document, above its text: each comment's thread drawn as an
+//   inline comment's is, its codes as chips (each opening what a tag in the
+//   margin does). Begun from the ⋯ menu (Comment on the document, Code the
+//   document…), the Comments panel, or the chips' ＋ Code.
 // - Coding (where the workspace codes): # typed over a selection, or at the
 //   caret, opens a box to name a code (./codebox): those there are suggested,
 //   and Enter applies the one named, or makes it (Code beside a selection, and
@@ -84,8 +89,12 @@ interface Store {
   /** The card open at the text (a comment being written, or a thread), and what it is for (`new`, or the comment's id). */
   card: Card | null;
   cardFor: string | null;
-  /** A comment being written on the whole document. */
+  /** A comment being written on the whole document (in a thread at the top of the document). */
   onDocument: boolean;
+  /** The code box open for the document as a whole. */
+  codingDocument: boolean;
+  /** What is drawn at the top of the document, about it as a whole (made once, kept while the document is open). */
+  top: TopBand | null;
   /** The comment a reply is being written to, or being edited. */
   replyTo: string | null;
   editing: string | null;
@@ -131,6 +140,18 @@ interface Store {
 
 /** A device's mark, not kept, where it is in the text. */
 interface Placed { mark: DeviceMark; from: number; to: number }
+
+/** What is drawn at the top of the document about it as a whole: its codes, then its comments' threads. */
+interface TopBand {
+  element: HTMLElement;
+  codes: HTMLElement;
+  threads: HTMLElement;
+  /** What the codes' row shows, as it was last drawn. */
+  codesShown: string;
+}
+
+/** The id of a comment on the document being begun, as its thread is known by. */
+const DOC_NEW = 'doc:new';
 
 /** A comment, or a highlight kept from a device: what is drawn at its passage and listed as a thread. */
 const threaded = (kind: Shown['kind']) => kind === 'comment' || kind === 'highlight';
@@ -698,10 +719,12 @@ function inlineThread(store: Store, id: string): Thread | null {
   if (!c || c.from === null || c.to === null) return null;
   const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
   const quote = c.about?.kind === 'passage' && c.about.exact && !wholeBlock(doc, c.from, c.to) ? c.about.exact : null;
-  return {
-    quote,
-    canWrite: !!store.ctx.state,
-    messages: [c, ...replies].map((a) => {
+  return { quote, canWrite: !!store.ctx.state, messages: messagesOf(store, [c, ...replies]) };
+}
+
+/** A thread's messages as shown: the comment, then its replies. */
+function messagesOf(store: Store, list: Shown[]): Thread['messages'] {
+  return list.map((a) => {
       // By whose own file it is in (0136), with a note where it names another.
       const by = whoMade(store.ctx, a);
       return {
@@ -716,8 +739,7 @@ function inlineThread(store: Store, id: string): Thread | null {
         edited: !!a.item.modified && a.item.modified !== a.item.created,
         text: textOf(a.item),
       };
-    }),
-  };
+  });
 }
 
 /** Back in the text, the caret after an inline comment's passage (or where one was begun). */
@@ -840,6 +862,223 @@ function openInline(store: Store, view: EditorView): boolean {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// On the document as a whole (0082, revision): its comments and codes, at the top of the document.
+
+/** The threads at the top of the document, in the order written: its comments on it as a whole (and one being begun). */
+function documentThreads(store: Store, doc: Node): string[] {
+  if (!commenting(store.ctx)) return [];
+  const ids = collect(store, doc).filter((a) => threaded(a.kind) && a.about?.kind === 'document')
+    .sort((a, b) => String(a.item.created).localeCompare(String(b.item.created))).map((a) => a.id);
+  if (store.onDocument && store.ctx.state) ids.push(DOC_NEW);
+  return ids;
+}
+
+/** A comment on the document's thread as it is now (one being begun: no message yet). */
+function documentThread(store: Store, id: string): Thread | null {
+  const view = store.view;
+  if (!view || view.isDestroyed || !commenting(store.ctx)) return null;
+  if (id === DOC_NEW) return store.onDocument ? { quote: null, messages: [], canWrite: !!store.ctx.state } : null;
+  const all = collect(store, view.state.doc);
+  const c = all.find((a) => a.id === id && threaded(a.kind) && a.about?.kind === 'document');
+  if (!c) return null;
+  const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
+  return { quote: null, canWrite: !!store.ctx.state, messages: messagesOf(store, [c, ...replies]) };
+}
+
+/** The element of a comment on the document's thread (made once, kept while it is), drawn as an inline comment's is. */
+function documentThreadFor(store: Store, view: EditorView, id: string): ThreadView {
+  let t = store.threads.get(id);
+  if (t) return t;
+  const { ctx } = store;
+  const back = () => {
+    if (!view.isDestroyed) view.focus();
+  };
+  t = threadView({
+    id,
+    begun: id === DOC_NEW,
+    newTitle: 'New comment on the document',
+    testid: 'document',
+    model: () => documentThread(store, id),
+    drafts: store.drafts,
+    send: (text) => {
+      const state = ctx.state;
+      if (!state) return;
+      if (id === DOC_NEW) {
+        const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
+        const item = newItem(ctx, state.me, 'commenting', text, `../${name}`);
+        state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
+        store.onDocument = false;
+        tell(store);
+        back();
+        return;
+      }
+      const item = newItem(ctx, state.me, 'replying', text, id);
+      state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
+      tell(store);
+    },
+    edit: (cid, text) => {
+      if (ctx.state) editComment(ctx.state, cid, text);
+      tell(store);
+    },
+    remove: (cid) => {
+      ctx.state?.update({ remove: [cid] });
+      tell(store);
+    },
+    cancel: () => {
+      for (const k of [...store.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.drafts.delete(k);
+      store.onDocument = false;
+      tell(store);
+      back();
+    },
+    hover: () => undefined,
+    leave: back,
+  });
+  store.threads.set(id, t);
+  return t;
+}
+
+/** The document's codings as a whole: one chip for each code, everyone's, by the code's name. */
+function documentGroups(store: Store, codes: Codes, doc: Node): Group[] {
+  const groups = new Map<string, Group>();
+  for (const s of collect(store, doc)) {
+    if (s.kind !== 'coding' || s.about?.kind !== 'document') continue;
+    const code = codeFor(codes, s.item);
+    const key = `${code?.id ?? codeOf(s.item) ?? ''}@document`;
+    const g = groups.get(key) ?? { key, code, from: 0, to: 0, point: false, whole: true, list: [] };
+    g.list.push(s);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => (a.code?.label ?? '￿').localeCompare(b.code?.label ?? '￿'));
+}
+
+/** The band at the top of the document (made once). */
+function topBand(store: Store): TopBand {
+  if (store.top) return store.top;
+  const codes = el('div', { cls: 'kuraa-top-codes', testid: 'document-codes' });
+  const threads = el('div', { cls: 'kuraa-top-threads' });
+  const element = el('div', { cls: 'kuraa-top', testid: 'document-annotations' }, codes, threads);
+  element.contentEditable = 'false';
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', 'On the document as a whole');
+  // Its keys are its own (a chip's Enter), not the editor's.
+  codes.addEventListener('keydown', (e) => e.stopPropagation());
+  store.top = { element, codes, threads, codesShown: '' };
+  return store.top;
+}
+
+/**
+ * Draw what is at the top of the document again, where it changed: its codes' chips, and its threads (each kept, so
+ * what is typed in one stays). Whether there is anything to show there.
+ */
+function drawTop(store: Store, view: EditorView, codes: Codes, doc: Node): boolean {
+  const { ctx } = store;
+  const groups = coding(ctx) ? documentGroups(store, codes, doc) : [];
+  const ids = documentThreads(store, doc);
+  const showCodes = coding(ctx) && (groups.length > 0 || store.codingDocument);
+  if (!showCodes && !ids.length) return false;
+  const band = topBand(store);
+  const who = (g: Group) => [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
+  const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)])]);
+  if (shown !== band.codesShown) {
+    band.codesShown = shown;
+    band.codes.hidden = !showCodes;
+    band.codes.replaceChildren();
+    if (showCodes) {
+      band.codes.append(el('span', { cls: 'kuraa-top-label', text: 'Coded' }));
+      for (const g of groups) {
+        const label = g.code?.label ?? NO_CODE;
+        const by = who(g);
+        const chip = el('button', { cls: 'kuraa-top-code', testid: 'document-code', title: `${label}: the document as a whole, coded by ${by.join(', ')}` }, label);
+        chip.type = 'button';
+        chip.dataset.code = g.code?.id ?? '';
+        chip.setAttribute('style', `--kuraa-code: ${g.code?.color ?? '#888888'}`);
+        if (by.length > 1) chip.append(el('span', { cls: 'kuraa-top-count', text: String(by.length) }));
+        chip.onclick = () => tagMenu(store, g, chip);
+        band.codes.append(chip);
+      }
+      if (ctx.state) {
+        const add = button('＋ Code', () => void openDocumentCoding(store, view), 'document-code-add', 'kuraa-card-link');
+        add.title = 'Code the document as a whole';
+        band.codes.append(add);
+      }
+    }
+  }
+  // The threads, in order: each element moved only where it is not already in its place.
+  const want = ids.map((id) => documentThreadFor(store, view, id).element);
+  want.forEach((e, i) => {
+    if (band.threads.children[i] !== e) band.threads.insertBefore(e, band.threads.children[i] ?? null);
+  });
+  while (band.threads.children.length > want.length) band.threads.lastElementChild!.remove();
+  return true;
+}
+
+/** Begin a comment on the document as a whole, in a thread at its top. False where none can be written. */
+function beginDocumentComment(store: Store, view: EditorView): boolean {
+  if (!store.ctx.state || !commenting(store.ctx) || view.isDestroyed) return false;
+  closeOpen(store);
+  if (!store.onDocument) {
+    for (const k of [...store.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.drafts.delete(k);
+    store.threads.delete(DOC_NEW);
+    store.onDocument = true;
+    tell(store);
+  }
+  // Drawn now, and the box to write in focused at once.
+  view.dispatch(view.state.tr.setMeta(key, true));
+  const t = store.threads.get(DOC_NEW);
+  if (t) {
+    t.element.scrollIntoView({ block: 'nearest' });
+    t.focus();
+  }
+  return true;
+}
+
+/**
+ * Open the code box for the document as a whole, at its codes at the top: the code named there (or made) applied to
+ * it, as a coding of yours (one you have already given it is not given again). False where it cannot be coded.
+ */
+function openDocumentCoding(store: Store, view: EditorView): boolean {
+  const { ctx } = store;
+  if (!ctx.state || !coding(ctx) || view.isDestroyed) return false;
+  closeOpen(store);
+  const codes = codesOf(ctx);
+  store.codingDocument = true;
+  view.dispatch(view.state.tr.setMeta(key, true));
+  const row = store.top?.codes;
+  const placed = !!row && !row.hidden && row.isConnected;
+  if (placed) row.scrollIntoView({ block: 'nearest' });
+  const r = placed ? row.getBoundingClientRect() : view.dom.getBoundingClientRect();
+  const closed = () => {
+    store.closeBox = null;
+    store.codingDocument = false;
+    tell(store);
+    if (!view.isDestroyed) view.focus();
+  };
+  store.closeBox = openCodeBox({
+    at: { left: r.left, top: r.top, bottom: placed ? r.bottom : r.top },
+    point: false,
+    whole: true,
+    codes: () => suggestions(codes.book),
+    choose: (choice) => {
+      closed();
+      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label)).then((id) => {
+        const state = ctx.state;
+        if (!id || !state || view.isDestroyed) return;
+        const wanted = resolveCode(codes.book, id)?.id ?? id;
+        const had = collect(store, view.state.doc).some((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document' && (codeFor(codes, s.item)?.id ?? codeOf(s.item)) === wanted);
+        if (had) return;
+        const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
+        const item = newCoding(ctx, state.me, id, `../${name}`);
+        state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
+        tell(store);
+      });
+    },
+    cancel: () => closed(),
+  });
+  tell(store);
+  return true;
+}
+
 /** The codes to suggest, in the codebook's order, each with its parents' names. */
 function suggestions(book: Codebook): Suggestion[] {
   const byId = new Map(book.codes.map((c) => [c.id, c]));
@@ -929,7 +1168,7 @@ function openCoding(store: Store, view: EditorView, range?: { from: number; to: 
         const state = ctx.state;
         if (!id || !state) return;
         const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
-        const item = newCoding(ctx, state.me, id, quote, `../${name}`);
+        const item = newCoding(ctx, state.me, id, { source: `../${name}`, selector: [{ type: 'TextQuoteSelector', exact: quote }] });
         state.update({ set: { [String(item.id)]: { item, ...anchors } as unknown as Json } });
         tell(store);
       });
@@ -950,6 +1189,8 @@ interface Group {
   from: number;
   to: number;
   point: boolean;
+  /** The document as a whole, not a passage (its chip at the top of the document). */
+  whole?: boolean;
   list: Shown[];
 }
 
@@ -982,14 +1223,14 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
   store.closeMenu = openMenu(at, {
     title: label,
     color: g.code?.color,
-    lines: [g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`, `Coded by ${who.join(', ')}`],
+    lines: [g.whole ? 'The document as a whole' : g.point ? 'At a point in the text' : `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”`, `Coded by ${who.join(', ')}`],
     items: [
       ...(mine.length && state ? [{ label: mine.length > 1 ? 'Remove your codings' : 'Remove your coding', testid: 'code-remove', danger: true, run: () => {
         state.update({ remove: mine.map((s) => s.id) });
         store.hoverTag = null;
         tell(store);
       } }] : []),
-      ...(g.code ? [{ label: `Every passage coded “${label}”`, testid: 'code-retrieve', run: () => {
+      ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => {
         retrieveWanted = { code: g.code!.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
         ctx.openPanel('retrieve');
@@ -1001,7 +1242,7 @@ function tagMenu(store: Store, g: Group, at: HTMLElement) {
 
 function editor(ctx: FeatureEditorContext) {
   injectStyle();
-  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null, marks: [], marksNote: null, marksPlaced: null, loadMarks: () => undefined };
+  const store: Store = { ctx, view: null, files: [], pending: null, onDocument: false, codingDocument: false, top: null, replyTo: null, editing: null, drafts: new Map(), focus: null, listeners: new Set(), cached: { doc: null, shown: [] }, all: null, card: null, cardFor: null, coding: null, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), threads: new Map(), inlineNew: null, inlineHover: null, marks: [], marksNote: null, marksPlaced: null, loadMarks: () => undefined };
   const codes = codesOf(ctx);
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
@@ -1100,6 +1341,14 @@ function editor(ctx: FeatureEditorContext) {
             kept.add(t.id);
             decos.push(Decoration.widget(t.at, () => safely('draw a thread', null, () => threadFor(store, view, t.id).element) ?? document.createElement('span'), { side: 1, key: `inline:${t.id}`, ignoreSelection: true, stopEvent: () => true }));
             if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'kuraa-inline-passage' }));
+          }
+        }
+        // On the document as a whole: its codes and its comments' threads, at its top.
+        if (store.view) {
+          const view = store.view;
+          if (safely('draw what is on the document', false, () => drawTop(store, view, codes, state.doc))) {
+            for (const id of documentThreads(store, state.doc)) kept.add(id);
+            decos.push(Decoration.widget(0, () => store.top!.element, { side: -1, key: 'document-top', ignoreSelection: true, stopEvent: () => true }));
           }
         }
         // Threads no longer shown let go (what was typed in them is kept in the drafts).
@@ -1273,6 +1522,7 @@ function editor(ctx: FeatureEditorContext) {
     destroy: () => {
       closeOpen(store);
       store.threads.clear();
+      store.top = null;
       if (stores.get(ctx.path) === store) stores.delete(ctx.path);
     },
   };
@@ -1491,7 +1741,6 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     const doc = view.state.doc;
     const all = collect(s, doc);
     shownAs = sign(s, all);
-    const name = pctx.path()!.slice(pctx.path()!.lastIndexOf('/') + 1);
 
     // What can be done here, and whose are shown.
     const whose = el('select', { testid: 'annotations-whose', title: 'Whose comments are shown: yours to choose, on this device' }) as HTMLSelectElement;
@@ -1507,8 +1756,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       tell(s);
     };
     body.append(el('div', { cls: 'kuraa-bar' }, state ? button('Comment on the document', () => {
-      s.onDocument = true;
-      tell(s);
+      beginDocumentComment(s, view);
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
 
@@ -1574,18 +1822,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       body.append(box);
     }
 
-    // Writing a comment on the document (one on a passage is written at the passage).
-    if (s.onDocument && state) {
-      body.append(el('div', { cls: 'kuraa-thread kuraa-new' }, el('p', { cls: 'kuraa-note', text: `On ${name} as a whole` }), composer('new:document', 'Your comment on the document', (text) => {
-        const item = newItem(pctx, me!, 'commenting', text, `../${name}`);
-        state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-        s.onDocument = false;
-        tell(s);
-      }, () => {
-        s.onDocument = false;
-        tell(s);
-      })));
-    }
+    // A comment on the document is written at its top, as one on a passage is at the passage.
 
     // The threads: comments on the document first, then each on a passage, in the order of the text; their replies under them.
     const replies = new Map<string, Shown[]>();
@@ -1744,8 +1981,8 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
 // ---------------------------------------------------------------------------
 // Coding: the Codes panel and the Retrieve panel
 
-/** A new coding of this person's: a passage classified with a code. */
-function newCoding(ctx: FeatureClientContext, me: string, code: string, quote: string, source: string): Item {
+/** A new coding of this person's: a passage (or the document as a whole, its target its name alone) classified with a code. */
+function newCoding(ctx: FeatureClientContext, me: string, code: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -1755,7 +1992,7 @@ function newCoding(ctx: FeatureClientContext, me: string, code: string, quote: s
     modified: now,
     creator: creator(ctx, me),
     body: { type: 'SpecificResource', source: code, purpose: 'classifying' },
-    target: { source, selector: [{ type: 'TextQuoteSelector', exact: quote }] },
+    target,
   };
 }
 
@@ -1955,7 +2192,7 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
   root.append(viewLink(pctx, '← Codes', 'annotations-to-codes', 'codes'), body);
   const codes = codesOf(pctx);
   let wanted = retrieveWanted;
-  let rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
+  let rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole?: boolean }[] = [];
   let asked = 0;
   const load = async () => {
     const n = ++asked;
@@ -2002,7 +2239,10 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
     };
     body.append(el('div', { cls: 'kuraa-bar' }, pick, el('label', {}, below, ' and the codes under it')));
     if (!wanted) return;
-    body.append(el('p', { cls: 'kuraa-note', testid: 'retrieve-count', text: `${rows.length} passage${rows.length === 1 ? '' : 's'}` }));
+    const wholes = rows.filter((r) => r.whole).length;
+    const passages = rows.length - wholes;
+    const count = [passages || !wholes ? `${passages} passage${passages === 1 ? '' : 's'}` : null, wholes ? `${wholes} whole document${wholes === 1 ? '' : 's'}` : null];
+    body.append(el('p', { cls: 'kuraa-note', testid: 'retrieve-count', text: count.filter(Boolean).join(', ') }));
     for (const r of rows) {
       const code = resolveCode(codes.book, r.code);
       const row = el('button', { cls: 'kuraa-recent', testid: 'retrieve-row' });
@@ -2010,7 +2250,8 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
       // By whose own file it is in (0136); `by`, the name written inside, only where nobody by that ID is known.
       const who = whoMade(pctx, { item: { creator: { name: r.by } }, person: r.person || null });
       row.append(el('span', { cls: 'kuraa-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
-      if (r.quote) row.append(el('blockquote', { text: r.quote }));
+      if (r.whole) row.append(el('span', { cls: 'kuraa-note', text: 'The document as a whole' }));
+      else if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.onclick = () => pctx.openFile(r.path, r.at ?? undefined);
       body.append(row);
     }
@@ -2163,7 +2404,7 @@ function injectStyle() {
 `;
   const style = document.createElement('style');
   style.dataset.feature = 'annotations';
-  style.textContent = css + INLINE_CSS;
+  style.textContent = css + INLINE_CSS + TOP_CSS;
   document.head.append(style);
 }
 
@@ -2207,16 +2448,38 @@ export const annotationsClient = defineClientFeature({
     { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },
   ],
-  documentMenu: (ctx) => [
-    // The comments' panel, under Show (0192); an inline comment is made at the selection (its actions, its keys).
-    ...(commenting(ctx) ? [
-      { command: 'panel:comments', testid: 'menu-comments' },
-    ] : []),
-    ...(coding(ctx) ? [
-      { command: 'panel:codes', testid: 'menu-codes' },
-    ] : []),
-  ],
+  documentMenu: (ctx) => {
+    // On the document as a whole: begun at its top, where it is open live and yours are kept.
+    const s = stores.get(ctx.path);
+    const live = s?.ctx.state && s.view && !s.view.isDestroyed ? { store: s, view: s.view } : null;
+    return [
+      // The comments' panel, under Show (0192); an inline comment is made at the selection (its actions, its keys).
+      ...(commenting(ctx) ? [
+        { command: 'panel:comments', testid: 'menu-comments' },
+        ...(live ? [{ label: 'Comment on the document', testid: 'menu-comment-document', run: () => void beginDocumentComment(live.store, live.view) }] : []),
+      ] : []),
+      ...(coding(ctx) ? [
+        { command: 'panel:codes', testid: 'menu-codes' },
+        ...(live ? [{ label: 'Code the document…', testid: 'menu-code-document', run: () => void openDocumentCoding(live.store, live.view) }] : []),
+      ] : []),
+    ];
+  },
   settings: { workspace: { label: 'Annotations', inline: true, mount: mountSettings } },
 });
 
 export const clients = { annotations: annotationsClient };
+
+/** On the document as a whole, at its top: set apart from the text, as an inline comment's thread is. */
+const TOP_CSS = `
+.kuraa-top { margin: 0 0 1.2em; display: flex; flex-direction: column; gap: 8px; font: 13.5px/1.45 var(--font, system-ui); white-space: normal; cursor: default; user-select: text; }
+.kuraa-top-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kuraa-top-codes[hidden] { display: none; }
+.kuraa-top-label { color: var(--muted, #666); font-size: 12px; font-weight: 600; margin-right: 2px; }
+.kuraa-top-code { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--kuraa-code) 50%, transparent); background: color-mix(in srgb, var(--kuraa-code) 12%, var(--surface, #fff)); color: var(--text, inherit); font: 12.5px/1.6 var(--font, system-ui); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kuraa-top-code::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kuraa-code); }
+.kuraa-top-code:hover, .kuraa-top-code:focus-visible { background: color-mix(in srgb, var(--kuraa-code) 22%, var(--surface, #fff)); }
+.kuraa-top-count { color: var(--muted, #666); font-size: 11px; }
+.kuraa-top-threads { display: flex; flex-direction: column; gap: 8px; }
+.kuraa-top-threads:empty { display: none; }
+.kuraa-top .kuraa-inline { margin: 0; }
+`;

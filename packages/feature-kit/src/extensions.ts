@@ -46,7 +46,7 @@ export interface Contribution<T = unknown> {
   readonly contribution: T;
   /**
    * What it gives, made from its own component's context where that is open (contributeOpened): a host half's, made
-   * once for each workspace it is open for. @since 2.11
+   * once for each workspace it is open for. @since 2.12
    */
   readonly opened?: (ctx: never) => T;
 }
@@ -61,7 +61,7 @@ export function contribute<T>(point: ExtensionPoint<T>, contribution: T): Contri
  * as the component does (its files, its companions, its settings): `contributeOpened(PROPERTIES, (ctx) => ({ … }))`.
  * Made once for each workspace the component is open for, when first asked for, and given up when it closes; not
  * asked for while it is not open. A page's halves have one context each and need none of this: on the page, such a
- * contribution is passed over. @since 2.11
+ * contribution is passed over. @since 2.12
  */
 export function contributeOpened<T, C>(point: ExtensionPoint<T>, make: (ctx: C) => T): Contribution<T> {
   return { point, contribution: undefined as T, opened: make as (ctx: never) => T };

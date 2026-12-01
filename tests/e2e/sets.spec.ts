@@ -217,7 +217,8 @@ test('a box checked while a list asked for before it is on its way: the list, an
     // Fetched at once, held from the moment it is asked for.
     const response = route.fetch();
     response.catch(() => {});
-    held.push(async () => route.fulfill({ response: await response }));
+    // One asked for after the change was told (0199: the change feed), still held when the routes go, has gone on by itself.
+    held.push(async () => route.fulfill({ response: await response }).catch(() => undefined));
   });
   const letGo = async () => {
     for (const answer of held.splice(0)) await answer();

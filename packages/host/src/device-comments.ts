@@ -27,18 +27,12 @@ import {
   beginText, endText, fill, moveText, popGraphicsState, pushGraphicsState, rectangle, setFillingRgbColor, setFontAndSize, setGraphicsState,
   setLineWidth, setStrokingRgbColor, showText, stroke,
 } from 'pdf-lib';
-import { readable } from './device-marks.js';
+import { readable } from '@kuraa/kernel';
 import { lineText, pdfText, type PdfPage } from './pdf-text.js';
 
 /** A comment as sent: on a passage (as an annotation names it) or the document, by whom, and its replies. */
-export interface SentComment {
-  quote: { exact: string; prefix?: string; suffix?: string } | null;
-  by: string;
-  text: string;
-  /** A highlight kept, with nothing written: only its passage highlighted, no box. */
-  highlightOnly?: boolean;
-  replies: { by: string; text: string }[];
-}
+export type { SentComment } from '@kuraa/run-kit';
+import type { SentComment } from '@kuraa/run-kit';
 
 /** The font comments are written in: beside the host's source, or beside its bundle (the desktop app's, the server's). */
 function fontBytes(): Uint8Array {

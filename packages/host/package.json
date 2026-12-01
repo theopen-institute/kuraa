@@ -47,6 +47,7 @@
     "@kuraa/compile": "workspace:*",
     "@kuraa/corkboard": "workspace:*",
     "@kuraa/details": "workspace:*",
+    "@kuraa/devices": "workspace:*",
     "@kuraa/env-podman": "workspace:*",
     "@kuraa/feature-example": "workspace:*",
     "@kuraa/format-pandoc": "workspace:*",

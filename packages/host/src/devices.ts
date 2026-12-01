@@ -11,17 +11,17 @@
 //   record of what was sent: the PDF itself says where it came from (its document
 //   information, `KuraaOrigin`), so any of the person's computers paired with the
 //   device can tell.
+//
+// What is done with the devices (sending, the marks made on what was sent, their
+// libraries, notebooks brought in and linked) is the Devices feature's (0196, step
+// 10), given them as the core's `devices` service (devices-service.ts).
 import { dirname, join } from 'node:path';
 import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { readWorkspaceFile, type Capture, type Device, type DeviceAccount, type DeviceConnection, type SentItem } from '@kuraa/run-kit';
-import { pathForTitle } from '@kuraa/kernel';
-import type { PresenceUser } from '@kuraa/session/server';
-import { NotAllowed } from './errors.js';
+import { readWorkspaceFile, type Device, type DeviceAccount, type DeviceConnection, type PdfOrigin } from '@kuraa/run-kit';
 import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';
-import { withComments, type SentComment } from './device-comments.js';
 
 interface Kept {
   credential: string;
@@ -129,18 +129,7 @@ export function personDevices(log?: (m: string) => void): PersonDevices {
 /** The key in a PDF's document information that says where Kuraa made it from. */
 export const ORIGIN_KEY = 'KuraaOrigin';
 
-export interface Origin {
-  /** The workspace, by its first commit: the same in every copy of it, shared or not. */
-  workspace: string;
-  /** What it is called, for people reading the PDF's properties. */
-  name: string;
-  /** The document, or the folder compiled (ending in `/`, the top level `/`: 0093). */
-  path: string;
-  /** The commit it was rendered at (null: none yet); files that differed from it are in the render's own record (0081). */
-  commit: string | null;
-  /** When it was sent (ISO). */
-  sent: string;
-}
+export type Origin = PdfOrigin;
 
 /** A PDF's document information (pdf-lib's own, made where there is none: private in its types, public in its code). */
 const infoOf = (doc: PDFDocument): PDFDict => (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
@@ -182,82 +171,19 @@ export async function titleOf(host: Host, path: string): Promise<string> {
   return file.replace(/\.[^.]*$/, '');
 }
 
-/** When something was sent, as its name on the device says it: `30 Nov 14:05`. */
-export const sentStamp = (d: Date) =>
-  `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-/** A name a device can hold: no folder separators or control characters, not too long. */
-export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
-
-/**
- * Send a document's latest PDF to a device: into `<workspace name>/` in the device's own place, named by its title
- * and when, with where it came from written into it; with its comments drawn in, where they are given (step 4:
- * device-comments.ts). Throws, in words, where it cannot be.
- */
-export async function sendDocument(host: Host, device: Device, path: string, comments?: SentComment[]): Promise<SentItem & { inMargin?: number; atEnd?: number }> {
-  const connection = await personDevices((m) => host.log(m)).connection(device);
-  if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
-  if (!connection.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
-  if (!connection.send.formats.includes('pdf')) throw new Error(`A ${device.label} does not take PDFs.`);
-  const pdf = await host.renders.output(path, 'pdf');
-  if (!pdf) throw new Error('Render it as a PDF first.');
-  const workspace = await workspaceOrigin(host);
-  const now = new Date();
-  const made = await host.renders.madeFrom(path, 'pdf');
-  const stamped = await withOrigin(new Uint8Array(pdf), { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: now.toISOString() });
-  const drawn = comments?.length ? await withComments(stamped, comments) : null;
-  const name = `${nameable(await titleOf(host, path))}${drawn ? ' (with comments)' : ''} · ${sentStamp(now)}`;
-  const item = await connection.send.send(drawn?.pdf ?? stamped, 'pdf', name, [nameable(host.name)]);
-  return drawn ? { ...item, inMargin: drawn.inMargin, atEnd: drawn.atEnd } : item;
-}
-
 // ---------------------------------------------------------------------------
-// Bringing in what was made on a device (step 5: a notebook), as a new document
-
-/** What there is to bring in from every device paired that gives it: each with its device. */
-export async function capturesOf(host: Host): Promise<(Capture & { device: { id: string; label: string } })[]> {
-  const people = personDevices((m) => host.log(m));
-  const out: (Capture & { device: { id: string; label: string } })[] = [];
-  for (const device of host.devices.values()) {
-    if (!(await people.paired(device.id))) continue;
-    const c = await people.connection(device);
-    if (!c?.captures) continue;
-    for (const capture of await c.captures.list()) out.push({ ...capture, device: { id: device.id, label: device.label } });
-  }
-  return out;
-}
+// Told when a device changes
 
 /**
- * Bring a capture in as a new document in `folder` (the top level: ''), titled by its name, its drawings in the
- * document's own folder (0109), one commit, credited: the person chose to (what a device holds stays with it
- * otherwise). A copy, the workspace's own from then; or, with `link` (0191), linked to the capture: its header names
- * the capture and who linked it (`link`'s fields), and it is kept in step from the device (device-links.ts). Its path,
- * and the capture brought in.
+ * While a host runs (managing its person), told when a paired device says it changed: everyone with a document open
+ * is told its marks may be others (`device-marks`), so the page asks the Devices feature again. Returns how to stop.
  */
-export async function bringIn(host: Host, device: Device, id: string, folder: string, by: PresenceUser | null, link?: Record<string, string>): Promise<{ path: string; files: number; capture: Capture }> {
-  const connection = await personDevices((m) => host.log(m)).connection(device);
-  if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
-  if (!connection.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
-  const capture = (await connection.captures.list()).find((c) => c.id === id);
-  if (!capture) throw new Error(`That is no longer in the Kuraa folder on your ${device.label}.`);
-  const title = nameable(capture.name);
-  const path = pathForTitle(title, '.md', folder, await host.listFiles());
-  if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not add ${path}`);
-  const own = `${path}.files`;
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  const content = await connection.captures.take(capture, `${name}.files`);
-  const fields = Object.entries(link ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
-  const header = `---\ntitle: ${JSON.stringify(title)}\n${fields}---\n\n`;
-  const files: { path: string; abs: string; data: string | Uint8Array }[] = [
-    { path, abs: host.resolvePath(path), data: header + content.markdown },
-    ...content.files.map((f) => ({ path: `${own}/${f.name}`, abs: host.resolvePath(`${own}/${f.name}`), data: f.bytes })),
-  ];
-  const message = `${link ? 'Link' : 'Bring in'} ${title} from ${device.label}`;
-  const coAuthors = by && by.email ? [by] : [];
-  const space = host.peers ? await host.peers.spaceForNew(path) : null;
-  await host.serial(async () => {
-    await host.requireWritable();
-    return host.makeFiles(files, () => (space ? host.commitIntoSpace(space, files.map((f) => f.path), message, coAuthors) : host.commitPaths(files.map((f) => f.path), message, coAuthors)));
-  });
-  return { path, files: content.files.length, capture };
+export function watchDevices(host: Host): () => void {
+  const people = personDevices((m) => host.log(m));
+  const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
+    host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
+  }));
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

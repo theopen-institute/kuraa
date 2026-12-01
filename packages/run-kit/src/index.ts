@@ -1338,6 +1338,82 @@ export interface Device {
   open(credential: string, ctx: DeviceContext): DeviceConnection;
 }
 
+/**
+ * The core's `devices` service (0196 §5, step 10): the person's devices, reached with their own pairing, given to a
+ * feature that `uses` it (`ctx.service<DevicesService>(DEVICES_SERVICE)`), only on a host that is its person's own
+ * (null elsewhere: nobody uses another's pairing). Their pairings stay the core's (Settings), and so does making the
+ * PDF a document is sent as, and reading a PDF's text, which rendering does; what is done with the devices (sending,
+ * the marks made on what was sent, their libraries, notebooks brought in and linked) is the feature's. @since 1.4
+ */
+export const DEVICES_SERVICE = 'devices';
+
+/** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). @since 1.4 */
+export interface PdfOrigin {
+  /** The workspace, by its first commit: the same in every copy of it, shared or not. */
+  workspace: string;
+  /** What it is called, for people reading the PDF's properties. */
+  name: string;
+  /** The document, or the folder compiled (ending in `/`, the top level `/`: 0093). */
+  path: string;
+  /** The commit it was rendered at (null: none yet). */
+  commit: string | null;
+  /** When it was sent (ISO). */
+  sent: string;
+}
+
+/** A comment drawn into a PDF sent (0181, step 4), as the annotations feature gives one. @since 1.4 */
+export interface SentComment {
+  quote: { exact: string; prefix?: string; suffix?: string } | null;
+  by: string;
+  text: string;
+  /** A highlight kept, with nothing written: only its passage highlighted, no box. */
+  highlightOnly?: boolean;
+  replies: { by: string; text: string }[];
+}
+
+/** A PDF's text (DevicesService.pdfText): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
+export interface PdfPage {
+  width: number;
+  height: number;
+  lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
+}
+
+/** What text ink is about (DevicesService.placeInk): the words it lies over, the line beside it, or what it was near. @since 1.4 */
+export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near'; text: string | null };
+
+/** The core's `devices` service (DEVICES_SERVICE). @since 1.4 */
+export interface DevicesService {
+  /** The devices this host has, by id and name. */
+  devices(): { id: string; label: string }[];
+  /** The account a device's pairing reaches, where it is paired here; null where it is not. */
+  paired(device: string): Promise<{ account: string } | null>;
+  /** A device opened with the person's pairing, once for every workspace; null where it is not paired. */
+  connection(device: string): Promise<DeviceConnection | null>;
+  /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */
+  onChange(device: string, fn: () => void): () => void;
+  /**
+   * The PDF a document is sent as: its latest render as a PDF (a folder compiled: its path ending in `/`), with where
+   * it came from written into it, and the comments given drawn in (how many in the margin, how many at the end); its
+   * title, and the workspace's name, for its name and folder on the device. Throws, in words, where there is none
+   * (not rendered as a PDF yet).
+   */
+  sendable(path: string, comments?: SentComment[]): Promise<{ pdf: Uint8Array; title: string; workspace: string; inMargin?: number; atEnd?: number }>;
+  /** Where a PDF says Kuraa made it from; null where it says nothing Kuraa wrote. */
+  origin(pdf: Uint8Array): Promise<PdfOrigin | null>;
+  /** This workspace as a PDF's origin names it (its first commit); null before anything is committed. */
+  workspace(): Promise<string | null>;
+  /** A PDF's text, page by page. Throws where it is not a PDF. */
+  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
+  /** What ink on a page is about, from where it is (in points from the page's top left). */
+  placeInk(page: PdfPage, box: { x0: number; y0: number; x1: number; y1: number }): InkPlace;
+  /**
+   * A file of the person's own, kept beside their pairings on this computer, never in a workspace (what keeps a linked
+   * notebook in step): by a name of lowercase words, digits and dashes, for this workspace alone where `workspace` is
+   * said.
+   */
+  kept(name: string, o?: { workspace?: boolean }): KeptFile;
+}
+
 // ---------------------------------------------------------------------------
 // Format services (decision 0219)
 

@@ -33,7 +33,7 @@ import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
-import type { SentComment } from './device-comments.js';
+import type { SentComment } from '@kuraa/run-kit';
 import { withWordComments, type Commented } from './render-comments.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';

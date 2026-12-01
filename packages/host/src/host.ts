@@ -23,6 +23,7 @@ import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
+import { devicesService } from './devices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
@@ -39,7 +40,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -390,7 +391,6 @@ export class Host {
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
-  private notebookSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -458,6 +458,15 @@ export class Host {
     this.onBranch = this.gitState.branch;
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     await this.spaces.refresh(this.onBranch);
+    // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
+    // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
+    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
+    // its person's own, as their key is.
+    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
+    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as their pairing is.
+    this.coreServices.set(DEVICES_SERVICE, () => (this.options.managePerson ? devicesService(this) : null));
+    // The workspace's documents linked outside it (0191), for the features that keep links.
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
@@ -497,11 +506,6 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
     });
-    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
-    // its person's own, as their key is.
-    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
-    // The workspace's documents linked outside it (0191), for the features that keep links.
-    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
@@ -579,12 +583,10 @@ export class Host {
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
     if (this.options.managePerson && this.devices.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host.
-      const { watchDevices } = await import('./device-marks.js');
+      // Loaded here, not imported above: it reaches the routes, which reach the host. Everyone with a document open
+      // told when a device changes, so its marks are asked of the Devices feature again.
+      const { watchDevices } = await import('./devices.js');
       this.deviceWatch = watchDevices(this);
-      // Notebooks linked into the workspace (0191), kept in step from the device.
-      const { startNotebookLinks } = await import('./device-links.js');
-      this.notebookSync = startNotebookLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -612,7 +614,6 @@ export class Host {
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.deviceWatch?.();
-    this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -3225,7 +3226,7 @@ export class Host {
    * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
    * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
    */
-  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null }): Promise<boolean> {
+  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
     const rel = this.relPath(path);
     const why = unportablePath(rel);
     if (why) throw new HttpError(400, why);
@@ -3235,9 +3236,11 @@ export class Host {
     if (existsSync(abs)) {
       return this.serial(async () => {
         await this.requireWritable();
+        // Its own files first (a linked notebook's drawings), the text after, one commit for both.
+        const files = o.files ? await this.replaceOwnFiles(rel, o.files) : [];
         const changed = await this.changeText(rel, (text) => change(text) ?? text);
-        if (changed) await this.commitPaths([rel], o.message, coAuthors);
-        return changed;
+        if (changed || files.length) await this.commitPaths([rel, ...files], o.message, coAuthors);
+        return changed || files.length > 0;
       });
     }
     const text = change(null);

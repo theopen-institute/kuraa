@@ -431,8 +431,11 @@ export interface FeatureContext {
    * new text, or the same (or null) to leave it. Through its room where it is open, as an edit from outside it;
    * committed with `message`, credited to `by`. Whether it changed. Only with `uses: ['workspace.edit']`. Not
    * `.git`. @since 2.11
+   *
+   * `files` (@since 2.13): a document's own files (0109: its `.files/` folder, a linked notebook's drawings) made these,
+   * and those in its folder not among them taken away, in the same commit as its text.
    */
-  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by?: Person | null }): Promise<boolean>;
+  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by?: Person | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   /**
    * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.

@@ -79,7 +79,7 @@ export interface FeaturePort {
    * it is open, made where it is not there (in the space of who reads its folder), committed and credited; whether it
    * changed. Refused (NotAllowed) where they may not.
    */
-  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by: Person | null }): Promise<boolean>;
+  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by: Person | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   /** One of the core's services (0196 §5) by its name: the service, null where it has none here now, undefined where the core has none of that name. */
   coreService(name: string): object | null | undefined;
 }
@@ -995,7 +995,7 @@ export class HostFeatures {
       edit: async (path, change, o) => {
         if (!(f.uses ?? []).includes('workspace.edit')) throw new Error(`The feature ${f.id} changes ${path} without saying it changes the workspace's files (uses: ['workspace.edit']).`);
         if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);
-        return this.port.edit(path, change, { message: o.message, by: o.by ?? null });
+        return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
       },
     };
   }

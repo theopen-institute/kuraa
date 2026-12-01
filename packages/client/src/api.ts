@@ -14,6 +14,12 @@ import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, D
  */
 const LIBRARY = '/api/features/library';
 
+/**
+ * Where what is done with the person's devices is asked (0196, step 10): the Devices feature's routes, sending,
+ * marks, the overview and library, notebooks. Their pairings are still the core's (/api/devices).
+ */
+const DEVICES = '/api/features/devices';
+
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
   name: string;
@@ -477,31 +483,32 @@ export class HostApi {
   unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** What can be brought in from the devices paired here (0181, step 5). */
-  deviceCaptures() { return this.json<{ captures: CaptureView[] }>('/api/devices/captures'); }
+  deviceCaptures() { return this.json<{ captures: CaptureView[] }>(`${DEVICES}/captures`); }
   /** One brought in as a new document in `folder`: its path. */
   takeCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; files: number }>('/api/devices/take', { method: 'POST', body: JSON.stringify({ device, id, folder, by }) });
+    return this.json<{ path: string; files: number }>(`${DEVICES}/take`, { method: 'POST', body: JSON.stringify({ body: { device, id, folder }, by }) });
   }
   /** One brought in as a document linked to it (0191), kept in step from the device: its path. */
   linkCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; already?: boolean }>('/api/devices/link', { method: 'POST', body: JSON.stringify({ device, id, folder, by }) });
+    return this.json<{ path: string; already?: boolean }>(`${DEVICES}/link`, { method: 'POST', body: JSON.stringify({ body: { device, id, folder }, by }) });
   }
   /** The Devices view (0181): each device, what was sent to it from here with its marks, its notebooks. */
-  deviceOverview(fresh = false) { return this.json<{ devices: DeviceOverview[] }>(`/api/devices/overview${fresh ? '?fresh=1' : ''}`); }
+  deviceOverview(fresh = false) { return this.json<{ devices: DeviceOverview[] }>(`${DEVICES}/overview${fresh ? '?fresh=1' : ''}`); }
   /** Every folder and document on a device, to browse. */
-  deviceLibrary(device: string) { return this.json<{ entries: DeviceLibraryEntry[]; own: string | null }>(`/api/devices/library?device=${encodeURIComponent(device)}`); }
+  deviceLibrary(device: string) { return this.json<{ entries: DeviceLibraryEntry[]; own: string | null }>(`${DEVICES}/library?device=${encodeURIComponent(device)}`); }
   /** One document of a device's library, read now: a file as it is there, or a notebook's pages. */
   async deviceDocument(device: string, id: string, o: { signal?: AbortSignal } = {}): Promise<DeviceDocument> {
-    const res = await this.req(`/api/devices/document?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
+    const res = await this.req(`${DEVICES}/document?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
     const type = res.headers.get('content-type') ?? '';
     if (type.startsWith('application/json')) return await res.json() as DeviceDocument;
-    const name = decodeURIComponent(res.headers.get('x-kuraa-name') ?? '');
+    // Its name as the file is given (a feature's route names a file so: 0196, step 10).
+    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? '').replace(/\.epub$/, '');
     return { name, format: type === 'application/pdf' ? 'pdf' : 'epub', blob: await res.blob() };
   }
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
-  deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
+  deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`${DEVICES}/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
   sendToDevice(device: string, path: string, comments?: SentComment[]) {
-    return this.json<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>('/api/devices/send', { method: 'POST', body: JSON.stringify({ device, path, ...(comments ? { comments } : {}) }) });
+    return this.json<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>(`${DEVICES}/send`, { method: 'POST', body: JSON.stringify({ body: { device, path, ...(comments ? { comments } : {}) } }) });
   }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }

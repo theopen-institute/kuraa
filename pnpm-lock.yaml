@@ -587,6 +587,18 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1076,6 +1088,9 @@ importers:
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/env-podman':
         specifier: workspace:*
         version: link:../env-podman

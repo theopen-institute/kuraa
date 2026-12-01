@@ -712,7 +712,7 @@ which waits for the contracts to be built.
   TypeScript and nothing of the repository's.
 
 **Step 10: references and devices moved into their features** (being built, in parts; each part merged as it is
-done, nothing changing for people; parts 1 to 3 built).
+done, nothing changing for people; parts 1 to 4 built).
 
 - **Zotero and reMarkable stay host components** (the owner's choice, of two: *"Host components, as
   services"*). A reference source and a device are still the run contract's, added by the host's operator; their
@@ -768,6 +768,30 @@ done, nothing changing for people; parts 1 to 3 built).
   The core keeps nothing of references but the person's: their key, which libraries are on, the service. A note's
   images are added as any new file is, each checked to be the picture it says it is; a copied note's citations and the
   note itself are now a commit each.
+- **Part 4, built: what is done with devices is the Devices feature's, the PDF tools staying the core's** (the
+  owner's choice, of three: *"Move it, PDF tools stay core"*). The plan had the feature take the comments drawn into
+  PDFs too; but making the PDF a document is sent as (where it came from written into it, comments drawn in with the
+  font the host carries) and reading a PDF's text (pdf.js, with its worker) are rendering, which the core does and
+  bundles, and which the Word comments of 0216 share. So:
+  - the run contract 1.4's `DEVICES_SERVICE` (`devices`) and `DevicesService`: the devices, the account each pairing
+    reaches, a device's connection and its changes, the PDF to send (`sendable`), where a PDF came from (`origin`,
+    `PdfOrigin`), the workspace as an origin names it, a PDF's text (`pdfText`, `PdfPage`) and where ink lies on it
+    (`placeInk`), and files kept beside the pairings (`kept`: where linked notebooks were kept in step, so they stay);
+    given only where the host manages its person;
+  - the Devices feature (`@kuraa/devices`: `index.ts`, `marks.ts`, `notebooks.ts`) has the routes the core had
+    (`send`, `marks`, `captures`, `take`, `link`, `overview`, `library`, `document`), places the marks made on what
+    was sent on the words (approx-string-match, the kernel's `readable`), lists each device's overview and library,
+    brings notebooks in, links them and keeps them in step (its session's `outsideLinks`); a device's changes heard
+    as it is first seen;
+  - the feature contract 2.13's `ctx.edit` takes a document's own files (`files`: a linked notebook's drawings made
+    again, those gone taken away, with its text, one commit);
+  - the core keeps the pairings (`/api/devices`, `pair`), the PDF tools (`devices.ts`, `device-comments.ts`,
+    `pdf-text.ts`, `devices-service.ts`), and telling open documents a device changed; `readable` is the kernel's
+    (the core's Word comments and the feature's marks); the banner's registry has no kind of its own left.
+  - **Found on the way**: the core made its services after its features opened, so a feature asking for one as it
+    opened (the Library keeping links in step, the Devices feature hearing a device) had none, and never started:
+    the services are made first now, and a test says so; the host has its devices only after, so the feature listens
+    to each as it is first seen.
 - **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
   and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
   registry of linked documents (`outside-links`) a service the Library and Devices use; (4) devices: sending,

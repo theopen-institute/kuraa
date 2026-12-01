@@ -3,7 +3,8 @@
 // changed; for the file tree's marks and the panel's suggestions.
 import { shallowRef } from 'vue';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';
-import { DEFAULT_STATUSES, type Details } from './details.js';
+import { readProperty, type Property } from '@kuraa/sets/contract';
+import { DEFAULT_STATUSES, readKeywordColours, type Details } from './details.js';
 
 export const known = shallowRef<Record<string, Details>>({});
 let asked = 0;
@@ -49,3 +50,27 @@ export function statusesOf(ctx: FeatureClientContext): string[] {
   } catch { /* not known yet */ }
   return DEFAULT_STATUSES;
 }
+
+/** The colours the workspace chose for keywords (0200). */
+export function keywordColours(ctx: FeatureClientContext): Record<string, string> {
+  try {
+    return readKeywordColours(ctx.status().settings.keywordColours);
+  } catch {
+    return {};
+  }
+}
+
+/** The workspace's own fields (0200), every document's: kept as a set's properties are (0142), in its settings. */
+export function fieldsOf(ctx: FeatureClientContext): Property[] {
+  try {
+    const v = ctx.status().settings.fields;
+    if (!Array.isArray(v)) return [];
+    const seen = new Set<string>();
+    return v.map(readProperty).filter((p): p is Property => !!p && !RESERVED.has(p.key) && !p.key.startsWith('file.') && !seen.has(p.key) && !!seen.add(p.key));
+  } catch {
+    return [];
+  }
+}
+
+/** Header fields a workspace's field cannot be: the details' own, and those the core and other components keep. */
+const RESERVED = new Set(['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id', 'bookmarks']);

@@ -2,11 +2,14 @@
 // (0094): counted a moment after each change (not at every keystroke in a long
 // document), and today's words asked of the host again soon after.
 import { onBeforeUnmount, ref } from 'vue';
-import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { FeatureClientContext, FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { liveWords, targetOf } from './count.js';
 import { soon as askAgainSoon } from './session.js';
 
-export function useLiveWords(ctx: FeaturePanelContext) {
+/** Where the words are counted: a panel's context, or the inspector's section's (0200). */
+export type Counted = FeatureClientContext & Pick<FeaturePanelContext, 'view' | 'path' | 'header' | 'onDocument'>;
+
+export function useLiveWords(ctx: Counted) {
   const words = ref<number | null>(null);
   const target = ref<number | null>(null);
   const hasHeader = ref(false);

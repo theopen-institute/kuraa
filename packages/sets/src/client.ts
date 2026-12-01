@@ -3,8 +3,11 @@
 // first for them); a folder made a set, or an ordinary folder again, from its
 // menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156).
 import { createApp } from 'vue';
-import { defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
+import { contribute, defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
+import { SECTIONS } from '@kuraa/inspector/contract';
+import SetSection from './SetSection.vue';
 import SetView from './SetView.vue';
+import { SET_FILE } from './set.js';
 import { forget, load, sets, setKnown } from './store.js';
 import { S } from './strings.js';
 
@@ -12,6 +15,12 @@ import { S } from './strings.js';
 const LIST = { paths: ['M2.5 3.5h2v2h-2z', 'M2.5 7h2v2h-2z', 'M2.5 10.5h2v2h-2z', 'M6.5 4.5h7', 'M6.5 8h7', 'M6.5 11.5h7'] };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+
+/** This component's context while it is in use, for its section of the inspector. */
+let active: FeatureClientContext | null = null;
+/** A document of a set: directly in a set's folder, of a type with a header (0123), not the set's own file. */
+const inSet = (path: string): boolean => sets.value.has(folderOf(path)) && nameOf(path) !== SET_FILE && !!active?.typeOf(path)?.header;
 
 /** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
 async function make(ctx: FeatureClientContext, folder: string): Promise<void> {
@@ -29,13 +38,30 @@ export const setsClient = defineClientFeature({
   id: 'sets',
   // A document's fields set in the list: its header, open or not.
   uses: ['documents'],
+  // A document of a set, in the inspector (0200): the set's columns, edited there.
+  contributes: [contribute(SECTIONS, {
+    id: 'set',
+    label: S.section,
+    about: 'document',
+    order: 35,
+    shows: inSet,
+    mount(element, here) {
+      const path = here.path();
+      if (!active || !path) return () => {};
+      const app = createApp(SetSection, { ctx: active, here, folder: folderOf(path) });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  })],
   activate(ctx) {
+    active = ctx;
     forget();
     void load(ctx);
     const stop = ctx.onMessage(() => void load(ctx));
     return () => {
       stop();
       forget();
+      if (active === ctx) active = null;
     };
   },
   folderViews: [{

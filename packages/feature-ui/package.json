@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./FileIcon.vue": "./src/FileIcon.vue",
-    "./PdfView.vue": "./src/PdfView.vue"
+    "./PdfView.vue": "./src/PdfView.vue",
+    "./FieldInput.vue": "./src/FieldInput.vue"
   },
   "dependencies": {
     "@kuraa/kernel": "workspace:*",

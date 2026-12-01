@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
-import { detailsOfText, hasDetails, isEmpty, keywordsOf, labelColour } from '../src/details.js';
+import { COLOURS, detailsOfText, hasDetails, isEmpty, keywordColourOf, keywordsOf, labelColour, readKeywordColours } from '../src/details.js';
 
 /** A type whose header is a line of `key=value` pairs (0123: any type's header will do). */
 const plain = {
@@ -34,5 +34,14 @@ describe('a document’s details (0094)', () => {
   it('give a label the same colour each time, whatever its case', () => {
     expect(labelColour('Chapter')).toBe(labelColour('chapter'));
     expect(labelColour('Chapter')).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('colour a keyword as the workspace chose (any case), else always the same one for its name (0200)', () => {
+    const chosen = readKeywordColours({ Harbour: '#8e44ad', bad: 'red; x', '': '#000', night: 3 });
+    expect(chosen).toEqual({ Harbour: '#8e44ad' });
+    expect(keywordColourOf('harbour', chosen)).toBe('#8e44ad');
+    expect(keywordColourOf('night', chosen)).toBe(labelColour('night'));
+    expect(COLOURS).toContain(keywordColourOf('night', {}));
+    expect(readKeywordColours(null)).toEqual({});
   });
 });

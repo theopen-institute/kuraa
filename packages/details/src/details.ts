@@ -51,9 +51,23 @@ export function detailsOfText(type: DocumentType | undefined, source: string): D
 export const isEmpty = (d: Details): boolean => !d.synopsis && !d.label && !d.status && !d.keywords.length;
 
 /** Labels' colours: from a name, always the same one, among colours that read on light and dark alike. */
-const COLOURS = ['#d9534f', '#e67e22', '#d4ac0d', '#27ae60', '#16a085', '#2e86de', '#8e44ad', '#c0398b'];
+export const COLOURS = ['#d9534f', '#e67e22', '#d4ac0d', '#27ae60', '#16a085', '#2e86de', '#8e44ad', '#c0398b'];
 export function labelColour(label: string): string {
   let h = 0;
   for (const ch of label.toLowerCase()) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
   return COLOURS[h % COLOURS.length]!;
+}
+
+/** A keyword's colour (0200): the one the workspace chose for it (any case), else always the same one for its name. */
+export function keywordColourOf(keyword: string, chosen: Readonly<Record<string, string>>): string {
+  const own = chosen[keyword] ?? Object.entries(chosen).find(([k]) => k.toLowerCase() === keyword.toLowerCase())?.[1];
+  return own ?? labelColour(keyword);
+}
+
+/** The colours the workspace chose for keywords, as its settings say them (`keywordColours`): only CSS colours of the kind kept. */
+export function readKeywordColours(v: unknown): Record<string, string> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, c] of Object.entries(v as Record<string, unknown>)) if (k.trim() && typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim())) out[k.trim()] = c.trim();
+  return out;
 }

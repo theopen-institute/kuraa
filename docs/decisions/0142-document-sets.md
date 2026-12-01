@@ -1,5 +1,7 @@
 # 0142 · Document sets
 
+*Since [0200](0200-the-inspector.md):* a document of a set shows the set's columns in the inspector, edited there; the workspace's own fields have a set's properties' shape.
+
 *Since [0156](0156-the-sidebars-header.md):* no **New document set…** in the top level's menu (＋'s): a set is made from a folder's menu, **Make a document set**.
 
 *Since [0164](0164-a-set-only-in-its-list.md):* a set is shown only as its list: the corkboard, the outline and the text are no longer offered for it.

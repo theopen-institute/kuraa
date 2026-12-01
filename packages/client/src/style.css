@@ -141,6 +141,12 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
 .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
+/* The inspector (0200): a narrow column of its own, last, beside whatever else is open. */
+.panes.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) var(--inspector); }
+.panes.history-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px var(--inspector); }
+.panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(300px, 32%) var(--inspector); }
+.panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 260px minmax(300px, 28%) var(--inspector); }
+.panes { --inspector: 272px; }
 .pane { min-height: 0; overflow: auto; }
 .pane-left, .pane-right { background: var(--panel); }
 /* .pane-left is the sidebar's (@kuraa/sidebar), which styles the rest of it. */
@@ -353,7 +359,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
-  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
+  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   .pane-right { display: none; }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
@@ -744,7 +750,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .find-count { min-width: 4.5em; color: var(--muted); font-size: 12px; text-align: right; }
 
 /* A panel beside the document (FeaturePanel.vue): its heading the client's, its body the component's (0089). */
-.side-panel { display: flex; flex-direction: column; overflow: hidden; }
+.side-panel, .inspector-panel { display: flex; flex-direction: column; overflow: hidden; }
 .feature-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 
 /* A past version: its details, and compared with the document now (PastVersion.vue). */
@@ -1035,6 +1041,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-embedded > .editor-scroll { flex: none; overflow: visible; }
 .editor-embedded .editor-mount { padding: 0 32px; }
 .editor-embedded .editor-mount-lines { padding: 0; }
+/* Compact (0200: a document's notes in the inspector): the panel's size of text, no page margins, no title line. */
+.editor-compact .editor-mount { padding: 6px 10px; }
+.editor-compact .prose { font-size: 14px; line-height: 1.5; }
+.editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }
+.editor-compact .doc-title-block { display: none; }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1042,7 +1053,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
-.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel,
+.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel, .app.page-alone .inspector-panel,
 .app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .pane-divider, .app.page-alone .tab-strip, .app.page-alone .pane-group:not(.active) { display: none !important; }
 /* The page alone is the active pane's, all of the main area (0178). */
 .app.page-alone .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }

@@ -1,0 +1,74 @@
+<script setup lang="ts">
+// The workspace's own fields for a document (0200), as its header has them: each
+// edited as its kind says, a default (not written) drawn faint until it is set.
+// Set, a field is written into the header as one edit everyone sees and that can be
+// undone; × takes it out again. The fields themselves are the workspace's, set in
+// Settings (as a set's columns are its own, 0142).
+import { computed, onBeforeUnmount, ref } from 'vue';
+import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { InspectorHere } from '@kuraa/inspector/contract';
+import { coerce, type Property, type Value } from '@kuraa/sets/contract';
+import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
+import { fieldsOf } from './store.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere }>();
+const ctx = props.ctx;
+const here = props.here;
+const path = here.path();
+
+const fields = computed(() => fieldsOf(ctx));
+/** The header's fields as they were last read (raw), by key; null while it cannot be read. */
+const raw = ref<Record<string, unknown> | null>(null);
+function read() {
+  if (here.path() !== path) return;
+  const header = here.header();
+  if (!header) return;
+  const next: Record<string, unknown> = {};
+  for (const f of fields.value) next[f.key] = header.get(f.key);
+  if (JSON.stringify(next) !== JSON.stringify(raw.value)) raw.value = next;
+}
+const stop = here.onDocument(read);
+const first = setTimeout(read, 50);
+read();
+onBeforeUnmount(() => {
+  stop();
+  clearTimeout(first);
+});
+
+function valueOf(f: Property): { value: Value; imputed: boolean } {
+  const v = raw.value ? coerce(raw.value[f.key], f.type) : null;
+  return v === null ? { value: f.default, imputed: f.default !== null } : { value: v, imputed: false };
+}
+function set(f: Property, v: Value) {
+  const header = here.path() === path ? here.header() : null;
+  if (!header) return;
+  header.set({ [f.key]: Array.isArray(v) && !v.length ? null : v });
+  read();
+}
+const settings = () => ctx.openSettings({ section: 'components', kind: 'features', id: ctx.status().id });
+</script>
+
+<template>
+  <p v-if="!raw && fields.length" class="inspector-quiet">{{ S.noHeader }}</p>
+  <template v-else>
+    <div v-for="f in fields" :key="f.key" :class="['inspector-field', 'details-custom', `details-custom-${f.type}`]" :data-testid="`details-field-${f.key}`">
+      <span :title="f.key">{{ f.name }}</span>
+      <FieldInput
+        :kind="f.type"
+        :value="valueOf(f).value"
+        :imputed="valueOf(f).imputed"
+        :options="f.options"
+        :label="f.name"
+        :testid="`details-field-input-${f.key}`"
+        @set="(v) => set(f, v)"
+      />
+    </div>
+    <p v-if="!fields.length" class="inspector-quiet">{{ S.noFields }}</p>
+    <button type="button" class="inspector-link" data-testid="details-fields-settings" @click="settings">{{ S.addFields }}</button>
+  </template>
+</template>
+
+<style>
+.details-custom-checkbox { grid-template-columns: 1fr auto; align-items: center; }
+</style>

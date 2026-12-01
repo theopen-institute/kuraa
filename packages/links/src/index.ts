@@ -13,6 +13,7 @@
 //                GET id?path=   the id a document carries now, or null
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
+//                GET bookmarks, POST bookmarks   the workspace's bookmarks (0200: `.kuraa-bookmarks.yml`), set whole
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
 import { ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -20,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { LinksCache, linksTo } from './linked.js';
 import { anchorNow, HeadingBook, headingsOf, type Heading } from './headings.js';
 import { S } from './strings.js';
+import { PROJECT_BOOKMARKS, readBookmarks, readBookmarksFile, writeBookmarksFile } from './bookmarks.js';
 
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
@@ -86,6 +88,8 @@ export const linksFeature = defineFeature({
   label: S.label,
   description: S.description,
   onByDefault: true,
+  // The workspace's bookmarks (0200), the one file it writes.
+  files: () => [PROJECT_BOOKMARKS],
   open(ctx) {
     const ids = new DocumentIds();
     /** Linked documents' headings, and what they were renamed from, as this device saw them (the aliases kept on it). */
@@ -276,6 +280,26 @@ export const linksFeature = defineFeature({
             const path = query.get('path') ?? '';
             if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
             return { body: { id: (await carriedBy(ctx, path))?.id ?? null } };
+          },
+        },
+        {
+          // The workspace's bookmarks (0200).
+          method: 'GET',
+          path: 'bookmarks',
+          handle: async (): Promise<FeatureResponse> => ({ body: { bookmarks: readBookmarksFile(await ctx.read(PROJECT_BOOKMARKS)) } }),
+        },
+        {
+          // The workspace's bookmarks set, whole (none: the file taken away), and everyone's pages told.
+          method: 'POST',
+          path: 'bookmarks',
+          handle: async ({ body, person }): Promise<FeatureResponse> => {
+            const list = readBookmarks((body as { bookmarks?: unknown } | undefined)?.bookmarks);
+            const was = await ctx.read(PROJECT_BOOKMARKS);
+            if (JSON.stringify(readBookmarksFile(was)) !== JSON.stringify(list) || (was === null) !== !list.length) {
+              await ctx.write(PROJECT_BOOKMARKS, list.length ? writeBookmarksFile(list) : null, { by: person });
+              ctx.tell({ bookmarks: true });
+            }
+            return { body: { bookmarks: list } };
           },
         },
         {

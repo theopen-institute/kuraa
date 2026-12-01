@@ -1,7 +1,7 @@
 // Word counts and document details (docs/decisions/0094-word-counts-and-document-details.md):
 // the open document's words in its ⋯ menu, counted as it opens, and the
 // day's; a target for it set in the Words panel, kept in its header; its
-// details set in the Details panel, kept in its header, its label's colour by
+// details set in the inspector (0200), kept in its header, its label's colour by
 // it in the file tree; its folder's words in Compile, against a book target.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -55,28 +55,30 @@ test('words counted as typed, a document’s target and details kept in its head
   await expect(page.getByTestId('words-panel-count')).toHaveText('7 words');
   await expect.poll(() => readIn(path), { timeout: 10_000 }).toContain('target-words: 1000\n');
 
-  // Its details, from the Details panel (the ⋯ menu): kept in its header; its label's colour by it in the tree.
+  // Its details, in the inspector (the ⋯ menu, 0200): kept in its header; its label's colour by it in the tree.
   await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-details').click();
-  await expect(page.getByTestId('details-panel')).toBeVisible();
+  await page.getByTestId('menu-inspector').click();
+  await expect(page.getByTestId('inspector')).toBeVisible();
   await page.getByTestId('details-synopsis').fill('They come by sea.');
   await page.getByTestId('details-label').click();
   await page.getByTestId('details-label').fill('Chapter');
   await page.getByTestId('details-label').press('Enter');
   await page.getByTestId('details-status').selectOption('First draft');
-  await page.getByTestId('details-keywords').fill('sea, arrival');
-  await page.getByTestId('details-keywords').press('Enter');
+  // Keywords are tags: added on Enter (several, with commas between), each a chip.
+  await page.getByTestId('details-keywords').locator('input').fill('sea, arrival');
+  await page.getByTestId('details-keywords').locator('input').press('Enter');
+  await expect(page.getByTestId('details-keywords-tag')).toHaveText(['sea×', 'arrival×']);
   await expect(page.getByTestId(`mark:label:${path}`)).toBeAttached();
   await expect.poll(() => readIn(path), { timeout: 10_000 }).toMatch(/synopsis: They come by sea\.\n[\s\S]*label: Chapter\n[\s\S]*status: First draft\n[\s\S]*keywords:\n {2}- sea\n {2}- arrival\n/);
-  // A synopsis typed and the panel closed with Esc, the field never left (0136): kept all the same.
+  // A synopsis typed and the inspector closed with Esc, the field never left (0136): kept all the same.
   await page.getByTestId('details-synopsis').fill('They come by sea, at night.');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('details-panel')).toHaveCount(0);
+  await expect(page.getByTestId('inspector')).toHaveCount(0);
   await expect.poll(() => readIn(path), { timeout: 10_000 }).toContain('synopsis: They come by sea, at night.\n');
   // And typed, then another document opened with the field never left (opened with no press of the mouse, which
   // would leave it): kept in the document it was typed for, not the one now open.
   await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-details').click();
+  await page.getByTestId('menu-inspector').click();
   await expect(page.getByTestId('details-synopsis')).toHaveValue('They come by sea, at night.');
   await page.getByTestId('details-synopsis').fill('They come by sea.');
   await page.getByTestId(`file:${folder}/b.md`).dispatchEvent('click');

@@ -2,7 +2,7 @@
 const q = (s: string) => `‘${s}’`;
 
 export const S = {
-  // Bookmarks, in the inspector (0209).
+  // Bookmarks, in the inspector (0210).
   bookmarks: 'Bookmarks',
   projectBookmarks: 'Project bookmarks',
   noBookmarks: 'Nothing bookmarked from this document yet.',

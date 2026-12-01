@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Bookmarks in the inspector (0209): a document's (its header's `bookmarks`) or
+// Bookmarks in the inspector (0210): a document's (its header's `bookmarks`) or
 // the workspace's (`.kuraa-bookmarks.yml`), each a document (its title as it is
 // now, looked up by its id, 0182) or a web page, opened by a click (⌘: in a tab
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's

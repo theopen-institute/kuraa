@@ -758,6 +758,18 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/format-image:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/format-pandoc:
     dependencies:
       '@kuraa/editor-kit':
@@ -891,6 +903,9 @@ importers:
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
+      '@kuraa/format-image':
+        specifier: workspace:*
+        version: link:../format-image
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc

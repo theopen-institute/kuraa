@@ -11,7 +11,7 @@ import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@ku
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
-import type { Json } from '@kuraa/feature-kit';
+import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -38,6 +38,12 @@ const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pd
 export interface FeatureHostOptions {
   /** The client halves the shell passed, by id. */
   clients: () => Record<string, ClientFeature>;
+  /** Each feature's settings for you (0205, part 4: ctx.you): yours, kept where your settings are; else none kept. */
+  you?: {
+    get(feature: string): FeatureSettings;
+    set(feature: string, settings: FeatureSettings | null): void;
+    on(fn: (feature: string) => void): () => void;
+  };
   /** Formats from components' client modules (0196, step 7), added as they are loaded: the app's types follow them. */
   formats?: Ref<Format[]>;
   /** The open workspace's host, and whether it is ready to be asked. */
@@ -94,7 +100,7 @@ type OpenPanel = { feature: string; panel: string; asks: number };
 export type ShownPanel = { active: ActiveFeature; panel: FeaturePanelSpec; asks: number };
 
 const LAYOUT_KEY = 'kuraa:layout';
-/** The inspector open on this device (0209): `feature:panel`, or nothing. */
+/** The inspector open on this device (0210): `feature:panel`, or nothing. */
 const INSPECTOR_KEY = 'kuraa:inspector';
 function readInspector(): OpenPanel | null {
   const v = browserStorage().local.get(INSPECTOR_KEY);
@@ -366,6 +372,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
       return null;
     },
+    youSettings: (feature) => o.you?.get(feature) ?? {},
+    setYouSettings: (feature, settings) => o.you?.set(feature, settings),
+    onYouSettings: (fn) => o.you?.on(fn) ?? (() => undefined),
     order: (folder) => o.order?.(folder) ?? null,
     place: async (path, folder, names) => (await o.place?.(path, folder, names)) ?? false,
     newFile: async (folder) => (await o.newFile?.(folder)) ?? null,
@@ -479,7 +488,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Panels (0082, 0089): one beside the document at a time, and any over it (the Outline).
   const side = shallowRef<OpenPanel | null>(null);
   const over = shallowRef<OpenPanel[]>([]);
-  // The inspector (0209): a column of its own beside the side panel, one at a time, open until closed, and
+  // The inspector (0210): a column of its own beside the side panel, one at a time, open until closed, and
   // remembered on this device (`feature:panel`), so it is there again after a reload or in another workspace.
   const inspector = shallowRef<OpenPanel | null>(readInspector());
   watch(inspector, (open) => {

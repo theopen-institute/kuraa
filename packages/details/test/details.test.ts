@@ -36,7 +36,7 @@ describe('a document’s details (0094)', () => {
     expect(labelColour('Chapter')).toMatch(/^#[0-9a-f]{6}$/);
   });
 
-  it('colour a keyword as the workspace chose (any case), else always the same one for its name (0209)', () => {
+  it('colour a keyword as the workspace chose (any case), else always the same one for its name (0210)', () => {
     const chosen = readKeywordColours({ Harbour: '#8e44ad', bad: 'red; x', '': '#000', night: 3 });
     expect(chosen).toEqual({ Harbour: '#8e44ad' });
     expect(keywordColourOf('harbour', chosen)).toBe('#8e44ad');

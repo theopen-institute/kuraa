@@ -1,4 +1,4 @@
-// The inspector (docs/decisions/0209-the-inspector.md): a column of its own beside
+// The inspector (docs/decisions/0210-the-inspector.md): a column of its own beside
 // the document, opened from the ⋯ menu, open as other documents are opened and
 // after a reload, until it is closed; its sections from the components: the
 // workspace's own fields (a choice, a checkbox's default shown, not written) into

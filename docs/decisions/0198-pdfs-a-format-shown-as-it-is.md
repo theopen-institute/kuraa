@@ -94,4 +94,4 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
 - **Annotations on a PDF.** Decided in [0202](0202-highlights-and-comments-on-pdfs.md): highlights and comments on
   its passages, named by page, quote and place in its text.
 - **Searching a PDF's text**, which pdf.js could read, and the file's own versions in History.
-- **Other shown types**: images, and EPUBs, would fit the same contract.
+- **Other shown types**: images (since [0209](0209-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.

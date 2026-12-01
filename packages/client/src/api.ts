@@ -32,6 +32,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
+  features?: Record<string, Record<string, Json> | null>;
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
@@ -378,6 +380,11 @@ export class HostApi {
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
     const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
     return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+  }
+  /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
+  addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
+    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
+    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }

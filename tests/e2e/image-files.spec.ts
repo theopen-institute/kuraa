@@ -1,0 +1,179 @@
+// Images as files of their own (0209): one in the workspace opens from the file
+// list and is shown (whole, at its own size, zoomed), never edited; images
+// dropped on the file list from the computer are asked about (0108) and added to
+// the folder they were dropped on, the first opened; a document's own image opens
+// from its bar.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
+import { E2E } from './env.js';
+
+/** A PNG of one colour, `width` by `height`. */
+function png(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x5a)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const write = (path: string, bytes: Buffer | string) => {
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), bytes);
+};
+
+async function open(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Viewer&email=viewer%40example.org`);
+  return errors;
+}
+
+/** Files from the computer dragged over a row of the file list and dropped there, as the browser sends them. */
+async function dropFiles(row: Locator, files: { name: string; type: string; bytes: number[] }[]) {
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await row.page().evaluate(({ files, at }) => {
+    const data = new DataTransfer();
+    for (const f of files) data.items.add(new File([new Uint8Array(f.bytes)], f.name, { type: f.type }));
+    const target = document.elementFromPoint(at.x, at.y)!;
+    const fire = (type: string, on: EventTarget) =>
+      on.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, dataTransfer: data }));
+    fire('dragenter', target);
+    fire('dragover', target);
+    fire('dragover', target);
+    fire('drop', target);
+  }, { files, at });
+}
+
+test('an image of the workspace opens from the file list and is shown whole, at its own size and zoomed', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const path = `figures-${tag}/Wide coast.png`;
+  const bytes = png(3000, 200);
+  write(path, bytes);
+  // A document beside it, made before the page is (with no document open, the file list is not told of new files).
+  const note = `figures-${tag}/note.txt`;
+  write(note, 'A note\n');
+  const errors = await open(page);
+
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  // Its own icon (strokes), not the dot of a file the app does not open.
+  await expect(row.locator('svg.file-icon path')).toHaveCount(3);
+  await expect(row).not.toHaveAttribute('title', /does not open/);
+
+  await row.click();
+  const view = page.getByTestId('shown-file').getByTestId('image-file');
+  await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${(bytes.length / 1024).toFixed(1)} KB`);
+  await expect(view.locator('.image-file-title')).toHaveText('Wide coast.png');
+  const img = view.getByTestId('image-file-img');
+  await expect(img).toHaveAttribute('src', /^blob:/);
+  // Whole: fitted to the pane, so smaller than its own size, and nothing to scroll.
+  await expect(view.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'true');
+  const fitted = Number((await view.getByTestId('image-file-zoom').textContent())!.replace('%', ''));
+  expect(fitted).toBeGreaterThan(0);
+  expect(fitted).toBeLessThan(100);
+  const pane = view.getByTestId('image-file-pane');
+  const scrolls = () => pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  expect(await scrolls()).toBe(false);
+
+  // At its own size: 3000 pixels wide, scrolled to.
+  await view.getByTestId('image-file-actual').click();
+  await expect(view.getByTestId('image-file-zoom')).toHaveText('100%');
+  await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).getBoundingClientRect().width)).toBeCloseTo(3000, 0);
+  expect(await scrolls()).toBe(true);
+  // A step larger, then by its keys: − back to its own size, 0 whole again.
+  await view.getByTestId('image-file-in').click();
+  await expect(view.getByTestId('image-file-zoom')).toHaveText('125%');
+  await pane.focus();
+  await page.keyboard.press('-');
+  await expect(view.getByTestId('image-file-zoom')).toHaveText('100%');
+  await page.keyboard.press('0');
+  await expect(view.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view.getByTestId('image-file-zoom')).toHaveText(`${fitted}%`);
+
+  // Shown, not edited: no editor, no document menu; nor a document's settings in its menu.
+  await expect(page.getByTestId('editor')).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
+  await row.click({ button: 'right' });
+  await expect(page.getByTestId('context:rename')).toBeVisible();
+  await expect(page.getByTestId('context:document-settings')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // A document opened in its place, then the image again: drawn again.
+  await page.getByTestId(`file:${note}`).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('shown-file')).toHaveCount(0);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('shown-file').getByTestId('image-file-info')).toContainText('3000 × 200');
+
+  expect(readFileSync(join(E2E.dir, path)).equals(bytes)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('images dropped on a folder of the file list are asked about, added there and opened; other files are said', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `drops-${tag}`;
+  write(`${folder}/index.txt`, 'Pictures go here\n');
+  const errors = await open(page);
+  const folderRow = page.getByTestId(`folder:${folder}`);
+  await expect(folderRow).toBeVisible({ timeout: 15_000 });
+
+  const picture = [...png(40, 30)];
+  await dropFiles(folderRow, [
+    { name: 'Bay at dusk.png', type: 'image/png', bytes: picture },
+    { name: 'Draft.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: [80, 75, 3, 4] },
+  ]);
+  // What is not an image is said, and left.
+  await expect(page.getByText('Draft.docx was left out')).toBeVisible();
+  // The dialog, as for a document's image, without a description: a file of its own keeps none.
+  const dialog = page.getByTestId('add-images');
+  await expect(dialog.getByTestId('add-image')).toHaveCount(1);
+  await expect(dialog.getByTestId('add-image-alt')).toHaveCount(0);
+  await expect(dialog.getByTestId('add-images-total')).toContainText('even if it is deleted later');
+  await expect(dialog.getByTestId('add-images-ok')).toBeEnabled();
+  await dialog.getByTestId('add-images-ok').click();
+  await expect(dialog).toHaveCount(0);
+
+  // Kept in the folder under the name it came with, committed, listed and opened.
+  const path = `${folder}/Bay at dusk.png`;
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await expect(page.getByTestId('shown-file').getByTestId('image-file-info')).toContainText('40 × 30 · PNG');
+  expect(readFileSync(join(E2E.dir, path)).equals(Buffer.from(picture))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a document’s own image opens from its bar in a tab, to be seen whole', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const doc = `pictured-${tag}/report.md`;
+  const picture = png(64, 48);
+  write(`pictured-${tag}/report.md.files/chart.png`, picture);
+  write(doc, '# Report\n\n![The chart](report.md.files/chart.png)\n');
+  const errors = await open(page);
+
+  await page.getByTestId(`file:${doc}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const image = page.getByTestId('editor').getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+  await image.locator('img').click();
+  await image.getByTestId('image-open').click();
+
+  const view = page.getByTestId('shown-file').getByTestId('image-file');
+  await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
+  await expect(view.locator('.image-file-title')).toHaveText('chart.png');
+  // Still the document's: not listed on its own.
+  await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

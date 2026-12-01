@@ -4,7 +4,7 @@
 // every side panel's is; or, for an `over` panel, over the document's top left,
 // all of it the feature's (0089); or, for a `dialog`, in a window over the whole
 // page, modal, its frame the client's and all in it the feature's (0092); or, for the `inspector`, in a column of
-// its own at the right edge, headed as a side panel is (0209). What the panel is told of the open document
+// its own at the right edge, headed as a side panel is (0210). What the panel is told of the open document
 // (it changed, another was opened) goes to whoever the feature asked to be
 // told; each time it is asked for, to whoever listens for that (onAsk).
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';

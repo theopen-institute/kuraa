@@ -8,6 +8,7 @@
 // browser alone (`kuraa:you-here`, through the feature kit's storage, so each person signed in has their own: 0173),
 // applied over yours, and never sent; turned off again, yours applies.
 import { ref, watch } from 'vue';
+import type { FeatureSettings } from '@kuraa/feature-kit';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
 
@@ -25,6 +26,8 @@ export interface YouOptions {
 export type YouKey = keyof YouSettings;
 
 const HERE_KEY = 'kuraa:you-here';
+/** A feature's settings for you, where the hub does not keep your settings: in this browser (0205, part 4). */
+const featureKey = (id: string) => `kuraa:you-feature:${id}`;
 
 /** This device's overrides, as kept. */
 function loadHere(): YouSettings {
@@ -54,6 +57,11 @@ export function useYou(o: YouOptions) {
   /** What was applied last, so that asking again applies only a change. */
   let last = '';
   let asking: HubApi | null = null;
+  /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
+  const featureListeners = new Set<(id: string) => void>();
+  const told = (ids: Iterable<string>) => {
+    for (const id of ids) for (const fn of [...featureListeners]) fn(id);
+  };
 
   function show() {
     const s = { ...yours, ...here.value };
@@ -64,8 +72,24 @@ export function useYou(o: YouOptions) {
   }
 
   function take(s: YouSettings) {
+    // Each feature whose settings for you changed, told.
+    const was = yours.features ?? {};
+    const now = s.features ?? {};
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id] ?? null) !== JSON.stringify(now[id] ?? null));
     yours = s;
     show();
+    told(changed);
+  }
+
+  /** `yours` with a change made here: a feature's settings merged with the others', null taking them away. */
+  function withChange(s: YouSettings, c: YouSettings): YouSettings {
+    const next = { ...s, ...c };
+    if (c.features) {
+      const features = { ...s.features, ...c.features };
+      for (const [id, v] of Object.entries(features)) if (v === null) delete features[id];
+      next.features = features;
+    }
+    return next;
   }
 
   function saveHere() {
@@ -106,12 +130,36 @@ export function useYou(o: YouOptions) {
     const send = without(c, mine);
     const hub = o.hub();
     if (!kept.value || !hub || !Object.keys(send).length) return;
-    yours = { ...yours, ...send };
+    yours = withChange(yours, send);
     last = JSON.stringify({ ...yours, ...here.value });
     void hub.changeYou(send).then((s) => {
       yours = s;
       last = JSON.stringify({ ...yours, ...here.value });
     }, () => undefined);
+  }
+
+  /** A feature's settings for you (ctx.you): the store's where the hub keeps your settings, else this browser's. */
+  function featureSettings(id: string): FeatureSettings {
+    if (kept.value) return (yours.features?.[id] ?? {}) as FeatureSettings;
+    try {
+      const v = JSON.parse(browserStorage().local.get(featureKey(id)) ?? '{}') as unknown;
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as FeatureSettings) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Set a feature's settings for you, whole (null: none), and tell it. */
+  function setFeatureSettings(id: string, settings: FeatureSettings | null): void {
+    if (kept.value) change({ features: { [id]: settings } });
+    else if (settings && Object.keys(settings).length) browserStorage().local.set(featureKey(id), JSON.stringify(settings));
+    else browserStorage().local.remove(featureKey(id));
+    told([id]);
+  }
+
+  function onFeatureSettings(fn: (id: string) => void): () => void {
+    featureListeners.add(fn);
+    return () => featureListeners.delete(fn);
   }
 
   /**
@@ -135,5 +183,5 @@ export function useYou(o: YouOptions) {
 
   watch(() => [o.hub(), o.owner()] as const, () => void load(true), { immediate: true });
 
-  return { kept, here, load, change, setHere };
+  return { kept, here, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings };
 }

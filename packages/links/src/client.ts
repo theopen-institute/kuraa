@@ -50,7 +50,7 @@ async function load(ctx: FeatureClientContext): Promise<void> {
   redraw();
 }
 
-/** What a bookmark shows (0209): a document's title as it is now (by its id, or its path), or a web page's address. */
+/** What a bookmark shows (0210): a document's title as it is now (by its id, or its path), or a web page's address. */
 function shownBookmark(b: string): ShownBookmark {
   const kind = bookmarkKind(b);
   if (kind === 'web') return { text: webText(b), path: null, href: b, missing: false };
@@ -242,12 +242,12 @@ export const linksClient = defineClientFeature({
   },
   // A document given an id when first linked to (its header set by the core, as a change of its own).
   uses: ['documents'],
-  // Bookmarks, the document's and the workspace's, in the inspector (0209).
+  // Bookmarks, the document's and the workspace's, in the inspector (0210).
   contributes: bookmarkSections.map((b) => contribute(SECTIONS, b)),
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
   restoreKeeps: fieldNames(ID_FIELD),
   // Its own, not the writer's to fill in: not listed among the document's fields in Document settings (its
-  // bookmarks too, the inspector's, 0209).
+  // bookmarks too, the inspector's, 0210).
   ownHeaderFields: [...fieldNames(ID_FIELD), BOOKMARKS_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {

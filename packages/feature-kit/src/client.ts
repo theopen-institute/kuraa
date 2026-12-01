@@ -359,6 +359,13 @@ export interface NavigationContext extends FeatureClientContext {
   newFile(folder?: string): Promise<string | null>;
   /** A new folder, its name asked for, in a folder (none: the top level). */
   newFolder(parent?: string): void;
+  /**
+   * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
+   * their own (0209): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
+   * Their paths once added (none: cancelled, or none could be). @since 2.4
+   */
+  addFiles(folder: string, files: File[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */
@@ -439,6 +446,17 @@ export interface FeatureClientContext {
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
   saveSettings(settings: FeatureSettings): Promise<void>;
+  /**
+   * Its settings for you (0205, part 4), apart from the workspace's: yours wherever you are, kept in your settings'
+   * workspace and in step among your computers where the hub keeps your settings, else in this browser. Each feature
+   * its own, merged apart from every other's. `set` replaces them whole (null: none); `onChanged` is told when they
+   * change, here or on another computer of yours. @since 2.3
+   */
+  you: {
+    get(): FeatureSettings;
+    set(settings: FeatureSettings | null): void;
+    onChanged(fn: (settings: FeatureSettings) => void): () => void;
+  };
   /** Say something in passing, as the client shows its notices. */
   notify(text: string, kind?: 'info' | 'warn'): void;
   /** Dialogs in the client's style. */
@@ -557,9 +575,9 @@ export interface FeatureClientContext {
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
-   * has, of a type that opens; it throws otherwise. `compact` (0209: a document's
+   * has, of a type that opens; it throws otherwise. `compact` (0210: a document's
    * notes, in the inspector): smaller, with no page margins and no title line.
-   * (`compact` @since 2.3)
+   * (`compact` @since 2.5)
    */
   mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /**
@@ -574,7 +592,7 @@ export interface FeatureClientContext {
 export interface EmbedOptions {
   /** It was renamed (to this path) or deleted (null): its room is closed. */
   onGone?(to: string | null): void;
-  /** Smaller, with no page margins and no title line (0209: a document's notes, in a narrow column). @since 2.3 */
+  /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). @since 2.5 */
   compact?: boolean;
 }
 
@@ -1104,13 +1122,13 @@ export interface DocumentService {
    */
   setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
   /**
-   * A document's versions, newest first, renames followed (0209: when it was made
-   * and last changed, and by whom), as its history has them. @since 2.3
+   * A document's versions, newest first, renames followed (0210: when it was made
+   * and last changed, and by whom), as its history has them. @since 2.5
    */
   history(path: string): Promise<DocumentVersion[]>;
 }
 
-/** A version of a document, in its history (DocumentService.history). @since 2.3 */
+/** A version of a document, in its history (DocumentService.history). @since 2.5 */
 export interface DocumentVersion {
   /** Its commit. */
   id: string;
@@ -1448,12 +1466,12 @@ export interface FeaturePanel {
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
    *
-   * - `inspector` (0209): a narrow column of its own at the page's right edge,
+   * - `inspector` (0210): a narrow column of its own at the page's right edge,
    *   beside the `side` panel, one at a time, under a heading of the client's;
    *   open until closed, whatever is opened, and remembered on the device (open
    *   again after a reload). A `workspace` one is shown with or without a
    *   document; its `path()`, `header()` and `onDocument` are the open one's.
-   *   @since 2.3
+   *   @since 2.5
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.

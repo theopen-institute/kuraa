@@ -1,4 +1,4 @@
-// The inspector's own sections (0209): the document's notes, its history, and the workspace's notes.
+// The inspector's own sections (0210): the document's notes, its history, and the workspace's notes.
 import { createApp, type Component } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import type { InspectorHere, InspectorSection } from './contract.js';

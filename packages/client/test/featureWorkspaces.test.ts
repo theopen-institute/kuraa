@@ -42,6 +42,7 @@ describe('a feature’s context across workspaces', () => {
     };
     const ctx = {
       onMessage: sub('message'), onPageAlone: sub('alone'), onFilesChange: sub('files'), onContributions: sub('contributions'),
+      you: { get: () => ({}), set: () => undefined, onChanged: sub('you') },
       host: { tools: { onChanged: sub('tools'), list: async () => ({ tools: [] }) } },
       request: async () => null,
     } as unknown as FeatureClientContext;
@@ -50,15 +51,16 @@ describe('a feature’s context across workspaces', () => {
     t.ctx.onPageAlone(() => undefined);
     t.ctx.onFilesChange!(() => undefined);
     t.ctx.onContributions!(() => undefined);
+    t.ctx.you.onChanged(() => undefined);
     const stopTools = t.ctx.host.tools.onChanged(() => undefined);
     // Everything else is the context's own.
     expect(t.ctx.request).toBe(ctx.request);
-    expect([...live].sort()).toEqual(['alone', 'contributions', 'files', 'message', 'tools']);
+    expect([...live].sort()).toEqual(['alone', 'contributions', 'files', 'message', 'tools', 'you']);
     // One the feature stopped itself is not stopped again.
     stopTools();
     stopTools();
     t.undo();
     expect(live.size).toBe(0);
-    expect(stopped).toBe(5);
+    expect(stopped).toBe(6);
   });
 });

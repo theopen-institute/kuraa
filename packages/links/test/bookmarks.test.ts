@@ -1,4 +1,4 @@
-// Bookmarks (0209): what may be one, read from a header or the workspace's file, and written back.
+// Bookmarks (0210): what may be one, read from a header or the workspace's file, and written back.
 import { describe, expect, it } from 'vitest';
 import { bookmarkKind, readBookmarks, readBookmarksFile, typedBookmark, webText, writeBookmarksFile } from '../src/bookmarks.js';
 

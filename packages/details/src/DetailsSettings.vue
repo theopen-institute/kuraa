@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Document details' settings for the workspace (0094, 0209), for everyone in it:
+// Document details' settings for the workspace (0094, 0210), for everyone in it:
 // its statuses; its own fields, every document's (a name, a kind, a choice's
 // choices, a default), kept as a set's properties are (0142); and the colours of
 // its keywords. Each saved as it is changed.

@@ -1,4 +1,5 @@
 // Types shared by both sides of the session layer. No runtime dependencies.
+import type { ChunkOutput } from '@kuraa/run-kit';
 
 /** The name of the shared type that holds the document in every room. */
 export const FRAGMENT = 'doc';
@@ -49,15 +50,8 @@ export type FeatureJson = null | boolean | number | string | FeatureJson[] | { [
 // Running code chunks. The host runs them; every client with the document open
 // sees the same runs and outputs. Outputs are never written into the file.
 
-/** One piece of a chunk's output, in the order it was produced. */
-export type ChunkOutput =
-  | { type: 'text'; text: string }
-  | { type: 'message'; text: string }
-  | { type: 'warning'; text: string }
-  | { type: 'error'; text: string }
-  | { type: 'note'; text: string }
-  | { type: 'image'; mime: string; data: string; width: number; height: number }
-  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
+/** One piece of a chunk's output, in the order it was produced: the run contract's (run-kit), as engines give it. */
+export type { ChunkOutput } from '@kuraa/run-kit';
 
 /**
  * Which chunk a run belongs to. Chunks have no ids in the file, so a client

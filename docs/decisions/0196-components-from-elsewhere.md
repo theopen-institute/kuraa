@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 6 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -395,11 +395,13 @@ Each step is useful alone; later steps assume the earlier ones.
    run time with `--component`; Settings' tabs from what components contribute.
 4. **Themes**, the first declarative kind: values for the page's tokens, light and dark, checked;
    added by the owner for everyone or by a person for themselves.
-5. **A format as one package** with both halves, in a kit, versioned.
-6. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
+5. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
    the example feature built apart from the app from those builds alone.
-7. **Client halves loaded at run time**: the shared modules and import map (its hash allowed by the
-   page's `script-src`), served halves, the e2e test above.
+6. **Halves loaded at run time with what they share**: the page's shared modules and import map (its
+   hash allowed by the page's `script-src`), served client halves, the e2e test above; and the host's
+   own copies of the contracts and ProseMirror given to a component's host half, as the page gives its.
+7. **A format as one package** with both halves, in a kit, versioned (its editor module is a client
+   half: it waits for step 6).
 8. **The desktop app's Components folder** and **Add from a folder…**.
 9. **Closed lists opened**: renderers declare the formats they make (label, extension).
 10. **References and devices moved into their features**: sources and devices reached as services
@@ -512,6 +514,83 @@ guidelines (11).
 - **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
   kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
   host's themes are listed where they are chosen).
+
+**Step 5: the contracts built to be published** (`pnpm build:contracts`). The steps after 4 were put in a new order:
+a format's editor module is a client half, so formats (now step 7) wait for the page to load client halves (step 6),
+which waits for the contracts to be built.
+
+- **`@kuraa/feature-kit` 2.0.0, `@kuraa/run-kit` 1.0.0 and `@kuraa/editor-kit` 0.1.0 build to `dist/`**: their
+  JavaScript with tsup, each entry its own module; their declarations with TypeScript and rollup-plugin-dts
+  (`scripts/contract-types.mjs`), each entry one file. A kit's package version follows its contract's version
+  (editor-kit's waits for formats). `pnpm pack` makes each as it would be published: `dist/` alone, its exports
+  pointing there (`publishConfig`), depending on nothing that is not published. They stay `private` until
+  published (step 11).
+- **What they took from packages that are not published is built into them.** The kernel's types a component
+  names (`DocumentType`, `ParsedDocument`, `SourceMap`, `FileIcon`, a merge's sides and result…) are re-exported
+  by `@kuraa/feature-kit`, and their declarations taken in. The general text format's `createTextType` (a
+  document type for a feature's own files) is given by `@kuraa/feature-kit/host`, so a feature needs no format of
+  its own: the example feature now takes it from there. A chunk's output (`ChunkOutput`) is the run contract's,
+  defined in `@kuraa/run-kit`, which the session takes it from; the run contract no longer depends on the session.
+- **ProseMirror is a peer**: the page's and the host's, one copy, never built into a kit; `editor-kit` is a
+  dependency of `feature-kit`, published too.
+- **The proof** (`outside-component.test.ts`): the example feature's sources copied out of the repository, with
+  the one file its author adds (its host module's default export); typechecked against the contracts as
+  `pnpm pack` makes them and ProseMirror, nothing else, the contracts' own declarations checked as well; built with
+  esbuild, the contracts and ProseMirror left out; named to a host as a package with a manifest, turned on, its
+  route asked. Its first run found the kernel's declarations still imported by relative paths that are not in
+  the package, which tsup's own declaration build left in: hence the two stages.
+- **Not yet**: the host gives a component's host half nothing of its own; the test installs the contracts beside
+  the component, as its author would until then. The host's own copies, as the page's import map gives the
+  page's, are step 6, with it. `@kuraa/feature-ui` is not built yet: it is Vue, and the page's to share (step 6).
+
+**Step 6, the page: client halves loaded, with what the page shares** (`apps/web/shared-modules.ts`).
+
+- **The page shares one copy of each module whose copies must be the same**, as the owner chose (*"share both"*):
+  ProseMirror's model, state, view, transform, commands, keymap, history and input rules (its nodes and plugin
+  keys are compared by identity: a history or a keymap a component made with a copy of its own would not be the
+  editor's); Yjs and y-prosemirror (Yjs breaks with two); Vue; the contracts (`@kuraa/feature-kit`, its `client`,
+  `storage` and `theme`; `@kuraa/editor-kit`); and the look, `@kuraa/feature-ui` (its icons and PDF view).
+- **How**: the app's build leaves each out, importing it by name, and a second build makes each its own module in
+  `shared/` (minified, each leaving the others out so that each is in one module only; where a shared package's
+  own file is itself shared, as `@kuraa/feature-kit/client` takes `./storage.js`, the shared one). Each page
+  (the app's and the sign-in page) has an **import map** first in its head, saying where each is, and the map's
+  hash in its policy's `script-src`: an inline map is a script, and only the app's own run. A shared module's
+  files (pdf.js's worker) are beside it in `shared/`, addressed from it, so they run under the policy as before.
+  The page is as large as before (4.8 MB with `shared/`, 4.7 MB before), and every browser test passes on it.
+- **A package's `client` module is served by the host**, at `/components/<id>/<version>/<file>`: only the files
+  of the folder the module is in, only files (no folder, no dotfile, nothing reached by a link out of it), only
+  of the kinds a page loads, kept by the browser for good (a new version is another address). A hub serves them
+  for every workspace; a host on its own does too. `GET /api/component-clients` lists each component's module.
+- **The page loads each once**, as it opens, from its own origin only (the only scripts its policy lets run):
+  the module's default export a client half or a list of them, taken where its version is served, as any (0189).
+  The app's own client halves, built into the page, come first where both have an id. One that fails to load is
+  said in the console, and the rest go on.
+- **Not in `pnpm dev`**: the dev server serves modules as it finds them, with no import map, so components'
+  client halves load only in a built page (the desktop app, a server's, the browser tests').
+- **The proof** (`component-client.spec.ts`): a feature from a package whose client half is plain JavaScript
+  importing `@kuraa/feature-kit/client` and `prosemirror-state` by name, as a third party's build leaves it,
+  loaded by the page: its ProseMirror plugin is in the editor (so it is the page's ProseMirror), its line at the
+  foot of the document's ⋯ menu; and its files served only as above.
+- **The host's side: its own copies given to components' host halves.** A component's host half imports the
+  contracts and ProseMirror by name too (`@kuraa/feature-kit` and its `host`, `@kuraa/run-kit`, `@kuraa/editor-kit`,
+  `prosemirror-model`, `prosemirror-state`, `prosemirror-transform`: `packages/host/src/shared-modules.json`), and
+  is given the host's own, one copy of each: a document type a component makes is the host's kind of ProseMirror,
+  as the editor's plugins are the page's. Node's resolve hook (`shared-hook.mjs`) gives each by its name.
+  - **Run from source** (`pnpm dev`, a host in a process of its own): the host registers the hook before it loads
+    the first component (`host-shared.ts`), with the copies it uses itself, found as it finds them, or, for one it
+    has only through a contract (editor-kit, prosemirror-state), found from that contract.
+  - **Shipped** (the desktop app, a server): their builds leave the shared modules out of the bundle and carry each
+    beside it as its own file (`shared/`, each leaving the others out: `scripts/host-shared.mjs`), and their entry
+    (`kuraa-desktop.mjs`, `kuraa-host.mjs`, as before, the bundle now beside it as `…-main.mjs`) registers the hook
+    with them before it loads the bundle, so the bundle and every component import the same files. The desktop
+    app's code alone (0145) is every file of that folder but its native addons, so carries them too.
+- **The proof, the host's side** (`outside-component.test.ts`): the example feature built outside the repository,
+  with nothing installed beside it, loaded by a host from source in a process of its own (turned on, its route
+  asked), and by a host bundled as they are shipped and run by plain Node, where a node its document type makes is
+  the bundle's own ProseMirror's (`instanceof`). Building the latter found three things the shipped builds would
+  have met: a module the host has only through a contract (found from there now); a re-export of a shared module
+  within a shared module, which esbuild keeps only at a module's top (said there now); and a shared module with
+  CommonJS in it (run-kit's `which`), which needs `require` defined, as the bundles have it.
 
 ## Answered by the owner
 

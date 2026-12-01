@@ -9,9 +9,9 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
-import { claimKeys, commandHelp, commandsOf, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
+import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
@@ -40,16 +40,18 @@ export interface FeatureHostOptions {
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn'): void;
   ui: EditorUi;
-  openFile(path: string, at?: { from: number; to: number }): void;
+  openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   openMatch(path: string, target: MatchTarget): void;
+  /** What can be done now, by name (0192): the core's and the features'. */
+  commandList?(): PaletteCommand[];
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files?(): NavigationFile[];
   onFilesChange?(fn: () => void): () => void;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
-  showFolder?(folder: string, view?: string): boolean;
+  showFolder?(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /** A feature's page in the main area (0179), and the one shown. */
-  showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean }): boolean;
+  showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
   /** Settings, opened at a place (0183). */
   openSettings?(place: SettingsPlace): void;
@@ -255,7 +257,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       pageAloneListeners.add(fn);
       return () => pageAloneListeners.delete(fn);
     },
-    openFile: (p, at) => o.openFile(p, at),
+    openFile: (p, at, how) => o.openFile(p, at, how),
+    commandList: () => o.commandList?.() ?? [],
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
@@ -263,7 +266,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     explain,
     keyLabel,
     moveFile: (from, to) => o.moveFile(from, to),
-    showFolder: (folder, view) => o.showFolder?.(folder, view) ?? false,
+    showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
     openSettings: (place) => o.openSettings?.(place),
@@ -544,6 +547,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
     return false;
   }
+  /**
+   * Every feature's commands and panels that may be used now, by name (0192: Go to file's, after `>`): a document's and
+   * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
+   */
+  function featureCommandList(): PaletteCommand[] {
+    const doc = o.documentShown();
+    return commands.value
+      .filter((c) => !c.search && (c.about === 'workspace' || doc) && !(c.feature === 'quickopen' && c.panel === 'open'))
+      .map((c) => ({ id: `${c.feature}:${c.id}`, label: c.label, keys: c.keys, group: c.group, run: () => runCommand(c) }));
+  }
   /** A feature's menu entries as lines to draw: a command named by its label, keys and what it does (0091); notes as they are. */
   function menuLines(feature: string, entries: FeatureMenuEntry[]): MenuLine[] {
     return entries.flatMap((e) => menuItem(e, (id) => commands.value.find((c) => c.feature === feature && c.id === id), runCommand) ?? []);
@@ -554,26 +567,38 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
 
   /**
-   * What features add to the open document's ⋯ menu: each feature's lines in a
-   * group of their own, those of features with one heading on the shortcuts
-   * sheet (Preview's and the Outline's) together. Made as the menu opens, each
-   * given the document's live view and header (0094: its words).
+   * What features add to the open document's ⋯ menu (0192): their panels, together under Show, each ticked while it
+   * is open; and the rest, each feature's lines in a group of their own, those of features with one heading on the
+   * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the document's live
+   * view and header (0094: its words).
    */
-  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument): MenuLine[][] {
+  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument): { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] } {
+    const panels: (FeatureMenuItem & { checked: boolean })[] = [];
     const groups = new Map<string, MenuLine[]>();
     for (const f of features.value) {
-      let lines: MenuLine[];
+      let entries: FeatureMenuEntry[];
       try {
-        lines = menuLines(f.feature.id, f.feature.documentMenu?.({ ...f.ctx, path, type, source, ...doc }) ?? []);
+        entries = f.feature.documentMenu?.({ ...f.ctx, path, type, source, ...doc }) ?? [];
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
         continue;
+      }
+      const find = (id: string) => commands.value.find((c) => c.feature === f.feature.id && c.id === id);
+      const lines: MenuLine[] = [];
+      for (const e of entries) {
+        const c = isCommandItem(e) ? find(e.command) : undefined;
+        const line = menuItem(e, find, runCommand);
+        if (!line) continue;
+        // A panel shown with the document (beside it, over it, at its foot) under Show; one that is a dialog, a thing
+        // to do, with the rest.
+        if (c?.panel && !isMenuNote(line) && findPanel(f.feature.id, c.panel)?.place !== 'dialog') panels.push({ ...line, checked: panelOpen(f.feature.id, c.panel) });
+        else lines.push(line);
       }
       if (!lines.length) continue;
       const key = f.feature.helpGroup ?? `feature:${f.feature.id}`;
       groups.set(key, [...(groups.get(key) ?? []), ...lines]);
     }
-    return [...groups.values()];
+    return { panels, groups: [...groups.values()] };
   }
   /** Lines features add to the ⋯ menu's foot, above whether it is saved (0094: its word count). */
   function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument): { text: string; testid?: string; title?: string; run?(): void }[] {
@@ -713,7 +738,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
     layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }

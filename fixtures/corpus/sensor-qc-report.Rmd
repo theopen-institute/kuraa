@@ -92,7 +92,7 @@ $$
 \kappa_{25} = \frac{\kappa_T}{1 + a\,(T - 25)}
 $$
 
-with $a = 0.0191$ per °C. The coefficient was checked against lab
+with $a = 0.0192$ per °C. The coefficient was checked against lab
 measurements of grab samples in July and found adequate.
 
 # Actions

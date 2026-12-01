@@ -389,8 +389,8 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   await note.getByTestId('library-sync').click();
   await expect.poll(() => readFileSync(file, 'utf8')).toContain('Added in Zotero.');
 
-  // Typed here, back in the document: sent to Zotero once committed.
-  await itemPage.getByTestId('item-back').click();
+  // Typed here, back in the document (Back, 0192: the item's page was opened in its place): sent to Zotero once committed.
+  await page.getByTestId('pane-back').click();
   await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
   const added = page.getByTestId('editor').locator('p', { hasText: 'Added in Zotero.' });
   await added.click();
@@ -460,7 +460,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
 });
 
-test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in a tab of its own, how far it has come shown as it comes (0179, 0185)', async ({ page }) => {
+test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -482,7 +482,7 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(page.getByTestId('pdf-view')).toHaveCount(0);
   const asked = PDF_COMING.asked;
 
-  // Asked for: in a tab of its own beside the item's, how far it has come shown as it comes, then drawn by pdf.js.
+  // Asked for: in the item's place (0192), how far it has come shown as it comes, then drawn by pdf.js.
   await item.getByTestId('item-open-pdf').click();
   const file = page.getByTestId('file-page');
   await expect(file.getByTestId('file-progress-text')).toContainText('Fetching from Refs…');
@@ -493,14 +493,20 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Hello from the PDF');
-  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+  await expect(page.getByTestId('tab-strip')).toBeHidden();
 
-  // The item's tab still there: back to it, and the PDF's tab again.
-  await page.getByTestId('tab:The City as a Refuge · An item of your library').click();
+  // Back: the item again.
+  await page.getByTestId('pane-back').click();
   await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
   await expect(file).toHaveCount(0);
 
-  // A document opened: in the item's place, a preview's; the PDF's tab, kept, stays.
+  // ⌘-click (Ctrl elsewhere): the PDF in a tab of its own; the item's tab still there.
+  await item.getByTestId('item-open-pdf').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+  await page.getByTestId('tab:The City as a Refuge · An item of your library').click();
+  await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
+
+  // A document opened: in the item's place; the PDF's tab stays.
   await showView(page, 'files:files');
   await page.getByTestId('file:memo.md').click();
   await expect(item).toHaveCount(0);

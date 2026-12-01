@@ -197,8 +197,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 6px; inset: 4px; transition: inset 0.12s; }
 .drop-zone.left { right: 50%; }
 .drop-zone.right { left: 50%; }
-.drop-zone.up { bottom: 50%; }
-.drop-zone.down { top: 50%; }
 @media (prefers-reduced-motion: reduce) { .drop-zone { transition: none; } }
 
 /* A pane's tabs, along its top (0178): quiet, the one shown marked; the active pane's marked more. */
@@ -211,7 +209,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* The shown tab joins its pane: its strip's line broken under it. */
 .tab.shown::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--surface); }
 .tab-strip.active .tab.shown { box-shadow: inset 0 2px 0 var(--accent); }
-.tab.preview .tab-title { font-style: italic; }
 .tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .file-icon { flex: 0 0 auto; }
 .tab-close { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
@@ -220,6 +217,13 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-strip-split { display: grid; place-items: center; flex: 0 0 auto; width: 34px; padding: 0; border: 0; border-left: 1px solid transparent; background: none; color: var(--muted); }
 .tab-strip-split:hover, .tab-strip-split:focus-visible { color: var(--text); background: var(--selected); }
+/* Two panes (0192): the one worked in marked by a line along its top (its tabs, where it has several, mark it too). */
+.pane-group:not(.alone).active::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 17; background: var(--accent); opacity: 0.7; pointer-events: none; }
+/* Its ×, at its top right beside the ⋯, as the pane is pointed at. */
+.pane-close { position: absolute; top: 8px; right: 48px; z-index: 16; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); font-size: 17px; line-height: 1; opacity: 0; transition: opacity 0.15s; }
+.pane-group:hover .pane-close, .pane-close:focus-visible { opacity: 1; }
+.pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); }
+@media (prefers-reduced-motion: reduce) { .pane-close { transition: none; } }
 .centre-stack, .editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .empty { margin: auto; color: var(--muted); }
 .loading { padding: 24px; color: var(--muted); }
@@ -931,10 +935,24 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 2px 6px; margin-left: -6px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 14px; }
+/* Back and forward in the tab (0192), at its top left, opposite the ⋯; there only while there is somewhere to go. */
+.pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: 2px; }
+.pane-history button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.pane-history button:hover:not(:disabled), .pane-history button:focus-visible { color: var(--text); background: var(--selected); border-color: var(--border); }
+.pane-history button:disabled { opacity: 0.35; cursor: default; }
+/* A folder's view or a page under them: moved over, clear of them. */
+.pane-history ~ .folder-view-pane { padding-left: 58px; }
+/* The way back from a document in a set (0167), beside them. */
+.pane-history ~ .centre-stack .document-crumbs { left: 76px; max-width: calc(100% - 140px); }
+.app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
+.app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
 .document-crumb { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
 .document-crumb:hover { color: var(--text); text-decoration: underline; }
 .app.page-alone .document-crumbs { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-crumbs:hover, .app.page-alone .document-crumbs:focus-within { opacity: 1; }
+/* Conflicts kept in the text (0192), over it: quiet, the way to the next at its right. */
+.conflicts-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 5px 56px; background: var(--warn-soft); border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; }
+.conflicts-bar button { padding: 2px 10px; font-size: 13px; }
 /* The document's ⋯ menu (0072): a menu like any other, its items in groups with a line between. */
 .document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: 13px; }
 .document-menu .menu-item { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 5px; background: none; color: var(--text); text-align: left; padding: 5px 10px 5px 6px; font-size: 13px; }
@@ -942,6 +960,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .document-menu .menu-item:hover:not([data-disabled]), .document-menu .menu-item:focus-visible, .document-menu .menu-item[data-highlighted] { background: var(--selected); outline: none; }
 .document-menu .menu-item[data-disabled] { color: var(--muted); }
 .document-menu .menu-check { flex: 0 0 1em; text-align: center; }
+/* A group's heading (0192: Show, over the panels). */
+.document-menu .menu-heading { margin: 2px 0 0; padding: 3px 10px 2px 26px; color: var(--muted); font-size: 11px; letter-spacing: 0.02em; }
 .document-menu .menu-label { flex: 1; }
 .document-menu .menu-keys { margin-left: 16px; color: var(--muted); font-size: 12px; }
 .document-menu .menu-divider { height: 1px; margin: 4px 6px; background: var(--border); }

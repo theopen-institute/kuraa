@@ -28,8 +28,11 @@ export function draggedOf(data: Record<string | symbol, unknown>): Dragged | nul
   return null;
 }
 
-/** The zone of a pane a point is in: the side it is nearest, where it is near one; else the middle. */
-export function zoneAt(box: DOMRect, x: number, y: number): Side | 'middle' {
+/**
+ * The zone of a pane a point is in: the side it is nearest, of those a new pane may be made at (`sides`: all, unless
+ * said; 0192, the app's: left and right while there is one pane, else none), where it is near one; else the middle.
+ */
+export function zoneAt(box: DOMRect, x: number, y: number, sides: readonly Side[] = ['left', 'right', 'up', 'down']): Side | 'middle' {
   const fx = (x - box.left) / box.width;
   const fy = (y - box.top) / box.height;
   const near = [
@@ -37,8 +40,8 @@ export function zoneAt(box: DOMRect, x: number, y: number): Side | 'middle' {
     { side: 'right' as const, d: 1 - fx },
     { side: 'up' as const, d: fy },
     { side: 'down' as const, d: 1 - fy },
-  ].sort((a, b) => a.d - b.d)[0]!;
-  return near.d < EDGE ? near.side : 'middle';
+  ].filter((n) => sides.includes(n.side)).sort((a, b) => a.d - b.d)[0];
+  return near && near.d < EDGE ? near.side : 'middle';
 }
 
 export interface PaneDrops {
@@ -61,6 +64,8 @@ export function usePaneDrops(o: {
   onStrip(dragged: Dragged, group: string, index: number): void;
   /** Whether a pane has only this tab: dragged onto its own middle, nothing to do. */
   onlyTab(group: string, tab: string): boolean;
+  /** The sides of a pane a new pane may be made at, now (0192); absent, every side. */
+  sides?(): readonly Side[];
 }): PaneDrops {
   const zone = shallowRef<DropZone | null>(null);
   const setZone = (z: DropZone | null) => {
@@ -71,7 +76,7 @@ export function usePaneDrops(o: {
     body(el, group) {
       const at = (input: { clientX: number; clientY: number }, d: Dragged | null): DropZone | null => {
         if (!d) return null;
-        const side = zoneAt(el.getBoundingClientRect(), input.clientX, input.clientY);
+        const side = zoneAt(el.getBoundingClientRect(), input.clientX, input.clientY, o.sides?.());
         // A pane's only tab, dropped back on its middle: nothing.
         if (side === 'middle' && d.kind === 'tab' && d.group === group() && o.onlyTab(d.group, d.tab)) return null;
         return { group: group(), side };

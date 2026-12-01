@@ -68,7 +68,7 @@ async function loadDevices() {
   }
 }
 void loadDevices();
-const stopDevices = ctx.host.devices?.onChange(() => void loadDevices());
+const stopDevices = ctx.host.devices.onChange(() => void loadDevices());
 /** The device a PDF being rendered is to be sent to, once done. */
 let sendAfter: DeviceView | null = null;
 /** What sending says: under way, or where it went. */

@@ -191,6 +191,29 @@ describe('features', () => {
     expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
   });
 
+  it('takes ids from elsewhere, with a publisher: turned on, asked by its routes, its points under its id (0196)', async () => {
+    const SHAPES = extensionPoint<{ shape: string }>('acme.cloud.shapes', 1);
+    const cloud = defineFeature({
+      id: 'acme.cloud',
+      label: 'Cloud',
+      provides: [SHAPES],
+      open: (ctx) => ({
+        routes: [{ method: 'GET', path: 'shapes', handle: () => ({ body: { shapes: ctx.contributions(SHAPES).map((c) => `${c.from}:${c.value.shape}`) } }) }],
+      }),
+    });
+    const stars = defineFeature({ id: 'other-co.stars', label: 'Stars', contributes: [contribute(SHAPES, { shape: 'star' })] });
+    await running.close();
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, cloud, stars] });
+    expect((await turn('acme.cloud', true)).status).toBe(200);
+    expect((await json('/api/features/acme.cloud/shapes')).body).toEqual({ shapes: [] });
+    await turn('other-co.stars', true);
+    expect((await json('/api/features/acme.cloud/shapes')).body).toEqual({ shapes: ['other-co.stars:star'] });
+    // Its choice is kept under its id, as any feature's.
+    expect(JSON.parse(file('.kuraa/features.json')!)).toMatchObject({ 'acme.cloud': { on: true }, 'other-co.stars': { on: true } });
+    // A point under another's id is still refused, publisher or not.
+    expect(() => checkFeatures([{ ...stars, provides: [SHAPES] }])).toThrow(/provides acme\.cloud\.shapes, which is not under its own id/);
+  });
+
   it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0146)', async () => {
     const POINT = extensionPoint<{ hello: string }>('listener.hellos', 1);
     const heard: string[][] = [];
@@ -570,9 +593,11 @@ describe('the feature contract, checked', () => {
   const wrong: [string, unknown, string][] = [
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
     ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
-    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.`],
-    ['an id with capitals', { ...marksFeature, id: 'Marks' }, 'the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter.'],
-    ['no id', { ...marksFeature, id: undefined }, 'a feature needs an id of lower-case letters, digits and dashes, starting with a letter.'],
+    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0.`],
+    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0: it needs a newer Kuraa.`],
+    ['a minor version not a whole number', { ...marksFeature, apiMinor: 1.5 }, 'the feature "marks": its apiMinor is a whole number from 0.'],
+    ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
+    ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['an @ name', { ...marksFeature, names: ['@x'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['the name ..', { ...marksFeature, names: ['..'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],

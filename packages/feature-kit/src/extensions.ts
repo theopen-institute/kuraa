@@ -25,8 +25,12 @@ export interface ExtensionPoint<T = unknown> {
   readonly contribution?: T;
 }
 
-/** A point's id: the offering component's id, a dot, and a name of letters, digits and dashes. */
-export const POINT_ID = /^([a-z][a-z0-9-]{0,40})\.([a-z][a-zA-Z0-9-]{0,40})$/;
+/**
+ * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
+ * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes'. Its component's is all before the
+ * last dot.
+ */
+export const POINT_ID = /^([a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?)\.([a-z][a-zA-Z0-9-]{0,40})$/;
 
 /** A point's token, for its /contract entry: `extensionPoint<RowExtension>('files.rows', 1)`. */
 export function extensionPoint<T>(id: string, version: number): ExtensionPoint<T> {
@@ -56,8 +60,8 @@ export interface Contributed<T> {
 /** How a point is written down where only its name is wanted (Settings, FeatureStatus): `files.rows@1`. */
 export const pointKey = (p: { id: string; version: number }): string => `${p.id}@${p.version}`;
 
-/** The component a point's id names (`files` of `files.rows`). */
-export const pointOwner = (id: string): string => id.slice(0, id.indexOf('.'));
+/** The component a point's id names (`files` of `files.rows`, `acme.wordcloud` of `acme.wordcloud.shapes`). */
+export const pointOwner = (id: string): string => id.slice(0, id.lastIndexOf('.'));
 
 /** What a half of a component says of extension points. */
 export interface Extending {

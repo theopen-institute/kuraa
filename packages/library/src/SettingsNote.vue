@@ -13,13 +13,13 @@ const parts = computed(() => {
   return i < 0 ? null : { before: props.text.slice(0, i), after: props.text.slice(i + S.settingsPlace.length) };
 });
 function go() {
-  props.ctx.openSettings?.({ section: 'components', kind: 'references', ...(props.source ? { id: props.source } : {}) });
+  props.ctx.openSettings({ section: 'components', kind: 'references', ...(props.source ? { id: props.source } : {}) });
 }
 </script>
 
 <template>
   <p class="library-note" data-testid="library-empty">
-    <template v-if="parts && ctx.openSettings">{{ parts.before }}<button type="button" class="library-settings-link" :title="S.settingsPlaceTitle" data-testid="library-open-settings" @click="go">{{ S.settingsPlace }}</button>{{ parts.after }}</template>
+    <template v-if="parts">{{ parts.before }}<button type="button" class="library-settings-link" :title="S.settingsPlaceTitle" data-testid="library-open-settings" @click="go">{{ S.settingsPlace }}</button>{{ parts.after }}</template>
     <template v-else>{{ text }}</template>
   </p>
 </template>

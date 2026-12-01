@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -154,11 +154,12 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];
-    if (feature && feature.apiVersion !== FEATURE_API_VERSION && !saidOtherVersion.has(s.id)) {
+    const other = feature ? otherVersion(feature) : null;
+    if (other !== null && !saidOtherVersion.has(s.id)) {
       saidOtherVersion.add(s.id);
-      console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${String(feature.apiVersion)} of the feature API; this client speaks ${FEATURE_API_VERSION}: not used`);
+      console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${other} of the feature API; this client speaks ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: not used`);
     }
-    if (!feature || feature.apiVersion !== FEATURE_API_VERSION || !inUse(s.id)) continue;
+    if (!feature || other !== null || !inUse(s.id)) continue;
     out.push(contexts.of(feature, s));
   }
   return out;
@@ -177,7 +178,7 @@ export interface FeatureRelations {
   /** Its contributions no feature here can use, and why. */
   passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
   /** The version of the feature API its client half was written for, where it is not this client's (0189): it is not used. */
-  otherVersion: number | null;
+  otherVersion: string | null;
 }
 
 /** `files.rows@1` as a point. */
@@ -221,8 +222,7 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
-    const otherVersion = client && client.apiVersion !== FEATURE_API_VERSION ? client.apiVersion : null;
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion });
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null });
   }
   return out;
 }

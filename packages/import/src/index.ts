@@ -151,7 +151,7 @@ export const importFeature = defineFeature({
             left = plan.left;
           } else if (body.kind === 'source') {
             // Another component's kind (0194): its host half's planner, by the component's id.
-            const planner = (ctx.contributions?.(PLANS) ?? []).find((c) => c.from === body.source)?.value;
+            const planner = ctx.contributions(PLANS).find((c) => c.from === body.source)?.value;
             if (!planner) throw new Refused(409, `${typeof body.source === 'string' ? body.source : 'That component'} is not on here, so this cannot be imported (Settings › Components).`);
             const plan = await planner.plan({ files: s.files, name, convert: (n, b) => ctx.convert(n, b) });
             // A planner that throws is said to have answered nothing (0146): it is logged with its component.

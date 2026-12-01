@@ -20,7 +20,9 @@ import { FRAGMENT, type FeatureJson } from './model.js';
 
 /** The name of one person's map for a feature in a room. */
 export const featureMap = (id: string, person: string) => `feature:${id}:${person}`;
-const MAP = /^feature:([a-z][a-z0-9-]{0,40}):([0-9a-f]{64})$/;
+/** A feature's id (feature-kit's FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196). */
+const ID = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
+const MAP = new RegExp(`^feature:(${ID}):([0-9a-f]{64})$`);
 
 /**
  * Which features each person's map was seeded for, from their file, by their
@@ -28,6 +30,7 @@ const MAP = /^feature:([a-z][a-z0-9-]{0,40}):([0-9a-f]{64})$/;
  * started without a feature (or without a person's device) never empties a file.
  */
 const SEEDED = 'features-seeded';
+const SEEDED_KEY = new RegExp(`^${ID}:([0-9a-f]{64})$`);
 
 /** A room's state for features, and its anchors: what the host reads when it writes a person's file. */
 export interface FeatureView {
@@ -248,7 +251,7 @@ export function whatChanged(ydoc: Y.Doc, update: Uint8Array): { doc: boolean; pe
       else if (name === SEEDED) {
         // A person's maps marked seeded: theirs (their device seeds them).
         for (const key of tr.changed.get(type) ?? []) {
-          const who = typeof key === 'string' ? /^[a-z][a-z0-9-]{0,40}:([0-9a-f]{64})$/.exec(key)?.[1] : undefined;
+          const who = typeof key === 'string' ? SEEDED_KEY.exec(key)?.[1] : undefined;
           if (who) out.people.add(who);
           else out.other = true;
         }

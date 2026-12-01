@@ -12,6 +12,8 @@ function fakeContext(files: Record<string, string>, live: Record<string, string>
     live: async (p: string) => live[p] ?? null,
     typeOf: (p: string) => (/\.md$/.test(p) ? pandocMarkdown : undefined),
     belongsTo: (p: string) => (p.includes('.md.files/') ? p.slice(0, p.indexOf('.md.files/') + 3) : null),
+    // No feature in use says a folder has text of its own.
+    folderText: () => null,
   } as unknown as FeatureContext;
 }
 

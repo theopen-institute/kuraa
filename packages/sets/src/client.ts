@@ -18,8 +18,8 @@ async function make(ctx: FeatureClientContext, folder: string): Promise<void> {
   try {
     await ctx.request('POST', 'set', { folder });
     setKnown(ctx, folder, true);
-    ctx.filesChanged?.();
-    if (!ctx.showFolder?.(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
+    ctx.filesChanged();
+    if (!ctx.showFolder(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
@@ -63,7 +63,7 @@ export const setsClient = defineClientFeature({
           try {
             await ctx.request('DELETE', `set?folder=${encodeURIComponent(folder)}`);
             setKnown(ctx, folder, false);
-            ctx.filesChanged?.();
+            ctx.filesChanged();
           } catch (e) {
             ctx.notify(ctx.explain(e).text, 'warn');
           }

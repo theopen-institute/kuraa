@@ -79,7 +79,7 @@ export function chooseDocument(view: EditorView, ctx: FeatureEditorContext, deps
   const fill = () => {
     const query = field.value;
     const n = ++asking;
-    const options = optionsFor(ctx.files?.() ?? [], query, ctx.path, deps);
+    const options = optionsFor(ctx.files(), query, ctx.path, deps);
     if (options instanceof Promise) {
       show([], S.looking);
       void options.then((o) => {

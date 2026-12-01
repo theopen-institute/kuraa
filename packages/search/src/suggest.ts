@@ -38,11 +38,19 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 /** A value as typed after a key: in quotes where it has a space or a quote. */
 const typed = (v: string) => (/[\s"“”„«»]/.test(v) ? `"${v.replace(/"/g, '')}"` : v);
 
-/** The built-ins, and the fields not named as one, as keys to offer: built-ins first, then fields, most used first. */
-function keys(list: PropertyList): { key: string; detail: string }[] {
-  const named = new Set<string>(BUILT_IN);
+/** What other components add (0218), where the host says (one from before them says nothing). */
+const addedOf = (list: PropertyList) => list.added ?? [];
+
+/**
+ * The built-ins, what other components add (0218) and the fields not named as either, as keys to offer: built-ins
+ * first, then the added, then fields, most used first. `count`: in how many files have an added one.
+ */
+function keys(list: PropertyList): { key: string; detail: string; count?: number }[] {
+  const added = addedOf(list);
+  const named = new Set<string>([...BUILT_IN, ...added.map((a) => a.key)]);
   return [
     ...BUILT_IN.map((k) => ({ key: k, detail: S.builtIn[k] ?? '' })),
+    ...added.map((a) => ({ key: a.key, detail: a.count ? `${a.about} · ${S.files(a.count)}` : a.about, count: a.count })),
     ...list.fields.map((f) => ({ key: named.has(f.key.toLowerCase()) ? `${HEADER_PREFIX}${f.key}` : f.key, detail: S.files(f.count) })),
   ];
 }
@@ -80,7 +88,8 @@ function valuesFor(key: string, list: PropertyList): { value: string; detail: st
       // words, title, and who: typed, not chosen.
       return [];
   }
-  const f = field(key.startsWith(HEADER_PREFIX) ? key.slice(HEADER_PREFIX.length) : key);
+  // Another component's (0218), before a field of the same name (reached as header.<key>).
+  const f = (!key.startsWith(HEADER_PREFIX) && addedOf(list).find((a) => a.key === key.toLowerCase())) || field(key.startsWith(HEADER_PREFIX) ? key.slice(HEADER_PREFIX.length) : key);
   if (!f) return [];
   if (f.kind === 'date') return dates();
   if (f.kind === 'checkbox') return [{ value: 'yes', detail: S.checked }, { value: 'no', detail: S.unchecked }];
@@ -112,7 +121,7 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
       .map((k) => ({ label: `${k.key}:`, detail: k.detail, ...take(`${minus}${k.key}:`, false) }));
   }
   const key = body.slice(0, colon);
-  const known = builtIn(key) !== null || key.startsWith(HEADER_PREFIX) || list.fields.some((f) => f.key.toLowerCase() === key.toLowerCase());
+  const known = builtIn(key) !== null || key.startsWith(HEADER_PREFIX) || [...addedOf(list), ...list.fields].some((f) => f.key.toLowerCase() === key.toLowerCase());
   if (!known) return [];
   const rest = body.slice(colon + 1);
   const op = /^(<=|>=|<|>)/.exec(rest)?.[1] ?? '';
@@ -128,6 +137,7 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
 /** While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested). */
 export function narrowBy(list: PropertyList): Suggestion[] {
   return keys(list)
-    .filter((k) => !(HISTORY as readonly string[]).includes(k.key) || k.key === 'modified' || k.key === 'by')
+    // Of the history, when it last changed and who changed it; another component's property where some file has it.
+    .filter((k) => (!(HISTORY as readonly string[]).includes(k.key) || k.key === 'modified' || k.key === 'by') && k.count !== 0)
     .map((k) => ({ label: `${k.key}:`, detail: k.detail, query: `${k.key}:`, caret: k.key.length + 1 }));
 }

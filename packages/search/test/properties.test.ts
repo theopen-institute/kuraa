@@ -1,7 +1,8 @@
 // Searching by a document's properties (0203): conditions read from a query, and whether a file's facts hold to them.
 import { describe, expect, it } from 'vitest';
+import type { Json } from '@kuraa/feature-kit';
 import type { Property } from '@kuraa/sets/contract';
-import { holds, needsHistory, period, plainFields, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
+import { addedList, holds, needsHistory, period, plainFields, propertyList, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
 
 const known = (key: string) => ['status', 'due', 'label', 'keywords', 'done', 'words', 'Priority'].includes(key);
 const take = (q: string) => takeConditions(q, known);
@@ -215,5 +216,53 @@ describe('what is kept and shown', () => {
 
   it('keeps a header’s fields as plain data', () => {
     expect(plainFields({ due: new Date('2026-11-20T00:00:00Z'), n: 3, tags: ['a', { x: 1 }], map: { a: 1 }, none: null })).toEqual({ due: '2026-11-20', n: 3, tags: ['a'], none: null });
+  });
+});
+
+describe('properties other components add (0218)', () => {
+  const added = (key: string) => (['code', 'comments'].includes(key.toLowerCase()) ? { key: key.toLowerCase(), from: 'annotations' } : null);
+  const takeAdded = (q: string) => takeConditions(q, (k) => k === 'code' || known(k), added);
+  const coded = fact({ fields: { code: 'in the header' }, added: { code: ['Harbour', 'Place'], comments: 3 } });
+  const isAdded = (q: string, f: Fact = coded) => takeAdded(q).conditions.every((c) => holds(f, c, null));
+
+  it('reads their keys before a header field of the same name, saying whose they are', () => {
+    expect(takeAdded('Code:harbour -has:comments header.code:x').conditions).toEqual([
+      { key: 'code', op: ':', value: 'harbour', not: false, from: 'annotations' },
+      { key: 'has', op: ':', value: 'comments', not: true, from: 'annotations' },
+      { key: 'header.code', op: ':', value: 'x', not: false },
+    ]);
+  });
+
+  it('compares the values they give, as a header field’s are', () => {
+    expect(isAdded('code:harbour')).toBe(true);
+    expect(isAdded('code:place')).toBe(true);
+    expect(isAdded('code:harb')).toBe(false);
+    expect(isAdded('comments:>2')).toBe(true);
+    expect(isAdded('comments:1..2')).toBe(false);
+    expect(isAdded('has:comments')).toBe(true);
+    expect(isAdded('-has:comments', fact())).toBe(true);
+    expect(isAdded('header.code:header')).toBe(true);
+    // None given: no value, whatever the header has.
+    expect(isAdded('code:harbour', fact({ fields: { code: 'Harbour' } }))).toBe(false);
+  });
+
+  it('shows a file’s values for them', () => {
+    expect(shownValues(coded, takeAdded('code:harbour comments:>1').conditions, null)).toEqual([
+      { key: 'code', value: 'Harbour, Place' },
+      { key: 'comments', value: '3' },
+    ]);
+  });
+
+  it('lists them with how many files have each and the values in use', () => {
+    const values = new Map<string, { [key: string]: Json }>([['a.md', { code: ['Harbour', 'Place'], comments: 2 }], ['b.md', { code: ['Place'] }], ['c.md', {}]]);
+    expect(addedList([{ key: 'code', from: 'annotations', kind: 'tags', about: 'a code' }, { key: 'comments', from: 'annotations', kind: 'number', about: 'comments' }], values)).toEqual([
+      { key: 'code', from: 'annotations', kind: 'tags', about: 'a code', count: 2, values: [{ value: 'Place', count: 2 }, { value: 'Harbour', count: 1 }] },
+      { key: 'comments', from: 'annotations', kind: 'number', about: 'comments', count: 1, values: [] },
+    ]);
+  });
+
+  it('leaves Kuraa’s own fields out of what is suggested (0207)', () => {
+    const list = propertyList([{ ...fact(), fields: { 'kuraa-document-id': 'k7f3q2', status: 'Done' } }], new Map());
+    expect(list.fields.map((f) => f.key)).toEqual(['status']);
   });
 });

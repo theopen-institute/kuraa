@@ -305,6 +305,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

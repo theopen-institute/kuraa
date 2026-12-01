@@ -88,8 +88,8 @@ one's own would be full access.
 ### 0. One component model, in two tiers
 
 A component is a package that lists what it **contributes**: formats, features' parts, engines,
-environments, tools, syncs, renderers, reference sources, devices, themes, and later templates,
-citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
+environments, tools, syncs, renderers, reference sources, devices, themes, block renderers (§8), and later
+templates, citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
 each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
 shorthands that make such a contribution.
 
@@ -229,6 +229,161 @@ A template package, built and tested with these, is what a third party starts fr
 **The test that the design works**: the example feature built **outside** the repository, from its
 published contracts alone, then added to a running host and used in the browser (an e2e test).
 
+### 7. What Obsidian's plugins showed
+
+Obsidian's plugins were compared with this design. A plugin there is a folder in the vault's
+`.obsidian/plugins/`: a `manifest.json` (its id, name, version, the oldest Obsidian it runs in), one
+`main.js` and perhaps a `styles.css`. It adds what it adds by calling the app from its `onload`, each
+undone when it unloads, and keeps its settings in one `data.json` for each vault. The owner, of what
+follows: *"I like all of your points about what should be adopted and everything you say Obsidian does
+better. Custom rendering for fenced blocks is especially important and may need to be a new,
+fundamental type of component."*
+
+**Where this design differs, and keeps to it.**
+
+- **A vault brings code; a workspace never does.** A vault is one person's, so plugins kept in it, and
+  synced with it, risk that person alone. A workspace is a group's: code it brought would run on
+  everyone's computers (0091).
+- **Obsidian's app is its API; here the contract is.** Plugins there use the app's own objects
+  (`app.vault`, `app.workspace`), and often its undocumented insides, patched at run time: much can be
+  built, and much breaks when the app changes. Here a component has the contracts alone, versioned and
+  checked. What one lacks is a new extension point or service (§5), made cheaply, not a way round the
+  contract.
+- **Calls when loaded, against contributions listed.** What an Obsidian plugin adds is known only once
+  it has run. A component here lists what it contributes, so the core can check it and Settings can say
+  what it does.
+- **The app's version, against the contract's.** A plugin names the oldest Obsidian it runs in
+  (`minAppVersion`); a component names the contracts it was built against (§3).
+- **A theme is CSS there, checked values here** (step 4): a theme's CSS could send text out of a page
+  several people use, or hide its warnings.
+- **Ids from one registry, against ids with a publisher** (§4). Plugins reach each other informally
+  (`app.plugins.plugins[id].api`); components through extension points and services.
+
+**Adopted**, each with the step it is built in:
+
+- **A safe start, and a failed component listed rather than fatal** (with the Components folder, step
+  8). A component that fails to load does not stop the desktop app: it starts, and Settings ›
+  Components lists the component, saying why. And the app can be started **without components from
+  elsewhere** (Obsidian's Restricted mode), offered after a start that failed, so a component that
+  breaks the app cannot keep its owner out of it. A host started from the command line has a flag for
+  the same; a component named there that fails still stops it, as now, since its operator named it.
+- **Adding without restarting** (step 8). **Add from a folder…** loads the component at once, for every
+  workspace, as Obsidian installs a plugin. Removing one, or replacing it with another version, takes
+  effect when the app next starts, unless that proves simple sooner: Node cannot unload a module it has
+  imported (a new version's client half, at a new address, could be replaced).
+- **A manifest that says what a component is** (before step 8 lists components that failed). The
+  manifest gets a `label`, and the host reads the package's own `description`, `author`, `homepage` and
+  `funding`, so Settings, the Components folder and a library, were there one, can show a component
+  without running it. Today a feature's label is in its code (`HostFeature.label`), so one that failed
+  is shown by its id.
+- **The newest version that fits** (with publishing, step 11). A component names the package of each
+  contract it uses as a **peer dependency** (`"@kuraa/feature-kit": "^2.3.0"`), and `check` (§6)
+  refuses one whose peer dependencies and `contracts` disagree. npm's own resolution can then choose,
+  for an older Kuraa, the newest version of a component it can serve, which Obsidian does by hand with
+  each plugin's `versions.json`: what the app needs when it looks for updates later (*Answered by the
+  owner*).
+- **A quick loop for a component's author** (with the template, step 11). A development flag has the
+  host load a component's host half again when its build changes, and the page its client half,
+  without restarting; the template's `dev` script starts a host so. Obsidian's authors have a plugin
+  for this (Hot Reload).
+- **The simple case as small as Obsidian's** (with the template, step 11). A plugin there is a manifest
+  and one file. A component with a client half alone (a panel, a command) is the template's first
+  example: a `package.json` with its manifest, and one module. The host half, a format's two halves and
+  the shared modules are there for whoever needs them.
+- **Guidelines, checked where they can be** (with the template, step 11): what a component's author
+  should do (its id, keys only where free, what it declares it `uses`, saying when it goes on the
+  network), with lint rules in the template for what can be checked; and, were there a library, each
+  version scanned, as Obsidian announced for its plugins in 2026.
+- **More for a theme to set** (step 13). Obsidian's themes have hundreds of the page's variables to
+  set; Kuraa's have 26 colours and 3 fonts. A theme stays checked values, never CSS, but the page gets
+  more tokens: text and heading sizes, spacing, corner radii, line height, the text's width, each used
+  by the page's own stylesheet and kept by the check within a range where nothing is hidden or
+  unreadable.
+- **A shared index of the workspace** (step 14). Obsidian keeps each note's headings, links, tags and
+  properties in one cache (`metadataCache`) that every plugin reads, and much of what its plugins do
+  (queries over notes, maps of links) is built on it. The contracts give a component none: `files()`
+  gives titles, and renders get links resolved (`RenderLinks`). The index is a service (§5): each
+  document's title, headings, links out and in, and header fields, kept up to date as documents change,
+  so that no component parses every document for itself. Blocks that read the workspace (§8) build on
+  it.
+- **Blocks drawn by components**, a kind of their own: §8, step 12.
+
+### 8. Blocks drawn by components: block renderers, a kind of their own
+
+A fenced block whose language a component claims (` ```mermaid `, ` ```vega-lite `, ` ```abc `) is
+shown as what it describes: a diagram, a chart, a tune. Obsidian's plugins do this with one call
+(`registerMarkdownCodeBlockProcessor`), and some of its most used plugins are made so. Named apart from
+the run contract's renderers, which make a whole document into a file: in code a **block renderer**
+(`BlockRenderer`), in Settings › Components **Blocks**.
+
+**Why a kind of its own, not a part of a feature.**
+
+- **It must be seen in three places**: the editor, Preview and every export. A feature reaches the
+  editor alone (its ProseMirror plugins). Preview is a frame that runs nothing (0041), and exports are
+  made by pandoc or R, which only the core reaches. Links reached renders only by the core doing Links'
+  work for it (`RenderLinks`, `linksLuaFilter`), the trouble this decision lists first. So the core has
+  a contribution point for blocks, as it has for formats.
+- **A workspace needs it as it needs a format.** A workspace whose documents have ` ```mermaid ` blocks
+  is not shown as written without it. It is turned on for a workspace as a feature is, and one the
+  host lacks is listed as missing (0201).
+- **It can be trusted further than a feature.** It is given a block's text and answers with what to
+  show; it needs nothing else of the workspace or the person (but see *Blocks that read the
+  workspace*, below).
+
+**What it is.** A component contributes block renderers, each with:
+
+- the languages it claims, by the block's first class (` ```mermaid ` or ` ```{.mermaid} `). A block
+  with a chunk's header (` ```{r} `) is a chunk, an engine's (0011), never a renderer's. Any format
+  whose code blocks have a language (format-pandoc's `languageAttr`) has its blocks drawn;
+- `render(text, { scheme, tokens, width })`, answering with **static output** (SVG, or HTML with no
+  script), or with a message saying what is wrong with the block, shown where the drawing would be, as
+  a chunk's error is.
+
+**What it draws is data, and checked.** Whoever wrote the renderer, its output is checked as a theme
+is, before it is shown or kept: no script, no handlers, nothing fetched from outside it (links within
+it only), no style that reaches beyond it. So it is safe in the editor, in Preview's frame, and in an
+HTML export sent to others. Being data, it is the same in all three places, and can be kept: by
+renderer, its version, the block's text and the scheme.
+
+**Where it is seen.**
+
+- **In the editor**, the drawing in place of the block, its text editable where the block is selected
+  or asked for, drawn again as it is typed (after a pause), in the person's scheme with their theme's
+  tokens.
+- **In Preview and exports**, the host puts each claimed block's drawing into what it gives pandoc or R
+  (an image in the render's folder; the block's text left out unless the block asks to keep it), in the
+  light scheme.
+- **Without it** (a host lacking the component, a workspace with it off, a renderer that failed), a
+  block is shown and exported as its text, as now: nothing written is lost or hidden.
+- **Nothing is stored in the document**: the drawing is made from it, so nothing of it is merged.
+
+**Where it runs: settled when it is built.** A renderer that needs nothing of a page (Graphviz as
+WebAssembly, Vega making SVG) can run anywhere: in the page for the editor, on the host for exports.
+Mermaid, perhaps the most wanted, lays out its text by measuring it in a page, so it needs one. Two
+answers, not yet chosen:
+
+- a renderer is a page's module alone. The page sends what it draws to the host, which keeps it, and a
+  render uses what is kept; a block no page has drawn since it changed is exported as its text, saying
+  so. Simpler, and no browser on a server;
+- or the host can draw without a person's page, in one of its own (the desktop app has a WebView; a
+  server would need a browser). Exports then never wait for someone to have looked.
+
+Mermaid is the test: whichever is chosen must draw it.
+
+**Trust.** A renderer that needs nothing of a page could be the first **sandboxed** kind (§0): given
+text, answering text, in a worker with no network (the page allows no workers now, `worker-src 'none'`;
+it would allow one for this alone), and on the host likewise. One that needs a page (Mermaid) is full
+access, as any component's client half is; what it draws is checked all the same.
+
+**Blocks that read the workspace, later.** A query (Obsidian's Dataview: a table of the notes with a
+field) draws from other documents, not from its text alone. It builds on the shared index (§7, step
+14), is drawn again as what it read changes, and a render records what it read. The first renderers
+draw from the block's text alone.
+
+**Quarto writes some of these as chunks** (` ```{mermaid} `, drawn when it renders). Whether a renderer
+claims those too, so that a Quarto document shows here as it renders there (0088), is settled with the
+first renderer.
+
 ## Steps
 
 Each step is useful alone; later steps assume the earlier ones.
@@ -251,8 +406,18 @@ Each step is useful alone; later steps assume the earlier ones.
     (§5); the core keeps what is the person's (credentials, pairings, and that only the host's own
     person uses them), offered through the context.
 11. **Published**, with the test kit, the template and a reference made from the contracts' comments.
-12. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
-    templates, citation styles and keymaps as declarative kinds.
+12. **Block renderers** (§8): the core's contribution point, drawn in the editor, Preview and exports,
+    what they draw checked; a first renderer, Mermaid's, which settles where renderers run.
+13. **More for a theme to set** (§7): sizes, spacing, corner radii, line height and the text's width
+    as the page's tokens, checked.
+14. **A shared index of the workspace** (§7), a service: each document's title, headings, links and
+    header fields, kept up to date.
+15. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
+    templates, citation styles and keymaps as declarative kinds, blocks that read the workspace.
+
+Steps 8 and 11 also take what §7 adopted for them: the safe start, adding without restarting and the
+manifest's `label` (8); peer dependencies, the author's quick loop, the small first example and the
+guidelines (11).
 
 ## Built
 

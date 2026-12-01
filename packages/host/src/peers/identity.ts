@@ -25,7 +25,7 @@ import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { eventHash, resolve, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
@@ -65,6 +65,46 @@ const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revok
 const MAX_LINK_TOPICS = 32;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
 const GRACE_MS = 3600_000;
+
+/** Add to a list kept under a key: not copied for each (a key may have thousands). */
+function add<T>(lists: Map<string, T[]>, key: string, value: T): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
+/** What a list of records holds, looked up (Identity.keepRecord). */
+interface Held {
+  of: MemberRecord[];
+  sigs: Set<string>;
+  /** Key events by their hash; policy operations by theirs. */
+  events: Set<string>;
+  ops: Set<string>;
+  /** What a device said of itself, by kind and device (records.ts, aboutItself). */
+  about: Map<string, MemberRecord[]>;
+  /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
+  said: Map<string, MemberRecord[]>;
+}
+
+const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
+
+function heldAdd(held: Held, r: MemberRecord): void {
+  held.sigs.add(r.sig);
+  if (r.kind === 'key-event' && r.event) held.events.add(eventHash(r.event));
+  if (r.kind === 'policy') held.ops.add(r.subject);
+  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
+  if (byPerson(r.kind)) add(held.said, saidKey(r), r);
+}
+
+/** No longer held (a record of a kind only the latest of is kept). */
+function heldDrop(held: Held, r: MemberRecord): void {
+  held.sigs.delete(r.sig);
+  const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
+  const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
+  const left = lists?.get(key)?.filter((x) => x !== r);
+  if (lists && left?.length) lists.set(key, left);
+  else lists?.delete(key);
+}
 
 /** The ID of the identity whose log this is (its inception's hash). */
 const person0 = (events: KeyEvent[]) => resolve(events)!.id;
@@ -573,8 +613,9 @@ export class Identity {
     } finally {
       try {
         while (this.pending.changed) {
+          // Written as it is now; those kept while it is written, to a copy (keepRecord adds to the list where it is).
           const list: MemberRecord[] = this.pending.list;
-          this.pending = { list, changed: false };
+          this.pending = { list: [...list], changed: false };
           await this.writeRecords(list);
         }
       } finally {
@@ -629,34 +670,73 @@ export class Identity {
     return best;
   }
 
+  /** The latest record of a kind each device made about itself, by device, in the order the devices first appear. */
+  private latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, MemberRecord> {
+    const best = new Map<string, MemberRecord>();
+    for (const r of list) {
+      if (r.kind !== kind) continue;
+      const now = best.get(r.by);
+      if (!now || r.at > now.at || (r.at === now.at && r.sig > now.sig)) best.set(r.by, r);
+    }
+    return best;
+  }
+
+  /**
+   * What the records kept to (keepRecord) hold, looked up rather than each looked at again for every
+   * record kept (thousands come at once, from anyone, and each event would be hashed again): by
+   * signature, event and operation; what each device last said of itself; what each person said of
+   * each key. For the list it was made from (`of`), kept up to date as keepRecord changes it.
+   */
+  private held: Held | null = null;
+
+  private heldIn(list: MemberRecord[]): Held {
+    if (this.held?.of === list) return this.held;
+    const held: Held = { of: list, sigs: new Set(), events: new Set(), ops: new Set(), about: new Map(), said: new Map() };
+    for (const r of list) heldAdd(held, r);
+    this.held = held;
+    return held;
+  }
+
   /** Keep a record; false if it is not kept (had already, or one that says the same is newer). */
   private async keepRecord(r: MemberRecord): Promise<boolean> {
-    let list = await this.records();
-    if (list.some((x) => x.sig === r.sig)) return false;
+    // The records being taken (batch) changed where they are, not copied for each; else this device's, copied once.
+    const list = this.pending ? this.pending.list : await this.records();
+    const held = this.heldIn(list);
+    if (held.sigs.has(r.sig)) return false;
+    let drop: MemberRecord[] = [];
     if (aboutItself(r.kind)) {
       // Only the latest of what a device says about itself is kept.
-      const now = this.latest(r.kind, r.by, list);
+      const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
+      const now = this.latest(r.kind, r.by, said);
       if (now && (now.at > r.at || (now.at === r.at && now.sig > r.sig))) return false;
-      list = list.filter((x) => !(x.kind === r.kind && x.by === r.by));
+      drop = said;
     }
     // An event of a person's identity, or a policy operation, once, whoever passed it on.
-    if (r.kind === 'key-event' && list.some((x) => x.kind === r.kind && x.event && eventHash(x.event) === eventHash(r.event!))) return false;
-    if (r.kind === 'policy' && list.some((x) => x.kind === r.kind && x.subject === r.subject)) return false;
+    if (r.kind === 'key-event' && held.events.has(eventHash(r.event!))) return false;
+    if (r.kind === 'policy' && held.ops.has(r.subject)) return false;
     // What a person says about a key, once, whoever passed it on (a vouch: the latest): once for
     // each of their identity's keys, so what a key no longer theirs signs never pushes out what theirs did.
     if (byPerson(r.kind)) {
-      const same = list.filter((x) => x.kind === r.kind && x.person === r.person && x.subject === r.subject && x.personKey === r.personKey);
+      const same = held.said.get(saidKey(r)) ?? [];
       // A revocation, once from each of the person's devices (0071): each says the commits it had, and every
       // device keeps them all (cutKeys takes them together), so all judge the key's commits alike.
       if (r.kind === 'revoke-key') {
         if (same.some((x) => x.by === r.by)) return false;
       } else {
         if (same.some((x) => x.at > r.at || (x.at === r.at && x.sig > r.sig))) return false;
-        list = list.filter((x) => !same.includes(x));
+        drop = same;
       }
     }
-    list = [...list, r];
-    if (this.pending) this.pending = { list, changed: true };
+    if (drop.length) {
+      const gone = new Set(drop);
+      let at = 0;
+      for (const x of list) if (!gone.has(x)) list[at++] = x;
+      list.length = at;
+      for (const x of gone) heldDrop(held, x);
+    }
+    list.push(r);
+    heldAdd(held, r);
+    if (this.pending) this.pending.changed = true;
     else await this.writeRecords(list);
     return true;
   }
@@ -674,9 +754,11 @@ export class Identity {
 
   private identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
     const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
+    // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them.
+    const all = resolveAll(events);
     const out = new Map<string, IdentityState>();
     for (const id of new Set(list.filter((r) => r.kind === 'key-event').map((r) => r.subject))) {
-      const state = resolve(events, id);
+      const state = all.get(id);
       if (state) out.set(id, state);
     }
     return out;
@@ -720,8 +802,8 @@ export class Identity {
   } {
     const signsWith = new Map<string, string>();
     const names = new Map<string, string>();
-    for (const by of new Set(list.filter((r) => r.kind === 'signs').map((r) => r.by))) {
-      const latest = this.latest('signs', by, list)!;
+    // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
+    for (const [by, latest] of this.latestEach('signs', list)) {
       signsWith.set(by, latest.subject);
       if (latest.name) names.set(by, latest.name);
     }
@@ -744,8 +826,8 @@ export class Identity {
     const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
     for (const r of list) {
       if (r.kind !== 'vouch' || serverKeys.has(r.subject)) continue;
-      if (counts(r, vouchCounts)) vouches.set(r.subject, [...(vouches.get(r.subject) ?? []), r]);
-      if (ever(r)) once.set(r.subject, [...(once.get(r.subject) ?? []), r]);
+      if (counts(r, vouchCounts)) add(vouches, r.subject, r);
+      if (ever(r)) add(once, r.subject, r);
     }
     // Their latest name: said with the identity's latest key, then the latest said.
     const latestOf = (vs: MemberRecord[]) => {
@@ -772,7 +854,7 @@ export class Identity {
     // Held by a server (0174): marked in a vouch (which the key signed too) or in its own word, whoever's identity
     // signed: only whoever holds the key could make either, and a mark is only ever more restrictive.
     const held = new Map<string, string[][]>();
-    for (const r of list) if (r.kind === 'held') held.set(r.subject, [...(held.get(r.subject) ?? []), r.policyHeads ?? []]);
+    for (const r of list) if (r.kind === 'held') add(held, r.subject, r.policyHeads ?? []);
     for (const r of list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
     return { signsWith, names, personOf, formerly, cut, held };
   }
@@ -1556,7 +1638,9 @@ export class Identity {
   private async takeNow(list: unknown[]): Promise<MemberRecord[]> {
     if (this.unapplied) await this.reconcileNow();
     const known = new Set([...(await this.records()).map((r) => r.sig), ...this.refused]);
-    let waiting = list.map(readRecord).filter((r): r is MemberRecord => !!r && !known.has(r.sig));
+    // Those held already (or refused) passed over before their signatures are checked: every device passes on all it has.
+    const sigOf = (v: unknown) => (typeof v === 'object' && v !== null ? (v as { sig?: unknown }).sig : undefined);
+    let waiting = list.filter((v) => !known.has(sigOf(v) as string)).map(readRecord).filter((r): r is MemberRecord => !!r);
     const taken: MemberRecord[] = [];
     if (!waiting.length) return taken;
     let secret = false;

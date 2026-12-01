@@ -482,10 +482,14 @@ export class PeerLink {
         stream.destroy();
       },
     })!;
+    // One request a channel: protomux delivers a message as often as it is sent, and each request served runs a
+    // process (git upload-pack) or opens a connection (a tunnel), which MAX_STREAMS, counting channels, did not bound.
+    let asked = false;
     const request = channel.addMessage({
       encoding: c.json,
       onmessage: (m) => {
-        if (ask) return void stream.destroy();
+        if (ask || asked) return void stream.destroy();
+        asked = true;
         if (protocol === GIT) {
           const r = m as { service?: unknown; protocol?: unknown };
           // The protocol the other end asks for, as git says it (`version=2`, and the like): passed to nothing else.

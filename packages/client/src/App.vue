@@ -5,7 +5,7 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
 import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
@@ -284,6 +284,7 @@ const fh = useFeatureHost({
 watch(() => status.value?.runner, () => fh.codeChanged());
 const features = fh.features;
 const sidePanel = fh.sidePanel;
+const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
@@ -1564,7 +1565,7 @@ function openLink(href: string, from: string | null = path.value) {
  * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
  */
 const appContext = getCurrentInstance()!.appContext;
-function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string | null): void }): EmbeddedEditorHandle {
+function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
   const id = files.value.find((f) => f.path === p)?.type;
   const t = id ? registry.value.get(id) : undefined;
   if (!t) throw new Error(S.editor.cannotEmbed(p));
@@ -1582,6 +1583,7 @@ function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string
     // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
     writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
     onGone: (to: string | null) => o?.onGone?.(to),
+    compact: !!o?.compact,
     onOpenLink: openLink,
   });
   vnode.appContext = appContext;
@@ -2222,7 +2224,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -2493,6 +2495,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :asks="sidePanel.asks"
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         @close="fh.closePanel(sidePanel.active.feature.id, sidePanel.panel.id)"
+      />
+      <!-- The inspector (0210): a column of its own at the right edge, beside any side panel, open until closed. -->
+      <FeaturePanel
+        v-if="inspectorPanel"
+        :key="`inspector:${inspectorPanel.active.feature.id}:${inspectorPanel.panel.id}`"
+        :active="inspectorPanel.active"
+        :panel="inspectorPanel.panel"
+        :path="path && type && !viewing ? path : null"
+        :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+        :view="() => editor?.view ?? null"
+        :state="() => editor?.featureState(inspectorPanel!.active.feature.id) ?? null"
+        :document="openDocument"
+        :asks="inspectorPanel.asks"
+        :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
+        @close="fh.closePanel(inspectorPanel.active.feature.id, inspectorPanel.panel.id)"
       />
     </div>
 

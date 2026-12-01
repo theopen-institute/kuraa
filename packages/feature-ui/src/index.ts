@@ -1,7 +1,9 @@
 // What components draw with, so that every one looks as the app does (0091):
 // a file's icon, drawn as the core draws it (0023), framework-free here and as a
 // Vue component (`@kuraa/feature-ui/FileIcon.vue`), used by the client and by
-// components alike; and the page's look a component may rely on, said here, as
+// components alike; a header field's value edited as its kind says
+// (`@kuraa/feature-ui/FieldInput.vue`, 0210: a checkbox, text, number, date,
+// choice or tags); and the page's look a component may rely on, said here, as
 // it is part of the contract.
 //
 // The look a component may rely on (the client's style.css defines it):

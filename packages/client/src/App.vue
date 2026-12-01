@@ -15,7 +15,7 @@ import { isComplete, loadSettings, saveSettings, type Settings } from './setting
 import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
-import { useYou } from './you.js';
+import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
@@ -222,6 +222,12 @@ const shownFiles = computed(() => {
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 const fh = useFeatureHost({
   clients: () => props.features,
+  // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
+  you: {
+    get: (feature) => you.featureSettings(feature),
+    set: (feature, settings) => you.setFeatureSettings(feature, settings),
+    on: (fn) => you.onFeatureSettings(fn),
+  },
   api,
   ready,
   person,
@@ -2533,7 +2539,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
-      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: 'name' | 'email' | 'color', on: boolean) => you.setHere(k, on) } : null"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"

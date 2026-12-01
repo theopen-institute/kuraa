@@ -42,6 +42,22 @@ describe('your settings’ file (0205)', () => {
     expect(mergeYouFile('', a, b).text).toBe(mergeYouFile('', b, a).text);
   });
 
+  it('keeps each feature’s settings for you apart, merged apart, taken away by null (part 4)', () => {
+    const base = changeYou('', { features: { words: { target: 500 }, 'acme.cloud': { size: 2 } } }, 1000);
+    expect(readYou(base).features).toEqual({ words: { target: 500 }, 'acme.cloud': { size: 2 } });
+    // Changed on two computers apart: each feature its own setting, so neither change is lost.
+    const here = changeYou(base, { features: { words: { target: 800 } } }, 2000);
+    const there = changeYou(base, { features: { 'acme.cloud': { size: 3 } } }, 3000);
+    expect(readYou(mergeYouFile(base, here, there).text).features).toEqual({ words: { target: 800 }, 'acme.cloud': { size: 3 } });
+    // Taken away: kept as such, so the later of a change and a taking away wins.
+    const gone = changeYou(base, { features: { words: null } }, 4000);
+    expect(readYou(gone).features).toEqual({ 'acme.cloud': { size: 2 } });
+    expect(readYou(mergeYouFile(base, gone, here).text).features?.words).toBeUndefined();
+    // Not a feature's id, not an object, or too large: passed over.
+    const odd = changeYou('', { features: { 'Not An Id': { a: 1 }, words: [1] as unknown as Record<string, unknown>, big: { s: 'x'.repeat(70_000) } } }, 1);
+    expect(readYou(odd).features).toBeUndefined();
+  });
+
   it('keeps settings of kinds it does not know (a newer Kuraa’s), merged the same way', () => {
     const newer = JSON.stringify({ layout: { value: 'wide', at: 5 } });
     const merged = mergeYouFile('', newer, changeYou('', { name: 'Ada' }, 1));

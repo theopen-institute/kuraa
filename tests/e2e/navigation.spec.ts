@@ -94,7 +94,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0180, 0187): by its keys or its icon, the strip alone left, the workspace\'s tile above it, faint until pointed at, kept on reload; the tile makes a new document; an icon or search brings it back', async ({ page }) => {
+test('the sidebar put away (0168, 0190): by its keys or the button at its foot, gone; the core\'s button where that one was brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -104,108 +104,109 @@ test('the sidebar put away (0168, 0180, 0187): by its keys or its icon, the stri
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('editor')).toContainText('The light on the water.');
   const nav = page.getByTestId('sidebar');
-  const strip = page.getByTestId('sidebar-strip');
-  const files = strip.getByTestId('sidebar-view:files:files');
-  const search = strip.getByTestId('sidebar-view:search');
   const tree = page.getByTestId(`file:${path}`);
+  const hide = page.getByTestId('sidebar-hide');
+  const show = page.getByTestId('show-navigation');
   const width = () => nav.evaluate((el) => el.getBoundingClientRect().width);
-  const opacity = () => nav.evaluate((el) => Number(getComputedStyle(el).opacity));
   const centreWidth = () => page.locator('.pane-centre').evaluate((el) => el.getBoundingClientRect().width);
   const before = await centreWidth();
+  // No strip of icons down its left any more.
+  await expect(page.getByTestId('sidebar-strip')).toHaveCount(0);
 
-  // ⌘\ (Ctrl+\) from the page: the sidebar narrow, its strip and the workspace's tile alone (0187), the page wider; no
-  // button of the core's in its place; the cursor still in the page.
+  // The button at the sidebar's foot, at its left: put away, the sidebar gone, the page wider; the core's quiet
+  // button in its place, at the window's lower left.
+  await expect(hide).toHaveAccessibleName('Hide the sidebar');
+  await expect(hide).toHaveAttribute('title', /^Hide the sidebar \(/);
+  const at = (await hide.boundingBox())!;
+  await hide.click();
+  await expect.poll(width).toBeLessThan(2);
+  await expect(tree).toBeHidden();
+  await expect(show).toBeVisible();
+  expect(await centreWidth()).toBeGreaterThan(before + 200);
+  const there = (await show.boundingBox())!;
+  expect(Math.abs(there.x - at.x)).toBeLessThan(2);
+  expect(Math.abs(there.y - at.y)).toBeLessThan(2);
+  await show.click();
+  await expect.poll(width).toBeGreaterThan(200);
+  await expect(tree).toBeVisible();
+  await expect(show).toHaveCount(0);
+
+  // ⌘\ (Ctrl+\) from the page: put away, the cursor still in the page.
   await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
   await page.keyboard.press(`${MOD}+Backslash`);
-  await expect.poll(width).toBeLessThan(50);
-  await expect(tree).toBeHidden();
-  await expect(page.getByTestId('workspace-name')).toHaveCount(0);
-  await expect(page.getByTestId('new-menu')).toHaveCount(0);
-  const tile = page.getByTestId('workspace-tile');
-  await expect(tile).toBeVisible();
-  await expect(tile.locator('.workspace-tile-initial')).toHaveText(/^\S$/u);
-  await expect(files).toBeVisible();
-  await expect(page.getByTestId('show-navigation')).toHaveCount(0);
-  expect(await centreWidth()).toBeGreaterThan(before + 200);
+  await expect.poll(width).toBeLessThan(2);
   await page.keyboard.press('End');
   await page.keyboard.type(' Still here.');
   await expect(page.getByTestId('editor')).toContainText('The light on the water. Still here.');
-  // Faint until pointed at.
-  await page.mouse.move(600, 300);
-  await expect.poll(opacity).toBeLessThan(0.5);
-  await files.hover();
-  await expect.poll(opacity).toBe(1);
-  // The workspace's tile (0187): its initial, ＋ when pointed at; the light on its corner unseen while connected.
-  await expect(tile.locator('.workspace-tile-plus')).toBeHidden();
-  await expect(page.getByTestId('status')).toContainText('Connected');
-  await expect(tile.locator('.dot')).toBeHidden();
-  await tile.hover();
-  await expect(tile.locator('.workspace-tile-plus')).toBeVisible();
-  await expect(tile.locator('.workspace-tile-initial')).toBeHidden();
-  // Clicked: a new document, the cursor in its title, the sidebar still away.
-  await tile.click();
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
-  await expect(page.getByTestId('editor')).not.toContainText('The light on the water.');
-  expect(await width()).toBeLessThan(50);
 
-  // Kept for you on reload; an icon clicked shows it again, at its view.
+  // Kept for you on reload; ⌘\ shows it again.
   await page.reload();
-  await expect(tile).toBeVisible();
-  await expect.poll(width).toBeLessThan(50);
-  await search.click();
+  await expect(show).toBeVisible();
+  await expect.poll(width).toBeLessThan(2);
+  await page.getByTestId('editor').click();
+  await page.keyboard.press(`${MOD}+Backslash`);
   await expect.poll(width).toBeGreaterThan(200);
-  await expect(search).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('search-input')).toBeVisible();
-  await expect(page.getByTestId('workspace-name')).toBeVisible();
-
-  // The icon of the view shown, clicked, puts it away (0176); the files' icon, clicked then, shows it at the files.
-  await search.click();
-  await expect.poll(width).toBeLessThan(50);
-  await files.click();
-  await expect.poll(width).toBeGreaterThan(200);
-  await expect(tree).toBeVisible();
 
   // Search asked for while it is away (⇧⌘F): the sidebar back, the cursor in the search field.
   await page.keyboard.press(`${MOD}+Backslash`);
-  await expect.poll(width).toBeLessThan(50);
+  await expect.poll(width).toBeLessThan(2);
   await page.keyboard.press(`${MOD}+Shift+F`);
   await expect.poll(width).toBeGreaterThan(200);
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the strip down the sidebar\'s left (0176): the views and Search, one at a time, by click or arrow keys, kept on reload', async ({ page }) => {
+test('the sidebar\'s views (0190): the files with a quiet bar, Search from its magnifier, the other views from the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
+  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
-  const path = `strip-${id}.md`;
-  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Strip ${id}\n` }) })).status).toBe(201);
+  const path = `views-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Views ${id}\n` }) })).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
-  const strip = page.getByTestId('sidebar-strip');
-  const files = strip.getByTestId('sidebar-view:files:files');
-  const search = strip.getByTestId('sidebar-view:search');
-  // The file tree first, Search after it; the file tree shown.
-  // Then the other components' views: the Library (0177) and Devices (0181), on by default.
-  await expect(strip.getByRole('tab')).toHaveCount(4);
-  await expect(strip.getByRole('tab').nth(0)).toHaveAccessibleName('Files');
-  await expect(strip.getByRole('tab').nth(1)).toHaveAccessibleName('Search');
-  await expect(strip.getByRole('tab').nth(2)).toHaveAccessibleName('Library');
-  await expect(strip.getByRole('tab').nth(3)).toHaveAccessibleName('Devices');
-  await expect(files).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
+  const tree = page.getByTestId(`file:${path}`);
+  const bar = page.getByTestId('sidebar-bar');
+  const magnifier = page.getByTestId('sidebar-search');
+  const back = page.getByTestId('sidebar-back');
+  const name = page.getByTestId('workspace-name');
+  // The files: above them, their name and the magnifier, at the bar's right.
+  await expect(tree).toBeVisible();
+  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
+  await expect(magnifier).toHaveAccessibleName('Search');
+  await expect(magnifier).toHaveAttribute('title', /^Search \(/);
+  const barBox = (await bar.boundingBox())!;
+  const magBox = (await magnifier.boundingBox())!;
+  expect(barBox.x + barBox.width - (magBox.x + magBox.width)).toBeLessThan(16);
+  await expect(back).toHaveCount(0);
+  const workspace = await name.textContent();
+
+  // The magnifier: Search in the files' place, the cursor in its field; ‹ back to the files.
+  await magnifier.click();
+  await expect(page.getByTestId('search-input')).toBeFocused();
+  await expect(tree).toBeHidden();
+  await back.click();
+  await expect(tree).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
-  // A click: Search, its field in the files' place.
-  await search.click();
-  await expect(search).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('search-input')).toBeVisible();
-  await expect(page.getByTestId(`file:${path}`)).toBeHidden();
-  // ↑ and ↓ go from one to the next, showing it.
-  await search.focus();
-  await page.keyboard.press('ArrowUp');
-  await expect(files).toHaveAttribute('aria-selected', 'true');
-  await expect(files).toBeFocused();
-  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
-  await page.keyboard.press('ArrowDown');
-  await expect(search).toBeFocused();
-  await expect(page.getByTestId('search-input')).toBeVisible();
+  // The workspaces' menu: the workspaces, and apart below them, the other views (the Library, 0177; Devices, 0181).
+  await page.getByTestId('workspace-switcher').click();
+  const menu = page.getByTestId('context-menu');
+  const library = menu.getByTestId('sidebar-view:library:library');
+  const devices = menu.getByTestId('sidebar-view:devices:devices');
+  await expect(library).toHaveText('Library');
+  await expect(devices).toHaveText('Devices');
+  const items = await menu.locator('[data-testid]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
+  const lastWorkspace = Math.max(...items.map((t, i) => (t.startsWith('workspace:') ? i : -1)));
+  expect(lastWorkspace).toBeGreaterThanOrEqual(0);
+  expect(items.indexOf('sidebar-view:library:library')).toBeGreaterThan(lastWorkspace);
+  // The one ✓ is the open workspace's.
+  await expect(menu.getByText('✓')).toHaveCount(1);
+  await library.click();
+  await expect(page.getByTestId('library-view')).toBeVisible();
+  await expect(tree).toBeHidden();
+  // Which view, in the bar; which workspace, still in the header.
+  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Library');
+  await expect(back).toHaveAttribute('title', /^Back to Files \(/);
+  await expect(name).toHaveText(workspace!);
+  await expect(magnifier).toHaveCount(0);
 
   // Kept for this workspace on reload.
   // The file list slow to come after the reload (a busy computer): ⇧⌘E below, before it comes, still puts the focus in the files.
@@ -214,52 +215,41 @@ test('the strip down the sidebar\'s left (0176): the views and Search, one at a 
     await r.continue();
   });
   await page.reload();
-  await expect(page.getByTestId('sidebar-view:search')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('search-input')).toBeVisible();
+  await expect(page.getByTestId('library-view')).toBeVisible();
+  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Library');
 
-  // Its keys: ⇧⌘E (Ctrl+Shift+E) the files, the focus in them; named in the icon's tooltip.
-  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await expect(files).toHaveAttribute('title', /^Files \(/);
+  // The files' keys: ⇧⌘E (Ctrl+Shift+E), the focus in them.
   await page.getByTestId('editor').click();
   await page.keyboard.press(`${MOD}+Shift+E`);
-  await expect(files).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await expect(tree).toBeVisible();
   await expect(page.locator('.sidebar-files [role="treeitem"][tabindex="0"]')).toBeFocused();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
-  // The icon of the view shown, clicked: the sidebar put away (0168), narrow (0180); its keys show it again, at that view.
-  const nav = page.getByTestId('sidebar');
-  await files.click();
-  await expect(nav).toHaveClass(/\bnarrow\b/);
-  await expect(page.getByTestId(`file:${path}`)).toBeHidden();
-  await page.keyboard.press(`${MOD}+Shift+E`);
-  await expect(nav).not.toHaveClass(/\bnarrow\b/);
-  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
-  // As ⇧⌘F does Search's.
-  await page.getByTestId('sidebar-view:search').click();
-  await page.getByTestId('sidebar-view:search').click();
-  await expect(nav).toHaveClass(/\bnarrow\b/);
-  await page.keyboard.press(`${MOD}+Shift+F`);
-  await expect(nav).not.toHaveClass(/\bnarrow\b/);
-  await expect(page.getByTestId('search-input')).toBeFocused();
+  // Devices from the menu; ‹ back to the files.
+  await page.getByTestId('workspace-switcher').click();
+  await page.getByTestId('sidebar-view:devices:devices').click();
+  await expect(page.getByTestId('devices-view')).toBeVisible();
+  await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Devices');
+  await back.click();
+  await expect(tree).toBeVisible();
 });
 
-test('Settings at the foot of the strip, not in ＋\'s menu (0186): opened at the workspace, with the sidebar shown or put away', async ({ page }) => {
-  const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0190): opened at the workspace', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
-  const strip = page.getByTestId('sidebar-strip');
+  await page.reload();
+  const nav = page.getByTestId('sidebar');
   const settings = page.getByTestId('sidebar-settings');
   await expect(settings).toBeVisible();
   await expect(settings).toHaveAccessibleName('Settings');
-  // Not one of the views' tabs, and below them, at the strip's foot.
-  await expect(strip.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
-  const last = strip.getByRole('tab').last();
-  const tabBottom = await last.evaluate((el) => el.getBoundingClientRect().bottom);
-  const settingsTop = await settings.evaluate((el) => el.getBoundingClientRect().top);
-  const stripBottom = await strip.evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(settingsTop).toBeGreaterThan(tabBottom + 100);
-  expect(stripBottom - settingsTop).toBeLessThan(60);
+  // At the foot, to the right of the button that puts the sidebar away.
+  const box = (await settings.boundingBox())!;
+  const hide = (await page.getByTestId('sidebar-hide').boundingBox())!;
+  const navBox = (await nav.boundingBox())!;
+  expect(Math.abs(box.y - hide.y)).toBeLessThan(2);
+  expect(box.x).toBeGreaterThan(hide.x + 100);
+  expect(navBox.x + navBox.width - (box.x + box.width)).toBeLessThan(16);
+  expect(navBox.y + navBox.height - (box.y + box.height)).toBeLessThan(16);
 
   // ＋'s menu is for making: no Settings in it.
   await page.getByTestId('new-menu-more').click();
@@ -272,18 +262,6 @@ test('Settings at the foot of the strip, not in ＋\'s menu (0186): opened at th
   await expect(page.getByTestId('settings-tab-workspace')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
-
-  // Put away: still there, and it opens Settings without bringing the sidebar back.
-  await page.locator('body').click({ position: { x: 600, y: 300 } });
-  await page.keyboard.press(`${MOD}+Backslash`);
-  const width = () => page.getByTestId('sidebar').evaluate((el) => el.getBoundingClientRect().width);
-  await expect.poll(width).toBeLessThan(50);
-  await settings.click();
-  await expect(page.getByTestId('settings-window')).toBeVisible();
-  await page.keyboard.press('Escape');
-  expect(await width()).toBeLessThan(50);
-  await page.keyboard.press(`${MOD}+Backslash`);
-  await expect.poll(width).toBeGreaterThan(200);
 });
 
 test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by the arrow keys too, kept on reload, a double click its first width again', async ({ page }) => {

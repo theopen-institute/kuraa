@@ -4,7 +4,7 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -15,7 +15,7 @@ import { connectionLabel, S } from './strings.js';
 export interface NavigationApp {
   workspace(): ReturnType<LayoutContext['workspace']>;
   connection(): ConnectionInfo;
-  workspaceMenu(at: HTMLElement): void;
+  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
   settings(): void;
   newMenu(at: HTMLElement): void;
   newMenuOpen(): boolean;
@@ -91,7 +91,7 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     workspace: () => app.workspace(),
     connection: () => app.connection(),
     onChange: (fn) => events.layout.add(fn),
-    workspaceMenu: (at) => app.workspaceMenu(at),
+    workspaceMenu: (at, more) => app.workspaceMenu(at, more),
     settings: () => app.settings(),
     newMenu: (at) => app.newMenu(at),
     newMenuOpen: () => app.newMenuOpen(),

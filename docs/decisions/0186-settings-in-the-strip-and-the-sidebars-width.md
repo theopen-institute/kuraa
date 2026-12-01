@@ -1,6 +1,6 @@
 # 0186 · Settings in the strip, and the sidebar's width
 
-**Status: built.** Settings moves from ＋'s menu to an icon of its own at the foot of the sidebar's
+**Status: built; ⚙ moved by [0190](0190-the-sidebar-without-its-strip.md)** to the sidebar's foot, at its right (the strip gone); the width as decided here. Settings moves from ＋'s menu to an icon of its own at the foot of the sidebar's
 strip, and the sidebar is made wider or narrower by dragging its edge. It revises
 [0156](0156-the-sidebars-header.md) (Settings at the foot of ＋'s menu, the header having no ⚙ of
 its own) and [0176](0176-the-sidebars-strip-of-views.md) (the strip drawn only with more than one

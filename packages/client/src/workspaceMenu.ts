@@ -6,6 +6,8 @@
 // (0101). Workspace settings are not here but at the foot of ＋'s menu (0156).
 // Apart below them, where the host allows it, Add a workspace… (a new one, one
 // joined from an invite link, or a folder opened); with none open, Settings….
+// The layout's own items (0190: the sidebar's other views) are added below
+// these, apart, where it is opened (App.vue).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 import type { HubWorkspace } from './api.js';

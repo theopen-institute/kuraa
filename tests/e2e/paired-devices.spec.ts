@@ -16,6 +16,7 @@ import { originOf } from '../../packages/host/src/devices.js';
 import { lineText, pdfText } from '../../packages/host/src/pdf-text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
+import { showView } from './sidebar.js';
 
 const CODE = 'abcdefgh';
 const TOKEN = 'tablet-pairing-not-for-pages';
@@ -332,7 +333,7 @@ test('the Devices view in the strip: what was sent with its marks, a notebook br
   expect(SENT.length).toBeGreaterThan(0);
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
-  await page.getByTestId('sidebar-view:devices:devices').click();
+  await showView(page, 'devices:devices');
   const view = page.getByTestId('devices-view');
   const tablet = view.getByTestId('device:tablet');
   await expect(tablet.getByTestId('devices-account')).toHaveText('Paired with ana@example.org');

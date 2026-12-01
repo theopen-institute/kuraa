@@ -1,6 +1,6 @@
 # 0180 · The sidebar put away to its strip
 
-**Status: built; the light above the strip revised by
+**Status: superseded by [0190](0190-the-sidebar-without-its-strip.md)** (no strip: put away, the sidebar is gone, and the core's quiet button at the window's lower left brings it back; `FeatureLayout.narrow` stays in the contract). **Before that, built; the light above the strip revised by
 [0187](0187-the-workspaces-tile.md) (the workspace's tile, a new document when clicked).** Put away, the sidebar is no longer gone: its strip of icons stays down the left
 edge, the connection's light above it, faint until pointed at. It revises
 [0168](0168-the-sidebar-put-away.md) (the column gone, a quiet button where it was, a button in the

@@ -111,7 +111,7 @@ describe('host', () => {
     expect((await fetch(running.url + '/api/workspace')).status).toBe(401);
     const ws = await (await api('/api/workspace')).json();
     expect(ws.branch).toBe('main');
-    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf']);
+    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image']);
     const tree = await (await api('/api/tree')).json();
     expect(tree.files).toContainEqual({ path: 'notes.md', type: 'pandoc-markdown', title: 'Field notes' });
   });
@@ -492,7 +492,7 @@ describe('workspace helpers', () => {
       try {
         expect(git(dir, 'log', '--format=%s')).toBe('Initialise workspace');
         // Made a workspace, it is named, by its folder's name (0061).
-        expect(git(dir, 'ls-files')).toBe('.kuraa/workspace.json\nnotes.md');
+        expect(git(dir, 'ls-files')).toBe('.kuraa/format.json\n.kuraa/workspace.json\nnotes.md');
         const res = await fetch(`${running.url}/api/tree`, { headers: { authorization: `Bearer ${running.token}` } });
         expect(res.status).toBe(200);
         const info = await (await fetch(`${running.url}/api/workspace`, { headers: { authorization: `Bearer ${running.token}` } })).json();

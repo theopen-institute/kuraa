@@ -1,6 +1,6 @@
 # 0104 · Components: a tab for each kind
 
-*Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, designed): the kinds become subheadings within a tab for each tier, Host, Workspace and You.*
+*Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, built): the kinds are subheadings within a tab for each tier, Host, Workspace and You.*
 
 **Status: built.** Changes how Settings › Components shows its kinds
 ([0095](0095-components-in-one-table.md)): one kind at a time, a tab for each, in place of one table of

@@ -6,9 +6,15 @@
 // format's view module). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
 // over it, to select and copy. Zoom: out, in, and to the width.
+//
+// With `places` (0202), places in it are named as offsets in its text
+// (pdfText.ts): the passage selected is said (`selection`), passages are marked
+// over its pages (`marks`: highlights, comments' passages), a mark clicked is
+// said (`mark`), and a place is brought into view (`reveal`).
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from './pdfText.js';
 
 /** What it says. */
 const S = {
@@ -22,17 +28,39 @@ const S = {
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-const props = defineProps<{ blob: Blob; title: string }>();
+const props = defineProps<{ blob: Blob; title: string; places?: boolean; marks?: PdfMark[]; place?: unknown }>();
+const emit = defineEmits<{
+  /** Its text, read (with `places`): what places in it are counted in. */
+  ready: [text: PdfText];
+  /** The passage selected in it, once a selection is made; null once there is none. */
+  selection: [selection: PdfSelection | null];
+  /** A mark clicked, and where it is on the screen. */
+  mark: [id: string, rect: DOMRect];
+  /** Where it is being read (0214): as it is scrolled or zoomed, a moment after. */
+  place: [place: PdfPlace];
+}>();
+
+type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>;
 
 const box = useTemplateRef<HTMLElement>('box');
 const pages = ref(0);
-const zoom = ref<number | null>(null); // null: to the width
+/** Where it was left (0214), to open there: its zoom from the start, its page once laid out. */
+const start = pdfPlaceOf(props.place);
+const zoom = ref<number | null>(start?.zoom ?? null); // null: to the width
 const failed = ref<string | null>(null);
 let pdf: PDFDocumentProxy | null = null;
 let task: PDFDocumentLoadingTask | null = null;
 let observer: IntersectionObserver | null = null;
 let drawn = new Set<number>();
 let gone = false;
+/** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
+let contents: TextContent[] = [];
+let model: PdfText | null = null;
+/** Its pages' labels, where it has them (with `places`). */
+let labels: string[] | null = null;
+/** Its pages laid out the first time: a place is brought into view (`reveal`) once they are, asked before or after. */
+let laidOut!: () => void;
+const laid = new Promise<void>((resolve) => (laidOut = resolve));
 
 /** The scale a page is drawn at: the zoom chosen, else as wide as the view. */
 async function scaleOf(n: number): Promise<number> {
@@ -42,10 +70,12 @@ async function scaleOf(n: number): Promise<number> {
   return Math.max(0.25, width / page.getViewport({ scale: 1 }).width);
 }
 
-/** The pages' places, each as tall as it will be, drawn once seen. */
-async function lay() {
+/** The pages' places, each as tall as it will be, drawn once seen; then, given a place, scrolled to it. */
+async function lay(to: PdfPlace | null = null) {
   if (!pdf || !box.value) return;
+  laying = true;
   drawn = new Set();
+  drawing.clear();
   observer?.disconnect();
   box.value.replaceChildren();
   observer = new IntersectionObserver((seen) => {
@@ -64,13 +94,66 @@ async function lay() {
     box.value.append(slot);
     observer.observe(slot);
   }
+  if (to) goTo(to);
+  laying = false;
 }
 
-async function draw(n: number) {
-  if (!pdf || drawn.has(n) || !box.value) return;
+/** While pages are laid out, where it is is not said (it would be the top, before it is scrolled to where it was). */
+let laying = false;
+/** Where a page's top is in the scrolled box. */
+const topOf = (slot: HTMLElement) => slot.getBoundingClientRect().top - box.value!.getBoundingClientRect().top + box.value!.scrollTop;
+
+/** Where it is being read: the page at the top of the view, and how far down it. */
+function placeNow(): PdfPlace | null {
+  if (!box.value || !pdf) return null;
+  const top = box.value.scrollTop;
+  const slots = [...box.value.querySelectorAll<HTMLElement>('.pdf-page')];
+  const slot = slots.filter((s) => topOf(s) <= top + 1).pop() ?? slots[0];
+  if (!slot) return null;
+  const at = Math.min(1, Math.max(0, (top - topOf(slot)) / Math.max(1, slot.offsetHeight)));
+  return { page: Number(slot.dataset.page), at: Math.round(at * 1000) / 1000, zoom: zoom.value };
+}
+
+function goTo(p: PdfPlace) {
+  const slot = slotOf(Math.min(p.page, pdf?.numPages ?? 1));
+  if (!slot || !box.value) return;
+  box.value.scrollTop = topOf(slot) + p.at * slot.offsetHeight;
+}
+
+let saying: ReturnType<typeof setTimeout> | undefined;
+/** Scrolled: where it is said a moment after it stops. */
+function scrolled() {
+  if (laying) return;
+  clearTimeout(saying);
+  saying = setTimeout(sayPlace, 250);
+}
+function sayPlace() {
+  clearTimeout(saying);
+  saying = undefined;
+  const p = placeNow();
+  if (p && !gone) emit('place', p);
+}
+/** Left (closed, reloaded) while a place waits to be said: said at once, before whoever keeps it writes it down. */
+const sayWaiting = () => {
+  if (saying !== undefined) sayPlace();
+};
+
+const slotOf = (n: number) => box.value?.querySelector<HTMLElement>(`[data-page="${n}"]`) ?? null;
+
+/** Pages being drawn, by number: what waits for one (`reveal`) waits for this. */
+const drawing = new Map<number, Promise<void>>();
+
+function draw(n: number): Promise<void> {
+  if (!pdf || drawn.has(n) || !box.value) return drawing.get(n) ?? Promise.resolve();
   drawn.add(n);
-  const slot = box.value.querySelector<HTMLElement>(`[data-page="${n}"]`);
-  if (!slot) return;
+  const done = drawPage(n);
+  drawing.set(n, done);
+  return done;
+}
+
+async function drawPage(n: number) {
+  const slot = slotOf(n);
+  if (!slot || !pdf) return;
   const page = await pdf.getPage(n);
   const scale = await scaleOf(n);
   const vp = page.getViewport({ scale });
@@ -83,29 +166,198 @@ async function draw(n: number) {
   const text = document.createElement('div');
   text.className = 'textLayer';
   text.style.setProperty('--total-scale-factor', String(scale));
-  slot.replaceChildren(canvas, text);
+  // Marks are under the text, so that it is still selected over them.
+  const marks = document.createElement('div');
+  marks.className = 'pdf-marks';
+  slot.replaceChildren(canvas, marks, text);
   try {
     await page.render({ canvas, viewport: page.getViewport({ scale: scale * ratio }) }).promise;
-    await new TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render();
+    const layer = new TextLayer({ textContentSource: contents[n - 1] ?? page.streamTextContent(), container: text, viewport: vp });
+    await layer.render();
+    // Each span where its item is in the text: what a selection is read by, and marks drawn at.
+    const at = model?.pages[n - 1]?.items;
+    if (at) layer.textDivs.forEach((span, i) => {
+      if (at[i] !== undefined) span.dataset.o = String(at[i]);
+    });
+    drawMarks(n);
   } catch (e) {
     if (!gone) console.error('[kuraa] a page of a PDF could not be drawn', e);
   }
 }
 
+/** The spans of the text drawn over pages, each with where it starts in the text. */
+const spansOf = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('.textLayer span[data-o]')];
+
+/** A page's marks drawn again: each passage's lines, as boxes in its maker's colour. */
+function drawMarks(n: number) {
+  const slot = slotOf(n);
+  const layer = slot?.querySelector<HTMLElement>('.pdf-marks');
+  const page = model?.pages[n - 1];
+  if (!slot || !layer || !page) return;
+  layer.replaceChildren();
+  const marks = (props.marks ?? []).filter((m) => m.from < page.end && m.to > page.start && m.to > m.from);
+  if (!marks.length) return;
+  const origin = slot.getBoundingClientRect();
+  const spans = spansOf(slot);
+  const range = document.createRange();
+  for (const m of marks) {
+    for (const span of spans) {
+      const o = Number(span.dataset.o);
+      const node = span.firstChild;
+      const len = node?.textContent?.length ?? 0;
+      const a = Math.max(m.from, o);
+      const b = Math.min(m.to, o + len);
+      if (!node || a >= b) continue;
+      range.setStart(node, a - o);
+      range.setEnd(node, b - o);
+      for (const r of range.getClientRects()) {
+        if (!r.width || !r.height) continue;
+        const el = document.createElement('div');
+        el.className = `pdf-mark${m.kind === 'comment' ? ' pdf-mark-comment' : ''}`;
+        el.dataset.mark = m.id;
+        el.dataset.testid = `pdf-mark:${m.id}`;
+        el.style.left = `${r.left - origin.left}px`;
+        el.style.top = `${r.top - origin.top}px`;
+        el.style.width = `${r.width}px`;
+        el.style.height = `${r.height}px`;
+        el.style.setProperty('--mark', m.color);
+        if (m.title) el.title = m.title;
+        layer.append(el);
+      }
+    }
+  }
+}
+
+watch(() => props.marks, () => {
+  for (const n of drawn) drawMarks(n);
+});
+
+/** Where a selection's ends are in the text: from the spans it covers. Null where it covers none. */
+function placesOf(r: Range): { from: number; to: number } | null {
+  if (!box.value) return null;
+  const spans = spansOf(box.value).filter((s) => r.intersectsNode(s));
+  if (!spans.length) return null;
+  const at = (span: HTMLElement, node: Node, offset: number, end: boolean) => {
+    const o = Number(span.dataset.o);
+    const len = span.textContent?.length ?? 0;
+    if (node.nodeType === Node.TEXT_NODE && span.contains(node)) return o + offset;
+    if (node === span) return o + (offset > 0 ? len : 0);
+    return end ? o + len : o;
+  };
+  const from = at(spans[0]!, r.startContainer, r.startOffset, false);
+  const to = at(spans[spans.length - 1]!, r.endContainer, r.endOffset, true);
+  return to > from ? { from, to } : null;
+}
+
+let said: PdfSelection | null = null;
+function say(s: PdfSelection | null) {
+  if (!s && !said) return;
+  said = s;
+  emit('selection', s);
+}
+
+/** A selection made (the pointer let go, a key): said, by its places; a click with none, on a mark: that mark said. */
+function selected(e: Event) {
+  if (!props.places || !box.value) return;
+  const point = e instanceof PointerEvent || e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : null;
+  // Once the click has settled the selection.
+  setTimeout(() => {
+    const sel = window.getSelection();
+    const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (r && !r.collapsed && box.value?.contains(r.commonAncestorContainer)) {
+      const at = placesOf(r);
+      say(at ? { ...at, rect: r.getBoundingClientRect() } : null);
+      return;
+    }
+    say(null);
+    if (!point || !box.value) return;
+    const hit = [...box.value.querySelectorAll<HTMLElement>('.pdf-mark')].find((el) => {
+      const b = el.getBoundingClientRect();
+      return point.x >= b.left && point.x <= b.right && point.y >= b.top && point.y <= b.bottom;
+    });
+    if (hit?.dataset.mark) emit('mark', hit.dataset.mark, hit.getBoundingClientRect());
+  });
+}
+
+/** The selection gone (clicked away, or emptied): said. */
+function selectionChanged() {
+  if (!said) return;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || sel.getRangeAt(0).collapsed) say(null);
+}
+
+/** Bring a place in the text into view: its page, then its line once the page is drawn. */
+async function reveal(from: number) {
+  if (!model) return;
+  await laid;
+  if (gone) return;
+  const n = pageAt(model, from);
+  const slot = slotOf(n);
+  if (!slot) return;
+  slot.scrollIntoView({ block: 'start' });
+  await draw(n);
+  const span = spansOf(slot).filter((s) => Number(s.dataset.o) <= from).pop();
+  span?.scrollIntoView({ block: 'center' });
+}
+
+function clearSelection() {
+  window.getSelection()?.removeAllRanges();
+  say(null);
+}
+
+/** Where a mark is on the screen (its first line), while it is drawn; else null. */
+function markRect(id: string): DOMRect | null {
+  const el = [...(box.value?.querySelectorAll<HTMLElement>('.pdf-mark') ?? [])].find((m) => m.dataset.mark === id);
+  return el ? el.getBoundingClientRect() : null;
+}
+
+/** How the page a place is on is numbered in the PDF (its page labels: 'xii', '12'), where it says; else null (0215). */
+function pageLabel(offset: number): string | null {
+  if (!model || !labels) return null;
+  return labels[pageAt(model, offset) - 1]?.trim() || null;
+}
+
+defineExpose({ reveal, clearSelection, markRect, pageLabel });
+
 onMounted(async () => {
+  document.addEventListener('selectionchange', selectionChanged);
+  // Capturing, so before the page's own listeners on leaving.
+  window.addEventListener('pagehide', sayWaiting, { capture: true });
   try {
     task = getDocument({ data: new Uint8Array(await props.blob.arrayBuffer()), enableXfa: false });
     pdf = await task.promise;
     if (gone) return void task.destroy();
+    if (props.places) {
+      const doc = pdf;
+      contents = await Promise.all(Array.from({ length: doc.numPages }, async (_, i) => (await doc.getPage(i + 1)).getTextContent()));
+      if (gone) return;
+      model = pdfTextOf(contents.map((c) => ({ items: c.items as { str?: string; hasEOL?: boolean }[] })));
+      // How its pages are numbered, where it says (0215: a quotation's locator): read before it is said to be ready.
+      labels = await doc.getPageLabels().catch(() => null);
+      if (gone) return;
+      emit('ready', model);
+    }
     pages.value = pdf.numPages;
-    await lay();
+    await lay(start);
+    laidOut();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
 });
-watch(zoom, () => void lay());
+// Zoomed: laid out again, at the same place on the same page, and that said.
+watch(zoom, () => {
+  const was = placeNow();
+  void lay(was ? { ...was, zoom: zoom.value } : null).then(() => {
+    const p = placeNow();
+    if (p && !gone) emit('place', p);
+  });
+});
 onBeforeUnmount(() => {
+  sayWaiting();
   gone = true;
+  clearTimeout(saying);
+  window.removeEventListener('pagehide', sayWaiting, { capture: true });
+  document.removeEventListener('selectionchange', selectionChanged);
   observer?.disconnect();
   void task?.destroy();
 });
@@ -126,7 +378,7 @@ const step = (by: number) => {
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
     </div>
     <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
-    <div ref="box" class="pdf-pages" />
+    <div ref="box" class="pdf-pages" @pointerup="selected" @keyup="selected" @scroll.passive="scrolled" />
   </div>
 </template>
 
@@ -139,6 +391,10 @@ const step = (by: number) => {
 .pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .pdf-page canvas { display: block; }
+/* Marks over the page (0202): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */
+.pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.pdf-page .pdf-mark { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
+.pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
 /* pdf.js's text layer, as its own viewer has it: the text over each page, clear, to select and copy. */
 .pdf-page .textLayer { color-scheme: only light; position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
 .pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }

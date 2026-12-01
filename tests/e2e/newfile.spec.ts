@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
-const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
+const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(`/?token=${E2E.token}&name=Maker&email=make%40example.org`);
@@ -164,7 +164,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await plus.click({ button: 'right' });
   // With what features add for the top level (0116): Compile… of the whole workspace, Import…. Settings is not in it
   // (0186: the strip's ⚙). A document set is made from a folder's menu (0156).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Add images…', 'Compile…', 'Import…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);
@@ -174,7 +174,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const space = page.getByTestId('tree-space');
   await space.scrollIntoViewIfNeeded();
   await space.click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Compile…', 'Import…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Add images…', 'Compile…', 'Import…']);
   await page.keyboard.press('Escape');
   await plus.click({ button: 'right' });
   await page.getByTestId('context:new-folder').click();
@@ -379,6 +379,9 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(title).toBeFocused();
   await done;
+  // What the page kept of its panes, said with the test's results: what a reload finds, if it does not find the tab.
+  const kept = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.includes('kuraa:layout'))));
+  await test.info().attach('panes kept before the reload', { body: JSON.stringify(kept, null, 2), contentType: 'application/json' });
   await page.reload();
   gone();
   await page.unrouteAll({ behavior: 'ignoreErrors' });

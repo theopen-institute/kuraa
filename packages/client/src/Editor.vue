@@ -5,11 +5,12 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, type FeatureEditor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, FILE_DRAG, type FeatureEditor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
+import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { DELIBERATE_EDIT, type FormatEditor, type Spelling } from '@kuraa/editor-kit';
@@ -100,6 +101,8 @@ const emit = defineEmits<{
   carryTaken: [];
   /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
   openLink: [href: string];
+  /** A file of the workspace to open, by its path (0209: an image the document shows). */
+  openFile: [path: string];
   /** A tool (TeX) is being downloaded, changed or removed: whoever shows tools asks again. */
   toolsChanged: [];
   /** It went to the first conflict, as asked. */
@@ -511,7 +514,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
     const references = workspaceReferences(api, () => user.value);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage) });
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // Features (0082): each given the room's state for it, where the room was started with it (else nothing it does here would be kept).
     const stops: (() => void)[] = [];
@@ -725,6 +728,34 @@ function onScrolled() {
   placeTimer = setTimeout(tellPlace, 250);
 }
 onMounted(() => scroller.value?.addEventListener('scroll', onScrolled, { passive: true }));
+
+// A file dragged from the file list and dropped on the text with ⌥ held: put in the document as its format says (0209:
+// an image shown there). Taken around the text, not on it: a document dropped so is the links component's, on the text
+// itself (0182), and only the innermost place that takes a drop acts. Without ⌥ the pane opens it (0178).
+/** The command putting in the file a drag carries, at `at`; null where none would (not a file, or nothing here for it). */
+function fileInsert(data: Record<string | symbol, unknown>, at?: number) {
+  if (data.kind !== FILE_DRAG || typeof data.path !== 'string' || data.path.endsWith('/') || data.path === props.path) return null;
+  const v = view.value;
+  if (!v || v.isDestroyed || !v.editable || props.showSource) return null;
+  return commands.insertFile?.(data.path, at) ?? null;
+}
+let stopFileDrops: (() => void) | null = null;
+onMounted(() => {
+  if (!mount.value) return;
+  stopFileDrops = dropTargetForElements({
+    element: mount.value,
+    canDrop: ({ source, input }) => input.altKey && fileInsert(source.data) !== null,
+    getDropEffect: () => 'link',
+    onDrop: ({ source, location }) => {
+      const v = view.value;
+      if (!v) return;
+      const at = v.posAtCoords({ left: location.current.input.clientX, top: location.current.input.clientY });
+      const insert = fileInsert(source.data, at?.pos);
+      if (insert?.(v.state, v.dispatch, v)) v.focus();
+    },
+  });
+});
+onBeforeUnmount(() => stopFileDrops?.());
 onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScrolled);
   // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
@@ -896,7 +927,7 @@ function openFind() {
   return true;
 }
 /** Run a command the format offers by name; false if it has none, or it did not apply. */
-function command(name: keyof FormatCommands): boolean {
+function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   const v = view.value;
   const c = commands[name];
   if (!v || !c || props.showSource) return false;

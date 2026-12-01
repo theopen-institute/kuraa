@@ -1,5 +1,7 @@
 # 0094 · Word counts and document details
 
+*Since [0210](0210-the-inspector.md):* a document's details are sections of the inspector, a column beside the document that stays open; **Details…** in the ⋯ menu is **Inspector**; keywords are coloured tags.
+
 **Status: built.** Two components, `@kuraa/words` and `@kuraa/details`, both on by default, and
 what the core gives them.
 

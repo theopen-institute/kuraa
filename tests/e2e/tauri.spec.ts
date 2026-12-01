@@ -183,7 +183,8 @@ test('closing the window quits, saying so, with the last edits saved (0131)', as
     await openNotes(app);
     await typeAtEnd(app, 'Light rain', ' Typed just before closing.');
     await expect.poll(() => read(dir), { timeout: 10_000 }).toContain('Typed just before closing.');
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Initial');
+    // Not committed yet (the host's own commit as it opens the folder, 0208, aside): closing commits it.
+    expect(git(dir, 'show', 'HEAD:notes.md')).not.toContain('Typed just before closing.');
     // The window closed (its close button), not Quit: the app quits all the same, the window saying so meanwhile.
     await app.close();
   } finally {
@@ -569,7 +570,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
   const runOn = async (app: Launched) => {
     await openSettings(app);
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     const on = await app.waitFor<{ on: boolean }>(inPage(`const c = $t('pref-run'); return c ? { on: c.checked } : false;`));
     await pressEscape(app);
     return on.on;
@@ -581,7 +582,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     // Settings… (⌥⌘,) in the app's menu: the client's window, in the page.
     await app.menu('preferences');
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     await app.waitFor(inPage(`const c = $t('pref-run'); if (!c) return false; if (c.checked) c.click(); return true;`));
     // The hub opens the workspaces again with them (writing and committing first), and the page reloads.
     await click(app, 'settings-close');

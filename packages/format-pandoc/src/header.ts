@@ -4,8 +4,8 @@
 // a document's details and target). Setting fields changes only those named;
 // the rest of the header (comments, order, how each is written) and the
 // document after it stay as they were.
-import { Document, isMap, parseDocument } from 'yaml';
-import type { DocumentHeaderFields } from '@kuraa/kernel';
+import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import { formerFieldName, type DocumentHeaderFields } from '@kuraa/kernel';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;
 
@@ -38,8 +38,22 @@ export function withHeaderFields(text: string, fields: Record<string, unknown>):
   if (parsed.errors.length) throw new Error(`The document's header is not valid YAML: ${parsed.errors[0]!.message.split('\n')[0]}`);
   if (parsed.contents !== null && !isMap(parsed.contents)) throw new Error('The document’s header is not a set of fields');
   const doc = parsed.contents ? parsed : new Document({});
+  const gone = (value: unknown) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
+  // A field Kuraa keeps for itself written by its name now, its name before 0207 taken away (`writingFields`): renamed
+  // where it is, so the header reads as it did.
+  const done = new Set<string>();
   for (const [key, value] of Object.entries(fields)) {
-    if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) doc.delete(key);
+    const former = formerFieldName(key);
+    if (!former || gone(value) || !(former in fields) || !gone(fields[former]) || doc.has(key) || !isMap(doc.contents)) continue;
+    const pair = doc.contents.items.find((p) => (isScalar(p.key) ? p.key.value : p.key) === former);
+    if (!pair) continue;
+    pair.key = doc.createNode(key);
+    pair.value = doc.createNode(value);
+    done.add(key).add(former);
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    if (done.has(key)) continue;
+    if (gone(value)) doc.delete(key);
     else doc.set(key, value);
   }
   const map = doc.contents;

@@ -56,17 +56,20 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('decided as it starts');
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
-    await expect(switches.getByTestId('column:host')).toHaveCount(0);
+    await expect(switches.getByTestId('components-formats').getByTestId('column:host')).toHaveCount(0);
     // One kind at a time, a tab each (0104); the arrow keys move between them.
-    await page.getByTestId('kind:formats').press('ArrowRight');
-    await expect(page.getByTestId('kind:features')).toBeFocused();
-    await expect(page.getByTestId('kind:features')).toHaveAttribute('aria-selected', 'true');
+    // A tab for each tier (0201, step 1b), the owner's opened at Host; the arrow keys move between them.
+    await expect(page.getByTestId('tier:host')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('tier:host').press('ArrowRight');
+    await expect(page.getByTestId('tier:workspace')).toBeFocused();
+    await expect(page.getByTestId('tier:workspace')).toHaveAttribute('aria-selected', 'true');
     // Its owner's columns for features (0201): Workspace and You, as anyone's; no Host column.
-    await expect(page.getByTestId('column:host')).toHaveCount(0);
-    await expect(page.getByTestId('column:workspace')).toBeVisible();
-    await expect(page.getByTestId('column:you')).toBeVisible();
-    await page.getByTestId('kind:engines').click();
-    await expect(page.getByTestId('column:host')).toHaveText(/This computer/);
+    await expect(page.getByTestId('components-features').getByTestId('column:host')).toHaveCount(0);
+    await expect(page.getByTestId('components-features').getByTestId('column:workspace')).toBeVisible();
+    await page.getByTestId('tier:you').click();
+    await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();
+    await page.getByTestId('tier:host').click();
+    await expect(page.getByTestId('components-run').getByTestId('column:host')).toHaveText(/This computer/);
     await expect(switches.getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
     await expect(switches.getByTestId('pref-environments')).not.toBeEmpty();
     await page.getByTestId('settings-tab-host').click();

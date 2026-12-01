@@ -20,6 +20,8 @@
     "@kuraa/import": "workspace:*",
     "@kuraa/import-notion": "workspace:*",
     "@kuraa/import-obsidian": "workspace:*",
+    "@kuraa/inspector": "workspace:*",
+    "@kuraa/theme-editor": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
     "@kuraa/onetext": "workspace:*",
@@ -30,6 +32,7 @@
     "@kuraa/sets": "workspace:*",
     "@kuraa/sidebar": "workspace:*",
     "@kuraa/subdocuments": "workspace:*",
+    "@kuraa/templates": "workspace:*",
     "@kuraa/words": "workspace:*"
   }
 }

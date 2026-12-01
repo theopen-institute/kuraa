@@ -10,7 +10,8 @@
 // a key the bibliography does not have is marked. Below the document's own
 // entries, the picker offers the reference libraries of whoever types (0177:
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
-import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type ReferenceMatch } from '@kuraa/editor-kit';
+import { DELIBERATE_EDIT, REFERENCE_DRAG_TYPE, type EditorContext, type Quotation, type ReferenceMatch } from '@kuraa/editor-kit';
+import { writeQuotation } from './quotation.js';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
@@ -35,6 +36,8 @@ export class Bibliography {
   files: string[] = [];
   private listeners = new Set<() => void>();
   private source = '';
+  /** What of the header bears on the bibliography (the files it names, the references in it), as last read. */
+  private bears = '';
   private readAt = 0;
   private loading: Promise<void> | null = null;
 
@@ -45,24 +48,35 @@ export class Bibliography {
     return () => this.listeners.delete(fn);
   }
 
-  /** Read the header's bibliography again if it changed, or (with `stale`) if it was read longer ago than that. */
+  /**
+   * Read the header's bibliography again if what of it bears on the bibliography changed, or (with `stale`) if it was
+   * read longer ago than that. Only that: the title is in the header too, and typing it read every file again at
+   * each key (`.kuraa/references.json` asked of the host each time).
+   */
   refresh(doc: PMNode, staleMs = Infinity): Promise<void> {
     const header = doc.firstChild?.type.name === 'front_matter' ? doc.firstChild.textContent : '';
-    if (header === this.source && Date.now() - this.readAt < staleMs) return this.loading ?? Promise.resolve();
+    const fresh = Date.now() - this.readAt < staleMs;
+    if (header === this.source && fresh) return this.loading ?? Promise.resolve();
+    let meta: unknown = null;
+    try {
+      meta = header ? parseYaml(header) : null;
+    } catch {
+      // A header being typed: as it was until it reads again.
+      if (fresh) return this.loading ?? Promise.resolve();
+    }
     this.source = header;
+    const bears = JSON.stringify([bibliographyPaths(meta), headerReferences(meta)]);
+    if (bears === this.bears && fresh && this.readAt) return this.loading ?? Promise.resolve();
+    this.bears = bears;
     this.readAt = Date.now();
-    const load = this.load(header);
+    const load = this.load(meta, bears);
     this.loading = load.finally(() => {
       if (this.loading === load) this.loading = null;
     });
     return this.loading;
   }
 
-  private async load(header: string): Promise<void> {
-    let meta: unknown = null;
-    try {
-      meta = header ? parseYaml(header) : null;
-    } catch { /* a header being typed: nothing to read yet */ }
+  private async load(meta: unknown, bears: string): Promise<void> {
     const inline = headerReferences(meta);
     let loaded = inline.length > 0;
     const files = this.ctx.files;
@@ -76,7 +90,7 @@ export class Bibliography {
     };
     const [own = [], ...theirs] = files && this.ctx.path ? await Promise.all([WORKSPACE_BIBLIOGRAPHY, ...named].map(read)) : [];
     const entries: BibEntry[] = [...own, ...inline, ...theirs.flat()];
-    if (header !== this.source) return; // read again meanwhile
+    if (bears !== this.bears) return; // read again meanwhile
     this.entries = new Map(entries.map((e) => [e.key, e]));
     this.loaded = loaded;
     this.files = named;
@@ -384,7 +398,7 @@ class PickerView {
     void bib.refresh(view.state.doc);
     this.lastFocus = view.hasFocus() ? Date.now() : 0;
     view.dom.addEventListener('focus', this.onFocus);
-    this.offInsert = ctx.references?.onInsert?.((id, at) => this.insertFromLibrary(id, at), () => this.lastFocus, { path: ctx.path, position: () => view.state.selection.from }) ?? (() => undefined);
+    this.offInsert = ctx.references?.onInsert?.((id, at) => this.insertFromLibrary(id, at), () => this.lastFocus, { path: ctx.path, position: () => view.state.selection.from }, (q, at) => this.quoteFromSource(q, at)) ?? (() => undefined);
   }
 
   update(view: EditorView, prev?: EditorState): void {
@@ -627,6 +641,44 @@ class PickerView {
       tr.setSelection(TextSelection.create(tr.doc, a + 1));
     }
     view.dispatch(settle(tr).setMeta(DELIBERATE_EDIT, true).scrollIntoView());
+    view.focus();
+    void this.bib.refresh(view.state.doc, 0);
+    return true;
+  }
+
+  /**
+   * A quotation from a source written at the cursor (0215: a passage of a PDF, Quote), with its citation: by an item
+   * of a library (its entry put in the bibliography first, as citing it from the Library does) or a key the
+   * workspace's bibliography has. Where the cursor was as the document last closed, once it is open again (`at`).
+   */
+  async quoteFromSource(q: Quotation, at?: number): Promise<boolean> {
+    const refs = this.ctx.references;
+    const view = this.view;
+    if (view.isDestroyed || !view.editable) return false;
+    if (at !== undefined) {
+      if (at > view.state.doc.content.size) return false;
+      view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at))));
+    }
+    const { from, to, $from } = view.state.selection;
+    if (!$from.parent.inlineContent || $from.parent.type.spec.code || inCode(view.state, from, to) || !$from.sameParent(view.state.selection.$to)) {
+      throw new Error('Put the cursor in the text (not in code) to quote there.');
+    }
+    let key = q.key ?? null;
+    let file: string | null = null;
+    if (!key && q.id) {
+      if (!refs) return false;
+      ({ key, file } = await refs.cite(q.id, null));
+    }
+    if (!key) throw new Error('Nothing to cite the quotation by.');
+    if (view.isDestroyed) return false;
+    const marks = view.state.selection.$from.marks();
+    const tr = writeQuotation(view.state, q.text, key, q.locator, (text) => view.state.schema.nodes[CITE]!.create({ text }, null, marks));
+    if (!tr) return false;
+    if (file && !this.bib.reads(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
+      this.ctx.ui.notify?.(`${key} is in ${file}: add it to the header’s bibliography to cite it.`, 'warn');
+    }
+    tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(to, 1))));
+    view.dispatch(tr.setMeta(DELIBERATE_EDIT, true).scrollIntoView());
     view.focus();
     void this.bib.refresh(view.state.doc, 0);
     return true;

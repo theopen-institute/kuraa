@@ -9,6 +9,7 @@
 //
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
+import type { FormatType } from '@kuraa/kernel';
 import type { Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
@@ -29,6 +30,11 @@ export interface EditorUi {
    * Absent: each is added as it is.
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
+  /**
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0209: an image the
+   * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it. @since 1.1
+   */
+  openFile?(path: string): void;
   /**
    * The spell checker, where the page can ask it (the desktop app's): for a
    * menu of the format's own, which takes the place of the one with spelling
@@ -109,10 +115,28 @@ export interface EditorReferences {
    * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
    * had focus (ms; 0 never), so the one last written in is asked; `where`, its document and its cursor's place, kept
    * as it closes, so a citation asked for once it is open again (0179: from an item's page) goes where the cursor was
-   * (`at`; `insert` says false where the document is not yet there to put it). Returns how to stop. Absent where
+   * (`at`; `insert` says false where the document is not yet there to put it). `quote`, where the editor writes
+   * quotations (0215), puts one there as `insert` puts a citation (@since 1.2). Returns how to stop. Absent where
    * nothing will ask (a component's own editor for a note).
    */
-  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }): () => void;
+  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }, quote?: (q: Quotation, at?: number) => Promise<boolean>): () => void;
+}
+
+/**
+ * Words quoted from a source, with what to cite them by (0215: a passage of a PDF, Quote): put where the cursor is,
+ * as an editor that cites writes a quotation (Pandoc's Markdown: a short one in quotation marks, a long one a block
+ * quote, each with its citation and locator). Cited by an item of a library (`id`, its entry put in the bibliography
+ * as citing it from the Library does) or by an entry the workspace's bibliography has (`key`). @since 1.2
+ */
+export interface Quotation {
+  /** The words, as read from the source: lines ended where the source's lines ended, paragraphs by a blank line. */
+  text: string;
+  /** Where in the source, as a citation's locator says it: 'p. 12'. */
+  locator?: string;
+  /** An item of a library, cited as `cite` cites it. */
+  id?: string;
+  /** An entry's key in the workspace's bibliography. */
+  key?: string;
 }
 
 /**
@@ -137,13 +161,20 @@ export interface WorkspaceFiles {
 /**
  * Commands a format offers the client by name, for its menu and for links
  * elsewhere in the app (a file's conflict count opens it at the first conflict).
- * Each is an ordinary ProseMirror command; a format offers those it has.
+ * Each is an ordinary ProseMirror command, or makes one; a format offers those it has.
  */
 export interface FormatCommands {
   /** Put a small table at the cursor. */
   insertTable?: Command;
   /** Move to the next conflict a merge kept in the document, wrapping round to the first. */
   nextConflict?: Command;
+  /**
+   * Put a file of the workspace in the document, by its path in the workspace, at `at` (else at the selection): an
+   * image dragged from the file list and dropped on the text with ⌥ held is shown there (0209). The command; null for
+   * a file the format puts nothing in for. A document dropped so is a link, the links component's (0182), not this.
+   * @since 1.2
+   */
+  insertFile?(path: string, at?: number): Command | null;
 }
 
 export interface FormatEditor {
@@ -252,4 +283,124 @@ export interface FormatViewContext {
   name: string;
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
+  /**
+   * The view offers the places in the file (0202), once it can name them (a PDF: once its text is read), for
+   * features to mark (annotations: highlights, comments). Called at most once.
+   */
+  offer(places: FilePlaces): void;
+  /**
+   * Where the view was when it was last left (0214: a PDF's page and zoom), as it said with `keep`: to put it back
+   * there, in this tab, as a document's tab is put back where it was (0192). Absent the first time, or where its tab
+   * keeps none. JSON, the view's own shape: one it does not know is passed over. @since 1.2
+   */
+  place?: unknown;
+  /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. @since 1.2 */
+  keep?(place: unknown): void;
 }
+
+/**
+ * Places in a file shown as it is (0202), as its view names them: offsets in its text (a PDF's: its pages' text,
+ * one after another), so that what marks a passage of it names that passage as W3C selectors do (a quote with what
+ * is around it, and a position), as it would in a document's text. What it draws, and when, is the view's.
+ */
+export interface FilePlaces {
+  /** The file's text as the view reads it: what places are offsets in. */
+  text: string;
+  /**
+   * A W3C FragmentSelector's say of where a place is in the file, where its kind of file has one: a PDF's page,
+   * `{ conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=3' }`. Null where it has none.
+   */
+  fragment(offset: number): { conformsTo: string; value: string } | null;
+  /** The passage selected now, and where it is on the screen; null for none. */
+  selection(): FileSelection | null;
+  /** Be told when the passage selected changes (null: none now). Returns how to stop. */
+  onSelection(fn: (selection: FileSelection | null) => void): () => void;
+  /** No passage selected. */
+  clearSelection(): void;
+  /**
+   * Mark passages over the file: all of one layer's at once (a feature's id), in place of what it marked before.
+   * Each layer's marks are drawn together, the layers in the order they were first marked.
+   */
+  mark(layer: string, marks: PassageMark[]): void;
+  /** Be told when a mark is clicked: its layer and id, and where it is on the screen. Returns how to stop. */
+  onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
+  /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
+  reveal(offset: number): void | Promise<void>;
+  /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. @since 1.2 */
+  markRect?(layer: string, id: string): DOMRect | null;
+  /**
+   * How the page a place is on is numbered in the file, where it says (a PDF's page labels: 'xii', '12'), for a
+   * citation's locator (0215); null where it says nothing, and the page's place in the file is all there is. @since 1.2
+   */
+  pageLabel?(offset: number): string | null;
+}
+
+/** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
+export interface FileSelection {
+  from: number;
+  to: number;
+  rect: DOMRect;
+}
+
+/** A passage marked over a file shown as it is: its id (its layer's to give), offsets, and how it looks. */
+export interface PassageMark {
+  id: string;
+  from: number;
+  to: number;
+  /** #rrggbb. */
+  color: string;
+  /** A highlight, or a comment's passage (underlined too, something to open). */
+  kind?: 'highlight' | 'comment';
+  /** Said when the pointer rests on it. */
+  title?: string;
+}
+
+// ── A format as one component (0196, step 7) ─────────────────────────────────────────────────────────────────────
+//
+// A format from a package is its type and, for the page, what it does there (an editor module for a document type, a
+// view module for a shown type), made with defineFormat. Its package's host module gives the host its formats, and
+// its client module the page its own (each `defineFormat(...)`, or a list of them): the same type on both sides,
+// with the editor or view only where the page loads it. Its id is its publisher's (`acme.asciidoc`), as any
+// component's (0196, step 2).
+
+/**
+ * The format contract's version (0196): major and minor, as the feature contract's. A format written for 1.n
+ * (`defineFormat` stamps the kit's) is refused where the minor is older.
+ */
+export const FORMAT_API_VERSION = 1;
+/** The format contract's minor version (FORMAT_API_VERSION is its major). */
+export const FORMAT_API_MINOR = 2;
+
+/** A format, as a component gives it. */
+export interface Format {
+  /** The major version of the contract it was written for; stamped by defineFormat. */
+  apiVersion: number;
+  /** The minor version of the contract it was written for; stamped by defineFormat. Absent, 0. */
+  apiMinor?: number;
+  /** Its type: a document type (parsed, edited, merged) or a shown type (shown as it is). */
+  type: FormatType;
+  /** What it does in the editor, for a document type: given in the page's half. */
+  editor?: FormatEditor;
+  /** How it is shown, for a shown type: given in the page's half. */
+  view?: FormatView;
+}
+
+export function defineFormat(format: Omit<Format, 'apiVersion' | 'apiMinor'>): Format {
+  return { apiVersion: FORMAT_API_VERSION, apiMinor: FORMAT_API_MINOR, ...format };
+}
+
+/** Whether something a component gives is a format (made with defineFormat): a type with an id, and the contract's version. */
+export function isFormat(v: unknown): v is Format {
+  const f = v as Partial<Format> | null;
+  return !!f && typeof f === 'object' && typeof f.apiVersion === 'number' && !!f.type && typeof f.type === 'object' && typeof (f.type as { id?: unknown }).id === 'string';
+}
+
+/**
+ * What a format is made of, as the contract names it: the kernel's, given here so that a format needs only this
+ * kit. And the general text format's `createTextType`, a document type of lines whose round trip is exact.
+ */
+export type {
+  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
+  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
+} from '@kuraa/kernel';
+export { createTextType, type TextTypeOptions } from '@kuraa/format-text';

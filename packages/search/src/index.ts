@@ -1,6 +1,7 @@
 // Search (docs/decisions/0089-preview-search-and-outline-are-components.md, 0124, 0154): every text file of the
-// workspace, and open documents as they are being typed. Its host half searches, through the feature contract alone:
-// by words, from an index it keeps of them (./workspace.ts), or for exact text, read from the files (./search.ts).
+// workspace, and open documents as they are being typed; PDFs by their text, as the host reads it (0213). Its host
+// half searches, through the feature contract alone: by words, from an index it keeps of them (./workspace.ts), or
+// for exact text, read from the files (./search.ts).
 //
 //   its routes   GET search?q=<words, "phrases">&from=<n>   by words: a page of files, after the first n
 //                GET search?q=<text>&case=1                    the text exactly as typed (Match case)
@@ -10,6 +11,7 @@ import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
+export type { Comparison, Condition } from './properties.js';
 
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;
@@ -38,7 +40,7 @@ export const searchFeature = defineFeature({
           const bad = badQuery(query);
           if (bad) return { status: 400, body: { message: bad } };
           const from = Math.max(0, Number.parseInt(req.query.get('from') ?? '0', 10) || 0);
-          const result = req.query.get('case') === '1' ? await searchExact(ctx, query) : await index.search(query, from);
+          const result = req.query.get('case') === '1' ? await searchExact(ctx, query, (p) => index.hasShown(p)) : await index.search(query, from);
           return { body: result as unknown as Json };
         },
       }],

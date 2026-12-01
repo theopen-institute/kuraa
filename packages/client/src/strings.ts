@@ -258,6 +258,9 @@ export const S = {
     name: 'Your name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
+    /** A setting of yours kept on this device alone (0201, step 2), where your settings follow you (0205). */
+    onlyHere: 'Only on this device',
+    onlyHereAbout: 'Kept on this device alone: your other computers keep their own. Off, the one you set everywhere applies.',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',
@@ -362,6 +365,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
+    addImagesMenu: (where: string) => `Add images${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -406,6 +410,11 @@ export const S = {
     exists: (p: string) => `${p} already exists.`,
   },
 
+  addFiles: {
+    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    failed: (name: string, why: string) => `${name} was not added: ${why}`,
+  },
+
   images: {
     title: (n: number) => (n === 1 ? 'Add an image' : `Add ${n} images`),
     add: (n: number) => (n === 1 ? 'Add image' : `Add ${n} images`),
@@ -438,6 +447,8 @@ export const S = {
     history: (bytes: string) => `Its history is ${bytes} on this computer now.`,
     forGood: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is taken out of the document later.',
     large: 'That is large for a document: a smaller size is usually plenty.',
+    largeFile: 'That is large: unless it is to be seen at its full size, a smaller size is usually plenty.',
+    forGoodFiles: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is deleted later.',
     sizes: (before: string, after: string) => `${before} → ${after}`,
     /** A number of bytes, as people read them. */
     bytes: (n: number): string => {
@@ -888,6 +899,29 @@ export const S = {
     recovered: 'Your identity is recovered: what the old key signs from now on is no one’s. A new recovery key was made: save it. Copy your identity to your other computers again.',
   },
 
+  /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */
+  elsewhere: {
+    title: 'From elsewhere',
+    about: 'Components from packages, not part of Kuraa: those in the Components folder, loaded as the app starts, and any named when it was started. Each can read every document and act as you: add only what you trust.',
+    folder: (path: string) => `The Components folder: ${path}`,
+    named: 'This host has no Components folder: its components are named when it starts.',
+    without: 'Started without components from elsewhere: none of these are in use until the app starts as usual.',
+    none: 'None.',
+    add: 'Add from a folder…',
+    adding: 'Adding…',
+    choose: 'Choose a component’s folder',
+    remove: 'Remove',
+    version: (v: string) => `version ${v}`,
+    by: (who: string) => `by ${who}`,
+    homepage: 'Its page',
+    funding: 'Support it',
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
+    flag: 'Named when the host started.',
+    notInUse: (why: string) => `Not in use: ${why}`,
+    removed: 'Removed: in use until the app starts again.',
+    added: (label: string) => `${label} added: the page loads again to use it.`,
+  },
   components: {
     /** Settings › Components (decisions 0083, 0084, 0095): every component, by kind, with a column for each level it is switched at. */
     title: 'Components',
@@ -934,6 +968,21 @@ export const S = {
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     kindsLabel: 'Kinds of component',
+    /** The tabs (0201, step 1b): who decides. */
+    tiersLabel: 'Who decides',
+    tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
+    tierAbout: {
+      host: 'What this host has, and what it lets code do: for everyone using it, in every workspace on it.',
+      workspace: 'What the open workspace uses: for everyone in it, wherever they open it.',
+      you: 'How it works for you alone.',
+    } as Record<'host' | 'workspace' | 'you', string>,
+    tierHostOwner: 'What this host has, and what it lets code do, for everyone using it and every workspace on it. Only you, its owner, change it.',
+    tierHostOther: 'What this host has, and what it lets code do, for everyone using it. Only whoever runs it changes it.',
+    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it. Saved in the workspace at once.`,
+    tierYou: 'How it works for you alone.',
+    tierEmpty: 'Nothing is decided here.',
+    /** A feature yours to show only once the workspace has it on. */
+    offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',
@@ -1167,6 +1216,22 @@ export const S = {
     add: 'Add a theme from a file…',
     remove: 'Remove this theme',
     notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+    newTheme: 'New theme…',
+    newLabel: 'My theme',
+    edit: 'Edit…',
+    editCopy: 'Edit a copy…',
+    copyOf: (label: string) => `${label} (copy)`,
+  },
+  style: {
+    legend: 'Style',
+    about: 'Styles are CSS the host’s owner added. Unlike a theme, a style is not checked: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere, so choose one only from someone you trust. It may also look wrong after Kuraa is updated.',
+    label: 'Style',
+    none: 'None',
+    chosen: 'This style can change anything on the page, including the app’s warnings. Choose None if something looks wrong.',
+    notHad: (why: string) => `That style could not be had: ${why}.`,
+    hostLegend: 'Styles',
+    hostOwner: 'You added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. Each person using this host chooses whether to show one, in Settings › You.',
+    hostOthers: 'The host’s owner added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. None is shown unless you choose it, in Settings › You.',
   },
   preferences: {
     title: 'Settings',

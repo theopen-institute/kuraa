@@ -32,6 +32,10 @@
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's text: its size, line spacing and width (a theme's sizes, 0212). */
+  --doc-text: 17px;
+  --doc-leading: 1.65;
+  --doc-width: 46rem;
   color-scheme: light;
 }
 
@@ -141,6 +145,12 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
 .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
+/* The inspector (0210): a narrow column of its own, last, beside whatever else is open. */
+.panes.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) var(--inspector); }
+.panes.history-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px var(--inspector); }
+.panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(300px, 32%) var(--inspector); }
+.panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 260px minmax(300px, 28%) var(--inspector); }
+.panes { --inspector: 272px; }
 .pane { min-height: 0; overflow: auto; }
 .pane-left, .pane-right { background: var(--panel); }
 /* .pane-left is the sidebar's (@kuraa/sidebar), which styles the rest of it. */
@@ -248,18 +258,18 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 }
 .feature-mark.feature-tag:hover, .feature-mark.feature-tag:focus-visible, .feature-mark.feature-tag.active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
-.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - 46rem) / 2 - 7rem)); margin-right: auto; }
+.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width)) / 2 - 7rem)); margin-right: auto; }
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: 3px 8px; border-radius: 4px; font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }
-.editor-mount { max-width: 46rem; margin: 0 auto; padding: 28px 32px 30vh; }
+.editor-mount { max-width: var(--doc-width); margin: 0 auto; padding: 28px 32px 30vh; }
 .past-version .toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters. */
-.prose { font: 17px/1.65 var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
+.prose { font: var(--doc-text)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
 .prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font); line-height: 1.25; margin: 1.4em 0 0.5em; }
 .prose p { margin: 0 0 0.9em; }
 .prose li > p { margin: 0 0 0.2em; }
@@ -353,7 +363,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
-  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
+  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   .pane-right { display: none; }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
@@ -744,7 +754,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .find-count { min-width: 4.5em; color: var(--muted); font-size: 12px; text-align: right; }
 
 /* A panel beside the document (FeaturePanel.vue): its heading the client's, its body the component's (0089). */
-.side-panel { display: flex; flex-direction: column; overflow: hidden; }
+.side-panel, .inspector-panel { display: flex; flex-direction: column; overflow: hidden; }
 .feature-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 
 /* A past version: its details, and compared with the document now (PastVersion.vue). */
@@ -837,6 +847,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* What a host lets code do, to anyone but its owner (0201). */
 .host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
+/* Only on this device, beneath one of your settings (0201, step 2): quiet, and close to the field it is about. */
+.settings-form .only-here { margin-top: -4px; font-size: 0.85em; color: var(--muted); }
 .pref-check > input { margin: 3px 0 0; }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: 12.5px; }
 .pref-hint.flag, .pref-hint.warn, .pref-status.no { color: var(--warn); }
@@ -858,7 +870,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .settings-head { padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 /* One line between parts: a part's first group draws none of its own, nor does the first part (the heading's line is above it). */
 .settings-content .settings-part > .pref-group:first-child, .settings-content .settings-part > form > .pref-group:first-child { border-top: 0; padding-top: 0; }
-.settings-content > div > .settings-part:first-child, .settings-content > div > .menu-section:first-child, .settings-content .workspace-main > .menu-section:first-child { border-top: 0; padding-top: 4px; }
+.settings-content > div > .settings-part:first-child, .settings-content > div > .settings-you-rest > .settings-part:first-child, .settings-content > div > .menu-section:first-child, .settings-content .workspace-main > .menu-section:first-child { border-top: 0; padding-top: 4px; }
 /* In a subpanel, its head draws the line under it. */
 .settings-content .subpanel-head { border-bottom: 1px solid var(--border); }
 .settings-content .subpanel-head + .settings-part, .settings-content .subpanel-head + section { border-top: 0; }
@@ -893,6 +905,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .component-kind-tab:hover:not(:disabled) { color: var(--text); }
 .component-kind-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .component-kind-tab:focus-visible { outline-offset: -2px; }
+/* A tier (0201, step 1b): whose its decisions are, then a section for each kind it decides about. */
+.component-tier-about { margin: 12px 0 4px; }
+.component-tier > .component-panel + .component-panel { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.component-kind-intro .only-here { font-size: 0.85em; color: var(--muted); }
 .component-kind-n { color: var(--muted); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
 /* The kind shown: its name and how many are on, what it is, its owner's switches, then each component. */
 .component-panel { display: grid; gap: 4px; min-width: 0; }
@@ -1037,14 +1053,27 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-embedded > .editor-scroll { flex: none; overflow: visible; }
 .editor-embedded .editor-mount { padding: 0 32px; }
 .editor-embedded .editor-mount-lines { padding: 0; }
+/* Compact (0210: a document's notes in the inspector): the panel's size of text, no page margins, no title line. */
+.editor-compact .editor-mount { padding: 6px 10px; }
+.editor-compact .prose { font-size: 14px; line-height: 1.5; }
+.editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }
+.editor-compact .doc-title-block { display: none; }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.shown-file > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */
+.shown-file > .shown-file-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.shown-file > .shown-file-layer > * { pointer-events: auto; }
+/* Above the passage selected in it (0215): what features offer for it, in one bar. */
+.shown-selection-bar { position: absolute; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); font-size: 12px; z-index: 1; }
+.shown-selection-bar button { border: 0; background: none; padding: 3px 8px; border-radius: 5px; cursor: pointer; color: inherit; font: inherit; }
+.shown-selection-bar button:hover:not(:disabled), .shown-selection-bar button:focus-visible { background: var(--accent-soft); }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
-.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel,
+.app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel, .app.page-alone .inspector-panel,
 .app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .pane-divider, .app.page-alone .tab-strip, .app.page-alone .pane-group:not(.active) { display: none !important; }
 /* The page alone is the active pane's, all of the main area (0178). */
 .app.page-alone .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }

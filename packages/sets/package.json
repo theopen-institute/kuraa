@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./set": "./src/set.ts",
-    "./values": "./src/values.ts"
+    "./values": "./src/values.ts",
+    "./contract": "./src/contract.ts"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
@@ -16,6 +17,7 @@
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/files": "workspace:*",
+    "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "vue": "^3.5.45",
     "yaml": "^2.9.1"

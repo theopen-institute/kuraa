@@ -19,7 +19,7 @@ import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
+import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
@@ -30,12 +30,15 @@ import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
 import { stable } from './featureFiles.js';
+import { CORE_FORMAT, FORMAT_NAME } from './workspaceFormat.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
   log(message: string): void;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
+  /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
+  ensureFormat(): Promise<void>;
   resolvePath(path: string): string;
   writeAtomic(abs: string, text: string): Promise<void>;
   commitPaths(paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
@@ -49,6 +52,10 @@ export interface FeaturePort {
   typeFor(path: string): DocumentType | undefined;
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   liveText(path: string): Promise<string | undefined>;
+  /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
+  isShown(path: string): boolean;
+  /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
+  shownText(path: string): Promise<ShownText | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
   /** Documents changed in their rooms here since their last commit, and by whom (0125). */
@@ -92,6 +99,7 @@ const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 const requiresIs = { error: ": what it requires is a list of other features' ids." };
+const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
 export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
     error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
@@ -111,7 +119,9 @@ export const FeatureShape = z.looseObject({
     write: fn(roomNeeds),
   }, { error: roomNeeds }).optional(),
   requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
+  workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
+  if (f.workspaceFormat?.some((n) => !n.startsWith(`${f.id}:`))) ctx.addIssue({ code: 'custom', message: formatIs.error });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   if (f.requires?.includes(f.id)) ctx.addIssue({ code: 'custom', message: requiresIs.error });
   // Extension points (0146): its own under its id, contributions to points.
@@ -303,6 +313,20 @@ export class HostFeatures {
     return out;
   }
 
+  /** What a draft begins with (0211: its folder's template), the first feature in use to give text having it; null for none. */
+  async draftText(path: string): Promise<string | null> {
+    for (const [id, session] of this.sessionsInOrder()) {
+      if (!session.draftText) continue;
+      try {
+        const text = (await session.draftText(path)) as unknown;
+        if (typeof text === 'string') return text;
+      } catch (e) {
+        this.port.log(`${id}: the text the new document ${path} begins with: ${(e as Error).message}`);
+      }
+    }
+    return null;
+  }
+
   /**
    * The sessions of the features in use, in the order they are listed (0189): where the first to answer has it
    * (compiling a folder, a new document's fields, a render's links), the same feature on every device, however they
@@ -461,6 +485,8 @@ export class HostFeatures {
       await this.port.commitPaths(paths, what, by && by.email ? [by] : []);
     });
     await this.refresh();
+    // A feature turned on may write what its versions from before would misread (0208).
+    if (change.on) await this.port.serial(() => this.port.ensureFormat());
     return (await this.status()).find((s) => s.id === id)!;
   }
 
@@ -545,6 +571,19 @@ export class HostFeatures {
 
   // ---------------------------------------------------------------------------
   // Rooms
+
+  // ---------------------------------------------------------------------------
+  // What a Kuraa must know to change the workspace (0208)
+
+  /** Whether this host knows a name `.kuraa/format.json` requires: the core's, or one a feature it has declares, on or off. */
+  knowsFormat(name: string): boolean {
+    return name in CORE_FORMAT || [...this.loaded.values()].some((f) => f.workspaceFormat?.includes(name));
+  }
+
+  /** The names this host may write into the workspace: the core's, and those of the features on. */
+  formatWritten(): string[] {
+    return [...Object.keys(CORE_FORMAT), ...[...this.loaded.values()].filter((f) => this.isOn(f.id)).flatMap((f) => f.workspaceFormat ?? [])];
+  }
 
   /** Whether features matter to this workspace at all: any loaded, or companions recorded. */
   inUse(): boolean {
@@ -767,6 +806,8 @@ export class HostFeatures {
       settings: () => this.settings(f.id),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
+        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
+        if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
         } catch {
@@ -774,12 +815,21 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
+      // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
+      shownText: async (path) => {
+        try {
+          return await this.port.shownText(path);
+        } catch {
+          return null;
+        }
+      },
       write: async (path, text, o) => {
         const mine = own(path);
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
         // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
         const check = async () => {
-          if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
+          // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
+          if (mine.doc !== null && text !== null && !(await lstat(this.port.resolvePath(mine.doc)).then((s) => s.isFile(), () => false))) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
           if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
           if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
           if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);

@@ -54,7 +54,7 @@ render is the document alone, as before.
 
 **The contracts grew** (0196: an addition, a minor version):
 
-- **Feature contract 2.2:** `RenderService.render(path, format, compile?, { comments })`.
+- **Feature contract 2.8:** `RenderService.render(path, format, compile?, { comments })`.
 - **The host:** `Renders.render(…, comments)`, and the route's `comments`, the same shape as a
   device's.
 

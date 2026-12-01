@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@hocuspocus/provider": "^4.8.0",
+    "@kuraa/run-kit": "workspace:*",
     "@hocuspocus/server": "^4.8.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

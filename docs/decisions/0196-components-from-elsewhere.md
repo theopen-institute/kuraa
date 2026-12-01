@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 9 and 11 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -88,12 +88,12 @@ one's own would be full access.
 ### 0. One component model, in two tiers
 
 A component is a package that lists what it **contributes**: formats, features' parts, engines,
-environments, tools, syncs, renderers, reference sources, devices, themes, and later templates,
-citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
+environments, tools, syncs, renderers, reference sources, devices, themes, block renderers (§8), and later
+templates, citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
 each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
 shorthands that make such a contribution.
 
-> Revised by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, designed, not built):
+> Revised by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, built):
 > Settings › Components is divided first by who decides, **Host**, **Workspace** and **You**, and the kinds a
 > component contributes are subheadings within each, shown where some component brings one. A component's
 > settings at each tier are in that tier's tab; what one tier lacks is said in another's as a note.
@@ -229,6 +229,161 @@ A template package, built and tested with these, is what a third party starts fr
 **The test that the design works**: the example feature built **outside** the repository, from its
 published contracts alone, then added to a running host and used in the browser (an e2e test).
 
+### 7. What Obsidian's plugins showed
+
+Obsidian's plugins were compared with this design. A plugin there is a folder in the vault's
+`.obsidian/plugins/`: a `manifest.json` (its id, name, version, the oldest Obsidian it runs in), one
+`main.js` and perhaps a `styles.css`. It adds what it adds by calling the app from its `onload`, each
+undone when it unloads, and keeps its settings in one `data.json` for each vault. The owner, of what
+follows: *"I like all of your points about what should be adopted and everything you say Obsidian does
+better. Custom rendering for fenced blocks is especially important and may need to be a new,
+fundamental type of component."*
+
+**Where this design differs, and keeps to it.**
+
+- **A vault brings code; a workspace never does.** A vault is one person's, so plugins kept in it, and
+  synced with it, risk that person alone. A workspace is a group's: code it brought would run on
+  everyone's computers (0091).
+- **Obsidian's app is its API; here the contract is.** Plugins there use the app's own objects
+  (`app.vault`, `app.workspace`), and often its undocumented insides, patched at run time: much can be
+  built, and much breaks when the app changes. Here a component has the contracts alone, versioned and
+  checked. What one lacks is a new extension point or service (§5), made cheaply, not a way round the
+  contract.
+- **Calls when loaded, against contributions listed.** What an Obsidian plugin adds is known only once
+  it has run. A component here lists what it contributes, so the core can check it and Settings can say
+  what it does.
+- **The app's version, against the contract's.** A plugin names the oldest Obsidian it runs in
+  (`minAppVersion`); a component names the contracts it was built against (§3).
+- **A theme is CSS there, checked values here** (step 4): a theme's CSS could send text out of a page
+  several people use, or hide its warnings.
+- **Ids from one registry, against ids with a publisher** (§4). Plugins reach each other informally
+  (`app.plugins.plugins[id].api`); components through extension points and services.
+
+**Adopted**, each with the step it is built in:
+
+- **A safe start, and a failed component listed rather than fatal** (with the Components folder, step
+  8). A component that fails to load does not stop the desktop app: it starts, and Settings ›
+  Components lists the component, saying why. And the app can be started **without components from
+  elsewhere** (Obsidian's Restricted mode), offered after a start that failed, so a component that
+  breaks the app cannot keep its owner out of it. A host started from the command line has a flag for
+  the same; a component named there that fails still stops it, as now, since its operator named it.
+- **Adding without restarting** (step 8). **Add from a folder…** loads the component at once, for every
+  workspace, as Obsidian installs a plugin. Removing one, or replacing it with another version, takes
+  effect when the app next starts, unless that proves simple sooner: Node cannot unload a module it has
+  imported (a new version's client half, at a new address, could be replaced).
+- **A manifest that says what a component is** (before step 8 lists components that failed). The
+  manifest gets a `label`, and the host reads the package's own `description`, `author`, `homepage` and
+  `funding`, so Settings, the Components folder and a library, were there one, can show a component
+  without running it. Today a feature's label is in its code (`HostFeature.label`), so one that failed
+  is shown by its id.
+- **The newest version that fits** (with publishing, step 11). A component names the package of each
+  contract it uses as a **peer dependency** (`"@kuraa/feature-kit": "^2.3.0"`), and `check` (§6)
+  refuses one whose peer dependencies and `contracts` disagree. npm's own resolution can then choose,
+  for an older Kuraa, the newest version of a component it can serve, which Obsidian does by hand with
+  each plugin's `versions.json`: what the app needs when it looks for updates later (*Answered by the
+  owner*).
+- **A quick loop for a component's author** (with the template, step 11). A development flag has the
+  host load a component's host half again when its build changes, and the page its client half,
+  without restarting; the template's `dev` script starts a host so. Obsidian's authors have a plugin
+  for this (Hot Reload).
+- **The simple case as small as Obsidian's** (with the template, step 11). A plugin there is a manifest
+  and one file. A component with a client half alone (a panel, a command) is the template's first
+  example: a `package.json` with its manifest, and one module. The host half, a format's two halves and
+  the shared modules are there for whoever needs them.
+- **Guidelines, checked where they can be** (with the template, step 11): what a component's author
+  should do (its id, keys only where free, what it declares it `uses`, saying when it goes on the
+  network), with lint rules in the template for what can be checked; and, were there a library, each
+  version scanned, as Obsidian announced for its plugins in 2026.
+- **More for a theme to set** (step 13). Obsidian's themes have hundreds of the page's variables to
+  set; Kuraa's have 26 colours and 3 fonts. A theme stays checked values, never CSS, but the page gets
+  more tokens: text and heading sizes, spacing, corner radii, line height, the text's width, each used
+  by the page's own stylesheet and kept by the check within a range where nothing is hidden or
+  unreadable.
+- **A shared index of the workspace** (step 14). Obsidian keeps each note's headings, links, tags and
+  properties in one cache (`metadataCache`) that every plugin reads, and much of what its plugins do
+  (queries over notes, maps of links) is built on it. The contracts give a component none: `files()`
+  gives titles, and renders get links resolved (`RenderLinks`). The index is a service (§5): each
+  document's title, headings, links out and in, and header fields, kept up to date as documents change,
+  so that no component parses every document for itself. Blocks that read the workspace (§8) build on
+  it.
+- **Blocks drawn by components**, a kind of their own: §8, step 12.
+
+### 8. Blocks drawn by components: block renderers, a kind of their own
+
+A fenced block whose language a component claims (` ```mermaid `, ` ```vega-lite `, ` ```abc `) is
+shown as what it describes: a diagram, a chart, a tune. Obsidian's plugins do this with one call
+(`registerMarkdownCodeBlockProcessor`), and some of its most used plugins are made so. Named apart from
+the run contract's renderers, which make a whole document into a file: in code a **block renderer**
+(`BlockRenderer`), in Settings › Components **Blocks**.
+
+**Why a kind of its own, not a part of a feature.**
+
+- **It must be seen in three places**: the editor, Preview and every export. A feature reaches the
+  editor alone (its ProseMirror plugins). Preview is a frame that runs nothing (0041), and exports are
+  made by pandoc or R, which only the core reaches. Links reached renders only by the core doing Links'
+  work for it (`RenderLinks`, `linksLuaFilter`), the trouble this decision lists first. So the core has
+  a contribution point for blocks, as it has for formats.
+- **A workspace needs it as it needs a format.** A workspace whose documents have ` ```mermaid ` blocks
+  is not shown as written without it. It is turned on for a workspace as a feature is, and one the
+  host lacks is listed as missing (0201).
+- **It can be trusted further than a feature.** It is given a block's text and answers with what to
+  show; it needs nothing else of the workspace or the person (but see *Blocks that read the
+  workspace*, below).
+
+**What it is.** A component contributes block renderers, each with:
+
+- the languages it claims, by the block's first class (` ```mermaid ` or ` ```{.mermaid} `). A block
+  with a chunk's header (` ```{r} `) is a chunk, an engine's (0011), never a renderer's. Any format
+  whose code blocks have a language (format-pandoc's `languageAttr`) has its blocks drawn;
+- `render(text, { scheme, tokens, width })`, answering with **static output** (SVG, or HTML with no
+  script), or with a message saying what is wrong with the block, shown where the drawing would be, as
+  a chunk's error is.
+
+**What it draws is data, and checked.** Whoever wrote the renderer, its output is checked as a theme
+is, before it is shown or kept: no script, no handlers, nothing fetched from outside it (links within
+it only), no style that reaches beyond it. So it is safe in the editor, in Preview's frame, and in an
+HTML export sent to others. Being data, it is the same in all three places, and can be kept: by
+renderer, its version, the block's text and the scheme.
+
+**Where it is seen.**
+
+- **In the editor**, the drawing in place of the block, its text editable where the block is selected
+  or asked for, drawn again as it is typed (after a pause), in the person's scheme with their theme's
+  tokens.
+- **In Preview and exports**, the host puts each claimed block's drawing into what it gives pandoc or R
+  (an image in the render's folder; the block's text left out unless the block asks to keep it), in the
+  light scheme.
+- **Without it** (a host lacking the component, a workspace with it off, a renderer that failed), a
+  block is shown and exported as its text, as now: nothing written is lost or hidden.
+- **Nothing is stored in the document**: the drawing is made from it, so nothing of it is merged.
+
+**Where it runs: settled when it is built.** A renderer that needs nothing of a page (Graphviz as
+WebAssembly, Vega making SVG) can run anywhere: in the page for the editor, on the host for exports.
+Mermaid, perhaps the most wanted, lays out its text by measuring it in a page, so it needs one. Two
+answers, not yet chosen:
+
+- a renderer is a page's module alone. The page sends what it draws to the host, which keeps it, and a
+  render uses what is kept; a block no page has drawn since it changed is exported as its text, saying
+  so. Simpler, and no browser on a server;
+- or the host can draw without a person's page, in one of its own (the desktop app has a WebView; a
+  server would need a browser). Exports then never wait for someone to have looked.
+
+Mermaid is the test: whichever is chosen must draw it.
+
+**Trust.** A renderer that needs nothing of a page could be the first **sandboxed** kind (§0): given
+text, answering text, in a worker with no network (the page allows no workers now, `worker-src 'none'`;
+it would allow one for this alone), and on the host likewise. One that needs a page (Mermaid) is full
+access, as any component's client half is; what it draws is checked all the same.
+
+**Blocks that read the workspace, later.** A query (Obsidian's Dataview: a table of the notes with a
+field) draws from other documents, not from its text alone. It builds on the shared index (§7, step
+14), is drawn again as what it read changes, and a render records what it read. The first renderers
+draw from the block's text alone.
+
+**Quarto writes some of these as chunks** (` ```{mermaid} `, drawn when it renders). Whether a renderer
+claims those too, so that a Quarto document shows here as it renders there (0088), is settled with the
+first renderer.
+
 ## Steps
 
 Each step is useful alone; later steps assume the earlier ones.
@@ -240,19 +395,31 @@ Each step is useful alone; later steps assume the earlier ones.
    run time with `--component`; Settings' tabs from what components contribute.
 4. **Themes**, the first declarative kind: values for the page's tokens, light and dark, checked;
    added by the owner for everyone or by a person for themselves.
-5. **A format as one package** with both halves, in a kit, versioned.
-6. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
+5. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
    the example feature built apart from the app from those builds alone.
-7. **Client halves loaded at run time**: the shared modules and import map (its hash allowed by the
-   page's `script-src`), served halves, the e2e test above.
+6. **Halves loaded at run time with what they share**: the page's shared modules and import map (its
+   hash allowed by the page's `script-src`), served client halves, the e2e test above; and the host's
+   own copies of the contracts and ProseMirror given to a component's host half, as the page gives its.
+7. **A format as one package** with both halves, in a kit, versioned (its editor module is a client
+   half: it waits for step 6).
 8. **The desktop app's Components folder** and **Add from a folder…**.
 9. **Closed lists opened**: renderers declare the formats they make (label, extension).
 10. **References and devices moved into their features**: sources and devices reached as services
     (§5); the core keeps what is the person's (credentials, pairings, and that only the host's own
     person uses them), offered through the context.
 11. **Published**, with the test kit, the template and a reference made from the contracts' comments.
-12. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
-    templates, citation styles and keymaps as declarative kinds.
+12. **Block renderers** (§8): the core's contribution point, drawn in the editor, Preview and exports,
+    what they draw checked; a first renderer, Mermaid's, which settles where renderers run.
+13. **More for a theme to set** (§7): sizes, spacing, corner radii, line height and the text's width
+    as the page's tokens, checked.
+14. **A shared index of the workspace** (§7), a service: each document's title, headings, links and
+    header fields, kept up to date.
+15. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
+    templates, citation styles and keymaps as declarative kinds, blocks that read the workspace.
+
+Steps 8 and 11 also take what §7 adopted for them: the safe start, adding without restarting and the
+manifest's `label` (8); peer dependencies, the author's quick loop, the small first example and the
+guidelines (11).
 
 ## Built
 
@@ -344,9 +511,204 @@ Each step is useful alone; later steps assume the earlier ones.
   choice is kept in this browser with the theme as it was, so the page opens in it at once; a host's theme is
   brought up to date once the host has said what it offers, and the app's own shown where it no longer offers it.
   Shown by setting the page's tokens on the document, for the scheme the system is in, again as it changes.
-- **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
+- **Not yet** (taken up by [0212](0212-theming.md): an editor in the app, sizes, font files, and styles as full access): fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
   kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
   host's themes are listed where they are chosen).
+
+**Step 5: the contracts built to be published** (`pnpm build:contracts`). The steps after 4 were put in a new order:
+a format's editor module is a client half, so formats (now step 7) wait for the page to load client halves (step 6),
+which waits for the contracts to be built.
+
+- **`@kuraa/feature-kit` 2.0.0, `@kuraa/run-kit` 1.0.0 and `@kuraa/editor-kit` 0.1.0 build to `dist/`**: their
+  JavaScript with tsup, each entry its own module; their declarations with TypeScript and rollup-plugin-dts
+  (`scripts/contract-types.mjs`), each entry one file. A kit's package version follows its contract's version
+  (editor-kit's waits for formats). `pnpm pack` makes each as it would be published: `dist/` alone, its exports
+  pointing there (`publishConfig`), depending on nothing that is not published. They stay `private` until
+  published (step 11).
+- **What they took from packages that are not published is built into them.** The kernel's types a component
+  names (`DocumentType`, `ParsedDocument`, `SourceMap`, `FileIcon`, a merge's sides and result…) are re-exported
+  by `@kuraa/feature-kit`, and their declarations taken in. The general text format's `createTextType` (a
+  document type for a feature's own files) is given by `@kuraa/feature-kit/host`, so a feature needs no format of
+  its own: the example feature now takes it from there. A chunk's output (`ChunkOutput`) is the run contract's,
+  defined in `@kuraa/run-kit`, which the session takes it from; the run contract no longer depends on the session.
+- **ProseMirror is a peer**: the page's and the host's, one copy, never built into a kit; `editor-kit` is a
+  dependency of `feature-kit`, published too.
+- **The proof** (`outside-component.test.ts`): the example feature's sources copied out of the repository, with
+  the one file its author adds (its host module's default export); typechecked against the contracts as
+  `pnpm pack` makes them and ProseMirror, nothing else, the contracts' own declarations checked as well; built with
+  esbuild, the contracts and ProseMirror left out; named to a host as a package with a manifest, turned on, its
+  route asked. Its first run found the kernel's declarations still imported by relative paths that are not in
+  the package, which tsup's own declaration build left in: hence the two stages.
+- **Not yet**: the host gives a component's host half nothing of its own; the test installs the contracts beside
+  the component, as its author would until then. The host's own copies, as the page's import map gives the
+  page's, are step 6, with it. `@kuraa/feature-ui` is not built yet: it is Vue, and the page's to share (step 6).
+
+**Step 6, the page: client halves loaded, with what the page shares** (`apps/web/shared-modules.ts`).
+
+- **The page shares one copy of each module whose copies must be the same**, as the owner chose (*"share both"*):
+  ProseMirror's model, state, view, transform, commands, keymap, history and input rules (its nodes and plugin
+  keys are compared by identity: a history or a keymap a component made with a copy of its own would not be the
+  editor's); Yjs and y-prosemirror (Yjs breaks with two); Vue; the contracts (`@kuraa/feature-kit`, its `client`,
+  `storage` and `theme`; `@kuraa/editor-kit`); and the look, `@kuraa/feature-ui` (its icons and PDF view).
+- **How**: the app's build leaves each out, importing it by name, and a second build makes each its own module in
+  `shared/` (minified, each leaving the others out so that each is in one module only; where a shared package's
+  own file is itself shared, as `@kuraa/feature-kit/client` takes `./storage.js`, the shared one). Each page
+  (the app's and the sign-in page) has an **import map** first in its head, saying where each is, and the map's
+  hash in its policy's `script-src`: an inline map is a script, and only the app's own run. A shared module's
+  files (pdf.js's worker) are beside it in `shared/`, addressed from it, so they run under the policy as before.
+  The page is as large as before (4.8 MB with `shared/`, 4.7 MB before), and every browser test passes on it.
+- **A package's `client` module is served by the host**, at `/components/<id>/<version>/<file>`: only the files
+  of the folder the module is in, only files (no folder, no dotfile, nothing reached by a link out of it), only
+  of the kinds a page loads, kept by the browser for good (a new version is another address). A hub serves them
+  for every workspace; a host on its own does too. `GET /api/component-clients` lists each component's module.
+- **The page loads each once**, as it opens, from its own origin only (the only scripts its policy lets run):
+  the module's default export a client half or a list of them, taken where its version is served, as any (0189).
+  The app's own client halves, built into the page, come first where both have an id. One that fails to load is
+  said in the console, and the rest go on.
+- **Not in `pnpm dev`**: the dev server serves modules as it finds them, with no import map, so components'
+  client halves load only in a built page (the desktop app, a server's, the browser tests').
+- **The proof** (`component-client.spec.ts`): a feature from a package whose client half is plain JavaScript
+  importing `@kuraa/feature-kit/client` and `prosemirror-state` by name, as a third party's build leaves it,
+  loaded by the page: its ProseMirror plugin is in the editor (so it is the page's ProseMirror), its line at the
+  foot of the document's ⋯ menu; and its files served only as above.
+- **The host's side: its own copies given to components' host halves.** A component's host half imports the
+  contracts and ProseMirror by name too (`@kuraa/feature-kit` and its `host`, `@kuraa/run-kit`, `@kuraa/editor-kit`,
+  `prosemirror-model`, `prosemirror-state`, `prosemirror-transform`: `packages/host/src/shared-modules.json`), and
+  is given the host's own, one copy of each: a document type a component makes is the host's kind of ProseMirror,
+  as the editor's plugins are the page's. Node's resolve hook (`shared-hook.mjs`) gives each by its name.
+  - **Run from source** (`pnpm dev`, a host in a process of its own): the host registers the hook before it loads
+    the first component (`host-shared.ts`), with the copies it uses itself, found as it finds them, or, for one it
+    has only through a contract (editor-kit, prosemirror-state), found from that contract.
+  - **Shipped** (the desktop app, a server): their builds leave the shared modules out of the bundle and carry each
+    beside it as its own file (`shared/`, each leaving the others out: `scripts/host-shared.mjs`), and their entry
+    (`kuraa-desktop.mjs`, `kuraa-host.mjs`, as before, the bundle now beside it as `…-main.mjs`) registers the hook
+    with them before it loads the bundle, so the bundle and every component import the same files. The desktop
+    app's code alone (0145) is every file of that folder but its native addons, so carries them too.
+- **The proof, the host's side** (`outside-component.test.ts`): the example feature built outside the repository,
+  with nothing installed beside it, loaded by a host from source in a process of its own (turned on, its route
+  asked), and by a host bundled as they are shipped and run by plain Node, where a node its document type makes is
+  the bundle's own ProseMirror's (`instanceof`). Building the latter found three things the shipped builds would
+  have met: a module the host has only through a contract (found from there now); a re-export of a shared module
+  within a shared module, which esbuild keeps only at a module's top (said there now); and a shared module with
+  CommonJS in it (run-kit's `which`), which needs `require` defined, as the bundles have it.
+
+**Step 7: a format as one package** (`@kuraa/editor-kit`, now the format contract).
+
+- **`@kuraa/editor-kit` is the format contract**, version 1.0 (`FORMAT_API_VERSION`, `FORMAT_API_MINOR`), the
+  package 1.0.0. A format is `defineFormat({ type, editor })` for a document type, or `{ type, view }` for a shown
+  type (0198): the version stamped, as `defineFeature` stamps the feature contract's. The kit gives what a format
+  is made of: the kernel's types (`DocumentType`, `ShownType`, `FormatType`, `ParsedDocument`, a header's fields,
+  a title, a merge's sides and result…) and the text format's `createTextType`, built into it, so a format needs
+  this kit alone. A manifest names it as `"contracts": { "format": "1.0" }`.
+- **One type, both halves.** A format's package gives the host its formats from its `host` module and the page its
+  own from its `client` module, the same type in both (its source shared between them), with the editor or view
+  module only in the page's. Its id is its publisher's (`acme.asciidoc`), as any component's.
+- **The host** takes each format its version serves and that has what its kind needs (a label and `match()`; a
+  document type's version, schema, `parse()` and `serialize()`), refusing the rest, saying which; their types come
+  after the host's own (`standardTypes`), so a file one of the host's claims stays the host's.
+- **The page** takes each format of a client module its version serves: its type joins the page's types, its
+  editor module its editors, its view module its views, after the app's own, which come first where both have an
+  id. The page's registry, its shown types and its editors follow them as they come.
+- **The proof**: a format package (`acme-lines`, plain JavaScript, its type made once with `createTextType` and
+  given by both its halves), whose `.lines` file the host gives its type, and the page opens and edits as any
+  document, the change written to the file (`component-format.spec.ts`).
+- **Keys**: the keys a format's editor module lists are kept from features, as the app's own formats' are
+  (`takenKeys` counts every editor the page has).
+- **Not yet**: how a format from a package is turned on and off follows the host's own formats, which 0201 decides.
+  Markdown-like formats built on `createPandocType` (0003) wait for the pandoc format to be published.
+
+**Step 8: the Components folder, and Add from a folder…** (with what §7 adopted for it).
+
+- **What a component says it is, read without running it.** The manifest has a `label` (its name for people, up to
+  60 characters; without one, its package's name), and the host reads its package's `description`, `author`,
+  `homepage` and `funding` (web addresses only). Each component from a package is listed so (`ComponentInfo`),
+  loaded or not.
+- **The Components folder**: `components/` in the desktop app's data folder, and beside a host's settings when it is
+  started from the command line. Each package in it is loaded as the hub starts, for every workspace. **One that
+  fails is listed, not fatal**: Settings says why, and the app starts without it; a component that fails brings
+  nothing at all, never a part of itself. One named on the command line (`--component`) still stops the start where
+  it fails, as its operator named it.
+- **Started without components from elsewhere** (`--without-components`, Obsidian's restricted mode): neither the
+  folder's nor those named, only what the program starting the host gives; Settings says so, and nothing can be
+  added meanwhile.
+- **Add from a folder…** (Settings › Components, its owner's alone): the folder's manifest checked, the component
+  copied into the Components folder (not its `node_modules` or `.git`: a component brings what it needs built into
+  it), loaded, and every workspace opened again with it, **without the app restarting**; the page then loads again
+  to load its part in the page. One that is not a component, or cannot be loaded, is refused, saying why, and
+  nothing is left of it; one added already is refused too (another version is added once the first is removed and
+  the app has started again). The desktop app asks with its own folder dialog, a browser with the page's.
+- **Remove**: its folder taken out of the Components folder now; it is in use until the app starts again (a module
+  once loaded cannot be unloaded), and Settings says so.
+- **Settings › Components, From elsewhere** (`ComponentsElsewhere.vue`), its owner's: each with its label, version,
+  id, author, what it brings, its page and where to support it, whether it is in use or why not; where the folder is.
+- **Not yet**: the desktop app offering, after a start that failed, to start without components from elsewhere
+  (the shell's starting page; the flag is there, `--without-components`, as the shell would pass it). As a
+  component in the folder no longer stops the start, only one that breaks the app as it is loaded (it never answers,
+  or ends the process) would need it.
+- **The proof**: a hub's tests (`components-folder.test.ts`: one that fails listed while another is in use in every
+  workspace; adding, refused and done, and removing; none when started without), and the browser's
+  (`components-folder.spec.ts`: one that failed listed with why; one added through the page's folder picker, in use
+  once the page has loaded again, its theme offered).
+
+**Step 9: the formats a document renders to, open to renderers.**
+
+- **A format is an id** (`RenderFormat`: a string), no longer one of four. Kuraa's own are `STANDARD_FORMATS`
+  (`html`, `docx`, `pdf`, `epub`), each with its name, its output's file extension and media type. **A renderer
+  describes any other it makes** (`describes`, on a renderer and on an engine's document renderer: a label, an
+  extension with its dot, a media type), its id its publisher's (`acme.slides`), checked with the component's other
+  ids. One described wrongly, or not described at all, is left out. The run contract is 1.2, the feature contract
+  2.2 (`RenderInfo.described`, `RenderFormatInfo`).
+- **The host** lists a document's formats Kuraa's own first, each described (`RenderInfo.described`), takes any
+  format's id in a request (a malformed one refused, 400), and says where nothing here renders the document to it
+  (422, *"This document cannot be rendered to acme.slides."*). An output is named with its format's extension
+  (`talk.slides.html`) and sent with its media type; any whose type is HTML, Kuraa's or a renderer's, is sent so that,
+  opened alone, it runs nothing (as Kuraa's HTML was).
+- **Preview** names each format as the host describes it, and saves its output with its extension. A page given
+  the render info of a host of an earlier release names Kuraa's own as before.
+- **Not yet**: Compile offers its own four formats, as before; a book in a renderer's format waits for Compile to
+  offer what the host describes.
+- **The proof** (`render-formats.test.ts`): formats described, wrongly described and undescribed; a renderer's
+  own format listed, rendered to, and its output named and sent as described, HTML's protection with it; a format
+  nothing renders the document to refused, saying so, and one that is no format's id.
+
+**Step 11: ready to publish, with the test kit, the template and the reference** (with what §7 adopted for it).
+**Nothing is published yet**: the packages are built as they would be, and go to npm when the owner says so
+(*"Build ready, publish later"*).
+
+- **What is published**: the contracts (`@kuraa/feature-kit`, `@kuraa/run-kit`, `@kuraa/editor-kit`), and now
+  `@kuraa/feature-ui` (the page's shared components: built as a library, Vue and pdf.js its peers, its stylesheet
+  beside it) and `@kuraa/component-test`. `pnpm build:contracts` builds each with declarations that need nothing
+  unpublished; each package's `publishConfig` points its exports at what is built.
+- **The test kit, `@kuraa/component-test`, carries a real host** (the owner: *"A real host too"*), built into it as
+  the server's release builds one, leaving out what the host shares with components (they are its peers, the
+  author's own copies) and Hyperswarm's native addons (its dependencies, installed for the author's platform):
+  - `checkComponent(dir)`: the built package's manifest, a `label`, its files, its `contracts` against its
+    `peerDependencies` (one that names a contract version its peer dependency does not allow is refused, so that
+    npm chooses, for an older Kuraa, the newest version of a component it serves: §7), and that a host loads it
+    as one loads it from the Components folder. `kuraa-component check [folder]` says the same from a terminal.
+  - `startTestHost({ components, files })`: a real host on a workspace of its own (a git repository, made and
+    removed), with the component and nothing else of Kuraa's but its formats; its API asked as the page asks it,
+    the feature turned on, files written into the workspace.
+- **The template**, `templates/component/` in this repository (the owner's choice): a feature with a host half (a
+  route) and a page half (a command, a line in a document's ⋯ menu), each one module, built by esbuild leaving out
+  what Kuraa shares, tested with the kit. Its README is the author's guide: making it one's own (a publisher's id,
+  the published versions), building, testing, adding it to Kuraa, and **the guidelines** (§7): the contracts alone,
+  `uses` said, keys only where free, the network said, one's own files, answering at once, quiet when off,
+  versions honest.
+- **The author's quick loop** (§7): `--component-dev <folder>` has the host load a component again as its build
+  changes, every workspace opened again with it, its page half served at an address of its own (its version and a
+  count), so the page takes the new one when it loads again. The template's `dev` script rebuilds as its sources
+  change.
+- **The reference**: `pnpm docs:contracts` makes the contracts' reference from their comments (TypeDoc, into
+  `dist/reference`), the template's README its first page.
+- **Not yet**: publishing (npm, the owner's say); a client context for testing a page half without a browser (§6:
+  a page half is tried in the app, with `--component-dev`); lint rules for the guidelines that can be checked; a
+  page half taken again without the page loading again.
+- **The proof**: the template built, checked and used on the kit's host (`templates/component/test`); a component
+  loaded again as its build changes (`components-folder.test.ts`); and **the template made outside the
+  repository** (`packages/component-test/test/outside.test.ts`): the contracts and the kit as `pnpm pack` makes
+  them, the template's sources copied out, built, checked and tested on the kit's own host by plain Node, with no
+  TypeScript and nothing of the repository's.
 
 ## Answered by the owner
 

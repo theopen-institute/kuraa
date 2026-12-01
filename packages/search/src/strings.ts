@@ -11,13 +11,24 @@ export const S = {
   title: 'Search',
   matchCase: 'Match case',
   matchCaseHint: 'Find the text exactly as typed, its case too, even inside words',
-  hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written.',
+  hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written. Narrow by a property: words:>2000, tag:harbour, status:draft, due:<2026-12, modified:7d, by:ada, in:chapters; -label:red for those without.',
+  /** The conditions a query was read to have (0203), each as a chip: `words > 2000`, `not tag: harbour`. */
+  where: 'Where',
+  condition: (key: string, op: string, value: string, to: string | undefined, not: boolean) =>
+    `${not ? 'not ' : ''}${key}${to !== undefined ? ` ${value}–${to}` : op === ':' ? (value ? `: ${value}` : ': …') : ` ${op === '<=' ? '≤' : op === '>=' ? '≥' : op} ${value}`}`,
+  /** Conditions alone, none with its value yet. */
+  waiting: 'Type what it is to be after the colon.',
   nothing: (q: string) => `Nothing found for “${q}”.`,
   /** By words: in how many files (`atLeast`: at least these, more not yet looked through). */
   found: (files: number, atLeast: boolean) => (files === 1 && !atLeast ? 'Found in 1 file.' : `Found in ${atLeast ? 'more than ' : ''}${count(files, 'file', 'files')}, the best first.`),
   moreFiles: 'Show more files',
   /** Exact text: how many matches. */
   summary: (matches: number, files: number, truncated: boolean) => `${count(matches, 'match', 'matches')} in ${count(files, 'file', 'files')}${truncated ? ' (only the first are shown)' : ''}.`,
+  /** Files not text (0213: PDFs among them) whose text is still being read: not searched yet. */
+  reading: (n: number) => `Still reading ${count(n, 'file', 'files')} that ${n === 1 ? 'is' : 'are'} not text (PDFs): not searched yet.`,
+  /** A line of a PDF's text: the page it is on. */
+  page: (n: number) => `p. ${n}`,
+  pageHint: (n: number) => `Page ${n}`,
   moreLines: (n: number, beyond: boolean) => `${count(n, 'more line', 'more lines')}${beyond ? ' (and others not listed)' : ''}`,
   searching: 'Searching…',
   details: 'Details',

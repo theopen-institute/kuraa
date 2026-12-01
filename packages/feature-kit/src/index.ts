@@ -30,6 +30,16 @@
 export * from './extensions.js';
 
 /**
+ * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
+ * companions) and what the contexts give of a document. The kernel's, given here so that a component needs only
+ * this kit.
+ */
+export type {
+  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, LayoutHint, MergeResult, MergeSide,
+  NodeViewHint, ParsedDocument, Reference, ShownText, SourceMap,
+} from '@kuraa/kernel';
+
+/**
  * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
  * the one before could break on; the host and the page refuse a feature written for another major. The minor is
  * bumped by what is added, each addition marked `@since 2.n`: a feature written for 2.n (`defineFeature` stamps the
@@ -38,7 +48,7 @@ export * from './extensions.js';
  */
 export const FEATURE_API_VERSION = 2;
 /** The feature contract's minor version (FEATURE_API_VERSION is its major). */
-export const FEATURE_API_MINOR = 2;
+export const FEATURE_API_MINOR = 8;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

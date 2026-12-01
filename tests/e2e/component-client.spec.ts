@@ -1,0 +1,61 @@
+// A component's client half loaded by the page (decision 0196, step 6): a package named to the hub, its client module
+// served from this origin under /components/, imported by the page, the contracts and ProseMirror it imports by name
+// the page's own (its import map). Its plugin, made with prosemirror-state as the page has it, is in the editor.
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
+import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+
+const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
+const HELLO = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-hello', import.meta.url));
+const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
+
+async function withHello(): Promise<RunningHub> {
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-client-'));
+  const app = join(base, 'app');
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: STATIC,
+    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, HELLO] } },
+  });
+  const w = await hub.hub.create('Notes');
+  writeFileSync(join(w.path, 'notes.md'), '# Notes\n\nThe tide came in.\n');
+  return hub;
+}
+
+test('a component’s client half from a package: loaded by the page, sharing its ProseMirror', async ({ page }) => {
+  const hub = await withHello();
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'warning' || m.type() === 'error') problems.push(m.text());
+  });
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await page.getByTestId('file:notes.md').click();
+    await expect(page.getByTestId('editor')).toContainText('The tide came in.');
+    // Its plugin in the editor: the page's ProseMirror, not a copy of its own.
+    await expect(page.locator('[data-acme-hello="yes"]')).toHaveCount(1);
+    // Its line at the foot of the document's ⋯ menu.
+    await page.getByTestId('document-menu-button').click();
+    await expect(page.getByTestId('acme-hello')).toHaveText('Hello from a package');
+    expect(problems.filter((p) => /acme\.hello|component/i.test(p))).toEqual([]);
+
+    // Served only from its own folder, and kept for good (a new version is another address).
+    const ok = await page.request.get(`${hub.url}/components/acme.hello/1.2.3/client.mjs`);
+    expect(ok.status()).toBe(200);
+    expect(ok.headers()['content-type']).toMatch(/^text\/javascript/);
+    expect(ok.headers()['cache-control']).toContain('immutable');
+    for (const path of ['/components/acme.hello/1.2.3/host.mjs', '/components/acme.hello/1.2.3/../host.mjs', '/components/acme.hello/1.2.3/%2E%2E/host.mjs', '/components/acme.hello/9.9.9/client.mjs', '/components/acme.other/1.2.3/client.mjs']) {
+      expect((await page.request.get(`${hub.url}${path}`)).status(), path).toBe(404);
+    }
+  } finally {
+    await hub.close();
+  }
+});

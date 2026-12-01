@@ -3,6 +3,7 @@
 // can be replaced later.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { Server, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
@@ -41,6 +42,11 @@ export interface RelayHooks {
   request(req: IncomingMessage, res: ServerResponse): boolean | Promise<boolean>;
   /** Whether a WebSocket may be opened (its Host and Origin headers, say). False closes it. Default: any. */
   upgrade?(req: IncomingMessage): boolean;
+  /**
+   * A WebSocket to another path than the rooms' (0204: the workspace's change feed, `/changes`), once `upgrade`
+   * let it: taken by the host (true), with the upgrade's socket and first bytes; else (false, or no hook) closed.
+   */
+  socket?(path: string, req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
 }
 
 export interface RelayOptions {
@@ -90,14 +96,19 @@ export class Relay {
         // Throwing null tells Hocuspocus the request was handled.
         if (handled) throw null;
       },
-      onUpgrade: async ({ request, socket }) => {
+      onUpgrade: async ({ request, socket, head }) => {
         // An address that cannot be read (`//`) is no room's: refused, as any other path (0136).
         let pathname: string | null = null;
         try {
           pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
         } catch { /* refused below */ }
-        if (pathname !== this.path || this.hooks.upgrade?.(request) === false) {
-          (socket as { destroy(): void }).destroy();
+        if (pathname === null || this.hooks.upgrade?.(request) === false) {
+          (socket as Duplex).destroy();
+          throw null;
+        }
+        if (pathname !== this.path) {
+          // Another path, the host's own (0204), or none: either way not Hocuspocus's.
+          if (!this.hooks.socket?.(pathname, request, socket as Duplex, head as Buffer)) (socket as Duplex).destroy();
           throw null;
         }
       },

@@ -3,7 +3,7 @@
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, ParsedDocument, ShownText, SourceMap } from '@kuraa/kernel';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -41,6 +41,13 @@ export interface HostFeature {
    * of search.
    */
   companions?: string[];
+  /**
+   * What it writes into a workspace that a version of it from before would misread (0208), each by a name begun with
+   * its id and `:` (`sets:typed-columns`), lowercase words joined by `-`. Added to `.kuraa/format.json` while it is on;
+   * a host that finds there a name no component it has declares pauses saving until it is updated. A name is never
+   * taken back: a version that stops writing it still declares it, as it still reads what was written. @since 2.2
+   */
+  workspaceFormat?: string[];
   /** Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. */
   files?(settings: FeatureSettings): string[];
   /**
@@ -277,7 +284,9 @@ export interface FeatureContext {
   /**
    * A workspace file's text, if this device holds it and it is text (UTF-8,
    * not through a link); null otherwise. `maxBytes`: null for a file larger
-   * than this, which is then not read.
+   * than this, which is then not read. Null for a file shown as it is (0198:
+   * a PDF, never text to the app, even where its bytes are UTF-8): its text is
+   * `shownText`'s (0213).
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
@@ -286,6 +295,15 @@ export interface FeatureContext {
    * here (read its file).
    */
   live(path: string): Promise<string | null>;
+  /**
+   * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
+   * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
+   * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
+   * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,
+   * which may take a while (one file at a time), and kept there: asked again, it is quick.
+   * @since 2.6
+   */
+  shownText(path: string): Promise<ShownText | null>;
   /**
    * Write one of its own files (this host's person's own file beside a
    * document that exists, or one it declared), whole, or remove it (null):
@@ -457,7 +475,7 @@ export interface FeatureSession {
    */
   compileFolder?(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
   /**
-   * Header fields for a document as it is made here (0182: its `document-id`),
+   * Header fields for a document as it is made here (0182: its `kuraa-document-id`),
    * by its path and its text as it is to be written: asked of every feature in
    * use, in turn, for each new document made with a header (New file, an
    * import, a split, a note copied in), and set in it, so they are in its first
@@ -470,6 +488,16 @@ export interface FeatureSession {
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
   /**
+   * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097,
+   * New document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens;
+   * the first to give text has it, null for none. The host begins the draft with that text, the fields features
+   * give a new document (`newDocument`) set in its header; it is still written only once something is typed in it,
+   * so a draft left untouched leaves nothing behind. Text with a title in it shows that title: give it without one
+   * for the person to type it. Never throwing (one that throws or rejects is logged and taken as giving none).
+   * @since 2.6
+   */
+  draftText?(path: string): Promise<string | null> | string | null;
+  /**
    * Links of its own in what is about to be rendered (0182: `doc:` links),
    * resolved: each by its address as written, to a section of the book
    * (`#` and its anchor) or to its words alone, and the text an autolink reads
@@ -478,6 +506,14 @@ export interface FeatureSession {
   renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
   close?(): void | Promise<void>;
 }
+
+/**
+ * A document type for a feature's own files (its companions, a codebook: `types`), each line a node, a round trip
+ * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
+ */
+export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
   return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };

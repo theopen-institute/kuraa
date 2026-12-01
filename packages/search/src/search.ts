@@ -5,7 +5,7 @@
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
 // an index, is workspace.ts's.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
-import type { Condition } from './properties.js';
+import type { Condition } from './keys.js';
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;

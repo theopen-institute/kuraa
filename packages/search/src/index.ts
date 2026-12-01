@@ -4,13 +4,15 @@
 //
 //   its routes   GET search?q=<words, "phrases">&from=<n>   by words: a page of files, after the first n
 //                GET search?q=<text>&case=1                    the text exactly as typed (Match case)
+//                GET properties                                what it can be narrowed by: fields and values in use (0204)
 //   it writes    nothing
 import { defineFeature, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
-export type { Comparison, Condition } from './properties.js';
+export type { Comparison, Condition } from './keys.js';
+export type { PropertyInfo, PropertyKind, PropertyList } from './properties.js';
 
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;
@@ -42,6 +44,10 @@ export const searchFeature = defineFeature({
           const result = req.query.get('case') === '1' ? await searchExact(ctx, query) : await index.search(query, from);
           return { body: result as unknown as Json };
         },
+      }, {
+        method: 'GET',
+        path: 'properties',
+        handle: async () => ({ body: (await index.properties()) as unknown as Json }),
       }],
       async close() {
         clearTimeout(timer);

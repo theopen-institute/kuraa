@@ -460,7 +460,7 @@ const navApp: NavigationApp = {
   navigationKeys: () => APP_KEYS.navigation,
   search: () => {
     const s = fh.search.value?.spec;
-    return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys } : null;
+    return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
   },
   mountSearch: (element, field) => fh.mountSearch(element, field),
   onSearchAsked: (fn) => fh.onSearchAsked(fn),

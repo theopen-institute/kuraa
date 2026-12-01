@@ -108,7 +108,8 @@ round, or for its place or type, which are shown already. The hint while the fie
 
 (Step 2, the history and dates as periods, is built: above.)
 
-3. **Suggestions in the field**: keys as one is typed, with how many documents have each, and after `tag:` or
+3. ~~**Suggestions in the field**~~, built in [0204](0204-search-suggests-properties.md) (a list while nothing is
+   typed in place of a Filter button; no chips in the field): keys as one is typed, with how many documents have each, and after `tag:` or
    `status:` the values in use. Chips in the field itself, and a **Filter** button that writes conditions as a set's
    does. The field is the core's (0156), so this needs an addition to `FeatureSearchContext`.
 4. **An extension point of Search's** (`search.properties`, 0146), so that other components add properties: annotation

@@ -12,7 +12,7 @@ import { proseWords } from '@kuraa/kernel';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';
-import { holds, needsHistory, plainFields, shownValues, takeConditions, type Facts } from './properties.js';
+import { holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type Facts, type PropertyList } from './properties.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
@@ -152,6 +152,13 @@ export class WorkspaceIndex {
     this.closed = true;
     clearTimeout(this.keepTimer);
     await this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`));
+  }
+
+  /** What the workspace can be narrowed by (0204): its header fields and sets' properties, with the values in use; its folders and types. */
+  async properties(): Promise<PropertyList> {
+    await this.build();
+    const sets = await this.sets();
+    return propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
   }
 
   /**

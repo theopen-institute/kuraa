@@ -303,7 +303,10 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the 💬 at its foot opens the Comments panel,
 which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
-([decision 0214](docs/decisions/0214-reading-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
+([decision 0214](docs/decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
+words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
+passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
+kept in `.kuraa/sources.json` ([decision 0215](docs/decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
@@ -1117,6 +1120,7 @@ apps say as they say it.
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/format-pandoc/test/quotation.test.ts`, `packages/host/test/library-sources.test.ts`, `tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](docs/decisions/0215-quoting-a-pdf.md)) |
 | — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `packages/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |

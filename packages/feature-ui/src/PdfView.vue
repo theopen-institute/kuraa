@@ -56,6 +56,8 @@ let gone = false;
 /** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
 let contents: TextContent[] = [];
 let model: PdfText | null = null;
+/** Its pages' labels, where it has them (with `places`). */
+let labels: string[] | null = null;
 /** Its pages laid out the first time: a place is brought into view (`reveal`) once they are, asked before or after. */
 let laidOut!: () => void;
 const laid = new Promise<void>((resolve) => (laidOut = resolve));
@@ -309,7 +311,13 @@ function markRect(id: string): DOMRect | null {
   return el ? el.getBoundingClientRect() : null;
 }
 
-defineExpose({ reveal, clearSelection, markRect });
+/** How the page a place is on is numbered in the PDF (its page labels: 'xii', '12'), where it says; else null (0215). */
+function pageLabel(offset: number): string | null {
+  if (!model || !labels) return null;
+  return labels[pageAt(model, offset) - 1]?.trim() || null;
+}
+
+defineExpose({ reveal, clearSelection, markRect, pageLabel });
 
 onMounted(async () => {
   document.addEventListener('selectionchange', selectionChanged);
@@ -324,6 +332,9 @@ onMounted(async () => {
       contents = await Promise.all(Array.from({ length: doc.numPages }, async (_, i) => (await doc.getPage(i + 1)).getTextContent()));
       if (gone) return;
       model = pdfTextOf(contents.map((c) => ({ items: c.items as { str?: string; hasEOL?: boolean }[] })));
+      // How its pages are numbered, where it says (0215: a quotation's locator): read before it is said to be ready.
+      labels = await doc.getPageLabels().catch(() => null);
+      if (gone) return;
       emit('ready', model);
     }
     pages.value = pdf.numPages;

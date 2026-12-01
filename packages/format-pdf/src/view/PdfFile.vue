@@ -70,6 +70,7 @@ function ready(text: PdfText) {
     },
     reveal: (offset) => view.value?.reveal(offset),
     markRect: (layer, id) => view.value?.markRect(drawnId(layer, id)) ?? null,
+    pageLabel: (offset) => view.value?.pageLabel(offset) ?? null,
   };
   props.ctx.offer(places);
 }

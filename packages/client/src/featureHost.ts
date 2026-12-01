@@ -10,10 +10,10 @@
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
+import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -22,7 +22,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -264,6 +264,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
       cited: async () => (await api.value.citedReferences()).cited,
       updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
       citeInDocument: (id) => citeInOpenDocument(id),
+      // Where no document is open to quote in (the PDF shown in its place), the last one written in, opened beside it (0215).
+      quoteInDocument: async (q) => {
+        if (await quoteInOpenDocument(q)) return true;
+        const doc = lastClosedForQuoting();
+        if (!doc) return false;
+        o.openFile(doc, undefined, { in: 'beside' });
+        for (let tries = 0; tries < 50; tries++) {
+          await new Promise((r) => setTimeout(r, 100));
+          if (await quoteInOpenDocument(q)) return true;
+        }
+        return false;
+      },
       notes: (item) => api.value.referenceNotes(item),
       libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
       file: (item, key, opts) => api.value.referenceFile(item, key, opts),
@@ -770,8 +782,59 @@ export function useFeatureHost(o: FeatureHostOptions) {
    */
   function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
     const host = api.value;
-    let started: { id: string; stop: (() => void) | void }[] = [];
+    let started: { id: string; shown: FeatureShown | null; stop: (() => void) | null }[] = [];
+    let bar: HTMLElement | null = null;
+    const hideBar = () => {
+      bar?.remove();
+      bar = null;
+    };
+    /**
+     * The passage selected (0215): one bar above it with what every feature offers for it (Highlight, Comment, Quote),
+     * in the order the features are; none where none offers anything. An action chosen hides it.
+     */
+    const showBar = (sel: FileSelection | null) => {
+      hideBar();
+      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return;
+      const items = started.flatMap((s) => {
+        try {
+          return s.shown?.selectionActions?.(sel) ?? [];
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} offered nothing for a selection in ${path}`, e);
+          return [];
+        }
+      });
+      if (!items.length) return;
+      const at = layer.getBoundingClientRect();
+      const b = document.createElement('div');
+      b.className = 'shown-selection-bar';
+      b.dataset.testid = 'shown-selection-bar';
+      b.setAttribute('role', 'toolbar');
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.label;
+        if (item.testid) button.dataset.testid = item.testid;
+        if (item.title) button.title = item.title;
+        button.disabled = !!item.disabled;
+        // Not taking the selection away as it is pressed.
+        button.addEventListener('mousedown', (e) => e.preventDefault());
+        button.addEventListener('click', () => {
+          hideBar();
+          try {
+            item.run();
+          } catch (e) {
+            console.error(`[kuraa] ${item.label} failed in ${path}`, e);
+          }
+        });
+        b.append(button);
+      }
+      b.style.left = `${Math.max(4, sel.rect.left - at.left)}px`;
+      b.style.top = `${Math.max(4, sel.rect.top - at.top - 34)}px`;
+      layer.append(b);
+      bar = b;
+    };
     const stopAll = () => {
+      hideBar();
       for (const s of started) {
         try {
           s.stop?.();
@@ -788,18 +851,23 @@ export function useFeatureHost(o: FeatureHostOptions) {
       for (const f of features.value) {
         if (!f.feature.shown) continue;
         try {
-          started.push({ id: f.feature.id, stop: f.feature.shown({
+          const got = f.feature.shown({
             ...f.ctx, path, type, places, layer,
             companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
-          }) });
+          });
+          // A function (2.1) is how it stops; an object (2.7) may offer actions for a selection too.
+          const shown = got && typeof got === 'object' ? got : null;
+          started.push({ id: f.feature.id, shown, stop: typeof got === 'function' ? got : shown?.stop ? () => shown.stop!() : null });
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} could not act on ${path}`, e);
         }
       }
     };
     start();
+    const offSelection = places.onSelection(showBar);
     const unwatch = watch(() => features.value.filter((f) => f.feature.shown).map((f) => f.feature.id).join(' '), start);
     return () => {
+      offSelection();
       unwatch();
       stopAll();
     };

@@ -7,7 +7,7 @@
 // written to yours through the host half's `shown` route, one change at a time. Its view (FilePlaces) says what is
 // selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
 // mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
-import type { FeatureShownContext, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
+import type { FeatureMenuItem, FeatureShown, FeatureShownContext, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
 import { SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type Item } from './format.js';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
@@ -62,14 +62,13 @@ export interface Held {
   item: Item;
 }
 
-export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void {
+export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureShown | (() => void) {
   if (!h.commenting(ctx)) return () => undefined;
   h.injectStyle();
   const places = ctx.places;
   const me = () => ctx.status().me;
   let held: Held[] = [];
   let stopped = false;
-  let bar: HTMLElement | null = null;
   let card: { card: Card; id: string; view?: ThreadView } | null = null;
   const drafts = new Map<string, string>();
 
@@ -178,42 +177,15 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
 
   const box = (r: DOMRect) => ({ left: r.left, top: r.top, bottom: r.bottom });
 
-  function hideBar() {
-    bar?.remove();
-    bar = null;
-  }
-
-  /** A bar above the selection: Highlight, Comment. */
-  function showBar(s: FileSelection | null) {
-    hideBar();
-    if (!s || !passage(s) || card) return;
-    const at = ctx.layer.getBoundingClientRect();
-    const b = document.createElement('div');
-    b.className = 'kuraa-shown-bar';
-    b.dataset.testid = 'pdf-selection-bar';
-    b.setAttribute('role', 'toolbar');
-    const action = (label: string, testid: string, run: () => void) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.dataset.testid = testid;
-      // Not taking the selection away as it is pressed.
-      button.addEventListener('mousedown', (e) => e.preventDefault());
-      button.addEventListener('click', run);
-      b.append(button);
-    };
-    action(T.highlight, 'pdf-highlight', () => void highlight(s));
-    action(T.comment, 'pdf-comment', () => beginComment(s));
-    b.style.left = `${Math.max(4, s.rect.left - at.left)}px`;
-    b.style.top = `${Math.max(4, s.rect.top - at.top - 34)}px`;
-    ctx.layer.append(b);
-    bar = b;
-  }
+  /** What it offers for a passage selected (0215: in the core's bar above it): Highlight, Comment. */
+  const selectionActions = (sel: FileSelection): FeatureMenuItem[] => (!passage(sel) ? [] : [
+    { label: T.highlight, testid: 'pdf-highlight', run: () => void highlight(sel) },
+    { label: T.comment, testid: 'pdf-comment', run: () => beginComment(sel) },
+  ]);
 
   async function highlight(s: FileSelection) {
     const p = passage(s);
     const mine = me();
-    hideBar();
     if (!p) return;
     if (!mine) return void ctx.notify(T.noIdentity, 'warn');
     places.clearSelection();
@@ -224,7 +196,6 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
   function beginComment(s: FileSelection) {
     const p = passage(s);
     const mine = me();
-    hideBar();
     if (!p) return;
     if (!mine) return void ctx.notify(T.noIdentity, 'warn');
     closeCard();
@@ -286,7 +257,6 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
 
   /** A mark clicked: its thread (a comment), or who highlighted it and Remove (yours). */
   function openMark(id: string, rect: DOMRect) {
-    hideBar();
     closeCard();
     const a = held.find((x) => String(x.item.id) === id);
     if (!a) return;
@@ -357,7 +327,6 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
   }
 
   const stops = [
-    places.onSelection((s) => showBar(s)),
     places.onMarkClick((layer, id, rect) => {
       if (layer === LAYER) openMark(id, rect);
     }),
@@ -366,14 +335,16 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
   ];
   register(entry);
   void load();
-  return () => {
-    stopped = true;
-    for (const s of stops) s();
-    unregister(entry);
-    hideBar();
-    closeCard();
-    chip?.remove();
-    places.mark(LAYER, []);
+  return {
+    selectionActions,
+    stop: () => {
+      stopped = true;
+      for (const s of stops) s();
+      unregister(entry);
+      closeCard();
+      chip?.remove();
+      places.mark(LAYER, []);
+    },
   };
 }
 
@@ -483,11 +454,8 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
   };
 }
 
-/** Its styles: the bar by the selection (the card is the inline comments' own). */
+/** Its styles (the bar by the selection is the core's, the card the inline comments' own). */
 export const SHOWN_CSS = `
-.kuraa-shown-bar { position: absolute; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border, #ddd); border-radius: 8px; background: var(--surface, #fff); box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); font: 12px var(--font, system-ui); z-index: 1; }
-.kuraa-shown-bar button { border: 0; background: none; padding: 3px 8px; border-radius: 5px; cursor: pointer; color: inherit; font: inherit; }
-.kuraa-shown-bar button:hover, .kuraa-shown-bar button:focus-visible { background: var(--accent-soft, #f3e7c4); }
 .kuraa-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
 .kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
 .kuraa-shown-chip:hover, .kuraa-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }

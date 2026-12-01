@@ -1338,7 +1338,7 @@ watch([api, editingSettings, ready], () => {
   if (!editingSettings.value && ready.value) void refreshTree();
 }, { immediate: true });
 
-// The workspace's change feed (0199): the host says when its files change, to this page whatever it shows (a
+// The workspace's change feed (0200): the host says when its files change, to this page whatever it shows (a
 // document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
 // after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
 // drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.

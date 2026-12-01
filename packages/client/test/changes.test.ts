@@ -1,4 +1,4 @@
-// Following the workspace's change feed (0199, changes.ts): what the host says is passed on; a socket that
+// Following the workspace's change feed (0200, changes.ts): what the host says is passed on; a socket that
 // closes is opened again, sooner once one was let in; let in again, the page is told anything may have
 // changed meanwhile; a host gone quiet is taken as gone; and once stopped, nothing more.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,4 +1,4 @@
-// The workspace's change feed (docs/decisions/0199-a-change-feed-for-every-page.md): every page of the
+// The workspace's change feed (docs/decisions/0200-a-change-feed-for-every-page.md): every page of the
 // workspace is told when its files change, whether or not it has a document open (a PDF shown, a
 // component's page, a folder's view, nothing at all). Rooms told only the pages with a document open.
 //
@@ -24,7 +24,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
 
-/** What the host says of files that changed (0199). */
+/** What the host says of files that changed (0200). */
 export interface FilesChanged {
   type: 'files';
   at: string;

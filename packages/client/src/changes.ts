@@ -1,4 +1,4 @@
-// Following the workspace's change feed (docs/decisions/0199-a-change-feed-for-every-page.md): the host
+// Following the workspace's change feed (docs/decisions/0200-a-change-feed-for-every-page.md): the host
 // says when the workspace's files change, to every page of it, a document open or not (the host's
 // changes.ts). Held as long as the workspace is shown: come again after the host restarts or the network
 // drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one.

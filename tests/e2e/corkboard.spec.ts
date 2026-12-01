@@ -181,7 +181,7 @@ test('a status changed while the cards asked for before it are on their way: the
     // Fetched at once, held from the moment they are asked for.
     const response = route.fetch();
     response.catch(() => {});
-    // One asked for after the change was told (0199: the change feed), still held when the routes go, has gone on by itself.
+    // One asked for after the change was told (0200: the change feed), still held when the routes go, has gone on by itself.
     held.push(async () => route.fulfill({ response: await response }).catch(() => undefined));
   });
   const letGo = async () => {

@@ -345,7 +345,7 @@ export class Host {
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
   private watcher: TreeWatcher | null = null;
-  /** Every page of the workspace told when its files change, a document open or not (0199). */
+  /** Every page of the workspace told when its files change, a document open or not (0200). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
   private watchTimers = new Map<string, NodeJS.Timeout>();
@@ -525,7 +525,7 @@ export class Host {
       unloaded: (room, state) => this.onRoomUnloaded(room, state),
       request: handler,
       upgrade: (req) => upgradeAllowed(req, this.requests),
-      // The workspace's change feed (0199), a WebSocket of its own beside the rooms'.
+      // The workspace's change feed (0200), a WebSocket of its own beside the rooms'.
       socket: (path, req, socket, head) => path === CHANGES_PATH && !!this.changes?.take(req, socket, head),
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     this.address = await this.relay.listen();
@@ -1748,7 +1748,7 @@ export class Host {
     this.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
     if (head) void this.features.emit('commit', { commit: head, paths });
-    // Every page told (0199): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
+    // Every page told (0200): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
     this.filesChanged(paths);
     return head;
   }
@@ -1976,7 +1976,7 @@ export class Host {
           this.watchTimers.delete(rel);
           // Features are told of a file's change on the disk (0154: Search keeps its index by it).
           if (!gitFile) void this.features.emit('disk', { paths: [rel], all: false });
-          // And the pages (0199): a file made, changed, renamed or deleted outside the app. Not a room's file, which
+          // And the pages (0200): a file made, changed, renamed or deleted outside the app. Not a room's file, which
           // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
           if (!gitFile && ![...this.records.values()].some((r) => r.path === rel)) this.filesChanged([rel]);
           (gitFile ? this.checkGit() : this.checkPath(rel)).catch((e) => this.log(`checking ${rel} failed: ${e}`));
@@ -2192,7 +2192,7 @@ export class Host {
 
   /**
    * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,
-   * through the change feed (0199), a document open or not. `rooms`: the open rooms too, as they were told
+   * through the change feed (0200), a document open or not. `rooms`: the open rooms too, as they were told
    * before the feed (a page of an older version listens there alone): where the list's shape may have changed.
    */
   filesChanged(paths: readonly string[] | null, o: { rooms?: boolean } = {}): void {
@@ -2551,7 +2551,7 @@ export class Host {
       // The workspace may have been renamed on another device.
       await this.refreshName();
       // Features (0082): their choices may have changed, and companions follow documents renamed elsewhere.
-      // Which files the merge changed: for the features, and for the pages (0199: a PDF shown is drawn again).
+      // Which files the merge changed: for the features, and for the pages (0200: a PDF shown is drawn again).
       const diff = head ? (await this.git.run(['diff', '--name-only', '-z', head, outcome.commit], { allowFail: true })).stdout.split('\0').filter(Boolean) : null;
       const changed = diff && this.features.inUse() ? diff : [];
       if (changed.includes(FEATURES_FILE) || changed.includes(COMPANIONS_FILE)) {

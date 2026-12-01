@@ -115,6 +115,33 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect(asked).toContain('novel/art/pixel.png');
   });
 
+  it('reads the workspace’s own bibliography the host names (0195) with the header’s, whose file wins a key both hold', async () => {
+    mkdirSync(join(ws, '.kuraa'), { recursive: true });
+    writeFileSync(join(ws, '.kuraa', 'references.json'), JSON.stringify([
+      { id: 'hall', type: 'book', title: 'Refuge', author: [{ family: 'Hall' }], issued: { 'date-parts': [[2017]] } },
+      { id: 'doe', type: 'book', title: 'Not this one', author: [{ family: 'Workspace' }], issued: { 'date-parts': [[2001]] } },
+    ]));
+    writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
+    const own = join(ws, '.kuraa', 'references.json');
+    const go = async (text: string) => {
+      rmSync(scratch, { recursive: true, force: true });
+      mkdirSync(scratch);
+      const r = await pandocRenderer.render(ctx(), { input: doc(text), format: 'html', bibliography: [own] });
+      expect(r.ok).toBe(true);
+      return { page: readFileSync(join(scratch, r.output!), 'utf8'), message: r.message };
+    };
+    // No header naming one: the workspace's alone, and nothing said of a file missing.
+    const alone = await go('As shown [@hall].\n');
+    expect(alone.page).toMatch(/Hall[\s\S]*2017/);
+    expect(alone.message).not.toMatch(/could not be found/);
+    // With the header's: both read, a key both hold the header's file's.
+    const both = (await go('---\nbibliography: refs.bib\n---\n\nAs shown [@hall] and [@doe].\n')).page;
+    expect(both).toMatch(/Hall[\s\S]*2017/);
+    expect(both).toMatch(/Doe[\s\S]*1999/);
+    expect(both).not.toContain('Not this one');
+    expect(asked).toContain('.kuraa/references.json');
+  });
+
   it.skipIf(!typstParts())('makes a PDF with Typst', async () => {
     const pdf = await render(doc('---\ntitle: The Coast\n---\n\n# Arrival\n\n![A pixel](art/pixel.png)\n'), 'pdf');
     expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });

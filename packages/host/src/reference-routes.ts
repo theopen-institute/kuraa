@@ -12,8 +12,8 @@
 //   POST   /api/references/library   { source, library, on }: a library switched on or off
 //   POST   /api/references/update    { source? }: the libraries switched on brought up to date now
 //   GET    /api/references/search    ?q=&file=&limit=: items of the libraries switched on, less those `file` cites
-//   POST   /api/references/cite      { item, file, by }: the item put in the bibliography `file` (or
-//                                    references.json): its key there
+//   POST   /api/references/cite      { item, file, by }: the item put in the bibliography `file` (or the
+//                                    workspace's own, .kuraa/references.json: 0195): its key there
 //
 // Browsing (step 2):
 //
@@ -47,7 +47,7 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
-import { pathForTitle, relativeTarget } from '@kuraa/kernel';
+import { pathForTitle } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
 import { bringImages, keepLink, LINK_FIELD } from './reference-links.js';
 import { linkerFields, UNLINKED } from './outside-links.js';
@@ -69,9 +69,10 @@ function sourceOf(host: Host, id: unknown) {
   return s;
 }
 
-/** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings. */
+/** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings but its own bibliography (0195). */
 export function bibliographyPath(host: Host, file: string): string {
   const path = host.relPath(file);
+  if (path === DEFAULT_BIBLIOGRAPHY) return path;
   if (!/\.json$/i.test(path)) throw new HttpError(400, 'Entries are added to a CSL JSON bibliography (a .json file)');
   if (/^(\.kuraa|\.git)(\/|$)/.test(path)) throw new HttpError(400, `${path} is not a bibliography`);
   const why = unportablePath(path);
@@ -123,7 +124,7 @@ export async function citedIn(host: Host): Promise<Cited[]> {
   const sources = [...host.referenceSources.keys()];
   const out: Cited[] = [];
   for (const path of await host.listFiles()) {
-    if (!/\.json$/i.test(path) || /^(\.kuraa|\.git|node_modules)\//.test(path) || path.includes('/node_modules/')) continue;
+    if (!/\.json$/i.test(path) || (path !== DEFAULT_BIBLIOGRAPHY && /^(\.kuraa|\.git|node_modules)\//.test(path)) || path.includes('/node_modules/')) continue;
     let st;
     try {
       st = await stat(host.resolvePath(path));
@@ -619,7 +620,8 @@ export const referenceRoutes: Route[] = [
       const read = (await l.lib.note!(b.id, (uri) => keys.get(uri) ?? null, imageSrc ? { imageSrc } : {}))!;
       // The note's first line is the document's title, in its header, as a document's is: not twice.
       const body = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');
-      const header = `---\ntitle: ${JSON.stringify(title)}\n${keys.size ? `bibliography: ${relativeTarget(path, bib)}\n` : ''}---\n\n`;
+      // The workspace's own bibliography is read with every document (0195): the header need not name it.
+      const header = `---\ntitle: ${JSON.stringify(title)}\n---\n\n`;
       files.push({ path, abs: host.resolvePath(path), data: header + body });
       const space = host.peers ? await host.peers.spaceForNew(path) : null;
       const message = `Copy a note from ${l.source.label}: ${title}`;

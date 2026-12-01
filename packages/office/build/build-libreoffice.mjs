@@ -117,7 +117,7 @@ const program = join(SRC, 'instdir', 'program');
 const FILES = ['soffice.js', 'soffice.wasm', 'soffice.data', 'soffice.data.js.metadata'];
 for (const f of FILES) if (!existsSync(join(program, f))) throw new Error(`the build made no ${f}`);
 const glue = readFileSync(join(program, 'soffice.js'), 'utf8');
-for (const needed of ['libreofficekit_hook_2', 'kuraa_lok_take', 'getWasmTableEntry', 'callMain']) {
+for (const needed of ['libreofficekit_hook_2', 'kuraa_lok_take', 'dynCall', 'callMain']) {
   if (!glue.includes(needed)) throw new Error(`soffice.js has no ${needed}: are the patches applied?`);
 }
 if (!glue.includes('swriter') || !glue.includes('scalc') || !glue.includes('simpress')) {

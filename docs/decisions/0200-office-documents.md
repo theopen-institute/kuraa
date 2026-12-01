@@ -22,7 +22,7 @@ one). The Document Foundation publishes no binaries of it, so Kuraa builds its o
   and Impress (`--with-wasm-module=calc writer impress`), with Emscripten 4.0.10, as LibreOffice's notes say.
 - **Three patches** (`build/patches/`), each said where it changes LibreOffice:
   1. memory that starts at 256 MB and grows to 2 GB, rather than 1 GB taken at once; and the runtime's helpers
-     the engine needs exported (`callMain`, `FS`, the heaps, `getWasmTableEntry`, to call LibreOfficeKit's
+     the engine needs exported (`callMain`, `FS`, the heaps, `dynCall`, to call LibreOfficeKit's
      functions by their pointers);
   2. under LibreOfficeKit, every posted event handled in one pass of the main loop, and the main loop said to be
      reached after each (a thread waiting in `Scheduler::IdlesLockGuard`, as Writer does while a `.docx` with

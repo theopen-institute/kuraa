@@ -56,7 +56,8 @@ const D = { destroy: 1, saveAs: 2, getDocumentType: 3, getParts: 4, getPart: 6, 
 
 const u32 = () => M.HEAPU32;
 const i32 = () => M.HEAP32;
-const fn = (cls, slot) => M.getWasmTableEntry(u32()[(cls >> 2) + slot]);
+// A function of a table, by its pointer (dynCall: the module's table, whatever its signature here).
+const fn = (cls, slot) => { const ptr = u32()[(cls >> 2) + slot]; return (...a) => M.dynCall('i', ptr, a); };
 const cstr = (s) => { const b = Buffer.from(String(s) + '\0', 'utf8'); const p = M._malloc(b.length); M.HEAPU8.set(b, p); return p; };
 const text = (p) => (p ? M.UTF8ToString(p) : '');
 function withStrings(list, f) {

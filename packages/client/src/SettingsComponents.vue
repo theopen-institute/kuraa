@@ -2,14 +2,24 @@
 import type { ComponentKind as Kind, ComponentsPlace } from './settingsSections.js';
 
 export type ComponentsAvailable = { n: number; level: 'host' | 'workspace' | 'you' };
-/** The kind shown last, kept while the window is open (Settings closed and opened again shows it). */
-let lastKind: Kind | null = null;
+/** Who decides (0201, step 1b): the host's operator, the workspace, or you. */
+export type ComponentsTier = 'host' | 'workspace' | 'you';
+/** The tier shown last, kept while the window is open (Settings closed and opened again shows it). */
+let lastTier: ComponentsTier | null = null;
+/** The kinds each tier decides about, in order. */
+const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
+  host: ['formats', 'features', 'engines', 'environments', 'tools'],
+  workspace: ['features', 'syncs'],
+  you: ['formats', 'features', 'references', 'devices'],
+};
 </script>
 
 <script setup lang="ts">
-// Settings › Components (decisions 0083, 0084, 0095, 0104): every component,
-// a tab for each kind (document formats, features, languages, environments,
-// tools, syncs), with a column for each level a component is switched at:
+// Settings › Components (decisions 0083, 0084, 0095, 0104; divided by who decides since 0201, step 1b): a tab
+// for each tier, Host, Workspace and You, and in each the kinds of component it decides about (document formats,
+// features, languages, environments, tools, syncs, reference libraries, devices) as subheadings, each with only
+// that tier's switches. A component can have settings at every tier; each is in its tier's tab alone, and what one
+// tier lacks is said in another's as a note, with a way to the tab that decides it. What each tier holds:
 //
 // - Host: what the host has and allows, for everyone using it and every
 //   workspace on it (its operator's, in the host's settings, shared with Settings
@@ -69,10 +79,16 @@ const props = defineProps<{
   /** Every editor module, by format id, and the ones you turned off (in this browser). */
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
+  /**
+   * Your settings kept in step among your computers (0205): which are Only on this device (0201, step 2), and turning
+   * that on or off; in the You tab, for formatting as you type and the features you hid. Absent where they are this
+   * device's alone anyway.
+   */
+  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color' | 'editorsOff' | 'featuresHidden', on: boolean) => void } | null;
   /** Where to open at (0183): a kind's tab, and one component's own settings, once the host has said it has it. */
   at?: ComponentsPlace | null;
 }>();
-const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null] }>();
+const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null]; tier: [tier: ComponentsTier] }>();
 const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
@@ -268,16 +284,37 @@ const available = computed<ComponentsAvailable | null>(() => {
 });
 watch(available, (a) => emit('available', a), { immediate: true });
 
-// ── One kind at a time (0104): a tab each; the one chosen last in this window, while the host has it, else the first.
+// ── One tier at a time (0201, step 1b): a tab each; the one chosen last in this window, else the highest this person
+// decides at (the host's owner: Host; whoever may change the workspace's settings: Workspace; anyone else: You).
 const root = ref<HTMLElement | null>(null);
-const chosen = ref<Kind | null>(lastKind);
-const shown = computed<Kind | null>(() => (kinds.value.some((k) => k.id === chosen.value) ? chosen.value : kinds.value[0]?.id ?? null));
+const owner = computed(() => props.canChangeSettings);
+const TIERS: ComponentsTier[] = ['host', 'workspace', 'you'];
+const firstTier = computed<ComponentsTier>(() => (owner.value ? 'host' : props.workspaceName && props.features.some((x) => x.mayChange) ? 'workspace' : 'you'));
+const chosenTier = ref<ComponentsTier | null>(lastTier);
+const tier = computed<ComponentsTier>(() => chosenTier.value ?? firstTier.value);
+watch(tier, (t) => emit('tier', t), { immediate: true });
+/** The kinds the tier shown decides about, those the host has any of. */
+const tierKinds = computed(() => {
+  const has = new Map(kinds.value.map((k) => [k.id, k]));
+  // The host lists what it has: features it lacks are the workspace's to say.
+  return TIER_KINDS[tier.value].filter((k) => has.has(k) && !(tier.value === 'host' && k === 'features' && !featureRows.value.length));
+});
 /** The panel's test id, as each kind's part had it before (Languages: `components-run`). */
 const panelTestId = (kind: Kind) => `components-${kind === 'engines' ? 'run' : kind}`;
-function show(kind: Kind) {
-  if (kind !== shown.value) root.value?.closest('.settings-content')?.scrollTo({ top: 0 });
-  chosen.value = lastKind = kind;
+function showTier(t: ComponentsTier) {
+  if (t !== tier.value) root.value?.closest('.settings-content')?.scrollTo({ top: 0 });
+  chosenTier.value = lastTier = t;
   waiting = null;
+}
+/** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
+function tierOf(kind: Kind, id?: string): ComponentsTier {
+  if (kind === 'syncs') return 'workspace';
+  if (kind === 'references' || kind === 'devices') return 'you';
+  if (kind === 'features') {
+    const settings = id ? props.featureParts.find((p) => p.feature.id === id)?.feature.settings : undefined;
+    return settings?.you && !settings.workspace ? 'you' : 'workspace';
+  }
+  return 'host';
 }
 
 // ── Opened at a place (0183: a component's link to where something is set): its kind's tab, and the component's
@@ -296,8 +333,8 @@ function subAt(kind: Kind, id: string): Sub | null {
   }
 }
 if (props.at?.kind) {
-  lastKind = props.at.kind;
-  chosen.value = lastKind;
+  lastTier = tierOf(props.at.kind, props.at.id);
+  chosenTier.value = lastTier;
 }
 let waiting: { kind: Kind; id: string } | null = props.at?.kind && props.at.id ? { kind: props.at.kind, id: props.at.id } : null;
 watch([syncs, references, pairedDevices, () => props.featureParts], () => {
@@ -309,32 +346,25 @@ watch([syncs, references, pairedDevices, () => props.featureParts], () => {
 watch(sub, () => (waiting = null));
 /** Arrow keys, Home and End move between the tabs, showing each. */
 function tabKey(e: KeyboardEvent) {
-  const ids = kinds.value.map((k) => k.id);
-  const i = ids.indexOf(shown.value!);
-  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ids.length - 1 }[e.key];
+  const i = TIERS.indexOf(tier.value);
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TIERS.length - 1 }[e.key];
   if (next === undefined) return;
   e.preventDefault();
-  const kind = ids[(next + ids.length) % ids.length]!;
-  show(kind);
-  root.value?.querySelector<HTMLElement>(`[data-testid="kind:${kind}"]`)?.focus();
+  const t = TIERS[(next + TIERS.length) % TIERS.length]!;
+  showTier(t);
+  root.value?.querySelector<HTMLElement>(`[data-testid="tier:${t}"]`)?.focus();
 }
 const L = S.components.levels;
 
-// ── The columns (0105, 0201): only the levels a kind is switched at. Formats and features have no Host column (every
-// one the host has is on), so the host's owner has You as anyone does: turning a feature off for the workspace is
-// turning it off for everyone in it. Formatting as you type is a column of its own, not You.
+// ── Each kind's one column in a tier (0201, step 1b): what that tier switches, or none where it only lists. The host
+// lists formats and features it has (every one on); the workspace turns features on; you show or hide them, and have
+// formatting as you type.
 type Level = 'host' | 'workspace' | 'you' | 'editing';
-const owner = computed(() => props.canChangeSettings);
-const columns = computed<Level[]>(() => {
-  switch (shown.value) {
-    case 'formats': return ['editing'];
-    case 'features': return ['workspace', 'you'];
-    case 'syncs': return ['workspace'];
-    case 'references': return ['you'];
-    case 'devices': return ['you'];
-    default: return ['host'];
-  }
-});
+function columnsFor(kind: Kind): Level[] {
+  if (tier.value === 'host') return kind === 'formats' || kind === 'features' ? [] : ['host'];
+  if (tier.value === 'workspace') return ['workspace'];
+  return kind === 'formats' ? ['editing'] : ['you'];
+}
 const heads = computed<Record<Level, { label: string; who: string; about: string }>>(() => ({
   host: owner.value ? { label: L.thisComputer, who: L.thisComputerWho, about: L.thisComputerAbout } : { label: L.host, who: L.hostWho, about: L.hostAbout },
   workspace: { label: L.workspace, who: L.workspaceWho, about: L.workspaceAbout },
@@ -367,306 +397,318 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
         <FeatureMount :key="`${sub.kind}:${sub.id}`" :mount="subPanel.mount" />
       </section>
     </template>
-    <!-- The owner's switches in the Host column are the host's settings: applied with Settings › Host's, as the window closes. -->
+    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › Host's, as the window closes. -->
     <form v-show="!sub" :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <section class="settings-part components-part" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
-        <!-- A tab for each kind (0104), kept in view as the kind scrolls. -->
-        <div v-if="kinds.length" class="component-kinds" role="tablist" :aria-label="S.components.kindsLabel" data-testid="component-kinds" @keydown="tabKey">
+        <!-- A tab for each tier (0201, step 1b), kept in view as it scrolls. -->
+        <div class="component-kinds" role="tablist" :aria-label="S.components.tiersLabel" data-testid="component-tiers" @keydown="tabKey">
           <button
-            v-for="k in kinds"
-            :id="`component-tab-${k.id}`"
-            :key="k.id"
+            v-for="t in TIERS"
+            :id="`component-tab-${t}`"
+            :key="t"
             type="button"
             role="tab"
             class="component-kind-tab"
-            :aria-selected="k.id === shown"
+            :aria-selected="t === tier"
             aria-controls="component-panel"
-            :tabindex="k.id === shown ? 0 : -1"
-            :data-testid="`kind:${k.id}`"
-            @click="show(k.id)"
+            :tabindex="t === tier ? 0 : -1"
+            :title="S.components.tierAbout[t]"
+            :data-testid="`tier:${t}`"
+            @click="showTier(t)"
           >
-            {{ k.label }} <span class="component-kind-n">{{ k.n }}</span>
+            {{ S.components.tiers[t] }}
           </button>
         </div>
 
-        <div
-          v-if="shown"
-          id="component-panel"
-          role="tabpanel"
-          class="component-panel"
-          :aria-labelledby="`component-tab-${shown}`"
-          :data-kind="shown"
-          :data-testid="panelTestId(shown)"
-        >
-          <!-- The kind: its name and how it stands, what it is, and its owner's switches for the whole kind. -->
-          <header class="component-kind-intro">
-            <div class="component-kind-head">
-              <h4>{{ S.components.kinds[shown] }}<HelpTip :key="shown" :text="S.components.kindAbout[shown]" :about="S.components.kinds[shown]" /></h4>
-              <span v-if="shown === 'features' && workspaceName" class="component-kind-state">{{ S.components.onOf(featureRows.filter((x) => x.status?.workspace).length, featureRows.length) }}</span>
-              <span v-else-if="shown === 'engines' && components" class="component-kind-state">{{ S.components.onOf(components.engines.filter((e) => e.on).length, components.engines.length) }}</span>
-              <span v-else-if="shown === 'environments'" class="component-kind-state">{{ S.components.inUse(inUse ? envName(inUse.label) : null) }}</span>
-              <span v-else-if="shown === 'tools' && tools" class="component-kind-state">{{ S.components.downloadedOf(tools.tools.filter((t) => t.state === 'ready' || t.state === 'adding').length, tools.tools.length) }}</span>
-            </div>
-            <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
-            <div v-if="shown === 'engines' && editable" class="component-switches">
-              <label class="pref-check"><input v-model="f.runCode" type="checkbox" data-testid="pref-run"> {{ S.preferences.run }}
-                <span :class="['pref-status', shownEnvironment ? (shownEnvironment.available ? 'ok' : 'no') : '']" data-testid="pref-environments">
-                  {{ shownEnvironment ? (shownEnvironment.available ? S.preferences.runsIn(shownEnvironment.label) : shownEnvironment.message) : S.preferences.noEnvironment }}
-                </span>
-                <span v-if="flagged('runCode')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runCode!) }}</span>
-              </label>
-            </div>
-            <!-- Environments: its owner's choice of one, where there is one to make. -->
-            <div v-if="shown === 'environments' && editable && view!.environments.length > 1" class="component-switches">
-              <label class="field">
-                <span>{{ S.preferences.where }}</span>
-                <select v-model="f.environment" data-testid="pref-environment">
-                  <option value="">{{ S.preferences.onlyOne }}</option>
-                  <option v-for="e in view!.environments" :key="e.id" :value="e.id">{{ e.label }}</option>
-                </select>
-                <span v-if="flagged('environment')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.environment!) }}</span>
-              </label>
-            </div>
-            <p v-if="shown === 'environments' && components && !components.environments.length" class="muted components-note">{{ S.components.noEnvironment }}</p>
-            <template v-if="shown === 'tools' && tools">
-              <ErrorBanner v-if="toolError" :error="toolError" inline />
-              <p v-if="!tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
-            </template>
-          </header>
+        <div id="component-panel" role="tabpanel" class="component-tier" :aria-labelledby="`component-tab-${tier}`" :data-tier="tier" :data-testid="`components-tier-${tier}`">
+          <!-- Whose the tier's decisions are, and for whom. -->
+          <p class="pref-note component-tier-about" data-testid="component-tier-about">
+            {{ tier === 'host' ? (owner ? S.components.tierHostOwner : S.components.tierHostOther) : tier === 'workspace' ? (workspaceName ? S.components.tierWorkspace(workspaceName) : S.components.noWorkspace) : S.components.tierYou }}
+          </p>
+          <p v-if="!tierKinds.length && (tier !== 'workspace' || workspaceName)" class="muted components-note" data-testid="component-tier-empty">{{ S.components.tierEmpty }}</p>
 
-          <table class="component-table">
-            <thead>
-              <tr>
-                <th scope="col" class="component-col-name">{{ S.components.component }}</th>
-                <th v-for="c in columns" :key="c" scope="col" :title="heads[c].about" :data-testid="`column:${c}`"><span>{{ heads[c].label }}</span><span class="component-col-about">{{ heads[c].who }}</span></th>
-              </tr>
-            </thead>
-
-            <!-- Document formats: every one the host has, on (0201); formatting as you type, yours. -->
-            <tbody v-if="shown === 'formats'">
-              <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
-                  <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
-                </td>
-                <td class="component-cell">
-                  <input
-                    v-if="editors[t.id]"
-                    type="checkbox"
-                    :checked="!editorsOff.includes(t.id)"
-                    :aria-label="editors[t.id]!.label ?? t.label"
-                    :title="S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
-                    :data-testid="`editor-${t.id}`"
-                    @change="toggleEditor(t.id, checked($event))"
-                  >
-                  <span v-else class="component-none" :title="L.notHere">–</span>
-                </td>
-              </tr>
-            </tbody>
-
-            <!-- Features: on for the workspace, and shown for you; then any the workspace has on that this host lacks. -->
-            <tbody v-else-if="shown === 'features'">
-              <template v-for="x in featureRows" :key="x.id">
-                <tr class="component-row" :data-testid="`component:feature:${x.id}`">
-                  <td class="component-text">
-                    <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || featureRelations.get(x.id)?.addsTo.length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
-                      <span v-if="x.description">{{ x.description }}</span>
-                      <!-- How it stands with other components (0146); what it waits for is said in the row. -->
-                      <template v-if="featureRelations.get(x.id)">
-                        <span v-if="featureRelations.get(x.id)!.needs.length && !featureRelations.get(x.id)!.waitingFor.length" :data-testid="`feature-needs-${x.id}`">{{ S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
-                        <span v-if="featureRelations.get(x.id)!.addsTo.length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
-                        <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
-                      </template>
-                    </HelpTip></span>
-                    <!-- What keeps it from working, in the row (0146). -->
-                    <template v-if="featureRelations.get(x.id)">
-                      <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
-                      <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)) }}</span>
-                      <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
-                    </template>
-                    <span v-if="x.part && (x.part.feature.settings?.workspace && !x.part.feature.settings.workspace.inline || x.part.feature.settings?.you)" class="component-links">
-                      <button
-                        v-if="x.part.feature.settings?.workspace && !x.part.feature.settings.workspace.inline"
-                        type="button"
-                        class="link"
-                        :data-testid="`open-feature-${x.id}`"
-                        @click="sub = { kind: 'workspace', id: x.id }"
-                      >{{ x.part.feature.settings.workspace.label }} ›</button>
-                      <button
-                        v-if="x.part.feature.settings?.you"
-                        type="button"
-                        class="link"
-                        :data-testid="`open-feature-you-${x.id}`"
-                        @click="sub = { kind: 'you', id: x.id }"
-                      >{{ x.part.feature.settings.you.label }} ›</button>
-                    </span>
-                  </td>
-                  <td class="component-cell">
-                    <input
-                      v-if="x.status && workspaceName"
-                      type="checkbox"
-                      :checked="x.status.workspace"
-                      :disabled="!x.status.mayChange || featureBusy !== null"
-                      :aria-label="S.components.forLevel(x.label, L.workspace)"
-                      :title="x.status.mayChange ? undefined : S.components.workspaceMayNot"
-                      :data-testid="`feature-${x.id}`"
-                      @change="setFeature(x, checked($event))"
-                    >
-                    <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
-                  </td>
-                  <td class="component-cell">
-                    <input
-                      v-if="x.status && workspaceName"
-                      type="checkbox"
-                      :checked="!hiddenFeatures.includes(x.id)"
-                      :disabled="!x.part"
-                      :aria-label="S.components.forLevel(x.label, L.you)"
-                      :title="x.part ? undefined : S.components.shownWhenOn"
-                      :data-testid="`feature-shown-${x.id}`"
-                      @change="toggleShown(x.id, checked($event))"
-                    >
-                    <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
-                  </td>
-                </tr>
-                <tr v-if="x.status?.workspace && inlineMounts.get(x.id)" class="component-more">
-                  <td :colspan="columns.length + 1">
-                    <FeatureMount class="feature-inline" :mount="inlineMounts.get(x.id)!" :testid="`feature-inline-${x.id}`" />
-                  </td>
-                </tr>
+          <div
+            v-for="kind in tierKinds"
+            :key="kind"
+            class="component-panel"
+            :data-kind="kind"
+            :data-testid="panelTestId(kind)"
+          >
+            <!-- The kind: its name and how it stands here, what it is, and the tier's switches for the whole kind. -->
+            <header class="component-kind-intro">
+              <div class="component-kind-head">
+                <h4>{{ S.components.kinds[kind] }}<HelpTip :key="`${tier}:${kind}`" :text="S.components.kindAbout[kind]" :about="S.components.kinds[kind]" /></h4>
+                <span v-if="tier === 'workspace' && kind === 'features' && workspaceName" class="component-kind-state">{{ S.components.onOf(featureRows.filter((x) => x.status?.workspace).length, featureRows.length) }}</span>
+                <span v-else-if="kind === 'engines' && components" class="component-kind-state">{{ S.components.onOf(components.engines.filter((e) => e.on).length, components.engines.length) }}</span>
+                <span v-else-if="kind === 'environments'" class="component-kind-state">{{ S.components.inUse(inUse ? envName(inUse.label) : null) }}</span>
+                <span v-else-if="kind === 'tools' && tools" class="component-kind-state">{{ S.components.downloadedOf(tools.tools.filter((t) => t.state === 'ready' || t.state === 'adding').length, tools.tools.length) }}</span>
+              </div>
+              <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
+              <div v-if="kind === 'engines' && editable" class="component-switches">
+                <label class="pref-check"><input v-model="f.runCode" type="checkbox" data-testid="pref-run"> {{ S.preferences.run }}
+                  <span :class="['pref-status', shownEnvironment ? (shownEnvironment.available ? 'ok' : 'no') : '']" data-testid="pref-environments">
+                    {{ shownEnvironment ? (shownEnvironment.available ? S.preferences.runsIn(shownEnvironment.label) : shownEnvironment.message) : S.preferences.noEnvironment }}
+                  </span>
+                  <span v-if="flagged('runCode')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runCode!) }}</span>
+                </label>
+              </div>
+              <!-- Environments: its owner's choice of one, where there is one to make. -->
+              <div v-if="kind === 'environments' && editable && view!.environments.length > 1" class="component-switches">
+                <label class="field">
+                  <span>{{ S.preferences.where }}</span>
+                  <select v-model="f.environment" data-testid="pref-environment">
+                    <option value="">{{ S.preferences.onlyOne }}</option>
+                    <option v-for="e in view!.environments" :key="e.id" :value="e.id">{{ e.label }}</option>
+                  </select>
+                  <span v-if="flagged('environment')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.environment!) }}</span>
+                </label>
+              </div>
+              <p v-if="kind === 'environments' && components && !components.environments.length" class="muted components-note">{{ S.components.noEnvironment }}</p>
+              <template v-if="kind === 'tools' && tools">
+                <ErrorBanner v-if="toolError" :error="toolError" inline />
+                <p v-if="!tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
               </template>
-              <!-- What the workspace has on that this host lacks (0201): said, nothing to switch here. -->
-              <tr v-for="id in missingFeatures" :key="`missing:${id}`" class="component-row" :data-testid="`component:feature-missing:${id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ id }}</span>
-                  <span class="component-about component-unavailable" :data-testid="`feature-missing-${id}`">{{ S.components.featureMissing }}</span>
-                </td>
-                <td v-for="c in columns" :key="c" class="component-cell"><span class="component-none" :title="S.components.featureMissing">–</span></td>
-              </tr>
-              <tr v-if="featureError || (workspaceName && features.some((x) => !x.mayChange)) || !workspaceName" class="component-more">
-                <td :colspan="columns.length + 1">
-                  <p v-if="!workspaceName" class="muted components-note">{{ S.components.noWorkspace }}</p>
-                  <p v-else-if="features.some((x) => !x.mayChange)" class="muted components-note">{{ S.components.workspaceMayNot }}</p>
-                  <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
-                </td>
-              </tr>
-            </tbody>
+              <!-- Yours, Only on this device (0201, step 2), where your settings follow you (0205). -->
+              <label v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" class="pref-check only-here" :title="S.settings.onlyHereAbout">
+                <input
+                  type="checkbox"
+                  :checked="here.on.includes(kind === 'formats' ? 'editorsOff' : 'featuresHidden')"
+                  :data-testid="`only-here-${kind}`"
+                  @change="here.toggle(kind === 'formats' ? 'editorsOff' : 'featuresHidden', checked($event))"
+                > {{ S.settings.onlyHere }}
+              </label>
+            </header>
 
-            <template v-else-if="components && (shown === 'engines' || shown === 'environments')">
-              <!-- Languages: loaded on the host. -->
-              <tbody v-if="shown === 'engines'">
-                <tr v-for="e in components.engines" :key="e.id" class="component-row">
+            <table class="component-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="component-col-name">{{ S.components.component }}</th>
+                  <th v-for="c in columnsFor(kind)" :key="c" scope="col" :title="heads[c].about" :data-testid="`column:${c}`"><span>{{ heads[c].label }}</span><span class="component-col-about">{{ heads[c].who }}</span></th>
+                </tr>
+              </thead>
+
+              <!-- Document formats: every one the host has, on (0201), listed by the host; formatting as you type, yours. -->
+              <tbody v-if="kind === 'formats'">
+                <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                   <td class="component-text">
-                    <span class="component-name">{{ e.label }}<HelpTip v-if="e.description" :text="e.description" :about="e.label" /></span>
+                    <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
+                    <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                   </td>
-                  <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="e.label"></td>
+                  <td v-if="tier === 'you'" class="component-cell">
+                    <input
+                      v-if="editors[t.id]"
+                      type="checkbox"
+                      :checked="!editorsOff.includes(t.id)"
+                      :aria-label="editors[t.id]!.label ?? t.label"
+                      :title="S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
+                      :data-testid="`editor-${t.id}`"
+                      @change="toggleEditor(t.id, checked($event))"
+                    >
+                    <span v-else class="component-none" :title="L.notHere">–</span>
+                  </td>
                 </tr>
               </tbody>
 
-              <!-- Environments: the one in use on the host. -->
-              <tbody v-else>
-                <tr v-for="e in components.environments" :key="e.id" class="component-row" :data-testid="`environment:${e.id}`">
-                  <td class="component-text">
-                    <span class="component-name">{{ envName(e.label) }}<span v-if="!e.sandboxed" class="component-warn">{{ S.components.notSandboxed }}</span><HelpTip v-if="e.description" :text="e.description" :about="envName(e.label)" /></span>
-                    <span v-if="e.on && !e.available" class="component-about component-unavailable">{{ S.components.unavailable(e.message) }}</span>
+              <!-- Features: listed by the host; on for the workspace (and those it has on that this host lacks); shown for you. -->
+              <tbody v-else-if="kind === 'features'">
+                <template v-for="x in featureRows" :key="x.id">
+                  <tr class="component-row" :data-testid="`component:feature:${x.id}`">
+                    <td class="component-text">
+                      <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || featureRelations.get(x.id)?.addsTo.length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
+                        <span v-if="x.description">{{ x.description }}</span>
+                        <!-- How it stands with other components (0146); what it waits for is said in the row. -->
+                        <template v-if="featureRelations.get(x.id)">
+                          <span v-if="featureRelations.get(x.id)!.needs.length && !featureRelations.get(x.id)!.waitingFor.length" :data-testid="`feature-needs-${x.id}`">{{ S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
+                          <span v-if="featureRelations.get(x.id)!.addsTo.length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
+                          <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
+                        </template>
+                      </HelpTip></span>
+                      <!-- What keeps it from working, in the row (0146): where the workspace turns it on. -->
+                      <template v-if="tier === 'workspace' && featureRelations.get(x.id)">
+                        <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
+                        <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)) }}</span>
+                        <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
+                      </template>
+                      <!-- Yours to show only once the workspace has it on: said, with the way to where that is decided. -->
+                      <span v-if="tier === 'you' && workspaceName && x.status && !x.status.workspace" class="component-about component-unavailable" :data-testid="`feature-off-for-workspace-${x.id}`">
+                        {{ S.components.offForWorkspace }}
+                        <button type="button" class="link" :data-testid="`to-workspace-${x.id}`" @click="showTier('workspace')">{{ S.components.tiers.workspace }} ›</button>
+                      </span>
+                      <span v-if="tier === 'workspace' && x.part?.feature.settings?.workspace && !x.part.feature.settings.workspace.inline" class="component-links">
+                        <button type="button" class="link" :data-testid="`open-feature-${x.id}`" @click="sub = { kind: 'workspace', id: x.id }">{{ x.part.feature.settings.workspace.label }} ›</button>
+                      </span>
+                      <span v-if="tier === 'you' && x.part?.feature.settings?.you" class="component-links">
+                        <button type="button" class="link" :data-testid="`open-feature-you-${x.id}`" @click="sub = { kind: 'you', id: x.id }">{{ x.part.feature.settings.you.label }} ›</button>
+                      </span>
+                    </td>
+                    <td v-if="tier === 'workspace'" class="component-cell">
+                      <input
+                        v-if="x.status && workspaceName"
+                        type="checkbox"
+                        :checked="x.status.workspace"
+                        :disabled="!x.status.mayChange || featureBusy !== null"
+                        :aria-label="S.components.forLevel(x.label, L.workspace)"
+                        :title="x.status.mayChange ? undefined : S.components.workspaceMayNot"
+                        :data-testid="`feature-${x.id}`"
+                        @change="setFeature(x, checked($event))"
+                      >
+                      <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
+                    </td>
+                    <td v-else-if="tier === 'you'" class="component-cell">
+                      <input
+                        v-if="x.status && workspaceName"
+                        type="checkbox"
+                        :checked="!hiddenFeatures.includes(x.id)"
+                        :disabled="!x.part"
+                        :aria-label="S.components.forLevel(x.label, L.you)"
+                        :title="x.part ? undefined : S.components.shownWhenOn"
+                        :data-testid="`feature-shown-${x.id}`"
+                        @change="toggleShown(x.id, checked($event))"
+                      >
+                      <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
+                    </td>
+                  </tr>
+                  <tr v-if="tier === 'workspace' && x.status?.workspace && inlineMounts.get(x.id)" class="component-more">
+                    <td :colspan="columnsFor(kind).length + 1">
+                      <FeatureMount class="feature-inline" :mount="inlineMounts.get(x.id)!" :testid="`feature-inline-${x.id}`" />
+                    </td>
+                  </tr>
+                </template>
+                <!-- What the workspace has on that this host lacks (0201): said where the workspace decides. -->
+                <template v-if="tier === 'workspace'">
+                  <tr v-for="id in missingFeatures" :key="`missing:${id}`" class="component-row" :data-testid="`component:feature-missing:${id}`">
+                    <td class="component-text">
+                      <span class="component-name">{{ id }}</span>
+                      <span class="component-about component-unavailable" :data-testid="`feature-missing-${id}`">{{ S.components.featureMissing }}</span>
+                    </td>
+                    <td class="component-cell"><span class="component-none" :title="S.components.featureMissing">–</span></td>
+                  </tr>
+                </template>
+                <tr v-if="tier !== 'host' && (featureError || (workspaceName && features.some((x) => !x.mayChange) && tier === 'workspace') || !workspaceName)" class="component-more">
+                  <td :colspan="columnsFor(kind).length + 1">
+                    <p v-if="!workspaceName" class="muted components-note">{{ S.components.noWorkspace }}</p>
+                    <p v-else-if="features.some((x) => !x.mayChange)" class="muted components-note">{{ S.components.workspaceMayNot }}</p>
+                    <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
                   </td>
-                  <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="envName(e.label)"></td>
                 </tr>
               </tbody>
-            </template>
 
-            <!-- Tools: downloaded to the host's computer, for every workspace on it. -->
-            <tbody v-else-if="shown === 'tools' && tools">
-              <tr v-for="t in tools.tools" :key="t.id" class="component-row" :data-testid="`tool:${t.id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
-                  <span class="component-about" role="status" :data-testid="`tool-status:${t.id}`">{{ toolStatus(t) }}</span>
-                  <span v-if="t.unavailable" class="component-about component-unavailable">{{ t.unavailable }}</span>
-                  <span v-else-if="t.note" class="component-about">{{ t.note }}</span>
-                  <span v-if="t.error && !toolBusy(t)" class="component-about component-unavailable">{{ S.components.failed(t.error) }}</span>
-                </td>
-                <td class="component-cell">
-                  <template v-if="tools.allowInstalls || t.always">
+              <template v-else-if="components && (kind === 'engines' || kind === 'environments')">
+                <!-- Languages: loaded on the host. -->
+                <tbody v-if="kind === 'engines'">
+                  <tr v-for="e in components.engines" :key="e.id" class="component-row">
+                    <td class="component-text">
+                      <span class="component-name">{{ e.label }}<HelpTip v-if="e.description" :text="e.description" :about="e.label" /></span>
+                    </td>
+                    <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="e.label"></td>
+                  </tr>
+                </tbody>
+
+                <!-- Environments: the one in use on the host. -->
+                <tbody v-else>
+                  <tr v-for="e in components.environments" :key="e.id" class="component-row" :data-testid="`environment:${e.id}`">
+                    <td class="component-text">
+                      <span class="component-name">{{ envName(e.label) }}<span v-if="!e.sandboxed" class="component-warn">{{ S.components.notSandboxed }}</span><HelpTip v-if="e.description" :text="e.description" :about="envName(e.label)" /></span>
+                      <span v-if="e.on && !e.available" class="component-about component-unavailable">{{ S.components.unavailable(e.message) }}</span>
+                    </td>
+                    <td class="component-cell"><input type="checkbox" :checked="e.on" disabled :aria-label="envName(e.label)"></td>
+                  </tr>
+                </tbody>
+              </template>
+
+              <!-- Tools: downloaded to the host's computer, for every workspace on it. -->
+              <tbody v-else-if="kind === 'tools' && tools">
+                <tr v-for="t in tools.tools" :key="t.id" class="component-row" :data-testid="`tool:${t.id}`">
+                  <td class="component-text">
+                    <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
+                    <span class="component-about" role="status" :data-testid="`tool-status:${t.id}`">{{ toolStatus(t) }}</span>
+                    <span v-if="t.unavailable" class="component-about component-unavailable">{{ t.unavailable }}</span>
+                    <span v-else-if="t.note" class="component-about">{{ t.note }}</span>
+                    <span v-if="t.error && !toolBusy(t)" class="component-about component-unavailable">{{ S.components.failed(t.error) }}</span>
+                  </td>
+                  <td class="component-cell">
+                    <template v-if="tools.allowInstalls || t.always">
+                      <button
+                        v-if="t.state === 'absent' || t.state === 'downloading'"
+                        type="button"
+                        class="component-action"
+                        :disabled="toolBusy(t) || !!t.unavailable"
+                        :title="S.components.downloadTitle(t.label, megabytes(t.downloadBytes))"
+                        :data-testid="`tool-download:${t.id}`"
+                        @click="toolAction(t, 'download')"
+                      >{{ S.components.download }}</button>
+                      <button
+                        v-else
+                        type="button"
+                        class="component-action"
+                        :disabled="toolBusy(t)"
+                        :title="S.components.removeTitle(t.label)"
+                        :data-testid="`tool-remove:${t.id}`"
+                        @click="toolAction(t, 'remove')"
+                      >{{ S.components.remove }}</button>
+                    </template>
+                    <input v-else type="checkbox" :checked="t.state === 'ready'" disabled :aria-label="t.label">
+                  </td>
+                </tr>
+              </tbody>
+
+              <!-- Syncs (0059): each one's settings are the open workspace's, in a subpanel. -->
+              <tbody v-else-if="kind === 'syncs'">
+                <tr v-for="x in syncs" :key="x.id" class="component-row" :data-testid="`component-sync:${x.id}`">
+                  <td class="component-text">
+                    <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                    <span class="component-about">{{ x.targets.length ? S.components.syncTargets(x.targets.map((t) => t.url)) : S.components.syncNone }}</span>
+                  </td>
+                  <td class="component-cell">
                     <button
-                      v-if="t.state === 'absent' || t.state === 'downloading'"
                       type="button"
                       class="component-action"
-                      :disabled="toolBusy(t) || !!t.unavailable"
-                      :title="S.components.downloadTitle(t.label, megabytes(t.downloadBytes))"
-                      :data-testid="`tool-download:${t.id}`"
-                      @click="toolAction(t, 'download')"
-                    >{{ S.components.download }}</button>
+                      :disabled="!workspaceName"
+                      :title="workspaceName ? S.components.syncFor(workspaceName) : S.components.syncNoWorkspace"
+                      :data-testid="`sync-settings:${x.id}`"
+                      @click="sub = { kind: 'sync', id: x.id }"
+                    >{{ S.components.syncSettings }}</button>
+                  </td>
+                </tr>
+              </tbody>
+
+              <!-- Reference libraries (0177): your key, and which libraries are searched, in a subpanel (yours alone). -->
+              <tbody v-else-if="kind === 'references'">
+                <tr v-for="x in references?.sources ?? []" :key="x.id" class="component-row" :data-testid="`component-references:${x.id}`">
+                  <td class="component-text">
+                    <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                    <span class="component-about">{{ referencesAbout(x) }}</span>
+                  </td>
+                  <td class="component-cell">
                     <button
-                      v-else
                       type="button"
                       class="component-action"
-                      :disabled="toolBusy(t)"
-                      :title="S.components.removeTitle(t.label)"
-                      :data-testid="`tool-remove:${t.id}`"
-                      @click="toolAction(t, 'remove')"
-                    >{{ S.components.remove }}</button>
-                  </template>
-                  <input v-else type="checkbox" :checked="t.state === 'ready'" disabled :aria-label="t.label">
-                </td>
-              </tr>
-            </tbody>
-
-            <!-- Syncs (0059): each one's settings are the open workspace's, in a subpanel. -->
-            <tbody v-else-if="shown === 'syncs'">
-              <tr v-for="x in syncs" :key="x.id" class="component-row" :data-testid="`component-sync:${x.id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
-                  <span class="component-about">{{ x.targets.length ? S.components.syncTargets(x.targets.map((t) => t.url)) : S.components.syncNone }}</span>
-                </td>
-                <td class="component-cell">
-                  <button
-                    type="button"
-                    class="component-action"
-                    :disabled="!workspaceName"
-                    :title="workspaceName ? S.components.syncFor(workspaceName) : S.components.syncNoWorkspace"
-                    :data-testid="`sync-settings:${x.id}`"
-                    @click="sub = { kind: 'sync', id: x.id }"
-                  >{{ S.components.syncSettings }}</button>
-                </td>
-              </tr>
-            </tbody>
-
-            <!-- Reference libraries (0177): your key, and which libraries are searched, in a subpanel (yours alone). -->
-            <tbody v-else-if="shown === 'references'">
-              <tr v-for="x in references?.sources ?? []" :key="x.id" class="component-row" :data-testid="`component-references:${x.id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
-                  <span class="component-about">{{ referencesAbout(x) }}</span>
-                </td>
-                <td class="component-cell">
-                  <button
-                    type="button"
-                    class="component-action"
-                    :data-testid="`references-settings:${x.id}`"
-                    @click="sub = { kind: 'references', id: x.id }"
-                  >{{ S.components.syncSettings }}</button>
-                </td>
-              </tr>
-            </tbody>
-            <tbody v-else-if="shown === 'devices'">
-              <tr v-for="x in pairedDevices?.devices ?? []" :key="x.id" class="component-row" :data-testid="`component-devices:${x.id}`">
-                <td class="component-text">
-                  <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
-                  <span class="component-about">{{ x.account ? S.components.devicesYours(x.account.name) : S.components.devicesNone }}</span>
-                </td>
-                <td class="component-cell">
-                  <button
-                    type="button"
-                    class="component-action"
-                    :data-testid="`devices-settings:${x.id}`"
-                    @click="sub = { kind: 'devices', id: x.id }"
-                  >{{ S.components.syncSettings }}</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                      :data-testid="`references-settings:${x.id}`"
+                      @click="sub = { kind: 'references', id: x.id }"
+                    >{{ S.components.syncSettings }}</button>
+                  </td>
+                </tr>
+              </tbody>
+              <tbody v-else-if="kind === 'devices'">
+                <tr v-for="x in pairedDevices?.devices ?? []" :key="x.id" class="component-row" :data-testid="`component-devices:${x.id}`">
+                  <td class="component-text">
+                    <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                    <span class="component-about">{{ x.account ? S.components.devicesYours(x.account.name) : S.components.devicesNone }}</span>
+                  </td>
+                  <td class="component-cell">
+                    <button
+                      type="button"
+                      class="component-action"
+                      :data-testid="`devices-settings:${x.id}`"
+                      @click="sub = { kind: 'devices', id: x.id }"
+                    >{{ S.components.syncSettings }}</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-
       </section>
     </form>
   </div>

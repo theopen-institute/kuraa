@@ -127,6 +127,12 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
     await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
     await expect(muted).toHaveValue('');
 
+    // A document's text (0202, step 2): its size, the same in either scheme, shown as it is moved.
+    const range = editor.getByTestId('theme-editor-range-doc-text');
+    await range.fill('20');
+    await expect.poll(() => token(page, '--doc-text')).toBe('20px');
+    await expect(editor.getByTestId('theme-editor-size-doc-text')).toContainText('20 px');
+
     // Saved: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
     await editor.getByTestId('theme-editor-save').click();
     await expect(editor).toBeHidden();
@@ -134,6 +140,7 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     expect(await token(page, '--bg')).toBe('#fbfaf8');
+    expect(await token(page, '--doc-text')).toBe('20px');
 
     // Edit…: its own values to start from; left without saving, the page back in the theme chosen.
     await theme.getByTestId('theme-edit').click();
@@ -151,7 +158,7 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
     const file = await download;
     expect(file.suggestedFilename()).toBe('plum.json');
     const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'))) as unknown;
-    expect(saved).toEqual({ label: 'Plum', light: { accent: '#7a1f5c' } });
+    expect(saved).toEqual({ label: 'Plum', light: { accent: '#7a1f5c' }, sizes: { 'doc-text': 20 } });
 
     // Changed and saved: the same theme of yours, not a second.
     await accent.fill('#225588');

@@ -32,6 +32,10 @@
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's text: its size, line spacing and width (a theme's sizes, 0202). */
+  --doc-text: 17px;
+  --doc-leading: 1.65;
+  --doc-width: 46rem;
   color-scheme: light;
 }
 
@@ -248,18 +252,18 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 }
 .feature-mark.feature-tag:hover, .feature-mark.feature-tag:focus-visible, .feature-mark.feature-tag.active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
-.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - 46rem) / 2 - 7rem)); margin-right: auto; }
+.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width)) / 2 - 7rem)); margin-right: auto; }
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: 3px 8px; border-radius: 4px; font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }
-.editor-mount { max-width: 46rem; margin: 0 auto; padding: 28px 32px 30vh; }
+.editor-mount { max-width: var(--doc-width); margin: 0 auto; padding: 28px 32px 30vh; }
 .past-version .toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters. */
-.prose { font: 17px/1.65 var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
+.prose { font: var(--doc-text)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
 .prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font); line-height: 1.25; margin: 1.4em 0 0.5em; }
 .prose p { margin: 0 0 0.9em; }
 .prose li > p { margin: 0 0 0.2em; }

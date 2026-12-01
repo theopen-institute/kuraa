@@ -1,9 +1,9 @@
 // The theme editor's words (0202).
-import type { ThemeColour, ThemeFont } from '@kuraa/feature-kit/theme';
+import type { ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
 
 export const S = {
   label: 'Theme editor',
-  description: 'Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, and its fonts, the app shown in it as you go. Saved for you alone, or as a file to give to others.',
+  description: 'Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.',
   name: 'Name',
   about: 'What it is like (optional)',
   scheme: 'Colours for',
@@ -49,6 +49,10 @@ export const S = {
   fontsAbout: 'Fonts by name, as this computer has them, the first it has used; a list, separated by commas, ending in serif, sans-serif or monospace.',
   fonts: { font: 'The app’s', serif: 'A document’s text', mono: 'Code' } as Record<ThemeFont, string>,
   sample: { font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
+  sizesLegend: 'A document’s text',
+  sizesAbout: 'The same in light and dark.',
+  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-width': 'Width' } as Record<ThemeSize, string>,
+  sizeShown: { 'doc-text': (n: number) => `${n} px`, 'doc-leading': (n: number) => `${n.toFixed(2)}`, 'doc-width': (n: number) => `${n} rem` } as Record<ThemeSize, (n: number) => string>,
   kuraas: (value: string) => `Kuraa’s: ${value}`,
   reset: 'Kuraa’s',
   resetAbout: (colour: string) => `${colour}: back to Kuraa’s own`,

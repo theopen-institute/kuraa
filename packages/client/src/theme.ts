@@ -1,11 +1,11 @@
-// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4): its colours and fonts, chosen by each
-// person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the host's owner
-// added (components, offered to everyone using the host) and their own, added here from a file, which never leave
-// this browser. A theme is data, checked (themeProblem) before it is shown or kept: colours and font names, nothing
-// that runs or fetches. Shown by setting the page's tokens on the document (`--bg`, `--serif`…), for the scheme the
+// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4; 0202): its colours, fonts and sizes,
+// chosen by each person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the
+// host's owner added (components, offered to everyone using the host) and their own, added here from a file or made in
+// a theme editor, which never leave this browser. A theme is data, checked (themeProblem) before it is shown or kept:
+// colours, font names and sizes, nothing that runs or fetches. Shown by setting the page's tokens on the document (`--bg`, `--serif`…), for the scheme the
 // system is in now, again when it changes.
 import { browserStorage } from '@kuraa/feature-kit/storage';
-import { coloursOf, DEFAULT_FONTS, themeProblem, themeTokens, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, sizeValue, THEME_SIZES, themeProblem, themeTokens, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
 export interface ThemeChoice {
@@ -102,6 +102,7 @@ function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, strin
   const out: Record<string, string> = { 'color-scheme': scheme };
   for (const [k, value] of Object.entries(coloursOf(theme, scheme))) out[`--${k}`] = value;
   for (const [k, value] of Object.entries({ ...DEFAULT_FONTS, ...theme.fonts })) out[`--${k}`] = value;
+  for (const [k, n] of Object.entries({ ...DEFAULT_SIZES, ...theme.sizes })) out[`--${k}`] = sizeValue(k as ThemeSize, n);
   return out;
 }
 
@@ -129,13 +130,14 @@ const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 /** A theme being made, what is not yet a colour or a font name left out (half a colour typed): only those reach the page. */
 function previewable(theme: Theme): Theme {
   const pick = (o: Record<string, unknown> | undefined, ok: RegExp) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => typeof v === 'string' && ok.test(v)));
-  return { label: theme.label, light: pick(theme.light, COLOUR), dark: pick(theme.dark, COLOUR), fonts: pick(theme.fonts, FONT) };
+  const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => Object.hasOwn(THEME_SIZES, k) && typeof n === 'number' && n >= THEME_SIZES[k as ThemeSize].least && n <= THEME_SIZES[k as ThemeSize].most));
+  return { label: theme.label, light: pick(theme.light, COLOUR), dark: pick(theme.dark, COLOUR), fonts: pick(theme.fonts, FONT), sizes };
 }
 
 /**
  * The page shown in a theme while it is edited (0202), in a scheme whatever the system's is: every token set, the
- * app's own among them. Not refused for legibility, as it is being made; but only colours and font names reach the
- * page, each as one token's value. Null: the theme chosen, again.
+ * app's own among them. Not refused for legibility, as it is being made; but only colours, font names and sizes within
+ * bounds reach the page, each as one token's value. Null: the theme chosen, again.
  */
 export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = systemScheme()): void {
   previewing = theme ? { theme: previewable(theme), scheme } : null;

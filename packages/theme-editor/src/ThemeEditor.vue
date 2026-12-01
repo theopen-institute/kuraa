@@ -5,8 +5,8 @@
 // the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
 import { computed, reactive, ref, watch } from 'vue';
 import type { ThemeEditorContext } from '@kuraa/feature-kit/client';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_FONTS, coloursOf, legibility, themeProblem, type ThemeColour, type ThemeFont } from '@kuraa/feature-kit/theme';
-import { GROUPS, draftOf, fileName, isColour, isFont, longHex, themeOf, themeText } from './model.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_FONTS, THEME_SIZES, coloursOf, legibility, themeProblem, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { GROUPS, draftOf, fileName, isColour, isFont, isSize, longHex, themeOf, themeText } from './model.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: ThemeEditorContext }>();
@@ -51,6 +51,13 @@ const fontShown = (f: ThemeFont) => {
 function setFont(f: ThemeFont, v: string) {
   if (v.trim()) draft.fonts[f] = v;
   else delete draft.fonts[f];
+}
+
+// ── Sizes (0202, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
+const sizeOf = (z: ThemeSize) => draft.sizes[z] ?? DEFAULT_SIZES[z];
+function setSize(z: ThemeSize, n: number | null) {
+  if (n === null || !isSize(z, n)) delete draft.sizes[z];
+  else draft.sizes[z] = n;
 }
 
 // ── Readable: every pair the check compares, in the scheme being edited.
@@ -167,6 +174,33 @@ function saveFile() {
       </label>
     </fieldset>
 
+    <fieldset class="pref-group te-group" data-testid="theme-editor-sizes">
+      <legend>{{ S.sizesLegend }}</legend>
+      <p class="menu-facts">{{ S.sizesAbout }}</p>
+      <div v-for="(bounds, z) in THEME_SIZES" :key="z" class="te-size" :data-testid="`theme-editor-size-${z}`">
+        <label :for="`te-size-${z}`" class="te-colour-name">{{ S.sizes[z] }}</label>
+        <input
+          :id="`te-size-${z}`"
+          type="range"
+          :min="bounds.least"
+          :max="bounds.most"
+          :step="bounds.step"
+          :value="sizeOf(z)"
+          :data-testid="`theme-editor-range-${z}`"
+          @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
+        />
+        <output :for="`te-size-${z}`" :class="{ given: draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
+        <button
+          type="button"
+          class="te-reset"
+          :disabled="draft.sizes[z] === undefined"
+          :title="S.resetAbout(S.sizes[z])"
+          :data-testid="`theme-editor-reset-${z}`"
+          @click="setSize(z, null)"
+        >{{ S.reset }}</button>
+      </div>
+    </fieldset>
+
     <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
       <legend>{{ S.readable }}</legend>
       <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
@@ -208,6 +242,10 @@ function saveFile() {
 .te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 8px; align-items: center; font-size: 13px; }
 .te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
 .te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
+.te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
+.te-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.te-size output.given { color: var(--text); }
 .te-sample { grid-column: 2; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .te-warn { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
 .te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }

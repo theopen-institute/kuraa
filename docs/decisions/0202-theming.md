@@ -1,6 +1,6 @@
 # 0202 · Theming: themes made in the app, and more of the page themed
 
-**Status: going ahead; step 1 built.** A person changes how Kuraa looks without writing a file by
+**Status: going ahead; steps 1 and 2 built.** A person changes how Kuraa looks without writing a file by
 hand. [0196](0196-components-from-elsewhere.md) (step 4) made a theme data: checked values for the
 page's 26 colours, light and dark, and its 3 fonts by name, added by a host's owner as a package or
 by a person from a JSON file. This record goes on from there in four steps:
@@ -8,13 +8,15 @@ by a person from a JSON file. This record goes on from there in four steps:
 1. **A theme editor**, a component of its own (`@kuraa/theme-editor`, on by default): a theme made or
    changed in Settings › You, the page shown in it as it is made, legibility checked as it goes, kept
    as one of yours and saved as a file to give to others.
-2. **More of the page a theme sets**: sizes and spacing, as checked numbers.
+2. **More of the page a theme sets**: a document's text size, line spacing and width, as checked
+   numbers.
 3. **Fonts a theme brings** as files, rather than only fonts the computer has.
 4. **Styles**: CSS of one's own, a kind of component with full access, added by a host's owner alone.
 
 The owner: *"Begin work on a theming component that will allow users to customize the visuals of
 kuraa"*; asked which of these, all four; asked whether the editor is a component of its own or the
-core's, a component of its own.
+core's, a component of its own. Then, on the two questions left open: *"Move ahead, with host-level
+css and wait on spacing settings"*.
 
 ## What is decided
 
@@ -73,22 +75,27 @@ in the warning colour, and the theme cannot be kept until it passes, saying whic
 **Given to others as a file**: **Save as file…** writes the theme's JSON, what Settings › You's
 **Add from file…** takes, and what a host's owner puts in a package's `theme` (0196).
 
-### 2. More of the page a theme sets (designed, not built)
+### 2. A document's text: its size, line spacing and width
 
 A theme 1.1 may give **sizes**, each a number between bounds the page can be read in, checked as
-colours are; the app's own for what it does not give:
+colours are, the same in light and dark; the app's own for what it does not give:
 
 | Size | What | The app's | Bounds |
 | --- | --- | --- | --- |
-| `text` | the interface's text, in px | 14 | 12–20 |
 | `doc-text` | a document's text, in px | 17 | 13–28 |
 | `doc-leading` | a document's line spacing | 1.65 | 1.2–2.2 |
 | `doc-width` | a document's text width, in rem | 46 | 30–80 |
-| `radius` | corners, in px | 6 | 0–12 |
 
-The stylesheet's values for these become tokens first (as its colours are), a test keeping the
-contract's list the same as the stylesheet's. Density (the space between rows) waits until the
-sidebar and lists take their spacing from one token.
+The stylesheet's values for these are tokens (`--doc-text`, `--doc-leading`, `--doc-width`), as its
+colours are, a test keeping the contract's list the same as the stylesheet's.
+
+**Waiting, with spacing** (the owner: *"wait on spacing settings"*): the interface's text size, the
+corners' radius and density. Each is written as a number in its own place, not as a token: the
+interface's text sizes in some 300 places across every component (`font-size: 12px` alone 143
+times), its corners in some 140. A token for any of them first needs those written from one (in
+`rem`, or from a `--radius`), a sweep through every component's styles, so they wait for that sweep
+and are themed together then. A person who wants larger text throughout meanwhile has the
+platform's zoom (⌘+), which the app follows.
 
 ### 3. Fonts a theme brings (designed, not built)
 
@@ -109,7 +116,8 @@ A **style** is a component whose manifest names a `style` (a CSS file). It is fu
 (0091, 0196): only the host's owner adds one (`--component`, or the desktop app's Components folder),
 and Settings › Host says plainly what that means: a style can change anything on the page, hide the
 app's warnings and send what is shown elsewhere. It is not offered for a person to add for
-themselves.
+themselves (the owner: *"host-level css"*): shown only to them, a stylesheet of their own would risk
+only what they can see, but "paste this into your settings" is how such things are abused.
 
 - **Each person chooses** to show a host's style, in Settings › You beside the theme (off unless
   chosen): a style the owner added does not change everyone's page unasked.
@@ -117,17 +125,10 @@ themselves.
 - **What a style may rely on**: the tokens alone are a contract. The page's class names are not, and
   a style that uses them may break with any release; Settings says so beside it.
 
-## Open, for the owner
-
-- **Step 4, a person's own CSS.** Shown only to them, a stylesheet of their own risks only what they
-  can see. But "paste this into your settings" is how such things are abused, so it stays the owner's
-  alone unless the owner says otherwise.
-- **Step 2, density**: wanted soon, or left until the lists share a spacing token?
-
 ## Steps
 
 1. **The theme editor** (built, below).
-2. **Sizes**: the stylesheet's sizes as tokens; theme 1.1; the editor edits them.
+2. **Sizes**: a document's, as tokens; theme 1.1; the editor edits them (built, below).
 3. **Font files**: theme 1.2; the host serves a package's; a person's own from a folder or .zip; the
    editor adds them.
 4. **Styles**: the `style` kind in the manifest; Settings › Host and You; the full-access warning.
@@ -147,3 +148,14 @@ client's `theme.ts` and `ThemeChooser.vue`).
 - **Not yet**: a person's theme imported from another app's format; a theme's colours suggested from
   one or two (the accent's soft colour from the accent); the editor's place in Components under You
   alone (0201, step 1b).
+
+**Step 2: a document's sizes** (theme 1.1: `THEME_SIZES`, `DEFAULT_SIZES`, `sizeValue`; the client's
+`style.css` and One text's view; the editor's **A document's text**).
+
+- **Checked as colours are**: a number, within its bounds, of a size the page has; anything else
+  refused, saying which and why. A package written for theme 1.1 is taken; one for 1.2 is refused by
+  this core, needing a newer Kuraa.
+- **Where they reach**: every document's text (`.prose`), its column (`.editor-mount`, the margin's
+  tags beside it) and One text's folders, which keep its width.
+- **In the editor**: a slider for each, its value beside it, and a way back to Kuraa's own; the page
+  shown at that size as it is moved.

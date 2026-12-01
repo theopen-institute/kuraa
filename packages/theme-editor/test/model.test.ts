@@ -37,6 +37,16 @@ describe('the theme editor', () => {
     expect(themeOf(draft)).toEqual({ label: 'Odd', light: { bg: '#fff' } });
   });
 
+  it('writes a document’s sizes it gives, within their bounds, and nothing for those left as Kuraa’s (0202, step 2)', () => {
+    const draft = draftOf({ label: 'Large print', sizes: { 'doc-text': 21 } });
+    expect(draft.sizes).toEqual({ 'doc-text': 21 });
+    draft.sizes['doc-leading'] = 1.8;
+    draft.sizes['doc-width'] = 500;
+    expect(themeOf(draft)).toEqual({ label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8 } });
+    expect(themeProblem(themeOf(draft))).toBeNull();
+    expect(draftOf({ label: 'Odd', sizes: { 'doc-text': 99, radius: 3 } } as unknown as Theme).sizes).toEqual({});
+  });
+
   it('saves a file Add a theme from a file… takes, named by the theme', () => {
     const theme: Theme = { label: 'Café au lait!', light: { accent: '#6b4226' } };
     expect(fileName(theme)).toBe('cafe-au-lait.json');

@@ -55,6 +55,9 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.cloud', host: 3 }, null)).toMatch(/"host" is the path of a file/);
     // A theme alone: no code at all (0196, step 4).
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
+    // Written for sizes (0202, theme 1.1); one for a theme format still to come is refused.
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.1' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.2' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '2.0', run: '1.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, contracts: { feature: '2.99' } }, null)).toMatch(new RegExp(`written for version 2\\.99 of the feature API; this host speaks version 2\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));

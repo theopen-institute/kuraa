@@ -10,9 +10,12 @@
 //
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
-/** The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.0" }`. */
+/**
+ * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.1" }`. 1.1 (0202, step 2): `sizes`, a
+ * document's text size, line spacing and width.
+ */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 0;
+export const THEME_API_MINOR = 1;
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
@@ -31,6 +34,20 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
 /** The app's own fonts (style.css). */
 export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
 
+/**
+ * The page's sizes a theme may give (0202, step 2; theme 1.1), the same in light and dark: a document's text, in px;
+ * its line spacing, a multiple of the text's size; its width, in rem. Each between bounds it can be read in.
+ */
+export const THEME_SIZES = {
+  'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5 },
+  'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05 },
+  'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 },
+} as const;
+export type ThemeSize = keyof typeof THEME_SIZES;
+export type Sizes = Record<ThemeSize, number>;
+/** The app's own sizes (style.css). */
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-width': 46 };
+
 /** A theme: its name for people, and the values it gives (the app's own for the rest). */
 export interface Theme {
   label: string;
@@ -39,7 +56,12 @@ export interface Theme {
   light?: Partial<Colours>;
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
+  /** @since 1.1 */
+  sizes?: Partial<Sizes>;
 }
+
+/** A size as the page has it: its number and its unit (`17px`, `1.65`, `46rem`). */
+export const sizeValue = (size: ThemeSize, n: number): string => `${n}${THEME_SIZES[size].unit}`;
 
 /** A theme, and the id it is known by: its component's (`acme.sepia`), or one a person gave it on this browser. */
 export interface NamedTheme {
@@ -102,11 +124,19 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts'].includes(k));
-  if (extra.length) return `a theme has only a label, a description, light, dark and fonts; not ${extra.map((k) => `"${k}"`).join(', ')}`;
+  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes'].includes(k));
+  if (extra.length) return `a theme has only a label, a description, light, dark, fonts and sizes; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';
-  if (v.light === undefined && v.dark === undefined && v.fonts === undefined) return 'it gives nothing: light colours, dark colours or fonts';
+  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined) return 'it gives nothing: light colours, dark colours, fonts or sizes';
+  if (v.sizes !== undefined) {
+    if (!isObject(v.sizes)) return 'its sizes are an object: { "doc-text": 18 }';
+    for (const [k, value] of Object.entries(v.sizes)) {
+      const size = Object.hasOwn(THEME_SIZES, k) ? THEME_SIZES[k as ThemeSize] : null;
+      if (!size) return `"${k}" is not one of the page's sizes (${Object.keys(THEME_SIZES).join(', ')})`;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < size.least || value > size.most) return `its size "${k}" is a number from ${size.least} to ${size.most}${size.unit ? ` (${size.unit})` : ''}, not ${JSON.stringify(value)}`;
+    }
+  }
   for (const scheme of ['light', 'dark'] as const) {
     const c = v[scheme];
     if (c === undefined) continue;
@@ -132,10 +162,11 @@ export function themeProblem(v: unknown): string | null {
   return null;
 }
 
-/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, and its fonts. */
+/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts and its sizes. */
 export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
   for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = value;
+  for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize, value);
   return out;
 }

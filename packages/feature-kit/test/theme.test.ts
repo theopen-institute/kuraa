@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_COLOURS, contrast, legibility, themeProblem, themeTokens } from '../src/theme.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, legibility, sizeValue, themeProblem, themeTokens, type ThemeSize } from '../src/theme.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -14,8 +14,10 @@ describe('themes', () => {
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, light[k]]))).toEqual(DEFAULT_COLOURS.light);
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, dark[k]]))).toEqual(DEFAULT_COLOURS.dark);
     expect({ font: light.font, serif: light.serif, mono: light.mono }).toEqual(DEFAULT_FONTS);
+    // Its sizes (0202): written with their units.
+    expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
     // Every colour the page has in its :root is one a theme may give.
-    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS)).sort()).toEqual([...THEME_COLOURS].sort());
+    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS) && !(k in DEFAULT_SIZES)).sort()).toEqual([...THEME_COLOURS].sort());
   });
 
   it('take the app’s own as legible, and one that changes some colours or fonts', () => {
@@ -45,6 +47,24 @@ describe('themes', () => {
     expect(themeProblem({ label: 'X', dark: { warn: '#3b2418' } })).toMatch(/its dark "warn" .* is too close to/);
     // A background changed alone, under the app's own text, is checked as well.
     expect(themeProblem({ label: 'X', dark: { bg: '#e8e6e1' } })).toMatch(/"text" \(#e8e6e1\) is too close to "bg"/);
+  });
+});
+
+describe('sizes (0202, theme 1.1)', () => {
+  it('take a document’s text size, line spacing and width, set with their units in either scheme', () => {
+    const theme = { label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8, 'doc-width': 38 } };
+    expect(themeProblem(theme)).toBeNull();
+    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': '21px', '--doc-leading': '1.8', '--doc-width': '38rem' });
+  });
+
+  it('refuse a size out of its bounds, not a number, or one the page does not have', () => {
+    expect(themeProblem({ label: 'X', sizes: { 'doc-text': 6 } })).toMatch(/"doc-text" is a number from 13 to 28 \(px\), not 6/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-leading': 9 } })).toMatch(/from 1\.2 to 2\.2, not 9/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-width': '40rem' } })).toMatch(/not "40rem"/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-text': null } })).toMatch(/not null/);
+    expect(themeProblem({ label: 'X', sizes: { radius: 4 } })).toMatch(/"radius" is not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: { constructor: 4 } })).toMatch(/not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: [] })).toMatch(/sizes are an object/);
   });
 });
 

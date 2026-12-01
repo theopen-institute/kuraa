@@ -11,23 +11,25 @@ let lastKind: Kind | null = null;
 // a tab for each kind (document formats, features, languages, environments,
 // tools, syncs), with a column for each level a component is switched at:
 //
-// - Host: on or off for everyone using the host, and every workspace on it (its
-//   owner's, in the host's settings, shared with Settings › Host and applied with
-//   them as the window closes); a tool's Download and Remove (anyone's, where the
-//   host allows installs).
+// - Host: what the host has and allows, for everyone using it and every
+//   workspace on it (its operator's, in the host's settings, shared with Settings
+//   › Host and applied with them as the window closes): running code and where;
+//   a tool's Download and Remove (anyone's, where the host allows installs). No
+//   format or feature is turned off for the host (0201): every one it has is on.
 // - Workspace: on or off for everyone in the open workspace, saved in it at once
 //   (a feature, by whoever may change its settings); a sync's settings for it.
-// - You: on or off for you alone, in this browser (a format's editor, a feature
-//   shown or hidden).
+// - You: on or off for you alone, on this device (a format's editor, a feature
+//   shown or hidden), the host's owner too.
 //
 // A level a kind is not switched at shows a dash. A feature's own settings, for
 // the workspace or for you, open in a subpanel from its row (or are drawn under
 // it, where the feature says so); a sync's too. Which components the host has is
 // decided as it starts (--component); what may not be changed here is shown, not
-// offered. How many are available at the highest level this person switches
+// offered; a feature the workspace has on that this host lacks is said in a row
+// of its own. How many are available at the highest level this person switches
 // them at is said to the window, for the list (`available`): to the host's owner,
 // every one the host has; to whoever may change the workspace's settings, those
-// on for the host; to anyone else, those on for them.
+// in use beneath the host; to anyone else, those on for them.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, versionText, type FeatureStatus } from '@kuraa/feature-kit/client';
@@ -187,28 +189,31 @@ const toolStatus = (t: ToolInfo) => {
   return S.components.toolSize(megabytes(t.downloadBytes));
 };
 
-// ── Formats: on for the host (where its owner may switch one here, as switched; else as it is), and their editors, yours.
+// ── Formats: every one the host has, each on (0201); their editors, yours.
 const formatRows = computed(() => components.value?.formats
-  ?? view.value?.formats.map((x) => ({ ...x, description: '', extensions: [] as string[], on: true }))
+  ?? view.value?.formats.map((x) => ({ ...x, description: '', extensions: [] as string[] }))
   ?? []);
-const formatOn = (t: { id: string; on: boolean }) => (editable.value ? f.formats.includes(t.id) : t.on);
 function toggleEditor(id: string, on: boolean) {
   emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
 }
 
-// ── Features: on for the host, for the workspace, and shown for you; each with its own settings, if it has them.
-type FeatureRow = { id: string; label: string; description: string; host: boolean; status: FeatureStatus | null; part: ActiveFeature | null };
+// ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
+// with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
+type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null };
 const featureRows = computed<FeatureRow[]>(() => {
-  const byId = new Map(props.features.map((x) => [x.id, x]));
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
-  // Its owner's: every feature the host has, as its settings will have them; anyone else's: as the host has them now.
-  const base = editable.value ? (view.value!.features ?? []).map((x) => ({ id: x.id, label: x.label, description: x.description })) : props.features;
-  const rows = base.map((x) => ({ id: x.id, label: x.label, description: x.description, host: byId.get(x.id)?.host ?? true, status: byId.get(x.id) ?? null, part: parts.get(x.id) ?? null }));
-  // Any the workspace knows of that the host's settings do not list (none, as things are): still shown.
-  for (const x of props.features) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, host: x.host, status: x, part: parts.get(x.id) ?? null });
+  const rows: FeatureRow[] = props.features.map((x) => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null }));
+  // With no workspace open, its owner still sees every feature the host has.
+  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null });
   return rows;
 });
-const featureOn = (x: FeatureRow) => (editable.value ? f.features.includes(x.id) : x.host);
+const missingFeatures = shallowRef<string[]>([]);
+watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
+  missingFeatures.value = [];
+  if (name) api.missingFeatures().then((ids) => {
+    if (api === props.api) missingFeatures.value = ids;
+  }, () => undefined);
+}, { immediate: true });
 const featureBusy = ref<string | null>(null);
 const featureError = ref<string | null>(null);
 async function setFeature(x: FeatureRow, on: boolean) {
@@ -240,7 +245,7 @@ const kinds = computed(() => {
   const c = components.value;
   const all: [Kind, number][] = [
     ['formats', formatRows.value.length],
-    ['features', featureRows.value.length],
+    ['features', featureRows.value.length + missingFeatures.value.length],
     ['engines', c?.engines.length ?? 0],
     ['environments', c?.environments.length ?? 0],
     ['tools', tools.value?.tools.length ?? 0],
@@ -255,10 +260,10 @@ const available = computed<ComponentsAvailable | null>(() => {
   const c = components.value;
   if (!c) return null;
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
-  // Beneath the host: what it has on (the environment in use; every tool and sync, each there when needed).
-  const below = c.formats.filter((t) => t.on).length + c.engines.filter((e) => e.on).length
+  // Beneath the host: what it has on (every format; the environment in use; every tool and sync, each there when needed).
+  const below = c.formats.length + c.engines.filter((e) => e.on).length
     + c.environments.filter((e) => e.on).length + (tools.value?.tools.length ?? 0) + syncs.value.length + (references.value?.sources.length ?? 0) + (pairedDevices.value?.devices.length ?? 0);
-  if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.filter((x) => x.host).length, level: 'workspace' };
+  if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
   return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
 });
 watch(available, (a) => emit('available', a), { immediate: true });
@@ -315,16 +320,15 @@ function tabKey(e: KeyboardEvent) {
 }
 const L = S.components.levels;
 
-// ── The columns (0105): only the levels a kind is switched at, as this person switches them. The host's owner
-// (on their own computer, as a rule its only user) has This computer, not You: hiding a feature for yourself
-// on a host only you use is turning it off. Anyone else has You, not the host's: a note in a row says what
-// the host has off. Formatting as you type is a column of its own, not You.
+// ── The columns (0105, 0201): only the levels a kind is switched at. Formats and features have no Host column (every
+// one the host has is on), so the host's owner has You as anyone does: turning a feature off for the workspace is
+// turning it off for everyone in it. Formatting as you type is a column of its own, not You.
 type Level = 'host' | 'workspace' | 'you' | 'editing';
 const owner = computed(() => props.canChangeSettings);
 const columns = computed<Level[]>(() => {
   switch (shown.value) {
-    case 'formats': return owner.value ? ['host', 'editing'] : ['editing'];
-    case 'features': return owner.value ? ['host', 'workspace'] : ['workspace', 'you'];
+    case 'formats': return ['editing'];
+    case 'features': return ['workspace', 'you'];
     case 'syncs': return ['workspace'];
     case 'references': return ['you'];
     case 'devices': return ['you'];
@@ -399,14 +403,11 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
           <header class="component-kind-intro">
             <div class="component-kind-head">
               <h4>{{ S.components.kinds[shown] }}<HelpTip :key="shown" :text="S.components.kindAbout[shown]" :about="S.components.kinds[shown]" /></h4>
-              <span v-if="shown === 'formats'" class="component-kind-state">{{ S.components.onOf(formatRows.filter(formatOn).length, formatRows.length) }}</span>
-              <span v-else-if="shown === 'features'" class="component-kind-state">{{ S.components.onOf(featureRows.filter(featureOn).length, featureRows.length) }}</span>
+              <span v-if="shown === 'features' && workspaceName" class="component-kind-state">{{ S.components.onOf(featureRows.filter((x) => x.status?.workspace).length, featureRows.length) }}</span>
               <span v-else-if="shown === 'engines' && components" class="component-kind-state">{{ S.components.onOf(components.engines.filter((e) => e.on).length, components.engines.length) }}</span>
               <span v-else-if="shown === 'environments'" class="component-kind-state">{{ S.components.inUse(inUse ? envName(inUse.label) : null) }}</span>
               <span v-else-if="shown === 'tools' && tools" class="component-kind-state">{{ S.components.downloadedOf(tools.tools.filter((t) => t.state === 'ready' || t.state === 'adding').length, tools.tools.length) }}</span>
             </div>
-            <span v-if="shown === 'formats' && flagged('formats')" class="pref-note flag">{{ S.preferences.fromFlag(FLAGS.formats!) }}</span>
-            <span v-if="shown === 'features' && flagged('features')" class="pref-note flag">{{ S.preferences.fromFlag(FLAGS.features!) }}</span>
             <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
             <div v-if="shown === 'engines' && editable" class="component-switches">
               <label class="pref-check"><input v-model="f.runCode" type="checkbox" data-testid="pref-run"> {{ S.preferences.run }}
@@ -442,17 +443,12 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </tr>
             </thead>
 
-            <!-- Document formats: on for the host (its owner's column); formatting as you type, yours. -->
+            <!-- Document formats: every one the host has, on (0201); formatting as you type, yours. -->
             <tbody v-if="shown === 'formats'">
               <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                 <td class="component-text">
                   <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
                   <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
-                  <span v-if="!owner && !t.on" class="component-about component-unavailable">{{ S.components.formatOffOnHost }}</span>
-                </td>
-                <td v-if="owner" class="component-cell" :data-testid="editable ? 'pref-formats' : undefined">
-                  <input v-if="editable" v-model="f.formats" type="checkbox" :value="t.id" :aria-label="t.label" :data-testid="`pref-format-${t.id}`">
-                  <input v-else type="checkbox" :checked="t.on" disabled :aria-label="t.label">
                 </td>
                 <td class="component-cell">
                   <input
@@ -469,7 +465,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </tr>
             </tbody>
 
-            <!-- Features: on for the host (its owner's column), for the workspace, and shown for you (anyone else's). -->
+            <!-- Features: on for the workspace, and shown for you; then any the workspace has on that this host lacks. -->
             <tbody v-else-if="shown === 'features'">
               <template v-for="x in featureRows" :key="x.id">
                 <tr class="component-row" :data-testid="`component:feature:${x.id}`">
@@ -483,18 +479,12 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                         <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
                       </template>
                     </HelpTip></span>
-                    <span v-if="owner ? x.status?.workspace && !x.host : !x.host" class="component-about component-unavailable" :data-testid="`feature-off-on-host-${x.id}`">{{ owner ? S.components.featureOffHere : S.components.featureOffOnHost }}</span>
                     <!-- What keeps it from working, in the row (0146). -->
                     <template v-if="featureRelations.get(x.id)">
                       <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
                       <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)) }}</span>
                       <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                     </template>
-                    <!-- Hidden in this browser before its owner's view had no You column: still said, and undone here. -->
-                    <span v-if="owner && x.status && hiddenFeatures.includes(x.id)" class="component-about">
-                      {{ S.components.hiddenHere }}
-                      <button type="button" class="link" :data-testid="`feature-unhide-${x.id}`" @click="toggleShown(x.id, true)">{{ S.components.showIt }}</button>
-                    </span>
                     <span v-if="x.part && (x.part.feature.settings?.workspace && !x.part.feature.settings.workspace.inline || x.part.feature.settings?.you)" class="component-links">
                       <button
                         v-if="x.part.feature.settings?.workspace && !x.part.feature.settings.workspace.inline"
@@ -512,10 +502,6 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                       >{{ x.part.feature.settings.you.label }} ›</button>
                     </span>
                   </td>
-                  <td v-if="owner" class="component-cell" :data-testid="editable ? 'pref-features' : undefined">
-                    <input v-if="editable" v-model="f.features" type="checkbox" :value="x.id" :aria-label="x.label" :data-testid="`pref-feature-${x.id}`">
-                    <input v-else type="checkbox" :checked="x.host" disabled :aria-label="x.label">
-                  </td>
                   <td class="component-cell">
                     <input
                       v-if="x.status && workspaceName"
@@ -529,7 +515,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     >
                     <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
                   </td>
-                  <td v-if="!owner" class="component-cell">
+                  <td class="component-cell">
                     <input
                       v-if="x.status && workspaceName"
                       type="checkbox"
@@ -549,6 +535,14 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                   </td>
                 </tr>
               </template>
+              <!-- What the workspace has on that this host lacks (0201): said, nothing to switch here. -->
+              <tr v-for="id in missingFeatures" :key="`missing:${id}`" class="component-row" :data-testid="`component:feature-missing:${id}`">
+                <td class="component-text">
+                  <span class="component-name">{{ id }}</span>
+                  <span class="component-about component-unavailable" :data-testid="`feature-missing-${id}`">{{ S.components.featureMissing }}</span>
+                </td>
+                <td v-for="c in columns" :key="c" class="component-cell"><span class="component-none" :title="S.components.featureMissing">–</span></td>
+              </tr>
               <tr v-if="featureError || (workspaceName && features.some((x) => !x.mayChange)) || !workspaceName" class="component-more">
                 <td :colspan="columns.length + 1">
                   <p v-if="!workspaceName" class="muted components-note">{{ S.components.noWorkspace }}</p>

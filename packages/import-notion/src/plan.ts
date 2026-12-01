@@ -23,7 +23,7 @@ const BATCH_BYTES = 4 * 1024 * 1024;
 const BATCH_PAGES = 250;
 
 /** The kinds of a set's columns (0142). */
-type ColumnType = 'checkbox' | 'number' | 'date' | 'select' | 'tags' | 'text';
+export type ColumnType = 'checkbox' | 'number' | 'date' | 'select' | 'tags' | 'text';
 
 /** Header fields a property may not be written as: the document's own, and fields other parts of Kuraa read. */
 const RESERVED = new Set(['title', 'body', ID_FIELD, 'bibliography', 'references', 'lang', 'zotero-note', 'synopsis', 'label', 'keywords']);
@@ -42,7 +42,7 @@ export function keyFor(name: string, used: Set<string>): string {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** An address of a page in Notion itself (a link copied there): one of the export's, by its id. */
-const NOTION_URL = /^https?:\/\/([^/]*\.)?notion\.(so|site|com)\//i;
+export const NOTION_URL = /^https?:\/\/([^/]*\.)?notion\.(so|site|com)\//i;
 
 /** The kind of a column, from Notion's kind of property and the values its rows have. */
 export function columnType(notionType: string, values: Value[]): ColumnType {
@@ -82,7 +82,7 @@ function fieldValue(type: ColumnType, v: Value): Value | null {
 
 const SET_HEADER = '# Kuraa’s document set: this folder’s documents seen as one. Its properties are fields of\n# each document’s header (a default where a document has none); its views, how they are shown.\n';
 
-interface Column {
+export interface Column {
   key: string;
   name: string;
   type: ColumnType;
@@ -131,7 +131,7 @@ function fields(props: Property[], columns: Column[]): Record<string, unknown> {
   return out;
 }
 
-const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+export const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export async function planNotion(input: PlanInput, newId: () => string = newDocumentId): Promise<PlanResult> {
@@ -142,7 +142,7 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
   const decoder = new TextDecoder();
   const html = (p: string) => decoder.decode(files.get(p));
   const pagePaths = [...files.keys()].filter(isPage).sort();
-  if (!pagePaths.length) return { ok: false, message: [...files.keys()].some((p) => extName(p) === '.md' || extName(p) === '.csv') ? S.markdownExport : S.notOne };
+  if (!pagePaths.length) return { ok: false, message: S.notOne };
   const left: string[] = [];
 
   // ── Every page read: what it is, and where its links go.

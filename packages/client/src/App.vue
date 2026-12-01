@@ -1338,7 +1338,7 @@ watch([api, editingSettings, ready], () => {
   if (!editingSettings.value && ready.value) void refreshTree();
 }, { immediate: true });
 
-// The workspace's change feed (0200): the host says when its files change, to this page whatever it shows (a
+// The workspace's change feed (0203): the host says when its files change, to this page whatever it shows (a
 // document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
 // after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
 // drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
@@ -1705,7 +1705,31 @@ function shownMountOf(p: string, t: ShownType) {
   if (!m) {
     const view = props.views[t.id]!;
     const host = api.value;
-    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    m = (element) => {
+      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+      const own = document.createElement('div');
+      own.className = 'shown-file-view';
+      const layer = document.createElement('div');
+      layer.className = 'shown-file-layer';
+      layer.dataset.testid = 'shown-file-layer';
+      element.append(own, layer);
+      let stopFeatures: (() => void) | null = null;
+      let closed = false;
+      const unmount = view.mount(own, {
+        path: p,
+        name: nameOf(p),
+        file: (o) => host.rawFile(p, o?.signal),
+        // Its places, once it names them: each feature in use that acts on such a file started on it.
+        offer: (places) => {
+          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+        },
+      });
+      return () => {
+        closed = true;
+        stopFeatures?.();
+        unmount();
+      };
+    };
     shownMounts.set(key, m);
   }
   return m;

@@ -101,6 +101,20 @@ interface WorkspaceRunConfig {
   [engine: string]: unknown;
 }
 
+/** What a host lets code do (0201): its operator's, shown to everyone using it. */
+export interface HostAllows {
+  /** Code in documents runs here. */
+  runCode: boolean;
+  /** Where it runs, while it does. */
+  environment: { label: string; sandboxed: boolean } | null;
+  /** A workspace may ask for the network while its code runs. */
+  network: boolean;
+  /** A workspace may ask to write to its own folder. */
+  write: boolean;
+  /** People may install packages and download tools. */
+  installs: boolean;
+}
+
 export interface RunDescription {
   enabled: boolean;
   engines: { id: string; label: string; handles: string[]; packages: boolean }[];
@@ -448,6 +462,21 @@ export class Runner {
   /** Whether people here may download tools and add to them (and install packages). */
   get allowInstalls(): boolean {
     return !!this.o.options?.allowInstalls;
+  }
+
+  /**
+   * What this host lets code do (0201): its operator's, shown to everyone using it. Running code, and where; whether
+   * a workspace may ask for the network or to write its own folder; whether people may install packages and tools.
+   */
+  get allows(): HostAllows {
+    const o = this.o.options;
+    return {
+      runCode: this.enabled,
+      environment: this.enabled ? { label: this.env!.label, sandboxed: this.env!.sandboxed } : null,
+      network: !!o?.allowNetwork,
+      write: !!o?.allowWorkspaceWrite,
+      installs: !!o?.allowInstalls,
+    };
   }
 
   tool(id: string): Tool | undefined {

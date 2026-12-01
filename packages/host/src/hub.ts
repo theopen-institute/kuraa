@@ -57,7 +57,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { withComponents } from './component-packages.js';
+import { serveComponentFile, withComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -433,10 +433,8 @@ export class Hub {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     const base = this.o.hosts ?? {};
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
-    const types = base.types ?? standardTypes;
-    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, formats: types.map((t) => t.id), engines: this.loaded?.engines, environments: this.loaded?.environments });
-    // Flags naming features (--feature) win over the settings, as they do for formats.
-    return { ...base, run: s.run, formats: s.formats, timings: s.timings, featuresOn: base.featuresOn ?? s.features };
+    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
+    return { ...base, run: s.run, timings: s.timings };
   }
 
   /** The engines and environments loaded: a setting naming another is passed over. */
@@ -1032,6 +1030,8 @@ export class Hub {
       }
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
+      // Components' client halves (0196, step 6), the same for every workspace.
+      if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
       serveStaticFrom(this.o.staticDir, req, res);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;

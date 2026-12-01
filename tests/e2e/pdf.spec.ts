@@ -1,7 +1,7 @@
 // PDFs in the workspace (0198): listed with their icon, opened from the file
 // list in the main area, drawn by pdf.js with their text there to select; never
 // edited, so no editor, no ⋯ menu, and the file on disk untouched. With only a
-// PDF open, the page still hears of changes (0200, the change feed): a file made
+// PDF open, the page still hears of changes (0203, the change feed): a file made
 // afterwards is listed, and the PDF rewritten on disk is drawn again.
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

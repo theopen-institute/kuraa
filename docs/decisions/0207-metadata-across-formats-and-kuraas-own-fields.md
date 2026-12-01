@@ -107,6 +107,10 @@ Kuraa's fields would be one field, so two people changing different ones at once
 
 ## Compatibility
 
+*Since [0208](0208-what-a-kuraa-must-know.md):* a workspace opened by a Kuraa with these names says so in
+`.kuraa/format.json` (`kuraa-fields`). Every Kuraa that reads that file knows these names, as both come in the same
+release: it guards the changes after this one. A Kuraa from before 0208 still misreads these, as below.
+
 This changes the files a workspace keeps, and **a Kuraa from before 0207 cannot read what this one writes.** It
 does not see `kuraa-document-id`, so to it a document made or copied by a newer Kuraa has no id. If it links to
 that document, it gives it a `document-id` of its own. The newer Kuraa reads the name now first, so the older

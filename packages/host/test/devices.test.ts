@@ -215,7 +215,8 @@ describe('devices on a host', () => {
     expect(said.name).toMatch(/^A Field Note on councils · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/);
     expect(said.folder).toEqual([running.host.name]);
     expect(SENT).toHaveLength(1);
-    expect(await originOf(SENT[0]!.file)).toEqual({ workspace: head, name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
+    // The workspace by its first commit; the PDF by the one it was made from.
+    expect(await originOf(SENT[0]!.file)).toEqual({ workspace: git(dir, 'rev-list', '--max-parents=0', 'HEAD'), name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
     // The PDF is otherwise the one rendered: its page and its text.
     expect((await PDFDocument.load(SENT[0]!.file)).getPageCount()).toBe(1);
     // Nothing of it in the workspace: no commit, no file.

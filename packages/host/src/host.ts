@@ -13,6 +13,8 @@ import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
+import { moveBibliography } from './bibliography.js';
+import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -536,6 +538,8 @@ export class Host {
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    // The workspace's bibliography, where it is still at the top, moved into .kuraa (0195): after the peers start, so the commit is signed.
+    void moveBibliography(this);
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
   }
@@ -2510,6 +2514,8 @@ export class Host {
       }
       await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
+      // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
+      if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
       // The files may have changed: everyone with something open reloads the list (and the workspace's name).
       for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
     }

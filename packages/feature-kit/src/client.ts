@@ -987,6 +987,9 @@ export interface ReferenceLinkView {
   at?: string;
 }
 
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+
 /** An entry of the workspace's bibliography cited from a library. */
 export interface CitedEntryView {
   file: string;

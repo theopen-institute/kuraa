@@ -36,7 +36,7 @@ export interface Cited {
   entry: CslItem;
 }
 
-const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
+export const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
 
 /** An answer that is not one: thrown in a route, answered as itself. */
 class Answer extends Error {
@@ -44,12 +44,12 @@ class Answer extends Error {
     super(String((response.body as { error?: unknown } | undefined)?.error ?? ''));
   }
 }
-const refuse = (status: number, error: string): never => {
+export const refuse = (status: number, error: string): never => {
   throw new Answer(fail(status, error));
 };
 
 /** A route's handler, any Answer it throws answered as itself. */
-const answering = (handle: FeatureRoute['handle']): FeatureRoute['handle'] => async (req) => {
+export const answering = (handle: FeatureRoute['handle']): FeatureRoute['handle'] => async (req) => {
   try {
     return await handle(req);
   } catch (e) {
@@ -85,8 +85,11 @@ export function bibliographyPath(file: string): string {
   return path;
 }
 
-/** The person's libraries and what the workspace cites from them, for one workspace's routes. */
-export function referenceRoutes(ctx: FeatureContext): FeatureRoute[] {
+/** What the Library's routes reach, for one workspace: the person's libraries, and what the workspace cites from them. */
+export type LibraryAccess = ReturnType<typeof libraryAccess>;
+
+/** The person's libraries and what the workspace cites from them, for one workspace. */
+export function libraryAccess(ctx: FeatureContext) {
   /** The person's libraries service; null on a host that is not theirs. */
   const service = () => ctx.service<ReferencesService>(REFERENCES_SERVICE);
   /** Their libraries switched on, opened: none on a host that is not theirs. */
@@ -98,13 +101,6 @@ export function referenceRoutes(ctx: FeatureContext): FeatureRoute[] {
     return { refs, libs: await refs.opened() };
   };
   const whyNone = async () => (await service()?.whyNone()) ?? NOT_HERE;
-  /** A library switched on, by its source and id. */
-  const onLibrary = async (source: string | null, library: string | null) => {
-    const { refs, libs } = await personal();
-    const l = libs.find((x) => x.source.id === source && x.info.id === library);
-    if (!l) refuse(404, 'That library is not one of yours switched on.');
-    return { refs, l: l! };
-  };
   /** An item from whichever library switched on has it (its id is its address, the same in no two). */
   const findItem = async (libs: OpenedLibrary[], id: string, source?: string) => {
     for (const l of libs) {
@@ -143,8 +139,24 @@ export function referenceRoutes(ctx: FeatureContext): FeatureRoute[] {
     return out;
   };
 
-  const route = (method: FeatureRoute['method'], path: string, handle: FeatureRoute['handle']): FeatureRoute => ({ method, path, handle: answering(handle) });
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return { service, opened, personal, whyNone, findItem, citedIn };
+}
+
+/** A route of the Library's, any Answer it throws answered as itself. */
+export const route = (method: FeatureRoute['method'], path: string, handle: FeatureRoute['handle']): FeatureRoute => ({ method, path, handle: answering(handle) });
+/** A string a body gives, else ''. */
+export const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+/** The routes for searching, citing, browsing and reading notes. */
+export function referenceRoutes(ctx: FeatureContext, a: LibraryAccess): FeatureRoute[] {
+  const { service, opened, personal, whyNone, findItem, citedIn } = a;
+  /** A library switched on, by its source and id. */
+  const onLibrary = async (source: string | null, library: string | null) => {
+    const { refs, libs } = await personal();
+    const l = libs.find((x) => x.source.id === source && x.info.id === library);
+    if (!l) refuse(404, 'That library is not one of yours switched on.');
+    return { refs, l: l! };
+  };
 
   return [
     route('GET', 'search', async ({ query }) => {

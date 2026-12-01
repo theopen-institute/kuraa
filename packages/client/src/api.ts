@@ -8,8 +8,9 @@ import type { KeptDrawing } from './blockDrawings.js';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 /**
- * Where the person's reference libraries are searched, cited from, browsed and read (0196, step 10): the Library
- * feature's routes, no longer the core's. Their keys, and which libraries are on, are still the core's (/api/references).
+ * Where the person's reference libraries are searched, cited from, browsed and read, and documents kept in step with
+ * notes (0196, step 10): the Library feature's routes, no longer the core's. Their keys, and which libraries are on,
+ * are still the core's (/api/references).
  */
 const LIBRARY = '/api/features/library';
 
@@ -561,23 +562,23 @@ export class HostApi {
   }
   referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`${LIBRARY}/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+    return this.json<{ path: string; lost: string[] }>(`${LIBRARY}/note/copy`, { method: 'POST', body: JSON.stringify({ body: { id, folder }, by }) });
   }
   newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
-    return this.json<{ note: ReferenceNoteView; linked: string | null }>('/api/references/note/new', { method: 'POST', body: JSON.stringify({ item, file, by }) });
+    return this.json<{ note: ReferenceNoteView; linked: string | null }>(`${LIBRARY}/note/new`, { method: 'POST', body: JSON.stringify({ body: { item, file }, by }) });
   }
   /** Linked documents (0177, step 3): one made from a note, how each stands (kept in step first, `now`), one unlinked. */
   linkReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; already?: boolean }>('/api/references/note/link', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
+    return this.json<{ path: string; already?: boolean }>(`${LIBRARY}/note/link`, { method: 'POST', body: JSON.stringify({ body: { id, folder }, by }) });
   }
   async referenceLinks(now = false) {
-    return (await this.json<{ links: ReferenceLinkView[] }>(now ? '/api/references/links/sync' : '/api/references/links', now ? { method: 'POST', body: '{}' } : undefined)).links;
+    return (await this.json<{ links: ReferenceLinkView[] }>(now ? `${LIBRARY}/links/sync` : `${LIBRARY}/links`, now ? { method: 'POST', body: JSON.stringify({ body: {} }) } : undefined)).links;
   }
   async unlinkReferenceNote(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>('/api/references/links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
+    await this.json<{ ok: boolean }>(`${LIBRARY}/links/unlink`, { method: 'POST', body: JSON.stringify({ body: { path }, by }) });
   }
   async takeOverReferenceLink(path: string, by: { name: string; email: string }) {
-    return (await this.json<{ links: ReferenceLinkView[] }>('/api/references/links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) })).links;
+    return (await this.json<{ links: ReferenceLinkView[] }>(`${LIBRARY}/links/take-over`, { method: 'POST', body: JSON.stringify({ body: { path }, by }) })).links;
   }
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
   async outsideLink(path: string) {
@@ -592,13 +593,13 @@ export class HostApi {
     await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
   /** A note edited in place (0177, step 3): read to edit, what was typed sent, a key for an item cited in it. */
-  editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`/api/references/note/edit?id=${encodeURIComponent(id)}`); }
+  editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`${LIBRARY}/note/edit?id=${encodeURIComponent(id)}`); }
   saveReferenceNote(id: string, text: string, base: string, version: number) {
-    return this.json<ReferenceNoteSaved>('/api/references/note/save', { method: 'POST', body: JSON.stringify({ id, text, base, version }) });
+    return this.json<ReferenceNoteSaved>(`${LIBRARY}/note/save`, { method: 'POST', body: JSON.stringify({ body: { id, text, base, version } }) });
   }
-  async referenceNoteKey(item: string) { return (await this.json<{ key: string }>(`/api/references/note/key?item=${encodeURIComponent(item)}`)).key; }
+  async referenceNoteKey(item: string) { return (await this.json<{ key: string }>(`${LIBRARY}/note/key?item=${encodeURIComponent(item)}`)).key; }
   linkDocumentToNote(id: string, path: string, by: { name: string; email: string }) {
-    return this.json<{ path: string }>('/api/references/note/link-document', { method: 'POST', body: JSON.stringify({ id, path, by }) });
+    return this.json<{ path: string }>(`${LIBRARY}/note/link-document`, { method: 'POST', body: JSON.stringify({ body: { id, path }, by }) });
   }
   updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
     return this.json<{ updated: number }>(`${LIBRARY}/cited/update`, { method: 'POST', body: JSON.stringify({ body: entries ? { entries } : {}, by }) });

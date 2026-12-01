@@ -381,7 +381,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   await page.keyboard.type(' And in Kuraa.');
   await expect(added).toHaveText('Added in Zotero. And in Kuraa.');
   await expect.poll(async () => {
-    await fetch(`${host.url}/api/references/links/sync`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: '{}' });
+    await fetch(`${host.url}/api/features/library/links/sync`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: {} }) });
     return ZOTERO_NOTE.html;
   }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
   await openNote();

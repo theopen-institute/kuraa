@@ -12,12 +12,13 @@ import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa/library';
-import { citedEntry, entriesText, makeKey, readEntries, withItem } from '../src/references.js';
 import { createPerson, personFile } from '../src/peers/person.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const KEY = 'good-key-1234';
+/** A picture a note holds: one pixel, a whole PNG (an image added to the workspace is checked to be one: 0116). */
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
 const article = (family: string, year: number, title: string, more: CslItem = {}): CslItem => ({
@@ -88,7 +89,7 @@ function testSource(): ReferenceSource {
           return { note: { id, parent: ITEMS[0]!.id, title: 'Reading notes', version: NOTE_NOW.version }, markdown, shown: '<h1>Reading notes</h1>', cites: [ITEMS[1]!.id], lost: [], why: [], images: NOTE_NOW.image ? ['IMG00001'] : [] };
         },
         async image(id, key) {
-          return id === NOTE && key === 'IMG00001' && NOTE_NOW.image ? { bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' } : null;
+          return id === NOTE && key === 'IMG00001' && NOTE_NOW.image ? { bytes: new Uint8Array(PIXEL), type: 'image/png' } : null;
         },
         // HALL's files kept at the library: a PDF, and data of a type the page does not show.
         async file(item, key) {
@@ -125,7 +126,7 @@ describe('reference libraries on a host', () => {
   // What the Library does with the person's libraries is its own routes' now (0196, step 10): those paths go there, a
   // body as a feature's route takes one (its own, and who asks).
   const moved = (path: string) => {
-    const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|note)(?=\?|$)(.*)$/.exec(path);
+    const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/library/${m[1]}${m[2]}` : null;
   };
   const api = (path: string, init: RequestInit = {}) =>
@@ -316,11 +317,14 @@ describe('reference libraries on a host', () => {
     // Copied: what it cites put in the bibliography first, its citation then the workspace's own; the title in its header,
     // which names no bibliography: the workspace's own is read with every document (0195).
     const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
-    expect(r).toEqual({ path: 'notes/reading-notes.md', commit: expect.any(String), lost: [] });
+    expect(r).toEqual({ path: 'notes/reading-notes.md', lost: [] });
     expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
     expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Copy a note from Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
-    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['.kuraa/references.json', 'notes/reading-notes.md']);
+    // What it cites put in the bibliography first, then the note copied: a commit each (0196, step 10: the Library's).
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toBe('notes/reading-notes.md');
+    expect(git(dir, 'log', '-1', '--format=%s', 'HEAD~1')).toBe('Cite what a note from Refs cites');
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD~1')).toBe('.kuraa/references.json');
     // Read again: now by the key the workspace has.
     expect((await read()).markdown).toContain('As argued [@okafor2020].');
     // Copied again: a document of its own beside the first.
@@ -331,7 +335,7 @@ describe('reference libraries on a host', () => {
     NOTE_NOW.image = true;
     const withImage = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string };
     expect(withImage.path).toBe('notes/reading-notes-3.md');
-    expect(readFileSync(join(dir, 'notes/reading-notes-3.md.files/IMG00001.png'))).toEqual(Buffer.from([137, 80, 78, 71]));
+    expect(readFileSync(join(dir, 'notes/reading-notes-3.md.files/IMG00001.png'))).toEqual(PIXEL);
     expect(readFileSync(join(dir, 'notes/reading-notes-3.md'), 'utf8')).toContain('![the river](reading-notes-3.md.files/IMG00001.png){data-attachment-key="IMG00001"}');
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
@@ -599,40 +603,4 @@ describe('reference libraries on a host', () => {
     expect(status.sources[0]!.account).toBeNull();
     expect((await search('hall')).reason).toMatch(/only on the computer running this host/);
   }, 30_000);
-});
-
-describe('an entry in the bibliography', () => {
-  it('leaves out what is not cited, and says where it came from', () => {
-    const e = citedEntry(ITEMS[0]!, 'zotero', 'hall2017city');
-    expect(e).not.toHaveProperty('abstract');
-    expect(e).not.toHaveProperty('note');
-    expect(e).not.toHaveProperty('citation-key');
-    expect(e.custom).toEqual({ zotero: 'http://refs.test/items/HALL' });
-  });
-
-  it('gets a key as Pandoc makes them, a letter after it when taken, in any script', () => {
-    expect(makeKey(article('Hall', 2017, 'X'), new Set())).toBe('hall2017');
-    expect(makeKey(article('Hall', 2017, 'X'), new Set(['hall2017']))).toBe('hall2017a');
-    expect(makeKey(article('Hall', 2017, 'X'), new Set(['hall2017', 'hall2017a']))).toBe('hall2017b');
-    expect(makeKey(article('Müller', 2020, 'X'), new Set())).toBe('muller2020');
-    expect(makeKey(article('王', 2021, 'X'), new Set())).toMatch(/^[a-z]+2021$/);
-    expect(makeKey({ type: 'book', title: 'Anonymous Works' }, new Set())).toBe('anonymous');
-  });
-
-  it('keeps its own key where it is free, else makes one; never changes a key once written', () => {
-    const one = withItem([], ITEMS[0]!, 'zotero');
-    expect(one.key).toBe('hall2017city');
-    const taken = withItem([{ id: 'hall2017city', type: 'book' }], ITEMS[0]!, 'zotero');
-    expect(taken.key).toBe('hall2017');
-    const renamed = { ...ITEMS[0]!, citationKey: 'hallCity' };
-    expect(withItem(one.entries, renamed, 'zotero')).toMatchObject({ key: 'hall2017city', added: false });
-  });
-
-  it('reads a CSL JSON list, or says why not', () => {
-    expect(readEntries(null, 'r.json')).toEqual([]);
-    expect(readEntries('  ', 'r.json')).toEqual([]);
-    expect(() => readEntries('{', 'r.json')).toThrow(/not valid JSON/);
-    expect(() => readEntries('{"a":1}', 'r.json')).toThrow(/not a CSL JSON bibliography/);
-    expect(entriesText([{ id: 'b' }, { id: 'a' }])).toBe('[\n  {\n    "id": "a"\n  },\n  {\n    "id": "b"\n  }\n]\n');
-  });
 });

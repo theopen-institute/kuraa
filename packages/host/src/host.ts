@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
-import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
+import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError, NotAllowed } from './errors.js';
@@ -23,6 +23,7 @@ import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
+import { linkedDocumentsService } from './linked-documents.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
@@ -387,7 +388,6 @@ export class Host {
   private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
-  private linkSync: (() => void) | undefined;
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
   private notebookSync: (() => void) | undefined;
@@ -500,6 +500,8 @@ export class Host {
     // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
     // its person's own, as their key is.
     this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
+    // The workspace's documents linked outside it (0191), for the features that keep links.
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
@@ -576,13 +578,8 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson && this.referenceSources.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host.
-      const { startLinks } = await import('./reference-links.js');
-      this.linkSync = startLinks(this);
-    }
     if (this.options.managePerson && this.devices.size) {
-      // Loaded here, as the links are: it reaches the routes, which reach the host.
+      // Loaded here, not imported above: it reaches the routes, which reach the host.
       const { watchDevices } = await import('./device-marks.js');
       this.deviceWatch = watchDevices(this);
       // Notebooks linked into the workspace (0191), kept in step from the device.
@@ -614,7 +611,6 @@ export class Host {
     // Office documents and the like save what they hold first (0219), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
-    this.linkSync?.();
     this.deviceWatch?.();
     this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);

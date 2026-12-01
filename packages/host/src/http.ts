@@ -25,7 +25,6 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
 import { deviceRoutes } from './device-routes.js';
-import { noteEditingRoutes, referenceLinkRoutes } from './reference-links.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { FormatServices } from './format-services.js';
@@ -1179,7 +1178,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

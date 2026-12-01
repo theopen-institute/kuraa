@@ -1129,6 +1129,28 @@ export interface ReferencesService {
   problem(l: OpenedLibrary): string | null;
   /** Why no library can be searched, in words, where none can: no key, every library switched off, no source here. */
   whyNone(): Promise<string>;
+  /** Whether the person lets Kuraa change a library's notes as they edit them (Settings: theirs to switch on). */
+  editsOn(l: OpenedLibrary): Promise<boolean>;
+  /**
+   * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
+   * with their key, watched again as their keys change); else nothing is said. Returns how to stop.
+   */
+  watch(onChange: () => void): () => void;
+  /**
+   * A file of the person's own, kept beside their key on this computer, never in a workspace (0191: what keeps a link
+   * in step, a note's text not yet sent): by a name of lowercase words, digits and dashes (`drafts/1f3a…`), for this
+   * workspace alone where `workspace` is said.
+   */
+  kept(name: string, o?: { workspace?: boolean }): KeptFile;
+}
+
+/** A file kept beside the person's key (ReferencesService.kept). @since 1.4 */
+export interface KeptFile {
+  /** Its text, or null where there is none. */
+  read(): Promise<string | null>;
+  /** Written whole, readable by this computer's person alone. */
+  write(text: string): Promise<void>;
+  remove(): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------

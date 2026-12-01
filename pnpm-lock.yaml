@@ -1245,6 +1245,9 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

@@ -225,6 +225,7 @@ export interface FileChange {
 
 /** A file at a commit, for FeatureHistory.read: `before`, in the commit's first parent instead. */
 export interface FileAt {
+  /** The commit's id, or `HEAD`: the branch checked out as last committed (@since 2.13). */
   commit: string;
   path: string;
   before?: boolean;
@@ -557,7 +558,59 @@ export interface FeatureSession {
    * as. Asked of every feature in use; the first to resolve an address has it.
    */
   renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
+  /**
+   * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner
+   * above a linked document: how each stands, every one kept in step now, and one unlinked (its header's fields taken
+   * away: whether it was one of its own). Asked of every feature in use. @since 2.13
+   */
+  outsideLinks?: OutsideLinks;
   close?(): void | Promise<void>;
+}
+
+/** A feature's documents linked to something outside the workspace (FeatureSession.outsideLinks, 0191). @since 2.13 */
+export interface OutsideLinks {
+  statuses(): Promise<OutsideLinkView[]>;
+  sync(): Promise<void>;
+  unlink(path: string, by: Person | null): Promise<boolean>;
+}
+
+/** A link, and how it stands, as the banner above its document shows it (0191). @since 2.13 */
+export interface OutsideLinkView {
+  path: string;
+  /** The header field naming what it is linked to. */
+  field: string;
+  /** Its source, as people know it: Zotero, reMarkable. */
+  source: string;
+  /** What it is there. */
+  what: 'note' | 'notebook';
+  /** Where it is there (a library), or what it is called (a notebook), where known. */
+  name: string | null;
+  /** Kept in step both ways (a note), or from there only (a notebook: read only here). */
+  both: boolean;
+  /** Who linked it, and whether it is the person this host serves. */
+  by: { name: string; you: boolean } | null;
+  /** Whether this computer keeps it in step. */
+  keptHere: boolean;
+  /**
+   * in-step: the same both sides; not-sent: the document holds what the source cannot (why), or may not write;
+   * conflict: both changed the same part, to be resolved in the document; elsewhere: kept in step by another computer
+   * (the linker's, or another of theirs); gone: not in the source as it is reached here; problem: the last try failed
+   * (why); waiting: not yet tried.
+   */
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  why?: string[];
+  at?: string;
+}
+
+/**
+ * The core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
+ * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
+ * what it names, and its header's fields; each header read again only when its file changes. @since 2.13
+ */
+export const LINKED_DOCUMENTS_SERVICE = 'linked-documents';
+/** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). @since 2.13 */
+export interface LinkedDocumentsService {
+  find(fields: string[]): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]>;
 }
 
 /**

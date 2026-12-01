@@ -1,0 +1,790 @@
+// Documents linked to notes in a reference library (decision 0177, step 3; the Library's since 0196 step 10, the
+// core's before): a Markdown document whose header names a note (`kuraa-zotero-note: <address>`), kept in step with
+// it both ways. The note's text is the document's: its first heading the document's title (where it begins with one),
+// the rest its body; the header is the document's alone.
+//
+// - Linked from a note (the Library's Link into the workspace), only where the note goes to a document and back
+//   unchanged (the source says why not); or a document linked to the note made from it (New note from this document).
+// - Kept in step by the person who linked it (0191: its header names them, `kuraa-linked-by`), on the computer that
+//   keeps for the link the note's version and text last in step (`references/links/`, beside the person's key: the
+//   `references` service's `kept`): every minute while the host runs, and when asked. Another person's Kuraa shows the
+//   link and leaves it alone; what they change in the document goes to the note when the linker's next keeps it in step.
+// - A change in the note is merged into the document by the format's own three-way merge against the text last in
+//   step, written as an outside change (an open room is told: `ctx.edit`), and committed as *From Zotero*. A committed
+//   change in the document is sent back only if the note is still at the version last in step (the source's
+//   precondition: 412 otherwise, merged at the next round).
+// - Nothing that cannot reach the note the same is sent (a footnote, say): the link says why, and changes from the note
+//   still come in. A conflict is never sent: once it is resolved, the text goes.
+// - Nothing is deleted: unlinking takes the field out of the header; the note stays in the library, the document in the
+//   workspace.
+//
+// Notes edited in place (step 3): the note in its library only, Kuraa its editor. Every citation in it is given a key
+// for the editor (the workspace's, else the item's own, else one made as Pandoc makes them) without writing anything
+// into the workspace; what is typed is kept beside the person's key (`references/drafts/`) until the library has taken
+// it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
+// shown in the editor and never sent.
+import { createHash } from 'node:crypto';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, type FeatureContext, type FeatureResponse, type FeatureRoute, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
+import { byView, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
+import { countConflicts, pandocMarkdown, pandocTitle, withHeaderFields } from '@kuraa/format-pandoc';
+import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
+import { entriesText, makeKey, readEntries, withItem } from './cite.js';
+import { fail, refuse, route, str, type Cited, type LibraryAccess } from './references.js';
+
+/** The header field naming the note a document is linked to. */
+export const LINK_FIELD = 'kuraa-zotero-note';
+/** How often links are kept in step while the host runs. */
+export const LINK_SYNC_MS = 60_000;
+
+// ---------------------------------------------------------------------------
+// The document's text and the note's
+
+const HEADER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+
+/** A document's header (as written) and body. */
+function splitDoc(text: string): { header: string; body: string } {
+  const m = HEADER.exec(text);
+  return { header: m ? m[0] : '', body: (m ? text.slice(m[0].length) : text).replace(/^\s*\n/, '') };
+}
+
+/** The note a document says: its title as the first heading (where the link began with one), then its body. */
+export function noteOfDoc(text: string, titled: boolean): string {
+  const title = pandocTitle.read(text);
+  const { body } = splitDoc(text);
+  return titled && title ? `# ${title}\n\n${body}` : body;
+}
+
+/** A note's text as a document's: its first heading the title (where it begins with one), the rest the body. */
+export function docOfNote(note: string): { title: string | null; body: string; titled: boolean } {
+  const m = /^# (.+)\n(?:\n|$)/.exec(note);
+  return m ? { title: m[1]!.trim(), body: note.slice(m[0].length), titled: true } : { title: null, body: note, titled: false };
+}
+
+/** The document with this body (and title, where given), its header otherwise as it was. */
+function withBody(text: string, body: string, title: string | null): string {
+  const { header } = splitDoc(text);
+  const next = header ? `${header}\n${body}` : body;
+  return title !== null && title !== pandocTitle.read(text) ? withHeaderFields(next, { title }) : next;
+}
+
+/** The note a document's header names, if it names one. */
+function linkOf(text: string): string | null {
+  const m = HEADER.exec(text);
+  if (!m) return null;
+  // By its name now, else by its name before 0207.
+  for (const name of fieldNames(LINK_FIELD)) {
+    const note = new RegExp(`^${name}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1];
+    if (note) return note;
+  }
+  return null;
+}
+
+/** Each text ending in one line break, as files are written (git's answer drops it), so only what differs differs. */
+const ending = (s: string) => `${s.replace(/\s+$/, '')}\n`;
+
+/** A person as a commit credits them, from what a link keeps of them. */
+const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
+/** What a link keeps of who linked it, from who asked. */
+const kept = (by: Person | null) => (by?.email ? { name: by.name, email: by.email } : undefined);
+
+// ---------------------------------------------------------------------------
+// What this computer keeps of each link: the note's version and text last in step
+
+interface LinkState {
+  version: number;
+  /** The note as Markdown, as it was at `version`: what both sides are merged against. */
+  base: string;
+  /** Whether the note begins with its title (a heading), which is the document's title. */
+  titled: boolean;
+  /** Who linked it: credited with what comes from the note. */
+  by?: { name: string; email: string };
+}
+
+export interface LinkStatus {
+  path: string;
+  note: string;
+  /** The library the note is in, where known. */
+  place?: string;
+  state: OutsideLinkView['state'];
+  why?: string[];
+  at?: string;
+}
+
+interface Draft {
+  text: string;
+  base: string;
+  version: number;
+}
+
+/** Why a link this person may keep is not kept in step here: another computer keeps it. */
+function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
+  return [whose(me, linker) === 'you'
+    ? 'Kept in step from your other computer, where you linked it. Keep it in step here instead, and that one stops.'
+    : 'It is kept in step from the computer it was linked on.'];
+}
+
+/** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
+const editsOff = (label: string, library: string) =>
+  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › Reference libraries (what you change goes to ${label} as you type).`;
+
+const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
+
+/** A folder a request names ('' the top level), as a prefix of paths in it. */
+function folderOf(given: string): string {
+  const f = given.trim().replace(/^\/+|\/+$/g, '');
+  if (!f) return '';
+  if (f.split('/').some((p) => p === '..' || p === '.' || p === '')) refuse(400, `${given} is not a folder of the workspace`);
+  return `${f}/`;
+}
+
+/** A Markdown document a request names. */
+function docPath(given: string): string {
+  const p = given.trim().replace(/^\/+/, '');
+  if (!p || p.split('/').some((x) => x === '..' || x === '.' || x === '')) refuse(400, `${given} is not a document of the workspace`);
+  return p;
+}
+
+/**
+ * Documents linked to notes, for one workspace: their routes, the banner's view of them (`outside`), and their being
+ * kept in step while the host runs (`stop` ends it).
+ */
+export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: FeatureRoute[]; outside: OutsideLinks; stop(): void } {
+  const { service, personal, findItem, citedIn } = a;
+  const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
+  /** What this computer keeps of the links, beside the person's key: none on a host that is not theirs. */
+  const store = () => service()?.kept('links', { workspace: true }) ?? null;
+  const readStore = async (): Promise<Record<string, LinkState>> => {
+    try {
+      const text = await store()?.read();
+      return text ? ((JSON.parse(text) as { links?: Record<string, LinkState> }).links ?? {}) : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeStore = async (links: Record<string, LinkState>) => {
+    await store()?.write(JSON.stringify({ links }));
+  };
+  /** A document linked to a note, with the note as it is now as the text both sides start from. */
+  const keepLink = async (note: string, s: LinkState) => {
+    const links = await readStore();
+    links[note] = s;
+    await writeStore(links);
+  };
+
+  const statuses = new Map<string, LinkStatus>();
+  const saidOf = (s: LinkStatus) => statuses.set(s.note, { ...s, at: new Date().toISOString() });
+  const said = (s: LinkStatus) => saidOf({ ...s, place: s.place ?? statuses.get(s.note)?.place });
+
+  /** Who the document's header says linked it, if it says. */
+  const linkerOfText = (path: string, text: string): Linker | null => linkerOf(ctx.typeOf(path)?.header?.read(text) ?? null);
+
+  /** The workspace's documents linked to notes: each one's path, the note it names, and who linked it. */
+  const linkedDocs = async (): Promise<{ path: string; note: string; by: Linker | null }[]> =>
+    ((await linked()?.find([LINK_FIELD])) ?? []).map((d) => ({ path: d.path, note: d.value, by: linkerOf(d.fields) }));
+
+  /** A document's text as last committed, or null where it is not yet. */
+  const committedText = async (path: string): Promise<string | null> => (await ctx.history.read([{ commit: 'HEAD', path }]))[0] ?? null;
+
+  // ---------------------------------------------------------------------------
+  // Keeping them in step
+
+  /**
+   * What a note cites, by the keys the workspace has: items not yet cited put in the workspace's own bibliography
+   * first (as citing does: 0195, read with every document, named in no header). Returns the keys, by the items' addresses.
+   */
+  const citeAll = async (libs: OpenedLibrary[], uris: string[], by: { name: string; email: string } | undefined): Promise<Map<string, string>> => {
+    const keys = new Map<string, string>();
+    for (const c of await citedIn()) if (!keys.has(c.id)) keys.set(c.id, c.key);
+    const missing = uris.filter((u) => !keys.has(u));
+    const items: NonNullable<Awaited<ReturnType<typeof findItem>>>[] = [];
+    for (const uri of missing) {
+      const f = await findItem(libs, uri);
+      if (f) items.push(f);
+    }
+    if (!items.length) return keys;
+    const add = (entries: CslItem[]) => {
+      let next = entries;
+      for (const f of items) {
+        const r = withItem(next, f.item, f.l.source.id);
+        next = r.entries;
+        keys.set(f.item.id, r.key);
+      }
+      return next;
+    };
+    try {
+      await ctx.edit(WORKSPACE_BIBLIOGRAPHY, (text) => entriesText(add(readEntries(text, WORKSPACE_BIBLIOGRAPHY))), { message: 'Cite what a linked note cites', by: credited(by) });
+    } catch (e) {
+      // Not theirs to change: the note's citations stay as the note has them.
+      ctx.log(`what a linked note cites was not put in ${WORKSPACE_BIBLIOGRAPHY}: ${(e as Error).message}`);
+    }
+    return keys;
+  };
+
+  /**
+   * A note's images in the document's own folder (`<doc>.files/`, as the app keeps a document's images): each fetched
+   * from the library where it is not there yet, and committed. Returns where the document shows each from, by its key.
+   */
+  const bringImages = async (l: OpenedLibrary, uri: string, doc: string, images: string[], by?: { name: string; email: string }): Promise<(key: string) => string> => {
+    const folder = `${doc}.files/`;
+    const have = new Map<string, string>();
+    for (const p of await ctx.list()) {
+      if (!p.startsWith(folder)) continue;
+      const key = /^([A-Z0-9]{8})\.[a-z]+$/.exec(p.slice(folder.length))?.[1];
+      if (key) have.set(key, p);
+    }
+    const made: { path: string; bytes: Uint8Array }[] = [];
+    for (const key of images) {
+      if (have.has(key) || !l.library.image) continue;
+      try {
+        const f = await l.library.image(uri, key);
+        const ext = f ? IMAGE_EXT[f.type] : undefined;
+        if (!f || !ext) continue;
+        const path = `${folder}${key}.${ext}`;
+        made.push({ path, bytes: f.bytes });
+        have.set(key, path);
+      } catch (e) {
+        ctx.log(`could not bring an image of a note: ${(e as Error).message}`);
+      }
+    }
+    if (made.length) {
+      const keyOf = (path: string) => /([A-Z0-9]{8})\.[a-z]+$/.exec(path)![1]!;
+      try {
+        // Each checked to be the picture it says it is (0116): one that is not is left out, and shown from its library.
+        const r = await ctx.create(made, { message: `Images of a note from ${l.source.label}`, by: credited(by) });
+        for (const s of r.skipped) have.delete(keyOf(s.path));
+      } catch (e) {
+        ctx.log(`the images of a note were not added: ${(e as Error).message}`);
+        for (const m of made) have.delete(keyOf(m.path));
+      }
+    }
+    return (key) => (have.has(key) ? relativeTarget(doc, have.get(key)!) : `attachment:${key}`);
+  };
+
+  /** The note, read with the workspace's keys for what it cites (citing what is not yet cited), from whichever library has it. */
+  const readNote = async (libs: OpenedLibrary[], uri: string, doc: string | null, by?: { name: string; email: string }) => {
+    for (const l of libs) {
+      const first = await l.library.note?.(uri, () => null);
+      if (!first) continue;
+      const keys = await citeAll(libs, first.cites, by);
+      const src = doc && first.images?.length ? await bringImages(l, uri, doc, first.images, by) : undefined;
+      const read = (await l.library.note!(uri, (u) => keys.get(u) ?? null, src ? { imageSrc: src } : {}))!;
+      return { l, read, keys };
+    }
+    return null;
+  };
+
+  /** The writing a source is given: the document's citations by address, each with its item's data. */
+  const writingFor = async (libs: OpenedLibrary[], markdown: string) => {
+    const byKey = new Map<string, string>();
+    for (const c of await citedIn()) if (!byKey.has(c.key)) byKey.set(c.key, c.id);
+    const data = new Map<string, CslItem>();
+    for (const [key, uri] of byKey) {
+      if (!markdown.includes(`@${key}`) && !markdown.includes(`@{${key}}`)) continue;
+      const f = await findItem(libs, uri);
+      if (f) data.set(uri, f.item.csl);
+    }
+    return { uriOf: (key: string) => byKey.get(key) ?? null, itemData: (uri: string) => data.get(uri) };
+  };
+
+  /** One link kept in step: the note's change merged in, the document's sent back. */
+  const syncOne = async (libs: OpenedLibrary[], path: string, uri: string, linker: Linker | null, me: string | null, links: Record<string, LinkState>): Promise<void> => {
+    // Another person's link: theirs to keep in step (0191), whatever this computer kept of it.
+    if (linker && whose(me, linker) === 'other') return void said({ path, note: uri, state: 'elsewhere', why: othersLink(linker, 'the note') });
+    const state = links[uri];
+    if (!state) return void said({ path, note: uri, state: 'elsewhere', why: elsewhereWhy(me, linker) });
+    const found = await readNote(libs, uri, path, state.by);
+    if (!found) return void said({ path, note: uri, state: 'gone', why: ['The note is not in your libraries switched on (deleted or trashed in Zotero, or its library switched off): nothing is kept in step.'] });
+    const { l, read } = found;
+    const place = l.info.name;
+    // Only what is committed is sent: what is being typed goes once it is.
+    const committed = await committedText(path);
+    if (committed === null) return void said({ place, path, note: uri, state: 'waiting', why: ['Not yet committed.'] });
+    const ours = ending(noteOfDoc(committed, state.titled));
+    let now = ours;
+    if (read.note.version !== state.version) {
+      const theirs = ending(read.markdown);
+      const merged = pandocMarkdown.merge!(ending(state.base), ours, theirs, [{ by: 'Kuraa' }, { by: l.source.label }]);
+      if (merged.text !== ours) {
+        const { title, body } = state.titled ? docOfNote(merged.text) : { title: null, body: merged.text };
+        await ctx.edit(path, (text) => (text === null ? null : withBody(text, body, title)), { message: `From ${l.source.label}: ${pandocTitle.read(committed) ?? path}`, by: credited(state.by) });
+      }
+      state.version = read.note.version;
+      state.base = theirs;
+      if (merged.conflicts) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
+      now = merged.text;
+    }
+    if (ending(now) === ending(state.base)) return void said({ place, path, note: uri, state: 'in-step' });
+    if (!l.info.write) return void said({ place, path, note: uri, state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`] });
+    if (!l.library.updateNote) return void said({ place, path, note: uri, state: 'not-sent', why: [`${l.source.label} cannot be written to here.`] });
+    const r = await l.library.updateNote(uri, now, state.version, await writingFor(libs, now));
+    if ('cannot' in r) return void said({ place, path, note: uri, state: 'not-sent', why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`) });
+    if ('changed' in r) return void said({ place, path, note: uri, state: 'waiting', why: ['The note changed meanwhile: merged at the next round.'] });
+    state.version = r.version;
+    state.base = now;
+    said({ place, path, note: uri, state: 'in-step' });
+  };
+
+  let running: Promise<void> | null = null;
+  /** Every linked document kept in step, once (a round already going is waited for, not run twice). */
+  const syncLinks = (): Promise<void> => {
+    if (running) return running;
+    const run = (async () => {
+      const refs = service();
+      if (!refs || !refs.sources().length) return;
+      const docs = await linkedDocs();
+      if (!docs.length) return;
+      const libs = await refs.opened();
+      if (!libs.length) return;
+      // The libraries brought up to date first, so each note is read as it is now.
+      await Promise.all(libs.map((l) => refs.refresh(l, { now: true })));
+      const links = await readStore();
+      const me = ctx.me();
+      for (const d of docs) {
+        try {
+          await syncOne(libs, d.path, d.note, d.by, me, links);
+        } catch (e) {
+          said({ path: d.path, note: d.note, state: 'problem', why: [(e as Error).message] });
+          ctx.log(`could not keep ${d.path} in step with its note: ${(e as Error).message}`);
+        }
+      }
+      await writeStore(links);
+    })().finally(() => {
+      running = null;
+    });
+    running = run;
+    return run;
+  };
+
+  const statusList = async (): Promise<LinkStatus[]> => {
+    const links = await readStore();
+    const me = ctx.me();
+    return (await linkedDocs()).map((d) => {
+      const s = statuses.get(d.note);
+      if (d.by && whose(me, d.by) === 'other') return { path: d.path, note: d.note, ...(s?.place ? { place: s.place } : {}), state: 'elsewhere', why: othersLink(d.by, 'the note') };
+      if (s && s.path === d.path) return s;
+      return { path: d.path, note: d.note, state: links[d.note] ? 'waiting' : 'elsewhere', ...(links[d.note] ? {} : { why: elsewhereWhy(me, d.by) }) };
+    });
+  };
+
+  /** The links as the banner above a document shows them (0191). */
+  const linkViews = async (): Promise<OutsideLinkView[]> => {
+    const links = await readStore();
+    const me = ctx.me();
+    const by = new Map((await linkedDocs()).map((d) => [d.path, d.by]));
+    const label = service()?.sources()[0]?.label ?? 'Zotero';
+    return (await statusList()).map((s) => {
+      const linker = by.get(s.path) ?? null;
+      return {
+        path: s.path, field: LINK_FIELD, source: label, what: 'note' as const, name: s.place ?? null, both: true,
+        by: byView(me, linker, !!links[s.note]), keptHere: !!links[s.note] && whose(me, linker) !== 'other',
+        state: s.state, ...(s.why ? { why: s.why } : {}), ...(s.at ? { at: s.at } : {}),
+      };
+    });
+  };
+
+  /** The document unlinked from its note, if it is linked to one: the fields taken out of its header; both stay. */
+  const unlinkNote = async (path: string, by: Person | null): Promise<boolean> => {
+    const text = await ctx.read(path);
+    const note = text ? linkOf(text) : null;
+    if (!note) return false;
+    await ctx.setHeader(path, { ...writingFields({ [LINK_FIELD]: null }), ...UNLINKED } as { [field: string]: Json }, { message: `Unlink ${path} from its note`, by });
+    const links = await readStore();
+    delete links[note];
+    await writeStore(links);
+    statuses.delete(note);
+    return true;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
+  // of a change (Zotero's streaming API, through the `references` service, with the person's key).
+
+  const keep = () => void syncLinks().catch((e: Error) => ctx.log(`could not keep linked notes in step: ${e.message}`));
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  const nudge = () => {
+    if (soon) return;
+    soon = setTimeout(() => {
+      soon = null;
+      keep();
+    }, 2000);
+    soon.unref?.();
+  };
+  let watching: (() => void) | null = null;
+  const tick = async () => {
+    keep();
+    try {
+      const refs = service();
+      const any = !!refs && (await linkedDocs()).length > 0;
+      if (any && !watching) watching = refs!.watch(nudge);
+      if (!any && watching) {
+        watching();
+        watching = null;
+      }
+    } catch (e) {
+      ctx.log(`could not watch for changes to linked notes: ${(e as Error).message}`);
+    }
+  };
+  // Only on a host that is the person's own: on any other, their key is not reached, and nothing is kept in step.
+  const here = !!service();
+  const timer = here ? setInterval(() => void tick(), LINK_SYNC_MS) : null;
+  timer?.unref?.();
+  const first = here ? setTimeout(() => void tick(), 5000) : null;
+  first?.unref?.();
+  const stop = () => {
+    if (timer) clearInterval(timer);
+    if (first) clearTimeout(first);
+    if (soon) clearTimeout(soon);
+    watching?.();
+    watching = null;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Notes edited in place
+
+  /** The keys notes edited in place cite their items by, while the workspace is open: key → item's address. */
+  const noteKeys = new Map<string, string>();
+
+  /** A key for an item, for a note edited in place: the workspace's, else its own, else one made; kept for writing it back. */
+  const keyForItem = async (libs: OpenedLibrary[], uri: string): Promise<string | null> => {
+    for (const [k, u] of noteKeys) if (u === uri) return k;
+    const all = await citedIn();
+    const cited = all.find((c) => c.id === uri);
+    const found = cited ? null : await findItem(libs, uri);
+    if (!cited && !found) return null;
+    const taken = new Set([...noteKeys.keys(), ...all.map((c) => c.key)]);
+    const own = found?.item.citationKey;
+    const key = cited?.key ?? (own && !taken.has(own) && /^[\p{L}\p{N}_][\p{L}\p{N}_:.#$%&+?<>~/-]*$/u.test(own) ? own : makeKey(found!.item.csl, taken));
+    noteKeys.set(key, uri);
+    return key;
+  };
+
+  /** The note read for editing in place: each item it cites given a key first. */
+  const readForEditing = async (libs: OpenedLibrary[], uri: string) => {
+    for (const l of libs) {
+      const first = await l.library.note?.(uri, () => null);
+      if (!first) continue;
+      const keys = new Map<string, string>();
+      for (const u of first.cites) {
+        const k = await keyForItem(libs, u);
+        if (k) keys.set(u, k);
+      }
+      return { l, read: (await l.library.note!(uri, (u) => keys.get(u) ?? null))! };
+    }
+    return null;
+  };
+
+  /** The writing for a note edited in place: the keys given here, and the workspace's. */
+  const noteWriting = async (libs: OpenedLibrary[], markdown: string) => {
+    const w = await writingFor(libs, markdown);
+    const data = new Map<string, CslItem>();
+    for (const [key, uri] of noteKeys) {
+      if (!markdown.includes(`@${key}`) && !markdown.includes(`@{${key}}`)) continue;
+      const f = await findItem(libs, uri);
+      if (f) data.set(uri, f.item.csl);
+    }
+    return { uriOf: (key: string) => noteKeys.get(key) ?? w.uriOf(key), itemData: (uri: string) => data.get(uri) ?? w.itemData(uri) };
+  };
+
+  const draftOf = (refs: ReferencesService, uri: string) => refs.kept(`drafts/${createHash('sha256').update(uri).digest('hex').slice(0, 32)}`);
+  const readDraft = async (refs: ReferencesService, uri: string): Promise<Draft | null> => {
+    try {
+      const text = await draftOf(refs, uri).read();
+      return text ? (JSON.parse(text) as Draft) : null;
+    } catch {
+      return null;
+    }
+  };
+  const keepDraft = (refs: ReferencesService, uri: string, d: Draft) => draftOf(refs, uri).write(JSON.stringify(d));
+  const dropDraft = (refs: ReferencesService, uri: string) => draftOf(refs, uri).remove();
+
+  const libsHere = async () => {
+    const { libs } = await personal();
+    return libs;
+  };
+
+  const routes: FeatureRoute[] = [
+    // ── Links between documents and notes
+    //
+    //   GET  links              the workspace's linked documents, and how each stands
+    //   POST links/sync         kept in step now: how each stands after
+    //   POST links/take-over    { path }: a link kept in step from another computer, kept in step here instead
+    //   POST links/unlink       { path }: the field taken out of its header (both stay)
+    //   POST note/link          { id, folder }: a document made from the note, linked to it
+
+    route('GET', 'links', async (): Promise<FeatureResponse> => ({ body: { links: (await statusList()) as unknown as Json } })),
+
+    route('POST', 'links/sync', async (): Promise<FeatureResponse> => {
+      await personal();
+      await syncLinks();
+      return { body: { links: (await statusList()) as unknown as Json } };
+    }),
+
+    // A link kept in step from another computer, taken over here: only where the document and the note are the same now
+    // (else nothing tells which side changed since they last were), from the note as it is.
+    route('POST', 'links/take-over', async ({ body, person }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const path = docPath(str((body as { path?: unknown } | undefined)?.path));
+      const text = await ctx.read(path);
+      const note = text ? linkOf(text) : null;
+      if (!text || !note) return fail(404, `${path} is not linked to a note.`);
+      const linker = linkerOfText(path, text);
+      const me = ctx.me();
+      if (linker && whose(me, linker) === 'other') {
+        return fail(403, `Only ${linker.name}, who linked it, keeps it in step. To keep it in step yourself, unlink it and link it again (the note’s text is then the document’s).`);
+      }
+      const links = await readStore();
+      if (links[note]) return { body: { links: (await statusList()) as unknown as Json } };
+      const who = kept(person);
+      const found = await readNote(libs, note, path, who);
+      if (!found) return fail(404, 'The note is not in your libraries switched on.');
+      const { read } = found;
+      const committed = await committedText(path);
+      if (committed === null) return fail(409, `${path} is not yet committed.`);
+      const titled = docOfNote(read.markdown).titled;
+      if (ending(noteOfDoc(committed, titled)) !== ending(read.markdown)) {
+        return fail(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
+      }
+      links[note] = { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}) };
+      await writeStore(links);
+      // A link from before 0191 names no one: it is this person's now, and says so.
+      if (!linker?.id && me) await ctx.setHeader(path, linkerFields(me, person), { message: `Keep ${path} in step with its note here`, by: person });
+      said({ path, note, state: 'in-step', place: found.l.info.name });
+      return { body: { links: (await statusList()) as unknown as Json } };
+    }),
+
+    route('POST', 'links/unlink', async ({ body, person }): Promise<FeatureResponse> => {
+      const path = docPath(str((body as { path?: unknown } | undefined)?.path));
+      if (!(await unlinkNote(path, person))) return fail(404, `${path} is not linked to a note.`);
+      return { body: { ok: true } };
+    }),
+
+    route('POST', 'note/link', async ({ body, person }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const b = (body ?? {}) as { id?: unknown; folder?: unknown };
+      const id = str(b.id);
+      if (!id) return fail(400, 'Say which note');
+      const who = kept(person);
+      const already = (await linkedDocs()).find((d) => d.note === id);
+      if (already) return { body: { path: already.path, already: true } };
+      const folder = folderOf(str(b.folder));
+      const found = await readNote(libs, id, null, who);
+      if (!found) return fail(404, 'None of your libraries switched on has that note.');
+      const { l, read, keys } = found;
+      if (read.why?.length) return fail(409, `This note cannot be kept in step with a document: ${read.why.join('; ')}. Copy it into the workspace instead.`);
+      const named = docOfNote(read.markdown);
+      const name = named.title ?? read.note.title ?? 'Note';
+      const path = pathForTitle(name, '.md', folder, await ctx.list());
+      // Its images beside it, once its path is known; the note read again showing them from there.
+      let markdown = read.markdown;
+      if (read.images?.length) {
+        const src = await bringImages(l, id, path, read.images, who);
+        markdown = (await l.library.note!(id, (u) => keys.get(u) ?? null, { imageSrc: src }))!.markdown;
+      }
+      const { body: text, titled } = docOfNote(markdown);
+      const linkedBy = Object.entries(linkerFields(ctx.me(), person)).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
+      const header = `---\ntitle: ${JSON.stringify(name)}\n${LINK_FIELD}: ${id}\n${linkedBy}---\n\n`;
+      await ctx.create([{ path, text: header + text }], { message: `Link a note from ${l.source.label}: ${name}`, by: person });
+      await keepLink(id, { version: read.note.version, base: markdown, titled, ...(who ? { by: who } : {}) });
+      said({ path, note: id, state: 'in-step', place: l.info.name });
+      return { body: { path } };
+    }),
+
+    // ── Notes edited in place
+    //
+    //   GET  note/edit           ?id=: the note to edit, why it may not be (if not), what was typed and not yet taken
+    //   POST note/save           { id, text, base, version }: what was typed, sent from the version it was read at
+    //   GET  note/key            ?item=: a key for an item cited in a note edited in place (nothing written)
+    //   POST note/link-document  { id, path }: a document of the workspace linked to a note there is already
+
+    route('GET', 'note/edit', async ({ query }): Promise<FeatureResponse> => {
+      const { refs, libs } = await personal();
+      const uri = query.get('id') ?? '';
+      const found = await readForEditing(libs, uri);
+      if (!found) return fail(404, 'None of your libraries switched on has that note.');
+      const { l, read } = found;
+      const why = [
+        ...(l.info.write ? [] : [`Your ${l.source.label} key may not change ${l.info.name}.`]),
+        ...(l.info.write && !(await refs.editsOn(l)) ? [editsOff(l.source.label, l.info.name)] : []),
+        ...(read.why ?? []).map((w) => `It holds ${w}, which the editor cannot keep the same.`),
+      ];
+      const parent = read.note.parent ? await findItem(libs, read.note.parent) : null;
+      return {
+        body: {
+          note: read.note, markdown: read.markdown, why, label: l.source.label, library: l.info.name,
+          item: parent ? String(parent.item.csl.title ?? '') : null, draft: await readDraft(refs, uri),
+        } as unknown as Json,
+      };
+    }),
+
+    route('POST', 'note/save', async ({ body }): Promise<FeatureResponse> => {
+      const { refs, libs } = await personal();
+      const b = (body ?? {}) as { id?: unknown; text?: unknown; base?: unknown; version?: unknown };
+      const id = str(b.id);
+      if (!id || typeof b.text !== 'string' || typeof b.base !== 'string' || !Number.isInteger(b.version)) return fail(400, 'Say the note, what was typed, the text it began from, and its version');
+      const version = b.version as number;
+      await keepDraft(refs, id, { text: b.text, base: b.base, version });
+      if (countConflicts(b.text)) return { body: { state: 'conflict', text: b.text, base: b.base, version } };
+      // The note as it is now: the copies brought up to date first.
+      for (const l of libs) await refs.refresh(l, { now: true });
+      const found = await readForEditing(libs, id);
+      if (!found) return fail(404, 'The note is not in your libraries switched on: what was typed is kept on this computer.');
+      const { l, read } = found;
+      const theirs = ending(read.markdown);
+      let text = ending(b.text);
+      let base = ending(b.base);
+      let at = version;
+      if (read.note.version !== version) {
+        const merged = pandocMarkdown.merge!(base, text, theirs, [{ by: 'Kuraa' }, { by: l.source.label }]);
+        text = merged.text;
+        base = theirs;
+        at = read.note.version;
+        await keepDraft(refs, id, { text, base, version: at });
+        if (merged.conflicts) return { body: { state: 'conflict', text, base, version: at } };
+      }
+      if (text === theirs) {
+        await dropDraft(refs, id);
+        return { body: { state: 'saved', text, base: theirs, version: at } };
+      }
+      if (!l.info.write || !l.library.updateNote) return { body: { state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`], text, base, version: at } };
+      if (!(await refs.editsOn(l))) return { body: { state: 'not-sent', why: [editsOff(l.source.label, l.info.name)], text, base, version: at } };
+      const r = await l.library.updateNote(id, text, at, await noteWriting(libs, text));
+      if ('cannot' in r) return { body: { state: 'not-sent', why: r.cannot.map((c) => `It holds ${c}, which a note cannot.`), text, base, version: at } };
+      if ('changed' in r) return { body: { state: 'waiting', text, base, version: at } };
+      await dropDraft(refs, id);
+      return { body: { state: 'saved', text, base: text, version: r.version } };
+    }),
+
+    route('GET', 'note/key', async ({ query }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const key = await keyForItem(libs, query.get('item') ?? '');
+      if (!key) return fail(404, 'None of your libraries switched on has that item.');
+      return { body: { key } };
+    }),
+
+    // A document of the workspace linked to a note there is already: the note's text the document's (the note is never
+    // overwritten by linking; the document's own stays in its history).
+    route('POST', 'note/link-document', async ({ body, person }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const b = (body ?? {}) as { id?: unknown; path?: unknown };
+      const id = str(b.id);
+      const path = docPath(str(b.path));
+      if (!/\.(md|markdown)$/i.test(path)) return fail(400, 'Only a Markdown document can be linked to a note.');
+      const who = kept(person);
+      const other = (await linkedDocs()).find((d) => d.note === id);
+      if (other && other.path !== path) return fail(409, `The note is linked to ${other.path} already.`);
+      const found = await readNote(libs, id, path, who);
+      if (!found) return fail(404, 'None of your libraries switched on has that note.');
+      const { l, read } = found;
+      if (read.why?.length) return fail(409, `This note cannot be kept in step with a document: ${read.why.join('; ')}.`);
+      const { title, body: text, titled } = docOfNote(read.markdown);
+      const me = ctx.me();
+      await ctx.edit(path, (t) => (t === null ? null : withHeaderFields(withBody(t, text, title), { ...writingFields({ [LINK_FIELD]: id }), ...UNLINKED, ...linkerFields(me, person) })), { message: `Link ${path} to a note in ${l.source.label}`, by: credited(who) });
+      await keepLink(id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });
+      said({ path, note: id, state: 'in-step', place: l.info.name });
+      return { body: { path } };
+    }),
+
+    // ── Notes made from documents, and copied into the workspace
+    //
+    //   POST note/new   { item, file }: a new note on an item, made from a document (it only adds; refused, saying why,
+    //                   where a note cannot hold it), the document linked to it
+    //   POST note/copy  { id, folder }: made a document of its own (a copy, not linked), what it cites put in the
+    //                   bibliography first
+
+    route('POST', 'note/new', async ({ body, person }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const b = (body ?? {}) as { item?: unknown; file?: unknown };
+      const found = await findItem(libs, str(b.item));
+      if (!found) return fail(404, 'None of your libraries switched on has that item.');
+      const l = found.l;
+      if (!l.library.addNote) return fail(409, `${l.source.label} cannot be given notes here.`);
+      if (!l.info.write) return fail(403, `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again under Settings › Components › Reference libraries.`);
+      const path = docPath(str(b.file));
+      if (!/\.(md|markdown)$/i.test(path)) return fail(400, 'A note is made from a Markdown document.');
+      const text = await ctx.read(path);
+      if (text === null) return fail(404, `${path} is not there.`);
+      // Its title is the note's first line, as Zotero names notes; its header is not part of the note.
+      const title = pandocTitle.read(text);
+      const bodyText = text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, '').replace(/^\s*\n/, '');
+      const markdown = `${title ? `# ${title}\n\n` : ''}${bodyText}`;
+      // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for Zotero to show.
+      const byKey = new Map<string, Cited>();
+      for (const c of await citedIn()) if (c.source === l.source.id && !byKey.has(c.key)) byKey.set(c.key, c);
+      const data = new Map<string, CslItem>();
+      for (const c of byKey.values()) {
+        if (!markdown.includes(`@${c.key}`) && !markdown.includes(`@{${c.key}}`)) continue;
+        const f = await findItem(libs, c.id, c.source);
+        data.set(c.id, f?.item.csl ?? c.entry);
+      }
+      const r = await l.library.addNote(found.item.id, markdown, { uriOf: (key) => byKey.get(key)?.id ?? null, itemData: (uri) => data.get(uri) });
+      if ('cannot' in r) return fail(422, `Not sent to ${l.source.label}: the document holds what a note cannot: ${r.cannot.join('; ')}.`);
+      // The document linked to the note made from it: the two kept in step, and the Library opens it rather than a copy.
+      let linkedTo: string | null = path;
+      try {
+        await ctx.setHeader(path, { ...writingFields({ [LINK_FIELD]: r.note.id }), ...UNLINKED, ...linkerFields(ctx.me(), person) } as { [field: string]: Json }, { message: `Link ${path} to a new note in ${l.source.label}`, by: person });
+        const keys = new Map((await citedIn()).map((c) => [c.id, c.key]));
+        const read = await l.library.note?.(r.note.id, (uri) => keys.get(uri) ?? null);
+        const who = kept(person);
+        await keepLink(r.note.id, { version: read?.note.version ?? r.note.version, base: read?.markdown ?? markdown, titled: !!title, ...(who ? { by: who } : {}) });
+      } catch (e) {
+        // Not theirs to change: the note is made, the document stays unlinked.
+        ctx.log(`${path} was not linked to its new note: ${(e as Error).message}`);
+        linkedTo = null;
+      }
+      return { body: { note: r.note as unknown as Json, linked: linkedTo } };
+    }),
+
+    route('POST', 'note/copy', async ({ body, person }): Promise<FeatureResponse> => {
+      const libs = await libsHere();
+      const b = (body ?? {}) as { id?: unknown; folder?: unknown };
+      const id = str(b.id);
+      let found: { l: OpenedLibrary; cites: string[] } | null = null;
+      for (const l of libs) {
+        const r = await l.library.note?.(id, () => null);
+        if (r) {
+          found = { l, cites: r.cites };
+          break;
+        }
+      }
+      if (!found) return fail(404, 'None of your libraries switched on has that note.');
+      const { l } = found;
+      const folder = folderOf(str(b.folder));
+      // What it cites, put in the bibliography as citing does: its citations are then the workspace's own.
+      const items: NonNullable<Awaited<ReturnType<typeof findItem>>>[] = [];
+      for (const uri of found.cites) {
+        const f = await findItem(libs, uri);
+        if (f) items.push(f);
+      }
+      const keys = new Map<string, string>();
+      if (items.length) {
+        await ctx.edit(WORKSPACE_BIBLIOGRAPHY, (text) => {
+          const before = readEntries(text, WORKSPACE_BIBLIOGRAPHY);
+          let next = before;
+          for (const f of items) {
+            const r = withItem(next, f.item, f.l.source.id);
+            next = r.entries;
+            keys.set(f.item.id, r.key);
+          }
+          return next.length !== before.length || text === null ? entriesText(next) : text;
+        }, { message: `Cite what a note from ${l.source.label} cites`, by: person });
+      }
+      // Its path, and its images beside it (fetched and committed first).
+      const first = (await l.library.note!(id, () => null))!;
+      const title = first.note.title || 'Note';
+      const path = pathForTitle(title, '.md', folder, await ctx.list());
+      const who = kept(person);
+      const imageSrc = first.images?.length ? await bringImages(l, id, path, first.images, who) : undefined;
+      const read = (await l.library.note!(id, (uri) => keys.get(uri) ?? null, imageSrc ? { imageSrc } : {}))!;
+      // The note's first line is the document's title, in its header, as a document's is: not twice.
+      const text = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');
+      // The workspace's own bibliography is read with every document (0195): the header need not name it.
+      const header = `---\ntitle: ${JSON.stringify(title)}\n---\n\n`;
+      await ctx.create([{ path, text: header + text }], { message: `Copy a note from ${l.source.label}: ${title}`, by: person });
+      return { body: { path, lost: read.lost as unknown as Json } };
+    }),
+  ];
+
+  const outside: OutsideLinks = { statuses: linkViews, sync: syncLinks, unlink: unlinkNote };
+  return { routes, outside, stop };
+}
+

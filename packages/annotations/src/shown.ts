@@ -41,6 +41,14 @@ const T = {
   you: 'You',
   thread: 'A comment on the PDF',
   highlightCard: 'A highlight on the PDF',
+  comments: (n: number) => (n ? `💬 ${n}` : '💬'),
+  commentsTitle: 'Comments on this PDF',
+  commentsHeading: (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`,
+  highlightsHeading: (n: number) => `${n} ${n === 1 ? 'highlight' : 'highlights'}`,
+  replies: (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`,
+  showIt: 'Show it in the PDF',
+  notFound: 'No longer found in the PDF',
+  none: 'No comments or highlights on this PDF yet. Select text in it to highlight it or comment on it.',
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
@@ -49,7 +57,7 @@ const DEFAULT_COLOUR = '#e0b000';
 /** The layer its marks are drawn in: the feature's id. */
 const LAYER = 'annotations';
 
-interface Held {
+export interface Held {
   person: string;
   item: Item;
 }
@@ -84,6 +92,43 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
       marks.push({ id: String(a.item.id), from: at.from, to: at.to, color: colourOf(a), kind: kind === 'comment' ? 'comment' : 'highlight', title: kind === 'comment' ? `${who}: ${textOf(a.item)}` : T.highlighted(who, '') });
     }
     places.mark(LAYER, marks);
+    drawChip();
+    for (const fn of [...entry.listeners]) fn();
+  }
+
+  // The Comments panel's view of this PDF (0214): its annotations, and how to go to one.
+  const entry: ShownComments = {
+    path: ctx.path,
+    listeners: new Set(),
+    list: () => held.map((a) => ({ ...a, kind: kindOf(a.item), at: passageOf(a.item), who: whoOf(a).name, when: h.when(String(a.item.created ?? '')), color: colourOf(a) })),
+    open: (id) => void goTo(id),
+  };
+
+  /** An annotation brought into view, and its card opened beside its mark. */
+  async function goTo(id: string) {
+    const a = held.find((x) => String(x.item.id) === id);
+    const at = a ? passageOf(a.item) : null;
+    if (!a || !at) return;
+    await places.reveal(at.from);
+    if (stopped) return;
+    const rect = places.markRect?.(LAYER, id) ?? ctx.layer.getBoundingClientRect();
+    openMark(id, rect);
+  }
+
+  /** A quiet button at the file's foot, saying how many comments it has: the Comments panel opened. */
+  let chip: HTMLButtonElement | null = null;
+  function drawChip() {
+    const n = held.filter((a) => kindOf(a.item) === 'comment').length;
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'kuraa-shown-chip';
+      chip.dataset.testid = 'pdf-comments-open';
+      chip.addEventListener('click', () => ctx.openPanel('comments'));
+      ctx.layer.append(chip);
+    }
+    chip.textContent = T.comments(n);
+    chip.title = T.commentsTitle;
   }
 
   async function load() {
@@ -319,13 +364,122 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
     // Others' annotations come by git: read again when the host says files changed.
     ...(ctx.onFilesChange ? [ctx.onFilesChange(() => void load())] : []),
   ];
+  register(entry);
   void load();
   return () => {
     stopped = true;
     for (const s of stops) s();
+    unregister(entry);
     hideBar();
     closeCard();
+    chip?.remove();
     places.mark(LAYER, []);
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The Comments panel beside a PDF (docs/decisions/0214-reading-pdfs.md)
+
+/** An annotation of a PDF as the panel lists it. */
+export interface ListedAnnotation extends Held {
+  kind: ReturnType<typeof kindOf>;
+  /** Where its passage is in the PDF's text; null where it is no longer found (or it has none: a reply). */
+  at: { from: number; to: number } | null;
+  who: string;
+  when: string;
+  color: string;
+}
+
+/** A PDF open now, for the Comments panel: its annotations, and how to go to one (its passage shown, its card opened). */
+export interface ShownComments {
+  path: string;
+  list(): ListedAnnotation[];
+  open(id: string): void;
+  listeners: Set<() => void>;
+}
+
+/** The PDFs open now, by path (the last opened, where it is open twice). */
+const open = new Map<string, ShownComments>();
+const openListeners = new Set<() => void>();
+const told = () => {
+  for (const fn of [...openListeners]) fn();
+};
+function register(e: ShownComments) {
+  open.set(e.path, e);
+  told();
+}
+function unregister(e: ShownComments) {
+  if (open.get(e.path) === e) open.delete(e.path);
+  told();
+}
+/** The PDF open at a path, if it is open and its annotations shown. */
+export const shownCommentsOf = (path: string | null): ShownComments | null => (path ? open.get(path) ?? null : null);
+/** Be told when a PDF is opened or closed. Returns how to stop. */
+export function onShownComments(fn: () => void): () => void {
+  openListeners.add(fn);
+  return () => openListeners.delete(fn);
+}
+
+/** The panel's list for a PDF: its comments in the order of their passages, then its highlights; those no longer found last. */
+export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
+  const body = document.createElement('div');
+  body.className = 'kuraa-comments kuraa-shown-comments';
+  body.dataset.testid = 'pdf-comments-panel';
+  root.append(body);
+  const byPlace = (a: ListedAnnotation, b: ListedAnnotation) => (a.at?.from ?? Infinity) - (b.at?.from ?? Infinity) || a.when.localeCompare(b.when);
+  const row = (a: ListedAnnotation, replies: number) => {
+    const r = document.createElement('div');
+    r.className = 'kuraa-shown-row';
+    r.dataset.testid = `pdf-comments-row:${String(a.item.id)}`;
+    r.style.setProperty('--kuraa-mark', a.color);
+    const about = aboutOf(a.item);
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'kuraa-quote';
+    quote.textContent = about?.kind === 'passage' ? about.exact : '';
+    quote.title = a.at ? T.showIt : T.notFound;
+    quote.disabled = !a.at;
+    quote.addEventListener('click', () => e.open(String(a.item.id)));
+    const meta = document.createElement('div');
+    meta.className = 'kuraa-shown-meta';
+    meta.textContent = [a.who, a.when, replies ? T.replies(replies) : ''].filter(Boolean).join(' · ');
+    r.append(quote, meta);
+    if (a.kind === 'comment') {
+      const text = document.createElement('div');
+      text.className = 'kuraa-shown-text';
+      text.textContent = textOf(a.item);
+      r.append(text);
+    }
+    return r;
+  };
+  const draw = () => {
+    const all = e.list();
+    const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).length;
+    const comments = all.filter((a) => a.kind === 'comment').sort(byPlace);
+    const highlights = all.filter((a) => a.kind === 'highlight').sort(byPlace);
+    body.replaceChildren();
+    if (!comments.length && !highlights.length) {
+      const none = document.createElement('p');
+      none.className = 'muted kuraa-shown-none';
+      none.textContent = T.none;
+      body.append(none);
+      return;
+    }
+    const section = (title: string, items: ListedAnnotation[]) => {
+      if (!items.length) return;
+      const h = document.createElement('h4');
+      h.className = 'kuraa-shown-heading';
+      h.textContent = title;
+      body.append(h, ...items.map((a) => row(a, replies(String(a.item.id)))));
+    };
+    section(T.commentsHeading(comments.length), comments);
+    section(T.highlightsHeading(highlights.length), highlights);
+  };
+  draw();
+  e.listeners.add(draw);
+  return () => {
+    e.listeners.delete(draw);
+    body.remove();
   };
 }
 
@@ -335,4 +489,12 @@ export const SHOWN_CSS = `
 .kuraa-shown-bar button { border: 0; background: none; padding: 3px 8px; border-radius: 5px; cursor: pointer; color: inherit; font: inherit; }
 .kuraa-shown-bar button:hover, .kuraa-shown-bar button:focus-visible { background: var(--accent-soft, #f3e7c4); }
 .kuraa-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
+.kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.kuraa-shown-chip:hover, .kuraa-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }
+.kuraa-shown-comments { padding: 4px 12px 12px; }
+.kuraa-shown-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #666); }
+.kuraa-shown-row { margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--kuraa-mark, #e0b000); border-radius: 4px; background: var(--panel, transparent); }
+.kuraa-shown-meta { margin-top: 2px; font-size: 11px; color: var(--muted, #666); }
+.kuraa-shown-text { margin-top: 4px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kuraa-shown-none { padding: 8px 0; font-size: 12px; }
 `;

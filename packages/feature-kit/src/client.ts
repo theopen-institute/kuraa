@@ -1449,6 +1449,12 @@ export interface FeaturePanel {
   label: string;
   /** About the open document (closed when none is open), or the workspace. */
   about: 'document' | 'workspace';
+  /**
+   * About the open document, and beside a file shown as it is too (0198: a PDF), whose path `path()` then gives: as
+   * the Comments panel lists a PDF's comments. Without it, a document's panel is closed while such a file is shown.
+   * @since 2.7
+   */
+  shown?: boolean;
   /** Keys that open it, as key bindings write them; the client binds them while the feature is on. */
   keys?: string;
   /**

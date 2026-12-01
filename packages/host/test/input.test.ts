@@ -87,7 +87,7 @@ describe('what a host refuses, and in what words', () => {
     ['PATCH', '/api/features/marks', { on: 'yes' }, 400, '“on” is true or false'],
     ['PATCH', '/api/features/marks', { settings: [] }, 400, 'Settings are an object'],
     ['GET', '/api/companions?path=notes.md&suffix=.x&commit=zz', undefined, 400, 'Not a commit'],
-    ['POST', '/api/renders', { path: 'notes.md', format: 'rtf' }, 400, 'Not a format: html, docx, pdf or epub'],
+    ['POST', '/api/renders', { path: 'notes.md', format: 'R T F' }, 400, 'Not a format: html, docx, pdf, epub, or one a renderer here makes'],
     ['POST', '/api/renders', { format: 'html' }, 400, 'Missing path'],
   ];
   it.each(refused)('%s %s %j: %i, %s', async (method, path, body, status, error) => {

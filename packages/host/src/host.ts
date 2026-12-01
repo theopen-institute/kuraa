@@ -3448,7 +3448,7 @@ export class Host {
    * by the names the Markdown gives them. A refusal, in words, where nothing
    * here converts it or it could not be read.
    */
-  async convertFile(name: string, bytes: Uint8Array): Promise<ConvertedFile> {
+  async convertFile(name: string, bytes: Uint8Array, o: { comments?: boolean } = {}): Promise<ConvertedFile> {
     const ext = extname(name).toLowerCase();
     const renderer = this.runner.converterFor(ext);
     if (!renderer?.convert) return { ok: false, message: `${basename(name)}: nothing here converts ${ext || 'files of this kind'}.` };
@@ -3460,14 +3460,14 @@ export class Host {
       const r = await renderer.convert({
         scratch, workspace: this.dir, read: async () => null, timeLimitMs: this.runner.renderTimeLimitMs, signal: new AbortController().signal,
         log: (m) => this.log(`${renderer.id} convert: ${m}`), status: () => {},
-      }, { input });
+      }, { input, ...(o.comments ? { comments: true } : {}) });
       if (!r.ok || r.markdown === undefined) return { ok: false, message: `${basename(name)}: ${r.message}` };
       const media: { name: string; bytes: Buffer }[] = [];
       for (const m of r.media ?? []) {
         const got = await readOutput(scratch, m.file);
         if (got) media.push({ name: m.name, bytes: got });
       }
-      return { ok: true, markdown: r.markdown, media };
+      return { ok: true, markdown: r.markdown, media, ...(r.comments ? { comments: r.comments } : {}) };
     } finally {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -3603,7 +3603,7 @@ export class Host {
   /** What features (features.ts) are given of the host: as little as they need. */
   private featurePort(): import('./features.js').FeaturePort {
     return {
-      convert: (name, bytes) => this.convertFile(name, bytes),
+      convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
       log: (m) => this.log(m),

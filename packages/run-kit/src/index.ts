@@ -50,7 +50,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 0;
+export const RUN_API_MINOR = 1;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -537,7 +537,29 @@ export interface RendererDownload {
 export interface ConvertRequest {
   /** The file, in the render's scratch folder. */
   input: string;
+  /**
+   * Whether to keep the comments it holds (a Word document's, 0199): each marked in the Markdown where it is
+   * (`commentMarks`) and given in `ConvertResult.comments`. Without it, comments are left out.
+   * @since 1.1
+   */
+  comments?: boolean;
 }
+
+/** A comment a converted file held (0199): its text (Markdown), who wrote it and when, where the file says. @since 1.1 */
+export interface ConvertedComment {
+  /** As the Markdown's marks name it. */
+  id: string;
+  body: string;
+  author: string | null;
+  /** ISO 8601, where the file says. */
+  date: string | null;
+}
+
+/**
+ * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
+ * them, both together where it is on no words. The same as feature-kit's `commentMarks`. @since 1.1
+ */
+export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });
 
 export interface ConvertResult {
   ok: boolean;
@@ -545,6 +567,8 @@ export interface ConvertResult {
   markdown?: string;
   /** Media it held: each one's path as the Markdown names it, and where it is, relative to scratch. */
   media?: { name: string; file: string }[];
+  /** The comments it held, where they were asked for (`ConvertRequest.comments`), marked in `markdown`. @since 1.1 */
+  comments?: ConvertedComment[];
   /** In plain words: what was made, or why not. */
   message: string;
   log: string;

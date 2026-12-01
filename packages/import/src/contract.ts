@@ -52,6 +52,8 @@ export interface ImportedComment {
   author: string | null;
   date: string | null;
   quote: { exact: string; prefix: string; suffix: string } | null;
+  /** What it was written in, said with it where its author is someone else (`— Ada, in Word`): 'Scrivener' where unsaid. */
+  source?: string;
 }
 
 export interface PlannedFile {

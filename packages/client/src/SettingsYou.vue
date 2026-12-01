@@ -21,6 +21,7 @@ import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
+import ThemeChooser from './ThemeChooser.vue';
 
 const props = defineProps<{
   api: HostApi;
@@ -53,6 +54,10 @@ defineExpose({ pending });
     </div>
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave @save="(s) => emit('saveSettings', s)" />
+    </section>
+    <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
+    <section v-show="!sub" class="settings-part">
+      <ThemeChooser :api="api" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

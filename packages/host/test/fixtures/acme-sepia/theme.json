@@ -1,0 +1,6 @@
+{
+  "label": "Sepia",
+  "description": "Warm paper, dark brown ink.",
+  "light": { "bg": "#f4ecd8", "panel": "#ece2c8", "surface": "#f8f1e0", "text": "#3b2f1e", "muted": "#5e4f38" },
+  "fonts": { "serif": "Literata, 'Iowan Old Style', serif" }
+}

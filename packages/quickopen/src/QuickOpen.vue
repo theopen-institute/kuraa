@@ -13,12 +13,12 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 
 const query = ref('');
-const files = shallowRef<NavigationFile[]>(props.ctx.files?.() ?? []);
+const files = shallowRef<NavigationFile[]>(props.ctx.files());
 const chosen = ref(0);
 const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
-const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files?.() ?? []));
+const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files()));
 /** Asked for its commands (⇧⌘P): `>` typed, ready for a name. */
 /**
  * The cursor at the end of what is typed: a frame later, after the core's dialog has focused the field as it opens
@@ -29,7 +29,7 @@ function takeAsked() {
   if (!asked.commands) return false;
   asked.commands = false;
   query.value = '> ';
-  commands.value = props.ctx.commandList?.() ?? [];
+  commands.value = props.ctx.commandList();
   return true;
 }
 // Asked for (as it opens, or again): the field ready; what is in it chosen to type over, but for the commands (`>`
@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
 const commanding = computed(() => query.value.startsWith('>'));
 const commands = shallowRef<PaletteCommand[]>([]);
 watch(commanding, (on) => {
-  if (on) commands.value = props.ctx.commandList?.() ?? [];
+  if (on) commands.value = props.ctx.commandList();
 }, { immediate: true });
 const listed = computed(() => (commanding.value ? [] : find(files.value, query.value)));
 const listedCommands = computed(() => (commanding.value ? findCommands(commands.value, query.value.slice(1)) : []));

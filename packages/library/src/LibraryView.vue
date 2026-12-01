@@ -163,7 +163,7 @@ const changed = computed(() => cited.value.filter((c) => c.changed));
 
 /** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178); ⌘ a tab, ⌥ beside (0192). */
 function choose(id: string, title?: string | null, e?: MouseEvent) {
-  if (props.ctx.showPage?.('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
+  if (props.ctx.showPage('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
 }
 
 /** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
@@ -171,7 +171,7 @@ const opened = ref(props.ctx.selected());
 const follow = () => {
   opened.value = props.ctx.selected();
   if (opened.value && /\.(md|markdown)$/i.test(opened.value)) lastDocument.value = opened.value;
-  const page = props.ctx.shownPage?.();
+  const page = props.ctx.shownPage();
   selected.value = page?.page === 'item' ? String((page.arg as { id?: string } | null)?.id ?? '') || null : null;
 };
 follow();

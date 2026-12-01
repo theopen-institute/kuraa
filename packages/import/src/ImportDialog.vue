@@ -13,7 +13,7 @@ const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
 
 // The kinds other components bring (0194), as they are now: read as the dialog opens.
-const sources: Sources = ctx.contributions?.(SOURCES) ?? [];
+const sources: Sources = ctx.contributions(SOURCES);
 const labels = sources.map((s) => s.value.label);
 const accept = ['.docx', '.odt', '.rtf', '.epub', '.html', '.htm', '.zip', ...sources.flatMap((s) => s.value.accept ?? [])];
 const intro = [S.intro, ...sources.map((s) => s.value.about)].join(' ');
@@ -116,7 +116,7 @@ const captures = shallowRef<CaptureView[] | null>(null);
 const devicesWith = ref<string[]>([]);
 const bringing = ref<string | null>(null);
 const brought = ref<string | null>(null);
-let devices: FeaturePanelContext['host']['devices'];
+let devices: FeaturePanelContext['host']['devices'] | undefined;
 try {
   devices = ctx.host.devices;
 } catch {

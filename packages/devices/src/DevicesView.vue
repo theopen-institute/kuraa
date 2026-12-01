@@ -68,7 +68,7 @@ async function loadLibrary(device: string) {
 }
 
 void look();
-const stops = [devices?.onMarks?.(() => void look()), devices?.onChange(() => void look())];
+const stops = [devices?.onMarks(() => void look()), devices?.onChange(() => void look())];
 // A comment kept in a document changes how many are not kept: looked at again a moment after files change.
 let soon: ReturnType<typeof setTimeout> | null = null;
 stops.push(props.ctx.onChange(() => {
@@ -119,7 +119,7 @@ function toggle(device: string, id: string) {
 }
 
 function openDocument(d: DeviceOverview, e: DeviceLibraryEntry, ev?: MouseEvent) {
-  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
+  props.ctx.showPage('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
 }
 
 /** A document sent, opened: the document it was made from, or the folder compiled. */
@@ -135,7 +135,7 @@ const bringing = ref<string | null>(null);
 const brought = ref<{ device: string; path: string } | null>(null);
 const bringFailed = ref<string | null>(null);
 async function bringIn(device: string, id: string, link = false) {
-  if (!(link ? devices?.link : devices?.take)) return;
+  if (!devices) return;
   bringing.value = `${device}:${id}:${link ? 'link' : 'take'}`;
   bringFailed.value = null;
   try {
@@ -151,7 +151,7 @@ async function bringIn(device: string, id: string, link = false) {
 }
 
 function goPair() {
-  props.ctx.openSettings?.({ section: 'components', kind: 'devices' });
+  props.ctx.openSettings({ section: 'components', kind: 'devices' });
 }
 const pairNote = computed(() => {
   const text = S.notPaired(unpaired.value.map((d) => d.label).join(' or '));
@@ -169,7 +169,7 @@ const pairNote = computed(() => {
     <template v-else>
       <!-- None paired: where to pair one, a link to there (0183). -->
       <p v-if="!paired.length" class="devices-note" data-testid="devices-not-paired">
-        <template v-if="pairNote.before !== undefined && ctx.openSettings">{{ pairNote.before }}<button type="button" class="devices-link inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
+        <template v-if="pairNote.before !== undefined">{{ pairNote.before }}<button type="button" class="devices-link inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
         <template v-else>{{ pairNote.text }}</template>
       </p>
       <section v-for="d in paired" :key="d.id" class="devices-device" :data-testid="`device:${d.id}`">
@@ -201,14 +201,14 @@ const pairNote = computed(() => {
 
         <details v-if="d.notebooks" class="devices-part" open>
           <summary>{{ S.notebooks }} <span v-if="d.notebooks.length" class="devices-count">{{ d.notebooks.length }}</span></summary>
-          <p v-if="d.notebooks.length && devices?.link" class="devices-note">{{ S.notebooksAbout(d.label) }}</p>
+          <p v-if="d.notebooks.length && devices" class="devices-note">{{ S.notebooksAbout(d.label) }}</p>
           <p v-if="!d.notebooks.length" class="devices-note" data-testid="devices-notebooks-none">{{ S.notebooksNone(d.label) }}</p>
           <ul v-else class="devices-list">
             <li v-for="n in d.notebooks" :key="n.id" class="devices-notebook" data-testid="devices-notebook">
               <span class="devices-row-name">{{ [...n.folder, n.name].join(' / ') }}</span>
               <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}:take` ? S.bringing : S.bringIn }}</button>
               <button v-if="n.linked" type="button" class="devices-linked" :title="S.linkedTitle(n.linked)" data-testid="devices-linked" @click="ctx.open(n.linked)">{{ S.linked }}</button>
-              <button v-else-if="devices?.link" type="button" :disabled="!!bringing" :title="S.linkTitle(d.label)" data-testid="devices-link" @click="bringIn(d.id, n.id, true)">{{ bringing === `${d.id}:${n.id}:link` ? S.linking : S.link }}</button>
+              <button v-else-if="devices" type="button" :disabled="!!bringing" :title="S.linkTitle(d.label)" data-testid="devices-link" @click="bringIn(d.id, n.id, true)">{{ bringing === `${d.id}:${n.id}:link` ? S.linking : S.link }}</button>
             </li>
           </ul>
           <p v-if="brought?.device === d.id" class="devices-note" data-testid="devices-brought">

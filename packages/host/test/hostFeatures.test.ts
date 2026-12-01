@@ -1,7 +1,7 @@
 // How the host runs features (0189), on a port of its own with no host behind it:
 // in the order they are listed, an `open()` that answers later or fails, a name
 // that would reach another's files, what each is told, closing, and refreshing.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,9 +136,11 @@ describe('the host’s features', () => {
     HostFeatures.closeMs = 50;
     let live = 0;
     let most = 0;
+    let opened = 0;
     const slow = defineFeature({
       id: 'slow', label: 'Slow', onByDefault: true,
       open: () => {
+        opened++;
         most = Math.max(most, ++live);
         return { close: () => new Promise<void>((r) => setTimeout(() => { live--; r(); }, 30)) };
       },
@@ -149,9 +151,10 @@ describe('the host’s features', () => {
     // Off and on at once: opened again only once it has closed.
     await say({ slow: { on: false } });
     await say({});
-    await new Promise((r) => setTimeout(r, 80));
-    expect(most).toBe(1);
+    // Open again once it has closed, however long that takes on a busy machine; never two at once.
+    await vi.waitFor(() => expect(opened).toBe(2), { timeout: 5000, interval: 10 });
     expect(live).toBe(1);
+    expect(most).toBe(1);
     // The host closes, though one never finishes closing.
     await host.close();
     expect(logs.join('\n')).toMatch(/stuck: did not close cleanly \(still closing after/);

@@ -1,4 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
+import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -100,6 +101,11 @@ export interface HostOptions {
    * standard list is @kuraa/features). None by default: the host imports none.
    */
   features?: HostFeature[];
+  /**
+   * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
+   * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
+   */
+  themes?: NamedTheme[];
   /** Which of them are on here, by id (--feature, Settings › Host). Default: all. Each workspace turns them on for itself too. */
   featuresOn?: string[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */

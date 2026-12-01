@@ -1,0 +1,364 @@
+# 0196 · Components from elsewhere
+
+**Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+left open ("Features come from this repository, for now") and the end of
+[0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
+writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
+useful alone and none needs the next.
+
+The owner, in 0091: *"For now, they're first party, but eventually I want all components to be
+addable by 3rd parties."* And, asked about a review of the components: *"What could be done to make it
+more generalizable for use by other people who want to extend the kuraa application further?"*
+
+## What is there now
+
+- **Run components load at run time; nothing else does.** Engines, environments, tools, syncs,
+  renderers, reference sources and devices come from a package or a path named with `--component`,
+  imported by the host (`components.ts`), checked, and refused with a reason. Features and formats
+  are passed in by the program that starts the host (`standardFeatures`, `standardTypes`); their client
+  halves and editor modules are built into the page (`apps/web/src/main.ts`), so adding one means
+  rebuilding the app.
+- **The contracts cannot be built against from outside.** `@kuraa/feature-kit`, `run-kit`,
+  `editor-kit`, `feature-ui` and the kernel are private workspace packages whose exports are their
+  TypeScript sources. Nothing is published, and the example feature (`@kuraa/feature-example`) is
+  built with the app.
+- **A version is one number, and must match exactly.** `FEATURE_API_VERSION` is 2 and
+  `RUN_API_VERSION` 1; a component written for another is refused, or, in the page, said to be (0189).
+  Every addition since was made optional instead, so it would not count as a change: 29 members of the
+  contracts are documented as "absent in a core from before it", and every component has to check for
+  each of them, even though no such core can load it.
+- **Some of the core's contract serves one component.** `CoreHost.references` and `CoreHost.devices`
+  exist for the library and the Devices view, and run-kit has a fixed list of seven kinds; each new kind
+  (0177, 0181) has changed the core and both contracts.
+- **Ids are flat, and keys go first come, first served.** `FEATURE_ID` is a lower-case word, unique
+  only because one repository chose them all; commands' keys go to the first component listed that
+  claims them (0091, 0189).
+- **What stays, whatever is chosen here** (0091, "Components are trusted as installed programs"):
+  every component has full access; only the host's owner adds one; **a workspace never brings code**,
+  and `.kuraa/features.json` turns on only what the host already has.
+
+## The kinds of component, reviewed
+
+The owner asked whether the kinds of component are coherent, what is missing, and whether they
+should be refactored.
+
+| Kind | Contract | Runs | Version | Loaded | Its settings |
+|---|---|---|---|---|---|
+| Document formats | `DocumentType` (kernel) and `FormatEditor` (editor-kit), two lists matched by id | host and page | none (`version` is its schema's) | built in | on or off |
+| Features | `HostFeature` and `ClientFeature` (feature-kit) | host and page | `FEATURE_API_VERSION` | built in | its own panels |
+| Run components: engines, environments, tools, syncs, renderers, reference sources, devices | `RunComponent`, seven arrays in one file (run-kit) | host | `RUN_API_VERSION` | `--component` | the operator's `options`, or sections the core draws |
+
+**What is coherent.** Each contract, taken alone. A feature is not overloaded: layouts, views,
+pages, panels and commands are contribution points of one kind, as an editor's extension has them.
+Engines, environments, tools and renderers belong to the core, which really runs code and renders.
+Extension points (0146), `uses` and the checks 0189 made are the right foundations.
+
+**What is not, worst first:**
+
+1. **References and devices pass through the core.** A reference source and a device are run
+   components; the Library and Devices views are features; between them the host's core holds
+   about 2,900 lines of what those two features do (notes kept in step with documents, ink placed on
+   the words, comments drawn into PDFs), and the client about 550 lines of their settings. A feature
+   cannot reach a run component, only the core can, so each new kind changed the core and both
+   contracts (0177, 0181), and a third party's sync, library or device cannot have settings of its own.
+2. **Three ways of being a component.** Each kind is packaged, checked and versioned differently
+   (a hand-written check for run components, a schema for features, nothing for formats).
+3. **A format is two lists kept in step.** The host's types and the page's editors are passed apart
+   ("clients must load the same ones", says the host); features carry formats too (`types`).
+4. **Closed lists.** Render formats are a union (`'html' | 'docx' | 'pdf' | 'epub'`), so nobody can
+   add an export format; Settings' eight kinds, and which of them have settings of their own, are
+   written into the client; importing is split between a renderer's `convertsFrom` and the import
+   feature.
+5. **Extension points join features only.** Formats and run components can neither offer one nor
+   contribute to one.
+
+**What is missing: kinds with no code.** The safest component has no code, and needs no sandbox.
+The page already has its colours and fonts as tokens (26 colours, each light and dark, and 3 fonts): a **theme** is values for them.
+Document templates, citation styles, export templates, keymaps and snippets are data too. A **style**
+that is arbitrary CSS is not safe: the page loads images from any address (`img-src http: https:`),
+so a stylesheet can send text out by selectors and `url()`, and it can hide or disguise the app's own
+warnings. A safe theme is checked values (colours, font names, sizes, font files it brings); CSS of
+one's own would be full access.
+
+**Sandboxed code, later.** The page allows no workers or frames (`worker-src 'none'`,
+`frame-src 'none'`); a sandboxed kind would open one of them, for it alone.
+
+## The proposal
+
+### 0. One component model, in two tiers
+
+A component is a package that lists what it **contributes**: formats, features' parts, engines,
+environments, tools, syncs, renderers, reference sources, devices, themes, and later templates,
+citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
+each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
+shorthands that make such a contribution.
+
+What a component may be trusted with follows from what it contains:
+
+- **Declarative** (data only: a theme now; templates, citation styles, keymaps later). Checked
+  against a schema, never run. Safe: the host's owner adds one for everyone, and a person may add one
+  for themselves alone (a **You** setting, kept in their settings, never in a workspace).
+- **Full access** (any code). As 0091 says: only the host's owner adds one, and Settings says plainly
+  what that means.
+- **Sandboxed code**, a third tier, later.
+
+### 1. A component is a package, and says what it is in a manifest
+
+A component is an npm package (or a folder laid out as one) whose `package.json` has a `kuraa` field:
+
+```json
+{
+  "name": "@acme/kuraa-wordcloud",
+  "version": "1.2.0",
+  "kuraa": {
+    "id": "acme.wordcloud",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "contracts": { "feature": "2.3" }
+  }
+}
+```
+
+- **`host`**: a module for the host (Node), whose default export is what `defineFeature`,
+  `defineRunComponent` or a format's `DocumentType` makes today; **`client`**: a module for the page,
+  a `ClientFeature` or a format's editor module. Either may be absent.
+- **`contracts`**: each contract it was built against, as `major.minor` (§3). The kits stamp it into
+  what `define…` makes as well, so the two are checked against each other.
+- The host reads the manifest **without running anything**, so Settings › Components can list a
+  component that failed to load, saying why. It could likewise list one that a workspace turns on but
+  this host lacks, which it does not do today.
+
+One manifest and one check for every kind replace what each kind does now (`components.ts`'s seven
+checks, the feature schema in `features.ts`). A package may hold several kinds, as
+`@kuraa/run-components` does.
+
+### 2. Loading: the host imports the host half and serves the client half
+
+- **Who adds one.** `--component <package or path>` takes every kind, not only run components. The
+  desktop app gets a **Components folder** in its data folder (beside `preferences.json`): what is
+  there is loaded at start. Settings › Components, for the host's owner only, offers **Add from a
+  folder…**, which copies a built component there and says plainly what that means ("A component can
+  read every document and act as you"). Nobody using the host from a browser, and no workspace, can
+  add one. A server's components are its operator's, as its flags are.
+- **The host half** is imported as run components are now, and checked before it is opened.
+- **The client half** is served by the host at `/components/<id>/<version>/…` (immutable, so cached),
+  and named in the features' status the page already asks for. The page imports it with `import()`
+  before drawing what uses it; one that fails to import is shown as failed, as a failed `activate` is
+  (0189).
+- **What the page and its components must share.** ProseMirror only works with one copy of its
+  modules (a plugin key or a node from a second copy does not match), Yjs warns on two copies and its
+  types break, and two copies of Vue cannot share components. So the page provides one copy of
+  `prosemirror-*`, `yjs`, `y-prosemirror`, `vue`, `@kuraa/feature-kit` and `@kuraa/feature-ui`, as
+  separate ES modules of its build, named by an **import map** written into `index.html` at build
+  time. A component built with these marked external imports them by name and gets the page's copies.
+  Import maps are a web standard, and every engine the app runs in supports them: Chromium (and
+  Windows' WebView2), Firefox, and WebKit since Safari 16.4, which the desktop app uses on macOS and
+  Linux. The list of shared modules, with
+  their major versions, becomes part of the client contract: changing one of them is a change of
+  that contract's major version.
+
+Module federation (a bundler's plugin) would do the same, but it would tie every component to one
+bundler; putting modules on `window` would be our own invention. An import map is neither.
+
+### 3. Contracts published, with versions that mean something
+
+- **`feature-kit`, `run-kit`, `editor-kit` and `feature-ui` are built** to JavaScript with type
+  declarations and published under `@kuraa` on npm. Their package versions follow their contract's
+  version, not the app's. The kernel is not published whole: what the contracts need from it (the
+  document types, `Json`, word counting) is re-exported from them, so the kernel's insides can still
+  change freely.
+- **Each contract's version is `major.minor`.** A host or page serves a component when the major
+  versions are the same and the component's minor is no newer than its own; otherwise it refuses,
+  saying which Kuraa it needs. Additions are minor versions, documented `@since 2.3`. A component
+  built against 2.3 may rely on everything up to 2.3, so the members marked "absent in a core from
+  before it" are no longer optional at the minor that added them. Extension points keep their whole-number versions
+  ([0146](0146-components-own-extension-points.md)): they are one component's contract with others,
+  not the core's.
+- **The contexts' rules are written into the contract.** The rules 0189 made are now behaviour a
+  component may rely on, so the contract says so. An answer may be refused with `WorkspaceChanged`.
+  What an `activate` subscribes to is undone with it. `open()` answers at once. Events' payloads are
+  each component's own copy. Where several components could answer, the first listed does.
+
+### 4. Ids with a publisher, and keys a person can change
+
+- **An id from outside has a publisher**: `acme.wordcloud`, one dot, lower-case words on both sides.
+  First-party ids keep having no dot, and the host refuses a dotless id from any package not
+  published as `@kuraa/…`. Extension point ids stay the component's id and a name after a last dot
+  (`files.rows`, `acme.wordcloud.cloud`), which is unambiguous because a component's id has at most
+  one dot. Every place an id goes (`FEATURE_ID`, the API's paths, `.kuraa/features.json`, stores,
+  companions) is checked for a dot before this lands.
+- **Keys.** Among components, first-party ones come first, then those listed earlier. A clash is
+  shown in both components' rows in Settings › Components. A person may give any command another key,
+  or none (a **You** setting, as 0064 has them). Until that exists, a component's key that clashes
+  goes to neither of them, instead of depending on the order.
+
+### 5. What the core gives one component becomes a service components give
+
+`CoreHost.references`, `CoreHost.devices` and run-kit's fixed list of kinds grew because each new
+kind of thing had to go through the core. 0146's extension points already let a component offer a
+place for others; they are extended to the host halves and to services:
+
+- A component may **provide a service** (a typed object, named and versioned as an extension point
+  is), and another says it **uses** it. The core hands it over, only while both are in use, as it does
+  contributions.
+- New kinds of thing are made this way, not by adding to run-kit or `CoreHost`. The existing ones
+  move when they are next changed: reference sources would become the library's point, devices the
+  Devices view's. Engines, environments, tools, syncs and renderers stay the core's: the core itself
+  runs code, renders and syncs.
+- **`uses` covers the host half too.** The context's history, `write`, `move`, `setHeader` and
+  people are given only when declared. This is not a sandbox: it catches mistakes, and it lets
+  Settings › Components say what each component does ("reads the history; writes beside documents")
+  before the owner turns it on.
+
+### 6. A kit for testing a component without this repository
+
+`@kuraa/component-test`, published with the contracts, provides:
+
+- a fake host for a host half (as `hostFeatures.test.ts` has one);
+- a client context with a ProseMirror editor holding the standard formats;
+- a `check` that runs the host's own checks on a built package: manifest, versions, ids, and that its
+  shared modules are external.
+
+A template package, built and tested with these, is what a third party starts from.
+
+**The test that the design works**: the example feature built **outside** the repository, from its
+published contracts alone, then added to a running host and used in the browser (an e2e test).
+
+## Steps
+
+Each step is useful alone; later steps assume the earlier ones.
+
+1. **Versions as `major.minor`**, for every contract, and the members marked "absent in a core from
+   before it" made required at the minor that added them. Internal; nothing loads differently.
+2. **Ids with a publisher**, accepted and checked everywhere an id goes; first-party ids reserved.
+3. **One component model**: the manifest, one check for every kind, every kind's host part loaded at
+   run time with `--component`; Settings' tabs from what components contribute.
+4. **Themes**, the first declarative kind: values for the page's tokens, light and dark, checked;
+   added by the owner for everyone or by a person for themselves.
+5. **A format as one package** with both halves, in a kit, versioned.
+6. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
+   the example feature built apart from the app from those builds alone.
+7. **Client halves loaded at run time**: the shared modules and import map (its hash allowed by the
+   page's `script-src`), served halves, the e2e test above.
+8. **The desktop app's Components folder** and **Add from a folder…**.
+9. **Closed lists opened**: renderers declare the formats they make (label, extension).
+10. **References and devices moved into their features**: sources and devices reached as services
+    (§5); the core keeps what is the person's (credentials, pairings, and that only the host's own
+    person uses them), offered through the context.
+11. **Published**, with the test kit, the template and a reference made from the contracts' comments.
+12. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
+    templates, citation styles and keymaps as declarative kinds.
+
+## Built
+
+**Step 1: versions as `major.minor`.**
+
+- **Each contract has a minor version** beside its major one: `FEATURE_API_MINOR` and `RUN_API_MINOR`, both 0
+  for now. `defineFeature`, `defineClientFeature` and `defineRunComponent` stamp the kit's minor version into
+  what they make (`apiMinor`); one made without it counts as `.0`.
+- **The host and the page serve a component when the major versions are the same and its minor is no newer
+  than theirs.** A newer minor is refused, saying it "was written for version 2.3 of the feature API; this
+  host speaks version 2.0: it needs a newer Kuraa". The page passes over such a client half, says so once in
+  the console, and Settings › Components says so in its row (0189), now with versions like `2.3` and "until
+  one of the two is updated".
+- **What the core gives is no longer optional because an older core might lack it.** There were 31 such
+  members (the contexts' `openSettings`, `people`, `files`, `showFolder`, `showPage`, `filesChanged`,
+  `contributions`, `folderText`, `order`, `place`, `newFile`, `deleteFile`, the editors; `CoreHost.references`
+  and `devices`; the Devices service's later methods; the host context's `setHeader`, `contributions` and
+  `folderText`). They are now required, and the components that tested for them before using them (about 50
+  places) use them directly. From now on, a member the core gives is added at a minor version, marked
+  `@since`, and required.
+- **What a component gives stays optional where it was added later**: a reference source's browsing and
+  notes ("absent in a source written before it"), since the core must still serve components written for an
+  older minor of the same major. `EditorReferences.onInsert` stays optional too, as a component gives its
+  own for its note editor.
+- Formats get their version in step 5, when a format becomes one package with a kit of its own.
+- The `features.json` status a host sends a page (`FeatureStatus`) is the protocol between them, not a
+  contract, and keeps its optional fields: a page may join a host of another release.
+
+**Step 2: ids with a publisher.**
+
+- **A feature's id may be its publisher's word, a dot, and its own** (`FEATURE_ID`: `acme.wordcloud`), and
+  `publisherOf` says whose it is (null for Kuraa's own, which have no dot). So may the id of a tool, a sync, a
+  renderer, a reference source or a device (run-kit's `RUN_ID`: `acme.mendeley`). One dot at most: an id is
+  one publisher's, not a path.
+- **An extension point's id is its component's id, a dot, and a name**, so its component is everything before
+  the **last** dot (`pointOwner`: `acme.wordcloud` of `acme.wordcloud.shapes`; `files` of `files.rows`, as
+  before). A component offers points only under its own id: not under its publisher's, nor another
+  component's of the same publisher.
+- **Everywhere an id goes takes it**: the host's checks and its messages, the API's paths
+  (`/api/features/acme.wordcloud/…`, `/api/syncs/acme.backup`), `.kuraa/features.json` (read and merged),
+  each person's map of a feature in a room (`feature:acme.wordcloud:<person>`), and what is kept on this device
+  under a feature's id. Nothing splits an id at a dot but `pointOwner`, and no selector is built from one.
+- **Kuraa's own ids are kept from others by the manifest** (step 3): an id with no dot is refused from any
+  package not published as `@kuraa/…`.
+
+**Step 3: one way of being a component, loaded at run time** (`component-packages.ts`).
+
+- **`--component` takes a package of any kind**: a package, or a folder laid out as one, whose `package.json`
+  has a `kuraa` manifest (`id`, `host`, `client`, `contracts`). The manifest is read and checked before
+  anything of the package runs: its id; its modules, paths inside its package; and each contract it names,
+  served by this host (the same major, a minor no newer).
+- **Its `host` module's default export is a run component, a feature's host half, or a list of them.** Each
+  goes where its kind goes: run components to the run components, features after the features the program
+  starting the host gives (so the first listed is still Kuraa's own, where two could answer). A feature from a
+  package is offered as any other: in Settings › Components, turned on by a workspace, its routes asked.
+- **Every id a package from elsewhere brings is its publisher's**, the manifest's: its features', and its
+  engines', environments', tools', syncs', renderers', reference sources' and devices'. One that takes another's,
+  or Kuraa's own (a word), is refused, saying which.
+- **Loaded once, for every workspace.** The hub loads the named components before any workspace's host starts,
+  so its list of the owner's features has them; a host started alone does the same.
+- **A component that cannot be loaded stops the host from starting**, saying which and why, as a run component
+  that cannot be loaded did: they are named on the command line, by the owner. Listing one that failed in
+  Settings instead belongs with the desktop app's Components folder (step 8), whose components nobody names
+  as the app starts.
+- **A module named without a manifest is a run component, as before**, its ids as it gives them.
+- **Settings' tabs are still the core's kinds**, shown where any component brings one of that kind, as
+  before. A tab for a kind the core does not know waits for a kind a component offers (§5).
+- **A package's `client` half is not loaded yet** (step 7). A feature with only a host half works now: its
+  routes and events, and its place in Settings.
+
+**Step 4: themes, the first kind with no code** (`@kuraa/feature-kit/theme`, the client's `theme.ts`).
+
+- **A theme is a JSON object**: a `label`, perhaps a `description`, `light` and `dark` colours and `fonts`, each
+  optional. Its colours are the page's own tokens (`bg`, `text`, `accent`, `warn`, the syntax colours…), written
+  `#rgb` or `#rrggbb`; its fonts the page's three (`font`, `serif`, `mono`), as lists of names. The app's own are
+  kept for whatever it does not give.
+- **It is checked before it is shown or kept, wherever it comes from** (`themeProblem`). Nothing in it can run,
+  fetch or point anywhere: no `url()`, no CSS of its own, no key the page does not have. And it must be legible,
+  in each scheme it gives: text and muted text at least 4.5:1 on every background they sit on, warnings 4.5:1, the
+  accent 3:1, as the app's own are (0044). So a theme can neither send a document's text out nor hide the app's
+  warnings, and any theme is safe to add. A test keeps the contract's list of the app's own colours the same as
+  the page's stylesheet.
+- **The host's owner adds one for everyone using the host**: a package whose manifest names only a `theme` (a
+  JSON file in it), with `--component`. The host reads it as data, checks it, and offers it (`GET /api/themes`).
+  A theme that fails the check stops the host from starting, saying why, as any component named does.
+- **A person adds one for themselves**, in Settings › You › Theme, from a file: checked in the page, refused
+  saying why, else kept in this browser for them alone (0173), never in a workspace and never sent anywhere.
+- **Each person chooses their own**, in Settings › You: Kuraa's own, one of the host's, or one of theirs. The
+  choice is kept in this browser with the theme as it was, so the page opens in it at once; a host's theme is
+  brought up to date once the host has said what it offers, and the app's own shown where it no longer offers it.
+  Shown by setting the page's tokens on the document, for the scheme the system is in, again as it changes.
+- **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
+  kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
+  host's themes are listed where they are chosen).
+
+## Answered by the owner
+
+- **Updates are by hand, for now.** A component in the Components folder stays at its version until
+  the owner replaces it. *"I want to be able to handle auto-updating at some point, but for now manual
+  is fine."* Nothing here should rule out the app looking for newer versions later, as it does for
+  itself.
+- **A library of components is possible, not planned.** *"I don't know if we'll set up a library at
+  some point, but that's a possibility."* A package added from a folder, or named with `--component`,
+  is enough for now. A library would be a separate decision, since listing a component says Kuraa
+  vouches for it.
+- **Safe kinds come later; full access is acceptable now.** *"I also want to set up 'safe' component
+  types at some point, which enforce sandboxing and can be installed with less trust, but for now it's
+  okay if components have more control. Some components need full access, and it's okay if users want
+  to take that risk. Other components, like styles and themes, don't need that, and users can be more
+  confident installing them."*
+- **The page shares Vue and `feature-ui` with components, as well as ProseMirror and Yjs.** *"Share both."*
+  Components stay small and look like the app, as nearly every feature does now through `feature-ui`. The
+  page's Vue major version becomes part of the client contract: a new major of Vue is a new major of the
+  feature contract, and components are built again for it.

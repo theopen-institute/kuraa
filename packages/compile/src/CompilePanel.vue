@@ -298,7 +298,7 @@ async function loadDevices() {
   }
 }
 void loadDevices();
-const stopDevices = ctx.host.devices?.onChange(() => void loadDevices());
+const stopDevices = ctx.host.devices.onChange(() => void loadDevices());
 const sending = ref(false);
 
 async function sendTo(d: DeviceView) {

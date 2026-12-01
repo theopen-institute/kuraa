@@ -29,8 +29,29 @@
 
 export * from './extensions.js';
 
-/** Bumped whenever this contract changes incompatibly. The host refuses a feature written for another. */
+/**
+ * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
+ * the one before could break on; the host and the page refuse a feature written for another major. The minor is
+ * bumped by what is added, each addition marked `@since 2.n`: a feature written for 2.n (`defineFeature` stamps the
+ * kit's) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
+ * only because an older core lacks it.
+ */
 export const FEATURE_API_VERSION = 2;
+/** The feature contract's minor version (FEATURE_API_VERSION is its major). */
+export const FEATURE_API_MINOR = 0;
+
+/** A contract's version as people read it: '2.3'. */
+export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
+
+/**
+ * Whether this core can serve a feature written for its version: the same major, and a minor no newer than this
+ * core's. Null where it can; else the version it was written for, as people read it ('2.3').
+ */
+export function otherVersion(feature: { apiVersion: unknown; apiMinor?: unknown }): string | null {
+  const minor = feature.apiMinor ?? 0;
+  if (feature.apiVersion === FEATURE_API_VERSION && typeof minor === 'number' && Number.isInteger(minor) && minor >= 0 && minor <= FEATURE_API_MINOR) return null;
+  return typeof feature.apiVersion === 'number' && typeof minor === 'number' ? versionText(feature.apiVersion, minor) : String(feature.apiVersion);
+}
 
 /** What a feature keeps and sends: JSON. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -59,8 +80,15 @@ export const FEATURES_FILE = '.kuraa/features.json';
  */
 export const COMPANIONS_FILE = '.kuraa/companions.json';
 
-/** A feature's id: it names its routes, its room state and its settings. */
-export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}$/;
+/**
+ * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
+ * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
+ * components nobody coordinated do not take each other's ids.
+ */
+export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?$/;
+
+/** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
+export const publisherOf = (id: string): string | null => (id.includes('.') ? id.slice(0, id.indexOf('.')) : null);
 
 /** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */
 export const COMPANION_SUFFIX = /^\.[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;

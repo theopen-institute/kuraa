@@ -3,7 +3,7 @@
 // workspace, on a local DHT, its owner and one other person reading plans/.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -166,5 +166,66 @@ describe('a space’s files', () => {
     expect(files(dir, 'HEAD')).not.toContain('notes.md');
     expect(h.host.spaceOf('notes.md')).not.toBeNull();
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('keep their text for their readers when a commit on the workspace’s own branch takes their path: never committed for everyone (0066)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');
+    const ref = spaceRef(dir);
+    // Ada writes in it: in the space, and in its room.
+    const c = await open(h, 'plans/party.md');
+    c.write(pandocMarkdown.parse('# Party\n\nThe surprise is on Friday. Bo brings cake.\n').doc);
+    await until(() => git(dir, 'show', `${ref}:plans/party.md`).includes('cake'), 15_000, 'the cake in the space');
+    c.write(pandocMarkdown.parse('# Party\n\nThe surprise is on Friday. Bo brings cake. Cy brings balloons.\n').doc);
+    await until(() => h.host.liveRooms().some((r) => h.host.roomText(r.name)?.includes('balloons')), 10_000, 'the balloons in the room');
+    // Someone who guessed its name commits a file at that path to the workspace's own branch, elsewhere.
+    const elsewhere = temp('elsewhere');
+    git(elsewhere, 'clone', '-q', dir, '.');
+    git(elsewhere, 'checkout', '-q', 'main');
+    execFileSync('mkdir', ['-p', join(elsewhere, 'plans')]);
+    writeFileSync(join(elsewhere, 'plans/party.md'), '# Party\n\nWhat party?\n');
+    git(elsewhere, 'add', '-A');
+    git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-m', 'A party');
+    git(dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+    // (Who may change what is not what this is about: the gate set aside.)
+    h.host.gate = null;
+    await h.host.serial(() => h.host.integrate('refs/remotes/elsewhere/main'));
+    // The workspace's file, as committed; the space's kept in the space beside it, with everything written in it.
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nWhat party?\n');
+    const aside = files(dir, ref).find((p) => p.startsWith('plans/party.conflict-'));
+    expect(aside).toMatch(/^plans\/party\.conflict-[0-9a-f]{7}\.md$/);
+    expect(files(dir, ref)).toEqual([aside]);
+    expect(git(dir, 'show', `${ref}:${aside}`)).toContain('Cy brings balloons');
+    expect(readFileSync(join(dir, aside!), 'utf8')).toContain('Cy brings balloons');
+    expect(h.host.spaceOf(aside!)).not.toBeNull();
+    // Its room closed, its people sent to it.
+    await until(() => c.messages.some((m) => m.type === 'gone' && m.to === aside), 10_000, 'Ada sent to the file kept for its readers');
+    // Nothing written in the space ever on the workspace's own branch, nor in its file; plain git sees nothing out of place.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(git(dir, 'log', '-p', 'HEAD')).not.toMatch(/cake|balloons/);
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nWhat party?\n');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('opened in a room are never written or committed for more readers than it was opened for (0066)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');
+    const ref = spaceRef(dir);
+    const c = await open(h, 'plans/party.md');
+    // Taken out of the space, as another device's commit there would (moved to everyone, say): the room still open.
+    const empty = git(dir, 'mktree');
+    git(dir, 'update-ref', ref, git(dir, 'commit-tree', empty, '-p', ref, '-m', 'Taken out'));
+    await h.host.serial(() => h.host.spaces.refresh('main'));
+    expect(h.host.spaceOf('plans/party.md')).toBeNull();
+    // Written in: kept in the space it was opened for, beside the file; never on the workspace's own branch.
+    c.write(pandocMarkdown.parse('# Party\n\nThe surprise is on Friday. Bo brings cake.\n').doc);
+    await until(() => c.messages.some((m) => m.type === 'gone' && !!m.to), 15_000, 'the room closed, Ada sent on');
+    const to = (c.messages.find((m) => m.type === 'gone') as { to: string }).to;
+    expect(to).toMatch(/^plans\/party\.conflict-[0-9a-f]{7}\.md$/);
+    expect(git(dir, 'show', `${ref}:${to}`)).toContain('Bo brings cake');
+    expect(h.host.spaceOf(to)).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(git(dir, 'log', '-p', '--all', '--', 'plans/party.md')).not.toContain('cake');
+    expect(existsSync(join(dir, 'plans/party.md')) ? readFileSync(join(dir, 'plans/party.md'), 'utf8') : '').not.toContain('cake');
   });
 });

@@ -28,7 +28,7 @@ import { linkedDocumentsService } from './linked-documents.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, isAncestor, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
+import { besideName, conflictsIn, isAncestor, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
@@ -256,6 +256,11 @@ interface RoomRecord {
   draft?: boolean;
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
   madeInSpace?: string | null;
+  /**
+   * The space whose readers the room was opened for (null: the workspace's own): it never writes or commits what it
+   * holds for more, or other, readers (0066: keepAside).
+   */
+  openedIn: string | null;
   /** Closed for good, its file renamed or deleted (closeGone): never written or committed again. */
   gone?: boolean;
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
@@ -1029,6 +1034,8 @@ export class Host {
       waitingSince: null,
       companions: new Set(),
       keptCompanions: null,
+      // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
+      openedIn: init.branch === this.onBranch ? this.spaces?.spaceOf(init.path) ?? null : null,
       mine: new Map(),
       timers: {},
     };
@@ -1392,6 +1399,9 @@ export class Host {
       if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation || st.format !== this.gitState.format) void this.checkGit();
       return;
     }
+    // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
+    const space = this.widened(rec);
+    if (space) return this.keepAside(rec, space);
     let abs: string;
     let disk: Buffer | null;
     try {
@@ -1418,7 +1428,7 @@ export class Host {
     if (text !== rec.previous.text || notText) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
       const making = rec.draft && !existsSync(abs);
-      if (making) rec.madeInSpace = this.peers ? await this.peers.spaceForNew(rec.path) : null;
+      if (making) rec.madeInSpace = rec.openedIn = this.peers ? await this.peers.spaceForNew(rec.path) : null;
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
         // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
@@ -1499,6 +1509,12 @@ export class Host {
     if (!this.leads(rec) || rec.gone) return null;
     const st = await this.readGitState();
     if (pausedBecause(st)) return null;
+    // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
+    const space = st.branch === rec.branch ? this.widened(rec) : null;
+    if (space) {
+      await this.keepAside(rec, space);
+      return null;
+    }
     const t = rec.timers;
     for (const k of ['commit', 'max', 'retry'] as const) {
       if (t[k]) clearTimeout(t[k]);
@@ -2598,6 +2614,8 @@ export class Host {
     }
     const outcome = head ? await this.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit !== head) {
+      // A file the workspace's own branch takes the path of, kept for those who read it where it was (0066).
+      await this.makeWayForOwn(head, outcome.commit);
       const branch = await this.git.branch();
       const here = [...this.records.values()].filter((r) => r.branch === branch);
       const members = here.filter((r) => !this.leads(r));
@@ -2990,10 +3008,103 @@ export class Host {
       if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.signRaw(raw));
       else await this.commitRemoval(path, message(`Move ${path} to a narrower audience`));
       await this.spaces.refresh(branch);
+      // Its room, open here, is for its new readers now: this person chose them.
+      const rec = this.records.get(`${branch}:${path}`);
+      if (rec) rec.openedIn = target;
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();
       this.filesChanged([path], { rooms: true });
     });
+  }
+
+  /**
+   * The space a room was opened for, where its file is now read by others (0066): a commit on the workspace's own
+   * branch took its path (where both have one, the wider shows: spaces.ts), or it went to other readers, or out of
+   * the space, on another device. Null where it is read as it was.
+   */
+  private widened(rec: RoomRecord): string | null {
+    if (!rec.openedIn || !this.spaces) return null;
+    const now = rec.madeInSpace ?? this.spaces.spaceOf(rec.path);
+    return now === rec.openedIn ? null : rec.openedIn;
+  }
+
+  /**
+   * What a room opened for a space's readers holds, its file now read by others (widened): kept in that space beside
+   * the file (setAsideInSpace), never written to the file or committed for others; the room closed, and its people
+   * sent there (they carry what they had not sent yet). Call inside serial().
+   */
+  private async keepAside(rec: RoomRecord, space: string): Promise<void> {
+    const text = rec.type.serialize(this.current(rec), rec.previous);
+    const own = await this.git.run(['log', '-1', '--format=%H', '--diff-filter=A', 'HEAD', '--', rec.path], { allowFail: true, env: LITERAL_PATHS });
+    const aside = await this.setAsideInSpace(rec.path, space, Buffer.from(text, 'utf8'), own.stdout.trim() || space);
+    await this.unmarkWritten(rec);
+    this.log(`${rec.path} is read by others now than when its room was opened: what the room held kept for its readers as ${aside}`);
+    this.closeGone(rec, aside);
+  }
+
+  /**
+   * Files of spaces at paths the workspace's own branch is to have (`next` adds them to `head`), made way for before
+   * git writes them (integrate): where both have a path the wider shows (spaces.ts), and git writes the branch's file
+   * over the space's, which it ignores, unasked. Each is kept in its space beside it first (setAsideInSpace), as this
+   * device has it (its room's text where this device writes it, else the file here, else as committed there), its
+   * room closed and its people sent there: nothing written for a space's readers is lost, nor ever written into the
+   * file everyone reads, nor committed for them (0066). Call inside serial().
+   */
+  private async makeWayForOwn(head: string | null, next: string): Promise<void> {
+    if (!this.spaces?.entries().length) return;
+    const added = await this.git.run(head ? ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', head, next] : ['ls-tree', '-r', '--name-only', '-z', next], { allowFail: true });
+    const coming = new Set(added.stdout.split('\0').filter(Boolean));
+    const branch = await this.git.branch();
+    for (const [path, space] of this.spaces.entries()) {
+      if (!coming.has(path)) continue;
+      const rec = this.records.get(`${branch}:${path}`);
+      const abs = this.resolvePath(path, { link: 'self' });
+      const st = await lstat(abs).catch(() => null);
+      let bytes: Buffer;
+      if (rec && this.leads(rec)) bytes = Buffer.from(rec.type.serialize(this.current(rec), rec.previous), 'utf8');
+      else if (st?.isFile()) bytes = await readNoFollow(abs);
+      else bytes = (await this.git.run(['cat-file', 'blob', `${this.spaces.refOf(space)}:${path}`])).bytes;
+      const by = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=A', next, '--', path], { allowFail: true, env: LITERAL_PATHS })).stdout.trim() || next;
+      const aside = await this.setAsideInSpace(path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
+      // Where the workspace's file goes, nothing of the space's is left for git to write over.
+      if (st && !st.isDirectory()) await rm(abs, { force: true });
+      if (rec) {
+        await this.unmarkWritten(rec);
+        this.closeGone(rec, aside);
+      }
+      this.log(`${path} came on the workspace's own branch: the file of that name fewer read kept for them as ${aside}`);
+    }
+  }
+
+  /**
+   * Keep a space's file in its space at a name of its own beside it, as a merge keeps the other version of a file
+   * (`name.conflict-<commit>.md`, `by` the commit that put the workspace's own file at its path): `bytes` there, in
+   * the working tree and the space's history, and taken away at its path in that history. Every device that does so
+   * names it alike, so their commits meet as one. Its name, free in the working tree, the spaces, the branch checked
+   * out and `next` (what is coming). Call inside serial().
+   */
+  private async setAsideInSpace(path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
+    const branch = await this.git.branch();
+    if (!branch) throw new Error('No branch is checked out');
+    const inGit = async (ref: string, p: string) => (await this.git.run(['cat-file', '-e', `${ref}:${p}`], { allowFail: true })).code === 0;
+    const taken = async (p: string) => present(this.resolvePath(p, { link: 'self' })) || !!this.spaces.spaceOf(p) || (await inGit('HEAD', p)) || (!!o.next && (await inGit(o.next, p)));
+    const first = besideName(path, by);
+    let aside = first;
+    for (let n = 2; await taken(aside); n++) aside = first.replace(/(\.conflict-[0-9a-z]+)/, `$1-${n}`);
+    const abs = this.resolvePath(aside);
+    await mkdir(dirname(abs), { recursive: true });
+    await this.writeAtomic(abs, bytes, { executable: o.executable });
+    try {
+      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.policyTrailer());
+      await this.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.signRaw(raw));
+    } catch (e) {
+      await rm(abs, { force: true });
+      throw e;
+    }
+    await this.spaces.refresh(branch);
+    this.refsChanged();
+    this.filesChanged([aside], { rooms: true });
+    return aside;
   }
 
   /**

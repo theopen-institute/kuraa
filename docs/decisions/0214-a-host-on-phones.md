@@ -56,10 +56,26 @@ Measured in the code, 1 December 2026:
 
 ## The runtime: Bare on phones, Node elsewhere, one host
 
-The host runs on **Node** on computers and servers, as now, and on **Bare** on phones: the same code,
-its few Node-only edges behind small interfaces, tested on both. Bare runs V8 on computers, so it
-would not run the host faster there; it is smaller, which matters to the download (0135). Whether the
-desktop app moves to Bare is decided later, on what step 7 measures. Servers stay on Node.
+The host runs on **Bare** on phones from the start, and on **Node** elsewhere while it is brought
+there: the same code, its few Node-only edges behind small interfaces, tested on both. Bare runs V8 on
+computers, so it would not run the host faster there; it is smaller, which matters to the download
+(0135).
+
+Asked what Node then still gives (*"If I am already supporting bare, what is the advantage of keeping
+node?"*), and shown, the owner agreed to say where each ends:
+
+- **The devices people use, computers and phones: Bare**, once step 7 shows the desktop's host runs as
+  well on it. One runtime on every device of theirs, the download without Node's 37 MB, and components
+  from elsewhere (0196) written for one runtime, as phones need Bare of them in any case.
+- **Servers: Node**, until Bare is proven at what a server does facing the internet: TLS, certificates
+  from Let's Encrypt (`acme-client`), passkeys (`@simplewebauthn/server`), HTTPS. Those libraries are
+  made and tested on Node, and Node's security releases and long-term support count most where the
+  internet reaches. Looked at again then.
+- **Developing: Node**, whatever the product runs on: Vitest, tsx, esbuild and Playwright run on it, and
+  its profiling and debugging are well ahead of Bare's.
+
+Two runtimes cost something for as long as both are kept (the host's tests run on each, a difference
+found on one alone, the native addons built for each), so Node stays only where it earns it.
 
 **Parity is one host and one test suite**, not one binary: every step below keeps the desktop's code
 path and the phone's the same wherever a tool runs well on both, and CI runs them both.
@@ -129,9 +145,12 @@ program. CI runs the host's integration tests with each.
 
 Only what step 0 finds Bare lacks, each behind a small interface with the Node version as its first:
 
-- **Crypto through noble** (`@noble/hashes`, `@noble/curves`, `@noble/ciphers`), which the page already
-  uses for identities and recovery keys (0170, 0174): the same code on every platform, synchronous, in
-  place of `node:crypto` in the host (over a hundred calls: hashes, HMAC, random bytes, Ed25519, AES).
+- **Crypto through one interface** in place of `node:crypto` in the host (over a hundred calls: hashes,
+  HMAC, random bytes, Ed25519, AES), synchronous, as now, made with each runtime's own native crypto
+  (Node's; Bare's crypto module): the host hashes what it writes to name it in git, so a hash in pure
+  JavaScript, several times slower on a large file, would cost on a busy path. noble (`@noble/hashes`,
+  `@noble/curves`, `@noble/ciphers`), which the page already uses for identities and recovery keys
+  (0170, 0174), only for what a runtime lacks.
 - **Starting programs** (git, Podman, `du`, `xattr`, `tar`) through one module, which says plainly where
   a platform has none, so each feature that needs one says *not on this device* rather than failing.
 - **The HTTP and WebSocket server, file watching, loading components**, as step 0 shows.
@@ -164,10 +183,11 @@ the device: the page on a phone, the host elsewhere (0196 foresaw renderers that
 
 ### Step 7 · The host on Bare, tested
 
-The host's integration tests run under Bare too (with step 3's git), on Linux and macOS in CI, so the
-phone's host is the desktop's, checked at each change. Then measured: the desktop app on Bare (its
-download without Node's 37 MB, 0135; how it starts and runs). Moving the desktop app is its own
-decision, after that.
+The host's integration tests run under Bare too (with step 3's git), on Linux, macOS and Windows in
+CI, so the phone's host is the desktop's, checked at each change. Then the desktop app on Bare,
+measured against Node (how it starts, how fast it opens and syncs a large workspace, memory, the
+download): where it does as well, the desktop app moves to Bare, its Node child process and Node's
+37 MB gone (0135), as said above. Where it does not, what falls short is said here and fixed before.
 
 ### Step 8 · The app on iOS
 
@@ -221,7 +241,7 @@ paths are to be one.
 
 - Step 1's rule for renames, and when its `PROTOCOL` bump ships.
 - isomorphic-git or another in-process git (step 0).
-- Whether the desktop app moves to Bare (step 7).
+- When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
 - A formatting bar on touch screens (step 6), against 0008.
 - Phones holding only some spaces (step 9).
 - How App Review treats components' page halves loaded at run time (0196).

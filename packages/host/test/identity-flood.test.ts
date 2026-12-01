@@ -1,5 +1,6 @@
 // Records of who people are, which anyone may make and every device takes from anyone (0066, 0072):
-// worked out by going along them once, however many, with the same results as ever.
+// worked out by going along them once, however many, with the same results as ever; and past a
+// number no workspace has, not kept (as 0136 for a policy's operations).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -7,10 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Git } from '../src/git.js';
-import { Identity } from '../src/peers/identity.js';
+import { Identity, PEOPLE_RECORDS_MOST } from '../src/peers/identity.js';
 import { aboutItself, byPerson, heldMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
 
+type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
 /** The same, in an order of its own (seeded: the same each run). */
@@ -153,4 +155,32 @@ describe('records of who people are, taken', () => {
     // Seconds (about 4 here), where it was a quarter of an hour: 4,000 took 28 seconds to take and 7 at each start; 20,000, some 25 times that.
     expect(Date.now() - t).toBeLessThan(30_000);
   }, 120_000);
+
+  it('past a number no workspace has, are not kept: the device says so, and goes on with those it has', async () => {
+    const { id, ws } = await workspace();
+    const stranger = crypto.keyPair();
+    const record = (k: Key) => {
+      const icp = incept(k, k, 1);
+      return signRecord({ kind: 'key-event', workspace: ws, subject: identityId(icp), event: icp }, stranger);
+    };
+    const flood = Array.from({ length: PEOPLE_RECORDS_MOST + 1 }, () => record(crypto.keyPair()));
+    const kept = (await id.records()).length;
+    const taken: MemberRecord[] = [];
+    for (let i = 0; i < flood.length; i += 5000) {
+      taken.push(...(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(i, i + 5000))))));
+      // Up to the number, taken as ever.
+      if (i + 5000 <= PEOPLE_RECORDS_MOST) expect(id.tooLarge).toBeNull();
+    }
+    // The message that would have gone past it: none of it kept, and said.
+    const last = Math.floor(PEOPLE_RECORDS_MOST / 5000) * 5000;
+    expect(id.tooLarge).toMatch(/too many to keep/);
+    expect(taken).toHaveLength(last);
+    expect((await id.records()).length).toBe(kept + last);
+    expect(await id.identityState(flood[last]!.subject)).toBeNull();
+    expect(await id.identityState(flood[last - 1]!.subject)).toMatchObject({ disputed: false });
+    // Offered again (every device passes on what it has): passed over at once.
+    const t = Date.now();
+    expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(last))))).toEqual([]);
+    expect(Date.now() - t).toBeLessThan(2000);
+  }, 300_000);
 });

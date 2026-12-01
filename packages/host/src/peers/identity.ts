@@ -61,6 +61,24 @@ function recordsKey(list: MemberRecord[]): string {
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
 const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held']);
 
+/**
+ * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_MOST): their
+ * identities' events, vouches, the key each device signs with, servers' marks. Each is taken from whichever device
+ * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
+ * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
+ * workspace has no more people than its operations let in, each with a few of these.
+ */
+export const PEOPLE_RECORDS_MOST = 50_000;
+const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held']);
+
+/** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
+export class PeopleTooMany extends Error {
+  constructor(readonly records: number) {
+    super(`This workspace's records of people and their keys are too many to keep (${records}): someone in it made far more than people do. Those offered past them are not taken on this device.`);
+    this.name = 'PeopleTooMany';
+  }
+}
+
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
@@ -1600,7 +1618,7 @@ export class Identity {
           if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.policy();
           return kept;
         } catch (e) {
-          if (!(e instanceof PolicyTooLarge)) throw e;
+          if (!(e instanceof PolicyTooLarge) && !(e instanceof PeopleTooMany)) throw e;
           await this.setBack(was, e);
           return [];
         }
@@ -1611,7 +1629,8 @@ export class Identity {
 
   /**
    * Why this workspace's records are no longer taken here, if they are not (0136): with those last
-   * offered, its history of permissions was more than is worked out (PolicyTooLarge). Someone in
+   * offered, its history of permissions was more than is worked out (PolicyTooLarge), or its records
+   * of who people are more than are kept (PeopleTooMany). Someone in
    * the workspace made far more operations than people do, by design; every device they reach
    * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
    * and takes none of them, nor (as each device passes them on with the rest) what comes with them.
@@ -1620,8 +1639,8 @@ export class Identity {
   /** Records offered and not kept for that, by signature: not worked out again each time they are passed on. */
   private readonly refused = new Set<string>();
 
-  /** The records as they were before some were taken that made the policy too large to work out; those, remembered as refused. */
-  private async setBack(was: MemberRecord[], why: PolicyTooLarge): Promise<void> {
+  /** The records as they were before some were taken that made the policy too large to work out (or people's records too many); those, remembered as refused. */
+  private async setBack(was: MemberRecord[], why: PolicyTooLarge | PeopleTooMany): Promise<void> {
     const had = new Set(was.map((r) => r.sig));
     // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
     if (this.refused.size > 100_000) this.refused.clear();
@@ -1668,6 +1687,13 @@ export class Identity {
       }
       if (stale) Object.assign(standing, await this.standing());
       waiting = next;
+    }
+    // No more records of who people are than a workspace has (PEOPLE_RECORDS_MOST): past that, none of these is kept
+    // (takeRecords). A count every device holding the same records comes to alike.
+    if (taken.some((r) => PEOPLE_KINDS.has(r.kind))) {
+      let people = 0;
+      for (const r of this.pending?.list ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
+      if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
     }
     if (secret) {
       await this.applySecret().catch((e: Error) => {

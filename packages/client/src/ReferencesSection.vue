@@ -129,7 +129,7 @@ function state(l: YourReferenceLibrary): string {
               <span class="device-who">{{ l.name }}</span>
             </label>
             <span class="device-state">{{ state(l) }}</span>
-            <!-- Writing to the library from Kuraa's own views: only where the person says (0190). -->
+            <!-- Writing to the library from Kuraa's own views: only where the person says (0191). -->
             <label v-if="l.on && l.write && l.notes" class="pref-check references-edits">
               <input
                 type="checkbox"

@@ -12,7 +12,7 @@
 //   types @, each with their own key; what a document needs is what citing
 //   copies into its bibliography.
 // - Kuraa changes what is in a library from its own views (a note edited in
-//   place) only where the person has said it may, library by library (0190:
+//   place) only where the person has said it may, library by library (0191:
 //   `edits`, kept with the key, off to begin with). A document linked to a note
 //   is its own choice, and is kept in step either way.
 // - Citing puts the entry in the workspace's bibliography (CSL JSON), written
@@ -35,7 +35,7 @@ interface Kept {
   account: ReferenceAccount;
   /** The libraries switched off: not searched, and not brought up to date. */
   off?: string[];
-  /** The libraries whose notes may be edited in place from Kuraa (0190): none until the person says. */
+  /** The libraries whose notes may be edited in place from Kuraa (0191): none until the person says. */
   edits?: string[];
 }
 
@@ -94,12 +94,12 @@ export class PersonReferences {
     }
   }
 
-  /** Whether notes in a library may be edited in place from Kuraa (0190): only where the person said so. */
+  /** Whether notes in a library may be edited in place from Kuraa (0191): only where the person said so. */
   async editsOn(source: string, library: string): Promise<boolean> {
     return !!(await this.credential(source))?.edits?.includes(library);
   }
 
-  /** Editing a library's notes in place from Kuraa allowed, or not (0190). */
+  /** Editing a library's notes in place from Kuraa allowed, or not (0191). */
   async setEdits(source: string, library: string, on: boolean): Promise<void> {
     const k = await this.credential(source);
     if (!k || !k.account.libraries.some((l) => l.id === library)) throw new Error('Your key does not reach that library.');

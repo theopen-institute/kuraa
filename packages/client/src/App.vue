@@ -5,7 +5,7 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle } from '@kuraa/feature-kit/client';
+import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { TypeRegistry, workspacePath } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -297,7 +297,7 @@ watch(() => !!path.value && !!type.value, (shown) => {
 
 // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
 // quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
-// (0180: the sidebar's strip of icons), else the quiet button where it was. Kept for you in this browser.
+// (0180), else the quiet button at its lower left (0190). Kept for you in this browser.
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
 function setNavHidden(hidden: boolean) {
@@ -366,7 +366,14 @@ const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hu
 /** How a workspace syncs, for its row in the menu: null where it syncs with nothing (or that is not known yet). */
 const syncOf = (l: WorkspaceLink | null | undefined, busy: boolean): WorkspaceSync | null =>
   l && (l.devices || l.online) ? { pending: l.online?.pending ?? 0, busy: busy || !!l.online?.busy, failed: !!l.online?.failed, lines: syncLines(l) } : null;
+/** The layout's own items in the workspaces' menu as last opened (0190: the sidebar's other views), below the workspaces. */
+let layoutMenuItems: WorkspaceMenuItem[] = [];
 const workspaceItems = (): MenuItem[] => {
+  const hubs = hubItems();
+  const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
+  return [...hubs, ...more];
+};
+const hubItems = (): MenuItem[] => {
   if (!hub.value) return [];
   const current = ready.value ? chosen.value : null;
   const syncs: Record<string, WorkspaceSync> = {};
@@ -426,7 +433,8 @@ const connection = computed(() => connectionInfo(status.value, !!path.value && !
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
-  workspaceMenu: (at) => {
+  workspaceMenu: (at, more) => {
+    layoutMenuItems = more ?? [];
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
@@ -462,7 +470,7 @@ const navApp: NavigationApp = {
   folders: () => folderMarks.value,
   selected: () => path.value,
   // A click in the file tree: in the active pane, as a preview (0178). A file the list does not have yet (just made
-  // by a view: a notebook brought in or linked, 0190): the list as the host has it first, so its type is known.
+  // by a view: a notebook brought in or linked, 0191): the list as the host has it first, so its type is known.
   open: (p) => {
     if (files.value.some((f) => f.path === p)) select(p, { preview: true });
     else void refreshTree().then(() => select(p, { preview: true }));
@@ -605,7 +613,7 @@ async function loadAccess(group: string) {
   }
 }
 const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-/** Each open document's link to something outside the workspace (0190), by host and path: null where it has none. */
+/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none. */
 const outsideLinks = ref(new Map<string, OutsideLinkView | null>());
 const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
 async function loadOutsideLink(p: string) {
@@ -616,7 +624,7 @@ async function loadOutsideLink(p: string) {
     const was = outsideLinks.value.get(linkKey(p));
     if (JSON.stringify(was ?? null) !== JSON.stringify(l)) outsideLinks.value = new Map(outsideLinks.value).set(linkKey(p), l);
   } catch {
-    // Not answered (offline, or a host from before 0190): what was known stands.
+    // Not answered (offline, or a host from before 0191): what was known stands.
   }
 }
 const loadAllLinks = () => {
@@ -644,7 +652,7 @@ async function linkAct(p: string, what: 'sync' | 'take-over' | 'unlink') {
 function readOnlyIn(group: string): boolean {
   const pane = paneOf(group);
   const p = pathOf(group);
-  // Linked to what is kept in step from there only (0190: a notebook): the source's, not typed in here.
+  // Linked to what is kept in step from there only (0191: a notebook): the source's, not typed in here.
   if (p && linkOf(p)?.both === false) return true;
   if (pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}`) return pane.access.canWrite === false;
   if (!p || pane.accessKnown || drafts.value.has(p) || madeHere.value.has(p)) return false;
@@ -1886,8 +1894,6 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
     // Its tabs drawn only while there are more than one (one pane, one tab: the pane all of the main area).
     tabsShown: groupIds.value.length > 1 || (layout.value.groups[id]?.tabs.length ?? 0) > 1,
-    // At the main area's left edge: clear of the button that shows the sidebar while it is hidden.
-    atLeft: (placed.value.groups[id]?.x ?? 0) < 0.001 && (placed.value.groups[id]?.y ?? 0) < 0.001,
   };
 }));
 /** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
@@ -1961,7 +1967,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         @reset="navWidthReset"
         @done="navWidthDone"
       />
-      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): where it was, a quiet button that shows it again. -->
+      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
         v-if="layoutMount && navHidden && navNarrow === null"
         type="button"
@@ -1974,7 +1980,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <FallbackMenu
         v-if="fallback && (ready || hub)"
-        :workspaces="workspaceItems"
+        :workspaces="hubItems"
         :open="ready"
         @new-file="fileActions?.create()"
         @files="listingFiles = true"
@@ -1998,7 +2004,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
           <section
             v-for="v in paneViews"
             :key="v.id"
-            :class="['pane-group', { active: v.active, alone: paneViews.length === 1, 'at-left': v.atLeft }]"
+            :class="['pane-group', { active: v.active, alone: paneViews.length === 1 }]"
             :style="paneStyle(v.id)"
             data-testid="pane"
             :data-group="v.id"

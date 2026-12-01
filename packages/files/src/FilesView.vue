@@ -552,8 +552,6 @@ provide(TREE, {
     if (!ctx.showFolder(folder)) toggle(folder);
   },
   shownFolder,
-  create: (folder) => ctx.newFile(folder),
-  newFolder: (inside) => ctx.newFolder(inside ?? ''),
   iconFor: (f) => ctx.icon(f),
   folderMarks: computed(() => new Map(folders.value.map((m) => [m.path.replace(/\/$/, ''), m]))),
   contextMenu,
@@ -627,9 +625,6 @@ revealFolderOf(selected.value);
 .tree-file.untyped > .tree-row { color: var(--muted); }
 .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tree-file.untitled .tree-name { color: var(--muted); font-style: italic; }
-.tree-actions { position: absolute; right: 4px; top: 1px; display: none; gap: 2px; }
-.tree-actions button { display: inline-flex; align-items: center; padding: 1px 4px; font-size: 12px; background: var(--panel); }
-.tree-actions .file-icon { margin: 0; color: var(--text); }
 .tree-dir-row { position: relative; }
 .tree-dir.drop-target > .tree-dir-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 .tree-dir.drop-target > ul { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
@@ -649,6 +644,5 @@ revealFolderOf(selected.value);
 .tree-file.muted > .tree-row .tree-name, .tree-dir.muted > .tree-dir-row .tree-name { opacity: 0.5; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .tree [draggable='true'] { cursor: grab; }
 /* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
-.tree-dir-row:hover > .tree-actions, .tree-dir:focus > .tree-dir-row > .tree-actions, .tree-actions:focus-within { display: flex; }
 .tree-conflict { margin-left: 4px; color: var(--warn); font-size: 11px; cursor: pointer; text-decoration: underline dotted; }
 .tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }</style>

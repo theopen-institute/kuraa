@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Above a document linked to something outside the workspace (0190): what it is
+// Above a document linked to something outside the workspace (0191): what it is
 // linked to, which way it is kept in step and by whom, how it stands, and the
 // ways to keep it in step now, to keep it in step on this computer, and to
 // unlink it (the document then the workspace's own).

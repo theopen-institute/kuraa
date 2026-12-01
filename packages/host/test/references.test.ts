@@ -335,7 +335,7 @@ describe('reference libraries on a host', () => {
     // Linked: the note's text the document's, what it cites cited, its address in the header.
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
-    // Who linked it named (0190): by name, and by identity where this computer has one (another test may have made it).
+    // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
     expect(doc().replace(/linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nlinked-by: "Ana Lima"\nbibliography: references.json\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
@@ -385,7 +385,7 @@ describe('reference libraries on a host', () => {
     const open = async () => (await api(`/api/references/note/edit?id=${encodeURIComponent(NOTE)}`)).json() as Promise<Editing>;
     const save = async (text: string, base: string, version: number) => (await post('/api/references/note/save', { id: NOTE, text, base, version })).json() as Promise<Saved>;
 
-    // Not until the person says Kuraa may change the library's notes (0190): why, and nothing sent.
+    // Not until the person says Kuraa may change the library's notes (0191): why, and nothing sent.
     const off = await open();
     expect(off.why).toEqual([expect.stringMatching(/Editing My Library’s notes from Kuraa is off/)]);
     expect(await save('# Reading notes\n\nChanged.\n', off.markdown, off.note.version)).toMatchObject({ state: 'not-sent' });
@@ -465,7 +465,7 @@ describe('reference libraries on a host', () => {
     expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nAs argued [@okafor2020], now from here.\n']);
   }, 30_000);
 
-  it('names who linked a document, and only their Kuraa keeps it in step (0190)', async () => {
+  it('names who linked a document, and only their Kuraa keeps it in step (0191)', async () => {
     const was = process.env.KURAA_PERSON;
     process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-references-person-')), 'person.json');
     try {

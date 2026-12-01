@@ -15,7 +15,7 @@
 //                                each placed in its text as it is now; read from the devices, written nowhere
 //   GET    /api/devices/captures what can be brought in (step 5: notebooks in the Kuraa folder), by device
 //   POST   /api/devices/take     { device, id, folder, by }: one brought in as a new document there: its path
-//   POST   /api/devices/link     { device, id, folder, by }: one brought in as a document linked to it (0190), kept in
+//   POST   /api/devices/link     { device, id, folder, by }: one brought in as a document linked to it (0191), kept in
 //                                step from the device, read only here: its path (the one linked already, if any)
 //   GET    /api/devices/overview ?fresh=: each device, whose account it reaches, the documents sent to it from this
 //                                workspace with their marks (and how many are not kept), its notebooks to bring in

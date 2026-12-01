@@ -1,6 +1,7 @@
 // The sidebar's client half (0087): a layout that gives navigation (it offers
-// the workspaces, through the core's menu of workspaces, and Settings, by ⚙ at
-// the foot of its strip: 0186).
+// the workspaces, through the core's menu of workspaces, with its other views
+// below them, and Settings, by ⚙ at its foot: 0190). Put away, it is gone, and
+// the core's quiet button at its lower left brings it back (0168, 0190).
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
 import SidebarLayout from './SidebarLayout.vue';
@@ -11,8 +12,6 @@ export const sidebarClient = defineClientFeature({
     id: 'sidebar',
     label: 'Sidebar',
     navigation: true,
-    // Put away (0180): the strip of icons alone (40px and its edge), the connection's light above it.
-    narrow: 41,
     mount(element, ctx) {
       const app = createApp(SidebarLayout, { ctx });
       app.mount(element);

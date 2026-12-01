@@ -380,7 +380,7 @@ describe('devices on a host', () => {
     expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
 
-  it('links a notebook (0190): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
+  it('links a notebook (0191): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
     await start();
     await post('/api/devices/pair', { device: 'tablet', code: CODE });
     const by = { name: 'Ana Lima', email: 'ana@example.org' };

@@ -529,7 +529,7 @@ export class Host {
       // Loaded here, as the links are: it reaches the routes, which reach the host.
       const { watchDevices } = await import('./device-marks.js');
       this.deviceWatch = watchDevices(this);
-      // Notebooks linked into the workspace (0190), kept in step from the device.
+      // Notebooks linked into the workspace (0191), kept in step from the device.
       const { startNotebookLinks } = await import('./device-links.js');
       this.notebookSync = startNotebookLinks(this);
     }
@@ -3101,7 +3101,7 @@ export class Host {
   }
 
   /**
-   * A document's own files (0109) made these, and those in its folder not among them taken away (0190: a linked
+   * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
    * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
    * committed here. Call inside serial().
    */

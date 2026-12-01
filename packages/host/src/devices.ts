@@ -230,7 +230,7 @@ export async function capturesOf(host: Host): Promise<(Capture & { device: { id:
 /**
  * Bring a capture in as a new document in `folder` (the top level: ''), titled by its name, its drawings in the
  * document's own folder (0109), one commit, credited: the person chose to (what a device holds stays with it
- * otherwise). A copy, the workspace's own from then; or, with `link` (0190), linked to the capture: its header names
+ * otherwise). A copy, the workspace's own from then; or, with `link` (0191), linked to the capture: its header names
  * the capture and who linked it (`link`'s fields), and it is kept in step from the device (device-links.ts). Its path,
  * and the capture brought in.
  */

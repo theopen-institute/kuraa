@@ -1,4 +1,4 @@
-// Outside data linked into the workspace (decision 0190). What an outside source
+// Outside data linked into the workspace (decision 0191). What an outside source
 // holds (a Zotero library, a reMarkable) is its own: Kuraa shows it from there,
 // and it reaches the workspace's git in two ways only, each a person's choice. A
 // copy (a citation's entry, a note opened in the workspace, a notebook brought
@@ -85,7 +85,7 @@ export const UNLINKED = { [LINKED_BY]: null, [LINKED_BY_ID]: null };
 
 /**
  * Whose a link is, to this host: `you` where its header names this host's person (`me`), `other` where it names someone else
- * (only their Kuraa keeps it in step), `unknown` where it names no identity (a link from before 0190, or made with
+ * (only their Kuraa keeps it in step), `unknown` where it names no identity (a link from before 0191, or made with
  * none): kept in step, as then, by the computer that keeps it.
  */
 export function whose(me: string | null, by: Linker | null): 'you' | 'other' | 'unknown' {

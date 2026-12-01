@@ -1,4 +1,4 @@
-# 0190 · Outside data: viewed there, copied, or linked
+# 0191 · Outside data: viewed there, copied, or linked
 
 > Interprets and narrows [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md)
 > (reMarkable). A link's header now names who linked it. Only that person's Kuraa keeps the link in

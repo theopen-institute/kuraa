@@ -607,7 +607,7 @@ export const S = {
     dismiss: 'OK',
   },
 
-  // A document linked to something outside the workspace (0190): the banner above it.
+  // A document linked to something outside the workspace (0191): the banner above it.
   outsideLink: {
     to: (what: 'note' | 'notebook', source: string, name: string | null) =>
       what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,

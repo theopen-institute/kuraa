@@ -14,7 +14,7 @@ reaches the workspace, as the person's annotation ([0082](0082-annotations.md)),
 it. The tablet never changes a document's text. Kuraa only adds to the
 tablet, in a folder of its own, and changes or deletes nothing there.
 
-> Narrowed by [0190](0190-outside-data-viewed-copied-or-linked.md): a notebook can also be linked (kept in step from the tablet, read only in Kuraa) beside being brought in; marks kept and notebooks brought in are copies.
+> Narrowed by [0191](0191-outside-data-viewed-copied-or-linked.md): a notebook can also be linked (kept in step from the tablet, read only in Kuraa) beside being brought in; marks kept and notebooks brought in are copies.
 
 The owner, having seen the reference libraries' work (Zotero, then on a branch of its own:
 [0177](0177-reference-libraries.md)):

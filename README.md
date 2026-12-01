@@ -128,7 +128,7 @@ bibliography the header names, and citations show as "Smith 2020", a key the bib
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections;
+with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
@@ -146,7 +146,7 @@ reMarkable*), and so is what you write by hand, its drawing beside the words it 
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
 panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
 **Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
-the sidebar's strip, shows what was sent from the workspace with the marks not kept yet, the notebooks to
+the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
 ([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
@@ -254,10 +254,14 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files (⇧⌘E), Search (⇧⌘F), and what other
-components add; the icon of what is shown, clicked, puts the sidebar away ([0176](docs/decisions/0176-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
-another kind, a new folder, or Settings ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
-Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
+The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind or a new folder ([decision 0156](docs/decisions/0156-the-sidebars-header.md)). The workspace's name opens
+the menu of workspaces, and below them the other views: the Library and Devices, and what other components add. Below
+the header are the files (⇧⌘E), with a quiet bar above them and a magnifier at its right for Search (⇧⌘F); ‹ in the bar
+goes back to the files from Search or another view. At the sidebar's foot, the button at its left puts it away (as ⌘\
+does), and brings it back from the same corner; ⚙ at its right opens Settings
+([0190](docs/decisions/0190-the-sidebar-without-its-strip.md)).
+Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
@@ -285,8 +289,8 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0154](docs/decisions/0154-search-by-words.md)) is a view in the sidebar's strip: its field, and what it finds
-below it (Escape, or ×, clears the field: [0156](docs/decisions/0156-the-sidebars-header.md), [0176](docs/decisions/0176-the-sidebars-strip-of-views.md));
+[0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
+below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](docs/decisions/0157-quick-open.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes

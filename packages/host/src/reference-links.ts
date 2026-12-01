@@ -7,7 +7,7 @@
 // - Linked from a note (the Library's Link into the workspace), only where the
 //   note goes to a document and back unchanged (the source says why not); or a
 //   document linked to the note made from it (New note from this document).
-// - Kept in step by the person who linked it (0190: its header names them,
+// - Kept in step by the person who linked it (0191: its header names them,
 //   `linked-by`), on the computer that keeps for the link the note's version and
 //   text last in step (`references/links/`, beside the person's key): every
 //   minute while the host runs, and when asked. Another person's Kuraa shows the
@@ -272,7 +272,7 @@ async function writingFor(host: Host, libs: Libs, markdown: string) {
 
 /** One link kept in step: the note's change merged in, the document's sent back. */
 async function syncOne(host: Host, libs: Libs, path: string, uri: string, linker: Linker | null, me: string | null, store: Record<string, LinkState>): Promise<void> {
-  // Another person's link: theirs to keep in step (0190), whatever this computer kept of it.
+  // Another person's link: theirs to keep in step (0191), whatever this computer kept of it.
   if (linker && whose(me, linker) === 'other') return said(host, { path, note: uri, state: 'elsewhere', why: othersLink(linker, 'the note') });
   const state = store[uri];
   if (!state) return said(host, { path, note: uri, state: 'elsewhere', why: elsewhereWhy(me, linker) });
@@ -418,7 +418,7 @@ async function statusList(host: Host): Promise<LinkStatus[]> {
   });
 }
 
-/** The links as the banner above a document shows them (0190). */
+/** The links as the banner above a document shows them (0191). */
 async function linkViews(host: Host): Promise<OutsideLinkView[]> {
   const store = await readStore(host);
   const me = await host.personId();
@@ -507,7 +507,7 @@ export const referenceLinkRoutes: Route[] = [
     }
     store[note] = { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}) };
     await writeStore(host, store);
-    // A link from before 0190 names no one: it is this person's now, and says so.
+    // A link from before 0191 names no one: it is this person's now, and says so.
     if (!linker?.id && me) {
       await host.serial(async () => {
         await host.requireWritable();
@@ -643,7 +643,7 @@ const dropDraft = (uri: string) => rm(draftFile(uri), { force: true });
 
 const ending = (s: string) => `${s.replace(/\s+$/, '')}\n`;
 
-/** Why a note may not be edited in place where the key could: the person has not said it may (0190). */
+/** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
 const editsOff = (label: string, library: string) =>
   `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › Reference libraries (what you change goes to ${label} as you type).`;
 

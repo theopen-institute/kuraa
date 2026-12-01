@@ -1,4 +1,4 @@
-// Documents linked to what was made on a device (decision 0190): a notebook in
+// Documents linked to what was made on a device (decision 0191): a notebook in
 // the Kuraa folder of a reMarkable, brought in as a document whose header names
 // it (`<device>-notebook: <id>`, `remarkable-notebook`) and who linked it, and
 // kept in step from the device, one way. A device takes no changes back to a
@@ -183,7 +183,7 @@ export function syncNotebooks(host: Host): Promise<void> {
   return run;
 }
 
-/** A notebook brought in as a document linked to it (0190): its path; the one already linked to it, if there is one. */
+/** A notebook brought in as a document linked to it (0191): its path; the one already linked to it, if there is one. */
 export async function linkNotebook(host: Host, device: Device, id: string, folder: string, by: PresenceUser | null): Promise<{ path: string; already?: boolean }> {
   const already = (await linkedNotebooks(host)).find((d) => d.device.id === device.id && d.id === id);
   if (already) return { path: already.path, already: true };

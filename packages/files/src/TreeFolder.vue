@@ -19,8 +19,6 @@ const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 const FOLDER_OPEN = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h5.75v2', 'M1.5 12.5l2.25-5.5h11l-2.25 5.5z'] };
 /** New file and New folder, beside a folder: a page and a folder, each with a plus. */
-const NEW_FILE = { paths: ['M8.5 14.5H3.5v-13h5.5l3 3v4', 'M9 1.5v3h3', 'M12 10.5v4', 'M10 12.5h4'] };
-const NEW_FOLDER = { paths: ['M8.5 12.5h-7v-9h4.25l1.5 1.5h7.25v3.5', 'M12 9.5v5', 'M9.5 12h5'] };
 
 const props = defineProps<{ folder: Folder; depth: number }>();
 const t = inject(TREE)!;
@@ -123,10 +121,6 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
             <svg v-if="markOf(c.folder.path).writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(markOf(c.folder.path).writers ?? '')" :data-testid="`writers:${c.folder.path + '/'}`"><title>{{ S.writers(markOf(c.folder.path).writers ?? '') }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
           </template>
-        </span>
-        <span class="tree-actions">
-          <button type="button" tabindex="-1" :title="S.newFileIn(c.folder.name)" :aria-label="S.newFileIn(c.folder.name)" @click.stop="t.create(c.folder.path)"><FileIcon :icon="NEW_FILE" /></button>
-          <button v-if="!wholeMark(c.folder)" type="button" tabindex="-1" :title="S.newFolderIn(c.folder.name)" :aria-label="S.newFolderIn(c.folder.name)" @click.stop="t.newFolder(c.folder.path)"><FileIcon :icon="NEW_FOLDER" /></button>
         </span>
       </div>
       <ul v-if="!collapsed.has(c.folder.path) && !wholeMark(c.folder)" v-drag="folderSpace(c.folder)" role="group"><TreeFolder :folder="c.folder" :depth="depth + 1" /></ul>

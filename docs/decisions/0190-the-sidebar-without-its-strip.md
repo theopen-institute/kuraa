@@ -63,6 +63,12 @@ left edge.
 below the workspaces, apart. `FEATURE_API_VERSION` stays as it is: the contract only grew.
 `FeatureLayout.narrow` stays in the contract for a layout that wants one.
 
+**No buttons on a folder's row.** Then, the owner: *"Get rid of the +folder +file buttons on folders
+in the file list view."* A folder's row no longer shows, when pointed at, buttons for a new file and a
+new folder in it. Its menu (right-click, or Shift+F10) has both, as *New file in ⟨folder⟩…* (asking
+its kind and its title or name) and *New folder in ⟨folder⟩…*; the space below the files has them for
+the top level, and ＋ makes a document at once.
+
 ## What is not decided here
 
 Whether the magnifier should be above the other views too, searching what they show. Whether the

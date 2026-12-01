@@ -11,8 +11,6 @@ export const KEYS = {
 
 export const S = {
   label: 'Files',
-  newFileIn: (name: string) => `New file in ${name}`,
-  newFolderIn: (name: string) => `New folder in ${name}`,
   /** The space below the files, with none yet: its menu has a new file or folder. */
   space: 'New file or folder…',
   conflicts: (n: number) => count(n, 'conflict', 'conflicts'),

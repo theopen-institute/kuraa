@@ -261,7 +261,7 @@ the header are the files (⇧⌘E), with a quiet bar above them and a magnifier 
 goes back to the files from Search or another view. At the sidebar's foot, the button at its left puts it away (as ⌘\
 does), and brings it back from the same corner; ⚙ at its right opens Settings
 ([0190](docs/decisions/0190-the-sidebar-without-its-strip.md)).
-Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
+Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed

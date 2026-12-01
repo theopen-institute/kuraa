@@ -147,8 +147,6 @@ export interface TreeContext {
   openFolder(folder: string): void;
   /** The folder shown in the main area, if one is. */
   shownFolder: Ref<string | null>;
-  create(folder?: string): void;
-  newFolder(inside?: string): void;
   /** A file's icon, as its type defines it. */
   iconFor(file: TreeFile): FileIcon | undefined;
   /** Folders with permissions of their own (0069), by path (no trailing slash): who reads, who may change, in words. */

@@ -73,7 +73,7 @@ export interface HostFeature {
   /**
    * What it brings to other components' host points (0146): `contribute(point, …)`, or, where what it gives reads the
    * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
-   * for (0218, @since 2.10). Used only while both are on.
+   * for (0218, @since 2.11). Used only while both are on.
    */
   contributes?: Contribution[];
   /**

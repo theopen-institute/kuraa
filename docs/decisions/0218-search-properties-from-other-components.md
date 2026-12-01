@@ -63,14 +63,14 @@ before. Nothing of Search depends on any contributor.
 Both are read from the annotation files this device holds, when asked; nothing is indexed or kept. A shown file
 (a PDF, [0202](0202-highlights-and-comments-on-pdfs.md)) has them too, as its annotations are kept the same way.
 
-### A contribution made from its component's own context (feature contract 2.10)
+### A contribution made from its component's own context (feature contract 2.11)
 
 Annotations' values read the workspace as Annotations does: its files and its codebook, which its own settings
 place. Search's context cannot do that (`companions` reads only a feature's own). A contribution is one object for
 every workspace, and a hub opens several workspaces in one process, so a component cannot keep its context in a
 variable of its own.
 
-So a host half may contribute **`contributeOpened(point, (ctx) => …)`** (`@kuraa/feature-kit`, `@since 2.10`):
+So a host half may contribute **`contributeOpened(point, (ctx) => …)`** (`@kuraa/feature-kit`, `@since 2.11`):
 
 - The host makes it from the contributor's own `FeatureContext`, for each workspace where that component is open,
   when it is first asked for.

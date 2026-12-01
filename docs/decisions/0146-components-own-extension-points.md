@@ -1,7 +1,7 @@
 # 0146 · Components' own extension points
 
 *Since [0218](0218-search-properties-from-other-components.md): a host half's contribution may be made from its own
-context, for each workspace it is open for (`contributeOpened`, feature contract 2.10), where what it gives reads the
+context, for each workspace it is open for (`contributeOpened`, feature contract 2.11), where what it gives reads the
 workspace as its component does.*
 
 **Status: steps 1 and 2 built** (the contract and its registry on both halves, Settings, `/contract`

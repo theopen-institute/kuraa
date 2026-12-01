@@ -6,8 +6,10 @@ shown as they are.
 
 The files in git are the source of truth. A host process holds the working tree, relays live edits
 between clients (Yjs over Hocuspocus), writes them back to the files, commits them with everyone
-who edited as a co-author, and merges changes made outside the app into the live session. A
-workspace stays an ordinary git repository that works with git, RStudio or any text editor.
+who edited as a co-author, and merges changes made outside the app into the live session. Every
+page of a workspace is told when its files change, whatever it shows, through a change feed beside
+the rooms ([0204](docs/decisions/0204-a-change-feed-for-every-page.md)). A workspace stays an
+ordinary git repository that works with git, RStudio or any text editor.
 
 This is the phase 0–1 prototype from the design doc. Deviations from that spec are recorded in
 [docs/decisions/](docs/decisions/).

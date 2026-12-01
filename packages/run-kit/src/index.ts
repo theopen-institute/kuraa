@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 3;
+export const RUN_API_MINOR = 4;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -1097,6 +1097,38 @@ export interface ReferenceSource {
    * minute instead).
    */
   watch?(credential: string, onChange: (library: string) => void, ctx: ReferenceContext): () => void;
+}
+
+/**
+ * The core's `references` service (0196 §5, step 10): the person's reference libraries, reached with their own key,
+ * given to a feature that `uses` it (`ctx.service<ReferencesService>(REFERENCES_SERVICE)`), only on a host that is
+ * its person's own (null elsewhere: nobody uses another's key). Their keys, and which of their libraries are on, stay
+ * the core's (Settings); what is done with the libraries (citing, browsing, notes) is the feature's. @since 1.4
+ */
+export const REFERENCES_SERVICE = 'references';
+
+/** One of the person's libraries switched on, opened: its source, what it is, and its copy. @since 1.4 */
+export interface OpenedLibrary {
+  source: { id: string; label: string };
+  info: ReferenceLibraryInfo;
+  library: ReferenceLibrary;
+}
+
+/** The core's `references` service (REFERENCES_SERVICE). @since 1.4 */
+export interface ReferencesService {
+  /** The reference sources this host has, by id and name, whether the person has a key for one or not. */
+  sources(): { id: string; label: string }[];
+  /** The person's libraries switched on, each opened, in the order their sources are listed: none without a key. */
+  opened(): Promise<OpenedLibrary[]>;
+  /**
+   * A library's copy brought up to date: now, waited for (`now`), or else in the background, begun only where it was
+   * never made or is stale.
+   */
+  refresh(l: OpenedLibrary, o?: { now?: boolean }): Promise<void>;
+  /** What went wrong the last time a library's copy was brought up to date, in words; null if nothing did. */
+  problem(l: OpenedLibrary): string | null;
+  /** Why no library can be searched, in words, where none can: no key, every library switched off, no source here. */
+  whyNone(): Promise<string>;
 }
 
 // ---------------------------------------------------------------------------

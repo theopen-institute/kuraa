@@ -22,6 +22,7 @@ import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceN
 import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
+import { referencesService } from './references-service.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
@@ -37,7 +38,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
+import { REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -496,6 +497,9 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
     });
+    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
+    // its person's own, as their key is.
+    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
     this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,

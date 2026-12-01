@@ -7,6 +7,12 @@ import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
+/**
+ * Where the person's reference libraries are searched, cited from, browsed and read (0196, step 10): the Library
+ * feature's routes, no longer the core's. Their keys, and which libraries are on, are still the core's (/api/references).
+ */
+const LIBRARY = '/api/features/library';
+
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
   name: string;
@@ -506,29 +512,29 @@ export class HostApi {
   setReferenceEdits(source: string, library: string, edits: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, edits }) }); }
   updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
   searchReferences(q: string, file: string | null, limit = 8) {
-    return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
+    return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`${LIBRARY}/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
   }
-  cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>('/api/references/cite', { method: 'POST', body: JSON.stringify({ item, file: file ?? '', by }) }); }
+  cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>(`${LIBRARY}/cite`, { method: 'POST', body: JSON.stringify({ body: { item, file: file ?? '' }, by }) }); }
   /** Browsing a library (0177, step 2): its collections, a page of its items, one item, what the workspace cites. */
   referenceCollections(source: string, library: string) {
-    return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`/api/references/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
+    return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`${LIBRARY}/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
   }
   referenceItems(source: string, library: string, q: { collection?: string | null; text?: string; sort?: string; start: number; limit: number }) {
     const p = new URLSearchParams({ source, library, start: String(q.start), limit: String(q.limit) });
     if (q.collection) p.set('collection', q.collection);
     if (q.text) p.set('q', q.text);
     if (q.sort) p.set('sort', q.sort);
-    return this.json<{ total: number; items: ReferenceListItem[] }>(`/api/references/items?${p}`);
+    return this.json<{ total: number; items: ReferenceListItem[] }>(`${LIBRARY}/items?${p}`);
   }
-  referenceItem(id: string) { return this.json<ReferenceItemView>(`/api/references/item?id=${encodeURIComponent(id)}`); }
-  citedReferences() { return this.json<{ cited: CitedEntryView[] }>('/api/references/cited'); }
+  referenceItem(id: string) { return this.json<ReferenceItemView>(`${LIBRARY}/item?id=${encodeURIComponent(id)}`); }
+  citedReferences() { return this.json<{ cited: CitedEntryView[] }>(`${LIBRARY}/cited`); }
   /** Notes (0177, step 3): an item's, one read, one copied into the workspace. */
-  referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`/api/references/notes?item=${encodeURIComponent(item)}`); }
-  async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`/api/references/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
+  referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`${LIBRARY}/notes?item=${encodeURIComponent(item)}`); }
+  async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`${LIBRARY}/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
   /** One of an item's files kept at its library (0179). */
   /** One of an item's files (0179), read as it comes, `progress` told how far (0185), stopped by `signal`. */
   async referenceFile(item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}) {
-    const res = await this.req(`/api/references/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
+    const res = await this.req(`${LIBRARY}/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
     const said = Number(res.headers.get('content-length'));
     const total = res.headers.has('content-length') && Number.isFinite(said) ? said : null;
     const type = res.headers.get('content-type') ?? '';
@@ -553,7 +559,7 @@ export class HostApi {
     if (total !== null && got < total) throw new ApiError(0, 'The file stopped coming before it was whole.');
     return new Blob(pieces, { type });
   }
-  referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`/api/references/note?id=${encodeURIComponent(id)}`); }
+  referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`${LIBRARY}/note?id=${encodeURIComponent(id)}`); }
   copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; lost: string[] }>('/api/references/note/copy', { method: 'POST', body: JSON.stringify({ id, folder, by }) });
   }
@@ -595,7 +601,7 @@ export class HostApi {
     return this.json<{ path: string }>('/api/references/note/link-document', { method: 'POST', body: JSON.stringify({ id, path, by }) });
   }
   updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
-    return this.json<{ updated: number; commits: string[] }>('/api/references/cited/update', { method: 'POST', body: JSON.stringify({ ...(entries ? { entries } : {}), by }) });
+    return this.json<{ updated: number }>(`${LIBRARY}/cited/update`, { method: 'POST', body: JSON.stringify({ body: entries ? { entries } : {}, by }) });
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }

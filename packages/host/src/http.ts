@@ -61,13 +61,18 @@ export async function sendFeatureFile(res: ServerResponse, status: number, file:
     'x-content-type-options': 'nosniff',
     'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
     ...(file.size !== undefined ? { 'content-length': file.size } : {}),
-    ...(name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+    ...(file.download ? { 'content-disposition': `attachment${name ? `; filename*=UTF-8''${encodeURIComponent(name)}` : ''}` } : name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
   });
   if (file.data instanceof Uint8Array) {
     res.end(file.data);
     return;
   }
-  await pipeline(Readable.from(file.data), res);
+  // The page gone stops it; one failing midway ends the answer short, which the page takes for a failure.
+  try {
+    await pipeline(Readable.from(file.data), res);
+  } catch (e) {
+    if (!res.destroyed) res.destroy(e as Error);
+  }
 }
 
 /**

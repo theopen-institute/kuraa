@@ -38,7 +38,8 @@ import type { Host } from './host.js';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import { DEFAULT_BIBLIOGRAPHY, entriesText, makeKey, readEntries, withItem } from './references.js';
-import { bibliographyPath, citedIn, findItem, personal, refs, textOf } from './reference-routes.js';
+import { bibliographyPath, citedIn, findItem, personal, textOf } from './reference-routes.js';
+import { refs } from './references-service.js';
 import { addLinkKind, byView, linkedBy, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker, type OutsideLinkView } from './outside-links.js';
 
 /** The header field naming the note a document is linked to. */

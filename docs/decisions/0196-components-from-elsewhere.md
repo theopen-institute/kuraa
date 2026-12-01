@@ -712,7 +712,7 @@ which waits for the contracts to be built.
   TypeScript and nothing of the repository's.
 
 **Step 10: references and devices moved into their features** (being built, in parts; each part merged as it is
-done, nothing changing for people; part 1 built).
+done, nothing changing for people; parts 1 and 2 built).
 
 - **Zotero and reMarkable stay host components** (the owner's choice, of two: *"Host components, as
   services"*). A reference source and a device are still the run contract's, added by the host's operator; their
@@ -737,6 +737,19 @@ done, nothing changing for people; part 1 built).
   bytes or a stream, sent with its type where it is one (else as bytes), `nosniff`, and the policy a rendered page
   has (`sandbox`), whatever it says. Tests: `feature-services.test.ts`. The page's side (a feature providing what
   others use there) comes with part 2, which first needs it.
+- **Part 2, built: citing, the bibliography, browsing and reading notes are the Library's.** The run contract 1.4:
+  `REFERENCES_SERVICE` (`references`), `ReferencesService` (the person's sources, their libraries switched on opened,
+  each brought up to date, what went wrong, why none can be searched) and `OpenedLibrary`; the core gives it
+  (`references-service.ts`) only where the host manages its person, as their key. The Library `uses` it and
+  `workspace.edit`, and has the routes the core had (`@kuraa/library`'s `references.ts`: `search`, `cite`,
+  `collections`, `items`, `item`, `file`, `cited`, `cited/update`, `notes`, `note`), citing's helpers with them
+  (`cite.ts`); the bibliography changed through `ctx.edit`, an item's file answered as a file (`download` for a
+  type the page does not show, the feature contract's `FeatureFile`). The core keeps what is the person's: their key,
+  which libraries are on, bringing them up to date now (`/api/references`, `key`, `library`, `update`), and, until
+  part 3, making a note from a document and copying one in, which the links between notes and documents need. The
+  page's `references` service and the editor's @ ask the Library's routes; a feature's host half may import run-kit,
+  for the services it defines (the lint rule says so). With the Library off for a workspace (it is on by default),
+  nothing is cited from libraries there: citing is the Library's now.
 - **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
   and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
   registry of linked documents (`outside-links`) a service the Library and Devices use; (4) devices: sending,

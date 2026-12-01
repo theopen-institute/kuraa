@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
+import { libraryFeature } from '@kuraa/library';
 import { citedEntry, entriesText, makeKey, readEntries, withItem } from '../src/references.js';
 import { createPerson, personFile } from '../src/peers/person.js';
 
@@ -121,11 +122,20 @@ function testSource(): ReferenceSource {
 describe('reference libraries on a host', () => {
   let dir: string;
   let running: RunningHost;
+  // What the Library does with the person's libraries is its own routes' now (0196, step 10): those paths go there, a
+  // body as a feature's route takes one (its own, and who asks).
+  const moved = (path: string) => {
+    const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|note)(?=\?|$)(.*)$/.exec(path);
+    return m ? `/api/features/library/${m[1]}${m[2]}` : null;
+  };
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const post = (path: string, b: object) => api(path, { method: 'POST', body: JSON.stringify(b) });
+    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const post = (path: string, b: object) => {
+    const { by, ...rest } = b as { by?: unknown };
+    return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
+  };
   const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
   };
   type Found = { label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[]; reason?: string };
   const search = async (q: string, file = '') => (await api(`/api/references/search?q=${q}${file ? `&file=${file}` : ''}`)).json() as Promise<Found>;
@@ -198,10 +208,12 @@ describe('reference libraries on a host', () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });
 
-    const cite = async (id: string) => (await post('/api/references/cite', { item: `http://refs.test/items/${id}`, by: ANA })).json() as Promise<{ key: string; file: string; commit: string | null }>;
+    const cite = async (id: string) => (await post('/api/references/cite', { item: `http://refs.test/items/${id}`, by: ANA })).json() as Promise<{ key: string; file: string }>;
+    const commits = () => Number(git(dir, 'rev-list', '--count', 'HEAD'));
+    const before = commits();
     const first = await cite('HALL');
     expect(first).toMatchObject({ key: 'hall2017city', file: '.kuraa/references.json' });
-    expect(first.commit).toBeTruthy();
+    expect(commits()).toBe(before + 1);
     const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[];
     expect(entries).toEqual([{
       id: 'hall2017city', type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'A.' }],
@@ -210,7 +222,8 @@ describe('reference libraries on a host', () => {
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Cite hall2017city from Refs[\s\S]*Co-authored-by: Ana Lima/);
 
     // Cited again: the same key, nothing written.
-    expect(await cite('HALL')).toMatchObject({ key: 'hall2017city', commit: null });
+    expect(await cite('HALL')).toMatchObject({ key: 'hall2017city' });
+    expect(commits()).toBe(before + 1);
     // Another, from the group: a key made for it, the file kept sorted.
     expect((await cite('HALE')).key).toBe('hale2019');
     expect((await cite('OKAF')).key).toBe('okafor2020');

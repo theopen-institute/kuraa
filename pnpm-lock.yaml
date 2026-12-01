@@ -1242,6 +1242,12 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

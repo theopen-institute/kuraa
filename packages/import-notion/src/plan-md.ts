@@ -1,0 +1,220 @@
+// Notion's Markdown & CSV export planned as a folder (0200), as its HTML
+// export is (0194, ./plan.ts), from what this one says:
+//
+//   a page                  `Plans 1a2b…7f.md`: a document, its title its first `# ` line
+//   a page with pages in it a folder with its own text (0147), what is in it from `Plans 1a2b…7f/`
+//   a database              `Tasks 1a2b…7f.csv` (or `…_all.csv`, every row, where there is one) and its rows'
+//                           pages in `Tasks 1a2b…7f/`: a document set (0142), a row for each of the CSV's, in its
+//                           order, each a document whose header holds its values; the set's columns the CSV's,
+//                           each of the kind its values all are (guessType), as the CSV does not say
+//   a row's page            its text, without the lines of its properties, which the CSV holds
+//   a row with no page      a document of its values and title alone
+//
+// A page's text needs no conversion (it is Markdown): its links and files are
+// made Kuraa's (./md.ts).
+import { slugify } from '@kuraa/kernel';
+import { ID_FIELD, docHref, newDocumentId } from '@kuraa/links/contract';
+import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa/import/contract';
+import { baseName, dirName, extName, idInUrl, isLeftover, notionId, stripId, withoutExportRoot } from './export.js';
+import { cellValue, guessType, linksIn, pageText, readCsv, splitPage } from './md.js';
+import type { Target } from './page.js';
+import { NOTION_URL, byTitle, keyFor, setFile, type Column } from './plan.js';
+import { S } from './strings.js';
+
+const isMdPage = (p: string) => extName(p) === '.md' && notionId(p) !== null;
+/** A database's CSV, and the folder its rows' pages are in: `Tasks 1a2b….csv` or `Tasks 1a2b…_all.csv`, `Tasks 1a2b…`. */
+const csvFolder = (p: string) => p.replace(/(_all)?\.csv$/i, '');
+const isCsv = (p: string) => extName(p) === '.csv' && notionId(`${csvFolder(p)}.csv`) !== null;
+
+export async function planMarkdownExport(input: PlanInput, newId: () => string = newDocumentId): Promise<PlanResult> {
+  const unrooted = withoutExportRoot([...input.files.keys()]);
+  const files = new Map<string, Uint8Array>();
+  for (const [p, b] of input.files) if (!isLeftover(unrooted(p))) files.set(unrooted(p), b);
+  const decoder = new TextDecoder();
+  const read = (p: string) => decoder.decode(files.get(p));
+  const paths = [...files.keys()];
+  const pages = paths.filter(isMdPage).sort();
+  if (!pages.length && !paths.some(isCsv)) return { ok: false, message: S.notOne };
+  const left: string[] = [];
+  const dirs = new Set<string>();
+  for (const p of paths) for (let d = dirName(p); d && !dirs.has(d); d = dirName(d)) dirs.add(d);
+
+  // Databases, by the folder their rows are in: every row's CSV where there is one.
+  const csvOf = new Map<string, string>();
+  for (const p of paths.filter(isCsv).sort()) {
+    const f = csvFolder(p);
+    if (!csvOf.has(f) || /_all\.csv$/i.test(p)) csvOf.set(f, p);
+  }
+  const tables = new Map([...csvOf].map(([f, p]) => [f, readCsv(read(p))]));
+
+  // Every page: its title, its properties (a row's: the lines its database's columns name), its text.
+  const byId = new Map<string, string>();
+  for (const p of pages) byId.set(notionId(p)!, p);
+  const parsed = new Map(pages.map((p) => {
+    const table = tables.get(dirName(p));
+    const s = splitPage(read(p), table ? new Set(table.names.slice(1)) : undefined);
+    return [p, { ...s, title: s.title ?? stripId(p) }];
+  }));
+  const docIds = new Map(pages.map((p) => [p, newId()]));
+
+  /** The folder of what is in a page: beside it, named as it is (else one in the same place with its id). */
+  const folderOf = (page: string): string | null => {
+    const same = page.slice(0, -'.md'.length);
+    if (dirs.has(same)) return same;
+    const id = notionId(page);
+    return [...dirs].find((d) => dirName(d) === dirName(page) && notionId(d) === id) ?? null;
+  };
+  const ownerOf = new Map<string, string>();
+  for (const p of pages) {
+    const f = folderOf(p);
+    if (f) ownerOf.set(f, p);
+  }
+
+  // Each page's text, its links and files made Kuraa's.
+  const used = new Set<string>();
+  const media = new Map<string, Map<string, string>>();
+  const fileIn = (page: string, path: string): string => {
+    const mine = media.get(page) ?? new Map<string, string>();
+    media.set(page, mine);
+    if (!mine.has(path)) {
+      const ext = extName(path);
+      mine.set(path, `⟦f${mine.size}⟧/${slugify(baseName(path).slice(0, ext ? -ext.length : undefined)) || 'file'}${ext}`);
+    }
+    used.add(path);
+    return mine.get(path)!;
+  };
+  const pageAt = (t: Target): string | null => {
+    if ('url' in t) {
+      const id = idInUrl(t.url);
+      return id && NOTION_URL.test(t.url) ? byId.get(id) ?? null : null;
+    }
+    if (parsed.has(t.path)) return t.path;
+    const id = extName(t.path) === '.md' ? notionId(t.path) : null;
+    return id ? byId.get(id) ?? null : null;
+  };
+  const texts = new Map<string, string>();
+  for (const page of pages) {
+    texts.set(page, pageText(parsed.get(page)!.body, page, {
+      link: (t) => {
+        if ('path' in t && t.path === page) return null;
+        const to = pageAt(t);
+        if (to) return docHref(docIds.get(to)!);
+        return 'url' in t ? t.url : null;
+      },
+      file: (t) => ('path' in t && files.has(t.path) && !isMdPage(t.path) && !isCsv(t.path) ? fileIn(page, t.path) : null),
+    }));
+  }
+
+  // ── The folder: each page, folder and database in its place.
+  const documentOf = (page: string, header: Record<string, unknown> = {}): PlannedDocument => {
+    const mine = media.get(page);
+    return {
+      kind: 'document',
+      title: parsed.get(page)!.title,
+      header: { [ID_FIELD]: docIds.get(page), ...header },
+      body: texts.get(page) ?? '',
+      media: mine ? [...mine].map(([path, name]) => ({ name, bytes: files.get(path)! })) : [],
+    };
+  };
+  const pagesIn = (dir: string) => pages.filter((p) => dirName(p) === dir);
+  const subdirsOf = (dir: string) => [...dirs].filter((d) => dirName(d) === dir).sort();
+  /** Where something in a page's folder comes: where the page first links to it, else after, by title. */
+  const placed = (items: { item: Planned; title: string; at: string[] }[], owner: string | null): Planned[] => {
+    const links = owner ? linksIn(parsed.get(owner)!.body, owner) : [];
+    const first = (at: string[]) => {
+      const n = links.findIndex((t) => 'path' in t && at.some((a) => t.path === a || t.path.startsWith(`${a.replace(/\.(md|csv)$/i, '')}/`)));
+      return n < 0 ? Infinity : n;
+    };
+    return items
+      .map((x) => ({ ...x, n: first(x.at) }))
+      .sort((a, b) => (a.n !== b.n ? a.n - b.n : byTitle(a, b)))
+      .map((x) => x.item);
+  };
+  const planPage = (page: string, header?: Record<string, unknown>): Planned => {
+    const dir = folderOf(page);
+    const doc = documentOf(page, header);
+    const items = dir ? planDir(dir, page) : [];
+    return items.length ? { kind: 'folder', title: doc.title!, items, text: doc } : doc;
+  };
+  /** A database: its CSV's rows, in order, each a document with its values (its page's text where it has one), as a set. */
+  const planDatabase = (folder: string): PlannedFolder => {
+    const csv = csvOf.get(folder);
+    const title = stripId(csv ? csvFolder(csv) : folder);
+    const table = tables.get(folder) ?? { names: [], rows: [] };
+    const keys = new Set<string>();
+    const columns: (Column & { at: number })[] = table.names.slice(1).map((name, i) => ({ name, at: i + 1, key: keyFor(name, keys), ...guessType(name, table.rows.map((r) => r[i + 1]!)) }));
+    const headerOf = (cells: (string | undefined)[]) => {
+      const out: Record<string, unknown> = {};
+      for (const c of columns) {
+        const v = cellValue(c.type, cells[c.at] ?? '');
+        if (v !== null && !(Array.isArray(v) && !v.length)) out[c.key] = v;
+      }
+      return out;
+    };
+    // Each row its page: the first not yet taken titled as it is, else named as it is (Notion shortens long names).
+    const unmatched = pagesIn(folder);
+    const take = (title: string): string | null => {
+      const i = [unmatched.findIndex((p) => parsed.get(p)!.title === title), unmatched.findIndex((p) => stripId(p) === title), unmatched.findIndex((p) => title.startsWith(stripId(p)))].find((n) => n >= 0);
+      return i === undefined ? null : unmatched.splice(i, 1)[0]!;
+    };
+    let nested = 0;
+    const items: Planned[] = [];
+    for (const row of table.rows) {
+      const rowTitle = row[0] || 'Untitled';
+      const page = take(rowTitle);
+      const planned: Planned = page
+        ? planPage(page, headerOf(row))
+        : { kind: 'document', title: rowTitle, header: { [ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
+      if (planned.kind === 'folder') nested++;
+      items.push(planned);
+    }
+    // Pages in its folder the CSV has no row for: their own lines of properties, read by the same columns.
+    for (const page of unmatched) {
+      const own = new Map(parsed.get(page)!.props);
+      const planned = planPage(page, headerOf([undefined, ...columns.map((c) => own.get(c.name))]));
+      if (planned.kind === 'folder') nested++;
+      items.push(planned);
+    }
+    for (const sub of subdirsOf(folder)) {
+      if (ownerOf.has(sub)) continue;
+      const f = planLooseDir(sub);
+      if (f) items.push(f);
+    }
+    if (nested) left.push(S.rowsWithPages(nested, title));
+    return { kind: 'folder', title, items, own: [{ name: '.kuraa-set.yml', text: setFile(columns.map(({ key, name, type, options }) => ({ key, name, type, options }))) }] };
+  };
+  /** A folder that is no page's: a database's, or a folder of pages. */
+  const planLooseDir = (dir: string): PlannedFolder | null => {
+    if (csvOf.has(dir)) return planDatabase(dir);
+    const items = planDir(dir, null);
+    return items.length ? { kind: 'folder', title: stripId(dir), items } : null;
+  };
+  /** What is directly in a folder of the export, in order: its pages, its databases, and folders that are no page's. */
+  const planDir = (dir: string, owner: string | null): Planned[] => {
+    const out: { item: Planned; title: string; at: string[] }[] = [];
+    for (const p of pagesIn(dir)) out.push({ item: planPage(p), title: parsed.get(p)!.title, at: [p] });
+    for (const sub of subdirsOf(dir)) {
+      if (ownerOf.has(sub) && dirName(ownerOf.get(sub)!) === dir) continue;
+      const f = planLooseDir(sub);
+      if (f) out.push({ item: f, title: f.title, at: [sub, ...(csvOf.has(sub) ? [csvOf.get(sub)!] : [])] });
+    }
+    // A database whose rows have no pages: its CSV alone.
+    for (const [folder, csv] of csvOf) {
+      if (dirName(csv) === dir && !dirs.has(folder)) {
+        const f = planDatabase(folder);
+        out.push({ item: f, title: f.title, at: [csv] });
+      }
+    }
+    return placed(out, owner);
+  };
+
+  const top = planDir('', null);
+  let root: PlannedFolder;
+  if (top.length === 1 && top[0]!.kind === 'folder') root = top[0]!;
+  else if (top.length === 1) root = { kind: 'folder', title: (top[0] as PlannedDocument).title ?? input.name, items: top };
+  else root = { kind: 'folder', title: input.name, items: top };
+
+  const shown = (p: string) => p.split('/').map((s, n, all) => (n < all.length - 1 ? stripId(s) : s)).join('/');
+  for (const p of paths) if (!isMdPage(p) && !isCsv(p) && !used.has(p)) left.push(S.unlinked(shown(p)));
+  return { ok: true, folder: root, left };
+}

@@ -1,7 +1,8 @@
 # Kuraa
 
 A git-backed editor for collections of Pandoc markdown and R Markdown files, and the source files
-around them (R, Python, YAML, BibTeX, LaTeX and more), with live co-editing.
+around them (R, Python, YAML, BibTeX, LaTeX and more), with live co-editing. PDFs in the workspace are
+shown as they are.
 
 The files in git are the source of truth. A host process holds the working tree, relays live edits
 between clients (Yjs over Hocuspocus), writes them back to the files, commits them with everyone
@@ -85,8 +86,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--disk` | `2g` | The most a code session may write (its scratch folder and `/tmp`); past it, the session is stopped | Settings: Running code › Advanced |
 | `--max-sessions` | `8` | The most code sessions at once (one for each document that runs code). Past it, the one unused longest is stopped for the next; when all are busy, a run for another document is refused, saying so | Command line only, for now |
 | `--r-image` | the default | Further base images a workspace may name for R in `.kuraa/run.json` (repeatable) | Settings: Running code › Advanced |
-| `--format` | all | The document formats that are on: `--format pandoc-markdown --format text` | Settings: Kinds of documents |
-| `--feature` | all | The features that are on here ([decision 0082](docs/decisions/0082-annotations.md)); each workspace turns on those it uses, in Settings › Components (its Workspace column) | Settings: Features |
+| `--format`, `--feature` | — | Taken and passed over, saying so: every format and feature a host has is on, each workspace turning on the features it uses in Settings › Components ([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)) | — |
 | `--allow-write`, `--allow-network` | off | Let a workspace ask for write access to itself, or for the network | Settings: Running code › Advanced |
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
@@ -193,14 +193,18 @@ a `.kuraa-compile.yml` in each folder ([0093](docs/decisions/0093-order-and-comp
 **Import…** on a folder's menu (or the top level's: ▾ beside ＋) makes a Word document (or
 OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
 of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
-section); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+section), its comments as comments on the words they were on, its tracked changes accepted
+([0199](docs/decisions/0199-word-comments-imported.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
-A Notion export (exported as HTML; its .zip or its folder) gets its pages as documents, a page with
+A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
-properties, and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md)).
-Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
+properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md), [0200](docs/decisions/0200-notion-markdown-and-csv.md)).
+An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
+note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
+among its own files, and its callouts, highlights and comments in pandoc's Markdown
+([0197](docs/decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
 
 **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
@@ -273,7 +277,9 @@ does), and brings it back from the same corner; ⚙ at its right opens Settings
 ([0190](docs/decisions/0190-the-sidebar-without-its-strip.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
-settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
+drawn by pdf.js, its text there to select and copy; it is shown, never changed
+([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -680,7 +686,7 @@ Devices running different versions of kuraa can work together. Each tells the ot
 (a version, and the document types that merge on their own); where two differ, only the one with
 the lower key makes the merges between them and the other takes them, so their histories never part.
 **Devices** in the menu marks such a device *other version*. Merges read files with every format the
-host has, whether or not `--format` turns it on, so formats turned off do not change them.
+host has.
 
 ## Running R chunks
 
@@ -729,9 +735,10 @@ takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
 browser. The Host section also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
 where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
-the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). A
-file whose format is off opens as a Text file
-([decision 0017](docs/decisions/0017-components-panel.md)). A workspace can say what it needs in
+the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). Every
+format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
+its format is not opened
+([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
 `.kuraa/run.json`, but cannot loosen what the host allows:
 
 ```json
@@ -852,7 +859,7 @@ It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the progra
 Kuraa                                   # your workspaces (new ones in ~/Kuraa Workspaces)
 Kuraa --workspaces ~/research           # new workspaces in another folder
 Kuraa --open ~/research/notes
-Kuraa --open ~/research/notes --engine none --format pandoc-markdown --format text
+Kuraa --open ~/research/notes --engine none            # nothing runs code
 Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 
@@ -1056,6 +1063,7 @@ apps say as they say it.
 | — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
+| — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
@@ -1080,13 +1088,15 @@ apps say as they say it.
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
+| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](docs/decisions/0197-importing-from-obsidian.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
-| `packages/editor-kit` | The contract for a format's editor module (types only) |
+| `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
-| `packages/formats` | `standardTypes`, which the host and the web client both load; `/editor`: their editor modules |
+| `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |
 | `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](docs/decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](docs/decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |

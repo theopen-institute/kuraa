@@ -433,10 +433,8 @@ export class Hub {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     const base = this.o.hosts ?? {};
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
-    const types = base.types ?? standardTypes;
-    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, formats: types.map((t) => t.id), engines: this.loaded?.engines, environments: this.loaded?.environments });
-    // Flags naming features (--feature) win over the settings, as they do for formats.
-    return { ...base, run: s.run, formats: s.formats, timings: s.timings, featuresOn: base.featuresOn ?? s.features };
+    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
+    return { ...base, run: s.run, timings: s.timings };
   }
 
   /** The engines and environments loaded: a setting naming another is passed over. */

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TypeRegistry } from '@kuraa/kernel';
+import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git, gitProblem } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature } from '../src/merging.js';
@@ -14,7 +14,7 @@ import syncGit from '@kuraa/sync-git';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const registry = new TypeRegistry();
-for (const t of standardTypes) registry.register(t);
+for (const t of standardTypes) if (!isShownType(t)) registry.register(t);
 const dirs: string[] = [];
 let running: RunningHost | null = null;
 
@@ -250,33 +250,7 @@ describe('Sync', () => {
     expect(tree.files.find((f) => f.path === 'notes.md')?.conflicts).toBe(1);
     expect(tree.files.find((f) => f.path === 'gone.md')).not.toHaveProperty('conflicts');
   });
-
-  it('merges the same way whichever formats are on here', async () => {
-    const dir = repo();
-    const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe low tide was out.\n\nWe counted crabs.\n\nIt rained.\n' });
-    // The same sentence: by words, both edits stay; line by line, it would be a conflict.
-    const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was out today.\n\nWe counted crabs.\n\nIt rained.\n' });
-    // As a host with every format on merges them (its trailer names how it merges).
-    const signature = await startSignature(dir);
-    const everything = await mergeCommits(new Git(dir), ada, bo, { ...opts(dir), signature });
-    // Markdown off: notes.md opens as a Text file here, but is merged as the document it is.
-    running = await startHost({ dir, port: 0, formats: ['text'] });
-    expect(running.host.registry.resolve('notes.md')?.id).toBe('text');
-    expect(everything.conflicts).toEqual([]);
-    expect((await running.host.merge(ada, bo)).commit).toBe(everything.commit);
-    expect(running.host.mergeSignature).toBe(signature);
-  });
 });
-
-/** The merge signature of a host with every format on. */
-async function startSignature(dir: string): Promise<string> {
-  const other = await startHost({ dir, port: 0 });
-  try {
-    return other.host.mergeSignature;
-  } finally {
-    await other.close();
-  }
-}
 
 describe('merges that keep what was not theirs to change (0066)', () => {
   const opts = (dir: string, keeps: Map<string, string | null>) => ({

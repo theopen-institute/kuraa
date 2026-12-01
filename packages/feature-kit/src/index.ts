@@ -48,7 +48,7 @@ export type {
  */
 export const FEATURE_API_VERSION = 2;
 /** The feature contract's minor version (FEATURE_API_VERSION is its major). */
-export const FEATURE_API_MINOR = 0;
+export const FEATURE_API_MINOR = 1;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
@@ -119,9 +119,9 @@ export interface FeatureStatus {
   id: string;
   label: string;
   description: string;
-  /** On for this workspace here: the host has it on, and the workspace too. */
+  /** On for this workspace here: the host has it, and the workspace has it on. */
   on: boolean;
-  /** The host has it on (its operator's choice). */
+  /** The host has it: always, as only what it has is listed (since 0201 no host turns one off; kept for components that read it). */
   host: boolean;
   /** The workspace has it on (.kuraa/features.json). */
   workspace: boolean;

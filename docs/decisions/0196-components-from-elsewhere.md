@@ -93,6 +93,11 @@ citation styles, keymaps. These are the contribution points of the core. Setting
 each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
 shorthands that make such a contribution.
 
+> Revised by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, designed, not built):
+> Settings › Components is divided first by who decides, **Host**, **Workspace** and **You**, and the kinds a
+> component contributes are subheadings within each, shown where some component brings one. A component's
+> settings at each tier are in that tier's tab; what one tier lacks is said in another's as a note.
+
 What a component may be trusted with follows from what it contains:
 
 - **Declarative** (data only: a theme now; templates, citation styles, keymaps later). Checked

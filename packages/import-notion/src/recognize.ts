@@ -1,13 +1,16 @@
 // A Notion export, recognised among what is dropped or chosen in Import's
 // dialog (0194): its .zip (a large one a .zip of .zips, each unpacked here), its
-// folder unpacked, or one page's .html. What is sent is everything in it but
-// the workspace's list of pages and a Mac's leavings, without the folder
-// `Export-<uuid>/` it may all be in. A Markdown & CSV export is refused, saying
-// to export as HTML: only HTML says what kind each database property is.
+// folder unpacked, or one page's .html or .md. What is sent is everything in it
+// but the workspace's list of pages and a Mac's leavings, without the folder
+// `Export-<uuid>/` it may all be in. Its HTML and its Markdown & CSV (0200)
+// alike.
 import { unzipSync } from 'fflate';
 import type { ImportSource, Offered, Recognized, SourceEntry } from '@kuraa/import/contract';
-import { dirName, exportKind, extName, isExportName, isLeftover, isPage, stripId, withoutExportRoot } from './export.js';
+import { dirName, exportKind, extName, isExportName, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
 import { S } from './strings.js';
+
+/** A page of either export: an .html or .md named with its id. */
+const isAnyPage = (p: string) => isPage(p) || (extName(p) === '.md' && notionId(p) !== null);
 
 /** The .zips an export of a large workspace comes as, at its top (`Export-<uuid>-Part-1.zip`), unpacked into their files. */
 async function unpackParts(entries: SourceEntry[]): Promise<SourceEntry[]> {
@@ -22,18 +25,16 @@ async function unpackParts(entries: SourceEntry[]): Promise<SourceEntry[]> {
 }
 
 export async function recognizeNotion(offered: Offered): Promise<Recognized | null> {
-  // A single file: one page's .html.
-  if (offered.from === 'file' && !isPage(offered.entries[0]?.path ?? '')) return null;
+  // A single file: one page's .html or .md.
+  if (offered.from === 'file' && !isAnyPage(offered.entries[0]?.path ?? '')) return null;
   const entries = await unpackParts(offered.entries);
   const unrooted = withoutExportRoot(entries.map((e) => e.path));
   const files = entries
     .map((e) => ({ ...e, path: unrooted(e.path) }))
     .filter((e) => !isLeftover(e.path));
-  const kind = exportKind(files.map((f) => f.path));
-  if (kind === 'markdown') return { problem: S.markdownExport };
-  if (kind !== 'html') return null;
+  if (!exportKind(files.map((f) => f.path))) return null;
   // Named by its one page at the top, where there is one; else as chosen, unless that is the export's own name.
-  const top = files.filter((f) => !f.path.includes('/') && isPage(f.path));
+  const top = files.filter((f) => !f.path.includes('/') && isAnyPage(f.path));
   const name = top.length === 1 ? stripId(top[0]!.path) : isExportName(offered.name) ? S.workspace : offered.name;
   return { name, files };
 }
@@ -42,6 +43,6 @@ export const notionSource: ImportSource = {
   label: S.label,
   about: S.about,
   hint: S.hint,
-  accept: ['.zip', '.html'],
+  accept: ['.zip', '.html', '.md'],
   recognize: recognizeNotion,
 };

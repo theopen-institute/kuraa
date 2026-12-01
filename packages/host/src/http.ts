@@ -181,7 +181,8 @@ const workspaceRoutes: Route[] = [
     named: host.sharedName !== null,
     branch: await host.git.branch(),
     head: await host.git.head(),
-    types: host.registry.all().map((t) => ({ id: t.id, label: t.label, version: t.version })),
+    // The formats on: document types, then shown types (0198).
+    types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
     run: await host.runner.describe(),
   })),
 
@@ -1046,7 +1047,7 @@ const peerRoutes: Route[] = [
 const FEATURE_IN_PATH = '([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)';
 const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
-  route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status() })),
+  route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status(), missing: host.features.missing() })),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
   route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
   // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).

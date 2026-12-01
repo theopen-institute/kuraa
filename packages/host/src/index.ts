@@ -8,7 +8,7 @@ export { HttpError } from './errors.js';
 export { gitProblem, gitVersion, useGit, useGitFolder } from './git.js';
 export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
-export { defaultDataDir, type RunOptions, type RunDescription } from './runner.js';
+export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */

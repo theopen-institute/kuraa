@@ -56,14 +56,23 @@ describe('settings', () => {
       ...DEFAULT_SETTINGS,
       memory: '6g', cpus: '1.5', disk: '500m', allowWrite: true, allowNetwork: true, allowInstalls: false,
       dataDir: '/data', environment: 'podman',
-      formats: ['pandoc-markdown', 'text'], bootstrap: ['node.example.org:49737', 'node.example.org:49737'],
+      bootstrap: ['node.example.org:49737', 'node.example.org:49737'],
       saveSeconds: '0.5', versionSeconds: 60,
     }, true);
     expect(s).toMatchObject({
       memory: '6g', cpus: 1.5, disk: '500m', allowWrite: true, allowNetwork: true, allowInstalls: false,
       dataDir: '/data', environment: 'podman',
-      formats: ['pandoc-markdown', 'text'], bootstrap: ['node.example.org:49737'], saveSeconds: 0.5, versionSeconds: 60,
+      bootstrap: ['node.example.org:49737'], saveSeconds: 0.5, versionSeconds: 60,
     });
+  });
+
+  it('keep no list of formats or features on (0201): one from before is read, or saved, without it', () => {
+    for (const strict of [true, false]) {
+      const s = settingsFrom({ memory: '2g', formats: ['text'], features: ['search'] }, strict);
+      expect(s).toEqual({ ...DEFAULT_SETTINGS, memory: '2g' });
+      expect(s).not.toHaveProperty('formats');
+      expect(s).not.toHaveProperty('features');
+    }
   });
 
   it('read empty fields as the defaults', () => {
@@ -78,7 +87,6 @@ describe('settings', () => {
     expect(() => settingsFrom({ cpus: 0 }, true)).toThrow(/at least 0.1/);
     expect(() => settingsFrom({ bootstrap: ['https://node.example.org'] }, true)).toThrow(/host:port/);
     expect(() => settingsFrom({ relays: ['not-a-key'] }, true)).toThrow(/relay's key/);
-    expect(() => settingsFrom({ formats: [] }, true)).toThrow(/at least one kind/);
     expect(() => settingsFrom({ versionSeconds: 0 }, true)).toThrow(/Saving a version/);
     expect(() => settingsFrom({ workspaces: 'Documents/kuraa' }, true)).toThrow(/whole path/);
     expect(() => settingsFrom({ dataDir: 'data' }, true)).toThrow(/whole path/);
@@ -95,7 +103,6 @@ describe('settings', () => {
     [{ workspaces: './w' }, "The folder for new workspaces should be a whole path, starting from the top of the computer's folders, not “./w”.", { workspaces: null }],
     [{ bootstrap: ['a.b:1', 'a.b:99999'] }, '“a.b:99999” is not an address; write it as host:port, such as node.example.org:49737.', { bootstrap: ['a.b:1'] }],
     [{ relays: ['f'.repeat(63)] }, `“${'f'.repeat(63)}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`, { relays: [] }],
-    [{ formats: ['', ' '] }, 'Turn on at least one kind of document.', { formats: null }],
   ];
   it.each(wrong)('%j: refused saying so when saved, the default when read', (given, message, lenient) => {
     expect(() => settingsFrom(given, true)).toThrow(message);
@@ -108,8 +115,6 @@ describe('settings', () => {
     [{ allowInstalls: 0 }, { allowInstalls: true }],
     [{ environment: 3 }, { environment: null }],
     [{ rImages: 'x' }, { rImages: [] }],
-    [{ features: [] }, { features: [] }],
-    [{ features: 'search' }, { features: null }],
     [{ cpus: 'many' }, { cpus: null }],
     [{ memory: ['4g'] }, { memory: null }],
     [{ relays: ['AB'.repeat(32), 'ab'.repeat(32)] }, { relays: ['ab'.repeat(32)] }],
@@ -119,8 +124,8 @@ describe('settings', () => {
   });
 
   it('pass over, when read from disk, what is wrong', () => {
-    expect(settingsFrom({ memory: 'lots', cpus: -1, bootstrap: ['nope', 'a.b:1'], relays: ['nope', 'AB'.repeat(32)], formats: [], workspaces: 'relative' })).toMatchObject({
-      memory: null, cpus: null, bootstrap: ['a.b:1'], relays: ['ab'.repeat(32)], formats: null, workspaces: null,
+    expect(settingsFrom({ memory: 'lots', cpus: -1, bootstrap: ['nope', 'a.b:1'], relays: ['nope', 'AB'.repeat(32)], workspaces: 'relative' })).toMatchObject({
+      memory: null, cpus: null, bootstrap: ['a.b:1'], relays: ['ab'.repeat(32)], workspaces: null,
     });
   });
 
@@ -129,10 +134,10 @@ describe('settings', () => {
     expect(new SettingsStore(file).current).toEqual(DEFAULT_SETTINGS);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, JSON.stringify({ memory: 'lots', allowWrite: true, runCode: false }));
-    const store = new SettingsStore(file, { runCode: true, formats: ['text'] });
+    const store = new SettingsStore(file, { runCode: true, allowNetwork: true });
     expect(store.saved).toMatchObject({ memory: null, allowWrite: true, runCode: false });
-    expect(store.current).toMatchObject({ allowWrite: true, runCode: true, formats: ['text'] });
-    expect(store.fromFlags.sort()).toEqual(['formats', 'runCode']);
+    expect(store.current).toMatchObject({ allowWrite: true, runCode: true, allowNetwork: true });
+    expect(store.fromFlags.sort()).toEqual(['allowNetwork', 'runCode']);
     await expect(store.save({ ...store.saved, memory: 'lots' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('memory limit') });
     // Nothing is kept from a refused save.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: 'lots' });
@@ -179,14 +184,13 @@ describe('settings', () => {
   });
 
   it('become host options, with what only flags set kept apart', () => {
-    const o = fromSettings({ ...DEFAULT_SETTINGS, runCode: true, environment: 'gone', memory: '2g', saveSeconds: 0.5, formats: ['text', 'old'], bootstrap: ['a.b:1'] }, {
+    const o = fromSettings({ ...DEFAULT_SETTINGS, runCode: true, environment: 'gone', memory: '2g', saveSeconds: 0.5, bootstrap: ['a.b:1'] }, {
       run: { components: ['x'], allowUnsandboxed: true, options: { podman: { podman: '/p' } } },
       timings: { flushMs: 50 },
       environments: ['podman'],
-      formats: ['text', 'pandoc-markdown'],
     });
     expect(o.run).toMatchObject({ engines: ['r'], environment: undefined, memory: '2g', allowInstalls: true, components: ['x'], allowUnsandboxed: true, options: { podman: { podman: '/p' }, r: { images: [] } } });
-    expect(o.formats).toEqual(['text']);
+    expect(o).not.toHaveProperty('formats');
     expect(o.timings).toEqual({ flushMs: 50 });
     expect(o.peers).toEqual({ bootstrap: ['a.b:1'] });
     expect(fromSettings({ ...DEFAULT_SETTINGS, relays: ['ab'.repeat(32)] }).peers).toEqual({ relays: ['ab'.repeat(32)] });
@@ -260,6 +264,7 @@ describe('a hub’s settings', () => {
 
     const elsewhere = join(root, '..', 'elsewhere');
     const res = await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...DEFAULT_SETTINGS, formats: ['pandoc-markdown', 'text'], workspaces: elsewhere }) });
+    // `formats` from an app from before 0201 is passed over: every format the host has stays on.
     expect(res.status).toBe(200);
     // Committed while closing.
     expect(versions()).toBe(before + 1);
@@ -267,7 +272,7 @@ describe('a hub’s settings', () => {
     // Reopened with the new settings, at the same address and with the same access code.
     expect(h.url).toBe(url);
     expect(h.hub.token).toBe(token);
-    expect(await types()).not.toContain('rmarkdown');
+    expect(await types()).toContain('rmarkdown');
     // New workspaces go in the new folder; the list is kept.
     expect(h.hub.root).toBe(resolve(elsewhere));
     const next = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Later' }) })).json()) as { workspace: { path: string } };

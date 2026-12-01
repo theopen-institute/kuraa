@@ -4,8 +4,12 @@
 // folders), or kept whole. A part's heading is its document's title; the
 // headings below it move up a level, as a document's own headings go below its
 // title (0093). What comes before the first heading is a document of its own.
+// A Word document's comments (0199) go with the document their words are in,
+// as comments on those words; one on a heading a document is titled by, on
+// the whole document.
 import { parse } from 'yaml';
-import type { PlannedDocument, PlannedFolder } from './plan.js';
+import type { ImportedComment, PlannedDocument, PlannedFolder } from './plan.js';
+import { quoteAt } from './quote.js';
 
 export type Split = 'chapters' | 'sections' | 'none';
 
@@ -43,9 +47,49 @@ const metaText = (v: unknown): string | null => {
   return null;
 };
 
-interface Part { level: number; title: string; lines: string[] }
+/** Where a comment is, as the host's convert marks it (0199): `⟦c:ID⟧` before its words, `⟦/c:ID⟧` after. */
+const MARKS = /⟦(\/?)c:([^⟧\s]+)⟧/g;
+/** The comments a text's marks begin. */
+const startsIn = (s: string) => [...s.matchAll(MARKS)].filter((m) => !m[1]).map((m) => m[2]!);
 
-/** The text's parts, at each heading of `levels` or above, outside fenced code. */
+/** A comment the host's convert found in a Word document (0199). */
+export interface WordComment {
+  id: string;
+  body: string;
+  author: string | null;
+  date: string | null;
+}
+
+/**
+ * A document's text without its comments' marks, and the comments they began: each quoting the words between its
+ * marks, or on the whole document where it has none (on no words, or ending elsewhere).
+ */
+export function anchorComments(text: string, comments: ReadonlyMap<string, WordComment>): { text: string; comments: ImportedComment[]; found: Set<string> } {
+  const starts = new Map<string, number>();
+  const ends = new Map<string, number>();
+  let out = '';
+  let last = 0;
+  for (const m of text.matchAll(MARKS)) {
+    out += text.slice(last, m.index);
+    last = m.index! + m[0].length;
+    (m[1] ? ends : starts).set(m[2]!, out.length);
+  }
+  out += text.slice(last);
+  const found = new Set<string>();
+  const made: ImportedComment[] = [];
+  for (const [id, from] of starts) {
+    const c = comments.get(id);
+    if (!c) continue;
+    const to = ends.get(id);
+    found.add(id);
+    made.push({ body: c.body, author: c.author, date: c.date, quote: to !== undefined && to >= from ? quoteAt(out, from, to) : null, source: 'Word' });
+  }
+  return { text: out, comments: made, found };
+}
+
+interface Part { level: number; title: string; lines: string[]; marks: string[] }
+
+/** The text's parts, at each heading of `levels` or above, outside fenced code; a heading's comments' marks taken out of its title. */
 function parts(body: string, deepest: number): { before: string[]; parts: Part[] } {
   const before: string[] = [];
   const out: Part[] = [];
@@ -54,7 +98,7 @@ function parts(body: string, deepest: number): { before: string[]; parts: Part[]
     const f = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (f && (!fence || (f[0] === fence[0] && f.length >= fence.length))) fence = fence ? null : f;
     const h = fence || f ? null : HEADING.exec(line);
-    if (h && h[1]!.length <= deepest) out.push({ level: h[1]!.length, title: plainTitle(h[2]!) || 'Untitled', lines: [] });
+    if (h && h[1]!.length <= deepest) out.push({ level: h[1]!.length, title: plainTitle(h[2]!.replace(MARKS, '')) || 'Untitled', lines: [], marks: startsIn(h[2]!) });
     else (out.at(-1)?.lines ?? before).push(line);
   }
   return { before, parts: out };
@@ -130,22 +174,32 @@ function marked(text: string): string[] {
 
 /**
  * The folder an imported file makes: named by its title (its own, or `name`),
- * its title and author kept for Compile; its documents as `split` says.
+ * its title and author kept for Compile; its documents as `split` says; its
+ * comments (0199, marked in the Markdown) on them.
  */
-export function planWord(markdown: string, name: string, split: Split, media: { name: string; bytes: Uint8Array }[]): PlannedFolder {
+export function planWord(markdown: string, name: string, split: Split, media: { name: string; bytes: Uint8Array }[], comments: readonly WordComment[] = []): PlannedFolder {
   const { meta, body: whole } = splitHeader(markdown);
   const title = metaText(meta.title) ?? name;
   const author = metaText(meta.author);
   const folder: PlannedFolder = { kind: 'folder', title, items: [], compile: { title, ...(author ? { author } : {}) } };
   const documents: PlannedDocument[] = [];
-  const doc = (t: string | null, text: string, fallback?: string): PlannedDocument => {
+  /** Comments on a heading a document is titled by: on that whole document. */
+  const onWhole = new Map<PlannedDocument, string[]>();
+  let pending: string[] = [];
+  const doc = (t: string | null, text: string, fallback?: string, marks: string[] = []): PlannedDocument => {
     const d: PlannedDocument = { kind: 'document', title: t, ...(fallback ? { name: fallback } : {}), body: text, media };
     documents.push(d);
+    onWhole.set(d, [...pending, ...marks]);
+    pending = [];
     return d;
+  };
+  const done = () => {
+    withComments(documents, comments, onWhole);
+    return folder;
   };
   if (split === 'none') {
     folder.items.push(doc(title, whole.trim()));
-    return folder;
+    return done();
   }
   // Its notes apart, each to go with the document that marks it (giveNotes).
   const { text: body, notes } = takeNotes(whole);
@@ -153,7 +207,7 @@ export function planWord(markdown: string, name: string, split: Split, media: { 
   // No headings to split at: one document.
   if (!found.length) {
     folder.items.push(doc(title, whole.trim()));
-    return folder;
+    return done();
   }
   // What comes before the first heading: a document of its own, untitled where the book's title stands for it.
   if (trimmed(before)) folder.items.push(doc(null, trimmed(before), title));
@@ -163,12 +217,35 @@ export function planWord(markdown: string, name: string, split: Split, media: { 
       // A chapter: a folder (its name its heading), what it says before its first section a document without a title of its own.
       chapter = { kind: 'folder', title: p.title, items: [] };
       folder.items.push(chapter);
+      // Comments on the chapter's heading: on the first document in it.
+      pending.push(...p.marks);
       if (trimmed(p.lines)) chapter.items.push(doc(null, headingsUp(trimmed(p.lines), 2), p.title));
       continue;
     }
-    const d = doc(p.title, headingsUp(trimmed(p.lines), p.level));
+    const d = doc(p.title, headingsUp(trimmed(p.lines), p.level), undefined, p.marks);
     (chapter ?? folder).items.push(d);
   }
+  if (pending.length && documents.length) onWhole.get(documents.at(-1)!)!.push(...pending);
   giveNotes(documents, notes);
-  return folder;
+  return done();
+}
+
+/** Each document given the comments whose marks are in it (its text without them); any found nowhere, the first's, on the whole of it. */
+function withComments(documents: PlannedDocument[], comments: readonly WordComment[], onWhole: Map<PlannedDocument, string[]>): void {
+  if (!comments.length) return;
+  const byId = new Map(comments.map((c) => [c.id, c]));
+  const placed = new Set<string>();
+  const whole = (c: WordComment): ImportedComment => ({ body: c.body, author: c.author, date: c.date, quote: null, source: 'Word' });
+  for (const d of documents) {
+    const r = anchorComments(d.body, byId);
+    d.body = r.text;
+    // A comment's start is in one place only: a heading (taken out of its words) or a text.
+    const onIt = (onWhole.get(d) ?? []).filter((id) => byId.has(id) && !placed.has(id));
+    for (const id of [...onIt, ...r.found]) placed.add(id);
+    const mine = [...onIt.map((id) => whole(byId.get(id)!)), ...r.comments];
+    if (mine.length) d.comments = [...(d.comments ?? []), ...mine];
+  }
+  const nowhere = comments.filter((c) => !placed.has(c.id));
+  const first = documents[0];
+  if (first && nowhere.length) first.comments = [...nowhere.map(whole), ...(first.comments ?? [])];
 }

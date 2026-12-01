@@ -32,10 +32,11 @@ export function isoDate(s: string | null): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
-/** A comment as an annotation of the importer's (0082), saying it came from Scrivener. */
+/** A comment as an annotation of the importer's (0082), saying what it came from (Scrivener, Word: 0199). */
 function commentItem(c: ImportedComment, docName: string, by: Importer, now: string): Item {
   const when = isoDate(c.date) ?? now;
-  const value = c.author && c.author !== by.name ? `${c.body}\n\n— ${c.author}, in Scrivener` : c.body;
+  const source = c.source ?? 'Scrivener';
+  const value = c.author && c.author !== by.name ? `${c.body}\n\n— ${c.author}, in ${source}` : c.body;
   return {
     id: `urn:uuid:${globalThis.crypto.randomUUID()}`,
     type: 'Annotation',
@@ -45,7 +46,7 @@ function commentItem(c: ImportedComment, docName: string, by: Importer, now: str
     creator: { id: `urn:kuraa:person:${by.id}`, type: 'Person', name: by.name },
     body: { type: 'TextualBody', value, format: 'text/markdown', purpose: 'commenting' },
     target: c.quote ? { source: `../${docName}`, selector: [{ type: 'TextQuoteSelector', exact: c.quote.exact, prefix: c.quote.prefix, suffix: c.quote.suffix }] } : `../${docName}`,
-    generator: { type: 'Software', name: 'Scrivener' },
+    generator: { type: 'Software', name: source },
   };
 }
 

@@ -8,6 +8,7 @@ import { compileClient } from '@kuraa/compile/client';
 import { compositionClient } from '@kuraa/composition/client';
 import { importClient } from '@kuraa/import/client';
 import { notionImportClient } from '@kuraa/import-notion/client';
+import { obsidianImportClient } from '@kuraa/import-obsidian/client';
 import { sidebarClient } from '@kuraa/sidebar/client';
 import { outlineClient } from '@kuraa/outline/client';
 import { previewClient } from '@kuraa/preview/client';
@@ -30,6 +31,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   composition: compositionClient,
   import: importClient,
   'import-notion': notionImportClient,
+  'import-obsidian': obsidianImportClient,
   preview: previewClient,
   search: searchClient,
   quickopen: quickOpenClient,

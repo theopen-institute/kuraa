@@ -6,7 +6,7 @@ import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, on
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { TypeRegistry, workspacePath } from '@kuraa/kernel';
+import { isShownType, TypeRegistry, workspacePath, type ShownType } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { documentHeader } from './header.js';
@@ -59,7 +59,7 @@ import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startTheme } from './theme.js';
 
-const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
+const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
 /** The file this tab had open, per workspace, before the main area had panes: opened as the first tab, once. */
 const OPEN_KEY = 'kuraa:open-file';
@@ -70,8 +70,13 @@ const LAYOUT_KEY = 'kuraa:layout';
 // as they are: never proxied by Vue.
 const registry = computed(() => {
   const r = new TypeRegistry();
-  for (const t of props.types) r.register(t);
+  for (const t of props.types) if (!isShownType(t)) r.register(t);
   return markRaw(r);
+});
+/** The shown types (0198: a PDF) that are on at the host and that this client has a view for. */
+const shownTypes = computed(() => {
+  const on = workspace.value?.types.map((t) => t.id);
+  return props.types.filter((t): t is ShownType => isShownType(t) && !!props.views[t.id] && (!on || on.includes(t.id)));
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
@@ -482,7 +487,8 @@ const navApp: NavigationApp = {
     else void refreshTree().then(() => select(p, { in: how?.in }));
   },
   openConflicts: (p) => showConflicts(p),
-  prefetch: (p, now) => prefetcher.prefetch(api.value, p, path.value, now),
+  // A file shown as it is (0198) has no room to get ready.
+  prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
   rename: (p) => fileActions.value?.rename(p),
@@ -493,7 +499,7 @@ const navApp: NavigationApp = {
   sortByName: (folder) => void fileActions.value?.sortByName(folder),
   marks: (p) => fh.fileMarks(p),
   fileMenu: (p, at) => fileActions.value?.fileMenu(p, at),
-  icon: (f) => (f.type ? hostRegistry.value.get(f.type)?.icon?.(f.path) : undefined),
+  icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
   showFolder: (folder, key, how) => showFolder(folder, key, how?.in),
   shownFolder: () => (shownFolderView.value && !shownFolderView.value.paths ? shownFolderView.value.folder : null),
   showFiles: (paths, key, how) => showFiles(paths, key, how?.in),
@@ -1649,6 +1655,24 @@ watch([layout, drafts], keepLayout);
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
 /** What a file is called: its title, or its filename. */
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
+/** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
+const shownAt = (p: string | null): ShownType | undefined => {
+  const id = fileAt(p)?.type;
+  return id ? shownTypes.value.find((t) => t.id === id) : undefined;
+};
+/** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
+const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
+function shownMountOf(p: string, t: ShownType) {
+  const key = `${api.value.baseUrl}|${t.id}|${p}`;
+  let m = shownMounts.get(key);
+  if (!m) {
+    const view = props.views[t.id]!;
+    const host = api.value;
+    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    shownMounts.set(key, m);
+  }
+  return m;
+}
 /** A file's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const typeAt = (p: string | null) => {
   const id = fileAt(p)?.type ?? (p && drafts.value.has(p) ? hostRegistry.value.resolve(p)?.id ?? null : null);
@@ -1970,12 +1994,15 @@ const paneViews = computed(() => groupIds.value.map((id) => {
   const tab = tabOf(id);
   const p = tab?.kind === 'file' ? tab.path : null;
   const type = typeAt(p);
+  const shown = type ? undefined : shownAt(p);
   const pane = paneOf(id);
   return {
     id,
     tab,
     path: p,
     type,
+    shown,
+    shownMount: shown && p ? shownMountOf(p, shown) : null,
     pane,
     active: id === layout.value.active,
     known: !!fileAt(p),
@@ -2149,7 +2176,11 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
               </div>
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
-              <div v-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
+              <!-- A file shown as it is (0198: a PDF), by its format's view. -->
+              <div v-if="v.path && v.shownMount && !editingSettings" class="shown-file-pane">
+                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
+              </div>
+              <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
               <template v-if="v.mismatch && v.type">
                 <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
                 <details class="banner-details">

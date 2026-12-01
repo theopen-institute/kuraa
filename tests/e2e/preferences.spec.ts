@@ -31,7 +31,7 @@ async function yourWorkspaces(): Promise<{ hub: RunningHub; app: string }> {
   return { hub, app };
 }
 
-test('Settings in the browser: a wrong value refused, a kind of document turned off, applied on closing', async ({ page }) => {
+test('Settings in the browser: a wrong value refused, no kind of document turned off (0201), applied on closing', async ({ page }) => {
   const { hub, app } = await yourWorkspaces();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -45,7 +45,8 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     await expect(page.getByTestId('settings-scope')).toContainText('Applies to everyone using this host, in every workspace on it');
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
-    // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083).
+    // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083);
+    // no format or feature is turned off for the host (0201).
     const switches = page.getByTestId('preferences-components');
     await expect(switches).toBeHidden();
     // Beneath it in the list, how many there are at the highest level its owner switches them at: the host (0095).
@@ -54,16 +55,18 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     // Behind its (?), shown on pointing (0152, 0160).
     await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('decided as it starts');
-    await expect(switches.getByTestId('components-formats').getByTestId('pref-format-rmarkdown')).toBeChecked();
+    await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
+    await expect(switches.getByTestId('column:host')).toHaveCount(0);
     // One kind at a time, a tab each (0104); the arrow keys move between them.
     await page.getByTestId('kind:formats').press('ArrowRight');
     await expect(page.getByTestId('kind:features')).toBeFocused();
     await expect(page.getByTestId('kind:features')).toHaveAttribute('aria-selected', 'true');
-    // Its owner's columns (0105): This computer and Workspace; no You (hiding one for yourself, on your own host, is turning it off).
-    await expect(page.getByTestId('column:host')).toHaveText(/This computer/);
+    // Its owner's columns for features (0201): Workspace and You, as anyone's; no Host column.
+    await expect(page.getByTestId('column:host')).toHaveCount(0);
     await expect(page.getByTestId('column:workspace')).toBeVisible();
-    await expect(page.getByTestId('column:you')).toHaveCount(0);
+    await expect(page.getByTestId('column:you')).toBeVisible();
     await page.getByTestId('kind:engines').click();
+    await expect(page.getByTestId('column:host')).toHaveText(/This computer/);
     await expect(switches.getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
     await expect(switches.getByTestId('pref-environments')).not.toBeEmpty();
     await page.getByTestId('settings-tab-host').click();
@@ -82,11 +85,6 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     expect(existsSync(join(app, 'settings.json'))).toBe(false);
 
     await prefs.getByTestId('pref-memory').fill('3g');
-    // A component switched in Components, applied with Host's settings, together, as the window closes.
-    await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('kind:formats').click();
-    await switches.getByTestId('pref-format-rmarkdown').uncheck();
-    await page.getByTestId('settings-tab-host').click();
     // A relay to connect through, named by its key (kuraa-host relay prints it).
     await prefs.getByTestId('pref-network-advanced').locator('summary').click();
     await prefs.getByTestId('pref-relays').fill('ab'.repeat(32));
@@ -95,22 +93,12 @@ test('Settings in the browser: a wrong value refused, a kind of document turned 
     await page.getByTestId('settings-close').click();
     await reloaded;
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
-    expect(JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8'))).toMatchObject({ memory: '3g', relays: ['ab'.repeat(32)], formats: expect.not.arrayContaining(['rmarkdown']) });
-
-    // R Markdown is off now, and the file opens as plain text.
-    await openSettings(page);
-    await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('kind:formats').click();
-    await expect(page.getByTestId('pref-format-rmarkdown')).not.toBeChecked();
-    await expect(page.getByTestId('pref-format-pandoc-markdown')).toBeChecked();
-    await page.keyboard.press('Escape');
+    const kept = JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>;
+    expect(kept).toMatchObject({ memory: '3g', relays: ['ab'.repeat(32)] });
+    expect(kept).not.toHaveProperty('formats');
 
     // Kept: the dialog opens with them, from the keyboard too (⌥⌘, as in the desktop app).
     await page.keyboard.press('ControlOrMeta+Alt+Comma');
-    await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('kind:formats').click();
-    await expect(switches.getByTestId('pref-format-rmarkdown')).not.toBeChecked();
     await page.getByTestId('settings-tab-host').click();
     await prefs.getByTestId('pref-run-advanced').locator('summary').click();
     await expect(prefs.getByTestId('pref-memory')).toHaveValue('3g');

@@ -168,13 +168,13 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <h3 class="muted">{{ S.narrowBy }}</h3>
       <ul>
         <li v-for="sg in narrowing" :key="sg.label">
-          <button type="button" :title="sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+          <button type="button" :title="sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label search-suggest-key">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
         </li>
       </ul>
     </section>
     <ul v-if="suggestions.length" class="search-suggest" :aria-label="S.suggestions" data-testid="search-suggestions">
       <li v-for="sg in suggestions" :key="sg.label">
-        <button type="button" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+        <button type="button" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label" :class="{ 'search-suggest-key': sg.label.endsWith(':') }">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
       </li>
     </ul>
     <div v-if="query.trim()" class="search-bar">
@@ -245,7 +245,9 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-suggest h3 { margin: 4px 6px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .search-suggest button { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
 .search-suggest button:hover, .search-suggest button:focus-visible { background: var(--selected); }
-.search-suggest-label { font-family: var(--font-mono, ui-monospace, monospace); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-suggest-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A key as it is typed (`status:`); a value as written. */
+.search-suggest-key { font-family: var(--font-mono, ui-monospace, monospace); }
 .search-narrow { border-bottom: 0; overflow: auto; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }

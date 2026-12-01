@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 2;
+export const RUN_API_MINOR = 3;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -460,6 +460,45 @@ end
 `;
 }
 
+/**
+ * A block's drawing, for a render (0196, step 12): the block's language (its first class, lowercase) and its text, as
+ * renderDrawingText has it, and the drawing, an SVG file in the render's scratch (relative to it: `drawings/….svg`).
+ */
+export interface RenderDrawing {
+  language: string;
+  text: string;
+  file: string;
+}
+
+/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end. */
+export const renderDrawingText = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+
+/**
+ * Drawings (RenderDrawing), as a pandoc Lua filter that does what pandoc.wasm's render does with them: for renderers
+ * whose pandoc runs elsewhere (R Markdown, through rmarkdown). The render's scratch, where the drawings are, is the
+ * environment's `KURAA_SCRATCH` as that pandoc sees it (its working folder, without it). A code block of a language
+ * and text given is the drawing, as an image in a paragraph of its own.
+ */
+export function drawingsLuaFilter(drawings: RenderDrawing[]): string {
+  const entries = drawings.map((d) => `  [${luaString(`${d.language}\n${d.text}`)}] = ${luaString(d.file)},`);
+  return `-- Blocks drawn by block renderers, kept by Kuraa for this render (0196, step 12).
+local drawings = {
+${entries.join('\n')}
+}
+local scratch = os.getenv('KURAA_SCRATCH')
+
+function CodeBlock(el)
+  local language = el.classes[1]
+  if not language then return nil end
+  local text = el.text:gsub('\\r\\n?', '\\n'):gsub('%s+$', '')
+  local file = drawings[language:lower() .. '\\n' .. text]
+  if not file then return nil end
+  if scratch and scratch ~= '' then file = scratch:gsub('/$', '') .. '/' .. file end
+  return pandoc.Para({ pandoc.Image({}, file, '', { class = 'kuraa-drawing' }) })
+end
+`;
+}
+
 export interface RenderRequest {
   /**
    * The document, on the host: inside the workspace, or, joined from several
@@ -476,6 +515,12 @@ export interface RenderRequest {
   resources?: string[];
   /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
   links?: RenderLinks;
+  /**
+   * Blocks drawn by block renderers (0196, step 12): each fenced block of the language whose text is the one given
+   * (renderDrawingText: its lines' ends `\n`, nothing blank at its end) shown as the drawing in place of the block,
+   * an image. A renderer that cannot leaves the blocks as text. @since 1.3
+   */
+  drawings?: RenderDrawing[];
   /**
    * Bibliographies on the host (inside the workspace) read besides those the
    * document's header names (0195: the workspace's own, where it has one).

@@ -1,0 +1,143 @@
+// Blocks drawn by block renderers in the editor (0196, §8, step 12). The page has Kuraa's own renderers (Mermaid) and
+// those of components' client halves; a fenced block whose language one claims is drawn by it, what it draws checked
+// before it is shown (`@kuraa/editor-kit/drawing`). Drawn in the person's scheme and theme to show; and, for renders,
+// in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
+// keeps), so that an export or Preview shows the block as it is drawn here.
+import { blockLanguage, drawingText, BLOCK_API_MINOR, BLOCK_API_VERSION, type BlockRenderer, type BlockRenderOptions } from '@kuraa/editor-kit';
+import { checkDrawing } from '@kuraa/editor-kit/drawing';
+import { mermaidRenderer } from '@kuraa/blocks-mermaid';
+import { keptTheme, onThemeShown, shownTheme } from './theme.js';
+
+/** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */
+export type Drawn = { svg: string } | { error: string };
+
+/** What the page sends the host to keep. */
+export interface KeptDrawing {
+  language: string;
+  text: string;
+  renderer: string;
+  version: string;
+  svg: string;
+}
+
+const renderers: BlockRenderer[] = [mermaidRenderer];
+const changed = new Set<() => void>();
+
+/** The renderers the page has: Kuraa's own, then components'. */
+export const blockRenderers = (): readonly BlockRenderer[] => renderers;
+
+/**
+ * A component's renderer, where the page serves its contract's version (else said, and left out); one claiming a
+ * language another has claimed already is left out too, saying so: the first keeps it.
+ */
+export function addBlockRenderer(r: BlockRenderer, from: string): void {
+  const minor = r.apiMinor ?? 0;
+  if (r.apiVersion !== BLOCK_API_VERSION || minor > BLOCK_API_MINOR) {
+    console.warn(`[kuraa] the component ${from}'s block renderer ${r.id} was written for version ${r.apiVersion}.${minor} of the block API; this page speaks ${BLOCK_API_VERSION}.${BLOCK_API_MINOR}: not used`);
+    return;
+  }
+  if (renderers.some((x) => x.id === r.id)) return;
+  const taken = r.languages.filter((l) => renderers.some((x) => x.languages.includes(l)));
+  if (taken.length) console.warn(`[kuraa] the component ${from}'s block renderer ${r.id} claims ${taken.join(', ')}, which another draws already: not for those`);
+  const own = r.languages.filter((l) => !taken.includes(l));
+  if (!own.length) return;
+  renderers.push({ ...r, languages: own });
+  for (const fn of [...changed]) fn();
+}
+
+/** Told when a renderer is added; returns how to stop. */
+export function onBlockRenderers(fn: () => void): () => void {
+  changed.add(fn);
+  return () => changed.delete(fn);
+}
+
+/**
+ * The renderer that draws a block with this info string, if one does: its first class's, or, written as a chunk
+ * (```{mermaid}), only where no engine here runs that language.
+ */
+export function rendererFor(info: string, engineRuns: (language: string) => boolean = () => false): { renderer: BlockRenderer; language: string } | null {
+  const b = blockLanguage(info);
+  if (!b) return null;
+  if (b.chunk && engineRuns(b.language)) return null;
+  const renderer = renderers.find((r) => r.languages.includes(b.language));
+  return renderer ? { renderer, language: b.language } : null;
+}
+
+/** A short hash of a string (cyrb53), for ids: not for anything kept apart by it. */
+function hash(s: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** The id a drawing's root has: one for each renderer, text and theme, so that the same block drawn twice is the same. */
+const drawingId = (r: BlockRenderer, language: string, text: string, o: Omit<BlockRenderOptions, 'id' | 'width'>) =>
+  `kd-${hash(JSON.stringify([r.id, r.version, language, text, o.scheme, o.tokens]))}`;
+
+const drawings = new Map<string, Promise<Drawn>>();
+const MAX_KEPT_HERE = 200;
+
+/** A block drawn by its renderer, checked; the same drawing once for each text and theme while the page is open. */
+export function drawBlock(r: BlockRenderer, language: string, text: string, o: Omit<BlockRenderOptions, 'id'>): Promise<Drawn> {
+  const t = drawingText(text);
+  const id = drawingId(r, language, t, o);
+  const known = drawings.get(id);
+  if (known) return known;
+  const made = (async (): Promise<Drawn> => {
+    let d;
+    try {
+      d = await r.render(t, { ...o, id });
+    } catch (e) {
+      return { error: (e as Error)?.message || String(e) };
+    }
+    if (!d || typeof d !== 'object') return { error: `${r.label} drew nothing.` };
+    if ('error' in d) return { error: String(d.error) };
+    const checked = checkDrawing(String(d.svg), id);
+    return 'problem' in checked ? { error: `What ${r.label} drew is not shown: ${checked.problem}.` } : { svg: checked.svg };
+  })();
+  drawings.set(id, made);
+  // What is drawn again as it is typed is not all kept.
+  if (drawings.size > MAX_KEPT_HERE) drawings.delete(drawings.keys().next().value!);
+  return made;
+}
+
+/** A block drawn as the person sees it now: their scheme and theme. */
+export const drawShown = (r: BlockRenderer, language: string, text: string, width: number) => drawBlock(r, language, text, { ...shownTheme(), width });
+
+/** The drawings sent to the host from this page, by what they were drawn from: each once. */
+const sent = new Set<string>();
+
+/**
+ * A block drawn for renders (Kuraa's light theme, at the width a page of text has), sent to the host to keep; once
+ * for each text while the page is open. What fails to draw is not sent: the block is rendered as its text.
+ */
+export async function keepBlock(r: BlockRenderer, language: string, text: string, send: (d: KeptDrawing) => Promise<unknown>): Promise<void> {
+  const t = drawingText(text);
+  const key = JSON.stringify([r.id, r.version, language, t]);
+  if (sent.has(key)) return;
+  sent.add(key);
+  const d = await drawBlock(r, language, t, { ...keptTheme(), width: 680 });
+  if (!('svg' in d)) return;
+  await send({ language, text: t, renderer: r.id, version: r.version, svg: d.svg }).catch((e: Error) => {
+    sent.delete(key);
+    console.warn(`[kuraa] a ${language} block's drawing was not kept for renders: ${e.message}`);
+  });
+}
+
+/** Told when the theme shown changes (the system's scheme, or the person's theme): blocks are drawn again. */
+export const onDrawingTheme = onThemeShown;
+
+/** A checked drawing as elements of the page: parsed as SVG (as it was checked), not as HTML. */
+export function drawingElement(svg: string): Element | null {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
+  return document.importNode(root, true);
+}

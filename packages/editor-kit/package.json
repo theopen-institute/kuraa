@@ -5,17 +5,32 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./drawing": "./src/drawing.ts"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./drawing": {
+        "types": "./dist/drawing.d.ts",
+        "import": "./dist/drawing.js"
+      }
     }
   },
   "scripts": {
     "build": "tsup && node ../../scripts/contract-types.mjs editor-kit"
+  },
+  "dependencies": {
+    "domhandler": "^5.0.3",
+    "htmlparser2": "^10.1.0",
+    "postcss": "^8.5.33"
   },
   "peerDependencies": {
     "prosemirror-model": "^1.25.13",

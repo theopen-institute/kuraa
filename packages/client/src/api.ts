@@ -4,6 +4,7 @@ import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
+import type { KeptDrawing } from './blockDrawings.js';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
@@ -649,6 +650,8 @@ export class HostApi {
   async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.req(`/api/themes/${encodeURIComponent(id)}/fonts/${n}`)).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
   componentClients() { return this.json<{ clients: { id: string; url: string }[] }>('/api/component-clients').then((r) => r.clients); }
+  /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */
+  keepDrawing(d: KeptDrawing) { return this.json<{ kept: boolean }>('/api/drawings', { method: 'POST', body: JSON.stringify(d) }); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */

@@ -1,5 +1,6 @@
 // Client implementations of the node view hints that document types declare.
 import type { NodeViewHint } from '@kuraa/kernel';
+import type { BlockRenderer } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
@@ -14,11 +15,18 @@ import { askText } from './ask.js';
 import { defaultBlock } from './blocks.js';
 import { APP_KEYS } from './keys.js';
 import { S } from './strings.js';
+import { drawingElement, drawShown, keepBlock, onBlockRenderers, onDrawingTheme, rendererFor, type KeptDrawing } from './blockDrawings.js';
 
 /** What node views can use besides the document: the chunk runner, when the host runs code. */
 export interface NodeViewContext {
   runner?: ChunkRunner | null;
+  /** Where a block's drawing for renders is sent to be kept (0196, step 12): the host's, where the document is one of its. */
+  keepDrawing?: ((d: KeptDrawing) => Promise<unknown>) | null;
 }
+
+/** How long typing pauses before a block is drawn again, and before what is drawn is sent to be kept. */
+const DRAW_AFTER_MS = 400;
+const KEEP_AFTER_MS = 2500;
 
 /**
  * The code blocks of each open view. Whether a view may be edited can change with nothing in the
@@ -51,6 +59,14 @@ class CodeView implements NodeView {
   private shownRun: string | null = null;
   private unsubscribe: (() => void) | null = null;
   private ticker: ReturnType<typeof setInterval> | null = null;
+  /** Its drawing, where a block renderer claims its language (0196, step 12). */
+  private drawing: HTMLElement | null = null;
+  private drawTimer: ReturnType<typeof setTimeout> | null = null;
+  private keepTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Which drawing is wanted: one that comes back after a later one was asked for is not shown. */
+  private drawTicket = 0;
+  private stopDrawing: (() => void)[] = [];
+  private keepDrawing: NodeViewContext['keepDrawing'];
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeViewHint, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
@@ -98,6 +114,7 @@ class CodeView implements NodeView {
       ],
     });
     this.dom.append(this.cm.dom);
+    if (hint.languageAttr) this.startDrawing(ctx);
     let mine = codeViews.get(view);
     if (!mine) codeViews.set(view, (mine = new Set()));
     mine.add(this);
@@ -109,6 +126,86 @@ class CodeView implements NodeView {
       this.unsubscribe = this.runner.subscribe(() => this.renderRun());
       this.renderRun();
     }
+  }
+
+  // --- Drawn (0196, step 12) ------------------------------------------------
+
+  /**
+   * A block whose language a block renderer claims is shown as its drawing, its code hidden until the block is
+   * clicked or moved into (and while what it says cannot be drawn); drawn again as it is typed, after a pause, and as
+   * the theme or the system's scheme changes. Nothing of the drawing is in the document.
+   */
+  private startDrawing(ctx: NodeViewContext): void {
+    this.keepDrawing = ctx.keepDrawing;
+    this.drawing = document.createElement('div');
+    this.drawing.className = 'code-drawing';
+    this.drawing.contentEditable = 'false';
+    this.drawing.hidden = true;
+    this.drawing.title = S.code.drawingTitle;
+    // A click on the drawing shows the code, to change it.
+    this.drawing.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.dom.classList.add('editing');
+      this.cm.focus();
+    });
+    this.dom.append(this.drawing);
+    this.dom.addEventListener('focusin', () => this.dom.classList.add('editing'));
+    this.dom.addEventListener('focusout', (e) => {
+      if (!this.dom.contains(e.relatedTarget as Node | null)) this.dom.classList.remove('editing');
+    });
+    this.stopDrawing.push(onDrawingTheme(() => this.draw()), onBlockRenderers(() => this.draw()));
+    this.draw();
+  }
+
+  /** The renderer that draws this block, and its language, if one does. */
+  private claimed() {
+    const attr = this.hint.languageAttr;
+    if (!attr) return null;
+    return rendererFor(String(this.node.attrs[attr] ?? ''), (language) => !!this.runner?.canRun(language));
+  }
+
+  private drawSoon(): void {
+    if (!this.drawing) return;
+    if (this.drawTimer) clearTimeout(this.drawTimer);
+    this.drawTimer = setTimeout(() => this.draw(), DRAW_AFTER_MS);
+  }
+
+  private draw(): void {
+    const box = this.drawing;
+    if (!box) return;
+    if (this.drawTimer) clearTimeout(this.drawTimer);
+    this.drawTimer = null;
+    const ticket = ++this.drawTicket;
+    const claim = this.claimed();
+    if (!claim) {
+      this.dom.classList.remove('drawn', 'draw-failed');
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    this.dom.classList.add('drawn');
+    box.hidden = false;
+    const text = this.node.textContent;
+    void drawShown(claim.renderer, claim.language, text, this.dom.clientWidth || 680).then((d) => {
+      if (ticket !== this.drawTicket || !this.drawing) return;
+      const el = 'svg' in d ? drawingElement(d.svg) : null;
+      if (el) {
+        box.replaceChildren(el);
+        this.dom.classList.remove('draw-failed');
+        this.keepSoon(claim.renderer, claim.language, text);
+      } else {
+        box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'out-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
+        this.dom.classList.add('draw-failed');
+      }
+    });
+  }
+
+  /** What is drawn, once typing has paused, drawn for renders and sent to be kept. */
+  private keepSoon(renderer: BlockRenderer, language: string, text: string): void {
+    const send = this.keepDrawing;
+    if (!send) return;
+    if (this.keepTimer) clearTimeout(this.keepTimer);
+    this.keepTimer = setTimeout(() => void keepBlock(renderer, language, text, send), KEEP_AFTER_MS);
   }
 
   // --- Running -------------------------------------------------------------
@@ -362,10 +459,12 @@ class CodeView implements NodeView {
 
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
+    const prev = this.node;
     this.node = node;
     this.syncEditable();
     const attr = this.hint.header?.attr || this.hint.languageAttr;
     if (this.input && attr && document.activeElement !== this.input) this.input.value = String(node.attrs[attr] ?? '');
+    if (this.drawing && (prev.textContent !== node.textContent || (attr && prev.attrs[attr] !== node.attrs[attr]))) this.drawSoon();
     if (this.updating) return true;
     const next = node.textContent;
     const cur = this.cm.state.doc.toString();
@@ -388,6 +487,10 @@ class CodeView implements NodeView {
   destroy() {
     this.unsubscribe?.();
     if (this.ticker) clearInterval(this.ticker);
+    if (this.drawTimer) clearTimeout(this.drawTimer);
+    if (this.keepTimer) clearTimeout(this.keepTimer);
+    for (const stop of this.stopDrawing) stop();
+    this.drawing = null;
     codeViews.get(this.view)?.delete(this);
     this.cm.destroy();
   }

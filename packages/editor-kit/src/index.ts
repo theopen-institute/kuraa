@@ -411,3 +411,6 @@ export type {
   MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
 } from '@kuraa/kernel';
 export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+
+// Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

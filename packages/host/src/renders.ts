@@ -26,7 +26,9 @@ import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, posix, resolve } from 'node:path';
-import { emptiedDir, emptyDir, STANDARD_FORMATS, type Renderer, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
+import { emptiedDir, emptyDir, renderDrawingText, STANDARD_FORMATS, type Renderer, type RenderDrawing, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
+import { blockLanguage } from '@kuraa/editor-kit';
+import { fencedBlocks, type Drawings } from './drawings.js';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
@@ -149,8 +151,38 @@ export class Renders {
     read(path: string, file: string): Promise<Buffer | null>;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
+    /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
+    drawings?: Drawings;
     log(m: string): void;
   }) {}
+
+  /**
+   * The drawings kept for the blocks of what is rendered, each with the name it has in scratch; and how many blocks of
+   * a language drawn here have none (not drawn since they last changed: their text, the render says).
+   */
+  private async blockDrawings(path: string, joined: CompiledBook | null): Promise<{ found: { drawing: RenderDrawing; from: string }[]; undrawn: number }> {
+    const kept = this.o.drawings;
+    if (!kept) return { found: [], undrawn: 0 };
+    const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
+    if (!text || !/^[ \t]*(`{3,}|~{3,})/m.test(text)) return { found: [], undrawn: 0 };
+    const known = await kept.known();
+    const found = new Map<string, { drawing: RenderDrawing; from: string }>();
+    let undrawn = 0;
+    for (const b of fencedBlocks(text)) {
+      const lang = blockLanguage(b.info);
+      if (!lang || !known.has(lang.language)) continue;
+      const t = renderDrawingText(b.text);
+      const key = `${lang.language}\n${t}`;
+      if (found.has(key)) continue;
+      const from = await kept.find(lang.language, t);
+      if (!from) {
+        undrawn++;
+        continue;
+      }
+      found.set(key, { drawing: { language: lang.language, text: t, file: `drawings/${found.size + 1}.svg` }, from });
+    }
+    return { found: [...found.values()], undrawn };
+  }
 
   /** What a render of a folder (a path ending in `/`, the top level `/`: 0093) compiles, as it was asked. */
   private readonly compiling = new Map<string, Json>();
@@ -336,12 +368,21 @@ export class Renders {
     // Another folder if what a render left there cannot be removed (0136): it never stops the next one.
     const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'render', createHash('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
+    // Blocks drawn by block renderers (0196, step 12): their drawings kept here, put in scratch beside the document.
+    const drawings = await this.blockDrawings(path, joined).catch((e: Error) => {
+      this.o.log(`could not find the drawings of ${path}'s blocks: ${e.message}`);
+      return { found: [], undrawn: 0 };
+    });
     // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
     const comments = joined ? undefined : this.commenting.get(`${path}\0${format}`);
     let commented: Commented | null = null;
     if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
+      if (drawings.found.length) {
+        await mkdir(join(scratch, 'drawings'), { recursive: true });
+        for (const d of drawings.found) await copyFile(d.from, join(scratch, d.drawing.file));
+      }
       if (commented) {
         // Its copy beside nothing: what it refers to is found in its own folder (resources).
         const input = join(scratch, 'in', posix.basename(path));
@@ -366,7 +407,7 @@ export class Renders {
     // The workspace's own bibliography (0195), read with every document: its header names none.
     const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
     const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
-    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography };
+    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
     try {
       let result: RenderResult;
@@ -405,6 +446,10 @@ export class Renders {
           await emptyDir(scratch);
         }
         if (added.length) result = { ...result, message: `${result.message} Added ${added.join(', ')} to this computer for it.` };
+      }
+      if (result.ok && drawings.undrawn) {
+        const n = drawings.undrawn;
+        result = { ...result, message: `${result.message} ${n === 1 ? 'A block is' : `${n} blocks are`} shown as ${n === 1 ? 'its' : 'their'} text: ${n === 1 ? 'it has' : 'they have'} not been drawn since ${n === 1 ? 'it' : 'they'} last changed. Open the document to draw ${n === 1 ? 'it' : 'them'}, then render it again.` };
       }
       state.needs = result.needs ? this.o.runner.toolOffer(result.needs.tool) : null;
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;

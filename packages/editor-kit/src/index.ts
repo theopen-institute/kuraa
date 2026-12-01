@@ -31,6 +31,11 @@ export interface EditorUi {
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
   /**
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0209: an image the
+   * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it. @since 1.1
+   */
+  openFile?(path: string): void;
+  /**
    * The spell checker, where the page can ask it (the desktop app's): for a
    * menu of the format's own, which takes the place of the one with spelling
    * suggestions (a table's). Absent in a browser, which does not say.
@@ -324,7 +329,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 1;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 0;
+export const FORMAT_API_MINOR = 1;
 
 /** A format, as a component gives it. */
 export interface Format {

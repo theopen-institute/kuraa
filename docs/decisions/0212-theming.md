@@ -139,7 +139,7 @@ app's warnings and send what is shown elsewhere. It is not offered for a person 
 themselves (the owner: *"host-level css"*): shown only to them, a stylesheet of their own would risk
 only what they can see, but "paste this into your settings" is how such things are abused.
 
-- **The manifest**: `"style": "./style.css"`, with a `"label"` (its name for people, else its id) and
+- **The manifest**: `"style": "./style.css"`, with a `"label"` (its name for people, else its package's name, as 0196 §7 has it) and
   the package's `description`; the `style` contract (1.0) is the page's tokens. UTF-8 text, at most
   512 KB, read as the host starts; a style that cannot be read stops it, saying why, as any component
   does. Not otherwise checked: nothing in CSS can be made safe, which is why it is the owner's alone.

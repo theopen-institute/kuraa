@@ -71,9 +71,9 @@ describe('components named by package', () => {
       await expect(loadComponents([pkg])).rejects.toThrow(/its style is larger than a style may be \(512 KB\)/);
       writeFileSync(join(pkg, 'style.css'), Buffer.from([0xff, 0xfe, 0x00]));
       await expect(loadComponents([pkg])).rejects.toThrow(/its style is not text/);
-      // No label: known by its id.
+      // No label: known by its package's name, as Settings › Components knows it (0196, §7).
       writeFileSync(join(pkg, 'style.css'), 'a { color: red }');
-      expect((await loadComponents([pkg])).styles).toEqual([{ id: 'acme.huge', label: 'acme.huge', css: 'a { color: red }' }]);
+      expect((await loadComponents([pkg])).styles).toEqual([{ id: 'acme.huge', label: '@acme/huge', css: 'a { color: red }' }]);
     } finally {
       rmSync(pkg, { recursive: true, force: true });
     }

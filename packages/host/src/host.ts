@@ -2156,8 +2156,8 @@ export class Host {
   }
 
   /**
-   * Merge an outside version of the file into the room. With no unflushed
-   * edits, apply it as a minimal difference. Otherwise merge three ways, by
+   * Merge an outside version of the file into the room. Where the room holds
+   * what the file as last seen does, apply it as a minimal difference. Otherwise merge three ways, by
    * its type (blocks, then words) or by line. Where that conflicts: a version another program wrote is saved beside
    * the file, and the live session wins (0037); one that came in a commit (a
    * merge, a push, git outside the app) is merged as commits are (0025), both
@@ -2169,7 +2169,11 @@ export class Host {
     rec.needsOutsideCheck = false;
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
-    if (!rec.dirty) {
+    // Told by the room's text, not by `dirty` alone: edits a moment before they are said to the host, and, in a room
+    // another device leads (0077), others' that this device's file has not (just joined, nothing said since), would
+    // be taken back by a minimal difference from the room to the file's new text.
+    const ours = rec.type.serialize(this.current(rec), rec.previous);
+    if (!rec.dirty && ours === rec.previous.text) {
       rec.previous = theirs;
       this.applyDoc(rec, theirs.doc, text);
       rec.lastHash = blobId(text);
@@ -2180,7 +2184,6 @@ export class Host {
       return;
     }
     const base = rec.previous.text;
-    const ours = rec.type.serialize(this.current(rec), rec.previous);
     // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
     const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
     const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
@@ -3199,20 +3202,55 @@ export class Host {
   async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
     const header = this.typeFor(path)?.header;
     if (!header) throw new HttpError(400, `${path} is not a document with a header`);
+    return this.editText(path, (text) => {
+      try {
+        return header.write(text, fields);
+      } catch (e) {
+        throw new HttpError(409, (e as Error).message);
+      }
+    });
+  }
+
+  /**
+   * Change a document's file as the app does (a header's fields, its title, a citation's bibliography), open or not:
+   * where it is open, its room's edits written first (by the device that writes them), then the file, and the room
+   * takes the change after (takeEdit). `change` gets the text and returns the new text, or the same to change
+   * nothing. Whether it changed. Not committed here.
+   */
+  private async editText(path: string, change: (text: string) => string): Promise<boolean> {
     const rec = this.records.get(`${await this.git.branch()}:${path}`);
     if (rec) await this.flushNow(rec);
     const abs = this.resolvePath(path);
     const text = await this.readText(abs, path);
-    let next: string;
-    try {
-      next = header.write(text, fields);
-    } catch (e) {
-      throw new HttpError(409, (e as Error).message);
-    }
+    const next = change(text);
     if (next === text) return false;
     await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
+    if (rec) await this.takeEdit(rec, next, change);
     return true;
+  }
+
+  /**
+   * A change the app made to an open document's file (`next`, made by `change` from the file's text) taken into its
+   * room, made to the room's text as it is now. Where that is not the file's (a room another device leads (0077),
+   * holding others' edits not yet committed, which this device's file has not; anywhere, edits a moment before they
+   * are said to the host), the room told the file's new text would take them back, for everyone. Merged as a change
+   * from outside where `change` cannot be made to the room's text.
+   */
+  private async takeEdit(rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
+    const live = rec.type.serialize(this.current(rec), rec.previous);
+    if (!rec.dirty && live === rec.previous.text) return this.applyOutside(rec, next, true);
+    let ours: string;
+    try {
+      ours = change(live);
+    } catch {
+      return this.applyOutside(rec, next, true);
+    }
+    rec.previous = rec.type.parse(next);
+    rec.lastHash = blobId(next);
+    if (ours !== live) this.applyDoc(rec, rec.type.parse(ours).doc, ours);
+    // The room holds more than the file: written from it by the device that leads it.
+    rec.dirty = true;
+    if (this.leads(rec)) await this.flushNow(rec);
   }
 
   /**
@@ -3221,15 +3259,7 @@ export class Host {
    * returns the new text, or the same to change nothing. Not committed here.
    */
   async changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    const rec = this.records.get(`${await this.git.branch()}:${path}`);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await this.readText(abs, path);
-    const next = change(text);
-    if (next === text) return false;
-    await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
-    return true;
+    return this.editText(path, change);
   }
 
   /**
@@ -3359,7 +3389,7 @@ export class Host {
         continue;
       }
       await this.writeAtomic(abs, next);
-      if (rec) await this.applyOutside(rec, next, true);
+      if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
       changed.push(path);
     }
     return { changed, left };
@@ -3368,19 +3398,14 @@ export class Host {
   async setTitle(path: string, title: string): Promise<void> {
     const type = this.typeFor(path);
     if (!type?.title) throw new HttpError(400, `${path} is not a document with a title`);
-    const rec = this.records.get(`${await this.git.branch()}:${path}`);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await this.readText(abs, path);
-    let next: string;
-    try {
-      next = type.title.write(text, title);
-    } catch (e) {
-      throw new HttpError(400, (e as Error).message);
-    }
-    if (next === text) return;
-    await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
+    const titled = type.title;
+    await this.editText(path, (text) => {
+      try {
+        return titled.write(text, title);
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+    });
   }
 
   /**

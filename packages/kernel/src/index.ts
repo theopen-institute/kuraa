@@ -191,6 +191,31 @@ export interface ShownType {
   mediaType: string;
   /** The small icon a file of this type is shown with (in the sidebar). */
   icon?(path: string): FileIcon | undefined;
+  /**
+   * The text in one of its files, where it has text to read (0213: a PDF's, which search finds words in), as places
+   * in it are counted (0202): what its view counts offsets in, so that a place found in this text is one its view can
+   * bring into view. Given the file's bytes; reads nothing else and evaluates nothing in them. Stops, rejecting, once
+   * `signal` is aborted (the host gives it a time). Rejects where the file cannot be read. The host runs it (on this
+   * device, bounded, its answer kept); the client never does, so what it needs is loaded only once it is called.
+   */
+  text?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownText>;
+}
+
+/** A shown file's text (ShownType.text). */
+export interface ShownText {
+  text: string;
+  /** Where each of its pages starts in `text`, the first at 0, where it has pages (a PDF's). */
+  pages?: number[];
+}
+
+/** The page (1-based) a place in a shown file's text is on, where it has pages; null where it has none. */
+export function pageOf(t: ShownText, offset: number): number | null {
+  if (!t.pages?.length) return null;
+  let n = 1;
+  t.pages.forEach((start, i) => {
+    if (start <= offset) n = i + 1;
+  });
+  return n;
 }
 
 /** A format: a document type (edited as text) or a shown type (shown as it is). */

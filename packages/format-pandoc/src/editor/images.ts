@@ -10,12 +10,12 @@
 import type { EditorContext, ImageToAdd } from '@kuraa/editor-kit';
 import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa/kernel';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { NodeSelection, Plugin, PluginKey } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
 import { attrValue, cssLength, described, formatAttrs, imageAlign, parseAttrs, withAttr, withImageAlign, type ImageAlign } from '../attributes.js';
-import { workspacePath } from './paths.js';
+import { relativeTarget, workspacePath } from './paths.js';
 
 /** What can be added, by type: the image types every browser shows, and SVG (only ever shown as an image). */
 export const IMAGE_TYPES: Record<string, string> = Object.fromEntries(Object.entries(IMAGE_MIME).map(([ext, mime]) => [mime, ext]));
@@ -473,6 +473,30 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
     }
   }
   done();
+}
+
+/** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209). */
+const IMAGE_FILE = /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i;
+
+/**
+ * Put an image of the workspace in the document whose path is `docPath` (0209: one dragged from the file list and
+ * dropped on the text with ⌥ held), at `at` or in place of the selection: written relative to the document, described
+ * by its name as a dropped image with a name is. No command for a file that is not an image, or a document with no path.
+ */
+export function insertFile(docPath: string | undefined) {
+  return (path: string, at?: number): Command | null => {
+    if (!docPath || !IMAGE_FILE.test(path)) return null;
+    return (state, dispatch) => {
+      const image = state.schema.nodes.image;
+      if (!image) return false;
+      const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+      const node = image.create({ src: relativeTarget(docPath, path), alt: name.replace(/[-_]+/g, ' ') });
+      const tr = at === undefined ? state.tr.replaceSelectionWith(node) : state.tr.insert(at, node);
+      if (!tr.docChanged) return false;
+      dispatch?.(tr.scrollIntoView());
+      return true;
+    };
+  };
 }
 
 function placeOf(view: EditorView, id: object): number | null {

@@ -11,6 +11,7 @@ import type { EditorReferences, EditorUi, FilePlaces, HelpItem } from '@kuraa/ed
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { Theme } from './theme.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -86,6 +87,12 @@ export interface ClientFeature {
   ownHeaderFields?: string[];
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
+  /**
+   * A theme made or changed (0212): offered under Settings › You › Theme as **New theme…** and **Edit…**, wherever
+   * the host has the component and the person has not hidden it, a workspace open or none (a theme is yours alone,
+   * so no workspace's choice is asked). Given the themes' context, not a workspace's. @since 2.7
+   */
+  themeEditor?: ThemeEditorPanel;
   /**
    * Lines for the Markdown and shortcuts sheet that are not commands: what it
    * adds to typing, and keys its own parts handle (a tree's arrows). Its
@@ -1556,6 +1563,42 @@ export interface FeatureSettingsPanel {
    */
   inline?: boolean;
   mount(element: HTMLElement, ctx: FeatureClientContext): () => void;
+}
+
+/** A theme editor (0212): drawn in Settings › You in the theme chooser's place, under a way back. @since 2.7 */
+export interface ThemeEditorPanel {
+  /** What it is called where it is offered ("Theme editor"). */
+  label: string;
+  mount(element: HTMLElement, ctx: ThemeEditorContext): () => void;
+}
+
+/**
+ * What a theme editor is given (0212): the theme to start from and the core's ways of showing and keeping one. The
+ * core keeps the themes, checks each before it is shown or kept (themeProblem), and chooses the one kept. @since 2.7
+ */
+export interface ThemeEditorContext {
+  /**
+   * What to start from: a copy of a theme (Kuraa's own is `{ label: … }` with nothing else), and its id if it is one
+   * of the person's own, which `save` then replaces; null for a theme of theirs made anew.
+   */
+  start: {
+    theme: Theme;
+    own: string | null;
+    /** The fonts it brings as files (0212, step 3), their bytes in its `fontFiles`' order, from wherever it is kept. */
+    fonts(): Promise<ArrayBuffer[]>;
+  };
+  /**
+   * The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in), the fonts it
+   * brings from the bytes given (in its `fontFiles`' order); null: as chosen.
+   */
+  preview(theme: Theme | null, scheme?: 'light' | 'dark', fonts?: ArrayBuffer[]): void;
+  /**
+   * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
+   * what is wrong with it, in words.
+   */
+  save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
+  /** Leave the editor: the page shown in the theme chosen, the chooser again. */
+  done(): void;
 }
 
 /**

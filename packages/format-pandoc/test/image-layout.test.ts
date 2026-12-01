@@ -7,7 +7,7 @@ import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemi
 import { pandocMarkdown as md } from '../src/index.js';
 import { attrValue, cssLength, evenWidths, formatAttrs, imageAlign, parseAttrs, withAttr, withImageAlign } from '../src/attributes.js';
 import { aloneImage, besideBlock, columnBackspace, columnDelete, columnsOnEnter, dropBeside, scaledWidths, sideOf, tidyColumns } from '../src/editor/index.js';
-import { imageRules } from '../src/editor/images.js';
+import { imageRules, insertFile } from '../src/editor/images.js';
 
 const out = (doc: PMNode) => md.serialize(doc);
 const parse = (src: string) => md.parse(src).doc;
@@ -249,5 +249,36 @@ describe('typed', () => {
     const inside = EditorState.create({ doc: cols }).tr.insertText('::: columns', left.pos + 1, left.pos + left.node.nodeSize - 1).doc;
     const q = paragraphWith(inside, '::: columns');
     expect(columnsOnEnter(EditorState.create({ doc: inside, selection: TextSelection.create(inside, q.pos + q.node.nodeSize - 1) }))).toBe(false);
+  });
+});
+
+describe('an image of the workspace put in a document (0209: dragged from the file list with ⌥)', () => {
+  const state = (src: string) => EditorState.create({ doc: parse(src) });
+  const run = (s: EditorState, cmd: Command | null) => {
+    let after = s;
+    expect(cmd).not.toBeNull();
+    expect(cmd!(s, (tr) => (after = s.apply(tr)))).toBe(true);
+    return out(after.doc);
+  };
+
+  it('is written relative to the document, described by its name, where it was dropped', () => {
+    const s = state('The bay at night\n');
+    const end = paragraphWith(s.doc, 'The bay').pos + 1 + 'The bay at night'.length;
+    expect(run(s, insertFile('chapters/one.md')('figures/bay_at-night.png', end))).toBe('The bay at night![bay at night](../figures/bay_at-night.png)\n');
+    expect(run(s, insertFile('one.md')('figures/Bay 2.jpg', end))).toBe('The bay at night![Bay 2](<figures/Bay 2.jpg>)\n');
+  });
+
+  it('takes the selection’s place where no place is given', () => {
+    const s0 = state('Old words here\n');
+    const p = paragraphWith(s0.doc, 'Old').pos + 1;
+    const s = s0.apply(s0.tr.setSelection(TextSelection.create(s0.doc, p + 4, p + 9)));
+    expect(run(s, insertFile('a/b.md')('a/c/logo.svg'))).toBe('Old ![logo](c/logo.svg) here\n');
+  });
+
+  it('is no command for a file that is not an image, or a document with no path', () => {
+    expect(insertFile('one.md')('notes/two.md')).toBeNull();
+    expect(insertFile('one.md')('paper.pdf')).toBeNull();
+    expect(insertFile('one.md')('figures/.png')).toBeNull();
+    expect(insertFile(undefined)('bay.png')).toBeNull();
   });
 });

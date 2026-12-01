@@ -50,6 +50,7 @@
     "@kuraa/env-podman": "workspace:*",
     "@kuraa/feature-example": "workspace:*",
     "@kuraa/format-pandoc": "workspace:*",
+    "@kuraa/format-pdf": "workspace:*",
     "@kuraa/format-rmarkdown": "workspace:*",
     "@kuraa/import": "workspace:*",
     "@kuraa/links": "workspace:*",

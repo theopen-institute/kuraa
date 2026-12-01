@@ -143,13 +143,20 @@ export interface WorkspaceFiles {
 /**
  * Commands a format offers the client by name, for its menu and for links
  * elsewhere in the app (a file's conflict count opens it at the first conflict).
- * Each is an ordinary ProseMirror command; a format offers those it has.
+ * Each is an ordinary ProseMirror command, or makes one; a format offers those it has.
  */
 export interface FormatCommands {
   /** Put a small table at the cursor. */
   insertTable?: Command;
   /** Move to the next conflict a merge kept in the document, wrapping round to the first. */
   nextConflict?: Command;
+  /**
+   * Put a file of the workspace in the document, by its path in the workspace, at `at` (else at the selection): an
+   * image dragged from the file list and dropped on the text with ⌥ held is shown there (0209). The command; null for
+   * a file the format puts nothing in for. A document dropped so is a link, the links component's (0182), not this.
+   * @since 1.2
+   */
+  insertFile?(path: string, at?: number): Command | null;
 }
 
 export interface FormatEditor {
@@ -329,7 +336,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 1;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 1;
+export const FORMAT_API_MINOR = 2;
 
 /** A format, as a component gives it. */
 export interface Format {

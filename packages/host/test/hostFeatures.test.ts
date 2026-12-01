@@ -24,6 +24,7 @@ function setUp(features: HostFeature[]) {
     log: (m: string) => void logs.push(m),
     serial: <T>(fn: () => Promise<T>) => fn(),
     requireWritable: async () => undefined,
+    ensureFormat: async () => undefined,
     resolvePath: (p: string) => join(dir, p),
     writeAtomic: async (abs: string, text: string) => writeFileSync(abs, text),
     commitPaths: async () => null,

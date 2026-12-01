@@ -258,6 +258,9 @@ export const S = {
     name: 'Your name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
+    /** A setting of yours kept on this device alone (0201, step 2), where your settings follow you (0205). */
+    onlyHere: 'Only on this device',
+    onlyHereAbout: 'Kept on this device alone: your other computers keep their own. Off, the one you set everywhere applies.',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',
@@ -406,6 +409,11 @@ export const S = {
     exists: (p: string) => `${p} already exists.`,
   },
 
+  addFiles: {
+    notImages: (names: string[]) => `Only images are added by dropping them here, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    failed: (name: string, why: string) => `${name} was not added: ${why}`,
+  },
+
   images: {
     title: (n: number) => (n === 1 ? 'Add an image' : `Add ${n} images`),
     add: (n: number) => (n === 1 ? 'Add image' : `Add ${n} images`),
@@ -438,6 +446,8 @@ export const S = {
     history: (bytes: string) => `Its history is ${bytes} on this computer now.`,
     forGood: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is taken out of the document later.',
     large: 'That is large for a document: a smaller size is usually plenty.',
+    largeFile: 'That is large: unless it is to be seen at its full size, a smaller size is usually plenty.',
+    forGoodFiles: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is deleted later.',
     sizes: (before: string, after: string) => `${before} → ${after}`,
     /** A number of bytes, as people read them. */
     bytes: (n: number): string => {
@@ -888,6 +898,29 @@ export const S = {
     recovered: 'Your identity is recovered: what the old key signs from now on is no one’s. A new recovery key was made: save it. Copy your identity to your other computers again.',
   },
 
+  /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */
+  elsewhere: {
+    title: 'From elsewhere',
+    about: 'Components from packages, not part of Kuraa: those in the Components folder, loaded as the app starts, and any named when it was started. Each can read every document and act as you: add only what you trust.',
+    folder: (path: string) => `The Components folder: ${path}`,
+    named: 'This host has no Components folder: its components are named when it starts.',
+    without: 'Started without components from elsewhere: none of these are in use until the app starts as usual.',
+    none: 'None.',
+    add: 'Add from a folder…',
+    adding: 'Adding…',
+    choose: 'Choose a component’s folder',
+    remove: 'Remove',
+    version: (v: string) => `version ${v}`,
+    by: (who: string) => `by ${who}`,
+    homepage: 'Its page',
+    funding: 'Support it',
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
+    flag: 'Named when the host started.',
+    notInUse: (why: string) => `Not in use: ${why}`,
+    removed: 'Removed: in use until the app starts again.',
+    added: (label: string) => `${label} added: the page loads again to use it.`,
+  },
   components: {
     /** Settings › Components (decisions 0083, 0084, 0095): every component, by kind, with a column for each level it is switched at. */
     title: 'Components',
@@ -918,11 +951,8 @@ export const S = {
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     shownWhenOn: 'Shown or hidden for you once it is on for this workspace.',
-    /** To anyone but the host's owner (0105). */
-    featureOffOnHost: 'Off on this host: it does nothing here until whoever runs the host turns it on.',
-    formatOffOnHost: 'Off on this host: its files open as Text files.',
-    /** To the host's owner: on for the workspace, off in their own column. */
-    featureOffHere: 'On for this workspace, but off on this computer: it does nothing here until it is on here too.',
+    /** A feature the workspace has on that this host lacks (0201). */
+    featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
@@ -934,12 +964,24 @@ export const S = {
       owner
         ? `Written for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} does not offer (it offers ${list(offered.map(String))}): not used.`
         : `Adds to ${point}, which no component here offers: not used.`,
-    /** A feature its owner hid for themselves (a You column they no longer have). */
-    hiddenHere: 'Hidden for you on this device.',
-    showIt: 'Show it',
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     kindsLabel: 'Kinds of component',
+    /** The tabs (0201, step 1b): who decides. */
+    tiersLabel: 'Who decides',
+    tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
+    tierAbout: {
+      host: 'What this host has, and what it lets code do: for everyone using it, in every workspace on it.',
+      workspace: 'What the open workspace uses: for everyone in it, wherever they open it.',
+      you: 'How it works for you alone.',
+    } as Record<'host' | 'workspace' | 'you', string>,
+    tierHostOwner: 'What this host has, and what it lets code do, for everyone using it and every workspace on it. Only you, its owner, change it.',
+    tierHostOther: 'What this host has, and what it lets code do, for everyone using it. Only whoever runs it changes it.',
+    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it. Saved in the workspace at once.`,
+    tierYou: 'How it works for you alone.',
+    tierEmpty: 'Nothing is decided here.',
+    /** A feature yours to show only once the workspace has it on. */
+    offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',
@@ -952,8 +994,8 @@ export const S = {
       devices: 'Devices',
     },
     kindAbout: {
-      formats: 'The kinds of document the app opens and edits. A file whose format is off on the host opens as a Text file. Formatting as you type is yours: off, you edit the file’s text as written.',
-      features: 'What workspaces can do beyond writing. On for the host, each workspace turns on those it uses, keeping what they make in files beside the documents.',
+      formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
+      features: 'What workspaces can do beyond writing. Each workspace turns on those it uses, from those this host has, keeping what they make in files beside the documents.',
       engines: 'The languages code in documents is written in.',
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
@@ -969,9 +1011,9 @@ export const S = {
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,
     /** Shown to whoever may not change the host's settings. */
-    setBy: 'Whoever runs the host decides which components it has on, in Settings on that computer or with flags as it starts (--engine, --env, --format, --feature and --component).',
+    setBy: 'Whoever runs the host decides which components it has, and what it lets code do, in Settings on that computer or with flags as it starts (--engine, --env and --component).',
     /** Shown to its owner. */
-    ownerSets: 'Which components the host has is decided as it starts (--engine, --env, --format, --feature and --component); the switches here turn them on and off.',
+    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Every format and feature it has is available; each workspace turns features on for itself.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',
@@ -1189,6 +1231,16 @@ export const S = {
     relaysHelp: 'For computers that cannot connect to each other directly (some office, campus and phone networks). The other computers of a workspace relay for each other already; name one here when a workspace is on only two. Whoever runs one gets its key from kuraa-host relay. A relay passes on what it cannot read.',
     /** Where its settings are not this page's to change, and the hub gives no reason. */
     notYours: 'Other computers, limits on running code, new workspaces and saving: set by whoever runs this host.',
+    /** What a host lets code do, to anyone but its owner (0201). */
+    allows: 'What this host allows',
+    allowsRun: (where: string, sandboxed: boolean) => `Code in documents runs${where ? ` ${where}` : ''}${sandboxed ? '' : ', not sandboxed'}.`,
+    allowsNoRun: 'Code in documents doesn’t run here.',
+    allowsNetwork: 'A workspace may ask for the network while its code runs.',
+    allowsNoNetwork: 'Code never gets the network.',
+    allowsWrite: 'A workspace may ask to write to its own folder.',
+    allowsNoWrite: 'Code reads its workspace’s files, and never writes them.',
+    allowsInstalls: 'Packages and tools may be installed.',
+    allowsNoInstalls: 'Nothing may be installed.',
     running: 'Running code',
     run: 'Run R code in documents',
     where: 'Where code runs',

@@ -1,4 +1,4 @@
-// What Templates' client half knows of the workspace (0200): which folders are
+// What Templates' client half knows of the workspace (0211): which folders are
 // templates folders, for their marks and for the menus, and whether there are
 // templates to offer. Asked as it comes into use, and again whenever its host
 // half says something changed. Where the dialog makes its document: `into`.

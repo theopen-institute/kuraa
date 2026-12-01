@@ -1,77 +1,64 @@
-// Document details' client half (0094): the Details panel (from the document's
-// ⋯ menu), a label's colour by each document in the file tree (its label and
-// status said on pointing), and the workspace's statuses in Settings.
-import { createApp } from 'vue';
-import { defineClientFeature, type FeatureClientContext, type FileMark } from '@kuraa/feature-kit/client';
-import DetailsPanel from './DetailsPanel.vue';
-import { labelColour } from './details.js';
-import { forget, known, load, statusesOf } from './store.js';
+// Document details' client half (0094, 0210): its parts of the inspector (a
+// document's synopsis; its label, status and keywords, keywords as coloured
+// tags; the workspace's own fields), a label's colour by each document in the
+// file tree (its label and status said on pointing), and its settings: the
+// workspace's statuses, fields and keywords' colours.
+import { createApp, type Component } from 'vue';
+import { contribute, defineClientFeature, type FeatureClientContext, type FileMark } from '@kuraa/feature-kit/client';
+import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
+import DetailsSection from './DetailsSection.vue';
+import DetailsSettings from './DetailsSettings.vue';
+import FieldsSection from './FieldsSection.vue';
+import { hasDetails, labelColour } from './details.js';
+import { forget, known, load } from './store.js';
 import { S } from './strings.js';
+
+/** This component's context while it is in use, for its sections of the inspector. */
+let active: FeatureClientContext | null = null;
+
+/** A section drawn by a Vue component of its own, given this component's context and where it is. */
+const drawn = (component: Component, more: Record<string, unknown> = {}) => (element: HTMLElement, here: InspectorHere) => {
+  if (!active) return () => {};
+  const app = createApp(component, { ctx: active, here, ...more });
+  app.mount(element);
+  return () => app.unmount();
+};
+/** A document whose type keeps a header (0123), the only ones with details. */
+const shows = (path: string) => hasDetails(active?.typeOf(path));
+
+const sections: InspectorSection[] = [
+  { id: 'synopsis', label: S.synopsisSection, about: 'document', order: 10, shows, mount: drawn(DetailsSection, { part: 'synopsis' }) },
+  { id: 'details', label: S.detailsSection, about: 'document', order: 20, shows, mount: drawn(DetailsSection, { part: 'details' }) },
+  { id: 'fields', label: S.fieldsSection, about: 'document', order: 30, shows, mount: drawn(FieldsSection) },
+];
 
 export const detailsClient = defineClientFeature({
   id: 'details',
-  // A document's header set by its path (0136): what was typed in the panel for a document no longer the open one.
+  // A document's header set by its path (0136): what was typed in a section for a document no longer the open one.
   uses: ['documents'],
+  contributes: sections.map((s) => contribute(SECTIONS, s)),
   activate(ctx) {
+    active = ctx;
     forget();
     void load(ctx);
     const stop = ctx.onMessage(() => void load(ctx));
     return () => {
       stop();
       forget();
+      if (active === ctx) active = null;
     };
   },
-  panels: [{
-    id: 'details',
-    label: S.panel,
-    about: 'document',
-    mount(element, ctx) {
-      const app = createApp(DetailsPanel, { ctx });
-      app.mount(element);
-      return () => app.unmount();
-    },
-  }],
-  documentMenu: () => [{ command: 'panel:details', testid: 'menu-details' }],
   marks(path): FileMark | null {
     const d = known.value[path];
     if (!d?.label) return null;
     return { label: S.mark(d.label, d.status), color: labelColour(d.label), testid: `mark:label:${path}` };
   },
-  settings: { workspace: { label: S.statusesSetting, inline: true, mount: mountSettings } },
+  settings: { workspace: { label: S.settings, inline: true, mount: mountSettings } },
 });
 
-/** The workspace's statuses, under its switch in Settings: a line, separated by commas. */
+/** The workspace's statuses, fields and keywords' colours, in Settings. */
 function mountSettings(root: HTMLElement, ctx: FeatureClientContext): () => void {
-  const label = document.createElement('label');
-  label.className = 'details-setting';
-  const name = document.createElement('span');
-  name.textContent = S.statusesSetting;
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.dataset.testid = 'details-statuses';
-  const own = ctx.status().settings.statuses;
-  input.value = Array.isArray(own) ? own.join(', ') : '';
-  input.placeholder = statusesOf(ctx).join(', ');
-  input.disabled = !ctx.status().mayChange;
-  const about = document.createElement('span');
-  about.className = 'details-setting-about';
-  about.textContent = S.statusesAbout;
-  label.append(name, input, about);
-  input.onchange = async () => {
-    const statuses = input.value.split(',').map((s) => s.trim()).filter(Boolean);
-    try {
-      await ctx.saveSettings({ ...ctx.status().settings, statuses: statuses.length ? statuses : null });
-    } catch (e) {
-      ctx.notify(ctx.explain(e).text, 'warn');
-    }
-  };
-  const style = document.createElement('style');
-  style.textContent = `.details-setting { display: grid; gap: 3px; }
-.details-setting > span:first-child { font-size: 12px; }
-.details-setting-about { color: var(--muted); font-size: 12px; }`;
-  root.append(style, label);
-  return () => {
-    style.remove();
-    label.remove();
-  };
+  const app = createApp(DetailsSettings, { ctx });
+  app.mount(root);
+  return () => app.unmount();
 }

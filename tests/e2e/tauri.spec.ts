@@ -305,16 +305,16 @@ test('renders after downloading pandoc when first needed, and saves what it rend
   }
 });
 
-test('flags set what runs and which formats are on; the window shows only the app', async () => {
+test('flags set what runs; --format turns nothing off (0201); the window shows only the app', async () => {
   const dir = makeRepo();
   writeFileSync(join(dir, 'analysis.Rmd'), '# Analysis\n\n```{r}\n1 + 1\n```\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'An R Markdown file');
   const app = await launchTauri({ args: ['--open', dir, '--engine', 'none', '--format', 'pandoc-markdown', '--format', 'text'], timings: TIMINGS });
   try {
-    // R Markdown is off: the file opens as text; nothing runs.
+    // R Markdown stays on, whatever --format says: the file opens as R Markdown; nothing runs.
     await click(app, 'file:analysis.Rmd');
-    await app.waitFor(inPage(`return $t('editor')?.classList.contains('lines-doc');`));
+    await app.waitFor(inPage(`return !!$t('editor') && !$t('editor').classList.contains('lines-doc');`));
     await click(app, 'document-menu-button');
     expect(await app.evaluate(inPage(`return $t('r-state') === null;`))).toBe(true);
     await pressEscape(app);
@@ -569,7 +569,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
   const runOn = async (app: Launched) => {
     await openSettings(app);
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     const on = await app.waitFor<{ on: boolean }>(inPage(`const c = $t('pref-run'); return c ? { on: c.checked } : false;`));
     await pressEscape(app);
     return on.on;
@@ -581,7 +581,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     // Settings… (⌥⌘,) in the app's menu: the client's window, in the page.
     await app.menu('preferences');
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     await app.waitFor(inPage(`const c = $t('pref-run'); if (!c) return false; if (c.checked) c.click(); return true;`));
     // The hub opens the workspaces again with them (writing and committing first), and the page reloads.
     await click(app, 'settings-close');

@@ -1,8 +1,8 @@
-# 0200 · Templates
+# 0211 · Templates
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
 template; a folder's template for new documents). A component, `@kuraa/templates` (on by default);
-step 2 adds one hook to the feature contract (`draftText`, version 2.2).
+step 2 adds one hook to the feature contract (`draftText`, version 2.6).
 
 The owner, of the gap analysis against dedicated writing apps, which listed templates among what
 Kuraa lacks (*"a templates folder, a default new-document type per folder, starter projects"*):
@@ -38,7 +38,7 @@ Offered only where there are templates.
 
 - **A copy of the template's text as it is now** (its room's, if it is open), with the title given.
   Its other header fields are the template's: a label, a status, keywords, a synopsis are what a
-  template is for. Its `document-id` (0182) is not carried over: Links gives a document made with an
+  template is for. Its id (`kuraa-document-id`, 0182, 0207) is not carried over: Links gives a document made with an
   id another document has one of its own, as it gives a copy one, through its `newDocument` hook.
 - **Written at once**, not opened as a draft with no file (0097): it has text in it already, as a
   document made by New file… with a title has.
@@ -64,13 +64,13 @@ document inside*, 0147) then begins with that template:
   kept; an id of its own from Links. Nothing is written until something is typed; a draft left
   untouched leaves nothing behind. Once something is, its name follows its title, as any new
   document's does.
-- **The core asks; a feature answers** (`FeatureSession.draftText(path)`, host side, `@since 2.2`):
+- **The core asks; a feature answers** (`FeatureSession.draftText(path)`, host side, `@since 2.6`):
   as a draft's room opens, the features in use are asked in turn what it begins with, the first to
   give text having it. The host takes that text, sets the fields features give a new document
   (`newDocument`, 0182) in its header, and begins the room with it, as it already began a draft with
   those fields alone. On the host and not the client, so it is the same for every device and page
   opening the draft, and the template is read as its room has it. An addition, so the contract's
-  minor is bumped (0196): a feature written for 2.2 is refused by an older core.
+  minor is bumped (0196): a feature written for 2.6 is refused by an older core.
 - **Of the draft's own kind only**: New document makes a Markdown document, so a Markdown template
   applies; an R Markdown one named for the folder leaves its new documents blank.
 - **The folder alone**, not the folders inside it: a part's chapters may want another template than

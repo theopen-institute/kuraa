@@ -1,13 +1,23 @@
 {
   "name": "@kuraa/run-kit",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "The contract a Kuraa run component is written against: engines, environments, tools, syncs, renderers, reference sources and devices.",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": ["dist"],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs run-kit"
+  },
   "dependencies": {
-    "@kuraa/session": "workspace:*",
     "which": "7.0.0"
   },
   "devDependencies": {

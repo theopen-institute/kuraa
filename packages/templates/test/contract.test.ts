@@ -1,4 +1,4 @@
-// Templates (docs/decisions/0200-templates.md): what a folder's file says (a
+// Templates (docs/decisions/0211-templates.md): what a folder's file says (a
 // templates folder, the template its new documents begin with), which templates
 // folder a file is in, a new document's text from a template's, a draft's, and
 // the template named for new documents following a rename and a deletion.

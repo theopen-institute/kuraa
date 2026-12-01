@@ -87,11 +87,11 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
 
 ## Not decided
 
-- **The file list is not told of changes while no document is open.** It hears of them through the open
-  document's room. That was already so for a page (the Library's), a folder's view and an empty pane, and it is
-  now so for a PDF too. A channel for the workspace's changes, apart from rooms, would mend all of them.
-- **A PDF changed while shown** (pulled, or written by another program) is shown as it was until it is opened again.
-- **Annotations on a PDF.** Comments (0082) name places by a document's text. A PDF's would name a page and a
-  place on it, and devices' marks (0181) already have that shape. Left for a decision of its own.
+- ~~**The file list is not told of changes while no document is open.**~~ Decided in
+  [0204](0204-a-change-feed-for-every-page.md): a change feed apart from rooms tells every page, whatever it shows.
+- ~~**A PDF changed while shown**~~ (pulled, or written by another program) is drawn again, told by the same feed
+  ([0204](0204-a-change-feed-for-every-page.md)); at its first page, for now.
+- **Annotations on a PDF.** Decided in [0202](0202-highlights-and-comments-on-pdfs.md): highlights and comments on
+  its passages, named by page, quote and place in its text.
 - **Searching a PDF's text**, which pdf.js could read, and the file's own versions in History.
-- **Other shown types**: images, and EPUBs, would fit the same contract.
+- **Other shown types**: images (since [0209](0209-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.

@@ -1,4 +1,4 @@
-// Templates (docs/decisions/0200-templates.md): documents to start new ones
+// Templates (docs/decisions/0211-templates.md): documents to start new ones
 // from. A templates folder is a folder whose `.kuraa-templates.yml` says
 // `templates: true` (./contract); its documents, and those in folders inside
 // it, are templates. Its host half lists them, makes a folder a templates

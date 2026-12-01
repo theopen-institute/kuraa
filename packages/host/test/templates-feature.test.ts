@@ -1,4 +1,4 @@
-// Templates (docs/decisions/0200-templates.md) on a host: the templates folders
+// Templates (docs/decisions/0211-templates.md) on a host: the templates folders
 // and their templates in order; a new document from a template, in a folder,
 // with its title and the template's other fields, and an id of its own; a
 // folder made a templates folder and an ordinary one again; a document saved as
@@ -98,7 +98,8 @@ describe('Templates', () => {
     expect(text).toContain('status: To do');
     expect(text).toContain('## Where\n\n## Who');
     // Links gives a document made with another's id one of its own (0182).
-    expect(text).toMatch(/document-id: (?!tmpl01)\S+/);
+    expect(text).not.toContain('tmpl01');
+    expect(text).toMatch(/kuraa-document-id: [a-z0-9]{8}/);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/^New novel\/at-the-harbour\.md from template Templates\/scene\.md[\s\S]*Co-authored-by: Ana Lima/);
     // At the top level too; a name taken gets a number.
     expect((await send('POST', 'new', { template: 'Templates/chapter.md', folder: '', title: 'One' })).body).toEqual({ path: 'one.md' });
@@ -148,7 +149,8 @@ describe('Templates', () => {
     expect(pandocMarkdown.title!.read(begun)).toBeNull();
     expect(begun).toContain('status: To do');
     expect(begun).toContain('## Where\n\n## Who');
-    expect(begun).toMatch(/document-id: (?!tmpl01)[a-z0-9]{8}/);
+    expect(begun).not.toContain('tmpl01');
+    expect(begun).toMatch(/kuraa-document-id: [a-z0-9]{8}/);
     // Untouched: nothing on disk.
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'novel/untitled-ab12c.md'))).toBe(false);

@@ -1,4 +1,4 @@
-// Templates' contract (docs/decisions/0200-templates.md): what other components
+// Templates' contract (docs/decisions/0211-templates.md): what other components
 // may use of @kuraa/templates. Plain data and pure functions, no framework and
 // no state.
 //
@@ -55,7 +55,7 @@ export function writeTemplatesFile(f: TemplatesFile): string | null {
   const data: Record<string, unknown> = {};
   if (f.templates) data.templates = true;
   if (f.new) data.new = f.new;
-  return `# Templates (Kuraa, decision 0200): templates, this folder's documents are templates; new, the one its new documents begin with.\n${stringify(data)}`;
+  return `# Templates (Kuraa, decision 0211): templates, this folder's documents are templates; new, the one its new documents begin with.\n${stringify(data)}`;
 }
 
 /** The templates folder a templates file is in, if the path is one (never the top level's). */

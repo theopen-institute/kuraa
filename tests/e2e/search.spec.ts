@@ -113,3 +113,38 @@ test('search lists the best files first, and more of them when asked', async ({ 
   await expect(files).toHaveCount(32);
   await expect(panel.getByTestId('search-more-files')).toHaveCount(0);
 });
+
+test('search narrows by properties, showing the conditions as read and each file’s values (0203)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const key = `stage${id}`;
+  const a = `runs/props-a-${id}.md`;
+  const b = `runs/props-b-${id}.md`;
+  for (const [path, title, stage, body] of [[a, 'A', 'First draft', 'Seals on the rocks.'], [b, 'B', 'Final draft', 'Seals and terns on the long grey rocks.']] as const) {
+    const content = `---\ntitle: Props ${title} ${id}\n${key}: ${stage}\nkeywords: [coast${id}]\n---\n\n${body}\n`;
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  }
+
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${a}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+
+  await input.fill(`tag:coast${id}`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  await expect(panel.getByTestId('search-condition')).toHaveText([`tag: coast${id}`]);
+
+  await input.fill(`seals tag:coast${id} ${key}:final words:>5`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId('search-condition')).toHaveText([`tag: coast${id}`, `${key}: final`, 'words > 5']);
+  await expect(panel.getByTestId(`search-file:${b}`).getByTestId('search-values').locator(':scope > span')).toHaveText([`tag coast${id}`, `${key} Final draft`, 'words 8']);
+  await expect(panel.getByTestId(`search-file:${b}`).locator('mark')).toHaveText(['Seals']);
+
+  // Turned round; and a key with no value yet asks for one.
+  await input.fill(`tag:coast${id} -${key}:final`);
+  await expect(panel.getByTestId(`search-file:${a}`)).toBeVisible();
+  await expect(panel.getByTestId(`search-file:${b}`)).toHaveCount(0);
+  await expect(panel.getByTestId('search-condition').nth(1)).toHaveText(`not ${key}: final`);
+  await input.fill(`${key}:`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
+});

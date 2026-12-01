@@ -10,7 +10,7 @@ import { pandocWasm } from '../../render-pandoc/src/where.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { columnType, day, idInUrl, keyFor, notionId, planNotion, stripId, target } from '../src/index.js';
+import { columnType, day, guessType, idInUrl, keyFor, notionId, planMarkdownExport, planNotion, readCsv, splitPage, stripId, target } from '../src/index.js';
 import { recognizeNotion } from '../src/recognize.js';
 
 const hex = (n: number) => n.toString(16).padStart(32, 'a');
@@ -130,10 +130,12 @@ describe('recognising an export', () => {
     expect(r && 'files' in r && r.files.some((f) => f.path === `Writing ${W}/Chapter One ${CH}.html`)).toBe(true);
   });
 
-  it('refuses a Markdown & CSV export, saying to export as HTML', async () => {
+  it('takes a Markdown & CSV export too (0200), and one page’s .md', async () => {
     const md = new Map([[`Plans ${W}.md`, new TextEncoder().encode('# Plans')], [`Tasks ${DB}.csv`, new Uint8Array()]]);
     const r = await recognizeNotion({ name: 'x', from: 'folder', entries: entries(md) });
-    expect(r && 'problem' in r && r.problem).toMatch(/as HTML/);
+    expect(r && 'files' in r && r.name).toBe('Plans');
+    expect(await recognizeNotion({ name: 'x', from: 'file', entries: entries(new Map([[`Plans ${W}.md`, new Uint8Array()]])) })).toMatchObject({ name: 'Plans' });
+    expect(await recognizeNotion({ name: 'x', from: 'file', entries: entries(new Map([['notes.md', new Uint8Array()]])) })).toBeNull();
   });
 
   it('passes over what is not Notion’s', async () => {
@@ -152,9 +154,9 @@ describe('planning an export', async () => {
 
   it('makes the page with pages in it a folder with its own text, its pages in the order it shows them', () => {
     expect(written.root).toBe('imports/Writing');
-    expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'document-id': 'id00001' });
+    expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'kuraa-document-id': 'id00001' });
     expect(text('imports/Writing/.kuraa-order')).toMatch(/chapter-one\.md\nTasks\n$/);
-    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'document-id': 'id00002' });
+    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'kuraa-document-id': 'id00002' });
   });
 
   it('makes links between pages Kuraa’s, a link to a database its words, and keeps others', () => {
@@ -217,5 +219,97 @@ describe('a single page', () => {
   it('refuses what has no pages', async () => {
     const r = await planNotion({ files: new Map([['a.txt', new Uint8Array()]]), name: 'x', convert });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('the Markdown & CSV export (0200)', () => {
+  const FIRST = hex(4), SECOND = hex(5);
+  const CSV = [
+    'Name,Status,Tags,Due date,Done,Estimate,Related',
+    `Second,Not started,b,"January 8, 2024",No,5,"Chapter One (../Chapter%20One%20${CH}.md)"`,
+    'First,Done,"a, b","January 5, 2024",Yes,3,',
+    'Third,Done,a,"January 9, 2024",No,8,',
+  ];
+  function exportMd(): Map<string, Uint8Array> {
+    const t = new TextEncoder();
+    const w = `Writing ${W}`;
+    const files: Record<string, string | Uint8Array> = {
+      [`${w}.md`]: [
+        '# Writing', '',
+        `Start with [the first chapter](${enc(`${w}/Chapter One ${CH}.md`)}).`, '',
+        '<aside>', '💡 Remember this.', '', '</aside>', '',
+        `![map.png](${enc(`${w}/map.png`)})`, '',
+        `[Tasks](${enc(`${w}/Tasks ${DB}.csv`)})`, '',
+        `Elsewhere: [a site](https://example.org/) and [a link copied](https://www.notion.so/Chapter-One-${CH}?pvs=21).`, '',
+        '`[code](not-a-link.md)` and $x^2$.', '',
+      ].join('\n'),
+      [`${w}/Chapter One ${CH}.md`]: `# Chapter One\n\n## The quay\n\nBoats, back to [the start](../${enc(`${w}.md`)}).\n`,
+      [`${w}/map.png`]: PNG,
+      [`${w}/Tasks ${DB}.csv`]: `\uFEFF${CSV.join('\n')}\n`,
+      // Every row, those a view's filter hid too: read in its place.
+      [`${w}/Tasks ${DB}_all.csv`]: `\uFEFF${[...CSV, 'Hidden,Done,a,"January 10, 2024",No,1,'].join('\n')}\n`,
+      [`${w}/Tasks ${DB}/First ${FIRST}.md`]: '# First\n\nStatus: Done\nTags: a, b\nDue date: January 5, 2024\nDone: Yes\nEstimate: 3\n\nThe first task.\n',
+      [`${w}/Tasks ${DB}/Second ${SECOND}.md`]: '# Second\n\nStatus: Not started\nTags: b\nDue date: January 8, 2024\nDone: No\nEstimate: 5\n',
+    };
+    return new Map(Object.entries(files).map(([p, v]) => [`${ROOT}/${p}`, typeof v === 'string' ? t.encode(v) : v]));
+  }
+
+  it('reads a page’s title and its properties’ lines, and a CSV with commas and quotes in its cells', () => {
+    expect(splitPage('# Plans\n\nStatus: Done\nNote: kept\n\nText.', new Set(['Status']))).toEqual({ title: 'Plans', props: [['Status', 'Done']], body: 'Note: kept\n\nText.' });
+    expect(splitPage('# Plans\n\nNote: kept as text.')).toEqual({ title: 'Plans', props: [], body: 'Note: kept as text.' });
+    expect(readCsv('\uFEFFName,Tags\n"A, b","x, ""y"""\n')).toEqual({ names: ['Name', 'Tags'], rows: [['A, b', 'x, "y"']] });
+  });
+
+  it('guesses each column’s kind from all its values', () => {
+    expect(guessType('Done', ['Yes', 'No', ''])).toEqual({ type: 'checkbox', options: [] });
+    expect(guessType('N', ['1,200', '3.5'])).toEqual({ type: 'number', options: [] });
+    expect(guessType('Due', ['January 5, 2024', 'Jan 8, 2024 3:14 PM'])).toEqual({ type: 'date', options: [] });
+    expect(guessType('Due', ['January 5, 2024 → January 8, 2024'])).toEqual({ type: 'text', options: [] });
+    expect(guessType('Labels', ['a, b', 'b'])).toEqual({ type: 'tags', options: [] });
+    expect(guessType('Tags', ['solo'])).toEqual({ type: 'tags', options: [] });
+    expect(guessType('Status', ['Done', 'Doing', 'Done'])).toEqual({ type: 'select', options: ['Done', 'Doing'] });
+    expect(guessType('Notes', ['Met at noon.', 'Called, no answer.'])).toEqual({ type: 'text', options: [] });
+    expect(guessType('Kind', ['One', 'Two'])).toEqual({ type: 'text', options: [] });
+  });
+
+  describe('planned', async () => {
+    const r = await planMarkdownExport({ files: exportMd(), name: 'Notion', convert }, ids());
+    if (!r.ok) throw new Error(r.message);
+    const written = writePlan(r.folder, 'imports', []);
+    const file = (p: string) => written.files.find((f) => f.path === p);
+    const text = (p: string) => file(p)?.text ?? '';
+    const header = (p: string) => parse(/^---\n([\s\S]*?)\n---/.exec(text(p))?.[1] ?? '{}') as Record<string, unknown>;
+
+    it('makes pages documents, a page with pages a folder with its text, links Kuraa’s', () => {
+      expect(written.root).toBe('imports/Writing');
+      expect(text('imports/Writing/.kuraa-order')).toMatch(/\nchapter-one\.md\nTasks\n$/);
+      expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'kuraa-document-id': 'id00001' });
+      expect(text('imports/Writing/index.md')).toContain([
+        'Start with [the first chapter](doc:id00002).', '',
+        '> 💡 Remember this.', '',
+        '![map.png](index.md.files/map.png)', '',
+        'Tasks', '',
+        'Elsewhere: [a site](https://example.org/) and [a link copied](doc:id00002).', '',
+        '`[code](not-a-link.md)` and $x^2$.',
+      ].join('\n'));
+      expect(file('imports/Writing/index.md.files/map.png')?.bytes).toEqual(PNG);
+      expect(text('imports/Writing/chapter-one.md')).toBe('---\ntitle: Chapter One\nkuraa-document-id: id00002\n---\n\n## The quay\n\nBoats, back to [the start](doc:id00001).\n');
+    });
+
+    it('makes a database a set from its every-row CSV: its rows in order, their values in their headers, its columns’ kinds guessed', () => {
+      const set = parse(text('imports/Writing/Tasks/.kuraa-set.yml')) as { properties: { key: string; type: string; options?: string[] }[] };
+      expect(set.properties.map((p) => [p.key, p.type])).toEqual([['status', 'select'], ['tags', 'tags'], ['due-date', 'date'], ['done', 'checkbox'], ['estimate', 'number'], ['related', 'text']]);
+      expect(set.properties[0]!.options).toEqual(['Not started', 'Done']);
+      expect(text('imports/Writing/Tasks/.kuraa-order')).toMatch(/\nsecond\.md\nfirst\.md\nthird\.md\nhidden\.md\n$/);
+      expect(text('imports/Writing/Tasks/first.md')).toBe('---\ntitle: First\nkuraa-document-id: id00003\nstatus: Done\ntags:\n  - a\n  - b\ndue-date: 2024-01-05\ndone: true\nestimate: 3\n---\n\nThe first task.\n');
+      expect(header('imports/Writing/Tasks/second.md')).toEqual({ title: 'Second', 'kuraa-document-id': 'id00004', status: 'Not started', tags: ['b'], 'due-date': '2024-01-08', estimate: 5, related: 'Chapter One' });
+      // A row with no page: its values alone.
+      expect(header('imports/Writing/Tasks/third.md')).toMatchObject({ title: 'Third', status: 'Done', tags: ['a'], 'due-date': '2024-01-09', estimate: 8 });
+      expect(header('imports/Writing/Tasks/hidden.md')).toMatchObject({ title: 'Hidden', estimate: 1 });
+    });
+
+    it('leaves nothing out', () => {
+      expect(r.left).toEqual([]);
+    });
   });
 });

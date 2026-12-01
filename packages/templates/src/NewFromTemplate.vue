@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// New from template… (0200): the templates, by the folder they are in, one
+// New from template… (0211): the templates, by the folder they are in, one
 // chosen; the new document's title, its filename made from it as New file…
 // makes one; then made by the host half from the template as it is now, and
 // opened. Template for new documents… (step 2): the same list, with nothing (a

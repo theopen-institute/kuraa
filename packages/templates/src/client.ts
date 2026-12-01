@@ -1,4 +1,4 @@
-// Templates' client half (0200): New from template… on a folder's menu and the
+// Templates' client half (0211): New from template… on a folder's menu and the
 // top level's (＋'s), opening its dialog for that folder, and Template for new
 // documents… there, the same dialog choosing what a draft there begins with; a folder made a
 // templates folder, or an ordinary one again, from its menu, and marked in the

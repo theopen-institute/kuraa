@@ -1,4 +1,4 @@
-// Templates (docs/decisions/0200-templates.md): a folder made a templates folder
+// Templates (docs/decisions/0211-templates.md): a folder made a templates folder
 // from its menu and marked; New from template… on another folder's menu, a
 // template chosen and a title given, the document made from it there and
 // opened; a document saved as a template; the folder's template for new

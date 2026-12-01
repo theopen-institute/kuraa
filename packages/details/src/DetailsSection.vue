@@ -1,0 +1,177 @@
+<script setup lang="ts">
+// A document's details in the inspector (0094, 0210): its synopsis (one section),
+// or its label, status and keywords (another), as its header has them; each saved
+// to the header as it is left (Enter, or choosing), as one edit everyone sees and
+// that can be undone. Keywords are tags, each in its colour (the workspace's
+// choice, else always the same one for its name), added and taken away at once.
+// Suggestions: the labels and keywords the workspace already uses, and its statuses.
+import { computed, onBeforeUnmount, ref } from 'vue';
+import type { FeatureClientContext } from '@kuraa/feature-kit/client';
+import type { InspectorHere } from '@kuraa/inspector/contract';
+import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
+import { COLOURS, detailsOf, keywordColourOf, type Details } from './details.js';
+import { keywordColours, remember, statusesOf, used } from './store.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: FeatureClientContext; here: InspectorHere; part: 'synopsis' | 'details' }>();
+const ctx = props.ctx;
+const here = props.here;
+
+/** The document it was drawn for: drawn again for another. */
+const path = here.path();
+const hasHeader = ref(false);
+const synopsis = ref('');
+const label = ref('');
+const status = ref('');
+const keywords = ref<string[]>([]);
+/** What the header said when last read: a field is read again only if it changed there, not while it is being typed in. */
+let shown: Details | null = null;
+
+/** What is typed here and not yet in the header (a field is saved as it is left, and may not have been): by field, or null. */
+function typed(): { [key: string]: unknown } | null {
+  if (!shown) return null;
+  const fields: { [key: string]: unknown } = {};
+  const s = synopsis.value.trim() || null;
+  const l = label.value.trim() || null;
+  if (props.part === 'synopsis' && s !== shown.synopsis) fields.synopsis = s;
+  if (props.part === 'details' && l !== shown.label) fields.label = l;
+  return Object.keys(fields).length ? fields : null;
+}
+
+/**
+ * Taken down (the inspector closed, another document opened) with something typed in a field not yet left (0136):
+ * kept, as leaving the field would have kept it. Into the open document where it is still the one; else through the
+ * host, by its path.
+ */
+function keepTyped() {
+  const fields = typed();
+  if (!path || !fields) return;
+  shown = null;
+  const header = here.path() === path ? here.header() : null;
+  if (header) header.set(fields);
+  else void ctx.host.documents.setHeader(path, fields).catch(() => ctx.notify(S.notKept(path), 'warn'));
+}
+
+function read() {
+  if (here.path() !== path) return;
+  const header = here.header();
+  if (!header) {
+    // (Its editor going or not yet ready: what it last said is still what the fields are compared with.)
+    if (!shown) hasHeader.value = false;
+    return;
+  }
+  hasHeader.value = true;
+  const d = detailsOf((k) => header.get(k));
+  // A field changed in the header (by someone else, or undone): shown as it is.
+  if (shown?.synopsis !== d.synopsis) synopsis.value = d.synopsis ?? '';
+  if (shown?.label !== d.label) label.value = d.label ?? '';
+  if (shown?.status !== d.status) status.value = d.status ?? '';
+  if (JSON.stringify(shown?.keywords) !== JSON.stringify(d.keywords)) keywords.value = d.keywords;
+  shown = d;
+}
+const stop = here.onDocument(read);
+const first = setTimeout(read, 50);
+read();
+onBeforeUnmount(() => {
+  stop();
+  clearTimeout(first);
+  keepTyped();
+});
+
+/** Fields to the header, where they changed. */
+function set(fields: Partial<Record<'synopsis' | 'label' | 'status' | 'keywords', string | string[] | null>>) {
+  const header = here.path() === path ? here.header() : null;
+  if (!header || !path || !shown) return;
+  // An empty list is no field at all: taken out of the header, never written as `[]`.
+  const none = (v: unknown) => (v === undefined || (Array.isArray(v) && !v.length) ? null : v);
+  const changed = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, none(v)]).filter(([k, v]) => JSON.stringify(none(shown![k as keyof Details])) !== JSON.stringify(v)));
+  if (!Object.keys(changed).length) return;
+  header.set(changed);
+  read();
+  if (shown) remember(ctx, path, shown);
+}
+const save = (key: 'synopsis' | 'label' | 'status') => set({ [key]: { synopsis, label, status }[key].value.trim() || null });
+const setKeywords = (v: unknown) => {
+  keywords.value = Array.isArray(v) ? v.map(String) : [];
+  set({ keywords: keywords.value });
+};
+
+const statuses = computed(() => {
+  const list = statusesOf(ctx);
+  return status.value && !list.includes(status.value) ? [...list, status.value] : list;
+});
+const labels = computed(() => used((d) => [d.label]));
+const knownKeywords = computed(() => used((d) => d.keywords));
+const colourOf = (k: string) => keywordColourOf(k, keywordColours(ctx));
+
+// A keyword's colour, chosen from a few beside its dot: the workspace's, for everyone (Settings, where this person may not).
+const choosing = ref<{ keyword: string; top: number; left: number } | null>(null);
+function chooseColour(keyword: string, at: HTMLElement) {
+  const box = at.getBoundingClientRect();
+  choosing.value = choosing.value?.keyword === keyword ? null : { keyword, top: box.bottom + 4, left: Math.max(8, Math.min(box.left - 8, window.innerWidth - 200)) };
+}
+async function colour(c: string | null) {
+  const k = choosing.value?.keyword;
+  choosing.value = null;
+  if (!k) return;
+  const all = { ...keywordColours(ctx) };
+  if (c) all[k] = c;
+  else delete all[k];
+  try {
+    await ctx.saveSettings({ ...ctx.status().settings, keywordColours: Object.keys(all).length ? all : null });
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+</script>
+
+<template>
+  <p v-if="!hasHeader" class="inspector-quiet">{{ S.noHeader }}</p>
+  <label v-else-if="part === 'synopsis'" class="inspector-field details-synopsis">
+    <textarea v-model="synopsis" rows="4" :aria-label="S.synopsis" :placeholder="S.synopsisPlaceholder" data-testid="details-synopsis" @change="save('synopsis')" />
+  </label>
+  <template v-else>
+    <label class="inspector-field">
+      <span>{{ S.label }}</span>
+      <input v-model="label" type="text" :list="`details-labels-${path}`" :placeholder="S.labelPlaceholder" data-testid="details-label" @change="save('label')" @keydown.enter="save('label')" />
+      <datalist :id="`details-labels-${path}`"><option v-for="l in labels" :key="l" :value="l" /></datalist>
+    </label>
+    <label class="inspector-field">
+      <span>{{ S.status }}</span>
+      <select v-model="status" data-testid="details-status" @change="save('status')">
+        <option value="">{{ S.noStatus }}</option>
+        <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
+      </select>
+    </label>
+    <div class="inspector-field">
+      <span>{{ S.keywords }}</span>
+      <FieldInput
+        kind="tags"
+        :value="keywords"
+        :label="S.keywords"
+        :placeholder="S.keywordsPlaceholder"
+        :suggestions="knownKeywords"
+        :colour-of="colourOf"
+        testid="details-keywords"
+        @set="setKeywords"
+        @colour="chooseColour"
+      />
+    </div>
+    <div v-if="choosing" class="details-colours" :style="{ top: `${choosing.top}px`, left: `${choosing.left}px` }" role="dialog" :aria-label="S.colourOf(choosing.keyword)" data-testid="details-colours" @keydown.esc="choosing = null">
+      <button v-for="c in COLOURS" :key="c" type="button" class="details-colour" :style="{ background: c }" :aria-label="c" :data-testid="`details-colour-${c}`" @click="colour(c)" />
+      <button type="button" class="details-colour-auto" :title="S.colourAuto" data-testid="details-colour-auto" @click="colour(null)">{{ S.colourAuto }}</button>
+    </div>
+  </template>
+</template>
+
+<style>
+.details-synopsis textarea { font: inherit; resize: vertical; min-height: 4.5em; }
+.details-colours {
+  position: fixed; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 184px; padding: 7px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+}
+.details-colour { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.details-colour:hover { outline: 2px solid var(--border); outline-offset: 1px; }
+.details-colour-auto { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 12px; }
+.details-colour-auto:hover { color: var(--text); }
+</style>

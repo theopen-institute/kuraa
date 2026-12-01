@@ -5,13 +5,15 @@ import { createApp } from 'vue';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import ImagesDialog from './ImagesDialog.vue';
 
-export function chooseImages(images: ImageToAdd[], storage?: () => Promise<number | null>): Promise<ImageToAdd[] | null> {
+export function chooseImages(images: ImageToAdd[], storage?: () => Promise<number | null>, o: { described?: boolean } = {}): Promise<ImageToAdd[] | null> {
   return new Promise((resolve) => {
     const host = document.createElement('div');
     document.body.append(host);
     const app = createApp(ImagesDialog, {
       images,
       storage,
+      // Added to a folder as files of their own (0209): nowhere keeps a description.
+      described: o.described ?? true,
       onDone: (chosen: ImageToAdd[] | null) => {
         app.unmount();
         host.remove();

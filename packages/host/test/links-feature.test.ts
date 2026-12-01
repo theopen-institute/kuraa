@@ -16,7 +16,7 @@ import { startHost, type RunningHost } from '../src/index.js';
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-const ID_LINE = /^document-id: ([a-z0-9]{8})$/m;
+const ID_LINE = /^kuraa-document-id: ([a-z0-9]{8})$/m;
 
 async function until<T>(get: () => Promise<T>, ok: (v: T) => boolean, what: string, ms = 10_000): Promise<T> {
   const end = Date.now() + ms;
@@ -46,7 +46,7 @@ describe('Links: ids', () => {
     git(dir, 'config', 'user.name', 'Test Host');
     git(dir, 'config', 'user.email', 'host@example.org');
     mkdirSync(join(dir, 'part'), { recursive: true });
-    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
     writeFileSync(join(dir, 'part/calm.md'), '---\ntitle: Calm\n---\n\nStill.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
@@ -66,11 +66,11 @@ describe('Links: ids', () => {
     expect(id).toBeTruthy();
     // In its first version: the commit that made it, and no other.
     expect(git(dir, 'log', '--format=%s', '--', 'new.md')).toBe('Create new.md');
-    expect(git(dir, 'show', 'HEAD:new.md')).toContain(`document-id: ${id}`);
+    expect(git(dir, 'show', 'HEAD:new.md')).toContain(`kuraa-document-id: ${id}`);
 
     // A header with a title and more keeps all of it.
     await make('titled.md', '---\ntitle: Titled\nauthor: Ana\n---\n\nText.\n');
-    expect(read('titled.md')).toMatch(/^---\ntitle: Titled\nauthor: Ana\ndocument-id: [a-z0-9]{8}\n---\n\nText\.\n$/);
+    expect(read('titled.md')).toMatch(/^---\ntitle: Titled\nauthor: Ana\nkuraa-document-id: [a-z0-9]{8}\n---\n\nText\.\n$/);
 
     // A component's new files too (an import, a split), through the core's own making of files.
     await running.host.createFiles([{ path: 'imported/one.md', text: '---\ntitle: One\n---\n\nText.\n' }, { path: 'imported/data.csv', text: 'a,b\n' }], { message: 'Import' });
@@ -99,30 +99,42 @@ describe('Links: ids', () => {
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'drafts'))).toBe(false);
     // Its title typed (the page writes it into the header, first), then more.
-    c.write(pandocMarkdown.parse(`---\ntitle: Harbour\ndocument-id: ${id}\n---\n\nLog, day one.\n`).doc);
+    c.write(pandocMarkdown.parse(`---\ntitle: Harbour\nkuraa-document-id: ${id}\n---\n\nLog, day one.\n`).doc);
     await until(async () => (existsSync(join(dir, 'drafts/harbour.md')) ? read('drafts/harbour.md') : ''), (t) => t.includes('Log, day one.'), 'the file made');
-    expect(read('drafts/harbour.md')).toBe(`---\ntitle: Harbour\ndocument-id: ${id}\n---\n\nLog, day one.\n`);
+    expect(read('drafts/harbour.md')).toBe(`---\ntitle: Harbour\nkuraa-document-id: ${id}\n---\n\nLog, day one.\n`);
     await until(async () => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md'), (h) => h !== '', 'the file committed');
     const first = git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md').split('\n').pop()!;
-    expect(git(dir, 'show', `${first}:drafts/harbour.md`)).toContain(`document-id: ${id}`);
+    expect(git(dir, 'show', `${first}:drafts/harbour.md`)).toContain(`kuraa-document-id: ${id}`);
   });
 
   it('keeps the id a document comes with, unless another document has it already: a copy is given its own', async () => {
-    await make('moved-in.md', '---\ntitle: From elsewhere\ndocument-id: zz99yy88\n---\n');
-    expect(read('moved-in.md')).toContain('document-id: zz99yy88');
+    await make('moved-in.md', '---\ntitle: From elsewhere\nkuraa-document-id: zz99yy88\n---\n');
+    expect(read('moved-in.md')).toContain('kuraa-document-id: zz99yy88');
     await lookup();
-    await make('copy.md', '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    await make('copy.md', '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
     const id = ID_LINE.exec(read('copy.md'))?.[1];
     expect(id).toBeTruthy();
     expect(id).not.toBe('k7f3q2ab');
   });
 
+  it('reads an id by its name before 0207, and gives a copy of one its own by the name now, the name before taken away', async () => {
+    await lookup();
+    // Written on the disk, as a document from before 0207 comes (by a merge, or a checkout).
+    writeFileSync(join(dir, 'harbour.md'), '---\ntitle: Harbour\ndocument-id: old0harb\n---\n\nBoats.\n');
+    await until(lookup, (l) => l.ids.old0harb === 'harbour.md', 'the id by its name before in the lookup');
+    await make('harbour-copy.md', '---\ntitle: Harbour\ndocument-id: old0harb\n---\n\nBoats.\n');
+    const copy = read('harbour-copy.md');
+    expect(copy).toMatch(/^---\ntitle: Harbour\nkuraa-document-id: [a-z0-9]{8}\n---\n\nBoats\.\n$/);
+    expect(copy).not.toContain('old0harb');
+    expect(read('harbour.md')).toContain('document-id: old0harb');
+  });
+
   it('gives a copy its own id though it is made as the host starts, before every document has been read (0189)', async () => {
     // At once: no lookup asked first, so which ids are taken may not be known yet.
-    await make('copy.md', '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    await make('copy.md', '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
     const copy = await until(async () => read('copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
-    expect(copy).toMatch(/^---\ntitle: The Storm\ndocument-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
-    expect(read('storm.md')).toContain('document-id: k7f3q2ab');
+    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    expect(read('storm.md')).toContain('kuraa-document-id: k7f3q2ab');
     expect((await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup')).twice).toEqual({});
   });
 
@@ -138,8 +150,8 @@ describe('Links: ids', () => {
     await lookup();
     copyFileSync(join(dir, 'storm.md'), join(dir, 'storm-copy.md'));
     const copy = await until(async () => read('storm-copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
-    expect(read('storm.md')).toContain('document-id: k7f3q2ab');
-    expect(copy).toMatch(/^---\ntitle: The Storm\ndocument-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    expect(read('storm.md')).toContain('kuraa-document-id: k7f3q2ab');
+    expect(copy).toMatch(/^---\ntitle: The Storm\nkuraa-document-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
     await until(async () => git(dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Give storm-copy.md an id of its own'), 'its commit');
     const ids = await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup');
     expect(ids.ids.k7f3q2ab).toBe('storm.md');
@@ -147,17 +159,17 @@ describe('Links: ids', () => {
     // Moved outside the app: the same document, its id as it was.
     renameSync(join(dir, 'storm.md'), join(dir, 'part/storm.md'));
     await until(lookup, (l) => l.ids.k7f3q2ab === 'part/storm.md', 'the move followed');
-    expect(read('part/storm.md')).toContain('document-id: k7f3q2ab');
+    expect(read('part/storm.md')).toContain('kuraa-document-id: k7f3q2ab');
   });
 
   it('says a linked document’s headings, and keeps what a reworded heading was called, so a link to it still finds it', async () => {
     await lookup();
-    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\n# The Harbour\n\nBoats.\n');
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\n# The Harbour\n\nBoats.\n');
     await until(lookup, (l) => l.headings?.['storm.md']?.[0]?.anchor === 'the-harbour', 'its heading read');
     const headings = (await (await api('/api/features/links/headings?path=storm.md')).json()) as { headings: { anchor: string; text: string; line: number }[] };
     expect(headings.headings).toEqual([{ anchor: 'the-harbour', text: 'The Harbour', level: 1, line: 6 }]);
     // Reworded: the link naming what it was called still finds it.
-    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\n# The Old Harbour\n\nBoats.\n');
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\n# The Old Harbour\n\nBoats.\n');
     const l = await until(lookup, (x) => x.headings?.['storm.md']?.[0]?.anchor === 'the-old-harbour', 'its heading read again');
     expect(l.aliases).toEqual({ 'storm.md': { 'the-harbour': 'the-old-harbour' } });
   });

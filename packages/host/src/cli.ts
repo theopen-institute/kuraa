@@ -13,8 +13,6 @@
 //
 // The owner's settings (settings.ts; Preferences in the app) can also be given as
 // flags, which win over them for as long as the host runs:
-//   formats:      [--format pandoc-markdown --format text ...]   (default: all)
-//   features:     [--feature <id> ...]   features on here (default: all loaded); each workspace turns them on too (0082)
 //   running code: [--engine r | --engine none] [--env podman]
 //                 [--allow-write] [--allow-network] [--no-allow-installs] [--data-dir path]
 //                 [--render-where-code-runs]   Markdown rendered in Podman too, not by the built-in pandoc (0107)
@@ -36,6 +34,11 @@
 // Flags only, because they choose what code runs with your rights (0046, 0047):
 //   --component <path or package>...   more components, of any kind: a package with a manifest (0196),
 //                                      or a run component's module; @kuraa/run-components always loads
+//   --without-components               none from elsewhere: neither those named nor the Components folder's (0196)
+//   --component-dev <folder>...        a component you are making: loaded again, every workspace opened again with it,
+//                                      as its build changes (with its build's --watch); one that fails is listed
+// The Components folder, beside the settings (components/), is loaded as the hub starts: one there that fails is
+// listed in Settings › Components, saying why, and the hub starts without it (0196, step 8).
 //   --allow-unsandboxed                an environment that is not sandboxed
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
 // A flag only, for now (0136: not yet a setting):
@@ -49,6 +52,8 @@ import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
+import { personFile } from './peers/person.js';
+import { youDir } from './youStore.js';
 
 if (PEER_COMMANDS.includes(process.argv[2] ?? '')) {
   try {
@@ -85,6 +90,8 @@ const { values } = parseArgs({
     engine: { type: 'string', multiple: true },
     env: { type: 'string' },
     component: { type: 'string', multiple: true },
+    'without-components': { type: 'boolean' },
+    'component-dev': { type: 'string', multiple: true },
     'allow-unsandboxed': { type: 'boolean', default: false },
     'max-sessions': { type: 'string' },
     'allow-write': { type: 'boolean' },
@@ -147,12 +154,16 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   allowInstalls: values['allow-installs'],
   renderWhereCodeRuns: values['render-where-code-runs'],
   dataDir: values['data-dir'] ? resolve(values['data-dir']) : undefined,
-  formats: values.format,
-  features: values.feature,
   saveSeconds: flushMs !== undefined ? flushMs / 1000 : undefined,
   versionSeconds: commitMs !== undefined ? commitMs / 1000 : undefined,
   workspaces: values.workspaces ? resolve(values.workspaces) : undefined,
 }).filter(([, v]) => v !== undefined));
+
+// --format and --feature are taken and do nothing (0201): every format and feature a host has is on, each workspace
+// turning features on for itself. A service installed with them still starts.
+for (const [flag, given] of [['--format', values.format], ['--feature', values.feature]] as const) {
+  if (given?.length) console.log(`[kuraa] ${flag} no longer turns anything off: every one this host has is on (docs/decisions/0201)`);
+}
 
 // Kept with the app's data, apart from the desktop app's (its preferences.json and list).
 const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings.json'));
@@ -174,7 +185,14 @@ const hub = await startHub({
   host: values.host!,
   token: values.token ?? process.env.KURAA_TOKEN,
   staticDir: values.static,
+  // The Components folder (0196, step 8), beside the settings.
+  componentsDir: join(dirname(settingsFile), 'components'),
+  withoutComponents: values['without-components'],
+  // Components an author is making (0196, step 11): loaded again as their build changes.
+  componentsDev: values['component-dev'],
   allowOrigins: values['allow-origin'],
+  // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off (pnpm dev, by default).
+  ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()) } }),
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
     features: standardFeatures,

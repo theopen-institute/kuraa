@@ -1,5 +1,8 @@
 # 0194 · Importing from Notion
 
+*Since [0200](0200-notion-markdown-and-csv.md):* a Markdown & CSV export is imported too, no longer
+refused, each database column's kind guessed from its values.
+
 **Status: built.** A Notion export (HTML) becomes a folder of the workspace through **Import…**, as a
 Word document or a Scrivener project does ([0116](0116-importing.md)):
 
@@ -136,7 +139,7 @@ cannot be converted at all keeps its words without their formatting, and the res
 
 ### Not yet
 
-- Markdown & CSV exports (refused, as above) and PDF ones.
+- PDF exports. (Markdown & CSV ones: since [0200](0200-notion-markdown-and-csv.md).)
 - Toggles keep their contents but not their folding: a toggle's title is a paragraph.
 - Text colours, page icons and covers, comments, and Notion's database views (only a list is made).
 - A relation as links rather than titles, and people as more than names.

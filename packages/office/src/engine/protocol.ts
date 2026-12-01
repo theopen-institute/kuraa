@@ -17,6 +17,8 @@ export interface OfficeDocumentInfo {
   /** Its parts (a presentation's slides, a spreadsheet's sheets; a text document has one), and the one shown. */
   parts: number;
   part: number;
+  /** Each part's name (a sheet's, a slide's), in order; none for a text document. */
+  partNames: string[];
   /** Its size, in twips, at the part shown. */
   width: number;
   height: number;
@@ -72,7 +74,39 @@ export interface PartInput {
   part: number;
 }
 
-export type OfficeInput = KeyInput | MouseInput | CommandInput | TextInput | PartInput;
+/** What the page has in sight, in twips of the part shown (a spreadsheet grows as it is scrolled). */
+export interface AreaInput {
+  kind: 'area';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type OfficeInput = KeyInput | MouseInput | CommandInput | TextInput | PartInput | AreaInput;
+
+/** A whole part drawn small (a slide's thumbnail): its pixels, RGBA, `width` by `height`. */
+export interface Thumbnail {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/** A spreadsheet's headers over an area: each row's and column's far edge (twips, from the sheet's start) and its label. */
+export interface Headers {
+  rows: { size: number; text: string }[];
+  columns: { size: number; text: string }[];
+}
+
+/** LibreOffice's JSON for a spreadsheet's headers (.uno:ViewRowColumnHeaders), as Headers. */
+export function headersOf(json: unknown): Headers {
+  const list = (v: unknown) =>
+    (Array.isArray(v) ? v : [])
+      .map((e) => ({ size: Number((e as { size?: unknown }).size), text: String((e as { text?: unknown }).text ?? '') }))
+      .filter((e) => Number.isFinite(e.size));
+  const j = (json ?? {}) as { rows?: unknown; columns?: unknown };
+  return { rows: list(j.rows), columns: list(j.columns) };
+}
 
 /** What LibreOffice told a view (its callbacks), by LibreOfficeKit's type. */
 export interface OfficeEvent {
@@ -98,10 +132,14 @@ export const LOK = {
   UNO_COMMAND_RESULT: 16,
   CELL_CURSOR: 17,
   MOUSE_POINTER: 18,
+  CELL_FORMULA: 19,
   ERROR: 22,
   INVALIDATE_VIEW_CURSOR: 24,
   TEXT_VIEW_SELECTION: 25,
   VIEW_CURSOR_VISIBLE: 28,
+  INVALIDATE_HEADER: 33,
+  CELL_ADDRESS: 34,
+  INVALIDATE_SHEET_GEOMETRY: 50,
 } as const;
 
 /** LibreOffice's key codes (css.awt.Key) and modifiers (vcl/keycodes.hxx), for the keys a browser names. */
@@ -188,8 +226,12 @@ export interface OfficeEngine {
   createView(doc: number): Promise<number>;
   destroyView(doc: number, view: number): Promise<void>;
   info(doc: number, view: number): Promise<OfficeDocumentInfo>;
-  /** A tile, painted: TILE_PX square, its pixels as RGBA. */
+  /** A tile, painted: TILE_PX square, its pixels as RGBA; of the part asked for, whichever the view shows. */
   tile(doc: number, view: number, t: TileRequest): Promise<Uint8Array>;
+  /** A whole part drawn small, `width` pixels wide (a slide's thumbnail). */
+  thumbnail(doc: number, view: number, part: number, width: number): Promise<Thumbnail>;
+  /** A spreadsheet's row and column headers over an area of the part shown, in twips. */
+  headers(doc: number, view: number, area: { x: number; y: number; w: number; h: number }): Promise<Headers>;
   input(doc: number, view: number, input: OfficeInput[]): Promise<void>;
   /** The text selected, as plain text. */
   selection(doc: number, view: number): Promise<string>;

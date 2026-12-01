@@ -3,9 +3,14 @@
 // here at the zoom it is shown at, painted again where LibreOffice says; the cursor and the selection drawn over
 // them; keys (an input method's too) and the mouse sent to LibreOffice; what LibreOffice says long-polled. Where
 // LibreOffice is not on the host's computer yet, it offers to download it.
+//
+// A spreadsheet has its row and column headers beside the grid, the cell's address and what is in it above it
+// (typed there, entered in the cell), and its sheets as tabs below; LibreOffice is told what is in sight, and the
+// sheet grows as it is scrolled. A presentation shows one slide at a time, fitted to the pane, beside a list of
+// them drawn small.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { FormatViewContext } from '@kuraa/editor-kit';
-import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
+import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
 
 /** What it says. */
 const S = {
@@ -23,6 +28,13 @@ const S = {
   underline: 'Underline',
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
+  newSlide: 'New slide',
+  deleteSlide: 'Delete slide',
+  sheets: 'Sheets',
+  slides: 'Slides',
+  slide: (n: number, name: string) => `Slide ${n}${name && name !== `Slide ${n}` ? `: ${name}` : ''}`,
+  cell: 'Cell',
+  contents: 'Contents of the cell',
   saving: 'Saving…',
   saved: 'Saved',
   edited: 'Edited',
@@ -36,6 +48,8 @@ const SAID = { SAVED: -1, PROBLEM: -2, GONE: -3 };
 /** ⌘ (Ctrl elsewhere) shortcuts LibreOffice takes; the others are the app's. */
 const LIBREOFFICE_SHORTCUTS = new Set(['a', 'b', 'i', 'u', 'z', 'y', 'e', 'l', 'r', 'j', 'Enter']);
 const TILES_AT_ONCE = 6;
+/** A slide's thumbnail, in CSS pixels across. */
+const THUMB_PX = 152;
 
 const props = defineProps<{ ctx: FormatViewContext }>();
 
@@ -51,12 +65,26 @@ const saving = ref(false);
 const zoom = ref(1);
 const states = ref<{ [command: string]: string }>({});
 const pointer = ref('text');
+const kind = computed(() => info.value?.kind ?? 'text');
+/** A spreadsheet's cell (its address) and what is in it, as LibreOffice says; the latter as typed in its bar. */
+const cell = ref('');
+const formula = ref('');
+const editingFormula = ref(false);
+/** A spreadsheet's headers in sight: each row's and column's span in twips, and its label. */
+type Span = { start: number; end: number; text: string };
+const rowHeads = shallowRef<Span[]>([]);
+const colHeads = shallowRef<Span[]>([]);
+const scrollX = ref(0);
+const scrollY = ref(0);
+/** A presentation's slides drawn small, by part: an object URL, or null while it is drawn. */
+const thumbs = ref<(string | null)[]>([]);
 
 const scroller = ref<HTMLDivElement | null>(null);
 const sizer = ref<HTMLDivElement | null>(null);
 const tiles = ref<HTMLDivElement | null>(null);
 const overlay = ref<HTMLDivElement | null>(null);
 const input = ref<HTMLTextAreaElement | null>(null);
+const formulaInput = ref<HTMLInputElement | null>(null);
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 let viewer: string | null = null;
@@ -109,6 +137,7 @@ async function open() {
       input.value?.focus({ preventScroll: true });
     });
     void poll();
+    if (j.info.kind === 'presentation') allThumbsStale();
   } catch (e) {
     if (!alive) return;
     phase.value = 'failed';
@@ -149,8 +178,11 @@ function fitWidth() {
   const box = scroller.value;
   const i = info.value;
   if (!box || !i || i.width <= 0) return;
-  // A page fits its width in the pane, never above 100%; a spreadsheet's grid has no page width.
-  zoom.value = i.kind === 'spreadsheet' ? 1 : Math.max(0.25, Math.min(1, (box.clientWidth - 32) / (i.width / TWIPS_PER_PX)));
+  const across = (box.clientWidth - 32) / (i.width / TWIPS_PER_PX);
+  // A page fits its width in the pane, never above 100%; a slide fits whole; a spreadsheet's grid has no page width.
+  if (i.kind === 'spreadsheet') zoom.value = 1;
+  else if (i.kind === 'presentation') zoom.value = Math.max(0.1, Math.min(2, across, (box.clientHeight - 32) / (i.height / TWIPS_PER_PX)));
+  else zoom.value = Math.max(0.25, Math.min(1, across));
 }
 
 function clearTiles() {
@@ -203,6 +235,144 @@ function layout() {
   }
   drawOverlay();
   pump();
+  scrollX.value = box.scrollLeft;
+  scrollY.value = box.scrollTop;
+  if (i.kind === 'spreadsheet') sheetMoved();
+}
+
+// ---- a spreadsheet's area in sight and its headers ------------------------------------------------------------------
+
+let sheetTimer: ReturnType<typeof setTimeout> | null = null;
+let headersAt = 0;
+/** What is in sight, in twips: told to LibreOffice (the sheet grows as it is scrolled), and its headers asked for. */
+function sheetMoved() {
+  if (sheetTimer) return;
+  sheetTimer = setTimeout(() => {
+    sheetTimer = null;
+    const box = scroller.value;
+    if (!box || !viewer || kind.value !== 'spreadsheet') return;
+    const kk = k();
+    const area = { x: box.scrollLeft / kk, y: box.scrollTop / kk, w: box.clientWidth / kk, h: box.clientHeight / kk };
+    send({ kind: 'area', ...area });
+    void fetchHeaders(area);
+  }, 120);
+}
+
+async function fetchHeaders(a: { x: number; y: number; w: number; h: number }) {
+  const mine = ++headersAt;
+  // A margin about it, so that a little scrolling has them already.
+  const q = { viewer: viewer!, x: Math.max(0, Math.round(a.x - a.w / 2)), y: Math.max(0, Math.round(a.y - a.h / 2)), w: Math.round(a.w * 2), h: Math.round(a.h * 2) };
+  const r = await request('GET', 'headers', { query: q }).catch(() => null);
+  if (!r?.ok || mine !== headersAt) return;
+  const h = (await r.json()) as Headers;
+  const spans = (list: Headers['rows']) => list.slice(1).map((e, n) => ({ start: list[n]!.size, end: e.size, text: e.text })).filter((e) => e.end > e.start);
+  rowHeads.value = spans(h.rows ?? []);
+  colHeads.value = spans(h.columns ?? []);
+}
+
+/** Headers drawn again, the sheet's rows or columns having changed. */
+function headersStale() {
+  const box = scroller.value;
+  if (!box || kind.value !== 'spreadsheet') return;
+  const kk = k();
+  void fetchHeaders({ x: box.scrollLeft / kk, y: box.scrollTop / kk, w: box.clientWidth / kk, h: box.clientHeight / kk });
+}
+
+// ---- parts: a spreadsheet's sheets, a presentation's slides -----------------------------------------------------
+
+/** Another part shown: at once here, and LibreOffice told. */
+function showPart(part: number) {
+  const i = info.value;
+  if (!i || part === i.part || part < 0 || part >= i.parts) return;
+  send({ kind: 'part', part });
+  partShown(part);
+  input.value?.focus({ preventScroll: true });
+}
+
+function partShown(part: number) {
+  const i = info.value;
+  if (!i || part === i.part) return;
+  info.value = { ...i, part };
+  cursor = null;
+  cellCursor = null;
+  selection = [];
+  graphic = null;
+  clearTiles();
+  scroller.value?.scrollTo({ left: 0, top: 0 });
+  scheduleLayout();
+  scheduleInfo();
+}
+
+let infoTimer: ReturnType<typeof setTimeout> | null = null;
+/** How it stands asked again (its parts, their names, the size of the one shown), a moment after it changed. */
+function scheduleInfo() {
+  if (infoTimer) clearTimeout(infoTimer);
+  infoTimer = setTimeout(() => {
+    infoTimer = null;
+    void refreshInfo();
+  }, 250);
+}
+
+async function refreshInfo() {
+  if (!viewer) return;
+  const r = await request('GET', 'info', { query: { viewer } }).catch(() => null);
+  if (!r?.ok) return;
+  const j = (await r.json()) as { info: OfficeDocumentInfo };
+  const before = info.value;
+  info.value = j.info;
+  if (before && before.part !== j.info.part) clearTiles();
+  if (j.info.kind === 'presentation' && (!before || before.parts !== j.info.parts)) allThumbsStale();
+  scheduleLayout();
+}
+
+// ---- a presentation's slides drawn small ------------------------------------------------------------------------
+
+const staleThumbs = new Set<number>();
+let thumbTimer: ReturnType<typeof setTimeout> | null = null;
+let thumbing = false;
+
+function allThumbsStale() {
+  const n = info.value?.parts ?? 0;
+  for (const u of thumbs.value.slice(n)) if (u) URL.revokeObjectURL(u);
+  thumbs.value = Array.from({ length: n }, (_, p) => thumbs.value[p] ?? null);
+  for (let p = 0; p < n; p++) staleThumbs.add(p);
+  scheduleThumbs(0);
+}
+
+/** A slide's thumbnail drawn again a moment after it changed (typing in it changes it often). */
+function thumbStale(part: number | null) {
+  if (kind.value !== 'presentation') return;
+  if (part === null) for (let p = 0; p < thumbs.value.length; p++) staleThumbs.add(p);
+  else staleThumbs.add(part);
+  scheduleThumbs(800);
+}
+
+function scheduleThumbs(wait: number) {
+  if (thumbTimer) clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => void drawThumbs(), wait);
+}
+
+async function drawThumbs() {
+  thumbTimer = null;
+  if (thumbing) return;
+  thumbing = true;
+  try {
+    while (staleThumbs.size && viewer && alive) {
+      const part = Math.min(...staleThumbs);
+      staleThumbs.delete(part);
+      if (part >= (info.value?.parts ?? 0)) continue;
+      const r = await request('GET', 'thumbnail', { query: { viewer, part, width: Math.round(THUMB_PX * dpr()) } }).catch(() => null);
+      if (!r?.ok) continue;
+      const url = URL.createObjectURL(await r.blob());
+      const list = [...thumbs.value];
+      const old = list[part];
+      list[part] = url;
+      thumbs.value = list;
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    }
+  } finally {
+    thumbing = false;
+  }
 }
 
 function pump() {
@@ -245,6 +415,7 @@ function invalidate(r: { x: number; y: number; w: number; h: number } | null, pa
     t.stale = true;
   }
   scheduleLayout();
+  thumbStale(part);
 }
 
 let layoutQueued = false;
@@ -261,6 +432,7 @@ function scheduleLayout() {
 
 type Rect = { x: number; y: number; w: number; h: number };
 let cursor: Rect | null = null;
+let cellCursor: Rect | null = null;
 let cursorShown = true;
 let selection: Rect[] = [];
 let graphic: Rect | null = null;
@@ -282,18 +454,22 @@ function drawOverlay() {
   o.replaceChildren(
     ...selection.map((r) => box(r, 'office-selection')),
     ...(graphic ? [box(graphic, 'office-graphic')] : []),
+    ...(cellCursor ? [box(cellCursor, 'office-cell-cursor')] : []),
     ...(cursor && cursorShown && !readOnly.value ? [box({ ...cursor, w: Math.max(cursor.w, 2 / kk) }, 'office-cursor')] : []),
   );
 }
 
-/** The cursor kept in sight while typing. */
-function cursorIntoView() {
+/** The cursor (a spreadsheet's cell) kept in sight while typing or moving with the keys. */
+function cursorIntoView(r: Rect | null = cursor) {
   const box = scroller.value, sz = sizer.value;
-  if (!box || !sz || !cursor || Date.now() - lastKeyAt > 1000) return;
+  if (!box || !sz || !r || Date.now() - lastKeyAt > 1000) return;
   const kk = k();
-  const top = sz.offsetTop + cursor.y * kk, bottom = top + cursor.h * kk;
+  const top = sz.offsetTop + r.y * kk, bottom = top + r.h * kk;
   if (top < box.scrollTop) box.scrollTop = top - 24;
   else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 24;
+  const left = sz.offsetLeft + r.x * kk, right = left + r.w * kk;
+  if (left < box.scrollLeft) box.scrollLeft = left - 24;
+  else if (right > box.scrollLeft + box.clientWidth) box.scrollLeft = right - box.clientWidth + 24;
 }
 
 // ---- what LibreOffice says --------------------------------------------------------------------------------------
@@ -334,12 +510,34 @@ function handle(e: OfficeEvent) {
       graphic = e.payload.startsWith('EMPTY') ? null : rectangle(e.payload);
       drawOverlay();
       break;
+    case LOK.CELL_CURSOR:
+      cellCursor = e.payload.startsWith('EMPTY') ? null : rectangle(e.payload);
+      drawOverlay();
+      cursorIntoView(cellCursor);
+      break;
+    case LOK.CELL_ADDRESS:
+      cell.value = e.payload;
+      break;
+    case LOK.CELL_FORMULA:
+      if (!editingFormula.value) formula.value = e.payload;
+      break;
+    case LOK.INVALIDATE_HEADER:
+    case LOK.INVALIDATE_SHEET_GEOMETRY:
+      headersStale();
+      break;
+    case LOK.SET_PART: {
+      const part = Number(field(e.payload, 'part') || e.payload);
+      if (Number.isInteger(part)) partShown(part);
+      break;
+    }
     case LOK.DOCUMENT_SIZE_CHANGED: {
       const [w, h] = e.payload.split(',').map((s) => Number(s.trim()));
       if (info.value && Number.isFinite(w) && Number.isFinite(h)) {
         info.value = { ...info.value, width: w!, height: h! };
         scheduleLayout();
       }
+      // Its parts may have changed with it (a slide or a sheet added, removed, renamed).
+      if (kind.value !== 'text') scheduleInfo();
       break;
     }
     case LOK.STATE_CHANGED: {
@@ -564,6 +762,27 @@ function onMouseDown(e: MouseEvent) {
   window.addEventListener('mouseup', up);
 }
 
+// ---- a spreadsheet's bar: what is in the cell ------------------------------------------------------------------
+
+function enterFormula() {
+  if (readOnly.value) return;
+  send({ kind: 'command', command: '.uno:EnterString', args: { StringName: { type: 'string', value: formula.value } } });
+  editingFormula.value = false;
+  input.value?.focus({ preventScroll: true });
+}
+
+function cancelFormula() {
+  editingFormula.value = false;
+  input.value?.focus({ preventScroll: true });
+}
+
+function headStyle(s: Span, across: boolean) {
+  const kk = k();
+  return across
+    ? { left: `${s.start * kk - scrollX.value}px`, width: `${(s.end - s.start) * kk}px` }
+    : { top: `${s.start * kk - scrollY.value}px`, height: `${(s.end - s.start) * kk}px` };
+}
+
 // ---- the bar ----------------------------------------------------------------------------------------------------
 
 const on = (c: string) => states.value[c] === 'true';
@@ -582,6 +801,7 @@ function zoomBy(by: number) {
     layout();
     box.scrollLeft = cx * f - box.clientWidth / 2;
     box.scrollTop = cy * f - box.clientHeight / 2;
+    headersStale();
   }
 }
 
@@ -598,6 +818,8 @@ onBeforeUnmount(() => {
   viewer = null;
   stop.abort();
   clearTiles();
+  for (const u of thumbs.value) if (u) URL.revokeObjectURL(u);
+  for (const t of [sheetTimer, infoTimer, thumbTimer]) if (t) clearTimeout(t);
   // Its view let go of (and the document saved, if no one else has it open).
   if (v) void props.ctx.request('POST', 'close', { body: { viewer: v } }).catch(() => undefined);
   stop = new AbortController();
@@ -606,24 +828,74 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="office-document" data-testid="office-document">
-    <div v-if="phase === 'open'" class="office-bar">
+    <template v-if="phase === 'open'">
+    <div class="office-bar">
       <button type="button" :title="S.undo" :aria-label="S.undo" :disabled="readOnly || !enabled('.uno:Undo')" data-testid="office-undo" @click="command('.uno:Undo')">↶</button>
       <button type="button" :title="S.redo" :aria-label="S.redo" :disabled="readOnly || !enabled('.uno:Redo')" @click="command('.uno:Redo')">↷</button>
       <span class="office-gap" />
       <button type="button" :title="S.bold" :aria-label="S.bold" :aria-pressed="on('.uno:Bold')" :disabled="readOnly" data-testid="office-bold" @click="command('.uno:Bold')"><b>B</b></button>
       <button type="button" :title="S.italic" :aria-label="S.italic" :aria-pressed="on('.uno:Italic')" :disabled="readOnly" @click="command('.uno:Italic')"><i>I</i></button>
       <button type="button" :title="S.underline" :aria-label="S.underline" :aria-pressed="on('.uno:Underline')" :disabled="readOnly" @click="command('.uno:Underline')"><u>U</u></button>
+      <template v-if="kind === 'presentation'">
+        <span class="office-gap" />
+        <button type="button" :disabled="readOnly" data-testid="office-new-slide" @click="command('.uno:InsertPage')">{{ S.newSlide }}</button>
+        <button type="button" :disabled="readOnly || (info?.parts ?? 0) < 2" @click="command('.uno:DeletePage')">{{ S.deleteSlide }}</button>
+      </template>
       <span class="office-gap" />
       <button type="button" :aria-label="S.zoomOut" @click="zoomBy(-0.1)">−</button>
       <span class="muted office-zoom">{{ Math.round(zoom * 100) }}%</span>
       <button type="button" :aria-label="S.zoomIn" @click="zoomBy(0.1)">+</button>
       <span class="office-status muted" data-testid="office-status">{{ note ?? status }}</span>
     </div>
-    <div v-if="phase === 'open'" ref="scroller" class="office-pages" tabindex="-1" @scroll="scheduleLayout">
-      <div ref="sizer" class="office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
-        <div ref="tiles" class="office-tiles" />
-        <div ref="overlay" class="office-overlay" />
-      </div>
+    <div v-if="kind === 'spreadsheet'" class="office-formula">
+      <span class="office-cell muted" :aria-label="S.cell" data-testid="office-cell">{{ cell }}</span>
+      <input
+        ref="formulaInput"
+        v-model="formula"
+        class="office-formula-input"
+        :aria-label="S.contents"
+        :disabled="readOnly"
+        spellcheck="false"
+        data-testid="office-formula"
+        @focus="editingFormula = true"
+        @blur="editingFormula = false"
+        @keydown.enter.prevent="enterFormula"
+        @keydown.escape.prevent="cancelFormula"
+      />
+    </div>
+    <div class="office-body">
+      <nav v-if="kind === 'presentation'" class="office-slides" :aria-label="S.slides" data-testid="office-slides">
+        <button
+          v-for="(name, p) in info?.partNames ?? []"
+          :key="p"
+          type="button"
+          class="office-slide"
+          :class="{ current: p === info?.part }"
+          :aria-current="p === info?.part ? 'true' : undefined"
+          :title="S.slide(p + 1, name)"
+          :data-testid="`office-slide-${p}`"
+          @click="showPart(p)"
+        >
+          <span class="office-slide-n muted">{{ p + 1 }}</span>
+          <img v-if="thumbs[p]" :src="thumbs[p]!" alt="" draggable="false" />
+          <span v-else class="office-slide-blank" :style="{ aspectRatio: `${info?.width ?? 16} / ${info?.height ?? 9}` }" />
+        </button>
+      </nav>
+      <div class="office-main" :class="{ sheet: kind === 'spreadsheet' }">
+        <template v-if="kind === 'spreadsheet'">
+          <div class="office-corner" />
+          <div class="office-cols" aria-hidden="true">
+            <span v-for="c in colHeads" :key="c.start" class="office-head" :style="headStyle(c, true)">{{ c.text }}</span>
+          </div>
+          <div class="office-rows" aria-hidden="true">
+            <span v-for="r in rowHeads" :key="r.start" class="office-head" :style="headStyle(r, false)">{{ r.text }}</span>
+          </div>
+        </template>
+        <div ref="scroller" class="office-pages" :class="kind" tabindex="-1" @scroll="scheduleLayout">
+          <div ref="sizer" class="office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
+            <div ref="tiles" class="office-tiles" />
+            <div ref="overlay" class="office-overlay" />
+          </div>
       <textarea
         ref="input"
         class="office-input"
@@ -639,7 +911,22 @@ onBeforeUnmount(() => {
         @input="onInput"
         @paste="onPaste"
       />
+        </div>
+      </div>
     </div>
+    <nav v-if="kind === 'spreadsheet' && (info?.parts ?? 0) > 0" class="office-tabs" :aria-label="S.sheets" data-testid="office-sheets">
+      <button
+        v-for="(name, p) in info?.partNames ?? []"
+        :key="p"
+        type="button"
+        class="office-tab"
+        :class="{ current: p === info?.part }"
+        :aria-current="p === info?.part ? 'true' : undefined"
+        :data-testid="`office-sheet-${p}`"
+        @click="showPart(p)"
+      >{{ name }}</button>
+    </nav>
+    </template>
     <div v-else-if="phase === 'needs'" class="office-message">
       <p>{{ S.needs }}</p>
       <button type="button" data-testid="office-download" @click="download">{{ S.download(downloadMb) }}</button>
@@ -661,7 +948,31 @@ onBeforeUnmount(() => {
 .office-gap { width: 8px; }
 .office-zoom { min-width: 36px; text-align: center; }
 .office-status { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.office-body { flex: 1; min-height: 0; display: flex; }
+.office-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.office-main.sheet { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 20px 1fr; }
 .office-pages { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; outline: none; }
+.office-main.sheet .office-pages { grid-column: 2; grid-row: 2; padding: 0; background: #fff; }
+.office-pages.spreadsheet .office-sizer { margin: 0; box-shadow: none; }
+.office-corner { grid-column: 1; grid-row: 1; background: var(--bg); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.office-cols, .office-rows { position: relative; overflow: hidden; background: var(--bg); font-size: 11px; color: var(--muted, #6b6b6b); }
+.office-cols { grid-column: 2; grid-row: 1; border-bottom: 1px solid var(--border); }
+.office-rows { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); }
+.office-head { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.office-cols .office-head { top: 0; bottom: 0; border-right: 1px solid var(--border); }
+.office-rows .office-head { left: 0; right: 0; border-bottom: 1px solid var(--border); }
+.office-formula { display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--bg); font-size: 12px; }
+.office-cell { min-width: 56px; font-variant-numeric: tabular-nums; }
+.office-formula-input { flex: 1; min-width: 0; font: inherit; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: inherit; }
+.office-tabs { display: flex; gap: 2px; padding: 0 12px; border-top: 1px solid var(--border); background: var(--bg); overflow-x: auto; font-size: 12px; }
+.office-tab { border: 0; border-radius: 0 0 4px 4px; padding: 4px 12px; background: transparent; color: inherit; white-space: nowrap; }
+.office-tab.current { background: var(--sunken, #e9e7e3); font-weight: 600; }
+.office-slides { flex: none; width: 184px; overflow-y: auto; padding: 12px 8px; border-right: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+.office-slide { display: flex; align-items: flex-start; gap: 6px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.office-slide img, .office-slide-blank { width: 152px; display: block; background: #fff; box-shadow: 0 0 0 1px var(--border); border-radius: 2px; }
+.office-slide.current img, .office-slide.current .office-slide-blank { box-shadow: 0 0 0 2px var(--accent, #1a73e8); }
+.office-slide-n { width: 14px; font-size: 11px; text-align: right; }
+.office-cell-cursor { position: absolute; border: 2px solid var(--accent, #1a73e8); box-sizing: border-box; margin: -1px 0 0 -1px; }
 .office-sizer { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); user-select: none; }
 .office-tiles, .office-overlay { position: absolute; inset: 0; overflow: hidden; }
 .office-overlay { pointer-events: none; }

@@ -93,7 +93,10 @@ class OfficeSession implements FormatServiceSession {
       { method: 'GET', path: 'status', handle: () => this.status() },
       { method: 'POST', path: 'download', handle: () => this.download() },
       { method: 'POST', path: 'open', handle: (r) => this.open(r.body, r.person) },
+      { method: 'GET', path: 'info', handle: (r) => this.info(r.query) },
       { method: 'GET', path: 'tile', handle: (r) => this.tile(r.query) },
+      { method: 'GET', path: 'thumbnail', handle: (r) => this.thumbnail(r.query) },
+      { method: 'GET', path: 'headers', handle: (r) => this.headers(r.query) },
       { method: 'POST', path: 'input', handle: (r) => this.input(r.body, r.person) },
       { method: 'GET', path: 'events', handle: (r) => this.events(r.query, r.signal) },
       { method: 'GET', path: 'selection', handle: (r) => this.selection(r.query) },
@@ -142,12 +145,34 @@ class OfficeSession implements FormatServiceSession {
     return { bytes: encodePng(rgba, TILE_PX, TILE_PX), type: 'image/png' };
   }
 
+  private async info(q: URLSearchParams): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    return { json: { info: { ...(await this.engine.info(d.doc, v.view)), modified: d.modified } } };
+  }
+
+  /** A whole part drawn small (a slide's thumbnail), as a PNG. */
+  private async thumbnail(q: URLSearchParams): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    const part = Number(q.get('part')), width = Number(q.get('width'));
+    if (!Number.isInteger(part) || part < 0 || !(width >= 16 && width <= 512)) return { status: 400, json: { error: 'Not a thumbnail.' } };
+    const t = await this.engine.thumbnail(d.doc, v.view, part, width);
+    return { bytes: encodePng(t.rgba, t.width, t.height), type: 'image/png' };
+  }
+
+  /** A spreadsheet's row and column headers over an area of the sheet shown (twips). */
+  private async headers(q: URLSearchParams): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    const [x, y, w, h] = ['x', 'y', 'w', 'h'].map((k) => Number(q.get(k)));
+    if (![x, y, w, h].every((n) => Number.isFinite(n) && n! >= 0 && n! <= 1e9)) return { status: 400, json: { error: 'Not an area.' } };
+    return { json: await this.engine.headers(d.doc, v.view, { x: x!, y: y!, w: w!, h: h! }) };
+  }
+
   private async input(body: unknown, person: { name: string; email: string } | null): Promise<FormatResponse> {
     const b = body as { viewer?: unknown; input?: unknown } | undefined;
     const { d, v } = this.viewerOf(typeof b?.viewer === 'string' ? b.viewer : null);
     let list = Array.isArray(b?.input) ? (b.input as OfficeInput[]).filter(validInput) : [];
     // One who may only read it moves about and selects; LibreOffice's views are not read-only of themselves here.
-    if (v.readOnly) list = list.filter((e) => e.kind === 'mouse' || e.kind === 'part' || (e.kind === 'key' && isMovement(e.keyCode)));
+    if (v.readOnly) list = list.filter((e) => e.kind === 'mouse' || e.kind === 'part' || e.kind === 'area' || (e.kind === 'key' && isMovement(e.keyCode)));
     if (person) d.by = person;
     await this.engine.input(d.doc, v.view, list);
     return { json: {} };
@@ -379,6 +404,7 @@ function validInput(e: unknown): e is OfficeInput {
     case 'command': return typeof i.command === 'string' && /^\.uno:[A-Za-z0-9]+$/.test(i.command) && (i.args === undefined || (typeof i.args === 'object' && i.args !== null));
     case 'text': return typeof i.text === 'string' && i.text.length <= 100_000;
     case 'part': return n(i.part);
+    case 'area': return n(i.x) && n(i.y) && n(i.w) && n(i.h);
     default: return false;
   }
 }

@@ -12,7 +12,7 @@ import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, 
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
-import { HttpError } from './errors.js';
+import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
@@ -3214,6 +3214,44 @@ export class Host {
   }
 
   /**
+   * A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit). Where it is
+   * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
+   * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
+   */
+  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null }): Promise<boolean> {
+    const rel = this.relPath(path);
+    const why = unportablePath(rel);
+    if (why) throw new HttpError(400, why);
+    if (this.peers && !(await this.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
+    const abs = this.resolvePath(rel);
+    const coAuthors = o.by && o.by.email ? [o.by] : [];
+    if (existsSync(abs)) {
+      return this.serial(async () => {
+        await this.requireWritable();
+        const changed = await this.changeText(rel, (text) => change(text) ?? text);
+        if (changed) await this.commitPaths([rel], o.message, coAuthors);
+        return changed;
+      });
+    }
+    const text = change(null);
+    if (text === null) return false;
+    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
+    const space = this.peers ? await this.peers.spaceForNew(rel) : null;
+    return this.serial(async () => {
+      await this.requireWritable();
+      if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
+      await this.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.commitIntoSpace(space, [rel], o.message, coAuthors) : this.commitPaths([rel], o.message, coAuthors)));
+      return true;
+    });
+  }
+
+  /**
+   * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here
+   * now. Filled by what the core offers (the person's references and devices).
+   */
+  readonly coreServices = new Map<string, () => object | null>();
+
+  /**
    * The document a path belongs to, if it does: a feature's companion (0082,
    * `p01.md.annotations/@…`) or one of the document's own files (0109,
    * `p01.md.files/…`). Such files are shown, counted and compiled as part of
@@ -3688,6 +3726,11 @@ export class Host {
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
+      edit: (path, change, o) => this.editFile(path, change, o),
+      coreService: (name) => {
+        const make = this.coreServices.get(name);
+        return make ? make() : undefined;
+      },
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

@@ -222,6 +222,12 @@ const shownFiles = computed(() => {
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 const fh = useFeatureHost({
   clients: () => props.features,
+  // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
+  you: {
+    get: (feature) => you.featureSettings(feature),
+    set: (feature, settings) => you.setFeatureSettings(feature, settings),
+    on: (fn) => you.onFeatureSettings(fn),
+  },
   api,
   ready,
   person,

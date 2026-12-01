@@ -1,6 +1,7 @@
 # 0205 · Your settings kept in step: a workspace of your own
 
-**Status: going ahead; parts 1 and 2 built** (see *Parts 1 and 2, as built*). Step 3 of
+**Status: going ahead; parts 1, 2 and 4 built** (see *Parts 1 and 2, as built* and *Part 4, as built*;
+part 3 waits on a question). Step 3 of
 [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), which left it for a decision of its own:
 *"How You is kept in step is a decision of its own (step 3)."* The owner: *"write the decision record
 for step 3"*; then, asked whether this is *"like a hidden workspace that just handles settings on the
@@ -152,7 +153,26 @@ settle.
    signs changes no policy (0174), the founding included. Whether the browser signs the founding with its
    present key, as it signs other changes to a workspace (0174), is for the owner.
 4. **Components**: `ctx.you` in the feature kit, Words' target moved to it (a contract change, after
-   0196's packaging).
+   0196's packaging). *Built*, the components' review paused (the owner: *"Check its status and
+   continue"*): see *Part 4, as built*.
+
+### Part 4, as built
+
+- **The feature contract is 2.3**: `FeatureClientContext.you` (`get`, `set`, `onChanged`), `@since 2.3`. A
+  feature written for 2.3 is refused by an older core, as 0196 has every minor.
+- **Each feature's settings for you are a setting of their own** in `settings.json` (`feature:<id>`, a JSON
+  object of at most 64 KB), merged apart from every other feature's, the later change winning; taken away,
+  kept as `null`, so the later of a change and a taking away wins. `/hub/api/you` answers them as
+  `features: { <id>: settings }` and takes a change of them the same way.
+- **In the page** (`you.ts`): a feature's settings for you are the store's where the hub keeps your
+  settings, else this browser's (`kuraa:you-feature:<id>`); `onChanged` is told when they change here, or on
+  another computer of yours (each feature only for its own). The context tracks the subscription, undone when
+  the feature stops (0189).
+- **Words' daily target** is kept there: read and set through `ctx.you`, a target this browser kept before
+  (`kuraa:words:day-target`) taken into your settings the first time, once.
+- **Not built**: *Only on this device* for a feature's settings for you (0201, step 2); and the other
+  components that keep settings for you in the browser (whose comments are shown, preview on saving) are
+  theirs to move to `ctx.you`.
 
 Parts 1 to 3 touch no contract. Part 2 adds a kind of workspace the peer layer opens without a list
 entry; whether that needs `PROTOCOL` raised (an older Kuraa offered the store's topic would not know

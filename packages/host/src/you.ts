@@ -2,6 +2,7 @@
 // identity and kept in step among your computers as any workspace is. This module is its file: one JSON object,
 // `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
 // apart are merged to the later change, the same on every device (0025), from the files alone.
+import { FEATURE_ID } from '@kuraa/feature-kit/host';
 import type { MergeResult } from '@kuraa/kernel';
 import { stable } from './featureFiles.js';
 
@@ -17,6 +18,20 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /**
+   * Each feature's settings for you (0205, part 4: `ctx.you`), by its id: each feature's one setting, merged as any
+   * other (the later change winning), apart from every other feature's. Given as null in a change: taken away.
+   */
+  features?: Record<string, Record<string, unknown>>;
+}
+
+/** A feature's settings for you are kept as a setting of their own: `feature:<id>`. */
+const FEATURE_PREFIX = 'feature:';
+/** The most a feature's settings for you may take, as JSON. */
+const MOST_FEATURE_BYTES = 64 * 1024;
+const featureSettings = (v: unknown): Record<string, unknown> | undefined => (isObjectValue(v) && JSON.stringify(v).length <= MOST_FEATURE_BYTES ? v : undefined);
+function isObjectValue(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
 /** A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it). */
@@ -31,14 +46,14 @@ const text = (v: unknown, max: number): string | undefined => (typeof v === 'str
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 /** Each setting's check: its value as kept, or undefined where it is not one. */
-const CHECKS: { [K in keyof YouSettings]-?: (v: unknown) => YouSettings[K] } = {
+const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
   name: (v) => text(v, 200),
   email: (v) => text(v, 320),
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
   featuresHidden: strings,
 };
-const KEYS = Object.keys(CHECKS) as (keyof YouSettings)[];
+const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 
 /** A setting kept, or undefined where the file's entry is not one. */
 function kept(v: unknown): Kept | undefined {
@@ -70,6 +85,11 @@ export function readYou(textOf: string): YouSettings {
     const v = e[k] ? CHECKS[k](e[k].value) : undefined;
     if (v !== undefined) (out as Record<string, unknown>)[k] = v;
   }
+  for (const [k, x] of Object.entries(e)) {
+    const id = k.startsWith(FEATURE_PREFIX) ? k.slice(FEATURE_PREFIX.length) : null;
+    const v = id && FEATURE_ID.test(id) ? featureSettings(x.value) : undefined;
+    if (id && v) (out.features ??= {})[id] = v;
+  }
   return out;
 }
 
@@ -87,6 +107,18 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
     if (o.fill && e[k]) continue;
     // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
+  // Each feature's settings for you, apart: a feature's given, or null (taken away, kept as such so that the later
+  // of a change and a taking away wins, whichever computer made it).
+  if (isObjectValue(change.features)) {
+    for (const [id, given] of Object.entries(change.features)) {
+      if (!FEATURE_ID.test(id)) continue;
+      const v = given === null ? null : featureSettings(given);
+      if (v === undefined) continue;
+      const k = `${FEATURE_PREFIX}${id}`;
+      if (o.fill && e[k]) continue;
+      e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+    }
   }
   return stable(e);
 }

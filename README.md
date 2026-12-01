@@ -195,7 +195,9 @@ a `.kuraa-compile.yml` in each folder ([0093](docs/decisions/0093-order-and-comp
 OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
 of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
 section), its comments as comments on the words they were on, its tracked changes accepted
-([0199](docs/decisions/0199-word-comments-imported.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0199](docs/decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
+comments** saves a document as Word with its comments as Word's own, each on its words
+([0202](docs/decisions/0202-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).

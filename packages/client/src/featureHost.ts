@@ -154,7 +154,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const coreHost: CoreHost = {
     renders: {
       info: (p) => api.value.renders(p),
-      render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
+      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
     },

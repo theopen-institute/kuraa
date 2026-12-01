@@ -379,7 +379,7 @@ this proposal adds it.
 ## Not decided here
 
 Resolving comments, mentioning people, and suggested changes; codes on code chunks' outputs;
-annotations in rendered documents (a coded report, comments in Word); a codebook per folder rather
+annotations in rendered documents (a coded report; comments in Word: *since [0202](0202-comments-exported-to-word.md)*); a codebook per folder rather
 than per workspace.
 
 ## Built: step 1

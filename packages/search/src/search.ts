@@ -134,8 +134,11 @@ export function badQuery(query: string): string | null {
   return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for words or a phrase of up to 500 characters, on one line' : null;
 }
 
-/** The app's own files in folders (0093: a folder's order, a manuscript's): about the folder, not in it. */
-const appFile = (path: string) => path.slice(path.lastIndexOf('/') + 1).startsWith('.kuraa-');
+/**
+ * The app's own files: in folders (0093: a folder's order, a manuscript's), about the folder, not in it; and the
+ * workspace's own, in .kuraa (its settings, its codebook, its bibliography: 0195), which the file list leaves out too.
+ */
+const appFile = (path: string) => path.startsWith('.kuraa/') || path.slice(path.lastIndexOf('/') + 1).startsWith('.kuraa-');
 /** Tables of data (0154): figures, not words to find, and often large. */
 const dataFile = (path: string) => /\.csv$/i.test(path);
 

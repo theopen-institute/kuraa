@@ -53,6 +53,8 @@ export interface YouKeeperOptions {
   log: (m: string) => void;
   /** How often to try again for the lock another process holds. Default a minute. */
   retryMs?: number;
+  /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
+  changed?: () => void;
 }
 
 const alive = (pid: number) => {
@@ -73,8 +75,23 @@ export class YouKeeper {
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
+  /** The file as last read, to tell a change; and what stops watching the store's refs. */
+  private lastText = '';
+  private unwatch: (() => void) | null = null;
 
   constructor(private readonly o: YouKeeperOptions) {}
+
+  private fileText(): Promise<string> {
+    return readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+  }
+
+  /** After the store's refs moved (a change here, or a merge of another computer's): said, if the file changed. */
+  private async refsMoved(): Promise<void> {
+    const text = await this.fileText();
+    if (text === this.lastText) return;
+    this.lastText = text;
+    this.o.changed?.();
+  }
 
   private get lockFile(): string {
     return `${this.o.dir}.lock`;
@@ -129,6 +146,10 @@ export class YouKeeper {
       log: (m) => this.o.log(`[your settings] ${m}`),
     });
     await this.running.host.git.run(['config', OWNER_KEY, person.id], { allowFail: true });
+    this.lastText = await this.fileText();
+    this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
+    // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
+    this.o.changed?.();
     if (aside) await this.fillFrom(aside);
   }
 
@@ -232,8 +253,7 @@ export class YouKeeper {
       this.o.log('your settings: kept by another Kuraa on this computer, which takes them from your other computer when it can');
       return;
     }
-    await this.running?.close().catch(() => undefined);
-    this.running = null;
+    await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
     const { bootstrap, relays, lan, person, vouched, heldByServer, present, signing, computer, revokedFile } = this.o.peers();
     let copied;
@@ -260,11 +280,16 @@ export class YouKeeper {
     if (this.joining) return;
     const person = await this.person();
     const owner = this.running ? (await this.running.host.git.run(['config', '--get', OWNER_KEY], { allowFail: true })).stdout.trim() : '';
-    if (this.running && person && owner && owner !== person.id) {
-      await this.running.close().catch(() => undefined);
-      this.running = null;
-    }
+    if (this.running && person && owner && owner !== person.id) await this.shut();
     await this.open();
+  }
+
+  /** Close the store's host, watching it no longer. */
+  private async shut(): Promise<void> {
+    this.unwatch?.();
+    this.unwatch = null;
+    await this.running?.close().catch(() => undefined);
+    this.running = null;
   }
 
   async close(): Promise<void> {
@@ -272,8 +297,7 @@ export class YouKeeper {
     clearInterval(this.retry);
     await this.joining?.catch(() => undefined);
     await this.opening;
-    await this.running?.close().catch(() => undefined);
-    this.running = null;
+    await this.shut();
     await this.unlock();
   }
 }

@@ -365,6 +365,10 @@ export class Hub {
       this.you = new YouKeeper({
         dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
+        // Every page of every workspace told at once, for it to ask again (0204's feed).
+        changed: () => {
+          for (const h of this.hosts.values()) h.host.changes?.youChanged();
+        },
       });
       void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
     }

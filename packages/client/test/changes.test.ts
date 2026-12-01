@@ -20,6 +20,25 @@ describe('following the change feed', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('passes on that your settings changed (0205), where the page listens for it', () => {
+    const sockets: FakeSocket[] = [];
+    const told: string[] = [];
+    const open = () => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s as unknown as WebSocket;
+    };
+    const stop = followChanges(open, { files: () => undefined, ready: () => undefined, you: () => told.push('you') });
+    sockets[0]!.say({ type: 'ready' });
+    sockets[0]!.say({ type: 'you' });
+    expect(told).toEqual(['you']);
+    stop();
+    // A page that does not listen for it passes it over.
+    const quiet = followChanges(open, { files: () => undefined, ready: () => undefined });
+    expect(() => sockets[1]!.say({ type: 'you' })).not.toThrow();
+    quiet();
+  });
+
   it('passes on what changed, and comes again after the host was away, told anything may have changed', () => {
     const sockets: FakeSocket[] = [];
     const told: unknown[] = [];

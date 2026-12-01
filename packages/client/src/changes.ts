@@ -9,6 +9,8 @@ export interface ChangeListener {
   files(paths: string[] | null): void;
   /** Let in: `first`, the first time; else again, after the host or the network was away (anything may have changed). */
   ready(first: boolean): void;
+  /** Your settings changed (0205), here or on another computer of yours: ask for them again. */
+  you?(): void;
 }
 
 export interface FollowOptions {
@@ -69,6 +71,8 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
         told.ready(first);
       } else if (m.type === 'files') {
         told.files(Array.isArray(m.paths) ? m.paths.filter((p): p is string => typeof p === 'string') : null);
+      } else if (m.type === 'you') {
+        told.you?.();
       }
     });
     mine.addEventListener('close', () => {

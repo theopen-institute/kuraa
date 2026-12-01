@@ -1,6 +1,8 @@
 // PDFs in the workspace (0198): listed with their icon, opened from the file
 // list in the main area, drawn by pdf.js with their text there to select; never
-// edited, so no editor, no ⋯ menu, and the file on disk untouched.
+// edited, so no editor, no ⋯ menu, and the file on disk untouched. With only a
+// PDF open, the page still hears of changes (0199, the change feed): a file made
+// afterwards is listed, and the PDF rewritten on disk is drawn again.
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,13 +11,8 @@ import { tinyPdf } from './pdfs.js';
 
 test('a PDF of the workspace opens from the file list and is shown, not edited', async ({ page }) => {
   const path = `sources/smith-${Date.now().toString(36)}.pdf`;
-  const bytes = tinyPdf('Tidal flats in winter');
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
-  writeFileSync(join(E2E.dir, path), bytes);
-  // A document beside it, to open in its place. Made before the page is: with no document open, the file
-  // list is not told of new files (0198, not decided).
-  const note = `sources/note-${Date.now().toString(36)}.txt`;
-  writeFileSync(join(E2E.dir, note), 'A note\n');
+  writeFileSync(join(E2E.dir, path), tinyPdf('Tidal flats in winter'));
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -37,6 +34,15 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
   await expect(page.getByText('Kuraa cannot open')).toHaveCount(0);
+
+  // A document made beside it on disk, with only the PDF open (no room to hear of it through): listed.
+  const note = `sources/note-${Date.now().toString(36)}.txt`;
+  writeFileSync(join(E2E.dir, note), 'A note\n');
+  await expect(page.getByTestId(`file:${note}`)).toBeVisible({ timeout: 15_000 });
+  // The PDF written again outside the app: drawn again, with what it says now.
+  const bytes = tinyPdf('Salt marsh in spring');
+  writeFileSync(join(E2E.dir, path), bytes);
+  await expect(page.getByTestId('shown-file').getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Salt marsh in spring', { timeout: 15_000 });
 
   // A document opened in its place, then the PDF again: drawn again.
   await page.getByTestId(`file:${note}`).click();

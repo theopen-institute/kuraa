@@ -32,6 +32,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
+import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -344,6 +345,8 @@ export class Host {
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
   private watcher: TreeWatcher | null = null;
+  /** Every page of the workspace told when its files change, a document open or not (0199). */
+  changes: ChangeFeed | null = null;
   private cacheDir = '';
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -496,6 +499,7 @@ export class Host {
     await this.git.run(['config', 'core.symlinks', 'false']);
 
     const handler = createRequestHandler(this);
+    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token) });
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
         // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
@@ -521,6 +525,8 @@ export class Host {
       unloaded: (room, state) => this.onRoomUnloaded(room, state),
       request: handler,
       upgrade: (req) => upgradeAllowed(req, this.requests),
+      // The workspace's change feed (0199), a WebSocket of its own beside the rooms'.
+      socket: (path, req, socket, head) => path === CHANGES_PATH && !!this.changes?.take(req, socket, head),
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     this.address = await this.relay.listen();
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
@@ -574,6 +580,8 @@ export class Host {
     const began = Date.now();
     this.renders?.close();
     this.watcher?.close();
+    // The pages let go of first: they come again to the host there next, and ask for the file list then.
+    this.changes?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();
@@ -1373,8 +1381,7 @@ export class Host {
         await this.writeAtomic(abs, text);
         if (making) {
           rec.draft = false;
-          const at = new Date().toISOString();
-          for (const r of this.records.values()) this.broadcast(r, { type: 'files-changed', at });
+          this.filesChanged([rec.path], { rooms: true });
         }
       } catch (e) {
         // Not written (on Windows another program may hold the file): the edits wait, and it is tried again.
@@ -1712,6 +1719,7 @@ export class Host {
     if (spaced.commit) {
       this.refsChanged();
       void this.features.emit('commit', { commit: spaced.commit, paths: all.filter((p) => !spaced.rest.includes(p)) });
+      this.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
     }
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
@@ -1740,6 +1748,8 @@ export class Host {
     this.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
     if (head) void this.features.emit('commit', { commit: head, paths });
+    // Every page told (0199): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
+    this.filesChanged(paths);
     return head;
   }
 
@@ -1918,7 +1928,7 @@ export class Host {
           this.log(`could not bring ${rec.path} up to date: ${e}`);
         }
       }
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+      this.filesChanged(null, { rooms: true });
     }
   }
 
@@ -1948,7 +1958,7 @@ export class Host {
       if (next) this.relay.broadcast(rec.room, { type: 'reseeded', at, room: next.room, why: `This folder was switched to the branch ${to}: showing its version of the file. Edits made on ${from} are saved there.` });
       else this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: `This folder was switched to the branch ${to}, which does not have this file. Your edits are saved on ${from}.` });
     }
-    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+    this.filesChanged(null, { rooms: true });
   }
 
   // -------------------------------------------------------------------------
@@ -1966,6 +1976,9 @@ export class Host {
           this.watchTimers.delete(rel);
           // Features are told of a file's change on the disk (0154: Search keeps its index by it).
           if (!gitFile) void this.features.emit('disk', { paths: [rel], all: false });
+          // And the pages (0199): a file made, changed, renamed or deleted outside the app. Not a room's file, which
+          // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
+          if (!gitFile && ![...this.records.values()].some((r) => r.path === rel)) this.filesChanged([rel]);
           (gitFile ? this.checkGit() : this.checkPath(rel)).catch((e) => this.log(`checking ${rel} failed: ${e}`));
         }, 50));
       }, (err) => {
@@ -2177,6 +2190,18 @@ export class Host {
     this.relay.broadcast(rec.room, message);
   }
 
+  /**
+   * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,
+   * through the change feed (0199), a document open or not. `rooms`: the open rooms too, as they were told
+   * before the feed (a page of an older version listens there alone): where the list's shape may have changed.
+   */
+  filesChanged(paths: readonly string[] | null, o: { rooms?: boolean } = {}): void {
+    this.changes?.changed(paths);
+    if (!o.rooms) return;
+    const at = new Date().toISOString();
+    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+  }
+
   // -------------------------------------------------------------------------
   // Edits not yet written, while the host is stopped (Unsaved)
 
@@ -2287,8 +2312,8 @@ export class Host {
       await writeWorkspaceName(this.dir, name);
       await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, by && by.email ? [by] : []);
       await this.refreshName();
-      // Whoever has a file open here sees the new name (as they do a rename from another device).
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      // Whoever has the workspace open sees the new name (as they do a rename from another device).
+      this.filesChanged([NAME_FILE], { rooms: true });
       return name;
     });
   }
@@ -2526,7 +2551,9 @@ export class Host {
       // The workspace may have been renamed on another device.
       await this.refreshName();
       // Features (0082): their choices may have changed, and companions follow documents renamed elsewhere.
-      const changed = head && this.features.inUse() ? (await this.git.run(['diff', '--name-only', '-z', head, outcome.commit], { allowFail: true })).stdout.split('\0').filter(Boolean) : [];
+      // Which files the merge changed: for the features, and for the pages (0199: a PDF shown is drawn again).
+      const diff = head ? (await this.git.run(['diff', '--name-only', '-z', head, outcome.commit], { allowFail: true })).stdout.split('\0').filter(Boolean) : null;
+      const changed = diff && this.features.inUse() ? diff : [];
       if (changed.includes(FEATURES_FILE) || changed.includes(COMPANIONS_FILE)) {
         await this.features.refresh();
         await this.seedOpenRooms();
@@ -2535,8 +2562,8 @@ export class Host {
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
       // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
       if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
-      // The files may have changed: everyone with something open reloads the list (and the workspace's name).
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
+      this.filesChanged(diff?.length ? diff : null, { rooms: true });
     }
     return outcome;
   }
@@ -2837,7 +2864,7 @@ export class Host {
       }
       await this.spaces.refresh(branch);
       await this.checkAll();
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      this.filesChanged(null, { rooms: true });
     }
     this.refsChanged();
     return outcome;
@@ -2874,7 +2901,7 @@ export class Host {
       await this.spaces.refresh(branch);
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      this.filesChanged([path], { rooms: true });
     });
   }
 
@@ -2907,6 +2934,7 @@ export class Host {
     const commit = await this.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, await this.policyTrailer()), (raw) => this.signRaw(raw));
     await this.spaces.refresh(branch);
     this.refsChanged();
+    if (commit) this.filesChanged(paths);
     if (commit) this.log(`committed ${commit.slice(0, 7)} ${message} (in a space)`);
     return commit;
   }
@@ -3494,8 +3522,7 @@ export class Host {
         }
       });
     });
-    const at = new Date().toISOString();
-    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+    this.filesChanged(ready.map((f) => f.path), { rooms: true });
     return { created: ready.map((f) => f.path), skipped };
   }
 

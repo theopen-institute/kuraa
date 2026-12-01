@@ -13,7 +13,7 @@ import HeaderForm from './HeaderForm.vue';
 defineProps<{
   path: string | null;
   /** The open document's header, to edit, if its format has one: the live editor's view, and how the format reads it. */
-  header: { view: EditorView; spec: HeaderSpec; version: number } | null;
+  header: { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] } | null;
   /** The document is still opening (its editor not ready yet). */
   opening: boolean;
 }>();
@@ -29,7 +29,7 @@ defineExpose({ commit, escape });
 <template>
   <div data-testid="settings-document">
     <section v-if="path && header" class="settings-part">
-      <HeaderForm :key="path" ref="form" :view="header.view" :spec="header.spec" :path="path" :version="header.version" />
+      <HeaderForm :key="path" ref="form" :view="header.view" :spec="header.spec" :path="path" :version="header.version" :hidden="header.hidden" />
     </section>
     <p v-else-if="path && opening" class="muted">{{ S.common.loading }}</p>
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>

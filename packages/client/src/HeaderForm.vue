@@ -26,7 +26,10 @@ const props = defineProps<{
   path: string;
   /** Goes up whenever the document changes, so the form can tell the header was changed meanwhile. */
   version: number;
+  /** Fields components keep for themselves (0182: `document-id`): not listed here, and left as they are. */
+  hidden?: string[];
 }>();
+const hiddenFields = computed(() => new Set(props.hidden ?? []));
 
 const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
 const live = () => headerText(props.view.state.doc, props.spec);
@@ -251,7 +254,7 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
         <p>{{ S.header.empty }}</p>
         <p class="muted">{{ S.header.emptyAbout }}</p>
       </div>
-      <div v-for="(e, i) in entries" :key="e.key" class="header-row" :data-testid="`header-field:${e.key}`">
+      <div v-for="(e, i) in entries" v-show="!hiddenFields.has(e.key)" :key="e.key" class="header-row" :data-testid="`header-field:${e.key}`">
         <label class="header-label" :for="fieldId(e.key)">
           <span class="header-label-name">{{ label(e) }}</span>
           <code v-if="e.field" aria-hidden="true">{{ e.key }}</code>

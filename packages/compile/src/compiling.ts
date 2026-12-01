@@ -177,9 +177,14 @@ export async function compileFolder(ctx: FeatureContext, folder: string, request
     if (text === null) return `${i.path} could not be read.`;
     // A folder's own text (0147) has no heading of its own: its folder's is its title.
     const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
-    const anchor = title ? `kuraa-document-${Object.keys(anchors).length + 1}` : undefined;
-    if (anchor) anchors[i.path] = anchor;
-    parts.push({ kind: 'document', level: i.level, title, text, ...(anchor ? { anchor } : {}) });
+    const anchor = `kuraa-document-${Object.keys(anchors).length + 1}`;
+    anchors[i.path] = anchor;
+    // A folder's own text begins at its folder's heading, just before it; any other, at its own heading or first words.
+    const folder = i.text ? parts.at(-1) : undefined;
+    if (folder?.kind === 'folder' && folder.path === folderOf(i.path)) {
+      folder.anchor = anchor;
+      parts.push({ kind: 'document', level: i.level, title, text });
+    } else parts.push({ kind: 'document', level: i.level, title, text, anchor });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
   const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, referenceDoc: named('reference.'), cover: named('cover.') }, parts);

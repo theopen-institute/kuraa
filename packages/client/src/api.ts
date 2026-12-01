@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { CaptureView, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -393,6 +393,18 @@ export class HostApi {
   /** One brought in as a new document in `folder`: its path. */
   takeCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; files: number }>('/api/devices/take', { method: 'POST', body: JSON.stringify({ device, id, folder, by }) });
+  }
+  /** The Devices view (0181): each device, what was sent to it from here with its marks, its notebooks. */
+  deviceOverview(fresh = false) { return this.json<{ devices: DeviceOverview[] }>(`/api/devices/overview${fresh ? '?fresh=1' : ''}`); }
+  /** Every folder and document on a device, to browse. */
+  deviceLibrary(device: string) { return this.json<{ entries: DeviceLibraryEntry[]; own: string | null }>(`/api/devices/library?device=${encodeURIComponent(device)}`); }
+  /** One document of a device's library, read now: a file as it is there, or a notebook's pages. */
+  async deviceDocument(device: string, id: string, o: { signal?: AbortSignal } = {}): Promise<DeviceDocument> {
+    const res = await this.req(`/api/devices/document?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
+    const type = res.headers.get('content-type') ?? '';
+    if (type.startsWith('application/json')) return await res.json() as DeviceDocument;
+    const name = decodeURIComponent(res.headers.get('x-kuraa-name') ?? '');
+    return { name, format: type === 'application/pdf' ? 'pdf' : 'epub', blob: await res.blob() };
   }
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`/api/devices/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }

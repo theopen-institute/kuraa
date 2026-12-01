@@ -95,6 +95,21 @@ const HEADER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|
 /** A document's text without its header. */
 export const withoutHeader = (text: string): string => text.replace(HEADER, '');
 
+/**
+ * A text that begins where `anchor` is (0182: links to a document with no heading of its own go there): on its first
+ * heading, where that has no identifier of its own; else at the start of its first paragraph of plain words; else a
+ * paragraph of its own, before it.
+ */
+export function anchored(text: string, anchor: string): string {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() !== '');
+  const first = i < 0 ? '' : lines[i]!;
+  if (/^\s{0,3}#{1,6}[ \t]+\S/.test(first) && !/\{[^}]*\}\s*$/.test(first)) lines[i] = `${first.trimEnd()} {#${anchor}}`;
+  else if (i >= 0 && /^[\p{L}\p{N}"'‘“(]/u.test(first)) lines[i] = `[]{#${anchor}}${first}`;
+  else return `[]{#${anchor}}\n\n${text}`;
+  return lines.join('\n');
+}
+
 /** A heading at a level, at `######` at most. */
 const heading = (level: number, text: string) => `${'#'.repeat(Math.min(6, Math.max(1, level)))} ${text}`;
 
@@ -114,7 +129,13 @@ export function headingsDown(text: string, by = 1): string {
 }
 
 /** A part of a book: a folder's heading, or a document (its title: null for none, or where its folder gives its documents none; and its text). */
-export type BookPart = { kind: 'folder'; name: string; level: number } | {
+export type BookPart = {
+  kind: 'folder'; name: string; level: number;
+  /** The folder (as the book's items have it). */
+  path?: string;
+  /** Its heading's identifier, where it begins a document (0182: a folder's own text, which has no heading of its own). */
+  anchor?: string;
+} | {
   kind: 'document'; title: string | null; text: string; level: number;
   /** Its heading's identifier (0182: links to the document go there); none without a heading of its own. */
   anchor?: string;
@@ -179,14 +200,15 @@ export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): s
   let afterDocument = false;
   for (const p of parts) {
     if (p.kind === 'folder') {
-      out.push(heading(p.level, p.name));
+      out.push(`${heading(p.level, p.name)}${p.anchor ? ` {#${p.anchor}}` : ''}`);
       afterDocument = false;
       continue;
     }
     const body = withoutHeader(p.text).trim();
     if (!p.title) {
       if (sep && afterDocument) out.push(sep);
-      out.push(headingsDown(body, p.level - 1));
+      const down = headingsDown(body, p.level - 1);
+      out.push(p.anchor ? anchored(down, p.anchor) : down);
     } else {
       const first = body.split('\n', 1)[0]!.trim();
       const rest = first === `# ${p.title}` ? body.slice(body.indexOf('\n') + 1 || body.length) : body;

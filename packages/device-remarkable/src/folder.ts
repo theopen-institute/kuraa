@@ -1,8 +1,9 @@
 // Kuraa's own folder in a person's reMarkable cloud (decision 0181), and the only
 // calls the component makes there. A pairing may read, change and delete
-// everything in the person's cloud; Kuraa keeps itself to this: list what is
-// under `Kuraa`, make a folder inside it, add a document inside it, read a
-// document inside it. Nothing that moves, renames, changes or deletes is
+// everything in the person's cloud; Kuraa keeps itself to this: make a folder
+// inside `Kuraa`, add a document inside it; list the library (its names and
+// folders, to browse in the Devices view), and read a document when it is opened
+// there or is under `Kuraa`. Nothing that moves, renames, changes or deletes is
 // reachable: `Cloud` is the part of rmapi-js this file is given, and nothing else
 // of the component holds a client.
 //
@@ -17,8 +18,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
-import type { DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, LibraryEntry, MarkedPage, OpenedDocument, SentItem } from '@kuraa/run-kit';
 import { DPI, inkMarks, strokesOf } from './ink.js';
+import { notebookBlocks } from './notebook.js';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
@@ -84,6 +86,8 @@ interface Item {
   /** Its folder's id: '' at the top, 'trash' in the trash. */
   parent: string;
   folder: boolean;
+  /** When it last changed (ms since 1970, as the cloud writes it), where it says. */
+  modified?: string;
 }
 
 /** `fn` over `items`, at most `n` at once, in order. */
@@ -98,6 +102,19 @@ async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): P
   };
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
   return out;
+}
+
+/** Whether an item is in the library: not in the trash, nor in a folder that is (nor in one that is gone). */
+function alive(items: Item[]): (e: Item) => boolean {
+  const byId = new Map(items.map((e) => [e.id, e]));
+  return (e) => {
+    for (let at: Item | undefined = e, n = 0; at && n < 64; n++) {
+      if (at.parent === 'trash') return false;
+      if (!at.parent) return true;
+      at = byId.get(at.parent);
+    }
+    return false;
+  };
 }
 
 /** The folder's ids, remembered on this computer (in the component's own folder there) so they need not be looked for each time. */
@@ -138,7 +155,7 @@ export class KuraaFolder {
     const refs = await this.read(what, (i) => this.cloud.listRefs(refresh || i > 0));
     return pool(refs, this.limits.concurrency, async (ref) => {
       const m = await this.read(what, () => this.cloud.getMetadata(ref));
-      return { id: ref.id, hash: ref.hash, name: m.visibleName, parent: m.parent ?? '', folder: m.type === 'CollectionType' };
+      return { id: ref.id, hash: ref.hash, name: m.visibleName, parent: m.parent ?? '', folder: m.type === 'CollectionType', ...(m.lastModified ? { modified: m.lastModified } : {}) };
     });
   }
 
@@ -249,6 +266,36 @@ export class KuraaFolder {
       const page = pages.get(p.id);
       return page && page.version === 6 ? page : null;
     });
+  }
+
+  /**
+   * The whole library, to browse: every folder and document not in the trash (nor in a folder that is), by name and
+   * folder, never its content; and the top folder's id, where there is one.
+   */
+  async library(): Promise<{ entries: LibraryEntry[]; own: string | null }> {
+    const items = await this.list(true);
+    const entries = items.filter(alive(items)).map((e): LibraryEntry => {
+      const ms = Number(e.modified);
+      return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null };
+    });
+    return { entries, own: this.top(items, (await this.remembered()).top)?.id ?? null };
+  }
+
+  /** A document anywhere in the library, read now (opened in the Devices view): its file, or a notebook's pages. */
+  async open(id: string): Promise<OpenedDocument> {
+    const items = await this.list(true);
+    const item = items.find((x) => x.id === id && !x.folder);
+    if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
+    const ref = { id: item.id, hash: item.hash };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    if (content.fileType === 'pdf') return { name: item.name, format: 'pdf', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getPdf(ref)) };
+    if (content.fileType === 'epub') return { name: item.name, format: 'epub', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getEpub(ref)) };
+    const pages = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
+    const scenes = (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+      const page = pages.get(p.id);
+      return page && page.version === 6 ? page : null;
+    });
+    return { name: item.name, format: 'notebook', pages: notebookBlocks(scenes) };
   }
 
   /** A document's file, as sent; only one under the top folder. */

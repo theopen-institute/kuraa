@@ -3,7 +3,10 @@
 // is, listed in Linked from, and in a render the document's title.
 import { expect, test, type Page } from '@playwright/test';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { E2E } from './env.js';
+import { openComponents } from './settings.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
@@ -81,6 +84,40 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await from.getByTestId(`linked-from:${folder}/notes.md`).click();
   await expect(page.getByTestId('editor')).toContainText('See');
   await expect(links.first()).toHaveText(`Great storm ${stamp}`);
+
+  // Its id is Links' own: not among the fields of Document settings, which lists its title.
+  await page.getByTestId(`file:${folder}/notes.md`).click({ button: 'right' });
+  await page.getByTestId('context:document-settings').click();
+  const header = page.getByTestId('header');
+  await expect(header.getByTestId('header-field:title')).toBeVisible();
+  await expect(header.getByTestId('header-field:document-id')).toBeHidden();
+});
+
+test('a document dragged from the sidebar onto the text with ⌥ held is linked there; the document open stays open', async ({ page, browserName }) => {
+  // Firefox's drag events do not say ⌥ is held (as Playwright drives it, at least): the drop is the pane's there.
+  test.skip(browserName === 'firefox', 'Firefox gives drag events no ⌥');
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-drop-${stamp}`;
+  await make(`${folder}/gulls.md`, `---\ntitle: Gulls ${stamp}\n---\n\nLoud.\n`);
+  await make(`${folder}/shore.md`, `---\ntitle: Shore ${stamp}\n---\n\nOn the rocks we saw\n`);
+  const gulls = (await idOf(`${folder}/gulls.md`))!;
+  await open(page, `${folder}/shore.md`);
+  const row = page.getByTestId(`file:${folder}/gulls.md`);
+  const para = page.getByTestId('editor').locator('p', { hasText: 'On the rocks' });
+  await row.scrollIntoViewIfNeeded();
+  const a = (await row.boundingBox())!;
+  const b = (await para.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+  // Past the end of the line: the link goes at its end.
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect.poll(() => text(`${folder}/shore.md`), { timeout: 10_000 }).toContain(`On the rocks we saw[doc:${gulls}](doc:${gulls})`);
+  await expect(page.getByTestId('editor').getByTestId('doc-link')).toHaveText(`Gulls ${stamp}`);
+  await expect(page.getByTestId('editor')).toContainText('On the rocks');
 });
 
 test('Link to document… makes the selected words a link to a document', async ({ page }) => {
@@ -125,4 +162,42 @@ test('a link to a document reads as its title in Preview', async ({ page }) => {
   const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
   await expect(body).toContainText(`Up to Cliffs ${stamp} at noon, as Cliffs ${stamp} was written before.`);
   await expect(body).not.toContainText('doc:');
+});
+
+test('[[ and # link to a heading, shown after its document’s title, still found once the heading is reworded', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-heading-${stamp}`;
+  await make(`${folder}/harbour.md`, `---\ntitle: Harbour ${stamp}\n---\n\n# Arrival\n\nWe came.\n\n# The Quay\n\nBoats.\n`);
+  await make(`${folder}/log.md`, `---\ntitle: Log ${stamp}\n---\n\nSee\n`);
+  const harbour = (await idOf(`${folder}/harbour.md`))!;
+  await open(page, `${folder}/log.md`);
+  await endOf(page, 'See');
+  await page.keyboard.type(` [[Harbour ${stamp}#qua`);
+  const option = page.getByTestId('link-picker').getByTestId(`link-option:${folder}/harbour.md#the-quay`);
+  await expect(option).toBeVisible();
+  await page.keyboard.press('Enter');
+  const link = page.getByTestId('editor').getByTestId('doc-link');
+  await expect(link).toHaveText(`Harbour ${stamp} › The Quay`);
+  await expect.poll(() => text(`${folder}/log.md`), { timeout: 10_000 }).toContain(`See [doc:${harbour}#the-quay](doc:${harbour}#the-quay)`);
+
+  // Reworded outside the app: the link, as it was written, still finds it.
+  writeFileSync(join(E2E.dir, folder, 'harbour.md'), (await text(`${folder}/harbour.md`)).replace('# The Quay', '# The Old Quay'));
+  await expect(link).toHaveText(`Harbour ${stamp} › The Old Quay`, { timeout: 10_000 });
+  expect(await text(`${folder}/log.md`)).toContain(`[doc:${harbour}#the-quay](doc:${harbour}#the-quay)`);
+
+  // Followed: the document, at the heading.
+  await link.click({ modifiers: [MOD] });
+  await expect(page.getByTestId('editor')).toContainText('Boats.');
+});
+
+test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
+  await openComponents(page);
+  const download = page.waitForEvent('download');
+  await page.getByTestId('links-save-filter').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('kuraa-links.lua');
+  const lua = readFileSync((await file.path())!, 'utf8');
+  expect(lua).toContain('function Link(el)');
+  expect(lua).toContain("document%-id");
 });

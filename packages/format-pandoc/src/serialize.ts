@@ -318,8 +318,10 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
         const tex = inTable === true ? String(a.tex).replace(/\\[\s\S]|\|/g, (x) => (x === '|' ? '\\vert{}' : x)) : String(a.tex);
         return a.display ? `$$${tex}$$` : `$${tex}$`;
       }
-      case 'doc_link':
-        return a.form === 'auto' ? `<doc:${a.id}>` : `[doc:${a.id}](doc:${a.id})`;
+      case 'doc_link': {
+        const href = `doc:${a.id}${a.anchor ? `#${a.anchor}` : ''}`;
+        return a.form === 'auto' ? `<${href}>` : `[${href}](${href})`;
+      }
       case 'footnote_ref':
         return `[^${a.label}]`;
       case 'inline_note':

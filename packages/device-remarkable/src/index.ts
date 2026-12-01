@@ -9,7 +9,8 @@
 // replacing anything (folder.ts keeps the component to that folder), and says
 // when the tablet has synced. Step 2 reads the highlights made on what was sent,
 // step 3 its ink (ink.ts), step 5 the notebooks put in the Kuraa folder
-// (notebook.ts).
+// (notebook.ts). The Devices view lists the whole library, and reads a
+// document of it only when it is opened there.
 import { readFileSync } from 'node:fs';
 import { chmod, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
@@ -20,7 +21,7 @@ import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 
 export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
-export { escaped, notebookMarkdown } from './notebook.js';
+export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 
 export interface RemarkableHosts {
@@ -93,7 +94,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
     },
-    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and reads only what is in it.',
+    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in.',
 
     async pair(secret: string, _ctx: DeviceContext) {
       const code = secret.trim().toLowerCase();
@@ -210,6 +211,25 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return notebookMarkdown(await (await folder()).notebook(capture), filesDir);
             } catch (e) {
               throw inWords(e, `when reading ${capture.name}`);
+            }
+          },
+        },
+        // The whole library, to browse (the Devices view): listed, and a document read only when it is opened.
+        library: {
+          async list() {
+            try {
+              return await (await folder()).library();
+            } catch (e) {
+              throw inWords(e, 'when listing your library');
+            } finally {
+              void keep();
+            }
+          },
+          async open(id) {
+            try {
+              return await (await folder()).open(id);
+            } catch (e) {
+              throw inWords(e, 'when opening the document');
             }
           },
         },

@@ -57,6 +57,27 @@ const device: Device = {
           return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
       },
+      // Its whole library: a folder of the person's with a PDF and a notebook in it, Kuraa's folder with what was sent.
+      library: {
+        async list() {
+          return { own: 'kuraa', entries: [
+            { id: 'kuraa', name: 'Kuraa', parent: '', folder: true, modified: null },
+            ...SENT.map((s) => ({ id: s.item.id, name: s.item.name, parent: 'kuraa', folder: false, modified: null })),
+            { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
+            { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
+            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: null },
+          ] };
+        },
+        async open(id: string) {
+          if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
+          if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
+            { kind: 'text' as const, style: 'heading' as const, text: 'At the bridge' },
+            { kind: 'text' as const, style: 'numbered' as const, text: 'The water came up', number: 1 },
+            { kind: 'drawing' as const, svg: INK, share: 30 },
+          ]] };
+          throw new Error('That document is no longer in your tablet’s library.');
+        },
+      },
       changes(fn: () => void) {
         HEARING.add(fn);
         return () => HEARING.delete(fn);
@@ -304,4 +325,51 @@ test('a notebook in the Kuraa folder brought in from Import…: a document in th
   expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
   expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
   expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
+});
+
+test('the Devices view in the strip: what was sent with its marks, a notebook brought in, the library browsed and opened', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  expect(SENT.length).toBeGreaterThan(0);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await page.getByTestId('sidebar-view:devices:devices').click();
+  const view = page.getByTestId('devices-view');
+  const tablet = view.getByTestId('device:tablet');
+  await expect(tablet.getByTestId('devices-account')).toHaveText('Paired with ana@example.org');
+
+  // What was sent from here, each with its marks and how many are not kept; opened, the document it was made from.
+  const sent = tablet.getByTestId('devices-sent').first();
+  await expect(sent).toContainText('Field Note');
+  await expect(sent).toContainText('paper.md');
+  await expect(sent.getByTestId('devices-sent-marks')).toHaveText(/\d+ highlights? · 1 drawing/);
+  await sent.locator('button').click();
+  await expect(page.getByTestId('editor')).toContainText('Nobody came for us');
+
+  // A notebook in the Kuraa folder, brought in at the top level.
+  await expect(tablet.getByTestId('devices-notebook')).toHaveText(/Field Notebook/);
+  await tablet.getByTestId('devices-bring-in').click();
+  await expect(tablet.getByTestId('devices-brought')).toContainText(/Made field-notebook.*\.md\./);
+
+  // The library: Kuraa's folder open, the person's own folders to open; filtered by name.
+  const library = tablet.getByTestId('devices-library');
+  await expect(library.getByTestId('devices-entry:Kuraa')).toContainText('Kuraa’s folder');
+  await expect(library.getByTestId('devices-entry:A book of my own')).toHaveCount(0);
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await expect(library.getByTestId('devices-entry:A book of my own')).toBeVisible();
+  await tablet.getByTestId('devices-filter').fill('thurs');
+  await expect(library.getByRole('treeitem')).toHaveCount(1);
+  await expect(library.getByTestId('devices-entry:Thursday')).toContainText('Books');
+
+  // A notebook opened in a tab of its own: its text in its styles, its handwriting drawn. Nothing in the workspace.
+  const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+  await expect(nb.locator('.style-numbered')).toHaveAttribute('data-number', '1');
+  await expect(nb.locator('img.device-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
+  // A PDF of the person's own, drawn by pdf.js.
+  await tablet.getByTestId('devices-filter').fill('');
+  await library.getByTestId('devices-entry:A book of my own').locator('button').click();
+  await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
 });

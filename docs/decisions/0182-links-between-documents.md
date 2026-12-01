@@ -1,9 +1,10 @@
 # 0182 · Links between documents
 
 **Status: built** (the format; the component's lookup, drawing and following; ids given as documents
-are made, when linked to where they have none, and to a copy; `[[` and Link to document…; Linked
-from; Compile and Preview; a restore keeping the id). Not built: a document dropped from the sidebar
-onto the text, and a Pandoc filter for rendering outside the app.
+are made, when linked to where they have none, and to a copy; `[[`, Link to document… and a document
+dropped with ⌥; links to a heading, a reworded one followed; Linked from; Compile, Preview and R
+Markdown renders; a filter for rendering outside the app; a restore keeping the id; the id not listed
+in Document settings).
 
 A link from one document to another that never breaks and never makes anyone else's document change:
 the link names the document by an id the document carries in its header (`document-id`), and
@@ -56,7 +57,8 @@ Also considered, and not done:
   Pandoc's own Markdown.
 - **The path with the id beside it** (`[The Storm](the-storm.md){doc=…}`): the path is wrong after the
   first move anyway, since nothing writes it again, and other tools show `{doc=…}` as text.
-- **Links to a heading**: not for now (the owner: *"no linking to headings for now"*).
+- **Links to a heading**: not at first (the owner: *"no linking to headings for now"*), then asked for
+  with the rest (*"do all those"*): see *Links to a heading*.
 
 ## What is decided
 
@@ -140,7 +142,9 @@ id. A link to a file without an id stays as before, a relative path.
   time. A copy that comes by a merge, or was made while the app was closed, keeps the id: two devices
   would each give it another. Two documents with one id: a link goes to the first by path (every
   device holding the same files choosing the same one), and says so when pointed at.
-- **In the header form** it shows as any other field, for now.
+- **Not in the header form**: Document settings does not list it among the document's fields (a
+  component says which header fields it keeps for itself, `ClientFeature.ownHeaderFields`); the YAML
+  shows it, as it shows all, and a change to another field leaves it as it is.
 
 ### Finding a document by its id
 
@@ -182,16 +186,39 @@ The component draws, in the rich view:
 - **Where the link goes is kept** while an id is given or a document found: mapped through what is
   typed here, and found again by the words it held and was among, as a room's edits arrive as the
   whole document put in again (y-prosemirror's), which a mapped place does not survive.
-- A document dropped from the sidebar onto the text: a later step.
+- **A document dragged from the sidebar and dropped on the text with ⌥ held** is linked there.
+  Without ⌥ a file dropped on a pane opens there, as before ([0178](0178-panes-and-tabs.md)): the
+  editor takes the drop only with it held, and a pane acts on a drop only as its innermost target, as
+  its tabs and strip do. Firefox gives drag events no ⌥ (as Playwright drives it, at least): there the
+  drop is the pane's.
 
 ### Linked from
 
 A panel beside the document (**Linked from…** in its ⋯ menu) lists the documents that link to it,
 each opened by a click: worked out by the host (`GET linked-from`) from the documents this device holds
 as they are now, each parsed, its `doc:` links by the id the document carries and relative links to
-its path, not what only looks like one (in code); never kept. Asked again as another document is
-opened, and as the workspace's texts change (a commit, a merge: the host half tells its client
-halves).
+its path, not what only looks like one (in code); never kept in the workspace. Each document's own
+links are kept on the host while its text is the same (by a digest of it), so asking again parses
+only what changed. Asked again as another document is opened, and as the workspace's texts change (a
+commit, a merge: the host half tells its client halves).
+
+### Links to a heading
+
+`[doc:k7f3q2#the-harbour](doc:k7f3q2#the-harbour)`, or `[words](doc:k7f3q2#the-harbour)`: a heading by
+its identifier as pandoc gives it, its own (`# The Harbour {#harbour}`) or one made from its words, as
+pandoc's `auto_identifiers` makes it (checked against pandoc's own, a second of a name numbered).
+`[[Storm#qua` lists the headings of the document that best matches what is before the `#` (asked of
+the host, `GET headings`), Link to document…'s field too; one chosen is given its document's id as
+any link is. Shown as *Storm › The Quay*, followed to its line; one not found there now is marked,
+and opens the document, saying so.
+
+**A heading reworded keeps its links.** An identifier made from its words changes with them, and a
+link is never written again. So the host half keeps, for each document, what its headings were called:
+as a document changes (saved, committed, merged, on the disk) with as many headings, each at its level,
+one whose made identifier is now another is taken for reworded, the old name kept as another name for
+the new (aliases, followed through more than one). Worked out on each device from the versions it sees,
+kept in the feature's store on that device, never written into any document; a device that never saw
+the old version does not know it. A heading's own identifier (`{#…}`) never changes with its words.
 
 ### Compile and Preview
 
@@ -200,14 +227,22 @@ A render is given the links the components in use resolve (`RenderRequest.links`
 document's tree (`resolveLinks`), where nothing in code is a link:
 
 - **In a book** (Compile), a `doc:` link to a document in it goes to its section: Compile gives each
-  document with a heading of its own an anchor (`# Arrival {#kuraa-document-1}`) and says which
-  (`CompiledFolder.anchors`). A document without one (a folder's own text, one untitled) is not
-  linked to.
+  document an anchor and says which (`CompiledFolder.anchors`): on its heading (`# Arrival
+  {#kuraa-document-1}`); a folder's own text, on its folder's heading; one untitled, on its first
+  heading, or at the start of its first words, else an anchor of its own before it (`anchored`). A
+  link to a heading in it goes to the heading (as pandoc names it in the book: the same words twice in
+  a book are numbered there, which this does not follow).
 - **Otherwise** (a document's Preview and Export, a document outside the book), its words alone; an
   autolink, its document's title as it is now; one whose document is not found, as written.
 
-Not built: a filter shipped as a file, for rendering with Pandoc outside the app. A render where code
-runs (R Markdown, through an engine) is not given them yet.
+- **Where code runs** (R Markdown through rmarkdown; Markdown where the host renders it there), the
+  same, as a Lua filter rmarkdown's pandoc runs (`linksLuaFilter`, in run-kit), written beside the
+  render's script.
+- **Outside Kuraa**: a filter of its own, `kuraa-links.lua`, saved from Settings › Components (Links:
+  *Outside Kuraa*). Given to pandoc or Quarto, it finds the workspace the document is in (up to the
+  folder holding `.git` or `.kuraa`), its documents' ids and titles from their headers, and makes each
+  `doc:` link a link to that document's file, relative to the one rendered (Quarto takes it to the page
+  it makes), its heading after `#`, titled where its words were its id.
 
 ### Pandoc and `<doc:…>`
 
@@ -233,8 +268,13 @@ paths, so 0109 passes them by.
 5. **Linked from.** *Built.*
 6. **Compile and Preview**: links resolved for a render, a book's documents anchored. *Built.*
 7. **Copies** given an id of their own, on the device they are made on. *Built.*
+8. **Then**: the id not listed in Document settings; every document in a book anchored; Linked from
+   parsing only what changed; a document dropped with ⌥; R Markdown renders; the filter for outside
+   Kuraa; links to a heading. *Built.*
 
 Tested: the format's round trip; the lookup, `[[`'s list, places kept, what links to what, links
 resolved, on a host (ids as made, drafts, copies, moves, Linked from), a real render; in the browser,
 in every engine, `[[` by id and to a document given one, the title as it is now, ⌘-click after a move,
-Linked from, Link to document…, Preview, and a restore keeping the id.
+Linked from, Link to document…, Preview, and a restore keeping the id; then the id hidden in Document
+settings, a document dropped with ⌥ (Chromium and WebKit), saving the filter, a heading linked and
+reworded; the R render in Podman; both filters with pandoc itself.

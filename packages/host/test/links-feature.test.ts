@@ -33,7 +33,7 @@ describe('Links: ids', () => {
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>
     fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const lookup = async () => (await (await api('/api/features/links/ids')).json()) as { ids: Record<string, string>; titles: Record<string, string | null>; twice: Record<string, string[]> };
+  const lookup = async () => (await (await api('/api/features/links/ids')).json()) as { ids: Record<string, string>; titles: Record<string, string | null>; twice: Record<string, string[]>; headings?: Record<string, { anchor: string }[]>; aliases?: Record<string, Record<string, string>> };
   const make = async (path: string, content: string) => {
     const r = await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
     expect(r.status).toBe(201);
@@ -150,6 +150,18 @@ describe('Links: ids', () => {
     expect(read('part/storm.md')).toContain('document-id: k7f3q2ab');
   });
 
+  it('says a linked document’s headings, and keeps what a reworded heading was called, so a link to it still finds it', async () => {
+    await lookup();
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\n# The Harbour\n\nBoats.\n');
+    await until(lookup, (l) => l.headings?.['storm.md']?.[0]?.anchor === 'the-harbour', 'its heading read');
+    const headings = (await (await api('/api/features/links/headings?path=storm.md')).json()) as { headings: { anchor: string; text: string; line: number }[] };
+    expect(headings.headings).toEqual([{ anchor: 'the-harbour', text: 'The Harbour', level: 1, line: 6 }]);
+    // Reworded: the link naming what it was called still finds it.
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\n# The Old Harbour\n\nBoats.\n');
+    const l = await until(lookup, (x) => x.headings?.['storm.md']?.[0]?.anchor === 'the-old-harbour', 'its heading read again');
+    expect(l.aliases).toEqual({ 'storm.md': { 'the-harbour': 'the-old-harbour' } });
+  });
+
   it('says which documents link to one: by its id, or by its path, not by what only looks like a link', async () => {
     mkdirSync(join(dir, 'notes'), { recursive: true });
     writeFileSync(join(dir, 'notes/day.md'), '---\ntitle: A day\n---\n\nSee <doc:k7f3q2ab>.\n');
@@ -162,7 +174,7 @@ describe('Links: ids', () => {
   });
 
   it('says where each id is, and each such document’s title, as they are renamed, moved outside the app and retitled', async () => {
-    expect(await lookup()).toEqual({ ids: { k7f3q2ab: 'storm.md' }, titles: { 'storm.md': 'The Storm' }, twice: {} });
+    expect(await lookup()).toEqual({ ids: { k7f3q2ab: 'storm.md' }, titles: { 'storm.md': 'The Storm' }, twice: {}, headings: { 'storm.md': [] }, aliases: {} });
     expect(await (await api('/api/features/links/id?path=storm.md')).json()).toEqual({ id: 'k7f3q2ab' });
     expect(await (await api('/api/features/links/id?path=part/calm.md')).json()).toEqual({ id: null });
     expect((await api('/api/features/links/id?path=../x.md')).status).toBe(400);

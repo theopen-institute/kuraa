@@ -218,6 +218,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       marks: (path, fresh) => api.value.deviceMarks(path, fresh),
       captures: async () => (await api.value.deviceCaptures()).captures,
       take: (device, id, folder) => api.value.takeCapture(device, id, folder, o.person()),
+      overview: async (fresh) => (await api.value.deviceOverview(fresh)).devices,
+      library: (device) => api.value.deviceLibrary(device),
+      open: (device, id, opts) => api.value.deviceDocument(device, id, opts),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
@@ -583,6 +586,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
+  /** Header fields the features in use keep for themselves (0182): not listed in Document settings' fields. */
+  function ownHeaderFields(): string[] {
+    return [...new Set(features.value.flatMap((f) => f.feature.ownHeaderFields ?? []))];
+  }
   /** Header fields a past version restored keeps as they are now (0182), as the features in use say. */
   function restoreKeeps(): string[] {
     return [...new Set(features.value.flatMap((f) => f.feature.restoreKeeps ?? []))];
@@ -705,7 +712,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps,
+    documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
     layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }

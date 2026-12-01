@@ -1,7 +1,8 @@
 # 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
 **Status: built** (sending; highlights shown and kept; ink shown and kept; comments sent with a document;
-notebooks brought in: see *Step 1, as built* to *Step 5, as built*); the spike run (*The spike, as run*). The owner, after step 1:
+notebooks brought in: see *Step 1, as built* to *Step 5, as built*; and the Devices view in the sidebar's
+strip, the device's whole library browsed: *The Devices view*); the spike run (*The spike, as run*). The owner, after step 1:
 *"let's do what we can before filing a bug report. Keep moving forward with whatever else is missing."* The owner, of going on from the spike: *"Continue forward as much as you can."* A new kind of
 component, **devices**: something a person reads, writes or records on away from Kuraa, reached
 with their own pairing, usually through its maker's cloud. A device's component offers some of four
@@ -598,6 +599,61 @@ is the person's choice, so what it holds reaches the workspace only then.
   its credit, again beside it, one gone said in words), a browser test (Import… on a folder, Bring in,
   Open it). Against the owner's reMarkable, through a host of its own: Notebook 3 listed, brought in, and
   rendered by Kuraa's renderer to PDF and HTML, its handwriting drawn.
+
+## The Devices view
+
+The owner, asked how to reach their reMarkable: *"I thought it would be in the sidebar rail"*; offered a
+view there (what is in the Kuraa folder, which documents sent have marks, the notebooks to bring in):
+*"Yes, all that, plus I'd like to be able to browse the whole files list from Remarkable."* Asked how
+pairing's promise (*reads only what is in its folder*) should change: **restated** (not a choice made
+per pairing); and what can be done with a document outside the Kuraa folder: **open it to read**,
+alone (not bring it in: notebooks are still brought in from the Kuraa folder only, as step 5 has it).
+
+- **The promise, restated** (`reach`, said before pairing): Kuraa only adds documents to a folder named
+  Kuraa, and changes nothing else; it lists the whole library, to browse in Kuraa, and reads a document
+  only when it is opened there, or what is in the Kuraa folder; nothing of it goes into a workspace
+  unless it is brought in. `folder.ts` is given the same calls of rmapi-js as before (nothing that
+  moves, renames, changes or deletes).
+- **The kind** (`@kuraa/run-kit`): a fifth ability, `DeviceLibrary` (`list()`: every folder and
+  document, by name, folder and when it changed, none in the trash nor in a folder that is, and the
+  folder Kuraa keeps to; `open(id)`: a document read now, a PDF or an EPUB as it is there, or a
+  notebook's pages as `NotebookBlock`s: paragraphs in their styles, a numbered item with its number,
+  and drawings with their share of the page's width). A notebook's blocks are what bringing one in
+  writes as Markdown too (`notebook.ts`: one reading of a page for both, the Markdown as before).
+- **The host** (`device-library.ts`): `GET /api/devices/overview` (each device; whose account; the
+  documents sent from this workspace, the latest first, each with its highlights and drawings and how
+  many are **not kept**; the notebooks to bring in), `GET /api/devices/library`, `GET
+  /api/devices/document` (a PDF or an EPUB with its type, never sniffed, nothing in it run, an EPUB a
+  download; a notebook as JSON). A mark counts as kept where an annotation file of the document it was
+  sent from (or of a document in the folder compiled) names its id (a mark kept is an annotation called
+  by it: `<doc>.annotations/`, 0082); one kept a moment ago, still in its document's room, counts once
+  the file is written. The marks on an item are read once for each of its versions, and again once the
+  device syncs or when asked afresh. Nothing of any of it is written anywhere.
+- **The app**: a feature of its own, `@kuraa/devices` (on by default; a client half only, as the
+  Library, 0177), whose view is in the strip after the Library ([0176](0176-the-sidebars-strip-of-views.md)),
+  its icon a tablet with lines on it. For each device paired: whose account, ↻ to look again; *Sent
+  from this workspace* (a document's name on the device, its marks, *n not kept* in the accent colour;
+  clicked, the document it was made from, or the folder compiled, which shows the marks); *Notebooks to
+  bring in*, each with **Bring in** (at the top level, then **Open**); *Library*, a tree of its folders
+  (folders first, Kuraa's marked *Kuraa's folder* and open to begin with), filtered by name (each found
+  with its folders). A document clicked opens in a tab of its own (a page, 0179): a PDF drawn by pdf.js
+  (the Library's viewer, moved to `@kuraa/feature-ui/PdfView.vue` for both), a notebook as pages (its
+  text in its styles, its handwriting drawn as images), an EPUB, which Kuraa does not show, with **Save
+  a copy…**. None paired: where to pair, a link to Settings › Components › Devices (0183). It looks again
+  when the device syncs, when a pairing changes, and a moment after the workspace's files change (a mark
+  kept).
+- **Tests**: the component's (the whole library listed, the trash and a folder in it left out, listing
+  reading no document's file; a PDF anywhere and one sent opened as they are, the owner's notebook as
+  blocks; one in the trash or gone refused in words; browsing writes nothing), the host's (the overview
+  before and after pairing, only what was sent from this workspace, a mark kept counted; the library,
+  a PDF, an EPUB and a notebook given, one gone in words), a browser test (the view: what was sent and
+  its marks, opened; a notebook brought in; the library's folders opened, filtered, a notebook and a PDF
+  opened in a tab; nothing written). Against the owner's reMarkable: 401 items listed in about a
+  second (its list kept on this computer), Notebook 3 opened as its heading, numbered list and two
+  drawings, a PDF of theirs outside the Kuraa folder opened; the view drawn in the app.
+- **Not now**: a PDF opened shows the document as it is there, not the marks made on it on the tablet
+  (those are shown on what was sent from a workspace, in its document); a notebook's pages are not
+  drawn as the tablet draws them (its templates, the place of each line on the page).
 
 ## The build order
 

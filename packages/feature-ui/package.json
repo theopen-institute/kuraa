@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./FileIcon.vue": "./src/FileIcon.vue"
+    "./FileIcon.vue": "./src/FileIcon.vue",
+    "./PdfView.vue": "./src/PdfView.vue"
   },
   "dependencies": {
     "@kuraa/kernel": "workspace:*",
-    "vue": "^3.5.45"
+    "vue": "^3.5.45",
+    "pdfjs-dist": "^6.5.438"
   }
 }

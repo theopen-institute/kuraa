@@ -2,7 +2,7 @@
 // those left out skipped, how deep each is its heading's level; joined under
 // the book's title.
 import { describe, expect, it } from 'vitest';
-import { bookItems, chapters, documentsInOrder, headingsDown, joinBook, separatorBlock, withoutHeader, type BookPart } from '../src/book.js';
+import { anchored, bookItems, chapters, documentsInOrder, headingsDown, joinBook, separatorBlock, withoutHeader, type BookPart } from '../src/book.js';
 
 describe('a folder’s book', () => {
   const entries = [
@@ -85,6 +85,21 @@ describe('a book joined', () => {
     ];
     expect(joinBook('B', parts)).toContain('# Arrival {#kuraa-document-1}\n\nWe came.\n\nUntitled words.\n');
     expect(joinBook({ title: 'B', numbering: 'chapters' }, parts)).toContain('# Chapter 1: Arrival {#kuraa-document-1}\n');
+  });
+
+  it('anchors a document with no heading of its own where it begins, and a folder’s own text at its folder’s heading (0182)', () => {
+    expect(anchored('Untitled words.\n\n# Its own\n', 'a')).toBe('[]{#a}Untitled words.\n\n# Its own\n');
+    expect(anchored('## Its own\n\nWords.\n', 'a')).toBe('## Its own {#a}\n\nWords.\n');
+    // A heading with an identifier of its own, a list, a quotation: an anchor of its own before them.
+    expect(anchored('## Its own {#mine}\n', 'a')).toBe('[]{#a}\n\n## Its own {#mine}\n');
+    expect(anchored('- one\n- two\n', 'a')).toBe('[]{#a}\n\n- one\n- two\n');
+    expect(anchored('> said\n', 'a')).toBe('[]{#a}\n\n> said\n');
+    const book = joinBook('B', [
+      { kind: 'folder', name: 'Part One', level: 1, anchor: 'kuraa-document-1' },
+      { kind: 'document', level: 2, title: null, text: 'It began.\n' },
+      { kind: 'document', level: 2, title: null, text: 'Untitled.\n', anchor: 'kuraa-document-2' },
+    ]);
+    expect(book).toContain('# Part One {#kuraa-document-1}\n\nIt began.\n\n[]{#kuraa-document-2}Untitled.\n');
   });
 
   it('keeps headings at ###### at most', () => {

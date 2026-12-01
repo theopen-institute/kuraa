@@ -145,7 +145,10 @@ there is shown to you alone, underlined in the document and listed in the Commen
 reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
 panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
-**Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document
+**Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
+the sidebar's strip, shows what was sent from the workspace with the marks not kept yet, the notebooks to
+bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
+tab of its own, and never put in the workspace
 ([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
@@ -1031,6 +1034,7 @@ apps say as they say it.
 | `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
 | `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
+| `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |

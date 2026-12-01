@@ -47,4 +47,8 @@ export interface IdLookup {
   ids: { [id: string]: string };
   titles: { [path: string]: string | null };
   twice: { [id: string]: string[] };
+  /** Each such document's headings (a link may go to one: `doc:k7f3q2#the-harbour`), with their lines in the file. */
+  headings?: { [path: string]: { anchor: string; text: string; line: number | null }[] };
+  /** What its headings were renamed from, as this device saw them reworded: a link naming one still goes to it. */
+  aliases?: { [path: string]: { [from: string]: string } };
 }

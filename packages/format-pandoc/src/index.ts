@@ -9,7 +9,7 @@ import { pandocReferences } from './references.js';
 import { pandocHeader } from './header.js';
 import { markdownProse } from './prose.js';
 
-export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, pandocMarks, pandocNodes, safeUrl } from './schema.js';
+export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR, pandocMarks, pandocNodes, safeUrl } from './schema.js';
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
 export { pandocTitle } from './title.js';
 export { pandocReferences } from './references.js';
@@ -59,8 +59,9 @@ export const DOCUMENT_ICON: FileIcon = {
  * short rows are read as wide as the rest (0159).
  * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0182).
  * 8: and `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link, its form kept (0182).
+ * 9: and to a heading in it, `doc:k7f3q2#the-harbour` (0182).
  */
-export const PANDOC_VERSION = 8;
+export const PANDOC_VERSION = 9;
 
 export const pandocNodeViews: Record<string, NodeViewHint> = {
   code_block: { kind: 'code', languageAttr: 'info' },

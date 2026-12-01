@@ -8,7 +8,8 @@
 // Where each id is, and each such document's title, come from the host half
 // (`GET ids`), again whenever it says they changed.
 import { defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
-import { documentIdOf } from '@kuraa/format-pandoc';
+import { documentLinkOf } from '@kuraa/format-pandoc';
+import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
@@ -16,6 +17,8 @@ import { docHref, ID_FIELD, type IdLookup } from './contract.js';
 import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { chooseDocument } from './chooser.js';
+import { dropPlugin } from './drop.js';
+import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
 const LINK_DOCUMENT = 'link-document';
@@ -45,40 +48,53 @@ async function load(ctx: FeatureClientContext): Promise<void> {
 interface Shown {
   /** The document's path, if one here carries the id. */
   path: string | null;
-  /** Its title (its filename where it has none), or the link's address while not found. */
+  /** Its title (its filename where it has none), and the heading's after it where the link goes to one; the link's address while not found. */
   text: string;
   /** What the link says when pointed at. */
   tip: string;
-  state: 'found' | 'missing' | 'loading';
+  /** Found; the document not found; the document found but not the heading (it opens the document); not known yet. */
+  state: 'found' | 'missing' | 'no-heading' | 'loading';
+  /** The heading it goes to, where it was found: its words and line. */
+  heading?: { text: string; line: number | null };
 }
 
-function shown(id: string): Shown {
+function shown(id: string, anchor: string | null = null): Shown {
   const ctx = active;
-  if (!lookup || !ctx) return { path: null, text: docHref(id), tip: S.loading, state: 'loading' };
+  const href = docHref(id) + (anchor ? `#${anchor}` : '');
+  if (!lookup || !ctx) return { path: null, text: href, tip: S.loading, state: 'loading' };
   const path = lookup.ids[id] ?? null;
-  if (!path) return { path: null, text: docHref(id), tip: S.missing(id), state: 'missing' };
+  if (!path) return { path: null, text: href, tip: S.missing(id), state: 'missing' };
   // Its title as its header says now (the host half reads it with the id), else its filename.
-  const text = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
+  const title = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
   const twice = lookup.twice[id];
-  const tip = S.opens(text, ctx.keyLabel('Mod-Click')) + (twice ? `\n${S.twice(id, twice)}` : '');
-  return { path, text, tip, state: 'found' };
+  const also = twice ? `\n${S.twice(id, twice)}` : '';
+  if (!anchor) return { path, text: title, tip: S.opens(title, ctx.keyLabel('Mod-Click')) + also, state: 'found' };
+  // A heading in it, followed through what it was renamed from.
+  const headings = lookup.headings?.[path] ?? [];
+  const now = anchorNow(anchor, headings, lookup.aliases?.[path]);
+  const heading = now ? headings.find((h) => h.anchor === now) : undefined;
+  if (!heading) return { path, text: title, tip: S.noHeading(anchor, title), state: 'no-heading' };
+  const text = `${title} › ${heading.text}`;
+  return { path, text, tip: S.opens(text, ctx.keyLabel('Mod-Click')) + also, state: 'found', heading: { text: heading.text, line: heading.line } };
 }
 
 /** `<doc:k7f3q2>`: drawn as the document's title, one piece. */
 class DocLinkView implements NodeView {
   dom: HTMLAnchorElement;
   private id: string;
+  private anchor: string | null;
   private readonly draw = () => {
-    const s = shown(this.id);
+    const s = shown(this.id, this.anchor);
     this.dom.textContent = s.text;
     this.dom.title = s.tip;
-    this.dom.setAttribute('href', docHref(this.id));
-    this.dom.classList.toggle('kuraa-doc-link-missing', s.state === 'missing');
+    this.dom.setAttribute('href', docHref(this.id) + (this.anchor ? `#${this.anchor}` : ''));
+    this.dom.classList.toggle('kuraa-doc-link-missing', s.state === 'missing' || s.state === 'no-heading');
     this.dom.classList.toggle('kuraa-doc-link-loading', s.state === 'loading');
   };
 
   constructor(node: PMNode) {
     this.id = String(node.attrs.id);
+    this.anchor = node.attrs.anchor ? String(node.attrs.anchor) : null;
     this.dom = document.createElement('a');
     this.dom.className = 'kuraa-doc-link';
     this.dom.contentEditable = 'false';
@@ -90,6 +106,7 @@ class DocLinkView implements NodeView {
   update(node: PMNode): boolean {
     if (node.type.name !== 'doc_link') return false;
     this.id = String(node.attrs.id);
+    this.anchor = node.attrs.anchor ? String(node.attrs.anchor) : null;
     this.draw();
     return true;
   }
@@ -118,10 +135,10 @@ function textLinks(doc: PMNode): DecorationSet {
     if (!node.isText) return;
     for (const mark of node.marks) {
       if (mark.type.name !== 'link') continue;
-      const id = documentIdOf(mark.attrs.href);
-      if (!id) continue;
-      const s = shown(id);
-      const cls = `kuraa-doc-link-text${s.state === 'missing' ? ' kuraa-doc-link-missing' : ''}`;
+      const to = documentLinkOf(mark.attrs.href);
+      if (!to) continue;
+      const s = shown(to.id, to.anchor);
+      const cls = `kuraa-doc-link-text${s.state === 'missing' || s.state === 'no-heading' ? ' kuraa-doc-link-missing' : ''}`;
       decos.push(Decoration.inline(pos, pos + node.nodeSize, { class: cls, title: s.tip }));
     }
   });
@@ -174,6 +191,8 @@ export const linksClient = defineClientFeature({
   uses: ['documents'],
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
   restoreKeeps: [ID_FIELD],
+  // Its own, not the writer's to fill in: not listed among the document's fields in Document settings.
+  ownHeaderFields: [ID_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {
       idOf: async (path) => {
@@ -185,9 +204,10 @@ export const linksClient = defineClientFeature({
         return null;
       },
       reload: () => load(ctx),
+      headings: async (path) => ((await ctx.request('GET', `headings?path=${encodeURIComponent(path)}`)) as { headings: { anchor: string; text: string; level: number }[] }).headings,
     };
     return {
-      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps)],
+      plugins: () => [linksPlugin(), pickerPlugin(ctx, deps), dropPlugin(ctx, deps)],
       commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
     };
   },
@@ -195,16 +215,45 @@ export const linksClient = defineClientFeature({
   helpGroup: S.label,
   // The documents that link to the open one (0182).
   panels: [linkedFromPanel],
+  // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
+  settings: { workspace: { label: S.outside, inline: true, mount: mountOutside } },
   documentMenu: (ctx) => [{ label: `${S.linkedFrom}…`, testid: 'menu-linked-from', run: () => ctx.openPanel(LINKED_FROM) }],
   openLink(href, _from, ctx) {
-    const id = documentIdOf(href);
-    if (!id) return false;
-    const s = shown(id);
-    if (s.path) ctx.openFile(s.path);
-    else ctx.notify(s.tip, 'warn');
+    const to = documentLinkOf(href);
+    if (!to) return false;
+    const s = shown(to.id, to.anchor);
+    // To the heading where it goes to one and it is found (its line), else the document; a heading not found is said.
+    if (s.path && s.heading?.line) ctx.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
+    else if (s.path) ctx.openFile(s.path);
+    if (!s.path || s.state === 'no-heading') ctx.notify(s.tip, 'warn');
     return true;
   },
 });
+
+/** The filter for rendering outside Kuraa, handed to the browser to save (the desktop app asks where). */
+function mountOutside(root: HTMLElement): () => void {
+  const box = document.createElement('div');
+  box.className = 'kuraa-links-outside';
+  const about = document.createElement('span');
+  about.textContent = S.outsideAbout;
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.textContent = S.saveFilter;
+  save.dataset.testid = 'links-save-filter';
+  save.onclick = () => {
+    const url = URL.createObjectURL(new Blob([OUTSIDE_FILTER], { type: 'text/x-lua' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = OUTSIDE_FILTER_NAME;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  box.append(about, save);
+  root.append(box);
+  return () => box.remove();
+}
 
 let styled = false;
 function addStyles(): void {
@@ -226,6 +275,7 @@ function addStyles(): void {
 .kuraa-link-none { padding: 5px 8px; color: var(--muted, #666); }
 .kuraa-link-chooser { padding: 6px; }
 .kuraa-link-field { box-sizing: border-box; width: 100%; margin: 0 0 4px; padding: 5px 8px; font: inherit; border: 1px solid var(--border, #ddd); border-radius: 5px; background: var(--bg, #fff); color: inherit; }
+.kuraa-links-outside { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted, #666); }
 .kuraa-linked-from { padding: 8px 12px 24px; font: 13px/1.45 var(--font, system-ui); }
 .kuraa-linked-note { margin: 0; color: var(--muted, #666); }
 .kuraa-linked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

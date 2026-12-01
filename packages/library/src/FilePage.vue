@@ -6,7 +6,7 @@
 // fetch is stopped.
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { FeaturePageContext, ReferenceService } from '@kuraa/feature-kit/client';
-import PdfView from './PdfView.vue';
+import PdfView from '@kuraa/feature-ui/PdfView.vue';
 import { isPdf, sizeOf } from './files.js';
 import { S } from './strings.js';
 

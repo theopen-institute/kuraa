@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa/env-podman';
+import { linksFeature } from '@kuraa/links';
 import { standardRunComponents } from '@kuraa/run-components';
 import { startHost, type RunningHost } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
@@ -68,16 +69,31 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     writeFileSync(join(dir, 'paper/broken.Rmd'), '# Broken\n\n```{r}\nstop("the data file is missing")\n```\n');
     writeFileSync(join(dir, 'paper/refs.bib'), '@article{ada2020, title = {Tides}, author = {Lovelace, Ada}, year = {2020}, journal = {Sea}}\n');
     writeFileSync(join(dir, 'paper/dot.png'), DOT);
+    // Links between documents (0182): resolved for R's pandoc too, by a Lua filter.
+    writeFileSync(join(dir, 'paper/storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    writeFileSync(join(dir, 'paper/linked.Rmd'), '---\ntitle: Linked\noutput: html_document\n---\n\nSee [doc:k7f3q2ab](doc:k7f3q2ab) and [the storm chapter](doc:k7f3q2ab), `r 6 * 7` times.\n');
+    writeFileSync(join(dir, 'paper/linked.md'), '---\ntitle: Linked too\n---\n\nSee <doc:k7f3q2ab> again.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     // Markdown here too, as Settings › Host's Render Markdown where code runs has it (0107): the R image's pandoc.
-    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, renderWhereCodeRuns: true } });
+    running = await startHost({ dir, port: 0, run: { engines: ['r'], components: standardRunComponents, renderWhereCodeRuns: true }, features: [linksFeature] });
   });
 
   afterAll(async () => {
     await running?.close();
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it('reads a link to a document as its title, in R Markdown and in Markdown rendered by R’s pandoc (0182)', async () => {
+    for (const path of ['paper/linked.Rmd', 'paper/linked.md']) {
+      const r = await render(path, 'html');
+      expect(r.state, r.log).toBe('done');
+      const html = (await output(path, 'html')).toString('utf8').replace(/\s+/g, ' ');
+      expect(html).toContain('See The Storm');
+      expect(html).not.toContain('doc:k7f3q2ab');
+    }
+    expect((await output('paper/linked.Rmd', 'html')).toString('utf8').replace(/\s+/g, ' ')).toContain('the storm chapter, 42 times');
+  }, 600_000);
 
   it('knits R Markdown to self-contained HTML, with code run, citations, math and images', async () => {
     const state = await render('paper/analysis.Rmd', 'html');

@@ -8,8 +8,13 @@ export const S = {
   opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
   missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
   loading: 'Looking for the document…',
+  noHeading: (anchor: string, title: string) => `No heading #${anchor} in ${q(title)} now: it opens the document.`,
   /** A copy made outside the app, given an id of its own (the commit's message). */
   copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
+  /** Settings: rendering outside Kuraa. */
+  outside: 'Outside Kuraa',
+  outsideAbout: 'Pandoc and Quarto know nothing of Kuraa’s links between documents. Given this filter (pandoc --lua-filter=kuraa-links.lua), they make each a link to the document’s file, titled.',
+  saveFilter: 'Save the Pandoc filter',
   /** Linked from: the documents that link to the open one. */
   linkedFrom: 'Linked from',
   noneLinks: 'No document links to this one.',
@@ -21,6 +26,7 @@ export const S = {
   chooserPlaceholder: 'Find a document by its title',
   /** The `[[` list. */
   noMatch: 'No document by that name',
+  noHeadingMatch: 'No heading by that name in it',
   byPath: (title: string) => `Linked to ${q(title)} by where it is: you may not change it, so it could not be given an id. The link works until it is moved.`,
   twice: (id: string, paths: string[]) => `More than one document has the id ${id} (${paths.join(', ')}): this link opens the first.`,
 };

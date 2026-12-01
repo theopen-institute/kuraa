@@ -270,6 +270,14 @@ export interface FormatViewContext {
    * features to mark (annotations: highlights, comments). Called at most once.
    */
   offer(places: FilePlaces): void;
+  /**
+   * Where the view was when it was last left (0214: a PDF's page and zoom), as it said with `keep`: to put it back
+   * there, in this tab, as a document's tab is put back where it was (0192). Absent the first time, or where its tab
+   * keeps none. JSON, the view's own shape: one it does not know is passed over. @since 1.2
+   */
+  place?: unknown;
+  /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. @since 1.2 */
+  keep?(place: unknown): void;
 }
 
 /**
@@ -298,8 +306,10 @@ export interface FilePlaces {
   mark(layer: string, marks: PassageMark[]): void;
   /** Be told when a mark is clicked: its layer and id, and where it is on the screen. Returns how to stop. */
   onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
-  /** Bring a place into view. */
-  reveal(offset: number): void;
+  /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
+  reveal(offset: number): void | Promise<void>;
+  /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. @since 1.2 */
+  markRect?(layer: string, id: string): DOMRect | null;
 }
 
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */

@@ -80,3 +80,20 @@ export interface PdfSelection {
   to: number;
   rect: DOMRect;
 }
+
+/** Where a PDF is being read (0214): the page at the top of the view, how far down it (0 to 1), and the zoom (null: the width). */
+export interface PdfPlace {
+  page: number;
+  at: number;
+  zoom: number | null;
+}
+
+/** A place as it was kept, if it is one; else null (kept by another version, or by hand). */
+export function pdfPlaceOf(v: unknown): PdfPlace | null {
+  const p = v as Partial<PdfPlace> | null;
+  if (!p || typeof p !== 'object') return null;
+  const page = Number.isInteger(p.page) && (p.page as number) >= 1 ? (p.page as number) : null;
+  const at = typeof p.at === 'number' && p.at >= 0 && p.at <= 1 ? p.at : null;
+  const zoom = p.zoom === null ? null : typeof p.zoom === 'number' && p.zoom >= 0.25 && p.zoom <= 4 ? p.zoom : undefined;
+  return page !== null && at !== null && zoom !== undefined ? { page, at, zoom } : null;
+}

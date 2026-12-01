@@ -14,7 +14,7 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { pageAt, pdfTextOf, type PdfMark, type PdfSelection, type PdfText } from './pdfText.js';
+import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from './pdfText.js';
 
 /** What it says. */
 const S = {
@@ -28,7 +28,7 @@ const S = {
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-const props = defineProps<{ blob: Blob; title: string; places?: boolean; marks?: PdfMark[] }>();
+const props = defineProps<{ blob: Blob; title: string; places?: boolean; marks?: PdfMark[]; place?: unknown }>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
   ready: [text: PdfText];
@@ -36,13 +36,17 @@ const emit = defineEmits<{
   selection: [selection: PdfSelection | null];
   /** A mark clicked, and where it is on the screen. */
   mark: [id: string, rect: DOMRect];
+  /** Where it is being read (0214): as it is scrolled or zoomed, a moment after. */
+  place: [place: PdfPlace];
 }>();
 
 type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>;
 
 const box = useTemplateRef<HTMLElement>('box');
 const pages = ref(0);
-const zoom = ref<number | null>(null); // null: to the width
+/** Where it was left (0214), to open there: its zoom from the start, its page once laid out. */
+const start = pdfPlaceOf(props.place);
+const zoom = ref<number | null>(start?.zoom ?? null); // null: to the width
 const failed = ref<string | null>(null);
 let pdf: PDFDocumentProxy | null = null;
 let task: PDFDocumentLoadingTask | null = null;
@@ -64,9 +68,10 @@ async function scaleOf(n: number): Promise<number> {
   return Math.max(0.25, width / page.getViewport({ scale: 1 }).width);
 }
 
-/** The pages' places, each as tall as it will be, drawn once seen. */
-async function lay() {
+/** The pages' places, each as tall as it will be, drawn once seen; then, given a place, scrolled to it. */
+async function lay(to: PdfPlace | null = null) {
   if (!pdf || !box.value) return;
+  laying = true;
   drawn = new Set();
   drawing.clear();
   observer?.disconnect();
@@ -87,7 +92,49 @@ async function lay() {
     box.value.append(slot);
     observer.observe(slot);
   }
+  if (to) goTo(to);
+  laying = false;
 }
+
+/** While pages are laid out, where it is is not said (it would be the top, before it is scrolled to where it was). */
+let laying = false;
+/** Where a page's top is in the scrolled box. */
+const topOf = (slot: HTMLElement) => slot.getBoundingClientRect().top - box.value!.getBoundingClientRect().top + box.value!.scrollTop;
+
+/** Where it is being read: the page at the top of the view, and how far down it. */
+function placeNow(): PdfPlace | null {
+  if (!box.value || !pdf) return null;
+  const top = box.value.scrollTop;
+  const slots = [...box.value.querySelectorAll<HTMLElement>('.pdf-page')];
+  const slot = slots.filter((s) => topOf(s) <= top + 1).pop() ?? slots[0];
+  if (!slot) return null;
+  const at = Math.min(1, Math.max(0, (top - topOf(slot)) / Math.max(1, slot.offsetHeight)));
+  return { page: Number(slot.dataset.page), at: Math.round(at * 1000) / 1000, zoom: zoom.value };
+}
+
+function goTo(p: PdfPlace) {
+  const slot = slotOf(Math.min(p.page, pdf?.numPages ?? 1));
+  if (!slot || !box.value) return;
+  box.value.scrollTop = topOf(slot) + p.at * slot.offsetHeight;
+}
+
+let saying: ReturnType<typeof setTimeout> | undefined;
+/** Scrolled: where it is said a moment after it stops. */
+function scrolled() {
+  if (laying) return;
+  clearTimeout(saying);
+  saying = setTimeout(sayPlace, 250);
+}
+function sayPlace() {
+  clearTimeout(saying);
+  saying = undefined;
+  const p = placeNow();
+  if (p && !gone) emit('place', p);
+}
+/** Left (closed, reloaded) while a place waits to be said: said at once, before whoever keeps it writes it down. */
+const sayWaiting = () => {
+  if (saying !== undefined) sayPlace();
+};
 
 const slotOf = (n: number) => box.value?.querySelector<HTMLElement>(`[data-page="${n}"]`) ?? null;
 
@@ -256,10 +303,18 @@ function clearSelection() {
   say(null);
 }
 
-defineExpose({ reveal, clearSelection });
+/** Where a mark is on the screen (its first line), while it is drawn; else null. */
+function markRect(id: string): DOMRect | null {
+  const el = [...(box.value?.querySelectorAll<HTMLElement>('.pdf-mark') ?? [])].find((m) => m.dataset.mark === id);
+  return el ? el.getBoundingClientRect() : null;
+}
+
+defineExpose({ reveal, clearSelection, markRect });
 
 onMounted(async () => {
   document.addEventListener('selectionchange', selectionChanged);
+  // Capturing, so before the page's own listeners on leaving.
+  window.addEventListener('pagehide', sayWaiting, { capture: true });
   try {
     task = getDocument({ data: new Uint8Array(await props.blob.arrayBuffer()), enableXfa: false });
     pdf = await task.promise;
@@ -272,15 +327,25 @@ onMounted(async () => {
       emit('ready', model);
     }
     pages.value = pdf.numPages;
-    await lay();
+    await lay(start);
     laidOut();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
 });
-watch(zoom, () => void lay());
+// Zoomed: laid out again, at the same place on the same page, and that said.
+watch(zoom, () => {
+  const was = placeNow();
+  void lay(was ? { ...was, zoom: zoom.value } : null).then(() => {
+    const p = placeNow();
+    if (p && !gone) emit('place', p);
+  });
+});
 onBeforeUnmount(() => {
+  sayWaiting();
   gone = true;
+  clearTimeout(saying);
+  window.removeEventListener('pagehide', sayWaiting, { capture: true });
   document.removeEventListener('selectionchange', selectionChanged);
   observer?.disconnect();
   void task?.destroy();
@@ -302,7 +367,7 @@ const step = (by: number) => {
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
     </div>
     <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
-    <div ref="box" class="pdf-pages" @pointerup="selected" @keyup="selected" />
+    <div ref="box" class="pdf-pages" @pointerup="selected" @keyup="selected" @scroll.passive="scrolled" />
   </div>
 </template>
 

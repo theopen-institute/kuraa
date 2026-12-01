@@ -268,6 +268,8 @@ const fh = useFeatureHost({
     return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
   },
   documentShown: () => !!(path.value && type.value && !viewing.value),
+  // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
+  fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
   takenKeys: () => takenKeys(allEditors.value),
@@ -1728,7 +1730,7 @@ watch(() => workspace.value?.name, (now, was) => {
  * shows it again, in its pane, by Back, or after a reload; kept for you in this browser, per workspace, beside the
  * panes.
  */
-type TabPlace = { editor?: Place; scroll?: number };
+type TabPlace = { editor?: Place; scroll?: number; shown?: unknown };
 const PLACES_KEY = 'kuraa:tab-places';
 let tabPlaces = new Map<string, TabPlace>();
 function readPlaces(key: string): Map<string, TabPlace> {
@@ -1744,15 +1746,32 @@ let placesTimer: ReturnType<typeof setTimeout> | undefined;
 function keepPlace(key: string, place: TabPlace) {
   tabPlaces.set(key, { ...tabPlaces.get(key), ...place });
   clearTimeout(placesTimer);
-  placesTimer = setTimeout(() => {
-    if (layoutOf !== layoutKey()) return;
-    // Only for what the tabs there are show, or may go back or forward to.
-    const keys = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.flatMap((t) => [t, ...(t.back ?? []), ...(t.forward ?? [])].map((x) => placeKey(t.id, x)))));
-    for (const k of [...tabPlaces.keys()]) if (!keys.has(k)) tabPlaces.delete(k);
-    browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
-  }, 400);
+  placesUnsaved = true;
+  placesTimer = setTimeout(savePlaces, 400);
 }
-onBeforeUnmount(() => clearTimeout(placesTimer));
+let placesUnsaved = false;
+/** The tabs' places written for this browser: a moment after the last change, or at once as the page is left (0214). */
+function savePlaces() {
+  clearTimeout(placesTimer);
+  if (!placesUnsaved || layoutOf !== layoutKey()) return;
+  placesUnsaved = false;
+  // Only for what the tabs there are show, or may go back or forward to.
+  const keys = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.flatMap((t) => [t, ...(t.back ?? []), ...(t.forward ?? [])].map((x) => placeKey(t.id, x)))));
+  for (const k of [...tabPlaces.keys()]) if (!keys.has(k)) tabPlaces.delete(k);
+  browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
+}
+// Left (reloaded, closed, hidden): what was kept a moment ago is not lost to the wait.
+const placesOnHide = () => savePlaces();
+window.addEventListener('pagehide', placesOnHide);
+const placesOnHidden = () => {
+  if (document.visibilityState === 'hidden') savePlaces();
+};
+document.addEventListener('visibilitychange', placesOnHidden);
+onBeforeUnmount(() => {
+  clearTimeout(placesTimer);
+  window.removeEventListener('pagehide', placesOnHide);
+  document.removeEventListener('visibilitychange', placesOnHidden);
+});
 /** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
 function placeOf(tab: L.Tab | null, active: boolean): Place | null {
   const p = tab ? tabPlaces.get(placeKey(tab.id, tab))?.editor : undefined;
@@ -1853,8 +1872,8 @@ const shownAt = (p: string | null): ShownType | undefined => {
 };
 /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
 const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
-function shownMountOf(p: string, t: ShownType) {
-  const key = `${api.value.baseUrl}|${t.id}|${p}`;
+function shownMountOf(p: string, t: ShownType, tab: string | null) {
+  const key = `${api.value.baseUrl}|${t.id}|${p}|${tab ?? ''}`;
   let m = shownMounts.get(key);
   if (!m) {
     const view = allViews.value[t.id]!;
@@ -1875,6 +1894,8 @@ function shownMountOf(p: string, t: ShownType) {
         path: p,
         name: nameOf(p),
         file: (o) => host.rawFile(p, o?.signal),
+        // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
+        ...(tab ? { place: tabPlaces.get(tab)?.shown, keep: (place: unknown) => keepPlace(tab, { shown: place }) } : {}),
         // Its places, once it names them: each feature in use that acts on such a file started on it.
         offer: (places) => {
           if (closed) return;
@@ -2228,7 +2249,7 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     path: p,
     type,
     shown,
-    shownMount: shown && p ? shownMountOf(p, shown) : null,
+    shownMount: shown && p ? shownMountOf(p, shown, placeKeyOf(tab)) : null,
     pane,
     active: id === layout.value.active,
     known: !!fileAt(p),
@@ -2563,7 +2584,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :key="`${sidePanel.active.feature.id}:${sidePanel.panel.id}`"
         :active="sidePanel.active"
         :panel="sidePanel.panel"
-        :path="path && type && !viewing ? path : null"
+        :path="path && type && !viewing ? path : path && sidePanel.panel.shown && shownAt(path) ? path : null"
         :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
         :view="() => editor?.view ?? null"
         :state="() => editor?.featureState(sidePanel!.active.feature.id) ?? null"

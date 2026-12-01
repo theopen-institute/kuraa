@@ -71,6 +71,8 @@ export interface FeatureHostOptions {
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
   documentShown(): boolean;
+  /** A file shown as it is is open (0198: a PDF), where a document's panels that say `shown` can be shown (0214). */
+  fileShown?(): boolean;
   /** A panel was asked for: menus over the page close. */
   panelAsked?(): void;
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
@@ -496,11 +498,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else browserStorage().local.remove(INSPECTOR_KEY);
   });
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
+  /** Whether a panel may be shown now: a workspace's always; a document's with a document, or beside a shown file where it says so (0214). */
+  const panelHere = (panel: FeaturePanelSpec) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.());
+  /** Whether a command may be used now: a document's with a document; a panel's where its panel may be shown. */
+  const commandHere = (c: BoundCommand) => {
+    if (c.about !== 'document') return true;
+    if (o.documentShown()) return true;
+    const panel = c.panel ? findPanel(c.feature, c.panel) : undefined;
+    return !!panel && panelHere(panel);
+  };
   function shown(open: OpenPanel | null): ShownPanel | null {
     if (!open) return null;
     const active = features.value.find((f) => f.feature.id === open.feature);
     const panel = active?.feature.panels?.find((p) => p.id === open.panel);
-    if (!active || !panel || (panel.about === 'document' && !o.documentShown())) return null;
+    if (!active || !panel || !panelHere(panel)) return null;
     return { active, panel, asks: open.asks };
   }
   const sidePanel = computed(() => shown(side.value));
@@ -611,7 +622,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else if (c.view) askView(`${c.feature}:${c.view}`);
     else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
-    else if (c.about === 'document' && !o.documentShown()) return;
+    else if (!commandHere(c)) return;
     else c.run?.();
   }
   /**
@@ -623,7 +634,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const c of commands.value) {
       if (!c.keys || c.about === 'editor' || !keyMatches(e, c.keys)) continue;
       // A document's command waits for a document (the keys do nothing without one).
-      if (c.about === 'document' && !o.documentShown()) return false;
+      if (!commandHere(c)) return false;
       e.preventDefault();
       if (c.search) {
         askSearch();
@@ -645,9 +656,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
    * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
    */
   function featureCommandList(): PaletteCommand[] {
-    const doc = o.documentShown();
     return commands.value
-      .filter((c) => !c.search && (c.about === 'workspace' || doc) && !(c.feature === 'quickopen' && c.panel === 'open'))
+      .filter((c) => !c.search && (c.about === 'editor' ? o.documentShown() : commandHere(c)) && !(c.feature === 'quickopen' && c.panel === 'open'))
       .map((c) => ({ id: `${c.feature}:${c.id}`, label: c.label, keys: c.keys, group: c.group, run: () => runCommand(c) }));
   }
   /** A feature's menu entries as lines to draw: a command named by its label, keys and what it does (0091); notes as they are. */

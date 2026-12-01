@@ -705,8 +705,6 @@ watch([historyKey, api], () => {
 const accessTimer = setInterval(() => {
   loadAllAccess();
   loadAllLinks();
-  // What another computer of yours changed in your settings (0205).
-  void you.load();
 }, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
 
@@ -1411,7 +1409,12 @@ watch([api, ready], ([a, isReady], _was, onCleanup) => {
   onCleanup(followChanges(() => host.changesSocket(), {
     files: (paths) => treeSoon(paths),
     // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
-    ready: (first) => treeSoon(first ? [] : null),
+    ready: (first) => {
+      treeSoon(first ? [] : null);
+      if (!first) void you.load();
+    },
+    // Your settings, changed here or on another computer of yours (0205).
+    you: () => void you.load(),
   }));
 }, { immediate: true });
 
@@ -2530,6 +2533,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: 'name' | 'email' | 'color', on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"

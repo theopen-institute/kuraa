@@ -54,6 +54,41 @@ describe('your settings in the page (0205)', () => {
     expect(applied.at(-1)).toEqual({ name: 'Ada', color: '#8e4ec6' });
   });
 
+  it('keeps a setting Only on this device: applied over yours, never sent; off again, yours applies (0201, step 2)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c' });
+    let page: YouSettings = { name: 'Ada', color: '#30a46c' };
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: (s) => (page = s) });
+    await settle();
+    you.setHere('color', true);
+    expect(you.here.value).toEqual({ color: '#30a46c' });
+    // Changed here: kept here alone.
+    page = { ...page, color: '#e5484d' };
+    you.change({ color: '#e5484d', name: 'Ada L.' });
+    await settle();
+    expect(you.here.value).toEqual({ color: '#e5484d' });
+    expect(calls.at(-1)).toEqual({ change: { name: 'Ada L.' }, fill: false });
+    // Changed on another computer: this device's colour still wins here.
+    state.kept = { ...state.kept, color: '#0090ff' };
+    await you.load();
+    expect(page.color).toBe('#e5484d');
+    // Off: yours applies again.
+    you.setHere('color', false);
+    expect(page.color).toBe('#0090ff');
+    expect(you.here.value).toEqual({});
+  });
+
+  it('fills the store with nothing that is this device’s alone', async () => {
+    const { hub, calls } = fakeHub({});
+    let page: YouSettings = { color: '#e5484d' };
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: () => undefined });
+    await settle();
+    you.setHere('color', true);
+    page = { color: '#e5484d', name: 'Ada' };
+    // Asked again with what this browser has (as after the hub changed): the colour is this device's alone.
+    await you.load(true);
+    expect(calls.at(-1)).toEqual({ change: { name: 'Ada' }, fill: true });
+  });
+
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
     const a = useYou({ hub: () => none.hub, owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });

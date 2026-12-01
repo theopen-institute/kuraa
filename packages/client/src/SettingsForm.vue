@@ -27,6 +27,11 @@ const props = withDefaults(defineProps<{
   autosave?: boolean;
   /** No save button: whoever shows it asks what changed (pending), as it closes. */
   deferred?: boolean;
+  /**
+   * Your settings kept in step among your computers (0205): which of name, email and colour are Only on this device
+   * (0201, step 2), and turning that on or off. Absent where they are this device's alone anyway.
+   */
+  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
 }>(), { part: 'all' });
 const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
 
@@ -95,13 +100,22 @@ onBeforeUnmount(() => {
         <span>{{ S.settings.name }}</span>
         <input v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
       </label>
+      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
+        <input type="checkbox" :checked="here.on.includes('name')" data-testid="only-here-name" @change.stop="here.toggle('name', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
+      </label>
       <label class="field">
         <span>{{ S.settings.email }}</span>
         <input ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email">
       </label>
+      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
+        <input type="checkbox" :checked="here.on.includes('email')" data-testid="only-here-email" @change.stop="here.toggle('email', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
+      </label>
       <label class="field">
         <span>{{ S.settings.colour }}</span>
         <input v-model="s.color" name="color" type="color">
+      </label>
+      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
+        <input type="checkbox" :checked="here.on.includes('color')" data-testid="only-here-color" @change.stop="here.toggle('color', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
       </label>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">

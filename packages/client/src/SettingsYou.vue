@@ -22,12 +22,29 @@ import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import ThemeChooser from './ThemeChooser.vue';
+import ThemeEditorMount from './ThemeEditorMount.vue';
+import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
+import type { Theme } from '@kuraa/feature-kit/theme';
 
 const props = defineProps<{
   api: HostApi;
   shell: Shell;
   settings: Settings;
+  /** Components' theme editors (0202): a theme made or changed, in the chooser's place. */
+  themeEditors?: { id: string; panel: ThemeEditorPanel }[];
 }>();
+
+/** A theme being made or changed (0202), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
+const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: { theme: Theme; own: string | null } } | null>(null);
+const chooserKey = ref(0);
+function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: { theme: Theme; own: string | null }) {
+  sub.value = null;
+  editing.value = { editor, start };
+}
+function themeDone() {
+  editing.value = null;
+  chooserKey.value++;
+}
 const emit = defineEmits<{ saveSettings: [settings: Settings] }>();
 
 // You on this computer: through the host, where it listens only on this computer (0047).
@@ -48,6 +65,17 @@ defineExpose({ pending });
 
 <template>
   <div data-testid="settings-you">
+    <!-- A theme made or changed (0202): the rest of You hidden meanwhile, not gone, so nothing typed there is lost. -->
+    <template v-if="editing">
+      <div class="subpanel-head">
+        <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="themeDone">{{ S.person.back(S.sections.you) }}</button>
+        <h4 data-testid="subpanel-title">{{ editing.editor.panel.label }}</h4>
+      </div>
+      <section class="settings-part">
+        <ThemeEditorMount :editor="editing.editor" :start="editing.start" @done="themeDone" />
+      </section>
+    </template>
+    <div v-show="!editing" class="settings-you-rest">
     <div v-if="sub" class="subpanel-head">
       <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
@@ -57,7 +85,7 @@ defineExpose({ pending });
     </section>
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">
-      <ThemeChooser :api="api" />
+      <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />
@@ -84,5 +112,6 @@ defineExpose({ pending });
         <SettingsForm ref="connection" :initial="settings" :shell="shell" part="connection" deferred />
       </fieldset>
     </section>
+    </div>
   </div>
 </template>

@@ -1,0 +1,219 @@
+<script setup lang="ts">
+// The theme editor (0202): a theme's name, its colours for light and for dark, grouped as people think of them, and
+// its fonts by name; the app shown in it as it is made (ctx.preview), in the scheme being edited; whether every pair
+// the legibility check compares is readable, as it goes. Kept as one of the person's own (ctx.save, checked again by
+// the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
+import { computed, reactive, ref, watch } from 'vue';
+import type { ThemeEditorContext } from '@kuraa/feature-kit/client';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_FONTS, coloursOf, legibility, themeProblem, type ThemeColour, type ThemeFont } from '@kuraa/feature-kit/theme';
+import { GROUPS, draftOf, fileName, isColour, isFont, longHex, themeOf, themeText } from './model.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: ThemeEditorContext }>();
+
+const draft = reactive(draftOf(props.ctx.start.theme));
+/** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
+const systemDark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const scheme = ref<'light' | 'dark'>(Object.keys(draft.dark).length && !Object.keys(draft.light).length ? 'dark' : Object.keys(draft.light).length && !Object.keys(draft.dark).length ? 'light' : systemDark ? 'dark' : 'light');
+
+const theme = computed(() => themeOf(draft));
+watch([theme, scheme], () => props.ctx.preview(theme.value, scheme.value), { immediate: true });
+
+// ── Colours: each a picker and its value written out, as it is typed; what is not yet a colour kept here until it is.
+const typed = reactive<Record<string, string>>({});
+const key = (c: ThemeColour) => `${scheme.value}:${c}`;
+const valueOf = (c: ThemeColour) => draft[scheme.value][c];
+const shownOf = (c: ThemeColour) => valueOf(c) ?? DEFAULT_COLOURS[scheme.value][c];
+function setColour(c: ThemeColour, v: string) {
+  if (v) draft[scheme.value][c] = v.toLowerCase();
+  else delete draft[scheme.value][c];
+}
+function typedColour(c: ThemeColour, v: string) {
+  typed[key(c)] = v;
+  const t = v.trim();
+  if (!t || isColour(t)) setColour(c, t);
+}
+/** A colour picked (or '' for Kuraa's own): what was typed for it forgotten. */
+function pickColour(c: ThemeColour, v: string) {
+  setColour(c, v);
+  delete typed[key(c)];
+}
+const badColour = (c: ThemeColour) => typed[key(c)] !== undefined && typed[key(c)]!.trim() !== '' && !isColour(typed[key(c)]!.trim());
+function leftColour(c: ThemeColour) {
+  if (!badColour(c)) delete typed[key(c)];
+}
+
+// ── Fonts: by name, each shown in itself where it is a list of names.
+const fontShown = (f: ThemeFont) => {
+  const v = draft.fonts[f]?.trim();
+  return v && isFont(v) ? v : DEFAULT_FONTS[f];
+};
+function setFont(f: ThemeFont, v: string) {
+  if (v.trim()) draft.fonts[f] = v;
+  else delete draft.fonts[f];
+}
+
+// ── Readable: every pair the check compares, in the scheme being edited.
+const checks = computed(() => legibility(theme.value, scheme.value));
+const colours = computed(() => coloursOf(theme.value, scheme.value));
+const unreadable = computed(() => checks.value.filter((x) => !x.ok));
+/** Why it cannot be kept (the core's check, the same any theme passes): null where it can. */
+const problem = computed(() => themeProblem(theme.value));
+const saveProblem = ref<string | null>(null);
+
+function save() {
+  const r = props.ctx.save(theme.value);
+  if ('problem' in r) {
+    saveProblem.value = S.notSaved(r.problem);
+    return;
+  }
+  props.ctx.done();
+}
+
+/** Hand the theme to the browser to save (the desktop app asks where). */
+function saveFile() {
+  const url = URL.createObjectURL(new Blob([themeText(theme.value)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName(theme.value);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+</script>
+
+<template>
+  <div class="theme-editor" data-testid="theme-editor">
+    <div class="te-names">
+      <label class="te-field">
+        <span>{{ S.name }}</span>
+        <input v-model="draft.label" type="text" maxlength="60" data-testid="theme-editor-name" />
+      </label>
+      <label class="te-field">
+        <span>{{ S.about }}</span>
+        <input v-model="draft.description" type="text" maxlength="200" data-testid="theme-editor-description" />
+      </label>
+    </div>
+
+    <div class="te-scheme" role="radiogroup" :aria-label="S.scheme">
+      <span class="te-scheme-label">{{ S.scheme }}</span>
+      <button
+        v-for="s in (['light', 'dark'] as const)"
+        :key="s"
+        type="button"
+        role="radio"
+        :aria-checked="scheme === s"
+        :class="{ active: scheme === s }"
+        :data-testid="`theme-editor-scheme-${s}`"
+        @click="scheme = s"
+      >{{ S[s] }}</button>
+    </div>
+    <p class="menu-facts">{{ S.schemeAbout }}</p>
+
+    <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group te-group" :data-testid="`theme-editor-group-${g.id}`">
+      <legend>{{ S.groups[g.id] }}</legend>
+      <div v-for="c in g.colours" :key="c" class="te-colour" :data-testid="`theme-editor-colour-${c}`">
+        <span class="te-colour-name">{{ S.colours[c] }}</span>
+        <input
+          type="color"
+          :value="longHex(shownOf(c))"
+          :aria-label="S.colours[c]"
+          :data-testid="`theme-editor-pick-${c}`"
+          @input="pickColour(c, ($event.target as HTMLInputElement).value)"
+        />
+        <input
+          type="text"
+          class="te-hex"
+          :class="{ bad: badColour(c), given: !!valueOf(c) }"
+          :value="typed[key(c)] ?? valueOf(c) ?? ''"
+          :placeholder="DEFAULT_COLOURS[scheme][c]"
+          :title="badColour(c) ? S.notColour : valueOf(c) ? undefined : S.kuraas(DEFAULT_COLOURS[scheme][c])"
+          :aria-label="S.colours[c]"
+          :aria-invalid="badColour(c)"
+          spellcheck="false"
+          maxlength="7"
+          :data-testid="`theme-editor-hex-${c}`"
+          @input="typedColour(c, ($event.target as HTMLInputElement).value)"
+          @blur="leftColour(c)"
+        />
+        <button
+          type="button"
+          class="te-reset"
+          :disabled="!valueOf(c)"
+          :title="S.resetAbout(S.colours[c])"
+          :data-testid="`theme-editor-reset-${c}`"
+          @click="pickColour(c, '')"
+        >{{ S.reset }}</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="pref-group te-group" data-testid="theme-editor-fonts">
+      <legend>{{ S.fontsLegend }}</legend>
+      <p class="menu-facts">{{ S.fontsAbout }}</p>
+      <label v-for="f in THEME_FONTS" :key="f" class="te-font">
+        <span class="te-colour-name">{{ S.fonts[f] }}</span>
+        <input
+          type="text"
+          :value="draft.fonts[f] ?? ''"
+          :placeholder="DEFAULT_FONTS[f]"
+          spellcheck="false"
+          maxlength="200"
+          :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
+          :data-testid="`theme-editor-font-${f}`"
+          @input="setFont(f, ($event.target as HTMLInputElement).value)"
+        />
+        <span class="te-sample" :style="{ fontFamily: fontShown(f) }">{{ S.sample[f] }}</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
+      <legend>{{ S.readable }}</legend>
+      <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
+      <template v-else>
+        <p class="te-warn">{{ S.readableNot(unreadable.length) }}</p>
+        <ul class="te-pairs" data-testid="theme-editor-unreadable">
+          <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
+            <span class="te-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
+            {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
+          </li>
+        </ul>
+      </template>
+    </fieldset>
+
+    <p v-if="problem || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ saveProblem ?? S.notSaved(problem!) }}</p>
+    <div class="menu-actions">
+      <button type="button" class="primary" :disabled="!!problem" :title="S.saveAbout" data-testid="theme-editor-save" @click="save">{{ S.save }}</button>
+      <button type="button" :disabled="!!problem" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveFile">{{ S.saveFile }}</button>
+      <button type="button" data-testid="theme-editor-cancel" @click="ctx.done()">{{ S.cancel }}</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.theme-editor { display: grid; gap: 10px; min-width: 0; }
+.te-names { display: grid; gap: 8px; }
+.te-field { display: grid; gap: 3px; font-size: 13px; }
+.te-field input { width: 100%; }
+.te-scheme { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.te-scheme-label { font-weight: 600; margin-right: 4px; }
+.te-group { gap: 4px; }
+.te-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-colour input[type='color'] { width: 34px; height: 24px; padding: 0 2px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; }
+.te-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: 2px 5px; }
+.te-hex:not(.given) { color: var(--muted); }
+.te-hex.bad { outline: 2px solid var(--warn); outline-offset: -1px; }
+.te-reset { font-size: 12px; padding: 1px 7px; }
+.te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 8px; align-items: center; font-size: 13px; }
+.te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
+.te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
+.te-sample { grid-column: 2; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-warn { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: 4px; font-weight: 600; margin-right: 6px; }
+@media (max-width: 420px) {
+  .te-colour { grid-template-columns: minmax(0, 1fr) 34px 11ch; }
+  .te-reset { display: none; }
+}
+</style>

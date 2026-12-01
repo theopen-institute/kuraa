@@ -5,7 +5,7 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { isShownType, TypeRegistry, workspacePath, type ShownType } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -260,6 +260,11 @@ const fh = useFeatureHost({
   },
 });
 watch(() => status.value?.runner, () => fh.codeChanged());
+// Theme editors (0202): a part of You, so offered wherever their client half is loaded and the person has not hidden
+// it, with a workspace open or none; one written for a newer feature contract is not offered.
+const themeEditors = computed(() => Object.values(props.features)
+  .filter((f) => f.themeEditor && otherVersion(f) === null && !fh.hidden.value.includes(f.id))
+  .map((f) => ({ id: f.id, panel: f.themeEditor! })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const overPanels = fh.overPanels;
@@ -2427,6 +2432,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :theme-editors="themeEditors"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"

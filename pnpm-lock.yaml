@@ -658,6 +658,9 @@ importers:
       '@kuraa/subdocuments':
         specifier: workspace:*
         version: link:../subdocuments
+      '@kuraa/theme-editor':
+        specifier: workspace:*
+        version: link:../theme-editor
       '@kuraa/words':
         specifier: workspace:*
         version: link:../words
@@ -1407,6 +1410,15 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+
+  packages/theme-editor:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
 
   packages/tool-tinytex:
     dependencies:

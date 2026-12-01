@@ -23,6 +23,7 @@ import { oneTextClient } from '@kuraa/onetext/client';
 import { libraryClient } from '@kuraa/library/client';
 import { linksClient } from '@kuraa/links/client';
 import { devicesClient } from '@kuraa/devices/client';
+import { themeEditorClient } from '@kuraa/theme-editor/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -47,4 +48,5 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   library: libraryClient,
   links: linksClient,
   devices: devicesClient,
+  'theme-editor': themeEditorClient,
 };

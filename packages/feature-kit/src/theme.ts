@@ -78,6 +78,27 @@ const LEGIBLE: [ThemeColour, ThemeColour[], number][] = [
 /** A scheme's colours as a theme makes them: its own, the app's for the rest. */
 export const coloursOf = (theme: Theme, scheme: 'light' | 'dark'): Colours => ({ ...DEFAULT_COLOURS[scheme], ...theme[scheme] });
 
+/** One pair the legibility check compares: a colour on a background, their contrast, and the least it may be. */
+export interface LegibilityCheck {
+  fore: ThemeColour;
+  back: ThemeColour;
+  ratio: number;
+  least: number;
+  ok: boolean;
+}
+
+/**
+ * Every pair the legibility check compares in a scheme, as a theme makes its colours (the app's own for the rest):
+ * for an editor to show as it goes (0202). `themeProblem` refuses a theme where one is not ok.
+ */
+export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCheck[] {
+  const c = coloursOf(theme, scheme);
+  return LEGIBLE.flatMap(([fore, backs, least]) => backs.map((back) => {
+    const ratio = contrast(c[fore], c[back]);
+    return { fore, back, ratio, least, ok: ratio >= least };
+  }));
+}
+
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
@@ -105,12 +126,8 @@ export function themeProblem(v: unknown): string | null {
   for (const scheme of ['light', 'dark'] as const) {
     if (v[scheme] === undefined) continue;
     const c = coloursOf(v as unknown as Theme, scheme);
-    for (const [fore, backs, least] of LEGIBLE) {
-      for (const back of backs) {
-        const ratio = contrast(c[fore], c[back]);
-        if (ratio < least) return `its ${scheme} "${fore}" (${c[fore]}) is too close to "${back}" (${c[back]}) to read: ${ratio.toFixed(1)}:1, where at least ${least}:1 is needed`;
-      }
-    }
+    const bad = legibility(v as unknown as Theme, scheme).find((x) => !x.ok);
+    if (bad) return `its ${scheme} "${bad.fore}" (${c[bad.fore]}) is too close to "${bad.back}" (${c[bad.back]}) to read: ${bad.ratio.toFixed(1)}:1, where at least ${bad.least}:1 is needed`;
   }
   return null;
 }

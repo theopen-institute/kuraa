@@ -779,7 +779,8 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
 colours (light and dark, `#rgb` or `#rrggbb`) and fonts (by name). It is checked to be only that, and legible,
 before it is offered; everyone using the host chooses their own in Settings › You › Theme, where anyone can also
-add a theme of their own from a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
+add a theme of their own from a file, or make one there (**New theme…**, the theme editor, 0202) and save it as such
+a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
 
 ```json
 { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }

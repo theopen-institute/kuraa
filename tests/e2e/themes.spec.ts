@@ -33,6 +33,8 @@ async function withTheme(): Promise<RunningHub> {
 
 /** A token of the page as it is now: what a theme sets, else the app's own. */
 const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+/** A list of fonts without its quotes, which each engine writes back its own way (WebKit's double, Chromium's as given). */
+const unquoted = (fonts: string) => fonts.replace(/["']/g, '');
 
 test('a theme chosen in Settings › You: the host’s, one’s own from a file, light and dark, kept in this browser', async ({ page }) => {
   const hub = await withTheme();
@@ -49,12 +51,12 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     // The host's: shown at once, with what it is like.
     await choice.selectOption({ label: 'Sepia' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
-    expect(await token(page, '--serif')).toBe("Literata, 'Iowan Old Style', serif");
+    expect(unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
     await expect(theme.getByTestId('theme-description')).toHaveText('Warm paper, dark brown ink.');
     // It gives light colours only: in dark, the app's own colours, its fonts still.
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
-    expect(await token(page, '--serif')).toBe("Literata, 'Iowan Old Style', serif");
+    expect(unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
 
@@ -81,6 +83,90 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await expect(choice).toHaveValue('');
     await expect.poll(() => token(page, '--accent')).toBe('#2f6f5e');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a theme made in the theme editor (0202): the app shown in it as it goes, kept only once readable, changed, saved as a file', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+
+    // New theme…: the editor in the chooser's place, under a way back.
+    await theme.getByTestId('theme-new').click();
+    const editor = page.getByTestId('theme-editor');
+    await expect(editor).toBeVisible();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
+    await expect(page.getByTestId('settings-theme')).toBeHidden();
+    await editor.getByTestId('theme-editor-name').fill('Plum');
+
+    // A colour typed: the app shown in it at once; half a colour is not taken.
+    const accent = editor.getByTestId('theme-editor-hex-accent');
+    await accent.fill('#7a1');
+    await accent.fill('#7a1f');
+    await expect(accent).toHaveAttribute('aria-invalid', 'true');
+    await accent.fill('#7a1f5c');
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+
+    // Dark, edited while the system is light: the app shown in dark meanwhile.
+    await editor.getByTestId('theme-editor-scheme-dark').click();
+    await expect.poll(() => token(page, '--bg')).toBe('#171716');
+    expect(await token(page, '--accent')).toBe('#7cc4ad');
+    const muted = editor.getByTestId('theme-editor-hex-muted');
+    await muted.fill('#333333');
+    // Too hard to read: said, pair by pair, and not kept until it is not.
+    await expect(editor.getByTestId('theme-editor-unreadable')).toContainText('Quieter text on Background');
+    await expect(editor.getByTestId('theme-editor-save')).toBeDisabled();
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('its dark "muted" (#333333) is too close to "bg"');
+    await editor.getByTestId('theme-editor-reset-muted').click();
+    await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
+    await expect(muted).toHaveValue('');
+
+    // Saved: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(editor).toBeHidden();
+    const choice = theme.getByTestId('theme-choice');
+    await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+    expect(await token(page, '--bg')).toBe('#fbfaf8');
+
+    // Edit…: its own values to start from; left without saving, the page back in the theme chosen.
+    await theme.getByTestId('theme-edit').click();
+    await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Plum');
+    await expect(accent).toHaveValue('#7a1f5c');
+    await accent.fill('#225588');
+    await expect.poll(() => token(page, '--accent')).toBe('#225588');
+    await editor.getByTestId('theme-editor-cancel').click();
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+
+    // Saved as a file: what Add a theme from a file… takes.
+    await theme.getByTestId('theme-edit').click();
+    const download = page.waitForEvent('download');
+    await editor.getByTestId('theme-editor-save-file').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('plum.json');
+    const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'))) as unknown;
+    expect(saved).toEqual({ label: 'Plum', light: { accent: '#7a1f5c' } });
+
+    // Changed and saved: the same theme of yours, not a second.
+    await accent.fill('#225588');
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
+    await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(1);
+    await expect.poll(() => token(page, '--accent')).toBe('#225588');
+
+    // A host's theme is not yours to change: Edit a copy… keeps a copy of your own.
+    await choice.selectOption({ label: 'Sepia' });
+    await theme.getByTestId('theme-edit-copy').click();
+    await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
+    await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
   } finally {
     await hub.close();
   }

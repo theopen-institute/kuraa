@@ -344,7 +344,7 @@ Each step is useful alone; later steps assume the earlier ones.
   choice is kept in this browser with the theme as it was, so the page opens in it at once; a host's theme is
   brought up to date once the host has said what it offers, and the app's own shown where it no longer offers it.
   Shown by setting the page's tokens on the document, for the scheme the system is in, again as it changes.
-- **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
+- **Not yet** (taken up by [0202](0202-theming.md): an editor in the app, sizes, font files, and styles as full access): fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
   kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
   host's themes are listed where they are chosen).
 

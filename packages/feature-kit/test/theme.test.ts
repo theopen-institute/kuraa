@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_COLOURS, contrast, themeProblem, themeTokens } from '../src/theme.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_COLOURS, contrast, legibility, themeProblem, themeTokens } from '../src/theme.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -45,5 +45,23 @@ describe('themes', () => {
     expect(themeProblem({ label: 'X', dark: { warn: '#3b2418' } })).toMatch(/its dark "warn" .* is too close to/);
     // A background changed alone, under the app's own text, is checked as well.
     expect(themeProblem({ label: 'X', dark: { bg: '#e8e6e1' } })).toMatch(/"text" \(#e8e6e1\) is too close to "bg"/);
+  });
+});
+
+describe('legibility (0202)', () => {
+  it('lists every pair it compares, the app’s own all readable', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const checks = legibility({ label: 'X' }, scheme);
+      expect(checks).toHaveLength(16);
+      expect(checks.every((x) => x.ok)).toBe(true);
+    }
+  });
+
+  it('names a pair that is not, as themeProblem refuses it', () => {
+    const theme = { label: 'X', light: { muted: '#d0d0d0' } };
+    const bad = legibility(theme, 'light').filter((x) => !x.ok);
+    expect(bad.map((x) => `${x.fore}/${x.back}`)).toEqual(['muted/bg', 'muted/panel', 'muted/surface', 'muted/selected']);
+    expect(bad[0]!.least).toBe(4.5);
+    expect(themeProblem(theme)).toMatch(/"muted" \(#d0d0d0\) is too close to "bg"/);
   });
 });

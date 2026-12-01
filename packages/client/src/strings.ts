@@ -1167,6 +1167,11 @@ export const S = {
     add: 'Add a theme from a file…',
     remove: 'Remove this theme',
     notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+    newTheme: 'New theme…',
+    newLabel: 'My theme',
+    edit: 'Edit…',
+    editCopy: 'Edit a copy…',
+    copyOf: (label: string) => `${label} (copy)`,
   },
   preferences: {
     title: 'Settings',

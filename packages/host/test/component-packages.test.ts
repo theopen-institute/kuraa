@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
+import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine.mjs');
@@ -56,8 +57,8 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '2.0', run: '1.0' } }, null)).toBeNull();
-    expect(manifestProblem({ ...ok, contracts: { feature: '2.99' } }, null)).toMatch(/written for version 2\.99 of the feature API; this host speaks version 2\.0: it needs a newer Kuraa/);
-    expect(manifestProblem({ ...ok, contracts: { feature: '3.0' } }, null)).toMatch(/version 3\.0 of the feature API; this host speaks version 2\.0$/);
+    expect(manifestProblem({ ...ok, contracts: { feature: '2.99' } }, null)).toMatch(new RegExp(`written for version 2\\.99 of the feature API; this host speaks version 2\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
+    expect(manifestProblem({ ...ok, contracts: { feature: '3.0' } }, null)).toMatch(new RegExp(`version 3\\.0 of the feature API; this host speaks version 2\\.${FEATURE_API_MINOR}$`));
     expect(manifestProblem({ ...ok, contracts: { feature: '2' } }, null)).toMatch(/major\.minor/);
     expect(manifestProblem({ ...ok, contracts: { sandbox: '1.0' } }, null)).toMatch(/a contract this host does not have \("sandbox"/);
   });

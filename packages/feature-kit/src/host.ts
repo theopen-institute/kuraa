@@ -247,8 +247,20 @@ export interface ReadOptions {
 
 /** A file converted into Markdown (FeatureContext.convert), or why not. */
 export type ConvertedFile =
-  | { ok: true; markdown: string; media: { name: string; bytes: Uint8Array }[] }
+  | {
+      ok: true;
+      markdown: string;
+      media: { name: string; bytes: Uint8Array }[];
+      /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). @since 2.1 */
+      comments?: { id: string; body: string; author: string | null; date: string | null }[];
+    }
   | { ok: false; message: string };
+
+/**
+ * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
+ * them, both together where it is on no words. The same as run-kit's `commentMarks`. @since 2.1
+ */
+export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });
 
 /** A new file (FeatureContext.create): a workspace path, and its text or its bytes. */
 export interface NewFile {
@@ -311,9 +323,11 @@ export interface FeatureContext {
    * A file (by its name, for its kind: report.docx) converted into Markdown by
    * whatever here converts its kind (0116: pandoc for Word, OpenDocument, RTF,
    * EPUB, HTML), given nothing of the workspace: pandoc's Markdown and the
-   * media it held, by the names the Markdown gives them; or why not.
+   * media it held, by the names the Markdown gives them; or why not. With
+   * `comments`, the comments it holds too (a Word document's, 0199), marked
+   * where they are (`commentMarks`; `comments` @since 2.1).
    */
-  convert(name: string, bytes: Uint8Array): Promise<ConvertedFile>;
+  convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;
   /**
    * New files, all or none, committed together (0116: importing): documents,
    * folders' orders, images and other files, `text` or `bytes`. Each must be

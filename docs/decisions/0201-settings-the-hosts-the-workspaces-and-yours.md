@@ -231,8 +231,9 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
 3. **You kept in step**, on a store of the person's: [0205](0205-your-settings-kept-in-step.md), a
    workspace of your own; its parts 1 and 2 built (the owner: *"go ahead with parts 1 and 2"*), ahead of
    the hold, as they touch no contract.
-4. **Credentials and the version timing**: proposed in [0206](0206-credentials-and-the-version-timing.md),
-   with questions for the owner.
+4. **Credentials and the version timing**: decided in [0206](0206-credentials-and-the-version-timing.md):
+   credentials sealed in your store for your own computers (a reMarkable pairing on one, unless its own
+   setting allows it), built with 0196's step 10; the version timing left the host's.
 
 **Held, so two redesigns do not compete** (the owner: *"Would it be better to hold until the components
 review […] is finished, so these two threads aren't competing for major redesigns"*). Step 1 is merged;

@@ -98,7 +98,17 @@ if (made.status === 124 || made.status === 137) {
   say('not finished: run again over the same work folder to go on');
   exit(3);
 }
-if (made.status !== 0) throw new Error(`make failed (${made.status ?? made.signal})`);
+if (made.status !== 0) {
+  // What an external project's configure said, where one failed (make says only that it did).
+  const failed = spawnSync('bash', ['-c', 'find workdir/UnpackedTarball -maxdepth 4 -name config.log -mmin -120 -print0 | xargs -0 -r grep -l -E "configure: error|cannot create executables" | head -3'], { cwd: SRC, encoding: 'utf8' }).stdout.trim();
+  for (const log of failed ? failed.split('\n') : []) {
+    say(`${log}, its end:`);
+    const lines = readFileSync(join(SRC, log), 'utf8').split('\n');
+    const at = lines.findIndex((l) => /checking whether the C compiler works/.test(l));
+    stdout.write(lines.slice(at >= 0 ? at : -150, at >= 0 ? at + 120 : undefined).join('\n') + '\n');
+  }
+  throw new Error(`make failed (${made.status ?? made.signal})`);
+}
 // Once more: soffice.js is otherwise linked against the file-system image of the run before (static/README.wasm.md).
 run('make', [], { cwd: SRC });
 

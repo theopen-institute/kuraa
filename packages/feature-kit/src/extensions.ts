@@ -42,12 +42,29 @@ export function extensionPoint<T>(id: string, version: number): ExtensionPoint<T
 /** What a component brings to another's point: the point it was written for, and what it gives. */
 export interface Contribution<T = unknown> {
   readonly point: ExtensionPoint<T>;
+  /** What it gives (absent for one made from its component's context: `opened`). */
   readonly contribution: T;
+  /**
+   * What it gives, made from its own component's context where that is open (contributeOpened): a host half's, made
+   * once for each workspace it is open for. @since 2.12
+   */
+  readonly opened?: (ctx: never) => T;
 }
 
 /** A contribution, its type checked against the point's: `contribute(ROWS, { drop })`. */
 export function contribute<T>(point: ExtensionPoint<T>, contribution: T): Contribution<T> {
   return { point, contribution };
+}
+
+/**
+ * A host half's contribution made from its own context (`FeatureContext`), for what it gives that reads the workspace
+ * as the component does (its files, its companions, its settings): `contributeOpened(PROPERTIES, (ctx) => ({ … }))`.
+ * Made once for each workspace the component is open for, when first asked for, and given up when it closes; not
+ * asked for while it is not open. A page's halves have one context each and need none of this: on the page, such a
+ * contribution is passed over. @since 2.12
+ */
+export function contributeOpened<T, C>(point: ExtensionPoint<T>, make: (ctx: C) => T): Contribution<T> {
+  return { point, contribution: undefined as T, opened: make as (ctx: never) => T };
 }
 
 /** A contribution as its point's component is given it: from which component, and what it gives. */
@@ -151,7 +168,14 @@ export function guarded<T>(value: T, failed: (e: unknown) => void): T {
  * for this point and version, each guarded, its failures reported with the id
  * of the component it is from.
  */
-export function contributionsTo<T>(asker: Extending, point: ExtensionPoint<T>, inUse: readonly Extending[], failed: (from: string, e: unknown) => void): Contributed<T>[] {
+export function contributionsTo<T>(
+  asker: Extending,
+  point: ExtensionPoint<T>,
+  inUse: readonly Extending[],
+  failed: (from: string, e: unknown) => void,
+  /** One made from its component's context (contributeOpened): made, or as made before; undefined where it is not open. Unsaid: passed over. */
+  opened?: (from: string, make: (ctx: never) => unknown) => unknown,
+): Contributed<T>[] {
   if (!(asker.provides ?? []).some((p) => p.id === point.id && p.version === point.version)) {
     throw new Error(`${asker.id} asks for the contributions to ${pointKey(point)}, which it does not offer (provides).`);
   }
@@ -159,7 +183,17 @@ export function contributionsTo<T>(asker: Extending, point: ExtensionPoint<T>, i
   for (const f of inUse) {
     for (const c of f.contributes ?? []) {
       if (c.point.id !== point.id || c.point.version !== point.version) continue;
-      out.push({ from: f.id, value: guarded(c.contribution as T, (e) => failed(f.id, e)) });
+      let value: T | undefined = c.contribution as T;
+      if (c.opened) {
+        try {
+          value = opened ? (opened(f.id, c.opened) as T | undefined) : undefined;
+        } catch (e) {
+          failed(f.id, e);
+          value = undefined;
+        }
+        if (value === undefined) continue;
+      }
+      out.push({ from: f.id, value: guarded(value, (e) => failed(f.id, e)) });
     }
   }
   return out;

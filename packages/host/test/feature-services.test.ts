@@ -1,0 +1,151 @@
+// What the feature contract gained for moving references and devices into their features (0196, step 10, part 1):
+// services a feature says it uses (the core's, and those another feature provides, while it is on); changing any
+// file the person may (`ctx.edit`, declared), through its room where it is open; and a route answering with a file,
+// sent so that it runs nothing.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineFeature, type FeatureContext, type Json } from '@kuraa/feature-kit/host';
+import { startHost, type RunningHost } from '../src/index.js';
+
+const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
+
+/** A greeting service, as a feature provides one. */
+interface Greeter {
+  greet(name: string): string;
+}
+
+let ctxOf: Record<string, FeatureContext> = {};
+const provider = defineFeature({
+  id: 'greeter',
+  label: 'Greeter',
+  onByDefault: true,
+  services: { 'greeter.hello': { greet: (name: string) => `Hello, ${name}` } satisfies Greeter },
+  open: (ctx) => {
+    ctxOf.greeter = ctx;
+    return {};
+  },
+});
+const user = defineFeature({
+  id: 'caller',
+  label: 'Caller',
+  onByDefault: true,
+  uses: ['greeter.hello', 'workspace.edit', 'acme.nobody', 'core.thing'],
+  open: (ctx) => {
+    ctxOf.caller = ctx;
+    return {
+      routes: [
+        { method: 'GET', path: 'greet', handle: (r) => ({ body: ctx.service<Greeter>('greeter.hello')?.greet(r.query.get('name') ?? '') ?? null }) },
+        {
+          method: 'POST',
+          path: 'cite',
+          handle: async (r) => {
+            const b = r.body as { path: string; line: string };
+            const changed = await ctx.edit(b.path, (text) => `${text ?? '[]\n'}${b.line}\n`, { message: `Add to ${b.path}`, by: r.person });
+            return { body: { changed } as Json };
+          },
+        },
+        { method: 'GET', path: 'picture', handle: () => ({ file: { data: new TextEncoder().encode('<svg onload="alert(1)"/>'), type: 'image/svg+xml', name: 'p\u0000ic/ture.svg', size: 24 } }) },
+        {
+          method: 'GET',
+          path: 'stream',
+          handle: () => ({
+            file: {
+              type: 'text/plain',
+              data: (async function* () {
+                yield new TextEncoder().encode('one ');
+                yield new TextEncoder().encode('two');
+              })(),
+            },
+          }),
+        },
+        { method: 'GET', path: 'odd-type', handle: () => ({ file: { data: new Uint8Array([1, 2]), type: 'text/html\r\nx-evil: 1' } }) },
+      ],
+    };
+  },
+});
+const unsaid = defineFeature({
+  id: 'unsaid',
+  label: 'Unsaid',
+  onByDefault: true,
+  open: (ctx) => {
+    ctxOf.unsaid = ctx;
+    return {};
+  },
+});
+
+describe('services, edits and files, for features (0196, step 10)', () => {
+  let dir: string;
+  let running: RunningHost;
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const feature = (path: string, body?: unknown) => api(`/api/features/caller/${path}`, body === undefined ? {} : { method: 'POST', body: JSON.stringify({ body, by: ADA }) });
+
+  beforeEach(async () => {
+    ctxOf = {};
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-'));
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'T');
+    git('config', 'user.email', 't@example.org');
+    writeFileSync(join(dir, 'refs.json'), '[]\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, features: [provider, user, unsaid], run: { engines: [], components: [] } });
+    running.host.coreServices.set('core.thing', () => ({ core: true }));
+  });
+  afterEach(async () => {
+    await running.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('are given only where a feature says it uses them: a feature’s while it is on, the core’s, none for no one', async () => {
+    expect(await (await feature('greet?name=Ada')).json()).toBe('Hello, Ada');
+    expect(ctxOf.caller!.service('core.thing')).toEqual({ core: true });
+    expect(ctxOf.caller!.service('acme.nobody')).toBeNull();
+    expect(() => ctxOf.unsaid!.service('greeter.hello')).toThrow(/uses the service greeter\.hello without saying so/);
+    // Off, the feature providing it provides nothing.
+    await api('/api/features/greeter', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
+    expect(await (await feature('greet?name=Ada')).json()).toBeNull();
+  });
+
+  it('change any file the person may, declared, committed and credited; made where it is not there', async () => {
+    expect(await (await feature('cite', { path: 'refs.json', line: 'one' })).json()).toEqual({ changed: true });
+    expect(readFileSync(join(dir, 'refs.json'), 'utf8')).toBe('[]\none\n');
+    expect(git('log', '-1', '--format=%s%n%b')).toMatch(/^Add to refs\.json\n[\s\S]*Co-authored-by: Ada <ada@example\.org>/);
+    expect(await (await feature('cite', { path: 'new/more.json', line: 'two' })).json()).toEqual({ changed: true });
+    expect(readFileSync(join(dir, 'new/more.json'), 'utf8')).toBe('[]\ntwo\n');
+    expect(git('log', '-1', '--format=%s')).toBe('Add to new/more.json');
+    // Not .git, and not without saying so.
+    expect((await feature('cite', { path: '.git/config', line: 'x' })).status).toBe(403);
+    await expect(ctxOf.unsaid!.edit('refs.json', () => 'x', { message: 'x' })).rejects.toThrow(/uses: \['workspace\.edit'\]/);
+  });
+
+  it('answer with a file that, opened alone, runs nothing, its type as it says or bytes', async () => {
+    const picture = await feature('picture');
+    expect(picture.headers.get('content-type')).toBe('image/svg+xml');
+    expect(picture.headers.get('content-security-policy')).toMatch(/^sandbox; default-src 'none'/);
+    expect(picture.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(picture.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''picture.svg");
+    expect(await picture.text()).toBe('<svg onload="alert(1)"/>');
+    expect(await (await feature('stream')).text()).toBe('one two');
+    const odd = await feature('odd-type');
+    expect(odd.headers.get('content-type')).toBe('application/octet-stream');
+    expect(odd.headers.get('x-evil')).toBeNull();
+  });
+});
+
+describe('a feature’s services, as its definition says them', () => {
+  it('are named under its own id, and what it uses are names', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-bad-'));
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const bad = (f: object) => startHost({ dir, features: [defineFeature({ id: 'bad', label: 'Bad', ...f })], run: { engines: [], components: [] } });
+      await expect(bad({ services: { 'other.thing': {} } })).rejects.toThrow(/services it provides are objects, each by a name under its own id/);
+      await expect(bad({ uses: ['Not A Name'] })).rejects.toThrow(/services it uses are a list of names/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

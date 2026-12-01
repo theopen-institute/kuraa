@@ -15,7 +15,9 @@ import { proseWords } from '@kuraa/kernel';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';
-import { holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type Facts, type PropertyList } from './properties.js';
+import { addedList, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Facts, type PropertyList } from './properties.js';
+import { PROPERTIES, type PropertySource } from './contract.js';
+import { ADDED_KEY, builtIn, KINDS, type Condition, type PropertyKind } from './keys.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
@@ -52,6 +54,23 @@ const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.last
 
 /** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
+
+/** Another component is waited for this long for its properties' values (0218): then taken as saying nothing. */
+export const ADDED_WAIT_MS = 4000;
+
+/** A property another component adds (0218), as Search takes it. */
+interface Added extends AddedKey {
+  kind: PropertyKind;
+  about: string;
+  source: PropertySource;
+}
+
+/** A value as it is kept and compared: text, a number, true or false, or a list of text and numbers; else nothing. */
+function plainValue(v: unknown): Json | undefined {
+  if (typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return v;
+  if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' || (typeof x === 'number' && Number.isFinite(x))) as Json[];
+  return undefined;
+}
 
 /** A shown file's language is told from this many of its first characters (0213: a PDF may be long). */
 const SHOWN_SAMPLE = 20_000;
@@ -102,6 +121,17 @@ function findWords(text: string, lang: string | null, terms: Map<string, number>
     start = end;
   }
   return true;
+}
+
+/** The properties other components add that conditions ask after, with a value to compare (`code:` alone asks nothing yet). */
+function askedOf(conditions: readonly Condition[], added: ReadonlyMap<string, Added>): Added[] {
+  const out = new Set<Added>();
+  for (const c of conditions) {
+    if (!c.from || (!c.value && c.to === undefined)) continue;
+    const p = added.get(c.key === 'has' ? c.value : c.key);
+    if (p) out.add(p);
+  }
+  return [...out];
 }
 
 export class WorkspaceIndex {
@@ -187,7 +217,79 @@ export class WorkspaceIndex {
   async properties(): Promise<PropertyList> {
     await this.build();
     const sets = await this.sets();
-    return propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
+    const list = propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
+    const added = this.added();
+    if (!added.size) return list;
+    const values = await this.addedValues([...added.values()], [...this.entries.keys()]);
+    return { ...list, added: addedList([...added.values()], values) };
+  }
+
+  /**
+   * The properties the components in use add (0218), by key: each as its component says, where its key is one (small
+   * letters, digits, dashes), not a built-in's, and not one added first by a component listed before it.
+   */
+  private added(): Map<string, Added> {
+    const out = new Map<string, Added>();
+    for (const { from, value } of this.ctx.contributions?.(PROPERTIES) ?? []) {
+      if (!value || !Array.isArray(value.properties) || typeof value.values !== 'function') continue;
+      for (const p of value.properties) {
+        const key = typeof p?.key === 'string' ? p.key : '';
+        const why = !ADDED_KEY.test(key) ? 'is not one (small letters, digits and dashes, from a letter)'
+          : builtIn(key) ? 'is a built-in’s'
+          : out.has(key) ? `is ${out.get(key)!.from}’s already`
+          : !KINDS.includes(p.kind) ? `has no kind Search knows (${KINDS.join(', ')})` : null;
+        if (why) {
+          this.refused(`${from}: its property ${JSON.stringify(key)} ${why}: passed over`);
+          continue;
+        }
+        out.set(key, { key, from, kind: p.kind, about: typeof p.about === 'string' ? p.about : '', source: value });
+      }
+    }
+    return out;
+  }
+
+  /** Said once: what was passed over of another component's properties. */
+  private readonly told = new Set<string>();
+  private refused(message: string): void {
+    if (this.told.has(message)) return;
+    this.told.add(message);
+    this.ctx.log(message);
+  }
+
+  /**
+   * The values other components give for their properties (0218), for these files: each component asked once, for its
+   * keys among these, not waited for beyond ADDED_WAIT_MS; what it gives taken as plain values, for its own keys and
+   * these files alone.
+   */
+  private async addedValues(props: readonly Added[], paths: readonly string[]): Promise<Map<string, { [key: string]: Json }>> {
+    const out = new Map<string, { [key: string]: Json }>();
+    const bySource = new Map<PropertySource, Added[]>();
+    for (const p of props) bySource.set(p.source, [...(bySource.get(p.source) ?? []), p]);
+    const wanted = new Set(paths);
+    await Promise.all([...bySource].map(async ([source, ps]) => {
+      const keys = ps.map((p) => p.key);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => {
+          this.ctx.log(`${ps[0]!.from}: its properties (${keys.join(', ')}) not given within ${ADDED_WAIT_MS / 1000} s: taken as nothing`);
+          resolve(undefined);
+        }, ADDED_WAIT_MS);
+      });
+      const got = await Promise.race([Promise.resolve(source.values(paths, keys)).catch(() => undefined), late]);
+      clearTimeout(timer);
+      if (!got || typeof got !== 'object') return;
+      for (const [path, values] of Object.entries(got)) {
+        if (!wanted.has(path) || !values || typeof values !== 'object' || Array.isArray(values)) continue;
+        for (const key of keys) {
+          const v = plainValue((values as { [key: string]: unknown })[key]);
+          if (v === undefined) continue;
+          const at = out.get(path) ?? {};
+          at[key] = v;
+          out.set(path, at);
+        }
+      }
+    }));
+    return out;
   }
 
   /**
@@ -198,13 +300,15 @@ export class WorkspaceIndex {
     await this.build();
     const sets = await this.sets();
     const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
-    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()));
+    const added = this.added();
+    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()), (key) => added.get(key.toLowerCase()) ?? null);
     const query = parseQuery(rest, [...this.langs.keys()]);
     const setOf = (path: string, facts: Facts) => (facts.fields ? (sets.get(folderOf(path)) ?? null) : null);
     const today = new Date();
     // Each file's history, where a condition is on it.
     let histories = needsHistory(conditions) ? await this.histories([...this.entries.keys()]) : null;
-    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null });
+    let addedValues: Map<string, { [key: string]: Json }> | null = null;
+    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null, added: addedValues?.get(path) ?? null });
     const kept = (id: number) => {
       const path = this.paths.get(id)!;
       const f = fact(path);
@@ -213,6 +317,9 @@ export class WorkspaceIndex {
     let hits = query.clauses.length
       ? this.words.search(query.clauses)
       : [...this.paths.keys()].sort((a, b) => this.paths.get(a)!.localeCompare(this.paths.get(b)!)).map((id) => ({ id, score: 0, matched: [] as Set<string>[] }));
+    // Other components' properties (0218), where a condition is on one: asked of them for the files found so far.
+    const asked = askedOf(conditions, added);
+    if (asked.length) addedValues = await this.addedValues(asked, hits.map((h) => this.paths.get(h.id)!));
     if (conditions.length) hits = hits.filter((h) => kept(h.id));
     // Conditions alone, every one still waiting for its value: nothing is asked for yet.
     const alone = !query.clauses.length && !query.phrases.length;

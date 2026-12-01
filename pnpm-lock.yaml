@@ -305,6 +305,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -955,6 +958,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/office':
+        specifier: workspace:*
+        version: link:../office
 
   packages/host:
     dependencies:
@@ -1279,6 +1285,21 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  packages/office:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/onetext:
     dependencies:
       '@kuraa/feature-kit':
@@ -1377,6 +1398,9 @@ importers:
       '@kuraa/env-podman':
         specifier: workspace:*
         version: link:../env-podman
+      '@kuraa/office':
+        specifier: workspace:*
+        version: link:../office
       '@kuraa/references-zotero':
         specifier: workspace:*
         version: link:../references-zotero

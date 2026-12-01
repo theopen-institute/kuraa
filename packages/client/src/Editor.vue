@@ -100,7 +100,7 @@ const emit = defineEmits<{
   carryTaken: [];
   /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
   openLink: [href: string];
-  /** A file of the workspace to open, by its path (0203: an image the document shows). */
+  /** A file of the workspace to open, by its path (0205: an image the document shows). */
   openFile: [path: string];
   /** A tool (TeX) is being downloaded, changed or removed: whoever shows tools asks again. */
   toolsChanged: [];

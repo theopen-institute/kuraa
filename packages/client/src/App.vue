@@ -59,6 +59,7 @@ import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startTheme } from './theme.js';
+import { followChanges } from './changes.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -1302,7 +1303,7 @@ let treeShown = 0;
 /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
 const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
 /**
- * Files dropped on the file list from the computer (0203): the images asked about as images pasted into a document
+ * Files dropped on the file list from the computer (0205): the images asked about as images pasted into a document
  * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
  * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
  * not an image is said, and left: Import brings in documents.
@@ -1370,6 +1371,42 @@ async function refreshTree(selectPath?: string | null) {
 
 watch([api, editingSettings, ready], () => {
   if (!editingSettings.value && ready.value) void refreshTree();
+}, { immediate: true });
+
+// The workspace's change feed (0204): the host says when its files change, to this page whatever it shows (a
+// document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
+// after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
+// drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
+/** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
+const shownDrawn = shallowRef(new Map<string, number>());
+/** Paths said to have changed since the list was last asked for; null: any may have. */
+let changedSince: Set<string> | null = new Set();
+let treeTimer: ReturnType<typeof setTimeout> | undefined;
+function treeSoon(paths: string[] | null = []) {
+  if (!paths) changedSince = null;
+  else if (changedSince) for (const p of paths) changedSince.add(p);
+  clearTimeout(treeTimer);
+  treeTimer = setTimeout(() => {
+    const changed = changedSince;
+    changedSince = new Set();
+    const shown = openPaths().filter((p) => shownAt(p) && (!changed || changed.has(p)));
+    if (shown.length) {
+      const next = new Map(shownDrawn.value);
+      for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
+      shownDrawn.value = next;
+    }
+    if (!editingSettings.value && ready.value) void refreshTree();
+  }, 150);
+}
+onBeforeUnmount(() => clearTimeout(treeTimer));
+watch([api, ready], ([a, isReady], _was, onCleanup) => {
+  if (!isReady) return;
+  const host = a;
+  onCleanup(followChanges(() => host.changesSocket(), {
+    files: (paths) => treeSoon(paths),
+    // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
+    ready: (first) => treeSoon(first ? [] : null),
+  }));
 }, { immediate: true });
 
 /**
@@ -1692,7 +1729,7 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  // A document's own image too (0109, 0203), opened from the document: not in the list, but the host's.
+  // A document's own image too (0109, 0205), opened from the document: not in the list, but the host's.
   const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };
@@ -2238,7 +2275,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
               <!-- A file shown as it is (0198: a PDF), by its format's view. -->
               <div v-if="v.path && v.shownMount && !editingSettings" class="shown-file-pane">
-                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
+                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}|${shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
               </div>
               <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
               <template v-if="v.mismatch && v.type">
@@ -2303,7 +2340,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                     @status="(s) => (v.pane.status = s)"
                     @title="(t) => setLiveTitle(v.path!, t)"
                     @conflicts="(n) => setLiveConflicts(v.path!, n)"
-                    @files-changed="refreshTree()"
+                    @files-changed="treeSoon()"
                     @gone="(to) => followGone(v.path!, to)"
                     @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
                     @carry-taken="carriedEdits = null"

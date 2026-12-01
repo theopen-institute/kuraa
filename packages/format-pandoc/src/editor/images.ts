@@ -119,7 +119,7 @@ class ImageView implements NodeView {
     this.img.draggable = false;
     this.dom.append(this.img);
     this.img.addEventListener('error', () => this.missing());
-    // ⌘-click (Ctrl-click elsewhere), as a link is opened: its file, in a tab (0203).
+    // ⌘-click (Ctrl-click elsewhere), as a link is opened: its file, in a tab (0205).
     this.img.addEventListener('click', (e) => {
       if (e.button !== 0 || !(e.metaKey || e.ctrlKey) || !this.workspaceFile()) return;
       e.preventDefault();
@@ -223,7 +223,7 @@ class ImageView implements NodeView {
       button('Own size', 'Show it at its own size again', 'image-own-size', () => this.setAttrs(withAttr(withAttr(raw, 'width', null), 'height', null)));
     }
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
-    // Its file, seen whole and zoomed (0203), where it is one of the workspace's.
+    // Its file, seen whole and zoomed (0205), where it is one of the workspace's.
     if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());
   }
 

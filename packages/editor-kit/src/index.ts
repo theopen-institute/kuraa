@@ -30,7 +30,7 @@ export interface EditorUi {
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
   /**
-   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0203: an image the
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0205: an image the
    * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it.
    */
   openFile?(path: string): void;

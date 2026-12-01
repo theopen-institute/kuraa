@@ -1,5 +1,5 @@
 // The editor modules for the standard document types, and the view modules for
-// the standard shown types (0198, 0203), by type id: what each format does in
+// the standard shown types (0198, 0205), by type id: what each format does in
 // the client. Browser only; the host never loads this.
 import type { FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { pandocEditor } from '@kuraa/format-pandoc/editor';

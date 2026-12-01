@@ -1,4 +1,4 @@
-// Images in the workspace (0203): a shown type, as PDFs are (0198), a file shown
+// Images in the workspace (0205): a shown type, as PDFs are (0198), a file shown
 // as it is and never edited. The core says which files it shows and how they
 // look in the file list; the host and the client both load it. What it does in
 // the client, the picture drawn with its size and a zoom, is its view module

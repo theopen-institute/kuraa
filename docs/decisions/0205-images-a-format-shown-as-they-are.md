@@ -1,4 +1,4 @@
-# 0203 · Images: a format shown as they are, added to a folder, opened from a document
+# 0205 · Images: a format shown as they are, added to a folder, opened from a document
 
 **Status: built** (stage 1: images shown and added). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
@@ -74,5 +74,6 @@ the file where a click in the file list would.
   would be a point or a region, the shape devices' marks have (0181). A file's own versions in History are left with
   0198's.
 - **Adding images other than by a drop**: a folder's menu could choose files from the computer.
-- **The file list is not told of changes while no document is open** (0198): an image added by the app is listed (the
-  app refreshes it), one written by another program is not until a document is open.
+- **An image changed while shown** (written by another program, or pulled) is shown as it was until it is opened
+  again, as 0198 has it for a PDF. The file list itself is told of changes with no document open since
+  [0204](0204-a-change-feed-for-every-page.md)'s change feed, which the view could also listen to.

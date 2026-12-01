@@ -1273,6 +1273,12 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/sets':
+        specifier: workspace:*
+        version: link:../sets
       '@orama/stemmers':
         specifier: ^3.1.18
         version: 3.1.18

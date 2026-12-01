@@ -12,7 +12,7 @@ export function chooseImages(images: ImageToAdd[], storage?: () => Promise<numbe
     const app = createApp(ImagesDialog, {
       images,
       storage,
-      // Added to a folder as files of their own (0203): nowhere keeps a description.
+      // Added to a folder as files of their own (0205): nowhere keeps a description.
       described: o.described ?? true,
       onDone: (chosen: ImageToAdd[] | null) => {
         app.unmount();

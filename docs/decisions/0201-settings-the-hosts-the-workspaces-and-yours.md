@@ -228,8 +228,10 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
    the two shape the tab once and not twice.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
    storage, applied for every component's settings for you.
-3. **You kept in step**, on a store of the person's: its own decision record first.
-4. **Credentials and the version timing**: where each goes, decided with the owner.
+3. **You kept in step**, on a store of the person's: proposed in [0203](0203-your-settings-kept-in-step.md),
+   a workspace of your own.
+4. **Credentials and the version timing**: proposed in [0204](0204-credentials-and-the-version-timing.md),
+   with questions for the owner.
 
 **Held, so two redesigns do not compete** (the owner: *"Would it be better to hold until the components
 review […] is finished, so these two threads aren't competing for major redesigns"*). Step 1 is merged;

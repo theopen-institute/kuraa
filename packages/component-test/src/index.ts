@@ -21,6 +21,7 @@ const CONTRACT_PACKAGES: { [contract: string]: string } = {
   feature: '@kuraa/feature-kit',
   run: '@kuraa/run-kit',
   format: '@kuraa/editor-kit',
+  block: '@kuraa/editor-kit',
   theme: '@kuraa/feature-kit',
 };
 

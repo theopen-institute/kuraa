@@ -25,6 +25,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { runTypst } from './typst.js';
 import { runPandoc } from './wasi.js';
 import { resolveLinks } from './links.js';
+import { chunksAsClasses, placeDrawings } from './drawings.js';
 
 const NAMES: Record<RenderFormat, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 /** What a render's log keeps. */
@@ -74,7 +75,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const text = await readFile(input, 'utf8');
   const key = fromWorkspace ? `ws/${toPosix(relative(workspace, input))}` : `in/${basename(input)}`;
   await mkdir(dirname(join(work, key)), { recursive: true });
-  await writeFile(join(work, key), text);
+  // Blocks drawn that are written as chunks (```{mermaid}) read as blocks (0196, step 12).
+  await writeFile(join(work, key), chunksAsClasses(text, req.drawings));
 
   /** A file it refers to, copied in: where pandoc sees the copy, or null. */
   const provided = new Map<string, Promise<string | null>>();
@@ -143,6 +145,21 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // Links the host resolved (0182: documents by their ids): where each goes, or its words alone.
   resolveLinks(tree, req.links);
 
+  // Blocks drawn by block renderers (0196, step 12), the host's in scratch: copied in beside the document, each in
+  // place of its block.
+  const drawn = new Map<string, string>();
+  for (const d of req.drawings ?? []) {
+    const from = resolve(ctx.scratch, d.file);
+    if (!inside(resolve(ctx.scratch), from)) continue;
+    const name = `drawings/${basename(from)}`;
+    const bytes = await readFile(from).catch(() => null);
+    if (!bytes) continue;
+    await mkdir(join(work, 'drawings'), { recursive: true });
+    await writeFile(join(work, name), bytes);
+    drawn.set(d.file, `/work/${name}`);
+  }
+  placeDrawings(tree, (req.drawings ?? []).filter((d) => drawn.has(d.file)), (d) => drawn.get(d.file)!);
+
   // 2. What it refers to, copied in; the tree pointing at the copies.
   const images: Node[] = [];
   const raws: Node[] = [];
@@ -154,7 +171,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   for (const n of images) {
     const c = n.c as [unknown, unknown, [string, string]];
     const target = c[2]?.[0] ?? '';
-    if (target.startsWith('data:')) continue;
+    // Data, or a block's drawing copied in above.
+    if (target.startsWith('data:') || [...drawn.values()].includes(target)) continue;
     const at = await provide(target);
     if (at) c[2][0] = at;
     else {

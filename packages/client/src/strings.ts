@@ -986,6 +986,7 @@ export const S = {
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',
+      blocks: 'Blocks',
       features: 'Features',
       engines: 'Languages',
       environments: 'Environments',
@@ -996,6 +997,7 @@ export const S = {
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
+      blocks: 'Blocks in documents shown as what they describe, a diagram or a chart, by the language their fence names (```mermaid). Drawn in the app from the block’s text, and kept for exports; nothing is added to the document.',
       features: 'What workspaces can do beyond writing. Each workspace turns on those it uses, from those this host has, keeping what they make in files beside the documents.',
       engines: 'The languages code in documents is written in.',
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
@@ -1019,6 +1021,7 @@ export const S = {
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',
     files: (ext: string) => `${ext} files`,
+    blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     syncSettings: 'Settings…',
     syncFor: (workspace: string) => `For ${workspace}: each workspace has its own.`,
     syncTargets: (urls: string[]) => `This workspace: ${urls.join(', ')}`,
@@ -1067,6 +1070,8 @@ export const S = {
       `This output was produced before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above. Run the chunks above and this one again to bring it up to date.`,
     clear: 'Clear this output',
     noOutput: 'No output.',
+    drawingTitle: 'Click to change what it draws',
+    drawingUnreadable: 'What was drawn could not be shown.',
     plot: 'Plot',
     ranPart: 'Ran part · ',
     /** Where a run from another device of the workspace ran. */

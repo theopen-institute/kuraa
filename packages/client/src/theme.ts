@@ -198,6 +198,7 @@ let shown: ThemeChoice | null = null;
 let previewing: { theme: Theme; scheme: 'light' | 'dark'; fonts: ArrayBuffer[] } | null = null;
 let set: string[] = [];
 let watching = false;
+const listeners = new Set<() => void>();
 
 const systemScheme = (): 'light' | 'dark' => (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
@@ -219,6 +220,30 @@ function paint(): void {
     root.style.setProperty(name, value);
     set.push(name);
   }
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * The scheme and the theme's colours and fonts the page shows now, by their names in a theme (for block renderers:
+ * 0196, step 12).
+ */
+export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: string]: string } } {
+  // A theme being edited (0212), as the page shows it, in the scheme being edited.
+  const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
+  const scheme = previewing?.scheme ?? systemScheme();
+  return { scheme, tokens: { ...coloursOf(theme, scheme), ...DEFAULT_FONTS, ...(theme.fonts ?? {}) } };
+}
+
+/** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */
+export function keptTheme(): { scheme: 'light'; tokens: { [name: string]: string } } {
+  return { scheme: 'light', tokens: { ...coloursOf({ label: '' }, 'light'), ...DEFAULT_FONTS } };
+}
+
+/** Told when the theme shown changes, or the system's scheme: returns how to stop. */
+export function onThemeShown(fn: () => void): () => void {
+  listeners.add(fn);
+  watch();
+  return () => listeners.delete(fn);
 }
 
 function watch(): void {

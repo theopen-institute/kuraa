@@ -7,7 +7,8 @@
 // Each feature has one context for as long as the page is open (FeatureContexts):
 // how features stand changing is read through it, never by making it anew, so a
 // panel, layout or view drawn stays drawn and a feature started stays started.
-import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
+import { FORMAT_API_MINOR, FORMAT_API_VERSION, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
+import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
@@ -178,13 +179,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const given = mod.default ?? mod;
         for (const f of Array.isArray(given) ? given : [given]) {
           const c = f as Partial<ClientFeature> | null;
-          if (isFormat(f)) {
+          if (isBlockRenderer(f)) {
+            // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
+            addBlockRenderer(f, id);
+          } else if (isFormat(f)) {
             // A format's page half (its type, and its editor or view), where its version is one this page serves.
             const minor = f.apiMinor ?? 0;
             if (f.apiVersion === FORMAT_API_VERSION && minor <= FORMAT_API_MINOR) formats.push(f);
             else console.warn(`[kuraa] the component ${id}'s format ${f.type.id} was written for version ${f.apiVersion}.${minor} of the format API; this page speaks ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}: not used`);
           } else if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
-          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature) nor a format (defineFormat)`);
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {
         console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);

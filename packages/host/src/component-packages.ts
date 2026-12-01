@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { FONT_FILE_LIMITS, isWoff2, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
-import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
+import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
 import { shareWithComponents } from './host-shared.js';
@@ -125,6 +125,7 @@ const CONTRACTS: { [contract: string]: { major: number; minor: number; label: st
   feature: { major: FEATURE_API_VERSION, minor: FEATURE_API_MINOR, label: 'feature API' },
   run: { major: RUN_API_VERSION, minor: RUN_API_MINOR, label: 'run component API' },
   format: { major: FORMAT_API_VERSION, minor: FORMAT_API_MINOR, label: 'format API' },
+  block: { major: BLOCK_API_VERSION, minor: BLOCK_API_MINOR, label: 'block renderer API' },
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
   style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
 };

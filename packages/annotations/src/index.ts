@@ -10,7 +10,8 @@
 // is gone (kept, never dropped).
 import { createTextType } from '@kuraa/format-text';
 import { mergeLines } from '@kuraa/kernel';
-import { OWN_NAME, defineFeature, ownerOf, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { OWN_NAME, contributeOpened, defineFeature, ownerOf, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
 import { EXTENSION, SUFFIX, aboutOf, codeOf, creatorOf, describePages, findPassage, isPage, isPoint, kindOf, mergePages, ownedBy, readPage, selectorsFor, textOf, writePage, type Item } from './format.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 import type { FeatureContext, FeatureSettings } from '@kuraa/feature-kit/host';
@@ -79,6 +80,71 @@ async function everyonesCodings(ctx: FeatureContext): Promise<{ path: string; pe
   return out;
 }
 
+/**
+ * Where a workspace's codebook is now: where codebookPath says, except that one still at the top (not yet moved: this
+ * device may not change .kuraa, say, or it came from a device on 0.6.0) is used until it is.
+ */
+async function codebookAt(ctx: FeatureContext): Promise<string> {
+  const path = codebookPath(ctx.settings());
+  if (chosenCodebook(ctx.settings()) || (await ctx.read(path)) !== null) return path;
+  return (await ctx.read(TOP_CODEBOOK)) !== null ? TOP_CODEBOOK : path;
+}
+
+/**
+ * What a search can be narrowed by of a document's annotations (Search's point, 0218): `code`, the codes on it, each
+ * with the codes it is under (`code:Place` finds a passage coded Harbour, under Place, as Retrieve does), by their
+ * names; `comments`, how many comments are on it (threads, not replies). Everyone's this device holds, read when
+ * asked; a file with none has neither.
+ */
+function searchProperties(ctx: FeatureContext): PropertySource {
+  return {
+    properties: [
+      { key: 'code', kind: 'tags', about: 'a code on it, or under one' },
+      { key: 'comments', kind: 'number', about: 'how many comments are on it' },
+    ],
+    async values(paths, keys) {
+      const wanted = new Set(paths);
+      const codes = keys.includes('code');
+      const comments = keys.includes('comments');
+      const book = codes ? readCodebook(await ctx.read(await codebookAt(ctx))) : null;
+      const byId = new Map((book?.codes ?? []).map((c) => [c.id, c]));
+      /** A code's name, and those of the codes it is under. */
+      const names = (id: string): string[] => {
+        const out: string[] = [];
+        const seen = new Set<string>();
+        for (let c = book ? resolveCode(book, id) : null; c && !seen.has(c.id); c = c.broader ? (byId.get(c.broader) ?? null) : null) {
+          seen.add(c.id);
+          out.push(c.label);
+        }
+        return out;
+      };
+      const found = new Map<string, { codes: Set<string>; comments: number }>();
+      for (const p of await ctx.list()) {
+        const doc = ctx.documentOf(p);
+        if (!doc || !wanted.has(doc) || !p.endsWith(EXTENSION)) continue;
+        const at = found.get(doc) ?? { codes: new Set<string>(), comments: 0 };
+        for (const item of readPage(await ctx.read(p))) {
+          const kind = kindOf(item);
+          if (kind === 'comment') at.comments++;
+          else if (kind === 'coding' && codes) {
+            const id = codeOf(item);
+            if (id) for (const n of names(id)) at.codes.add(n);
+          }
+        }
+        found.set(doc, at);
+      }
+      const out: PropertyValues = {};
+      for (const [doc, at] of found) {
+        const v: { [key: string]: Json } = {};
+        if (codes && at.codes.size) v.code = [...at.codes].sort((a, b) => a.localeCompare(b));
+        if (comments && at.comments) v.comments = at.comments;
+        if (Object.keys(v).length) out[doc] = v;
+      }
+      return out;
+    },
+  };
+}
+
 /** The document as an annotation's file names it: beside it, one folder up. */
 const sourceOf = (path: string) => `../${path.slice(path.lastIndexOf('/') + 1)}`;
 
@@ -88,6 +154,7 @@ export const annotationsFeature = defineFeature({
   description: 'Comments and replies, and coding with a codebook: each person’s kept beside the document in a file of their own, never in it.',
   types: [pageType, codebookType],
   companions: [SUFFIX],
+  contributes: [contributeOpened(PROPERTIES, searchProperties)],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),
   room: {
@@ -148,15 +215,7 @@ export const annotationsFeature = defineFeature({
       queue = next.catch(() => undefined);
       return next;
     };
-    /**
-     * Where the codebook is now: where codebookPath says, except that one still at the top (not yet moved: this device
-     * may not change .kuraa, say, or it came from a device on 0.6.0) is used until it is.
-     */
-    const where = async () => {
-      const path = codebookPath(ctx.settings());
-      if (chosenCodebook(ctx.settings()) || (await ctx.read(path)) !== null) return path;
-      return (await ctx.read(TOP_CODEBOOK)) !== null ? TOP_CODEBOOK : path;
-    };
+    const where = () => codebookAt(ctx);
     const codebook = async () => readCodebook(await ctx.read(await where()));
     /** The codebook to change: null (refused, never overwritten) where its file is not a codebook as it stands. */
     const codebookToChange = async () => parseCodebook(await ctx.read(await where()));

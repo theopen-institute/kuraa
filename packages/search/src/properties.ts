@@ -6,10 +6,11 @@
 // Pure functions: what a query's conditions are, and whether a file's facts hold to them. Nothing here reads files.
 import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa/sets/contract';
 import type { Json } from '@kuraa/feature-kit/host';
+import { KURAA_FIELD_PREFIX } from '@kuraa/kernel';
 import { fold } from './analyze.js';
-import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition } from './keys.js';
+import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition, type PropertyKind } from './keys.js';
 
-export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type Condition } from './keys.js';
+export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type Condition, type PropertyKind } from './keys.js';
 
 /** What Search keeps of a file to search it by its properties, as it indexes it. */
 export interface Facts {
@@ -43,24 +44,47 @@ const RANGE = /^(.+?)\.\.(.+)$/;
  * searched for as before). `known`: whether a key is a property here (a header field some file has, or a set's); a
  * `key:value` whose key is not one is left as words, so `10:30` and `note: x` are searched for as typed.
  */
-export function takeConditions(q: string, known: (key: string) => boolean): { conditions: Condition[]; rest: string } {
+export function takeConditions(q: string, known: (key: string) => boolean, added: (key: string) => AddedKey | null = () => null): { conditions: Condition[]; rest: string } {
   const conditions: Condition[] = [];
   const rest = q.replace(CONDITION, (all: string, before: string, minus: string, key: string, op: string | undefined, raw: string) => {
     const named = builtIn(key);
-    if (!named && !(key.startsWith(HEADER_PREFIX) && key.length > HEADER_PREFIX.length) && !known(key)) return all;
+    // Another component's (0218), before a header field of the same name (reached as header.<key>).
+    const by = named ? null : added(key);
+    if (!named && !by && !(key.startsWith(HEADER_PREFIX) && key.length > HEADER_PREFIX.length) && !known(key)) return all;
     const value = raw.replace(UNQUOTE, '').trim();
     const range = !op ? RANGE.exec(value) : null;
-    conditions.push({ key: named ?? key, op: (op as Comparison | undefined) ?? ':', value: range ? range[1]!.trim() : value, ...(range ? { to: range[2]!.trim() } : {}), not: minus === '-' });
+    // `has:` another component's property: asked of it.
+    const asked = named === 'has' ? added(value) : null;
+    const from = by?.from ?? asked?.from;
+    conditions.push({
+      key: named ?? by?.key ?? key,
+      op: (op as Comparison | undefined) ?? ':',
+      value: asked ? asked.key : range ? range[1]!.trim() : value,
+      ...(range && !asked ? { to: range[2]!.trim() } : {}),
+      not: minus === '-',
+      ...(from ? { from } : {}),
+    });
     return `${before} `;
   });
   return { conditions, rest };
+}
+
+/** A key another component adds (0218), as it names it, and that component. */
+export interface AddedKey {
+  key: string;
+  from: string;
 }
 
 /** A file whose facts are checked; with its history where a condition is on it. */
 export interface Fact extends Facts {
   path: string;
   history?: FileHistory | null;
+  /** Its values for the properties other components add (0218), where a condition is on one. */
+  added?: { [key: string]: Json } | null;
 }
+
+/** A file's value for a property another component adds (0218); undefined where it has none. */
+const addedValue = (f: Fact, key: string): unknown => f.added?.[key];
 
 const lower = (s: string) => fold(s.normalize('NFKC').toLowerCase());
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
@@ -228,10 +252,10 @@ export function holds(f: Fact, c: Condition, set: readonly Property[] | null, to
       break;
     }
     case 'has':
-      yes = c.op === ':' && !isEmpty(valueFor(f, builtIn(c.value) ?? c.value, set));
+      yes = c.op === ':' && !isEmpty(c.from ? addedValue(f, c.value) : valueFor(f, builtIn(c.value) ?? c.value, set));
       break;
     default: {
-      const v = valueFor(f, c.key, set);
+      const v = c.from ? addedValue(f, c.key) : valueFor(f, c.key, set);
       yes = !isEmpty(v) && holdsFor(v, c, today);
     }
   }
@@ -245,7 +269,7 @@ export function shownValues(f: Fact, conditions: readonly Condition[], set: read
   for (const c of conditions) {
     if (c.not || ['in', 'type', 'title', 'has'].includes(c.key) || seen.has(c.key)) continue;
     seen.add(c.key);
-    const v = valueFor(f, c.key, set);
+    const v = c.from ? addedValue(f, c.key) : valueFor(f, c.key, set);
     if (isEmpty(v)) continue;
     // A moment from the history as its day, here.
     out.push({ key: c.key, value: c.key === 'created' || c.key === 'modified' ? (dayOf(v) ?? plain(v as Value)) : plain(v as Value) });
@@ -273,8 +297,6 @@ export function plainFields(fields: { [key: string]: unknown }): { [key: string]
   return out;
 }
 
-/** The kinds of value a property has, as suggestions offer them (0217). */
-export type PropertyKind = 'number' | 'date' | 'checkbox' | 'tags' | 'text';
 
 /** A header field the workspace's files have, or a set's property, as the field suggests it (0217). */
 export interface PropertyInfo {
@@ -286,9 +308,17 @@ export interface PropertyInfo {
   values: { value: string; count: number }[];
 }
 
-/** What the workspace can be narrowed by, beyond the built-ins (0217): its fields, its folders, its files' types. */
+/** A property another component adds (0218), as the field suggests it: what it is, and whose. */
+export interface AddedInfo extends PropertyInfo {
+  about: string;
+  from: string;
+}
+
+/** What the workspace can be narrowed by, beyond the built-ins (0217): its fields, its folders, its files' types; what other components add (0218). */
 export interface PropertyList {
   fields: PropertyInfo[];
+  /** Absent: none. */
+  added?: AddedInfo[];
   folders: string[];
   types: { id: string; label: string; count: number }[];
 }
@@ -346,28 +376,54 @@ export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, r
     if (!f.fields) continue;
     const set = sets.get(folder) ?? null;
     for (const key of new Set([...Object.keys(f.fields), ...(set ?? []).map((p) => p.key)])) {
-      if (key === 'title') continue;
+      // Kuraa's own (0207: an id, who linked it): searched by, never suggested.
+      if (key === 'title' || key.toLowerCase().startsWith(KURAA_FIELD_PREFIX)) continue;
       const v = propertyValue(f, key, set);
       if (isEmpty(v)) continue;
       const e = entry(key);
       e.raw.push(v);
-      for (const x of Array.isArray(v) ? v : [v]) {
-        if (x === null || typeof x === 'object' || typeof x === 'boolean') continue;
-        const s = String(x).trim();
-        if (!s || s.length > LONG_VALUE) continue;
-        const had = e.values.get(lower(s));
-        if (had) had.count++;
-        else e.values.set(lower(s), { value: s, count: 1 });
-      }
+      countValue(e.values, v);
     }
   }
   const fields = [...byKey.values()].map((e): PropertyInfo => {
     const kind = e.declared ? KIND_OF_TYPE[e.declared.type]! : kindOf(e.raw);
-    const sorted = [...e.values.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-    // Typed, not chosen: numbers, dates and checkboxes; and text whose every value is its own (a synopsis, an id).
-    const typed = kind !== 'text' && kind !== 'tags' ? true : kind === 'text' && sorted.length > 3 && sorted.every((v) => v.count <= 1);
-    return { key: e.key, count: e.raw.length, kind, values: typed ? [] : sorted.slice(0, MAX_VALUES) };
+    return { key: e.key, count: e.raw.length, kind, values: offered(kind, e.values) };
   });
   fields.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   return { fields, folders: [...folders].sort(), types: [...types.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };
+}
+
+/** A file's value counted among a property's values in use (each item of a list; nothing that is no text, number or date, or is long). */
+function countValue(values: Map<string, { value: string; count: number }>, v: unknown): void {
+  for (const x of Array.isArray(v) ? v : [v]) {
+    if (x === null || typeof x === 'object' || typeof x === 'boolean') continue;
+    const s = String(x).trim();
+    if (!s || s.length > LONG_VALUE) continue;
+    const had = values.get(lower(s));
+    if (had) had.count++;
+    else values.set(lower(s), { value: s, count: 1 });
+  }
+}
+
+/** A property's values to offer, the most used first: none where they are typed, not chosen. */
+function offered(kind: PropertyKind, values: ReadonlyMap<string, { value: string; count: number }>): { value: string; count: number }[] {
+  const sorted = [...values.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  // Typed, not chosen: numbers, dates and checkboxes; and text whose every value is its own (a synopsis, an id).
+  const typed = kind !== 'text' && kind !== 'tags' ? true : kind === 'text' && sorted.length > 3 && sorted.every((v) => v.count <= 1);
+  return typed ? [] : sorted.slice(0, MAX_VALUES);
+}
+
+/** The properties other components add (0218), with how many files have each and the values in use, from what they said of every file. */
+export function addedList(properties: readonly (AddedKey & { kind: PropertyKind; about: string })[], values: ReadonlyMap<string, { [key: string]: Json }>): AddedInfo[] {
+  return properties.map((p) => {
+    const counted = new Map<string, { value: string; count: number }>();
+    let count = 0;
+    for (const v of values.values()) {
+      const x = v[p.key];
+      if (isEmpty(x)) continue;
+      count++;
+      countValue(counted, x);
+    }
+    return { key: p.key, about: p.about, from: p.from, kind: p.kind, count, values: offered(p.kind, counted) };
+  });
 }

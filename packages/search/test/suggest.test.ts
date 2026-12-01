@@ -119,3 +119,32 @@ describe('what the workspace can be narrowed by', () => {
     expect(list.types).toEqual([{ id: 'pandoc-markdown', label: 'Pandoc Markdown', count: 6 }, { id: 'r', label: 'R', count: 1 }]);
   });
 });
+
+describe('properties other components add (0218)', () => {
+  const WITH: PropertyList = {
+    ...LIST,
+    fields: [...LIST.fields, { key: 'code', count: 2, kind: 'text', values: [{ value: 'header code', count: 2 }] }],
+    added: [
+      { key: 'code', from: 'annotations', about: 'a code on it', count: 3, kind: 'tags', values: [{ value: 'Harbour', count: 2 }, { value: 'Place', count: 3 }] },
+      { key: 'comments', from: 'annotations', about: 'how many comments', count: 0, kind: 'number', values: [] },
+    ],
+  };
+  const sg = (q: string) => suggest(q, q.length, WITH);
+
+  it('offers their keys after the built-ins, saying what each is; a field of the same name by header.', () => {
+    expect(sg('co').map((s) => [s.label, s.detail])).toEqual([['code:', 'a code on it · 3 files'], ['comments:', 'how many comments'], ['header.code:', '2 files']]);
+  });
+
+  it('offers their values, as a field’s', () => {
+    expect(sg('code:').map((s) => s.label)).toEqual(['Harbour', 'Place']);
+    expect(sg('header.code:').map((s) => s.label)).toEqual(['header code']);
+    expect(sg('has:com').map((s) => s.label)).toEqual(['comments']);
+  });
+
+  it('lists those some file has among what a search can be narrowed by', () => {
+    const keys = narrowBy(WITH).map((s) => s.label);
+    expect(keys).toContain('code:');
+    expect(keys).not.toContain('comments:');
+    expect(keys.indexOf('code:')).toBeLessThan(keys.indexOf('status:'));
+  });
+});

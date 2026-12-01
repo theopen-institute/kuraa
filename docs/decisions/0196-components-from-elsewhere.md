@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 6 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 7 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -591,6 +591,31 @@ which waits for the contracts to be built.
   have met: a module the host has only through a contract (found from there now); a re-export of a shared module
   within a shared module, which esbuild keeps only at a module's top (said there now); and a shared module with
   CommonJS in it (run-kit's `which`), which needs `require` defined, as the bundles have it.
+
+**Step 7: a format as one package** (`@kuraa/editor-kit`, now the format contract).
+
+- **`@kuraa/editor-kit` is the format contract**, version 1.0 (`FORMAT_API_VERSION`, `FORMAT_API_MINOR`), the
+  package 1.0.0. A format is `defineFormat({ type, editor })` for a document type, or `{ type, view }` for a shown
+  type (0198): the version stamped, as `defineFeature` stamps the feature contract's. The kit gives what a format
+  is made of: the kernel's types (`DocumentType`, `ShownType`, `FormatType`, `ParsedDocument`, a header's fields,
+  a title, a merge's sides and result…) and the text format's `createTextType`, built into it, so a format needs
+  this kit alone. A manifest names it as `"contracts": { "format": "1.0" }`.
+- **One type, both halves.** A format's package gives the host its formats from its `host` module and the page its
+  own from its `client` module, the same type in both (its source shared between them), with the editor or view
+  module only in the page's. Its id is its publisher's (`acme.asciidoc`), as any component's.
+- **The host** takes each format its version serves and that has what its kind needs (a label and `match()`; a
+  document type's version, schema, `parse()` and `serialize()`), refusing the rest, saying which; their types come
+  after the host's own (`standardTypes`), so a file one of the host's claims stays the host's.
+- **The page** takes each format of a client module its version serves: its type joins the page's types, its
+  editor module its editors, its view module its views, after the app's own, which come first where both have an
+  id. The page's registry, its shown types and its editors follow them as they come.
+- **The proof**: a format package (`acme-lines`, plain JavaScript, its type made once with `createTextType` and
+  given by both its halves), whose `.lines` file the host gives its type, and the page opens and edits as any
+  document, the change written to the file (`component-format.spec.ts`).
+- **Keys**: the keys a format's editor module lists are kept from features, as the app's own formats' are
+  (`takenKeys` counts every editor the page has).
+- **Not yet**: how a format from a package is turned on and off follows the host's own formats, which 0201 decides.
+  Markdown-like formats built on `createPandocType` (0003) wait for the pandoc format to be published.
 
 ## Answered by the owner
 

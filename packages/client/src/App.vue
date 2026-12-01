@@ -6,7 +6,8 @@ import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, on
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { isShownType, TypeRegistry, workspacePath, type ShownType } from '@kuraa/kernel';
+import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
+import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { documentHeader } from './header.js';
@@ -68,15 +69,26 @@ const LAYOUT_KEY = 'kuraa:layout';
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
+/**
+ * Formats from components' client halves (0196, step 7), as the page loads them (the feature host): after the app's
+ * own, whose types, editors and views come first where both have an id.
+ */
+const componentFormats = shallowRef<Format[]>([]);
+const allTypes = computed<FormatType[]>(() => {
+  const own = new Set(props.types.map((t) => t.id));
+  return [...props.types, ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
+});
+const allEditors = computed<Record<string, FormatEditor>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))), ...props.editors }));
+const allViews = computed<Record<string, FormatView>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.view ? [[f.type.id, f.view]] : []))), ...props.views }));
 const registry = computed(() => {
   const r = new TypeRegistry();
-  for (const t of props.types) if (!isShownType(t)) r.register(t);
+  for (const t of allTypes.value) if (!isShownType(t)) r.register(t);
   return markRaw(r);
 });
 /** The shown types (0198: a PDF) that are on at the host and that this client has a view for. */
 const shownTypes = computed(() => {
   const on = workspace.value?.types.map((t) => t.id);
-  return props.types.filter((t): t is ShownType => isShownType(t) && !!props.views[t.id] && (!on || on.includes(t.id)));
+  return allTypes.value.filter((t): t is ShownType => isShownType(t) && !!allViews.value[t.id] && (!on || on.includes(t.id)));
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
@@ -247,7 +259,8 @@ const fh = useFeatureHost({
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
-  takenKeys: () => takenKeys(props.editors),
+  takenKeys: () => takenKeys(allEditors.value),
+  formats: componentFormats,
   runEditorCommand: (feature, id) => editor.value?.runFeatureCommand(feature, id),
   // The open document's code session (0092): what @kuraa/code offers, through the contract.
   codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
@@ -930,7 +943,7 @@ async function moveOutOfCloud(id: string) {
 
 // Each format's editor module, unless this person turned it off (Components).
 const editorsOff = ref(loadEditorsOff());
-const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : props.editors[typeId]);
+const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : allEditors.value[typeId]);
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
 const header = computed(() => {
   const spec = type.value ? editorFor(type.value.id)?.header : undefined;
@@ -938,7 +951,7 @@ const header = computed(() => {
   return spec && e?.view ? { view: e.view, spec, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
 });
 /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
-const editorsOn = computed(() => Object.fromEntries(Object.entries(props.editors).filter(([id]) => !editorsOff.value.includes(id))));
+const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOff.value.includes(id))));
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 function setEditorsOff(ids: string[]) {
@@ -1666,7 +1679,7 @@ function shownMountOf(p: string, t: ShownType) {
   const key = `${api.value.baseUrl}|${t.id}|${p}`;
   let m = shownMounts.get(key);
   if (!m) {
-    const view = props.views[t.id]!;
+    const view = allViews.value[t.id]!;
     const host = api.value;
     m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
     shownMounts.set(key, m);

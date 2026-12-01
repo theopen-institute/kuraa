@@ -22,6 +22,9 @@ import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
+import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
+import { standardTypes } from '@kuraa/formats';
+import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
 import { shareWithComponents } from './host-shared.js';
 
 /** What a component's package.json says of it (its `kuraa` field). */
@@ -49,6 +52,8 @@ export interface LoadedComponents {
   themes: NamedTheme[];
   /** Client halves, for the page to load (0196, step 6). */
   clients: ComponentClient[];
+  /** Formats' types (0196, step 7), for the host's types after its own. */
+  formats: FormatType[];
 }
 
 /**
@@ -71,6 +76,7 @@ export const clientUrl = (c: ComponentClient) => `/components/${encodeURICompone
 const CONTRACTS: { [contract: string]: { major: number; minor: number; label: string } } = {
   feature: { major: FEATURE_API_VERSION, minor: FEATURE_API_MINOR, label: 'feature API' },
   run: { major: RUN_API_VERSION, minor: RUN_API_MINOR, label: 'run component API' },
+  format: { major: FORMAT_API_VERSION, minor: FORMAT_API_MINOR, label: 'format API' },
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
 };
 
@@ -149,8 +155,9 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   return null;
 }
 
-/** Every id a component brings: its features', and each thing its run components bring. */
+/** Every id a component brings: its features', its formats', and each thing its run components bring. */
 function idsOf(item: Record<string, unknown>): string[] {
+  if (isFormat(item)) return [item.type.id];
   if (!isRun(item)) return typeof item.id === 'string' ? [item.id] : [];
   return RUN_KINDS.flatMap((k) => (Array.isArray(item[k]) ? (item[k] as unknown[]) : []).map((x) => (isObject(x) && typeof x.id === 'string' ? x.id : '')));
 }
@@ -196,11 +203,12 @@ async function hostModule(spec: string, dir: string, path: string): Promise<unkn
  * be loaded or is not what it says: the host does not start with it.
  */
 export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = []): Promise<LoadedComponents> {
-  const out: LoadedComponents = { run: [], features: [], themes: [], clients: [] };
+  const out: LoadedComponents = { run: [], features: [], themes: [], clients: [], formats: [] };
   const take = (item: unknown, from: string) => {
     if (isObject(item) && isRun(item)) out.run.push(item as unknown as RunComponent);
+    else if (isFormat(item)) out.formats.push(checkedFormat(item, from));
     else if (isObject(item) && typeof item.id === 'string') out.features.push(item as unknown as HostFeature);
-    else throw new Error(`${from} gives something that is neither a run component (defineRunComponent) nor a feature (defineFeature).`);
+    else throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineFeature) or a format (defineFormat).`);
   };
   for (const entry of entries) {
     if (typeof entry !== 'string') {
@@ -245,11 +253,25 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
   return out;
 }
 
+/** A format's type, once its version is one this host serves and it is a type the host can use (0196, step 7). */
+function checkedFormat(f: Format, from: string): FormatType {
+  const minor = f.apiMinor ?? 0;
+  if (f.apiVersion !== FORMAT_API_VERSION || !Number.isInteger(minor) || minor > FORMAT_API_MINOR) {
+    throw new Error(`${from}: its format "${f.type.id}" was written for version ${f.apiVersion}.${minor} of the format API; this host speaks version ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}${f.apiVersion === FORMAT_API_VERSION ? ': it needs a newer Kuraa' : ''}.`);
+  }
+  const t = f.type as Partial<DocumentType> & Partial<ShownType>;
+  if (typeof t.label !== 'string' || typeof t.match !== 'function') throw new Error(`${from}: its format "${f.type.id}" needs a label and match().`);
+  if (!isShownType(f.type) && (typeof t.parse !== 'function' || typeof t.serialize !== 'function' || !t.schema || typeof t.version !== 'number')) {
+    throw new Error(`${from}: its format "${f.type.id}" is a document type, and needs a version, a schema, parse() and serialize().`);
+  }
+  return f.type;
+}
+
 /**
  * Options with the components they name loaded: their run components in `run.components`, their features after
- * `features`, their themes after `themes`.
+ * `features`, their themes after `themes`, their formats after the host's own types.
  */
-export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; clients?: ComponentClient[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
+export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; clients?: ComponentClient[]; types?: FormatType[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
   const named = o.run?.components;
   if (!named?.some((c) => typeof c === 'string')) return o;
   const loaded = await loadComponents(named);
@@ -258,6 +280,7 @@ export async function withComponents<T extends { features?: HostFeature[]; theme
     features: [...(o.features ?? []), ...loaded.features],
     themes: [...(o.themes ?? []), ...loaded.themes],
     clients: [...(o.clients ?? []), ...loaded.clients],
+    ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
     run: { ...o.run, components: loaded.run },
   };
 }

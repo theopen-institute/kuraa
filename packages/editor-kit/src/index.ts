@@ -9,6 +9,7 @@
 //
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
+import type { FormatType } from '@kuraa/kernel';
 import type { Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
@@ -253,3 +254,53 @@ export interface FormatViewContext {
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
 }
+
+// ── A format as one component (0196, step 7) ─────────────────────────────────────────────────────────────────────
+//
+// A format from a package is its type and, for the page, what it does there (an editor module for a document type, a
+// view module for a shown type), made with defineFormat. Its package's host module gives the host its formats, and
+// its client module the page its own (each `defineFormat(...)`, or a list of them): the same type on both sides,
+// with the editor or view only where the page loads it. Its id is its publisher's (`acme.asciidoc`), as any
+// component's (0196, step 2).
+
+/**
+ * The format contract's version (0196): major and minor, as the feature contract's. A format written for 1.n
+ * (`defineFormat` stamps the kit's) is refused where the minor is older.
+ */
+export const FORMAT_API_VERSION = 1;
+/** The format contract's minor version (FORMAT_API_VERSION is its major). */
+export const FORMAT_API_MINOR = 0;
+
+/** A format, as a component gives it. */
+export interface Format {
+  /** The major version of the contract it was written for; stamped by defineFormat. */
+  apiVersion: number;
+  /** The minor version of the contract it was written for; stamped by defineFormat. Absent, 0. */
+  apiMinor?: number;
+  /** Its type: a document type (parsed, edited, merged) or a shown type (shown as it is). */
+  type: FormatType;
+  /** What it does in the editor, for a document type: given in the page's half. */
+  editor?: FormatEditor;
+  /** How it is shown, for a shown type: given in the page's half. */
+  view?: FormatView;
+}
+
+export function defineFormat(format: Omit<Format, 'apiVersion' | 'apiMinor'>): Format {
+  return { apiVersion: FORMAT_API_VERSION, apiMinor: FORMAT_API_MINOR, ...format };
+}
+
+/** Whether something a component gives is a format (made with defineFormat): a type with an id, and the contract's version. */
+export function isFormat(v: unknown): v is Format {
+  const f = v as Partial<Format> | null;
+  return !!f && typeof f === 'object' && typeof f.apiVersion === 'number' && !!f.type && typeof f.type === 'object' && typeof (f.type as { id?: unknown }).id === 'string';
+}
+
+/**
+ * What a format is made of, as the contract names it: the kernel's, given here so that a format needs only this
+ * kit. And the general text format's `createTextType`, a document type of lines whose round trip is exact.
+ */
+export type {
+  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
+  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
+} from '@kuraa/kernel';
+export { createTextType, type TextTypeOptions } from '@kuraa/format-text';

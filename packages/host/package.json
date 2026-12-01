@@ -11,6 +11,7 @@
     "@hyperswarm/secret-stream": "^6.9.2",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",
+    "@kuraa/editor-kit": "workspace:*",
     "@kuraa/formats": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-components": "workspace:*",

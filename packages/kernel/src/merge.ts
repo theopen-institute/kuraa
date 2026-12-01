@@ -164,11 +164,23 @@ export function mergeLines(base: string, a: string, b: string, sides: [MergeSide
   let conflicts = 0;
   let text = '';
   const ensureEol = (s: string) => (s && !s.endsWith('\n') ? `${s}\n` : s);
-  for (const chunk of diff3(splitLines(base), splitLines(a), splitLines(b))) {
-    if ('ok' in chunk) text += chunk.ok.join('');
+  // Each line as a number, the same for the same line: compared as numbers, which is quicker than as text, and alike.
+  const lines: string[] = [];
+  const ids = new Map<string, number>();
+  const id = (line: string) => {
+    let n = ids.get(line);
+    if (n === undefined) {
+      n = lines.push(line) - 1;
+      ids.set(line, n);
+    }
+    return n;
+  };
+  const join = (xs: number[]) => xs.map((n) => lines[n]).join('');
+  for (const chunk of diff3(splitLines(base).map(id), splitLines(a).map(id), splitLines(b).map(id))) {
+    if ('ok' in chunk) text += join(chunk.ok);
     else {
       conflicts++;
-      text += `${text && !text.endsWith('\n') ? '\n' : ''}<<<<<<< ${label(sides[0])}\n${ensureEol(chunk.conflict.a.join(''))}=======\n${ensureEol(chunk.conflict.b.join(''))}>>>>>>> ${label(sides[1])}\n`;
+      text += `${text && !text.endsWith('\n') ? '\n' : ''}<<<<<<< ${label(sides[0])}\n${ensureEol(join(chunk.conflict.a))}=======\n${ensureEol(join(chunk.conflict.b))}>>>>>>> ${label(sides[1])}\n`;
     }
   }
   return { text, conflicts };

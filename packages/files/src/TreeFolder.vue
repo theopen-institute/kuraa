@@ -8,7 +8,7 @@
 // is one thing (0149: a document set) is drawn by its mark's icon, in place of
 // a folder's, and never opened here.
 import { computed, inject, type Directive } from 'vue';
-import type { FileMark, NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
+import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa/feature-kit/client';
 import { shownName, TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -63,7 +63,7 @@ const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside
 /** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
 /** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline; a set's list). */
-const clickFolder = (f: Folder) => (f.text?.type && !wholeMark(f) ? t.select(f.text.path) : t.openFolder(f.path));
+const clickFolder = (f: Folder, how: OpenIn = 'here') => (f.text?.type && !wholeMark(f) ? t.select(f.text.path, how) : t.openFolder(f.path, how));
 
 /**
  * An element attached to the drag as it is drawn (0161: Pragmatic drag and drop's), let go of as it goes: where a
@@ -109,7 +109,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
         class="tree-dir-row"
         :data-testid="`folder:${c.folder.path}`"
         @contextmenu="t.contextMenu($event, c.folder.path, 'folder')"
-        @click="t.click($event, c.folder.path, true, () => clickFolder(c.folder))"
+        @click="t.click($event, c.folder.path, true, (how) => clickFolder(c.folder, how))"
       >
         <span class="tree-row tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).
@@ -139,7 +139,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
       v-drag="fileRow(c.file)"
       @focus.self="t.focused(c.file.path)"
       @contextmenu="t.contextMenu($event, c.file.path, 'file')"
-      @click="t.click($event, c.file.path, false, () => c.file.type && t.select(c.file.path))"
+      @click="t.click($event, c.file.path, false, (how) => c.file.type && t.select(c.file.path, how))"
       @mouseenter="c.file.type && t.prefetch(c.file.path)"
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"

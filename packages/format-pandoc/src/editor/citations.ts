@@ -67,7 +67,7 @@ export class Bibliography {
     let loaded = inline.length > 0;
     const files = this.ctx.files;
     const named = this.ctx.path ? bibliographyPaths(meta).map((p) => workspacePath(this.ctx.path!, p)).filter((p): p is string => !!p) : [];
-    // The workspace's own (0192) first, as Pandoc is given it: a key the header's files hold too is theirs.
+    // The workspace's own (0195) first, as Pandoc is given it: a key the header's files hold too is theirs.
     const read = async (path: string) => {
       const text = files ? await files.text(path).catch(() => null) : null;
       if (text === null) return [];
@@ -83,7 +83,7 @@ export class Bibliography {
     for (const fn of this.listeners) fn();
   }
 
-  /** Whether the document reads a bibliography file: the workspace's own (0192), or one its header names. */
+  /** Whether the document reads a bibliography file: the workspace's own (0195), or one its header names. */
   reads(file: string): boolean {
     return file === WORKSPACE_BIBLIOGRAPHY || this.files.includes(file);
   }
@@ -273,7 +273,7 @@ export function citationRules(schema: Schema): InputRule[] {
 // The document's own bibliography first; then, below a line, the matches of the
 // reference libraries of whoever types (0177: Zotero, through the host, with
 // their key, searched in this computer's copies). Taking one puts its entry in the
-// workspace's own bibliography (0192: .kuraa/references.json, read with every
+// workspace's own bibliography (0195: .kuraa/references.json, read with every
 // document and named in no header), then the citation in the text.
 
 interface PickerState {

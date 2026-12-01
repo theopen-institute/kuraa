@@ -6,7 +6,7 @@
 //      tree (JSON);
 //   2. each file the tree refers to (images, in HTML too; the bibliography,
 //      CSL, styles, a Word template, a cover), and the workspace's own
-//      bibliography the host names (0192), asked of the host
+//      bibliography the host names (0195), asked of the host
 //      (RendererContext.read: inside the workspace, no links, not .git, not
 //      hidden from the document's readers) and copied in beside it, the tree
 //      pointing at the copy; an image that cannot be had is its description;
@@ -110,7 +110,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     return provided.get(ref)!;
   };
 
-  /** A workspace file the host names (0192: the workspace's own bibliography), copied in as provide() copies what the document names. */
+  /** A workspace file the host names (0195: the workspace's own bibliography), copied in as provide() copies what the document names. */
   const provideOwn = async (path: string): Promise<string | null> => {
     const abs = resolve(path);
     if (!inside(workspace, abs) || abs === workspace) return null;
@@ -192,7 +192,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   };
   const stem = basename(input).replace(/\.[^.]*$/, '');
   const args = ['/out/tree.json', '-f', 'json', '--standalone', '--citeproc', `--resource-path=/work/${posix.dirname(key)}`];
-  // The workspace's own bibliography first (0192), then the header's: a key both hold is the header's file's.
+  // The workspace's own bibliography first (0195), then the header's: a key both hold is the header's file's.
   for (const b of req.bibliography ?? []) {
     const at = await provideOwn(b);
     if (at) args.push(`--bibliography=${at}`);

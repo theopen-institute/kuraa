@@ -38,7 +38,7 @@ local({
   resources <- if (length(args) >= 4 && nzchar(args[[4]])) strsplit(args[[4]], ":", fixed = TRUE)[[1]] else character()
   # Links the host resolved (0182), as a Lua filter for pandoc; none where there are none.
   links_filter <- if (length(args) >= 5 && nzchar(args[[5]])) args[[5]] else NULL
-  # The workspace's own bibliography (0192), read besides those the header names.
+  # The workspace's own bibliography (0195), read besides those the header names.
   own_bib <- if (length(args) >= 6 && nzchar(args[[6]])) strsplit(args[[6]], ":", fixed = TRUE)[[1]] else character()
   out_dir <- file.path(scratch, "out")
   tmp_dir <- file.path(scratch, "tmp")
@@ -76,7 +76,7 @@ local({
 
   have <- function(program) nzchar(Sys.which(program))
 
-  # The workspace's own bibliography first (0192), then those the header names, from the document's folder:
+  # The workspace's own bibliography first (0195), then those the header names, from the document's folder:
   # --bibliography takes the place of the header's list, so those are given too, after it (a key both hold is theirs).
   bib_args <- function(header, dir) {
     if (!length(own_bib)) return(character())

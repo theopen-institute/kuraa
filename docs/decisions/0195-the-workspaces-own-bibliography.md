@@ -1,4 +1,4 @@
-# 0192 · The workspace's own bibliography
+# 0195 · The workspace's own bibliography
 
 **Status: built.** What is cited from a reference library goes into `.kuraa/references.json`, the
 workspace's own bibliography. Every document reads it, no header names it, and the sidebar does not
@@ -64,7 +64,7 @@ from: `custom.<source>` for a source this host has) is moved to `.kuraa/referenc
 starts (after its peers, so the commit is signed), and again whenever a merge brings one back (cited on
 a device on an older version). The headers that name it (from any folder: `../references.json`) no
 longer do; the header's other bibliographies stay, as they were written. All of this is one commit:
-*Move references.json into .kuraa, read with every document (0192)*. Where `.kuraa/references.json` is
+*Move references.json into .kuraa, read with every document (0195)*. Where `.kuraa/references.json` is
 there already, the entries are merged in. The same item under the same key is written once.
 
 Left as it is:

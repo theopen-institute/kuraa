@@ -8,9 +8,10 @@
 // a folder (or the space below the files) to move it there; onto a document,
 // it is the components' that take it (`files.rows`, 0146). A folder with text
 // of its own (0147) is one row: its text's title, opening its text. Rows are
-// chosen together as file lists choose them (0150): ⌘-click (Ctrl-click
-// elsewhere) one at a time, Shift-click a range, Shift+↑/↓ from the keyboard;
-// two or more are shown together in the main area (`showFiles`), as one text.
+// chosen together (0150, 0192): ⇧⌘-click (Shift+Ctrl-click elsewhere) one at a
+// time, Shift-click a range, Shift+↑/↓ from the keyboard; two or more are shown
+// together in the main area (`showFiles`), as one text. A click opens a row in
+// place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192).
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
@@ -18,7 +19,7 @@ import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
-import type { NavigationContext } from '@kuraa/feature-kit/client';
+import { openIn, type NavigationContext, type OpenIn } from '@kuraa/feature-kit/client';
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { readFolds, saveFolds } from './folds.js';
@@ -91,18 +92,19 @@ function chooseRow(key: string, mode: ChooseMode, open?: () => void) {
   showChosen(open);
 }
 /** A row clicked: chosen with others with ⌘ (Ctrl elsewhere) or Shift; else opened, as ever, a range beginning there. */
-function click(e: MouseEvent, path: string, folder: boolean, open: () => void) {
+function click(e: MouseEvent, path: string, folder: boolean, open: (how: OpenIn) => void) {
   const key = keyOf(path, folder);
-  const mode: ChooseMode = e.shiftKey ? 'range' : (MAC ? e.metaKey : e.ctrlKey) ? 'toggle' : 'plain';
+  const mod = MAC ? e.metaKey : e.ctrlKey;
+  const mode: ChooseMode = e.shiftKey ? (mod ? 'toggle' : 'range') : 'plain';
   if (mode === 'plain') {
     anchor = key;
     if (chosen.value.size) chosen.value = new Set();
-    open();
+    open(openIn(e));
     return;
   }
   // A Shift-click selects text in a list: not here.
   window.getSelection()?.removeAllRanges();
-  chooseRow(key, mode, open);
+  chooseRow(key, mode, () => open('here'));
 }
 
 const tree = computed(() => {
@@ -542,14 +544,14 @@ provide(TREE, {
     return ctx.marks(path);
   },
   wholeFolderOf,
-  select: (path) => ctx.open(path),
+  select: (path, how) => ctx.open(path, { in: how }),
   chosen,
   click,
   showConflicts: (path) => ctx.openConflicts(path),
   prefetch: (path, now) => ctx.prefetch(path, now),
   toggle,
-  openFolder: (folder) => {
-    if (!ctx.showFolder(folder)) toggle(folder);
+  openFolder: (folder, how) => {
+    if (!ctx.showFolder(folder, undefined, { in: how })) toggle(folder);
   },
   shownFolder,
   iconFor: (f) => ctx.icon(f),

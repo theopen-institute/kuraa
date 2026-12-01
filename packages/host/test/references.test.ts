@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { citedEntry, entriesText, makeKey, readEntries, withItem } from '../src/references.js';
-import { personFile } from '../src/peers/person.js';
+import { createPerson, personFile } from '../src/peers/person.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -194,7 +194,7 @@ describe('reference libraries on a host', () => {
     expect((await post('/api/references/library', { source: 'refs', library: 'lib/9', on: true })).status).toBe(400);
   }, 30_000);
 
-  it('cites into the workspace’s own bibliography, .kuraa/references.json (0192): the entry committed and credited, its key kept, no header named', async () => {
+  it('cites into the workspace’s own bibliography, .kuraa/references.json (0195): the entry committed and credited, its key kept, no header named', async () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });
 
@@ -301,7 +301,7 @@ describe('reference libraries on a host', () => {
     expect((await read()).library.name).toBe('My Library');
 
     // Copied: what it cites put in the bibliography first, its citation then the workspace's own; the title in its header,
-    // which names no bibliography: the workspace's own is read with every document (0192).
+    // which names no bibliography: the workspace's own is read with every document (0195).
     const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
     expect(r).toEqual({ path: 'notes/reading-notes.md', commit: expect.any(String), lost: [] });
     expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
@@ -336,7 +336,8 @@ describe('reference libraries on a host', () => {
     // Linked: the note's text the document's, what it cites cited, its address in the header.
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
-    expect(doc()).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\n---\n\nAs argued [@okafor2020].\n`);
+    // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
+    expect(doc().replace(/linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nlinked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
@@ -370,9 +371,10 @@ describe('reference libraries on a host', () => {
     expect(await links()).toEqual([expect.objectContaining({ state: 'not-sent', why: ['It holds a footnote, which a note cannot.'] })]);
     expect(NOTE_NOW.text).toBe(before);
 
-    // Unlinked: the field gone from the header; both stay.
+    // Unlinked: the fields gone from the header; both stay.
     expect((await post('/api/references/links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);
     expect(doc()).not.toContain('zotero-note');
+    expect(doc()).not.toContain('linked-by');
     expect(await links()).toEqual([]);
   }, 60_000);
 
@@ -383,6 +385,18 @@ describe('reference libraries on a host', () => {
     type Saved = { state: string; text: string; base: string; version: number; why?: string[] };
     const open = async () => (await api(`/api/references/note/edit?id=${encodeURIComponent(NOTE)}`)).json() as Promise<Editing>;
     const save = async (text: string, base: string, version: number) => (await post('/api/references/note/save', { id: NOTE, text, base, version })).json() as Promise<Saved>;
+
+    // Not until the person says Kuraa may change the library's notes (0191): why, and nothing sent.
+    const off = await open();
+    expect(off.why).toEqual([expect.stringMatching(/Editing My Library’s notes from Kuraa is off/)]);
+    expect(await save('# Reading notes\n\nChanged.\n', off.markdown, off.note.version)).toMatchObject({ state: 'not-sent' });
+    expect(NOTE_NOW.sent).toEqual([]);
+    const libs = async () => ((await (await api('/api/references')).json()) as { sources: { account: { libraries: { id: string; edits: boolean }[] } }[] }).sources[0]!.account.libraries;
+    expect((await libs()).map((l) => l.edits)).toEqual([false, false]);
+    expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', edits: true })).status).toBe(200);
+    expect((await libs()).map((l) => [l.id, l.edits])).toEqual([['lib/1', true], ['lib/2', false]]);
+    // Said again for the draft kept from the try above: taken as typed from here on.
+    await post('/api/references/note/save', { id: NOTE, text: off.markdown, base: off.markdown, version: off.note.version });
 
     // Its citation given a key for the editor (the item's own, or one made), nothing written into the workspace.
     const e = await open();
@@ -451,6 +465,48 @@ describe('reference libraries on a host', () => {
     expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
     expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nAs argued [@okafor2020], now from here.\n']);
   }, 30_000);
+
+  it('names who linked a document, and only their Kuraa keeps it in step (0191)', async () => {
+    const was = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-references-person-')), 'person.json');
+    try {
+      const me = await createPerson('Ana Lima');
+      await start();
+      await post('/api/references/key', { source: 'refs', key: KEY });
+      const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
+      type View = { path: string; source: string; what: string; name: string | null; both: boolean; by: { name: string; you: boolean } | null; keptHere: boolean; state: string; why?: string[] };
+      const link = async () => ((await (await api('/api/outside-links?path=reading-notes.md')).json()) as { link: View | null }).link;
+
+      // Linked: its header names the note and who linked it, by name and identity.
+      await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
+      expect(doc()).toContain(`zotero-note: ${NOTE}\nlinked-by: "Ana Lima"\nlinked-by-id: "${me.id}"\n`);
+      expect(await link()).toMatchObject({ source: 'Refs', what: 'note', name: 'My Library', both: true, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
+      expect(((await (await api('/api/outside-links')).json()) as { links: View[] }).links.map((l) => l.path)).toEqual(['reading-notes.md']);
+      expect(await (await api('/api/outside-links?path=paper.md')).json()).toEqual({ link: null });
+
+      // Another person's link (as one synced from their computer): theirs to keep in step, not this one's.
+      writeFileSync(join(dir, 'reading-notes.md'), doc().replace(`linked-by: "Ana Lima"\nlinked-by-id: "${me.id}"`, 'linked-by: "Bo Chen"\nlinked-by-id: "Eother"'));
+      git(dir, 'commit', '-q', '-am', 'From Bo');
+      Object.assign(NOTE_NOW, { text: '# Reading notes\n\nAs argued [@okafor2020].\n\nIn Zotero.\n', version: 10 });
+      await post('/api/outside-links/sync', {});
+      expect(await link()).toMatchObject({ by: { name: 'Bo Chen', you: false }, keptHere: false, state: 'elsewhere', why: [expect.stringMatching(/Kept in step by Bo Chen’s Kuraa/)] });
+      expect(doc()).not.toContain('In Zotero.');
+      expect(NOTE_NOW.sent).toEqual([]);
+      const taken = await post('/api/references/links/take-over', { path: 'reading-notes.md', by: ANA });
+      expect(taken.status).toBe(403);
+      expect(((await taken.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
+
+      // Unlinked by anyone who may change it: what it is linked to, and who linked it, gone; both stay.
+      expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);
+      expect(doc()).not.toMatch(/zotero-note|linked-by/);
+      expect(await link()).toBeNull();
+      expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(404);
+    } finally {
+      await api('/api/references/key?source=refs', { method: 'DELETE' }).catch(() => undefined);
+      if (was === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = was;
+    }
+  }, 60_000);
 
   it('links a document of the workspace to a note there is already: the note’s text the document’s, the note unchanged', async () => {
     await start();

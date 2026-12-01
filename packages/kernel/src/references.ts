@@ -50,7 +50,7 @@ export function documentOfFiles(path: string): string | null {
 }
 
 /**
- * The workspace's own bibliography (0192): where entries cited from a reference library go, read with every
+ * The workspace's own bibliography (0195): where entries cited from a reference library go, read with every
  * document besides the files its header names (given to Pandoc first, so a header's own file wins a key both
  * hold). Named in no header; kept with the workspace's records, out of the documents' way.
  */

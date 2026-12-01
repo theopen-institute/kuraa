@@ -7,7 +7,7 @@
 // from the device then, never put in the workspace). Looked at again when the
 // device syncs, when a pairing changes, and when asked.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { DeviceLibraryEntry, DeviceOverview, DeviceService, NavigationContext } from '@kuraa/feature-kit/client';
+import { openIn, type DeviceLibraryEntry, type DeviceOverview, type DeviceService, type NavigationContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -118,27 +118,31 @@ function toggle(device: string, id: string) {
   expanded.value = next;
 }
 
-function openDocument(d: DeviceOverview, e: DeviceLibraryEntry) {
-  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name });
+function openDocument(d: DeviceOverview, e: DeviceLibraryEntry, ev?: MouseEvent) {
+  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
 }
 
 /** A document sent, opened: the document it was made from, or the folder compiled. */
 const exists = (path: string) => path === '/' || (path.endsWith('/') ? props.ctx.files().some((f) => f.path.startsWith(path)) : props.ctx.files().some((f) => f.path === path));
-function openSent(path: string) {
+function openSent(path: string, ev?: MouseEvent) {
   if (!exists(path)) return;
-  if (path.endsWith('/')) props.ctx.showFolder(path === '/' ? '' : path.slice(0, -1));
-  else props.ctx.open(path);
+  const how = ev ? openIn(ev) : 'here';
+  if (path.endsWith('/')) props.ctx.showFolder(path === '/' ? '' : path.slice(0, -1), undefined, { in: how });
+  else props.ctx.open(path, { in: how });
 }
 
 const bringing = ref<string | null>(null);
 const brought = ref<{ device: string; path: string } | null>(null);
 const bringFailed = ref<string | null>(null);
-async function bringIn(device: string, id: string) {
-  if (!devices?.take) return;
-  bringing.value = `${device}:${id}`;
+async function bringIn(device: string, id: string, link = false) {
+  if (!(link ? devices?.link : devices?.take)) return;
+  bringing.value = `${device}:${id}:${link ? 'link' : 'take'}`;
   bringFailed.value = null;
   try {
-    brought.value = { device, path: (await devices.take(device, id, '')).path };
+    const path = link ? (await devices!.link!(device, id, '')).path : (await devices!.take!(device, id, '')).path;
+    brought.value = { device, path };
+    // Linked: the view says so, by the notebook.
+    if (link) void look();
   } catch (e) {
     bringFailed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -183,7 +187,7 @@ const pairNote = computed(() => {
           <p v-if="!d.sent.length" class="devices-note" data-testid="devices-sent-none">{{ S.sentNone(d.label) }}</p>
           <ul v-else class="devices-list">
             <li v-for="s in d.sent" :key="s.id" data-testid="devices-sent">
-              <button type="button" class="devices-row" :disabled="!exists(s.path)" :title="exists(s.path) ? s.path : `${s.path}: ${S.gone}`" @click="openSent(s.path)">
+              <button type="button" class="devices-row" :disabled="!exists(s.path)" :title="exists(s.path) ? s.path : `${s.path}: ${S.gone}`" @click="openSent(s.path, $event)">
                 <span class="devices-row-name">{{ s.name }}</span>
                 <span class="devices-row-sub">
                   <span data-testid="devices-sent-marks">{{ S.marks(s.highlights, s.drawings) }}</span>
@@ -197,11 +201,14 @@ const pairNote = computed(() => {
 
         <details v-if="d.notebooks" class="devices-part" open>
           <summary>{{ S.notebooks }} <span v-if="d.notebooks.length" class="devices-count">{{ d.notebooks.length }}</span></summary>
+          <p v-if="d.notebooks.length && devices?.link" class="devices-note">{{ S.notebooksAbout(d.label) }}</p>
           <p v-if="!d.notebooks.length" class="devices-note" data-testid="devices-notebooks-none">{{ S.notebooksNone(d.label) }}</p>
           <ul v-else class="devices-list">
             <li v-for="n in d.notebooks" :key="n.id" class="devices-notebook" data-testid="devices-notebook">
               <span class="devices-row-name">{{ [...n.folder, n.name].join(' / ') }}</span>
-              <button type="button" :disabled="!!bringing" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}` ? S.bringing : S.bringIn }}</button>
+              <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}:take` ? S.bringing : S.bringIn }}</button>
+              <button v-if="n.linked" type="button" class="devices-linked" :title="S.linkedTitle(n.linked)" data-testid="devices-linked" @click="ctx.open(n.linked)">{{ S.linked }}</button>
+              <button v-else-if="devices?.link" type="button" :disabled="!!bringing" :title="S.linkTitle(d.label)" data-testid="devices-link" @click="bringIn(d.id, n.id, true)">{{ bringing === `${d.id}:${n.id}:link` ? S.linking : S.link }}</button>
             </li>
           </ul>
           <p v-if="brought?.device === d.id" class="devices-note" data-testid="devices-brought">
@@ -225,7 +232,7 @@ const pairNote = computed(() => {
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.e.id === libraries.get(d.id)?.own" class="devices-muted devices-own">{{ S.own }}</span>
                 </button>
-                <button v-else type="button" class="devices-tree-row devices-doc" :style="{ paddingLeft: `${16 + r.depth * 12}px` }" :title="r.path ? `${r.path} / ${r.e.name}` : r.e.name" @click="openDocument(d, r.e)">
+                <button v-else type="button" class="devices-tree-row devices-doc" :style="{ paddingLeft: `${16 + r.depth * 12}px` }" :title="r.path ? `${r.path} / ${r.e.name}` : r.e.name" @click="openDocument(d, r.e, $event)">
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.path" class="devices-muted devices-path">{{ r.path }}</span>
                 </button>
@@ -261,7 +268,9 @@ const pairNote = computed(() => {
 .devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .devices-row-sub { display: flex; gap: 6px; align-items: baseline; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .devices-badge { color: var(--accent); font-weight: 600; }
-.devices-notebook { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px; }
+.devices-notebook { display: flex; align-items: center; gap: 6px; padding: 2px 6px; }
+.devices-notebook .devices-row-name { flex: 1; min-width: 0; }
+.devices-linked { color: var(--accent); }
 .devices-notebook button { font-size: 12px; flex: none; }
 .devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .devices-link.inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }

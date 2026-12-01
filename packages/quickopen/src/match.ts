@@ -2,7 +2,7 @@
 // file's name and its path. The letters need only come in order (qo finds QuickOpen), words in any order, accents
 // not minded (cafe finds Café); the best first.
 import fuzzysort from 'fuzzysort';
-import type { NavigationFile } from '@kuraa/feature-kit/client';
+import type { NavigationFile, PaletteCommand } from '@kuraa/feature-kit/client';
 
 /** The most files listed. */
 export const MAX_LISTED = 50;
@@ -48,6 +48,22 @@ export function find(files: readonly NavigationFile[], query: string): Listed[] 
       whereAt: [...(path?.indexes ?? [])],
     };
   });
+}
+
+/** A command listed (0192): what it is called, the letters matched, and whose it is. */
+export interface ListedCommand {
+  command: PaletteCommand;
+  shownAt: number[];
+}
+
+/**
+ * The commands the query (after `>`) matches, best first, by their names and whose they are; without a query, all of
+ * them, as they were given (the core's first).
+ */
+export function findCommands(commands: readonly PaletteCommand[], query: string): ListedCommand[] {
+  const q = query.trim();
+  if (!q) return commands.map((command) => ({ command, shownAt: [] }));
+  return fuzzysort.go(q, commands, { keys: ['label', 'group'], threshold: 0 }).map((r) => ({ command: r.obj, shownAt: [...(r[0]?.indexes ?? [])] }));
 }
 
 /** A text in parts, each matched or not. */

@@ -96,7 +96,7 @@ export interface ReferenceMatch {
 /**
  * The reference libraries of the person typing (0177: Zotero), through the host, with their own key: every
  * library it reaches that they have not switched off. `file` is a CSL JSON bibliography, from the workspace's
- * top; null for the workspace's own (0192: `.kuraa/references.json`, read with every document, named in no header),
+ * top; null for the workspace's own (0195: `.kuraa/references.json`, read with every document, named in no header),
  * where the core's editor cites into.
  */
 export interface EditorReferences {

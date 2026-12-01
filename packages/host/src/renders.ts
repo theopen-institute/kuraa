@@ -306,7 +306,7 @@ export class Renders {
       this.o.log(`could not resolve the links in ${path}: ${e.message}`);
       return {};
     });
-    // The workspace's own bibliography (0192), read with every document: its header names none.
+    // The workspace's own bibliography (0195), read with every document: its header names none.
     const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
     const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
     const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography };

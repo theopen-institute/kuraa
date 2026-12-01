@@ -4,7 +4,7 @@
 // adds what only the tree's own view uses.
 import type { InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa/kernel';
-import type { FileMark, NavigationFile } from '@kuraa/feature-kit/client';
+import type { FileMark, NavigationFile, OpenIn } from '@kuraa/feature-kit/client';
 import type { Folder } from './contract.js';
 
 export * from './contract.js';
@@ -23,9 +23,9 @@ export interface TreeItem {
 }
 
 /**
- * How rows are chosen (0150), as file lists choose them: a plain click chooses
- * none (it opens the row, and starts a range there); ⌘-click (Ctrl-click
- * elsewhere) adds a row or takes it away, starting from the row open (`seed`)
+ * How rows are chosen (0150, 0192): a plain click chooses none (it opens the
+ * row, and starts a range there; ⌘ and ⌥ open it in a tab or beside); ⇧⌘-click
+ * (Shift+Ctrl-click elsewhere) adds a row or takes it away, starting from the row open (`seed`)
  * where none is chosen yet; Shift-click chooses every row from where the range
  * began to this one. Rows by key (a folder's ending in `/`), `order` every row
  * of the tree, top to bottom. What is chosen, in that order, and where a range
@@ -133,18 +133,19 @@ export interface TreeContext {
   marksOf(path: string): FileMark[];
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
   wholeFolderOf(path: string | null): string | null;
-  select(path: string): void;
+  /** A file opened (0192): here, in a tab of its own, or beside. */
+  select(path: string, how?: OpenIn): void;
   /** The rows chosen together (0150), by key (a folder's ending in `/`). */
   chosen: Ref<Set<string>>;
-  /** A row clicked (0150): with ⌘ (Ctrl elsewhere) or Shift, chosen with others; else `open`, as a click always did. */
-  click(e: MouseEvent, path: string, folder: boolean, open: () => void): void;
+  /** A row clicked (0150, 0192): with Shift (and ⌘, one at a time), chosen with others; else `open`, where its keys say. */
+  click(e: MouseEvent, path: string, folder: boolean, open: (how: OpenIn) => void): void;
   /** Open a file at its first conflict. */
   showConflicts(path: string): void;
   /** The pointer rests on a file (null: it left): its room is asked for ahead, so it opens sooner. */
   prefetch(path: string | null, now?: boolean): void;
   toggle(folder: string): void;
   /** A folder's name clicked (0096): shown in the main area (its corkboard, its outline); where nothing shows folders, opened or closed. */
-  openFolder(folder: string): void;
+  openFolder(folder: string, how?: OpenIn): void;
   /** The folder shown in the main area, if one is. */
   shownFolder: Ref<string | null>;
   /** A file's icon, as its type defines it. */

@@ -1,7 +1,9 @@
-// The main area's panes (0178): a tree of splits, each a row or a column of what is in it, and at its leaves
-// groups, each with its tabs, one of them shown. One group is the active one: the open document is its tab's,
-// and what is opened goes there. Plain data and pure functions: every change makes a new layout, so the app keeps
-// one in a ref, draws it, and keeps it in the browser as JSON.
+// The main area's panes (0178, 0192): a tree of splits, each a row or a column of what is in it, and at its leaves
+// groups, each with its tabs, one of them shown. One group is the active one: the open document is its tab's, and
+// what is opened goes there: in place of what its tab shows (the tab keeping the way back, as a browser's tab does), in
+// a tab of its own (⌘), or beside (⌥). Plain data and pure functions: every change makes a new layout, so the app
+// keeps one in a ref, draws it, and keeps it in the browser as JSON. The tree is the engine's, any shape (0178); what
+// the app offers of it now is one pane, or two side by side (0192, `MAX_GROUPS` and `beside`).
 
 import type { Json } from '@kuraa/feature-kit';
 
@@ -25,12 +27,19 @@ const pageKey = (arg: Json): string => {
 
 export type Tab = TabTarget & {
   id: string;
-  /**
-   * A preview tab (as editors have them): opened by a click in the file tree, and taken by the next file opened
-   * so, unless it is kept: written in, double-clicked, or opened to be kept.
-   */
-  preview?: boolean;
+  /** Where it showed before (0192), the latest last: Back goes to it. */
+  back?: TabTarget[];
+  /** Where Back came from, the nearest last: Forward goes to it. */
+  forward?: TabTarget[];
 };
+
+/** Where something opened goes (0192): in place of what the active pane's tab shows, a tab of its own, or beside. */
+export type OpenIn = 'here' | 'tab' | 'beside';
+
+/** How far back a tab remembers. */
+export const HISTORY = 50;
+/** The most panes the app's own ways of making them make (0192: one, or two side by side); the tree takes any number. */
+export const MAX_GROUPS = 2;
 
 export interface Group {
   id: string;
@@ -55,7 +64,7 @@ export interface Layout {
   active: string;
 }
 
-/** Where something lands beside a group: a side of it (a new group there), or in it. */
+/** Where something lands beside a group: a side of it (a new group there). */
 export type Side = 'left' | 'right' | 'up' | 'down';
 
 /** The smallest share a pane is given by dragging a divider. */
@@ -68,9 +77,9 @@ export const newId = (prefix: string): string => `${prefix}${Date.now().toString
 export const isSplit = (n: Node): n is Split => 'dir' in n;
 
 /** A layout of one group, empty or with a tab. */
-export function single(tab?: TabTarget, preview = false): Layout {
+export function single(tab?: TabTarget): Layout {
   const id = newId('g');
-  const tabs = tab ? [{ ...tab, id: newId('t'), ...(preview ? { preview: true } : {}) }] : [];
+  const tabs = tab ? [{ ...targetOf(tab), id: newId('t') }] : [];
   return { root: { group: id }, groups: { [id]: { id, tabs, shown: tabs[0]?.id ?? null } }, active: id };
 }
 
@@ -79,6 +88,18 @@ export function sameTarget(a: TabTarget, b: TabTarget): boolean {
   if (a.kind === 'file' || b.kind === 'file') return a.kind === 'file' && b.kind === 'file' && a.path === b.path;
   if (a.kind === 'page' || b.kind === 'page') return a.kind === 'page' && b.kind === 'page' && a.page === b.page && pageKey(a.arg) === pageKey(b.arg);
   return a.view === b.view && a.folder === b.folder && (a.paths ?? []).join('\n') === (b.paths ?? []).join('\n');
+}
+
+/** What a tab shows, without its id or its history: for another tab, or its history, to show it. */
+export function targetOf(t: TabTarget): TabTarget {
+  if (t.kind === 'file') return { kind: 'file', path: t.path };
+  if (t.kind === 'page') return { kind: 'page', page: t.page, arg: t.arg };
+  return { kind: 'folder', view: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) };
+}
+
+/** A tab showing something else, with the history said (none kept where empty). */
+function withTarget(t: Tab, target: TabTarget, back: TabTarget[] = t.back ?? [], forward: TabTarget[] = t.forward ?? []): Tab {
+  return { ...targetOf(target), id: t.id, ...(back.length ? { back: back.slice(-HISTORY) } : {}), ...(forward.length ? { forward: forward.slice(-HISTORY) } : {}) };
 }
 
 /** The tab a group shows, if any. */
@@ -95,49 +116,69 @@ export function groupOrder(l: Layout): string[] {
 const withGroup = (l: Layout, g: Group): Layout => ({ ...l, groups: { ...l.groups, [g.id]: g } });
 
 /**
- * Open something in a group (the active one, if none is said): its tab shown where the group has one; else in place
- * of the group's preview tab when this opens as a preview too; else a new tab after the one shown. Opened to be kept,
- * a preview tab of the same thing is kept from then on.
+ * Open something in a group (the active one, if none is said; 0192): its tab shown where the group has one; else, in
+ * a tab of its own (`tab`, or a group showing none), after the one shown; else in place of what the tab shown shows,
+ * which it keeps to go back to (and forgets what was forward of it, as a browser does).
  */
-export function open(l: Layout, target: TabTarget, o: { group?: string; preview?: boolean } = {}): Layout {
+export function open(l: Layout, target: TabTarget, o: { group?: string; tab?: boolean } = {}): Layout {
   const gid = o.group && l.groups[o.group] ? o.group : l.active;
   const g = l.groups[gid]!;
   const has = g.tabs.find((t) => sameTarget(t, target));
-  if (has) {
-    const tabs = !o.preview && has.preview ? g.tabs.map((t) => (t === has ? keptTab(t) : t)) : g.tabs;
-    return { ...withGroup(l, { ...g, tabs, shown: has.id }), active: gid };
+  if (has) return { ...withGroup(l, { ...g, shown: has.id }), active: gid };
+  const shown = shownTab(g);
+  if (!o.tab && shown) {
+    const next = withTarget(shown, target, [...(shown.back ?? []), targetOf(shown)], []);
+    return { ...withGroup(l, { ...g, tabs: g.tabs.map((t) => (t === shown ? next : t)) }), active: gid };
   }
-  const tab: Tab = { ...target, id: newId('t'), ...(o.preview ? { preview: true } : {}) };
-  const preview = o.preview ? g.tabs.find((t) => t.preview) : undefined;
-  let tabs: Tab[];
-  if (preview) tabs = g.tabs.map((t) => (t === preview ? tab : t));
-  else {
-    const at = g.tabs.findIndex((t) => t.id === g.shown);
-    tabs = [...g.tabs.slice(0, at + 1), tab, ...g.tabs.slice(at + 1)];
-  }
+  const tab: Tab = { ...targetOf(target), id: newId('t') };
+  const at = g.tabs.findIndex((t) => t.id === g.shown);
+  const tabs = [...g.tabs.slice(0, at + 1), tab, ...g.tabs.slice(at + 1)];
   return { ...withGroup(l, { ...g, tabs, shown: tab.id }), active: gid };
 }
 
-const keptTab = (t: Tab): Tab => {
-  const { preview: _preview, ...kept } = t;
-  return kept;
-};
+/**
+ * Open something beside (0192), as the app offers panes: in the pane after the active one (else the one before), where
+ * there is another (in place of what its tab shows, or a tab of its own with `tab`); else in a new pane at its right.
+ * Nothing said: that pane made the active one, else what the active one shows, again in a new one at its right.
+ */
+export function beside(l: Layout, target: TabTarget | null, o: { tab?: boolean } = {}): Layout {
+  const order = groupOrder(l);
+  const at = order.indexOf(l.active);
+  const other = order[at + 1] ?? order[at - 1];
+  if (other) return target ? open(l, target, { group: other, tab: o.tab }) : activate(l, other);
+  const shown = shownTab(l.groups[l.active]);
+  return split(l, l.active, 'right', target ?? (shown ? targetOf(shown) : null));
+}
 
-/** A tab made to show something else in its place (a folder in another of its views), keeping whether it is a preview. */
+/** Whether a tab has somewhere to go back to (-1) or forward to (1): somewhere `ok` says is still there. */
+export function canGo(t: Tab | null, dir: -1 | 1, ok: (target: TabTarget) => boolean = () => true): boolean {
+  return !!t && (dir < 0 ? t.back : t.forward)?.some(ok) === true;
+}
+
+/**
+ * Back (-1) or forward (1) in a group's tab shown: to the nearest place in its history `ok` says is still there (those
+ * passed over forgotten), what it showed kept to come back to.
+ */
+export function go(l: Layout, group: string, dir: -1 | 1, ok: (target: TabTarget) => boolean = () => true): Layout {
+  const g = l.groups[group];
+  const t = shownTab(g);
+  if (!g || !t) return l;
+  const from = [...((dir < 0 ? t.back : t.forward) ?? [])];
+  const to = [...((dir < 0 ? t.forward : t.back) ?? [])];
+  let next: TabTarget | undefined;
+  while ((next = from.pop()) && !ok(next));
+  if (!next) return l;
+  to.push(targetOf(t));
+  const moved = dir < 0 ? withTarget(t, next, from, to) : withTarget(t, next, to, from);
+  return { ...withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? moved : x)) }), active: group };
+}
+
+/** A tab made to show something else in its place (a folder in another of its views), its history as it was. */
 export function retarget(l: Layout, group: string, tab: string, target: TabTarget): Layout {
   const g = l.groups[group];
   const t = g?.tabs.find((x) => x.id === tab);
   if (!g || !t) return l;
-  const next = { ...target, id: t.id, ...(t.preview ? { preview: true } : {}) } as Tab;
-  return withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? next : x)) });
-}
-
-/** A tab kept: no longer a preview. */
-export function keep(l: Layout, group: string, tab: string): Layout {
-  const g = l.groups[group];
-  const t = g?.tabs.find((x) => x.id === tab);
-  if (!g || !t?.preview) return l;
-  return withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? keptTab(x) : x)) });
+  return withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? withTarget(t, target) : x)) });
 }
 
 /** A group made the active one, and a tab of it shown, if said. */
@@ -199,13 +240,14 @@ export function removeGroup(l: Layout, group: string): Layout {
 }
 
 /**
- * A new group beside one (on the side said), with a tab in it, made active. Beside it in its split where that
- * runs the same way (the group's share halved between them); else the group becomes a split of the two.
+ * A new group beside one (on the side said), with a tab in it (what it shows, without its history), made active.
+ * Beside it in its split where that runs the same way (the group's share halved between them); else the group becomes
+ * a split of the two.
  */
-export function split(l: Layout, group: string, side: Side, tab: TabTarget | Tab | null): Layout {
+export function split(l: Layout, group: string, side: Side, tab: TabTarget | null): Layout {
   if (!l.groups[group]) return l;
   const id = newId('g');
-  const t: Tab | null = tab ? { ...tab, id: newId('t'), ...('preview' in tab && tab.preview ? { preview: true } : {}) } : null;
+  const t: Tab | null = tab ? { ...targetOf(tab), id: newId('t') } : null;
   const fresh: Group = { id, tabs: t ? [t] : [], shown: t?.id ?? null };
   const dir: Split['dir'] = side === 'left' || side === 'right' ? 'row' : 'column';
   const before = side === 'left' || side === 'up';
@@ -262,8 +304,7 @@ export function moveToSide(l: Layout, from: string, tab: string, beside: string,
   if (!t || !l.groups[beside]) return l;
   // Its own group's only tab, beside itself: nothing to do.
   if (from === beside && l.groups[from]!.tabs.length === 1) return l;
-  const { id: _id, ...target } = t;
-  const next = split(l, beside, side, target);
+  const next = split(l, beside, side, t);
   const made = next.active;
   return { ...close(next, from, tab), active: made };
 }
@@ -289,36 +330,62 @@ export function shareBetween(sizes: number[], index: number, share: number): num
   return out;
 }
 
-/** Files moved or renamed (a file, or a folder and all in it): every tab of one, and every folder tab of one, follows (but those `skip` says). */
+/**
+ * Files moved or renamed (a file, or a folder and all in it): every tab of one, and every folder tab of one, follows
+ * (but those `skip` says), and so does each tab's history.
+ */
 export function renamed(l: Layout, from: string, to: string, skip?: (t: Tab) => boolean): Layout {
   const moved = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
   let changed = false;
+  const follow = <T extends TabTarget>(t: T): T => {
+    if (t.kind === 'page') return t;
+    if (t.kind === 'file') {
+      const p = moved(t.path);
+      if (p === t.path) return t;
+      changed = true;
+      return { ...t, path: p };
+    }
+    const folder = moved(t.folder);
+    const paths = t.paths?.map(moved);
+    if (folder === t.folder && (!paths || paths.every((p, i) => p === t.paths![i]))) return t;
+    changed = true;
+    return { ...t, folder, ...(paths ? { paths } : {}) };
+  };
   const groups: Record<string, Group> = {};
   for (const [id, g] of Object.entries(l.groups)) {
     const tabs = g.tabs.map((t) => {
-      if (skip?.(t)) return t;
-      if (t.kind === 'page') return t;
-      if (t.kind === 'file') {
-        const p = moved(t.path);
-        if (p === t.path) return t;
-        changed = true;
-        return { ...t, path: p };
-      }
-      const folder = moved(t.folder);
-      const paths = t.paths?.map(moved);
-      if (folder === t.folder && (!paths || paths.every((p, i) => p === t.paths![i]))) return t;
-      changed = true;
-      return { ...t, folder, ...(paths ? { paths } : {}) };
+      const back = t.back?.map(follow);
+      const forward = t.forward?.map(follow);
+      const now = skip?.(t) ? t : follow(t);
+      return { ...now, ...(back ? { back } : {}), ...(forward ? { forward } : {}) };
     });
     groups[id] = { ...g, tabs };
   }
   return changed ? { ...l, groups } : l;
 }
 
-/** Tabs closed where `gone` says so (a file deleted, a folder view no longer offered), as `close` closes them. */
-export function closeWhere(l: Layout, gone: (t: Tab) => boolean): Layout {
+/**
+ * Where `gone` says so (a file deleted, a folder view no longer offered): forgotten from every tab's history; a tab
+ * showing it goes back to where it was before, where there is somewhere, else it closes, as `close` closes it.
+ */
+export function closeWhere(l: Layout, gone: (t: TabTarget) => boolean): Layout {
   let next = l;
-  for (const g of Object.values(l.groups)) for (const t of g.tabs) if (gone(t)) next = close(next, g.id, t.id);
+  for (const g of Object.values(l.groups)) {
+    for (const t of g.tabs) {
+      const back = t.back?.filter((x) => !gone(x));
+      const forward = t.forward?.filter((x) => !gone(x));
+      const here = gone(t);
+      if (!here && back?.length === (t.back?.length ?? 0) && forward?.length === (t.forward?.length ?? 0)) continue;
+      const group = next.groups[g.id]!;
+      if (here && !back?.length) {
+        next = close(next, g.id, t.id);
+        continue;
+      }
+      const to = here ? back!.pop()! : null;
+      const kept = withTarget(t, to ?? t, back ?? [], forward ?? []);
+      next = withGroup(next, { ...group, tabs: group.tabs.map((x) => (x.id === t.id ? kept : x)) });
+    }
+  }
   return next;
 }
 
@@ -356,7 +423,17 @@ export function place(l: Layout): Placed {
   return out;
 }
 
-/** A layout read back from what was kept (JSON), or null where it is not one: every group in the tree, and only those. */
+/** Whether something kept is a target a tab can show. */
+const isTarget = (t: unknown): t is TabTarget => {
+  if (!t || typeof t !== 'object') return false;
+  const x = t as Record<string, unknown>;
+  return (x.kind === 'file' && typeof x.path === 'string') || (x.kind === 'folder' && typeof x.view === 'string' && typeof x.folder === 'string') || (x.kind === 'page' && typeof x.page === 'string' && 'arg' in x);
+};
+
+/**
+ * A layout read back from what was kept (JSON), or null where it is not one: every group in the tree, and only those.
+ * One kept before 0192 is read as it was, its preview tabs plain ones.
+ */
 export function parse(text: string | null): Layout | null {
   if (!text) return null;
   try {
@@ -371,7 +448,11 @@ export function parse(text: string | null): Layout | null {
     if (!ok(l.root) || seen.size !== Object.keys(l.groups).length || !l.groups[l.active]) return null;
     for (const g of Object.values(l.groups)) {
       if (!Array.isArray(g.tabs)) return null;
-      g.tabs = g.tabs.filter((t) => t && typeof t.id === 'string' && ((t.kind === 'file' && typeof t.path === 'string') || (t.kind === 'folder' && typeof t.view === 'string' && typeof t.folder === 'string') || (t.kind === 'page' && typeof t.page === 'string' && 'arg' in t)));
+      g.tabs = g.tabs.filter((t) => isTarget(t) && typeof t.id === 'string').map((t) => {
+        const back = Array.isArray(t.back) ? t.back.filter(isTarget).map(targetOf) : [];
+        const forward = Array.isArray(t.forward) ? t.forward.filter(isTarget).map(targetOf) : [];
+        return withTarget(t, t, back, forward);
+      });
       if (!g.tabs.some((t) => t.id === g.shown)) g.shown = g.tabs[0]?.id ?? null;
     }
     return l;

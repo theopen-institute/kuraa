@@ -4,47 +4,18 @@
 // documents named from their titles as the app names them, their images in
 // their own files folder (0109), each folder's order (.kuraa-order) and, where
 // it says something, what Compile keeps for it (.kuraa-compile.yml: 0093, 0106);
-// and a document's comments (Scrivener's), as the importing person's comments
-// on it (0082: their own file of annotations beside it).
+// a folder's own text as its index.md (0147) and Kuraa's own files it is given
+// (a set's .kuraa-set.yml: 0142, 0194); and a document's comments (Scrivener's),
+// as the importing person's comments on it (0082: their own file of annotations
+// beside it). The plan's types are the contract's, for other components' sources.
 import { stringify } from 'yaml';
 import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa/kernel';
-import { emptyCompile, writeCompile, type FolderCompile } from '@kuraa/compile/contract';
+import { emptyCompile, writeCompile } from '@kuraa/compile/contract';
 import type { NewFile } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa/annotations/contract';
+import type { Details, ImportedComment, PlannedDocument, PlannedFolder } from './contract.js';
 
-/** A document's details (0094), as its header keeps them. */
-export interface Details {
-  synopsis?: string;
-  label?: string;
-  status?: string;
-  keywords?: string[];
-}
-
-export interface PlannedDocument {
-  kind: 'document';
-  /** Its title, in its header and the tree; null: none (its folder's heading is its heading in a book), named by `name`. */
-  title: string | null;
-  /** What its file is named from where it has no title. */
-  name?: string;
-  details?: Details;
-  /** Its text (pandoc's Markdown), naming its images by the names in `media`. */
-  body: string;
-  media: { name: string; bytes: Uint8Array }[];
-  /** Comments on it (Scrivener's, imported). */
-  comments?: ImportedComment[];
-  /** Left out of Compile. */
-  leftOut?: boolean;
-}
-
-/** A comment to make on a document: on a passage (the words it quotes, and a little of what is around them), or on the whole document. */
-export interface ImportedComment {
-  /** Its text (Markdown). */
-  body: string;
-  /** Who wrote it, and when, as the project says (Scrivener 3 keeps them). */
-  author: string | null;
-  date: string | null;
-  quote: { exact: string; prefix: string; suffix: string } | null;
-}
+export type { Details, ImportedComment, Planned, PlannedDocument, PlannedFile, PlannedFolder } from './contract.js';
 
 /** Who imports: whose comments the imported ones are (their identity, their name); null where there is no one yet. */
 export interface Importer {
@@ -78,34 +49,21 @@ function commentItem(c: ImportedComment, docName: string, by: Importer, now: str
   };
 }
 
-export interface PlannedFile {
-  kind: 'file';
-  title: string;
-  /** With its dot: '.pdf'. */
-  extension: string;
-  bytes: Uint8Array;
-  leftOut?: boolean;
-}
+/** The header fields a plan writes itself, never taken from a document's other fields. */
+const OWN_FIELDS = new Set(['title', 'synopsis', 'label', 'status', 'keywords']);
 
-export interface PlannedFolder {
-  kind: 'folder';
-  title: string;
-  items: Planned[];
-  /** What Compile keeps for it (its title, author, target, numbering…), besides what is left out. */
-  compile?: Partial<FolderCompile>;
-  leftOut?: boolean;
-}
-
-export type Planned = PlannedDocument | PlannedFile | PlannedFolder;
-
-/** A document's file: its header (title and details) and its text. */
-export function documentText(title: string | null, details: Details | undefined, body: string): string {
+/** A document's file: its header (title, details and other fields) and its text. */
+export function documentText(title: string | null, details: Details | undefined, body: string, fields?: Record<string, unknown>): string {
   const header: Record<string, unknown> = {};
   if (title) header.title = title;
   if (details?.synopsis?.trim()) header.synopsis = details.synopsis.trim();
   if (details?.label?.trim()) header.label = details.label.trim();
   if (details?.status?.trim()) header.status = details.status.trim();
   if (details?.keywords?.length) header.keywords = details.keywords;
+  for (const [k, v] of Object.entries(fields ?? {})) {
+    if (v === undefined || v === null || (OWN_FIELDS.has(k) && k in header) || k === 'title') continue;
+    header[k] = v;
+  }
   const text = body.replace(/^\s+|\s+$/g, '');
   const head = Object.keys(header).length ? `---\n${stringify(header, { lineWidth: 0 })}---\n\n` : '';
   return `${head}${text}${text ? '\n' : ''}`;
@@ -121,6 +79,9 @@ const stemOf = (name: string) => {
   const dot = base.lastIndexOf('.');
   return dot > 0 ? base.slice(0, dot) : base;
 };
+const IMAGE = /^\.(png|jpe?g|gif|webp|svg|bmp|tiff?|avif|heic)$/;
+/** A folder's own Kuraa file a plan may give it: not its order or Compile's, which the plan writes. */
+const OWN_FILE = /^\.kuraa-[a-z][a-z0-9-]*\.(yml|yaml|json)$/;
 
 /** What a plan writes, and how much of each kind. */
 export interface Written {
@@ -132,6 +93,7 @@ export interface Written {
   documents: number;
   folders: number;
   images: number;
+  /** Other files: a research PDF, an attachment kept with a document. */
   others: number;
   /** Comments made, and those that could not be (no one to make them as yet). */
   comments: number;
@@ -147,11 +109,45 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
   const out: Written = { files: [], root: '', first: null, documents: 0, folders: 0, images: 0, others: 0, comments: 0, commentsLeft: 0 };
   const now = new Date().toISOString();
   const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
+  /** A document written at `file` (`name` within its folder). */
+  const document = (item: PlannedDocument, file: string, name: string) => {
+    // Its images and other files in its own files folder, named as they were (made unique), its text naming them there.
+    let body = item.body;
+    const used = new Set<string>();
+    for (const m of item.media) {
+      if (!body.includes(m.name)) continue;
+      const ext = extOf(m.name);
+      let stem = slugify(stemOf(m.name));
+      for (let n = 2; used.has(`${stem}${ext}`); n++) stem = `${slugify(stemOf(m.name))}-${n}`;
+      used.add(`${stem}${ext}`);
+      const at = `${filesFolderOf(file)}/${stem}${ext}`;
+      out.files.push({ path: at, bytes: m.bytes });
+      if (IMAGE.test(ext)) out.images++;
+      else out.others++;
+      body = body.split(m.name).join(`${filesFolderOf(name)}/${stem}${ext}`);
+    }
+    out.files.push({ path: file, text: documentText(item.title, item.details, body, item.header) });
+    out.documents++;
+    // Its comments: the importer's own file of annotations beside it.
+    if (item.comments?.length) {
+      if (by) {
+        const page = writePage(item.comments.map((c) => commentItem(c, name, by, now)), by.id);
+        if (page) out.files.push({ path: `${file}${SUFFIX}/@${by.id}${EXTENSION}`, text: page });
+        out.comments += item.comments.length;
+      } else out.commentsLeft += item.comments.length;
+    }
+    out.first ??= file;
+  };
   const folder = (f: PlannedFolder, parent: string, names: string[]): string => {
     const path = join(parent, folderName(f.title, names));
     out.folders++;
+    // Its own text first (0147): what opens first, and not among the names in its order.
     const here: string[] = [];
     const paths: string[] = [];
+    if (f.text) {
+      document(f.text, `${path}/index.md`, 'index.md');
+      paths.push(`${path}/index.md`);
+    }
     const leftOut: string[] = [];
     for (const item of f.items) {
       let name: string;
@@ -160,31 +156,7 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
       } else if (item.kind === 'document') {
         const file = pathForTitle(item.title ?? item.name ?? 'Untitled', '.md', `${path}/`, paths);
         name = file.slice(path.length + 1);
-        // Its images in its own files folder, named as they were (made unique), its text naming them there.
-        let body = item.body;
-        const used = new Set<string>();
-        for (const m of item.media) {
-          if (!body.includes(m.name)) continue;
-          const ext = extOf(m.name);
-          let stem = slugify(stemOf(m.name));
-          for (let n = 2; used.has(`${stem}${ext}`); n++) stem = `${slugify(stemOf(m.name))}-${n}`;
-          used.add(`${stem}${ext}`);
-          const at = `${filesFolderOf(file)}/${stem}${ext}`;
-          out.files.push({ path: at, bytes: m.bytes });
-          out.images++;
-          body = body.split(m.name).join(`${filesFolderOf(name)}/${stem}${ext}`);
-        }
-        out.files.push({ path: file, text: documentText(item.title, item.details, body) });
-        out.documents++;
-        // Its comments: the importer's own file of annotations beside it.
-        if (item.comments?.length) {
-          if (by) {
-            const page = writePage(item.comments.map((c) => commentItem(c, name, by, now)), by.id);
-            if (page) out.files.push({ path: `${file}${SUFFIX}/@${by.id}${EXTENSION}`, text: page });
-            out.comments += item.comments.length;
-          } else out.commentsLeft += item.comments.length;
-        }
-        out.first ??= file;
+        document(item, file, name);
       } else {
         const file = pathForTitle(item.title, item.extension, `${path}/`, paths);
         name = file.slice(path.length + 1);
@@ -199,8 +171,11 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
     if (here.length) out.files.push({ path: `${path}/.kuraa-order`, text: `# The order of this folder in Kuraa: one file or folder name per line; others follow, by name.\n${here.map((n) => `${n}\n`).join('')}` });
     const compile = writeCompile({ ...emptyCompile(path), ...f.compile, folder: path, exclude: leftOut });
     if (compile) out.files.push({ path: `${path}/.kuraa-compile.yml`, text: compile });
+    for (const o of f.own ?? []) {
+      if (OWN_FILE.test(o.name) && o.name !== '.kuraa-compile.yml') out.files.push({ path: `${path}/${o.name}`, text: o.text });
+    }
     // A folder with nothing in it still is one (git keeps no empty folder).
-    if (!f.items.length) out.files.push({ path: `${path}/.gitkeep`, text: '' });
+    if (!f.items.length && !f.text) out.files.push({ path: `${path}/.gitkeep`, text: '' });
     return path;
   };
   out.root = folder(root, into, taken);

@@ -355,6 +355,7 @@ export class Host {
   private linkSync: (() => void) | undefined;
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
+  private notebookSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -530,11 +531,14 @@ export class Host {
       // Loaded here, as the links are: it reaches the routes, which reach the host.
       const { watchDevices } = await import('./device-marks.js');
       this.deviceWatch = watchDevices(this);
+      // Notebooks linked into the workspace (0191), kept in step from the device.
+      const { startNotebookLinks } = await import('./device-links.js');
+      this.notebookSync = startNotebookLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
-    // The workspace's bibliography, where it is still at the top, moved into .kuraa (0192): after the peers start, so the commit is signed.
+    // The workspace's bibliography, where it is still at the top, moved into .kuraa (0195): after the peers start, so the commit is signed.
     void moveBibliography(this);
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
@@ -554,6 +558,7 @@ export class Host {
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();
+    this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -2509,7 +2514,7 @@ export class Host {
       }
       await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
-      // Again where the bibliography came back to the top (cited on a device of an older version: 0192).
+      // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
       if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
       // The files may have changed: everyone with something open reloads the list (and the workspace's name).
       for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
@@ -3101,6 +3106,37 @@ export class Host {
     return this.features.documentOf(path) ?? documentOfFiles(path);
   }
 
+  /**
+   * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
+   * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
+   * committed here. Call inside serial().
+   */
+  async replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+    const folder = filesFolderOf(doc);
+    const changed: string[] = [];
+    const keep = new Set(files.map((f) => `${folder}/${f.name}`));
+    for (const f of files) {
+      const path = `${folder}/${f.name}`;
+      const abs = this.resolvePath(path);
+      const now = await readFile(abs).catch(() => null);
+      if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
+      await mkdir(dirname(abs), { recursive: true });
+      await this.writeAtomic(abs, Buffer.from(f.data));
+      changed.push(path);
+    }
+    for (const path of await this.filesOfDocument(doc)) {
+      if (keep.has(path)) continue;
+      await rm(this.resolvePath(path, { link: 'self' }), { force: true });
+      changed.push(path);
+    }
+    return changed;
+  }
+
+  /** This host's person: their identity's ID, read now; null where there is none. */
+  async personId(): Promise<string | null> {
+    return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
+  }
+
   /** A document's own files (0109): those in its `.files` folder this device holds. */
   async filesOfDocument(doc: string): Promise<string[]> {
     const folder = `${filesFolderOf(doc)}/`;
@@ -3552,7 +3588,7 @@ export class Host {
         else for (const rec of this.records.values()) this.broadcast(rec, m);
       },
       roomOpen: (p) => [...this.records.values()].some((r) => r.path === p && !!this.relay && this.relay.isOpen(r.room)),
-      person: async () => (this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null),
+      person: () => this.personId(),
     };
   }
 

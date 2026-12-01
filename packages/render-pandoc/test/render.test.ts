@@ -115,7 +115,7 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect(asked).toContain('novel/art/pixel.png');
   });
 
-  it('reads the workspace’s own bibliography the host names (0192) with the header’s, whose file wins a key both hold', async () => {
+  it('reads the workspace’s own bibliography the host names (0195) with the header’s, whose file wins a key both hold', async () => {
     mkdirSync(join(ws, '.kuraa'), { recursive: true });
     writeFileSync(join(ws, '.kuraa', 'references.json'), JSON.stringify([
       { id: 'hall', type: 'book', title: 'Refuge', author: [{ family: 'Hall' }], issued: { 'date-parts': [[2017]] } },

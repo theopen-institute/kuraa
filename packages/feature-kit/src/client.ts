@@ -250,6 +250,33 @@ export interface LayoutContext extends FeatureClientContext {
 }
 
 /** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */
+/**
+ * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
+ * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`.
+ */
+export type OpenIn = 'here' | 'tab' | 'beside';
+
+/** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
+export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }): OpenIn {
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+  if (e.altKey) return 'beside';
+  return (mac ? e.metaKey : e.ctrlKey) ? 'tab' : 'here';
+}
+
+/**
+ * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
+ * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
+ */
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  /** Its keys, as key bindings write them, where it has some. */
+  keys?: string;
+  /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
+  group?: string;
+  run(): void;
+}
+
 export interface NavigationFile {
   path: string;
   /** Its type's id; null for a file the app does not open. */
@@ -308,7 +335,8 @@ export interface NavigationContext extends FeatureClientContext {
    * Returns how to stop.
    */
   onReveal(fn: (path: string, from?: string) => void): () => void;
-  open(path: string): void;
+  /** Open a file: in place of what the pane worked in shows, unless `in` says otherwise (0192; a core from before it opens it there). */
+  open(path: string, o?: { in?: OpenIn }): void;
   /** Open a file at its first conflict. */
   openConflicts(path: string): void;
   /** The pointer rests on a file (null: it left): it is got ready ahead, to open sooner. */
@@ -350,7 +378,7 @@ export interface NavigationContext extends FeatureClientContext {
    * shown, else the first there is). Whether it was: false where no
    * component gives a folder view.
    */
-  showFolder(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /**
    * Show several files and folders chosen (0150: a folder's ending in `/`) in
    * the main area, together, in a folder view that offers selections
@@ -358,7 +386,7 @@ export interface NavigationContext extends FeatureClientContext {
    * for a selection, else the first). Whether it was: false where none does.
    * Absent in a core from before it.
    */
-  showFiles?(paths: string[], view?: string): boolean;
+  showFiles?(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** The files and folders shown together in the main area, if they are (0150), for navigation to mark them. */
   shownFiles?(): string[] | null;
   /** The folder shown in the main area, if one is (0096), for navigation to mark it. */
@@ -420,8 +448,13 @@ export interface FeatureClientContext {
   pageAlone(): boolean;
   /** Be told when the page is alone, and when it is not any more. Returns how to stop. */
   onPageAlone(fn: (on: boolean) => void): () => void;
-  /** Open a file, at a range of its text (offsets in the file's text), if given. */
-  openFile(path: string, at?: { from: number; to: number }): void;
+  /**
+   * What can be done now, by name (0192): the core's own commands and every component's that may be used where the
+   * person is, for a list of them to choose from (Go to file's, after `>`). Absent in a core from before it.
+   */
+  commandList?(): PaletteCommand[];
+  /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */
+  openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /**
    * The workspace's files, as the file tree has them (0157): documents with their titles. Absent in a core from
    * before it.
@@ -454,14 +487,13 @@ export interface FeatureClientContext {
    * navigation's `showFolder` does (0142: a to-do list just made, from a
    * folder's menu). Whether it was. Not given by a core from before it.
    */
-  showFolder?(folder: string, view?: string): boolean;
+  showFolder?(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /**
    * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
-   * it was. Not given by a core from before it. A preview tab, as a file clicked in the file tree is, unless `keep`
-   * (0185: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
-   * shows it as a preview).
+   * it was. Not given by a core from before it. In place of what the pane worked in shows, as a file opened is (0192),
+   * unless `in` says otherwise; `keep` (0185, before 0192) is a tab of its own, as `in: 'tab'`.
    */
-  showPage?(page: string, arg: Json, o?: { keep?: boolean }): boolean;
+  showPage?(page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
   shownPage?(): { page: string; arg: Json } | null;
   /**
@@ -767,7 +799,8 @@ export interface DeviceOverview {
     notKept: number;
   }[];
   /** Notebooks in the Kuraa folder, to bring in; null where it brings in nothing. */
-  notebooks: { id: string; name: string; folder: string[] }[] | null;
+  /** Each with the document linked to it in this workspace (0191), if one is. */
+  notebooks: { id: string; name: string; folder: string[]; linked?: string | null }[] | null;
   /** What could not be read of it, in words. */
   problems: string[];
 }
@@ -838,6 +871,11 @@ export interface DeviceService {
   captures?(): Promise<CaptureView[]>;
   /** One brought in as a new document in `folder` ('' for the top level): its path. Absent in a core from before it. */
   take?(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
+  /**
+   * One brought in as a document linked to it (0191), kept in step from the device and read only in Kuraa: its path
+   * (the one linked to it already, if there is one). Absent in a core from before it.
+   */
+  link?(device: string, id: string, folder: string): Promise<{ path: string; already?: boolean }>;
   /**
    * Each device the host has, for the Devices view (0181): whose account it reaches here, the documents sent to it
    * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now. Absent in a
@@ -949,7 +987,7 @@ export interface ReferenceLinkView {
   at?: string;
 }
 
-/** The workspace's own bibliography (0192: `.kuraa/references.json`), where citing from a library puts entries. */
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 /** An entry of the workspace's bibliography cited from a library. */

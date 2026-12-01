@@ -1,4 +1,4 @@
-// The workspace's own bibliography moved into .kuraa (0192). Until then, citing
+// The workspace's own bibliography moved into .kuraa (0195). Until then, citing
 // from a reference library (0177) wrote its entries into references.json at the
 // workspace's top, shown among the documents, and named that file in the header
 // of each document that cited. Now the entries are in .kuraa/references.json,
@@ -57,7 +57,7 @@ export function withoutBibliography(fields: Record<string, unknown>, doc: string
 }
 
 /**
- * The workspace's top-level references.json, where it is Kuraa's, moved into .kuraa and named in no header (0192).
+ * The workspace's top-level references.json, where it is Kuraa's, moved into .kuraa and named in no header (0195).
  * Never throws: what stops it is logged, and everything is left as it was.
  */
 export async function moveBibliography(host: Host): Promise<void> {
@@ -100,7 +100,7 @@ export async function moveBibliography(host: Host): Promise<void> {
         }
         await host.dropRoom(TOP_BIBLIOGRAPHY);
         await rm(host.resolvePath(TOP_BIBLIOGRAPHY, { link: 'self' }), { force: true, maxRetries: 5 });
-        return host.commitPaths([TOP_BIBLIOGRAPHY, DEFAULT_BIBLIOGRAPHY, ...changed], `Move ${TOP_BIBLIOGRAPHY} into .kuraa, read with every document (0192)`);
+        return host.commitPaths([TOP_BIBLIOGRAPHY, DEFAULT_BIBLIOGRAPHY, ...changed], `Move ${TOP_BIBLIOGRAPHY} into .kuraa, read with every document (0195)`);
       };
       if (ownText === null) await host.makeFiles([{ path: DEFAULT_BIBLIOGRAPHY, abs: host.resolvePath(DEFAULT_BIBLIOGRAPHY), data: entriesText(merged) }], finish);
       else {

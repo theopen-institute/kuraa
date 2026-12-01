@@ -1,4 +1,4 @@
-// Components the host's owner names (--component; decision 0195): every kind, from a package or a folder laid
+// Components the host's owner names (--component; decision 0196): every kind, from a package or a folder laid
 // out as one, whose package.json says what it is in a `kuraa` field (its manifest), read before anything of it runs:
 //
 //   "kuraa": { "id": "acme.cloud", "host": "./dist/host.js", "client": "./dist/client.js",
@@ -10,7 +10,7 @@
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
 // (defineFeature), or a list of them. A component from elsewhere (a package not published as @kuraa/…) has ids
 // with its publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not
-// for it to take. Its `client` half is the page's to load (not yet: 0195, step 7).
+// for it to take. Its `client` half is the page's to load (not yet: 0196, step 7).
 //
 // A module named without a manifest is taken as before: a run component, its ids as it gives them.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
@@ -30,7 +30,7 @@ export interface ComponentManifest {
   host?: string;
   /** Its module for the page, relative to the package. */
   client?: string;
-  /** Its theme (0195, step 4): a JSON file of the page's colours and fonts, relative to the package. Data, never run. */
+  /** Its theme (0196, step 4): a JSON file of the page's colours and fonts, relative to the package. Data, never run. */
   theme?: string;
   /** The contracts it was written for, as `major.minor`: { feature: '2.0', run: '1.0' }. */
   contracts?: { [contract: string]: string };

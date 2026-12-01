@@ -114,7 +114,7 @@ describe('features in the client', () => {
     const later = { ...defineClientFeature({ id: 'later' }), apiVersion: 99 };
     const r = featureRelations([{ ...status('later', true), label: 'Later' }], { later });
     expect(r.get('later')!.otherVersion).toBe('99.0');
-    // A newer minor (0195): written for what this page does not have yet.
+    // A newer minor (0196): written for what this page does not have yet.
     const newer = { ...defineClientFeature({ id: 'newer' }), apiMinor: 99 };
     expect(featureRelations([{ ...status('newer', true), label: 'Newer' }], { newer }).get('newer')!.otherVersion).toBe(`${newer.apiVersion}.99`);
     // One with no minor at all is taken as written for .0, which every core of its major serves.

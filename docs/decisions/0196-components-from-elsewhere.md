@@ -1,4 +1,4 @@
-# 0195 · Components from elsewhere
+# 0196 · Components from elsewhere
 
 **Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of

@@ -19,7 +19,7 @@ export * from './storage.js';
 export interface ClientFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
   apiVersion: number;
-  /** The minor version of the contract it was written for (0195); stamped by defineClientFeature. Absent, 0. */
+  /** The minor version of the contract it was written for (0196); stamped by defineClientFeature. Absent, 0. */
   apiMinor?: number;
   /** The id of its host half. */
   id: string;

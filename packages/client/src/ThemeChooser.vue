@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You › Theme (0195, step 4): the app's colours and fonts, chosen in this browser for this person alone.
+// Settings › You › Theme (0196, step 4): the app's colours and fonts, chosen in this browser for this person alone.
 // The host's owner's themes (components) and this person's own, added from a file and kept in this browser. Every
 // theme is checked before it is shown or kept (themeProblem): one that is not data, or that would hide text or
 // warnings, is refused, saying why.

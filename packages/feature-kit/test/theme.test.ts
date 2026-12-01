@@ -1,4 +1,4 @@
-// Themes (docs/decisions/0195-components-from-elsewhere.md, step 4): checked before anything shows them.
+// Themes (docs/decisions/0196-components-from-elsewhere.md, step 4): checked before anything shows them.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

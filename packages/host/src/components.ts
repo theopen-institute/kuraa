@@ -29,7 +29,7 @@ function check(component: unknown, from: string): RunComponent {
   if (!p || typeof p !== 'object' || typeof p.apiVersion !== 'number') throw new Error(`${from} is not a Kuraa run component: it should export one made with defineRunComponent().`);
   const speaks = `${RUN_API_VERSION}.${RUN_API_MINOR}`;
   if (p.apiVersion !== RUN_API_VERSION) throw new Error(`${from} was written for version ${p.apiVersion} of the run component API; this host speaks version ${speaks}.`);
-  // A minor newer than this host's: written for what it does not have yet (0195).
+  // A minor newer than this host's: written for what it does not have yet (0196).
   const minor = p.apiMinor ?? 0;
   if (typeof minor !== 'number' || !Number.isInteger(minor) || minor < 0) throw new Error(`${from}: its apiMinor is a whole number from 0.`);
   if (minor > RUN_API_MINOR) throw new Error(`${from} was written for version ${RUN_API_VERSION}.${minor} of the run component API; this host speaks version ${speaks}: it needs a newer Kuraa.`);

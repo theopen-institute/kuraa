@@ -758,7 +758,7 @@ loaded with `--component <path>`.
 
 A component of any kind can also be a package (or a folder laid out as one) whose `package.json` says what it is
 in a `kuraa` field: its id, its module for the host, and the contracts it was written for
-([decision 0195](docs/decisions/0195-components-from-elsewhere.md)). The host module's default export is a run
+([decision 0196](docs/decisions/0196-components-from-elsewhere.md)). The host module's default export is a run
 component, a feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), or a list of them. A component
 from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are single words. An example:
 [a feature in a package](packages/host/test/fixtures/acme-cloud/).

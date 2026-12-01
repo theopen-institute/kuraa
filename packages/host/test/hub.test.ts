@@ -143,7 +143,7 @@ describe('a hub', () => {
     expect((await call(third, '/w/gone/api/tree')).status).toBe(503);
   });
 
-  it('gives every workspace the features of the components named by package (0195)', async () => {
+  it('gives every workspace the features of the components named by package (0196)', async () => {
     const dir = temp('kuraa-pkg-');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Ada');

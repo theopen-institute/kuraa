@@ -1,4 +1,4 @@
-// Themes (docs/decisions/0195-components-from-elsewhere.md, step 4): the first kind of component with no code, and
+// Themes (docs/decisions/0196-components-from-elsewhere.md, step 4): the first kind of component with no code, and
 // so safe to add. A theme is values for the page's own tokens, light and dark, and its fonts by name. It is checked
 // here before anything shows it: by the host for those its owner adds, and by the page for a person's own.
 //
@@ -10,7 +10,7 @@
 //
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
-/** The theme contract's version (0195): a manifest's `"contracts": { "theme": "1.0" }`. */
+/** The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.0" }`. */
 export const THEME_API_VERSION = 1;
 export const THEME_API_MINOR = 0;
 

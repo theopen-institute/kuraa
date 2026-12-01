@@ -96,7 +96,7 @@ export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
     error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
   }),
-  // A minor newer than this host's: written for what this host does not have yet (0195).
+  // A minor newer than this host's: written for what this host does not have yet (0196).
   apiMinor: z.number(minorIs).int(minorIs).min(0, minorIs).refine((v) => v <= FEATURE_API_MINOR, {
     error: (iss) => ` was written for version ${versionText(FEATURE_API_VERSION, Number(iss.input))} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: it needs a newer Kuraa.`,
   }).optional(),

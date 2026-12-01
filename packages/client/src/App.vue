@@ -1603,7 +1603,7 @@ function folderScrolled(group: string, e: Event) {
 const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
 /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
 let layoutOf: string | null = null;
-// The theme chosen in this browser (0195, step 4): shown at once, then one of the host's brought up to date.
+// The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
 watch(api, (a) => void startTheme(() => a.themes()), { immediate: true });
 watch(api, () => {
   const key = layoutKey();

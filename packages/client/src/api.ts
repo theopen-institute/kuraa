@@ -580,7 +580,7 @@ export class HostApi {
     return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
   }
   /** Search the workspace's text files, and open documents as they are now. */
-  /** The themes the host's owner added (0195, step 4), for each person to choose from. */
+  /** The themes the host's owner added (0196, step 4), for each person to choose from. */
   themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }

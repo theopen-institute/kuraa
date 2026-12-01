@@ -1041,12 +1041,12 @@ const peerRoutes: Route[] = [
 ];
 
 // Features (0082): how each stands for the workspace, turning one on or off for it (and its settings), and its own routes.
-/** A feature's id (FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0195) in a path. */
+/** A feature's id (FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196) in a path. */
 const FEATURE_IN_PATH = '([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)';
 const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status() })),
-  // The themes the host's owner added (0195, step 4), for everyone using it to choose from: data only, checked.
+  // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
   route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {

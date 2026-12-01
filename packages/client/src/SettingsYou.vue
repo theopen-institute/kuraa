@@ -55,7 +55,7 @@ defineExpose({ pending });
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave @save="(s) => emit('saveSettings', s)" />
     </section>
-    <!-- The app's colours and fonts, chosen here for this person alone (0195, step 4). -->
+    <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">
       <ThemeChooser :api="api" />
     </section>

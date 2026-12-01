@@ -1,5 +1,5 @@
 // Links between documents (docs/decisions/0182-links-between-documents.md): a
-// document carries a permanent id in its header (`document-id`), and a link
+// document carries a permanent id in its header (`kuraa-document-id`), and a link
 // names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`). Nothing in a link changes
 // when its document is renamed, retitled or moved, so no other document is ever
 // written for it.
@@ -13,9 +13,9 @@
 //                GET id?path=   the id a document carries now, or null
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
-//                GET bookmarks, POST bookmarks   the workspace's bookmarks (0204: `.kuraa-bookmarks.yml`), set whole
+//                GET bookmarks, POST bookmarks   the workspace's bookmarks (0209: `.kuraa-bookmarks.yml`), set whole
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
-import { ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
+import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
 import { LinksCache, linksTo } from './linked.js';
@@ -26,7 +26,7 @@ import { PROJECT_BOOKMARKS, readBookmarks, readBookmarksFile, writeBookmarksFile
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
 export { anchorNow, HeadingBook, headingsOf, pandocIdentifier, reworded, type Heading } from './headings.js';
-export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
+export { docHref, DOC_SCHEME, DOCUMENT_ID, ID_FIELD, idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
 const MAX_BYTES = 4_000_000;
@@ -88,7 +88,7 @@ export const linksFeature = defineFeature({
   label: S.label,
   description: S.description,
   onByDefault: true,
-  // The workspace's bookmarks (0204), the one file it writes.
+  // The workspace's bookmarks (0209), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
   open(ctx) {
     const ids = new DocumentIds();
@@ -156,7 +156,7 @@ export const linksFeature = defineFeature({
           const of = (l.twice[id] ?? (l.ids[id] ? [l.ids[id]] : [])).find((p) => p !== path);
           if (!of) continue;
           try {
-            await ctx.setHeader(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, idFields(newDocumentId()), { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }
@@ -186,7 +186,7 @@ export const linksFeature = defineFeature({
       }).then(async () => {
         for (const { path, of } of copies) {
           try {
-            await ctx.setHeader(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, idFields(newDocumentId()), { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }
@@ -225,7 +225,7 @@ export const linksFeature = defineFeature({
           return null;
         }
         if (own && !(own in ids.lookup().ids)) return null;
-        return { [ID_FIELD]: newDocumentId() };
+        return idFields(newDocumentId());
       },
       // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.
       renderLinks: async (of) => {
@@ -283,7 +283,7 @@ export const linksFeature = defineFeature({
           },
         },
         {
-          // The workspace's bookmarks (0204).
+          // The workspace's bookmarks (0209).
           method: 'GET',
           path: 'bookmarks',
           handle: async (): Promise<FeatureResponse> => ({ body: { bookmarks: readBookmarksFile(await ctx.read(PROJECT_BOOKMARKS)) } }),

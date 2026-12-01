@@ -1,4 +1,4 @@
-// The inspector's client half (0204): its panel, a column of its own at the
+// The inspector's client half (0209): its panel, a column of its own at the
 // right edge (the core's `inspector` place), open until closed and remembered
 // on the device; its point, `inspector.sections`, which components contribute
 // sections to; and its own sections: the document's notes and the workspace's

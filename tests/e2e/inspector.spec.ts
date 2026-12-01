@@ -1,4 +1,4 @@
-// The inspector (docs/decisions/0204-the-inspector.md): a column of its own beside
+// The inspector (docs/decisions/0209-the-inspector.md): a column of its own beside
 // the document, opened from the ⋯ menu, open as other documents are opened and
 // after a reload, until it is closed; its sections from the components: the
 // workspace's own fields (a choice, a checkbox's default shown, not written) into
@@ -67,7 +67,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId('bookmarks-add').fill('Boats');
     await page.getByTestId(`bookmarks-option:${b}`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
-    await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);
+    await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);
     await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.bookmarks-open').click();
     await expect(page.getByTestId('editor').first()).toContainText('Small ones.');
     // Open as another document is: its own details now.

@@ -141,7 +141,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
 .panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
-/* The inspector (0204): a narrow column of its own, last, beside whatever else is open. */
+/* The inspector (0209): a narrow column of its own, last, beside whatever else is open. */
 .panes.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) var(--inspector); }
 .panes.history-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px var(--inspector); }
 .panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(300px, 32%) var(--inspector); }
@@ -843,6 +843,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* What a host lets code do, to anyone but its owner (0201). */
 .host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
+/* Only on this device, beneath one of your settings (0201, step 2): quiet, and close to the field it is about. */
+.settings-form .only-here { margin-top: -4px; font-size: 0.85em; color: var(--muted); }
 .pref-check > input { margin: 3px 0 0; }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: 12.5px; }
 .pref-hint.flag, .pref-hint.warn, .pref-status.no { color: var(--warn); }
@@ -1043,7 +1045,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-embedded > .editor-scroll { flex: none; overflow: visible; }
 .editor-embedded .editor-mount { padding: 0 32px; }
 .editor-embedded .editor-mount-lines { padding: 0; }
-/* Compact (0204: a document's notes in the inspector): the panel's size of text, no page margins, no title line. */
+/* Compact (0209: a document's notes in the inspector): the panel's size of text, no page margins, no title line. */
 .editor-compact .editor-mount { padding: 6px 10px; }
 .editor-compact .prose { font-size: 14px; line-height: 1.5; }
 .editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }

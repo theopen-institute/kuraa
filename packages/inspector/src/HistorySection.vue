@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document's history at a glance (0204): when it was made and last changed, by
+// A document's history at a glance (0209): when it was made and last changed, by
 // whom, and how many versions it has, from the workspace's history; asked again
 // as the document is saved.
 import { computed, onBeforeUnmount, ref } from 'vue';

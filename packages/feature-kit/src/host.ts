@@ -41,6 +41,13 @@ export interface HostFeature {
    * of search.
    */
   companions?: string[];
+  /**
+   * What it writes into a workspace that a version of it from before would misread (0208), each by a name begun with
+   * its id and `:` (`sets:typed-columns`), lowercase words joined by `-`. Added to `.kuraa/format.json` while it is on;
+   * a host that finds there a name no component it has declares pauses saving until it is updated. A name is never
+   * taken back: a version that stops writing it still declares it, as it still reads what was written. @since 2.2
+   */
+  workspaceFormat?: string[];
   /** Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. */
   files?(settings: FeatureSettings): string[];
   /**
@@ -457,7 +464,7 @@ export interface FeatureSession {
    */
   compileFolder?(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
   /**
-   * Header fields for a document as it is made here (0182: its `document-id`),
+   * Header fields for a document as it is made here (0182: its `kuraa-document-id`),
    * by its path and its text as it is to be written: asked of every feature in
    * use, in turn, for each new document made with a header (New file, an
    * import, a split, a note copied in), and set in it, so they are in its first

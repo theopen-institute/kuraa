@@ -127,8 +127,8 @@ describe('planning a vault', async () => {
   });
 
   it('titles each note by its name or its title, keeping its properties and giving it an id', () => {
-    expect(header('My Vault/Daily/2024-01-05.md')).toEqual({ title: '2024-01-05', 'document-id': daily, tags: ['daily'] });
-    expect(header('My Vault/People/ada-countess-of-lovelace.md')).toEqual({ title: 'Ada, Countess of Lovelace', 'document-id': ada, aliases: ['Ada'] });
+    expect(header('My Vault/Daily/2024-01-05.md')).toEqual({ title: '2024-01-05', 'kuraa-document-id': daily, tags: ['daily'] });
+    expect(header('My Vault/People/ada-countess-of-lovelace.md')).toEqual({ title: 'Ada, Countess of Lovelace', 'kuraa-document-id': ada, aliases: ['Ada'] });
   });
 
   it('makes its text Kuraa’s', () => {

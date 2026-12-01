@@ -20,7 +20,7 @@ import { appendFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa/run-kit';
 import { headerOf, headerOptions } from './header.js';
-import { alignWordStyles, layOut } from './layout.js';
+import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { runTypst } from './typst.js';
 import { runPandoc } from './wasi.js';
@@ -50,7 +50,8 @@ const notAFile = (ref: string) => /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.starts
 export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, programs: { wasm: string; typst: { glue: string; module: string; fonts: string } | null }): Promise<RenderResult> {
   const deadline = Date.now() + ctx.timeLimitMs;
   const left = () => Math.max(1000, deadline - Date.now());
-  const ext = req.format;
+  // One of Kuraa's own formats, the only ones it renders to (its `formats`).
+  const ext = req.format as LayoutFormat;
   const work = join(ctx.scratch, 'work');
   const out = join(ctx.scratch, 'out');
   const logFile = join(ctx.scratch, 'render.log');

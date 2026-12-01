@@ -1,9 +1,9 @@
-# 0204 · The inspector
+# 0209 · The inspector
 
 **Status: built.** A column of its own beside the document, open until it is closed, made of sections
 that components give it: a new place for panels in the core (`inspector`), a new component that is the
 column (`@kuraa/inspector`, on by default) with an extension point of its own (`inspector.sections`), and
-sections from details, sets, words and links. **Feature contract 2.2.** Changes [0094](0094-word-counts-and-document-details.md)'s
+sections from details, sets, words and links. **Feature contract 2.3.** Changes [0094](0094-word-counts-and-document-details.md)'s
 Details panel (its fields are now sections of the inspector); does what 0094 and
 [0142](0142-document-sets.md) left for later: details beside a document in a column that stays, and a set's
 columns shown and edited with an open document.
@@ -76,7 +76,7 @@ They are **edited in the inspector with the core's own editor** (`mountEditor`, 
 them at once, saved and kept in the history as any document is. There is no file until notes are first
 written: the section offers *Write notes on this document…*, and the inspector's host half makes the file,
 empty, as the person's change (`POST notes`). A draft not yet a file (0097) has its notes once it is one.
-`mountEditor` takes `compact` for this (**@since 2.2**): smaller, no page margins, no title line.
+`mountEditor` takes `compact` for this (**@since 2.3**): smaller, no page margins, no title line.
 
 The workspace's notes are the same, in one file at its top: **`.kuraa-notes.md`**, hidden as every
 `.kuraa-` file is.
@@ -89,7 +89,7 @@ made from it, a choice's choices, a default), kept in details' workspace setting
 sets' own functions, which sets now offers others through a contract (`@kuraa/sets/contract`). As in a set,
 **a default is taken, never written**: shown faint until set; set, the field goes into the header as one edit
 everyone sees and that can be undone; × takes it out again. A field cannot be one Kuraa or a component keeps
-(`title`, the details', `target-words`, `document-id`, `bookmarks`). A document in a set shows the set's own
+(`title`, the details', `target-words`, or any `kuraa-` field, 0207). A document in a set shows the set's own
 columns too, in a section of sets', edited the same way (its columns from the history are shown, not edited).
 
 One editor of a value by its kind, `FieldInput.vue` in `@kuraa/feature-ui`, is used by both, so a kind of
@@ -110,8 +110,10 @@ document not given one (not this person's to change) is bookmarked by its path. 
 (the list `[[` shows) or a web address, typed in the section's field; opened by a click (⌘: a tab of its own;
 ⌥: beside, 0192).
 
-- **A document's** are in its own header (`bookmarks`), so bookmarking changes only that document (the owner's
-  rule in 0182). Not listed among the fields in Document settings (`ownHeaderFields`).
+- **A document's** are in its own header, `kuraa-bookmarks`, so bookmarking changes only that document (the
+  owner's rule in 0182). Named with `kuraa-` as Kuraa's own field ([0207](0207-metadata-across-formats-and-kuraas-own-fields.md)):
+  only Kuraa reads its `doc:` ids, and a writer's own `bookmarks` field is left alone (never read or written for
+  this). Not listed among the fields in Document settings (`ownHeaderFields`).
 - **The workspace's** are in one file, **`.kuraa-bookmarks.yml`**, a YAML list, which links' host half
   writes (its one declared file) and tells every page of when it changes.
 
@@ -119,11 +121,19 @@ document not given one (not this person's to change) is bookmarked by its path. 
 
 When the document was made and last changed, by whom, and how many versions it has, from the workspace's
 history: the core's per-document history, now given to components (`host.documents.history(path)`,
-**@since 2.2**), the same list the history panel shows. Asked again a moment after the document is saved.
+**@since 2.3**), the same list the history panel shows. Asked again a moment after the document is saved.
 
-## Feature contract 2.2
+## An older Kuraa
 
-Additions, so the major stays 2: the `inspector` panel place; `DocumentService.history(path)` and
+Nothing here is something an older Kuraa would misread ([0208](0208-what-a-kuraa-must-know.md)), so the
+workspace's format names nothing new: an unknown header field (`kuraa-bookmarks`) and unknown settings (`fields`,
+`keywordColours`) are kept as they are by an older Kuraa; the notes files are a document's own files (0109),
+moved and deleted with it since then; `.kuraa-notes.md` and `.kuraa-bookmarks.yml` are hidden as every `.kuraa-`
+file is.
+
+## Feature contract 2.3
+
+Additions, so the major stays 2 (2.2 was 0196 step 9's and 0208's, merged first): the `inspector` panel place; `DocumentService.history(path)` and
 `DocumentVersion`; `mountEditor`'s `compact` (`EmbedOptions`).
 
 ## Not yet

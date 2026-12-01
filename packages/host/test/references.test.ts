@@ -6,7 +6,7 @@
 // tests' own stands in for Zotero.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
@@ -187,7 +187,7 @@ describe('reference libraries on a host', () => {
     // Kept with the key: still off once a key is added again; nothing of it in the workspace.
     await post('/api/references/key', { source: 'refs', key: KEY });
     expect((await search('hal')).items).toHaveLength(1);
-    expect(existsSync(join(dir, '.kuraa'))).toBe(false);
+    expect(readdirSync(join(dir, '.kuraa'))).toEqual(['format.json']);
 
     await post('/api/references/library', { source: 'refs', library: 'lib/1', on: false });
     expect((await search('hal')).reason).toMatch(/switched off/);
@@ -337,7 +337,7 @@ describe('reference libraries on a host', () => {
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
     // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
-    expect(doc().replace(/linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nlinked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
+    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-zotero-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
@@ -442,7 +442,8 @@ describe('reference libraries on a host', () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });
     await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
-    // Linked on another computer: its header names the note, and nothing of it is kept here.
+    // Linked on another computer, by a Kuraa from before 0207: its header names the note by the field's name then
+    // (`zotero-note`), and nothing of it is kept here.
     writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020], here.\n`);
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'From the other computer');
@@ -479,13 +480,14 @@ describe('reference libraries on a host', () => {
 
       // Linked: its header names the note and who linked it, by name and identity.
       await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
-      expect(doc()).toContain(`zotero-note: ${NOTE}\nlinked-by: "Ana Lima"\nlinked-by-id: "${me.id}"\n`);
+      expect(doc()).toContain(`kuraa-zotero-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"\n`);
       expect(await link()).toMatchObject({ source: 'Refs', what: 'note', name: 'My Library', both: true, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
       expect(((await (await api('/api/outside-links')).json()) as { links: View[] }).links.map((l) => l.path)).toEqual(['reading-notes.md']);
       expect(await (await api('/api/outside-links?path=paper.md')).json()).toEqual({ link: null });
 
-      // Another person's link (as one synced from their computer): theirs to keep in step, not this one's.
-      writeFileSync(join(dir, 'reading-notes.md'), doc().replace(`linked-by: "Ana Lima"\nlinked-by-id: "${me.id}"`, 'linked-by: "Bo Chen"\nlinked-by-id: "Eother"'));
+      // Another person's link (as one synced from their computer, by a Kuraa from before 0207: who linked it by the
+      // fields' names then): theirs to keep in step, not this one's.
+      writeFileSync(join(dir, 'reading-notes.md'), doc().replace(`kuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"`, 'linked-by: "Bo Chen"\nlinked-by-id: "Eother"'));
       git(dir, 'commit', '-q', '-am', 'From Bo');
       Object.assign(NOTE_NOW, { text: '# Reading notes\n\nAs argued [@okafor2020].\n\nIn Zotero.\n', version: 10 });
       await post('/api/outside-links/sync', {});
@@ -516,7 +518,7 @@ describe('reference libraries on a host', () => {
     const r = await post('/api/references/note/link-document', { id: NOTE, path: 'paper.md', by: ANA });
     expect(r.status).toBe(200);
     const text = readFileSync(join(dir, 'paper.md'), 'utf8');
-    expect(text).toContain(`zotero-note: ${NOTE}`);
+    expect(text).toContain(`kuraa-zotero-note: ${NOTE}`);
     expect(text).toContain('As argued [@okafor2020].');
     expect(text).toMatch(/title: "?Reading notes"?/);
     expect(git(dir, 'log', '-2', '--format=%s')).toContain('Link paper.md to a note in Refs');

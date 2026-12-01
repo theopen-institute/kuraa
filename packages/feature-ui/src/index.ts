@@ -2,7 +2,7 @@
 // a file's icon, drawn as the core draws it (0023), framework-free here and as a
 // Vue component (`@kuraa/feature-ui/FileIcon.vue`), used by the client and by
 // components alike; a header field's value edited as its kind says
-// (`@kuraa/feature-ui/FieldInput.vue`, 0204: a checkbox, text, number, date,
+// (`@kuraa/feature-ui/FieldInput.vue`, 0209: a checkbox, text, number, date,
 // choice or tags); and the page's look a component may rely on, said here, as
 // it is part of the contract.
 //
@@ -27,6 +27,9 @@
 // sidebar's header, the file tree's rows): the client keeps no component's look
 // but these.
 import type { FileIcon } from '@kuraa/kernel';
+
+/** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
+export type { FileIcon };
 
 const SVG = 'http://www.w3.org/2000/svg';
 

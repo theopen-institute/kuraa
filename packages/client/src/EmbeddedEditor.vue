@@ -35,7 +35,7 @@ const props = defineProps<{
   onGone?: (to: string | null) => void;
   /** A link ⌘-clicked in it: the app's to follow. */
   onOpenLink?: (href: string) => void;
-  /** Smaller, with no page margins and no title line (0204: notes in the inspector). */
+  /** Smaller, with no page margins and no title line (0209: notes in the inspector). */
   compact?: boolean;
 }>();
 

@@ -20,9 +20,13 @@ const KITS = {
   'feature-kit': ['index', 'host', 'client', 'storage', 'theme'],
   'run-kit': ['index'],
   'editor-kit': ['index'],
+  // The look (step 11): Vue components among them, their declarations written by vue-tsc.
+  'feature-ui': ['index', 'FileIcon.vue', 'PdfView.vue'],
+  // The test kit (step 11): its own API alone (the host it carries is built in, its types none of the API's).
+  'component-test': ['index'],
 };
 /** What a kit may import in its declarations: what is published, and what its users have. */
-const PUBLISHED = [/^prosemirror-/, /^@kuraa\/(feature-kit|run-kit|editor-kit)(\/|$)/, /^node:/, /^which$/];
+const PUBLISHED = [/^prosemirror-/, /^@kuraa\/(feature-kit|run-kit|editor-kit|feature-ui)(\/|$)/, /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/];
 /** What is not published: its declarations taken in, from its package's source. */
 const UNPUBLISHED = { '@kuraa/kernel': 'kernel/src/index.d.ts', '@kuraa/format-text': 'format-text/src/index.d.ts' };
 
@@ -31,7 +35,8 @@ if (!KITS[kit]) throw new Error(`Which kit? One of ${Object.keys(KITS).join(', '
 
 const emitted = mkdtempSync(join(tmpdir(), 'kuraa-contract-types-'));
 try {
-  execFileSync(join(ROOT, 'node_modules/.bin/tsc'), [
+  // Vue's own compiler for a kit with Vue components (feature-ui), TypeScript's for the rest.
+  execFileSync(join(ROOT, 'node_modules/.bin', kit === 'feature-ui' ? 'vue-tsc' : 'tsc'), [
     '-p', join(ROOT, 'tsconfig.contracts.json'),
     '--declaration', '--emitDeclarationOnly', '--noEmit', 'false', '--outDir', emitted, '--rootDir', join(ROOT, 'packages'),
   ], { stdio: 'inherit' });

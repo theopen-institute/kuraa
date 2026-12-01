@@ -58,7 +58,7 @@ export function labelColour(label: string): string {
   return COLOURS[h % COLOURS.length]!;
 }
 
-/** A keyword's colour (0204): the one the workspace chose for it (any case), else always the same one for its name. */
+/** A keyword's colour (0209): the one the workspace chose for it (any case), else always the same one for its name. */
 export function keywordColourOf(keyword: string, chosen: Readonly<Record<string, string>>): string {
   const own = chosen[keyword] ?? Object.entries(chosen).find(([k]) => k.toLowerCase() === keyword.toLowerCase())?.[1];
   return own ?? labelColour(keyword);

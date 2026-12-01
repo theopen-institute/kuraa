@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Document details' settings for the workspace (0094, 0204), for everyone in it:
+// Document details' settings for the workspace (0094, 0209), for everyone in it:
 // its statuses; its own fields, every document's (a name, a kind, a choice's
 // choices, a default), kept as a set's properties are (0142); and the colours of
 // its keywords. Each saved as it is changed.
@@ -7,7 +7,7 @@ import { computed, ref } from 'vue';
 import type { FeatureClientContext, FeatureSettings } from '@kuraa/feature-kit/client';
 import { coerce, keyFor, PROPERTY_TYPES, type Property, type PropertyType } from '@kuraa/sets/contract';
 import { COLOURS, keywordColourOf } from './details.js';
-import { fieldsOf, keywordColours, statusesOf, used } from './store.js';
+import { fieldsOf, keywordColours, reservedField, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeatureClientContext }>();
@@ -50,13 +50,12 @@ function setKind(p: Property, type: PropertyType) {
 function setDefault(p: Property, text: string) {
   change(p, { default: text.trim() ? coerce(p.type === 'number' ? Number(text) : text, p.type) : null });
 }
-const RESERVED = ['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id', 'bookmarks'];
 const newName = ref('');
 function add() {
   const name = newName.value.trim();
   const key = keyFor(name);
   if (!key) return;
-  if (RESERVED.includes(key) || fields.value.some((f) => f.key === key)) {
+  if (reservedField(key) || fields.value.some((f) => f.key === key)) {
     ctx.notify(S.fieldTaken(key), 'warn');
     return;
   }

@@ -14,10 +14,10 @@ export function previewDocument(html: string): string {
 }
 
 /** What a rendered file is saved as: the document's file name, with the format's extension. */
-export function outputName(path: string, format: string): string {
+export function outputName(path: string, format: string, extension = `.${format}`): string {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');
-  return `${dot > 0 ? name.slice(0, dot) : name}.${format}`;
+  return `${dot > 0 ? name.slice(0, dot) : name}${extension}`;
 }
 
 /** Hand a file to the browser to save (the desktop app asks where, with a save dialog). */

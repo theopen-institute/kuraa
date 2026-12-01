@@ -1,5 +1,5 @@
-// Bookmarks (0204): documents and web pages kept to hand, a document's own (in
-// its header, `bookmarks`: only its own header changes) and the workspace's (one
+// Bookmarks (0209): documents and web pages kept to hand, a document's own (in
+// its header, `kuraa-bookmarks`, Kuraa's own field, 0207: only its own header changes) and the workspace's (one
 // file at its top, `.kuraa-bookmarks.yml`, hidden as every `.kuraa-` file is). A
 // document is bookmarked by its id (`doc:k7f3q2`, 0182), so a bookmark never
 // breaks as it is moved or renamed and never needs writing again; one that may
@@ -7,8 +7,8 @@
 import { parse, stringify } from 'yaml';
 import { DOC_SCHEME, DOCUMENT_ID } from './contract.js';
 
-/** The header field a document's bookmarks are kept in. */
-export const BOOKMARKS_FIELD = 'bookmarks';
+/** The header field a document's bookmarks are kept in: Kuraa's own (0207), so a writer's own `bookmarks` is never taken for it. */
+export const BOOKMARKS_FIELD = 'kuraa-bookmarks';
 /** The workspace's bookmarks. */
 export const PROJECT_BOOKMARKS = '.kuraa-bookmarks.yml';
 

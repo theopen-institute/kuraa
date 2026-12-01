@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The inspector (0204): the sections components contribute (`inspector.sections`)
+// The inspector (0209): the sections components contribute (`inspector.sections`)
 // and its own, one under another, each opened and shut by its heading and left so
 // on this device. A document's sections are drawn again for each document
 // opened; the workspace's stay as they are.

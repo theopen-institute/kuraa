@@ -72,13 +72,13 @@ export interface ClientFeature {
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /**
    * Header fields a past version restored keeps as the document has them now
-   * (0182: `document-id`, which links name the document by: a version from
+   * (0182: `kuraa-document-id`, which links name the document by: a version from
    * before it had one would take it away). A field the document does not have
    * now is restored as the version had it.
    */
   restoreKeeps?: string[];
   /**
-   * Header fields it keeps for itself (0182: `document-id`), not the writer's
+   * Header fields it keeps for itself (0182: `kuraa-document-id`), not the writer's
    * to fill in: not listed among a document's fields in Document settings
    * (its YAML shows them, as it shows all). Changing a field there leaves them
    * as they are.
@@ -557,9 +557,9 @@ export interface FeatureClientContext {
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
-   * has, of a type that opens; it throws otherwise. `compact` (0204: a document's
+   * has, of a type that opens; it throws otherwise. `compact` (0209: a document's
    * notes, in the inspector): smaller, with no page margins and no title line.
-   * (`compact` @since 2.2)
+   * (`compact` @since 2.3)
    */
   mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /**
@@ -574,7 +574,7 @@ export interface FeatureClientContext {
 export interface EmbedOptions {
   /** It was renamed (to this path) or deleted (null): its room is closed. */
   onGone?(to: string | null): void;
-  /** Smaller, with no page margins and no title line (0204: a document's notes, in a narrow column). @since 2.2 */
+  /** Smaller, with no page margins and no title line (0209: a document's notes, in a narrow column). @since 2.3 */
   compact?: boolean;
 }
 
@@ -716,8 +716,22 @@ export interface MatchTarget {
   caseSensitive: boolean;
 }
 
-/** A format a document renders to (the host's renders, 0041). */
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/**
+ * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
+ * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
+ */
+export type RenderFormat = string;
+
+/** A format as people see it and as its output is named (0196, step 9). @since 2.2 */
+export interface RenderFormatInfo {
+  id: RenderFormat;
+  /** What people call it: 'Word', 'Slides'. */
+  label: string;
+  /** Its output's file extension, with the dot: '.docx'. */
+  extension: string;
+  /** Its output's media type. */
+  mediaType: string;
+}
 
 /** A document's latest render in one format. */
 export interface RenderState {
@@ -737,8 +751,10 @@ export interface RenderState {
 }
 
 export interface RenderInfo {
-  /** Formats the document can be rendered to here; none if it cannot be. */
+  /** Formats the document can be rendered to here, Kuraa's own first; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9). @since 2.2 */
+  described: RenderFormatInfo[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
@@ -1088,13 +1104,13 @@ export interface DocumentService {
    */
   setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
   /**
-   * A document's versions, newest first, renames followed (0204: when it was made
-   * and last changed, and by whom), as its history has them. @since 2.2
+   * A document's versions, newest first, renames followed (0209: when it was made
+   * and last changed, and by whom), as its history has them. @since 2.3
    */
   history(path: string): Promise<DocumentVersion[]>;
 }
 
-/** A version of a document, in its history (DocumentService.history). @since 2.2 */
+/** A version of a document, in its history (DocumentService.history). @since 2.3 */
 export interface DocumentVersion {
   /** Its commit. */
   id: string;
@@ -1432,12 +1448,12 @@ export interface FeaturePanel {
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
    *
-   * - `inspector` (0204): a narrow column of its own at the page's right edge,
+   * - `inspector` (0209): a narrow column of its own at the page's right edge,
    *   beside the `side` panel, one at a time, under a heading of the client's;
    *   open until closed, whatever is opened, and remembered on the device (open
    *   again after a reload). A `workspace` one is shown with or without a
    *   document; its `path()`, `header()` and `onDocument` are the open one's.
-   *   @since 2.2
+   *   @since 2.3
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.

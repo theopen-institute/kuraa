@@ -6,7 +6,7 @@ import type { FeatureClientContext, FeaturePanelContext } from '@kuraa/feature-k
 import { liveWords, targetOf } from './count.js';
 import { soon as askAgainSoon } from './session.js';
 
-/** Where the words are counted: a panel's context, or the inspector's section's (0204). */
+/** Where the words are counted: a panel's context, or the inspector's section's (0209). */
 export type Counted = FeatureClientContext & Pick<FeaturePanelContext, 'view' | 'path' | 'header' | 'onDocument'>;
 
 export function useLiveWords(ctx: Counted) {

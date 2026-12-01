@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { nextTick, ref } from 'vue';
+import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
+import { fillable, useYou } from '../src/you.js';
+
+/** A hub keeping your settings as the host does (0205): `fill` only where none is set. */
+function fakeHub(kept: YouSettings | null) {
+  const calls: { change: YouSettings; fill: boolean }[] = [];
+  const state = { kept };
+  const hub = {
+    you: async () => state.kept,
+    changeYou: async (change: YouSettings, fill = false) => {
+      if (!state.kept) throw new ApiError(404, 'Your settings are not kept by this host');
+      calls.push({ change, fill });
+      for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
+      return { ...state.kept };
+    },
+  };
+  return { hub: hub as unknown as HubApi, calls, state };
+}
+
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await nextTick();
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+describe('your settings in the page (0205)', () => {
+  it('fills the store with only what was set here', () => {
+    expect(fillable({ name: '', email: 'a@b', color: '#30a46c', editorsOff: [] })).toEqual({ email: 'a@b', color: '#30a46c', editorsOff: [] });
+  });
+
+  it('takes the store’s settings, having filled in what it lacked, and sends each change made here', async () => {
+    const { hub, calls } = fakeHub({ name: 'Ada', color: '#30a46c' });
+    const applied: YouSettings[] = [];
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({ name: 'Old', color: '#e5484d', editorsOff: ['text'] }), apply: (s) => applied.push(s) });
+    await settle();
+    expect(calls[0]).toEqual({ change: { name: 'Old', color: '#e5484d', editorsOff: ['text'] }, fill: true });
+    expect(applied.at(-1)).toEqual({ name: 'Ada', color: '#30a46c', editorsOff: ['text'] });
+    expect(you.kept.value).toBe(true);
+    you.change({ color: '#0090ff' });
+    await settle();
+    expect(calls.at(-1)).toEqual({ change: { color: '#0090ff' }, fill: false });
+  });
+
+  it('applies what another computer changed when it asks again, and only a change', async () => {
+    const { hub, state } = fakeHub({ name: 'Ada' });
+    const applied: YouSettings[] = [];
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => applied.push(s) });
+    await settle();
+    await you.load();
+    expect(applied).toHaveLength(1);
+    state.kept = { name: 'Ada', color: '#8e4ec6' };
+    await you.load();
+    expect(applied.at(-1)).toEqual({ name: 'Ada', color: '#8e4ec6' });
+  });
+
+  it('keeps a setting Only on this device: applied over yours, never sent; off again, yours applies (0201, step 2)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c' });
+    let page: YouSettings = { name: 'Ada', color: '#30a46c' };
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: (s) => (page = s) });
+    await settle();
+    you.setHere('color', true);
+    expect(you.here.value).toEqual({ color: '#30a46c' });
+    // Changed here: kept here alone.
+    page = { ...page, color: '#e5484d' };
+    you.change({ color: '#e5484d', name: 'Ada L.' });
+    await settle();
+    expect(you.here.value).toEqual({ color: '#e5484d' });
+    expect(calls.at(-1)).toEqual({ change: { name: 'Ada L.' }, fill: false });
+    // Changed on another computer: this device's colour still wins here.
+    state.kept = { ...state.kept, color: '#0090ff' };
+    await you.load();
+    expect(page.color).toBe('#e5484d');
+    // Off: yours applies again.
+    you.setHere('color', false);
+    expect(page.color).toBe('#0090ff');
+    expect(you.here.value).toEqual({});
+  });
+
+  it('fills the store with nothing that is this device’s alone', async () => {
+    const { hub, calls } = fakeHub({});
+    let page: YouSettings = { color: '#e5484d' };
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => page, apply: () => undefined });
+    await settle();
+    you.setHere('color', true);
+    page = { color: '#e5484d', name: 'Ada' };
+    // Asked again with what this browser has (as after the hub changed): the colour is this device's alone.
+    await you.load(true);
+    expect(calls.at(-1)).toEqual({ change: { name: 'Ada' }, fill: true });
+  });
+
+  it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
+    const none = fakeHub(null);
+    const a = useYou({ hub: () => none.hub, owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });
+    await settle();
+    expect(a.kept.value).toBe(false);
+    a.change({ name: 'Bo' });
+    expect(none.calls).toEqual([]);
+
+    const owner = ref(false);
+    const other = fakeHub({ name: 'Ada' });
+    const b = useYou({ hub: () => other.hub, owner: () => owner.value, local: () => ({}), apply: () => undefined });
+    await settle();
+    expect(b.kept.value).toBe(false);
+    expect(other.calls).toEqual([]);
+  });
+});

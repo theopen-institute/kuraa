@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { readChecked, send } from './http.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
-import { bookName, MIME, RENDER_FORMATS, type RenderFormat } from './renders.js';
+import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
+import { STANDARD_FORMATS } from '@kuraa/run-kit';
 import type { Json } from '@kuraa/feature-kit';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -28,7 +29,8 @@ const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.rec
 /** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
 const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
 
-const Format = z.enum(RENDER_FORMATS as unknown as [RenderFormat, ...RenderFormat[]], { error: 'Not a format: html, docx, pdf or epub' });
+// Kuraa's own formats, or one a renderer here describes (0196, step 9): which a document renders to, its renderers say.
+const Format = z.string({ error: 'Not a format: html, docx, pdf, epub, or one a renderer here makes' }).regex(FORMAT_ID, { error: 'Not a format: html, docx, pdf, epub, or one a renderer here makes' });
 const formatOf = (v: unknown): RenderFormat => checked(Format, v);
 
 /** What a rendered page may do if opened on its own: show itself, nothing more (no scripts, no requests). */
@@ -50,11 +52,13 @@ export const renderRoutes: Route[] = [
     const format = formatOf(c.q.get('format'));
     const bytes = await c.host.renders.output(path, format);
     if (!bytes) throw new HttpError(404, 'Not rendered yet');
-    const name = `${path.endsWith('/') ? bookName(path) : basename(path).replace(/\.[^.]*$/, '')}.${format}`;
+    // Named and sent as its format says (0196, step 9): Kuraa's own, or as its renderer describes it.
+    const info = c.host.renders.formatInfo(path, format) ?? STANDARD_FORMATS.find((f) => f.id === format) ?? { extension: `.${format}`, mediaType: 'application/octet-stream' };
+    const name = `${path.endsWith('/') ? bookName(path) : basename(path).replace(/\.[^.]*$/, '')}${info.extension}`;
     c.res.writeHead(200, {
-      'content-type': MIME[format], 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      'content-type': info.mediaType, 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
-      ...(format === 'html' ? { 'content-security-policy': RENDER_CSP } : {}),
+      ...(/^text\/html\b/i.test(info.mediaType) ? { 'content-security-policy': RENDER_CSP } : {}),
     });
     c.res.end(bytes);
   }),

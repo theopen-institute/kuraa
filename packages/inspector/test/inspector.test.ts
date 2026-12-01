@@ -1,4 +1,4 @@
-// The inspector (0204): which sections it shows and in what order, and its host half making notes files.
+// The inspector (0209): which sections it shows and in what order, and its host half making notes files.
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa/kernel';
 import type { FeatureContext, FeatureRequest } from '@kuraa/feature-kit/host';

@@ -47,7 +47,7 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
-import { pathForTitle } from '@kuraa/kernel';
+import { pathForTitle, writingFields } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
 import { bringImages, keepLink, LINK_FIELD } from './reference-links.js';
 import { linkerFields, UNLINKED } from './outside-links.js';
@@ -547,7 +547,7 @@ export const referenceRoutes: Route[] = [
       const me = await host.personId();
       await host.serial(async () => {
         await host.requireWritable();
-        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id, ...UNLINKED, ...linkerFields(me, by) }))) return null;
+        if (!(await host.setHeader(path, { ...writingFields({ [LINK_FIELD]: r.note.id }), ...UNLINKED, ...linkerFields(me, by) }))) return null;
         return host.commitPaths([path], `Link ${path} to a new note in ${l.source.label}`, by && by.email ? [by] : []);
       });
       const keys = new Map((await citedIn(host)).map((c) => [c.id, c.key]));

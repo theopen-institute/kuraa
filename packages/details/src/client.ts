@@ -1,4 +1,4 @@
-// Document details' client half (0094, 0204): its parts of the inspector (a
+// Document details' client half (0094, 0209): its parts of the inspector (a
 // document's synopsis; its label, status and keywords, keywords as coloured
 // tags; the workspace's own fields), a label's colour by each document in the
 // file tree (its label and status said on pointing), and its settings: the

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A header field's value edited as its kind says (0204): a checkbox, a text, a
+// A header field's value edited as its kind says (0209): a checkbox, a text, a
 // number, a date, a choice among options, or tags; for the inspector's fields (a
 // workspace's own, a set's), so that every component edits a kind of value the
 // same way. A value not set but taken from a default is drawn faint (`imputed`),

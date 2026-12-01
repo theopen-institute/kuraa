@@ -4,7 +4,7 @@
 // /contract. Search (0203) reads a set's file with them, so that a document in a
 // set is searched by its properties as the set's list shows them: a property's
 // type, and its default where the document has no field; and each document's
-// history read as a set's columns from it are. The inspector's fields (0204) are
+// history read as a set's columns from it are. The inspector's fields (0209) are
 // the same kinds of field as a set's properties, read and made the same way.
 export { KEY, keyFor, nameFor, PROPERTY_TYPES, readProperty, readSet, setFolder, SET_FILE, type DocumentSet, type Property, type PropertyType, type Value } from './set.js';
 export { coerce, shown, valueOf, type FileHistory, type Stamp } from './values.js';

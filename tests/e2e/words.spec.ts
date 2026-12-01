@@ -1,7 +1,7 @@
 // Word counts and document details (docs/decisions/0094-word-counts-and-document-details.md):
 // the open document's words in its ⋯ menu, counted as it opens, and the
 // day's; a target for it set in the Words panel, kept in its header; its
-// details set in the inspector (0204), kept in its header, its label's colour by
+// details set in the inspector (0209), kept in its header, its label's colour by
 // it in the file tree; its folder's words in Compile, against a book target.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ test('words counted as typed, a document’s target and details kept in its head
   await expect(page.getByTestId('words-panel-count')).toHaveText('7 words');
   await expect.poll(() => readIn(path), { timeout: 10_000 }).toContain('target-words: 1000\n');
 
-  // Its details, in the inspector (the ⋯ menu, 0204): kept in its header; its label's colour by it in the tree.
+  // Its details, in the inspector (the ⋯ menu, 0209): kept in its header; its label's colour by it in the tree.
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-inspector').click();
   await expect(page.getByTestId('inspector')).toBeVisible();

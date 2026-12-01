@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Notes (0204): a document's (`chapter.md.files/notes.md`, its own file, 0109) or
+// Notes (0209): a document's (`chapter.md.files/notes.md`, its own file, 0109) or
 // the workspace's (`.kuraa-notes.md`), a document of its own edited live here
 // with the core's editor, as any document is, by everyone in it at once. Until
 // something is written there is no file: a line to click, which makes it.

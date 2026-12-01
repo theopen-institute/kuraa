@@ -6,8 +6,10 @@ shown as they are.
 
 The files in git are the source of truth. A host process holds the working tree, relays live edits
 between clients (Yjs over Hocuspocus), writes them back to the files, commits them with everyone
-who edited as a co-author, and merges changes made outside the app into the live session. A
-workspace stays an ordinary git repository that works with git, RStudio or any text editor.
+who edited as a co-author, and merges changes made outside the app into the live session. Every
+page of a workspace is told when its files change, whatever it shows, through a change feed beside
+the rooms ([0204](docs/decisions/0204-a-change-feed-for-every-page.md)). A workspace stays an
+ordinary git repository that works with git, RStudio or any text editor.
 
 This is the phase 0–1 prototype from the design doc. Deviations from that spec are recorded in
 [docs/decisions/](docs/decisions/).
@@ -92,6 +94,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
 | `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
+| `--without-components` | off | Start without components from elsewhere: neither those named with `--component` nor those in the Components folder (`components/` beside the settings, or in the desktop app's data), whose components are otherwise loaded as it starts, one that fails listed in Settings › Components rather than stopping it | Command line only |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
@@ -135,7 +138,7 @@ an item clicked shows it whole in the main area, its details, abstract, notes an
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
-entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](docs/decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under
@@ -227,7 +230,7 @@ Document details, a default shown faint until set); a set's columns, for a docum
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
 everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
 its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
-workspace's notes (`.kuraa-notes.md`) ([0204](docs/decisions/0204-the-inspector.md)).
+workspace's notes (`.kuraa-notes.md`) ([0209](docs/decisions/0209-the-inspector.md)).
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
@@ -693,6 +696,14 @@ with it **Account recovery** recovers your identity on any computer if its key i
 ([0066](docs/decisions/0066-permissions-without-a-centre.md)). From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
+
+**Your settings follow you** ([0205](docs/decisions/0205-your-settings-kept-in-step.md)): your name,
+email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
+`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
+browser, as before.
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with

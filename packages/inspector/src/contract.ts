@@ -1,4 +1,4 @@
-// The inspector's contract (docs/decisions/0204-the-inspector.md; 0146): what
+// The inspector's contract (docs/decisions/0209-the-inspector.md; 0146): what
 // other components may use of @kuraa/inspector. Its point, `inspector.sections`,
 // which a component contributes a section of the inspector to (its synopsis
 // and details, its words, its bookmarks); and where notes are kept. Types,
@@ -47,11 +47,11 @@ export interface InspectorSection {
   mount(element: HTMLElement, here: InspectorHere): () => void;
 }
 
-/** The inspector's sections (0204), version 1: a component contributes one with `contribute(SECTIONS, …)`. */
+/** The inspector's sections (0209), version 1: a component contributes one with `contribute(SECTIONS, …)`. */
 export const SECTIONS = extensionPoint<InspectorSection>('inspector.sections', 1);
 
-/** A document's notes (0204): a file of its own (0109), `chapter.md.files/notes.md`. */
+/** A document's notes (0209): a file of its own (0109), `chapter.md.files/notes.md`. */
 export const notesOf = (document: string): string => `${filesFolderOf(document)}/notes.md`;
 
-/** The workspace's notes (0204): one file at its top, hidden in the file tree as every `.kuraa-` file is. */
+/** The workspace's notes (0209): one file at its top, hidden in the file tree as every `.kuraa-` file is. */
 export const PROJECT_NOTES = '.kuraa-notes.md';

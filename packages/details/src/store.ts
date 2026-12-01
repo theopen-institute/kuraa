@@ -51,7 +51,7 @@ export function statusesOf(ctx: FeatureClientContext): string[] {
   return DEFAULT_STATUSES;
 }
 
-/** The colours the workspace chose for keywords (0204). */
+/** The colours the workspace chose for keywords (0209). */
 export function keywordColours(ctx: FeatureClientContext): Record<string, string> {
   try {
     return readKeywordColours(ctx.status().settings.keywordColours);
@@ -60,17 +60,18 @@ export function keywordColours(ctx: FeatureClientContext): Record<string, string
   }
 }
 
-/** The workspace's own fields (0204), every document's: kept as a set's properties are (0142), in its settings. */
+/** The workspace's own fields (0209), every document's: kept as a set's properties are (0142), in its settings. */
 export function fieldsOf(ctx: FeatureClientContext): Property[] {
   try {
     const v = ctx.status().settings.fields;
     if (!Array.isArray(v)) return [];
     const seen = new Set<string>();
-    return v.map(readProperty).filter((p): p is Property => !!p && !RESERVED.has(p.key) && !p.key.startsWith('file.') && !seen.has(p.key) && !!seen.add(p.key));
+    return v.map(readProperty).filter((p): p is Property => !!p && !reservedField(p.key) && !seen.has(p.key) && !!seen.add(p.key));
   } catch {
     return [];
   }
 }
 
-/** Header fields a workspace's field cannot be: the details' own, and those the core and other components keep. */
-const RESERVED = new Set(['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id', 'bookmarks']);
+/** Header fields a workspace's field cannot be: the details' own, and those the core and other components keep (any `kuraa-` one, 0207). */
+const RESERVED = new Set(['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id']);
+export const reservedField = (key: string): boolean => RESERVED.has(key) || key.startsWith('kuraa-') || key.startsWith('file.');

@@ -469,7 +469,7 @@ export interface FeatureFile {
   type: string;
   /** The name it is saved by, if it has one. */
   name?: string;
-  /** Only saved, never shown (a type the page does not show: a spreadsheet's data), by its name. */
+  /** Only saved, never shown (a type the page does not show: a spreadsheet's data), by its name. @since 2.12 */
   download?: boolean;
   /** Its size in bytes, where it is known before it is sent. */
   size?: number;

@@ -744,7 +744,7 @@ done, nothing changing for people; parts 1 and 2 built).
   `workspace.edit`, and has the routes the core had (`@kuraa/library`'s `references.ts`: `search`, `cite`,
   `collections`, `items`, `item`, `file`, `cited`, `cited/update`, `notes`, `note`), citing's helpers with them
   (`cite.ts`); the bibliography changed through `ctx.edit`, an item's file answered as a file (`download` for a
-  type the page does not show, the feature contract's `FeatureFile`). The core keeps what is the person's: their key,
+  type the page does not show: the feature contract 2.12). The core keeps what is the person's: their key,
   which libraries are on, bringing them up to date now (`/api/references`, `key`, `library`, `update`), and, until
   part 3, making a note from a document and copying one in, which the links between notes and documents need. The
   page's `references` service and the editor's @ ask the Library's routes; a feature's host half may import run-kit,

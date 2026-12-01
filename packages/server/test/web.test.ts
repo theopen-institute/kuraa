@@ -92,12 +92,18 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
   return { h, person, file };
 }
 
+/** The hash of the sign-in page's import map, as its own policy names it. */
+const AUTH_MAP_HASH = 'sha256-dGVzdGluZy10aGUtaW1wb3J0LW1hcC1oYXNoLTAxMjM=';
+
 /** A built web client, as small as will do: the app's page and the sign-in page. */
 function webClient(): string {
   const d = tmp('static');
   mkdirSync(join(d, 'assets'));
   writeFileSync(join(d, 'index.html'), '<!doctype html><html><head><title>Kuraa</title></head><body>app</body></html>');
-  writeFileSync(join(d, 'auth.html'), '<!doctype html><html><head><title>Sign in</title></head><body>sign in</body></html>');
+  // As the build makes it (0196, step 6): the import map first in the head, its hash in the page's own policy.
+  writeFileSync(join(d, 'auth.html'), `<!doctype html><html><head><script type="importmap">{"imports":{}}</script><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' '${AUTH_MAP_HASH}'; style-src 'self' 'unsafe-inline'" /><title>Sign in</title></head><body>sign in</body></html>`);
+  mkdirSync(join(d, 'shared'));
+  writeFileSync(join(d, 'shared', 'kuraa__feature-kit__storage.js'), 'export const shared = true;\n');
   return d;
 }
 
@@ -142,6 +148,18 @@ class Browser {
 }
 
 describe('a server’s web side (0170)', () => {
+  it('lets the sign-in page’s import map and shared modules load (0196, step 6)', async () => {
+    const s = await server();
+    const page = await fetch(`${s.origin}/auth/`, { headers: { accept: 'text/html', 'x-forwarded-for': '10.0.1.1' } });
+    expect(page.status).toBe(200);
+    // A browser holds the page to its own policy and to this one: both let its import map in.
+    expect(page.headers.get('content-security-policy')).toContain(`script-src 'self' '${AUTH_MAP_HASH}';`);
+    const shared = await fetch(`${s.origin}/auth/shared/kuraa__feature-kit__storage.js`, { headers: { 'x-forwarded-for': '10.0.1.1' } });
+    expect(shared.status).toBe(200);
+    expect(shared.headers.get('content-type')).toMatch(/javascript/);
+    expect(await shared.text()).toContain('export const shared');
+  });
+
   it('signs in someone with the Kuraa app, approved from it, to a seat holding what they read', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();

@@ -16,6 +16,8 @@
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer as createHttp, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
@@ -104,6 +106,8 @@ export class Web {
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
   private readonly sockets = new Set<Socket>();
+  /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
+  private readonly pageScripts = new Map<string, string>();
   private timer: NodeJS.Timeout | null = null;
   address: AddressInfo | null = null;
 
@@ -218,8 +222,9 @@ export class Web {
       return this.api(req, res, path.slice('/auth/api'.length), method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
-    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/.
-    if (path.startsWith('/auth/assets/')) {
+    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the
+    // page shares (0196, step 6) under /auth/shared/.
+    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/')) {
       req.url = (req.url ?? '').slice('/auth'.length);
       serveStaticFrom(this.o.staticDir, req, res);
       return;
@@ -243,10 +248,28 @@ export class Web {
 
   /** A page of the sign-in app, from the built client, with a policy of its own. */
   private page(req: IncomingMessage, res: ServerResponse, file: string): void {
-    res.setHeader('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    // The page's own import map (0196, step 6) is an inline script its policy lets in by its hash: this policy, sent
+    // as well, must let it in too (a browser holds a page to both), or the page's modules never load and it is empty.
+    res.setHeader('content-security-policy', `default-src 'self'; script-src 'self'${this.scriptsOf(file)}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
     res.setHeader('cache-control', 'no-store');
     req.url = file;
     serveStaticFrom(this.o.staticDir, req, res);
+  }
+
+  /** The hashes of inline scripts a built page's own policy names (` 'sha256-…'` each), or none where it cannot be read. */
+  private scriptsOf(file: string): string {
+    let kept = this.pageScripts.get(file);
+    if (kept === undefined) {
+      try {
+        const html = readFileSync(join(this.o.staticDir, file), 'utf8');
+        const policy = /script-src([^;"]*)/.exec(html)?.[1] ?? '';
+        kept = (policy.match(/'sha256-[A-Za-z0-9+/=]+'/g) ?? []).map((h) => ` ${h}`).join('');
+      } catch {
+        kept = '';
+      }
+      this.pageScripts.set(file, kept);
+    }
+    return kept;
   }
 
   // The sign-in API ----------------------------------------------------------

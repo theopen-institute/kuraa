@@ -234,3 +234,20 @@ export function withFontFiles(list: string, files: FontFile[] | undefined): stri
     return name && brought.has(name.toLowerCase()) ? ` "${fontFileFamily(files.find((f) => f.family.toLowerCase() === name.toLowerCase())!.family)}"` : raw;
   }).join(',').trim();
 }
+
+// ── Styles (0202, step 4): CSS of a host's owner's, full access, as code is. Not checked as a theme is, as nothing
+// in CSS can be made safe: added only by the host's owner, and shown only to those who choose it.
+
+/** The style contract's version: a manifest's `"contracts": { "style": "1.0" }`. What a style may rely on is the page's tokens alone (`var(--accent)`). */
+export const STYLE_API_VERSION = 1;
+export const STYLE_API_MINOR = 0;
+
+/** The largest style a host takes, in bytes. */
+export const STYLE_LIMIT = 512_000;
+
+/** A style the host offers: its component's id, and its name and description for people. */
+export interface NamedStyle {
+  id: string;
+  label: string;
+  description?: string;
+}

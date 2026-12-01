@@ -1049,6 +1049,14 @@ const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status(), missing: host.features.missing() })),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
   route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: (host.options.themes ?? []).map(({ id, theme }) => ({ id, theme })) })),
+  // The styles the host's owner added (0202, step 4): CSS, full access, shown only to those who choose one.
+  route('GET', '/api/styles', async ({ host, res }) => send(res, 200, { styles: (host.options.styles ?? []).map(({ id, label, description }) => ({ id, label, ...(description ? { description } : {}) })) })),
+  route('GET', /^\/api\/styles\/([a-z0-9.-]{1,90})$/, async ({ host, res, params }) => {
+    const style = host.options.styles?.find((s) => s.id === params[0]);
+    if (!style) throw new HttpError(404, 'No such style');
+    res.writeHead(200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-cache' });
+    res.end(style.css);
+  }),
   // A font one of them brings (0202, step 3), by its place in the theme's fontFiles: read and checked as the host started.
   route('GET', /^\/api\/themes\/([a-z0-9.-]{1,90})\/fonts\/(\d{1,2})$/, async ({ host, res, params }) => {
     const bytes = host.options.themes?.find((t) => t.id === params[0])?.fontBytes?.[Number(params[1])];

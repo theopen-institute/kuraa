@@ -10,7 +10,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
-export { loadComponents, manifestProblem, withComponents, type ComponentManifest, type LoadedComponents } from './component-packages.js';
+export { loadComponents, manifestProblem, withComponents, type ComponentManifest, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';

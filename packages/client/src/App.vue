@@ -57,6 +57,7 @@ import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
+import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
@@ -1617,6 +1618,8 @@ let layoutOf: string | null = null;
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
 // A host's theme's fonts (0202, step 3) from the host; one's own's are kept in this browser.
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
+// A host's style (0202, step 4), where this person chose one.
+watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));

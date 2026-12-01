@@ -21,7 +21,7 @@ describe('components named by package', () => {
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], styles: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);
@@ -35,6 +35,30 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-unreadable')])).rejects.toThrow(/The component .*acme-unreadable: its theme: its light "warn" \(#fbfaf8\) is too close to "bg"/);
     // The same theme named twice: refused.
     await expect(loadComponents([fixture('acme-sepia'), fixture('acme-sepia')])).rejects.toThrow(/Two components are the theme "acme\.sepia"/);
+  });
+
+  it('take a style as text, named by its label, no larger than a style may be (0202, step 4)', async () => {
+    const loaded = await loadComponents([fixture('acme-compact')]);
+    expect(loaded.styles).toEqual([{ id: 'acme.compact', label: 'Compact', description: 'Tighter lines and square corners.', css: expect.stringContaining('--doc-leading: 1.35') }]);
+    expect(loaded.themes).toEqual([]);
+    await expect(loadComponents([fixture('acme-compact'), fixture('acme-compact')])).rejects.toThrow(/Two components are the style "acme\.compact"/);
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-style-'));
+    try {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/huge', kuraa: { id: 'acme.huge', style: './style.css' } }));
+      writeFileSync(join(pkg, 'style.css'), 'a{}'.repeat(200_000));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its style is larger than a style may be \(512 KB\)/);
+      writeFileSync(join(pkg, 'style.css'), Buffer.from([0xff, 0xfe, 0x00]));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its style is not text/);
+      // No label: known by its id.
+      writeFileSync(join(pkg, 'style.css'), 'a { color: red }');
+      expect((await loadComponents([pkg])).styles).toEqual([{ id: 'acme.huge', label: 'acme.huge', css: 'a { color: red }' }]);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+    expect(manifestProblem({ id: 'acme.compact', style: './style.css', label: '' }, null)).toMatch(/its "label" is its name for people/);
+    expect(manifestProblem({ id: 'acme.compact', style: 3 }, null)).toMatch(/"style" is the path of a file/);
+    expect(manifestProblem({ id: 'acme.compact', style: './s.css', contracts: { style: '1.0' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.compact', style: './s.css', contracts: { style: '1.1' } }, null)).toMatch(/it needs a newer Kuraa/);
   });
 
   it('read the fonts a theme brings beside it, each checked to be a WOFF2 font (0202, step 3)', async () => {
@@ -136,5 +160,23 @@ describe('a feature from a package, on a host', () => {
     expect(new TextDecoder().decode(new Uint8Array(await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
     expect((await get('/api/themes/acme.fraktur/fonts/1')).status).toBe(404);
     expect((await get('/api/themes/acme.sepia/fonts/0')).status).toBe(404);
+  });
+
+  it('offers the styles of the components named, their CSS each asked for (0202, step 4)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-packages-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'T');
+    git('config', 'user.email', 't@example.org');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-compact')] } });
+    const get = (path: string) => fetch(`${running!.url}${path}`, { headers: { authorization: `Bearer ${running!.token}` } });
+    expect(await (await get('/api/styles')).json()).toEqual({ styles: [{ id: 'acme.compact', label: 'Compact', description: 'Tighter lines and square corners.' }] });
+    const css = await get('/api/styles/acme.compact');
+    expect(css.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(await css.text()).toContain('button { border-radius: 0; }');
+    expect((await get('/api/styles/acme.other')).status).toBe(404);
   });
 });

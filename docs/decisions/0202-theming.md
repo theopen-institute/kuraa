@@ -1,6 +1,6 @@
 # 0202 · Theming: themes made in the app, and more of the page themed
 
-**Status: going ahead; steps 1 to 3 built.** A person changes how Kuraa looks without writing a file by
+**Status: built (steps 1 to 4).** A person changes how Kuraa looks without writing a file by
 hand. [0196](0196-components-from-elsewhere.md) (step 4) made a theme data: checked values for the
 page's 26 colours, light and dark, and its 3 fonts by name, added by a host's owner as a package or
 by a person from a JSON file. This record goes on from there in four steps:
@@ -130,7 +130,7 @@ A theme 1.2 may name **font files** for its fonts: `"fontFiles": [{ "family": "L
   with a way to remove it. **Save as file…** writes a .zip where the theme brings fonts. A theme
   copied from a host's brings the host's fonts with it.
 
-### 4. Styles: CSS of one's own, full access (designed, not built)
+### 4. Styles: CSS of one's own, full access
 
 A **style** is a component whose manifest names a `style` (a CSS file). It is full access, as code is
 (0091, 0196): only the host's owner adds one (`--component`, or the desktop app's Components folder),
@@ -139,9 +139,20 @@ app's warnings and send what is shown elsewhere. It is not offered for a person 
 themselves (the owner: *"host-level css"*): shown only to them, a stylesheet of their own would risk
 only what they can see, but "paste this into your settings" is how such things are abused.
 
-- **Each person chooses** to show a host's style, in Settings › You beside the theme (off unless
-  chosen): a style the owner added does not change everyone's page unasked.
-- **Drawn after the page's own stylesheet and the theme**, so it may use the tokens (`var(--accent)`).
+- **The manifest**: `"style": "./style.css"`, with a `"label"` (its name for people, else its id) and
+  the package's `description`; the `style` contract (1.0) is the page's tokens. UTF-8 text, at most
+  512 KB, read as the host starts; a style that cannot be read stops it, saying why, as any component
+  does. Not otherwise checked: nothing in CSS can be made safe, which is why it is the owner's alone.
+- **Each person chooses** to show a host's style, in Settings › You under the theme (None unless
+  chosen): a style the owner added does not change everyone's page unasked. Chosen, it is said
+  beside it, in the warning colour, that it can change anything on the page.
+- **Said plainly in Settings › Host**, to the owner and to everyone else, under **Styles**: what each
+  can do, and that none is shown unless chosen.
+- **Drawn after the page's own stylesheet**, as a `<style>` of its own (the page's `style-src`
+  allows that; a host elsewhere is not `'self'`, so a `<link>` would not load), so it may use and set
+  the tokens (`var(--accent)`). A theme's values, set on the page itself, still win over a style's.
+- **Kept in this browser** with its CSS as it was, so the page opens in it at once; brought up to
+  date once the host has said what it offers, and let go where it no longer does.
 - **What a style may rely on**: the tokens alone are a contract. The page's class names are not, and
   a style that uses them may break with any release; Settings says so beside it.
 
@@ -151,7 +162,11 @@ only what they can see, but "paste this into your settings" is how such things a
 2. **Sizes**: a document's, as tokens; theme 1.1; the editor edits them (built, below).
 3. **Font files**: theme 1.2; the host serves a package's; a person's own from a .zip or the editor
    (built; what is decided above says how).
-4. **Styles**: the `style` kind in the manifest; Settings › Host and You; the full-access warning.
+4. **Styles**: the `style` kind in the manifest; Settings › Host and You; the full-access warning
+   (built; what is decided above says how).
+
+Each of 2 to 4 adds to a contract with a new minor (theme 1.1, 1.2; style 1.0), so a component written
+for one is refused by a Kuraa from before it, saying it needs a newer one.
 
 ## Built
 

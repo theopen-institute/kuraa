@@ -13,6 +13,7 @@ import { openSettings } from './settings.js';
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const SEPIA = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-sepia', import.meta.url));
 const FRAKTUR = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-fraktur', import.meta.url));
+const COMPACT = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-compact', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test.use({ colorScheme: 'light' });
@@ -26,7 +27,7 @@ async function withTheme(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA, FRAKTUR] } },
+    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA, FRAKTUR, COMPACT] } },
   });
   await hub.hub.create('Notes');
   return hub;
@@ -268,6 +269,58 @@ test('one’s own theme with a font (0202, step 3b): added in the editor, kept i
     const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
     await theme.getByTestId('theme-file').setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
     await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
+  } finally {
+    await hub.close();
+  }
+});
+
+/** A plain button's corners on the page, as drawn now: one put there to ask, then taken away. */
+const corners = (page: Page) => page.evaluate(() => {
+  const b = document.body.appendChild(document.createElement('button'));
+  const r = getComputedStyle(b).borderTopLeftRadius;
+  b.remove();
+  return r;
+});
+
+test('a host’s style (0202, step 4): shown only once chosen, said plainly to be full access, kept, and let go', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    // Not shown unasked.
+    expect(await corners(page)).toBe('6px');
+    expect(await token(page, '--doc-leading')).toBe('1.65');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-host').click();
+    await expect(page.getByTestId('host-styles')).toContainText('can change anything on the page');
+    await expect(page.getByTestId('host-style-acme.compact')).toHaveText('Compact');
+
+    await page.getByTestId('settings-tab-you').click();
+    const style = page.getByTestId('settings-style');
+    await expect(style.getByTestId('style-warning')).toBeHidden();
+    await style.getByTestId('style-choice').selectOption({ label: 'Compact' });
+    await expect(style.getByTestId('style-description')).toHaveText('Tighter lines and square corners.');
+    await expect(style.getByTestId('style-warning')).toContainText('can change anything on the page');
+    await expect.poll(() => corners(page)).toBe('0px');
+    expect(await token(page, '--doc-leading')).toBe('1.35');
+    // A theme's values win over a style's.
+    await page.getByTestId('theme-new').click();
+    await page.getByTestId('theme-editor-range-doc-leading').fill('2');
+    await expect.poll(() => token(page, '--doc-leading')).toBe('2');
+    await page.getByTestId('theme-editor-cancel').click();
+    await expect.poll(() => token(page, '--doc-leading')).toBe('1.35');
+
+    // Kept in this browser: there at once as the page opens.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    expect(await corners(page)).toBe('0px');
+
+    // None: gone.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await style.getByTestId('style-choice').selectOption({ label: 'None' });
+    await expect.poll(() => corners(page)).toBe('6px');
+    expect(await page.evaluate(() => document.getElementById('kuraa-host-style'))).toBeNull();
   } finally {
     await hub.close();
   }

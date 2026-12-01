@@ -21,6 +21,7 @@ import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
+import StyleChooser from './StyleChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
@@ -86,6 +87,8 @@ defineExpose({ pending });
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
+      <!-- A style the host's owner added (0202, step 4), where it offers one: CSS, full access. -->
+      <StyleChooser :api="api" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

@@ -1,5 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { HostTheme } from './component-packages.js';
+import type { HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -105,6 +105,11 @@ export interface HostOptions {
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
   themes?: HostTheme[];
+  /**
+   * Styles (0202, step 4): CSS from components the owner named, full access, as code is. Offered to everyone using
+   * the host, shown only to those who choose one in Settings › You.
+   */
+  styles?: HostStyle[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**

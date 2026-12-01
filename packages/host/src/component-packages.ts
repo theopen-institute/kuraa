@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
-import { FONT_FILE_LIMITS, isWoff2, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { FONT_FILE_LIMITS, isWoff2, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
 
 /** What a component's package.json says of it (its `kuraa` field). */
@@ -32,6 +32,13 @@ export interface ComponentManifest {
   client?: string;
   /** Its theme (0196, step 4): a JSON file of the page's colours and fonts, relative to the package. Data, never run. */
   theme?: string;
+  /**
+   * Its style (0202, step 4): a CSS file, relative to the package. Full access, as code is: it can change anything on
+   * the page. Shown only to those who choose it.
+   */
+  style?: string;
+  /** Its name for people, up to 60 characters: a style's, where it is chosen. */
+  label?: string;
   /** The contracts it was written for, as `major.minor`: { feature: '2.0', run: '1.0' }. */
   contracts?: { [contract: string]: string };
 }
@@ -45,6 +52,13 @@ export interface LoadedComponents {
   features: HostFeature[];
   /** Themes, each by its component's id. */
   themes: HostTheme[];
+  /** Styles (0202, step 4), each by its component's id. */
+  styles: HostStyle[];
+}
+
+/** A style as the host has it: its CSS, read as the host started. */
+export interface HostStyle extends NamedStyle {
+  css: string;
 }
 
 /** A theme as the host has it: and the bytes of the fonts it brings (0202, step 3), in its `fontFiles`' order, checked. */
@@ -57,6 +71,7 @@ const CONTRACTS: { [contract: string]: { major: number; minor: number; label: st
   feature: { major: FEATURE_API_VERSION, minor: FEATURE_API_MINOR, label: 'feature API' },
   run: { major: RUN_API_VERSION, minor: RUN_API_MINOR, label: 'run component API' },
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
+  style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
 };
 
 const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 'references', 'devices'] as const;
@@ -115,10 +130,11 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   if (!isObject(m)) return 'its "kuraa" field in package.json is not an object';
   if (typeof m.id !== 'string' || !FEATURE_ID.test(m.id)) return `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
   if (publisherOf(m.id) === null && !packageName?.startsWith('@kuraa/')) return `its id "${m.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${m.id})`;
-  for (const part of ['host', 'client', 'theme'] as const) {
+  for (const part of ['host', 'client', 'theme', 'style'] as const) {
     if (m[part] !== undefined && (typeof m[part] !== 'string' || !m[part])) return `its "${part}" is the path of a file in its package`;
   }
-  if (m.host === undefined && m.client === undefined && m.theme === undefined) return 'it names nothing it brings: "host", "client", "theme"';
+  if (m.host === undefined && m.client === undefined && m.theme === undefined && m.style === undefined) return 'it names nothing it brings: "host", "client", "theme", "style"';
+  if (m.label !== undefined && (typeof m.label !== 'string' || !m.label.trim() || m.label.length > 60)) return 'its "label" is its name for people, up to 60 characters';
   if (m.contracts !== undefined) {
     if (!isObject(m.contracts)) return 'its "contracts" are an object, each a version: { "feature": "2.0" }';
     for (const [name, version] of Object.entries(m.contracts)) {
@@ -179,6 +195,22 @@ async function themeFile(spec: string, dir: string, path: string): Promise<{ the
   return { theme, fontBytes };
 }
 
+/** A package's style, by its manifest (0202, step 4): CSS, as text, no larger than a style may be. */
+async function styleFile(spec: string, dir: string, path: string): Promise<string> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await readFile(inPackage(spec, dir, 'style', path));
+  } catch (e) {
+    throw new Error(`The component ${spec}: its style could not be read: ${(e as Error).message}`, { cause: e });
+  }
+  if (bytes.byteLength > STYLE_LIMIT) throw new Error(`The component ${spec}: its style is larger than a style may be (${STYLE_LIMIT / 1000} KB).`);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`The component ${spec}: its style is not text (UTF-8).`);
+  }
+}
+
 /** A package's host module, by its manifest: the module's default export (or the module), as a list. */
 async function hostModule(spec: string, dir: string, path: string): Promise<unknown[]> {
   const file = inPackage(spec, dir, 'host', path);
@@ -198,7 +230,7 @@ async function hostModule(spec: string, dir: string, path: string): Promise<unkn
  * be loaded or is not what it says: the host does not start with it.
  */
 export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = []): Promise<LoadedComponents> {
-  const out: LoadedComponents = { run: [], features: [], themes: [] };
+  const out: LoadedComponents = { run: [], features: [], themes: [], styles: [] };
   const take = (item: unknown, from: string) => {
     if (isObject(item) && isRun(item)) out.run.push(item as unknown as RunComponent);
     else if (isObject(item) && typeof item.id === 'string') out.features.push(item as unknown as HostFeature);
@@ -224,6 +256,11 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       if (out.themes.some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
       out.themes.push({ id: m.id, ...(await themeFile(entry, found.dir, m.theme)) });
     }
+    if (m.style) {
+      if (out.styles.some((t) => t.id === m.id)) throw new Error(`Two components are the style "${m.id}" (the second is ${entry}).`);
+      const description = typeof found.pkg.description === 'string' && found.pkg.description.length <= 200 ? found.pkg.description : undefined;
+      out.styles.push({ id: m.id, label: m.label?.trim() ?? m.id, ...(description ? { description } : {}), css: await styleFile(entry, found.dir, m.style) });
+    }
     if (!m.host) continue;
     const items = await hostModule(entry, found.dir, m.host);
     const publisher = publisherOf(m.id);
@@ -244,9 +281,9 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
  * Options with the components they name loaded: their run components in `run.components`, their features after
  * `features`, their themes after `themes`.
  */
-export async function withComponents<T extends { features?: HostFeature[]; themes?: HostTheme[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
+export async function withComponents<T extends { features?: HostFeature[]; themes?: HostTheme[]; styles?: HostStyle[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
   const named = o.run?.components;
   if (!named?.some((c) => typeof c === 'string')) return o;
   const loaded = await loadComponents(named);
-  return { ...o, features: [...(o.features ?? []), ...loaded.features], themes: [...(o.themes ?? []), ...loaded.themes], run: { ...o.run, components: loaded.run } };
+  return { ...o, features: [...(o.features ?? []), ...loaded.features], themes: [...(o.themes ?? []), ...loaded.themes], styles: [...(o.styles ?? []), ...loaded.styles], run: { ...o.run, components: loaded.run } };
 }

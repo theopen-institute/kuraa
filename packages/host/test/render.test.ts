@@ -151,7 +151,9 @@ describe('rendering documents', () => {
     // A format the renderer does not make, and a file nothing renders.
     expect((await render('notes.md', 'pdf')).state.message).toBe('This document cannot be rendered to pdf.');
     expect((await render('code.R')).state.message).toBe('Nothing on this host renders this kind of file.');
-    expect((await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'exe' }) })).status).toBe(400);
+    // A format nothing here makes (formats are open to renderers, 0196 step 9): refused as that; one not a format's id at all, as that.
+    expect((await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'exe' }) })).status).toBe(422);
+    expect((await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'EXE!' }) })).status).toBe(400);
   });
 
   it('stops a render that takes too long', async () => {

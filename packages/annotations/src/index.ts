@@ -193,6 +193,41 @@ export const annotationsFeature = defineFeature({
     return {
       routes: [
         {
+          // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by
+          // its id), or taken away (`remove`, an id), in your own file beside it, committed. Highlights, comments and
+          // replies; a document's are kept in its room, not here.
+          method: 'POST',
+          path: 'shown',
+          handle: ({ body, person }) => inTurn(async (): Promise<FeatureResponse> => {
+            const me = ctx.me();
+            if (!me) return { status: 409, body: { error: 'You have no identity here yet, so nothing of yours can be kept' } };
+            const b = (body ?? {}) as { path?: unknown; put?: unknown; remove?: unknown };
+            const path = typeof b.path === 'string' ? b.path : '';
+            if (!path || !(await ctx.list()).includes(path)) return { status: 404, body: { error: `No file ${path} here` } };
+            if (ctx.typeOf(path)) return { status: 400, body: { error: `${path} is a document: its annotations are kept as it is edited` } };
+            const file = ctx.companionOf(path);
+            const was = await ctx.read(file);
+            if (was !== null && !isPage(was)) return { status: 409, body: { error: `${file} is not a page of annotations as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost` } };
+            const items = new Map(readPage(was).map((i) => [String(i.id), i]));
+            if (typeof b.remove === 'string') items.delete(b.remove);
+            else if (b.put && typeof b.put === 'object' && !Array.isArray(b.put)) {
+              const item = b.put as Item;
+              const id = typeof item.id === 'string' && /^urn:uuid:[0-9a-f-]{36}$/.test(item.id) ? item.id : null;
+              const kind = kindOf(item);
+              if (!id || (kind !== 'highlight' && kind !== 'comment' && kind !== 'reply')) return { status: 400, body: { error: 'Not a highlight, comment or reply' } };
+              const about = aboutOf(item);
+              if (kind === 'reply' ? about?.kind !== 'annotation' : about?.kind !== 'passage') return { status: 400, body: { error: kind === 'reply' ? 'A reply answers a comment' : 'A highlight or a comment is on a passage' } };
+              // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
+              const target: Json = kind === 'reply' ? (item.target as Json) : { ...(item.target as Item), source: sourceOf(path) };
+              // Made now: modified as made (so not shown as edited); changed: modified now, made when it was.
+              const made = items.get(id)?.created ?? (typeof item.created === 'string' ? item.created : new Date().toISOString());
+              items.set(id, ownedBy({ ...item, target, created: made, modified: items.has(id) ? new Date().toISOString() : made }, me));
+            } else return { status: 400, body: { error: 'Say what to put or remove' } };
+            await ctx.write(file, items.size ? writePage([...items.values()], me) : null, { by: person });
+            return { body: { file, items: [...items.values()] as unknown as Json } };
+          }),
+        },
+        {
           // The codebook, and whether the workspace codes.
           method: 'GET',
           path: 'codebook',
@@ -278,7 +313,8 @@ export const annotationsFeature = defineFeature({
           },
         },
         {
-          // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds.
+          // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds; and
+          // every document coded with it as a whole (`whole`, first in its document).
           method: 'GET',
           path: 'retrieve',
           async handle({ query }): Promise<FeatureResponse> {
@@ -292,12 +328,12 @@ export const annotationsFeature = defineFeature({
               if (!id || !codes.has(id)) continue;
               const about = aboutOf(c.item);
               const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
-              rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at });
+              rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document' });
             }
             rows.sort((a, b) => {
-              const x = a as { path: string; at: { from: number } | null };
-              const y = b as { path: string; at: { from: number } | null };
-              return x.path.localeCompare(y.path) || (x.at?.from ?? 0) - (y.at?.from ?? 0);
+              const x = a as { path: string; at: { from: number } | null; whole: boolean };
+              const y = b as { path: string; at: { from: number } | null; whole: boolean };
+              return x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0);
             });
             return { body: rows };
           },

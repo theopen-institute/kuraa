@@ -1,4 +1,4 @@
-// The theme editor's page half (0202): a theme made or changed, in Settings › You › Theme. The core keeps the themes
+// The theme editor's page half (0212): a theme made or changed, in Settings › You › Theme. The core keeps the themes
 // and shows the page in one; this only edits it, through the themes' context (ThemeEditorContext).
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';

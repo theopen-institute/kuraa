@@ -1,4 +1,4 @@
-# 0202 · Theming: themes made in the app, and more of the page themed
+# 0212 · Theming: themes made in the app, and more of the page themed
 
 **Status: built (steps 1 to 4).** A person changes how Kuraa looks without writing a file by
 hand. [0196](0196-components-from-elsewhere.md) (step 4) made a theme data: checked values for the
@@ -51,7 +51,7 @@ workspace's choice means nothing for a part of You, so it is not asked: the edit
 is offered wherever its client half is loaded and the person has not hidden it in Components (its row
 there, while a workspace is open; 0201's step 1b, when built, lists it under You alone).
 
-**The contract: a part of the theme chooser** (`ClientFeature.themeEditor`, feature contract 2.2): a
+**The contract: a part of the theme chooser** (`ClientFeature.themeEditor`, feature contract 2.7): a
 label and a `mount(element, ctx)`, given a context of its own (`ThemeEditorContext`), not a
 workspace's. The core keeps the themes; the component only edits one:
 
@@ -170,7 +170,7 @@ for one is refused by a Kuraa from before it, saying it needs a newer one.
 
 ## Built
 
-**Step 1: the theme editor** (`@kuraa/theme-editor`; the feature contract 2.2's `themeEditor`; the
+**Step 1: the theme editor** (`@kuraa/theme-editor`; the feature contract 2.7's `themeEditor`; the
 client's `theme.ts` and `ThemeChooser.vue`).
 
 - **Its parts**: `index.ts`, its host half, only so that the host lists it among the components (on by

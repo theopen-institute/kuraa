@@ -1,4 +1,4 @@
-// The theme editor's model (0202): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
+// The theme editor's model (0212): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
 import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa/feature-kit/theme';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
@@ -18,7 +18,7 @@ export interface Draft {
   dark: Partial<Colours>;
   fonts: Partial<Fonts>;
   sizes: Partial<Sizes>;
-  /** The fonts it brings as files (0202, step 3); their bytes are kept beside the draft, in the same order. */
+  /** The fonts it brings as files (0212, step 3); their bytes are kept beside the draft, in the same order. */
   fontFiles: FontFile[];
 }
 
@@ -27,7 +27,7 @@ const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 
 export const isColour = (v: string): boolean => COLOUR.test(v);
 export const isFont = (v: string): boolean => FONT.test(v);
-/** A size the page has, within its bounds (0202, step 2). */
+/** A size the page has, within its bounds (0212, step 2). */
 export const isSize = (k: string, n: unknown): n is number => Object.hasOwn(THEME_SIZES, k) && typeof n === 'number' && n >= THEME_SIZES[k as ThemeSize].least && n <= THEME_SIZES[k as ThemeSize].most;
 
 /** A theme to start from, as a draft: only what it gives, and only what the page has. */
@@ -75,7 +75,7 @@ export const themeText = (theme: Theme): string => `${JSON.stringify(theme, null
 const WEIGHTS: [RegExp, string][] = [[/variable|\bvf\b|\[wght/i, '100 900'], [/extra-?bold|ultra-?bold/i, '800'], [/semi-?bold|demi-?bold/i, '600'], [/black|heavy/i, '900'], [/bold/i, '700'], [/medium/i, '500'], [/extra-?light|ultra-?light/i, '200'], [/light/i, '300'], [/thin|hairline/i, '100']];
 
 /**
- * A font added from its file (0202, step 3): its family, weight and style as its name says them, as font files are
+ * A font added from its file (0212, step 3): its family, weight and style as its name says them, as font files are
  * named (`Literata-SemiBoldItalic.woff2`: Literata, 600, italic), and where it goes beside the theme (`fonts/…`),
  * a name none of `taken` has.
  */

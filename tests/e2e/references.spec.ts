@@ -20,7 +20,7 @@ import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
 import { tinyPdf } from './pdfs.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
-const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
+const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
 
 const KEY = 'good-key-1234';
 
@@ -354,7 +354,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   // Linked: a document of its own (beside the copy made before), its header naming the note; opened.
   await note.getByTestId('library-note-link').click();
   const file = join(dir, 'reading-notes-2.md');
-  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`zotero-note: ${NOTE_ID}`);
+  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-zotero-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
   // Said above it (0191): what it is linked to, both ways, by whom.
   const banner = page.getByTestId('outside-link');
@@ -440,7 +440,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect(win).toBeHidden();
   await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
   expect(ADDED_NOTES.at(-1)!.html).toContain('To be a note.');
-  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
+  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('kuraa-zotero-note: http://refs.test/items/NEW1');
 });
 
 test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {
@@ -541,7 +541,7 @@ test('the Library without a key, or with every library off, links to where that 
   await panel.getByTestId('references-on:lib/2').uncheck();
   await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('kind:references')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('tier:you')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');

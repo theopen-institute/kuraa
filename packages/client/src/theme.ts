@@ -1,4 +1,4 @@
-// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4; 0202): its colours, fonts and sizes,
+// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4; 0212): its colours, fonts and sizes,
 // chosen by each person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the
 // host's owner added (components, offered to everyone using the host) and their own, added here from a file or made in
 // a theme editor, which never leave this browser. A theme is data, checked (themeProblem) before it is shown or kept:
@@ -17,7 +17,7 @@ export interface ThemeChoice {
 }
 
 /**
- * What a theme editor starts from (0202): a theme, the person's own one it changes (null: one made anew), and the
+ * What a theme editor starts from (0212): a theme, the person's own one it changes (null: one made anew), and the
  * theme whose fonts it brings, wherever those are kept (null: none).
  */
 export interface EditStart {
@@ -47,7 +47,7 @@ export function ownThemes(): NamedTheme[] {
   return v.filter((t): t is NamedTheme => !!t && typeof (t as NamedTheme).id === 'string' && themeProblem((t as NamedTheme).theme) === null);
 }
 
-/** What is wrong with the fonts given for a theme (0202, step 3), or null: one for each of its font files, each a WOFF2 font within the limits. */
+/** What is wrong with the fonts given for a theme (0212, step 3), or null: one for each of its font files, each a WOFF2 font within the limits. */
 function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
   const files = theme.fontFiles ?? [];
   if (fonts.length !== files.length) return `it names ${files.length} font files, and ${fonts.length} came with it`;
@@ -92,7 +92,7 @@ const MOST_FILE = FONT_FILE_LIMITS.total + 1_000_000;
 
 /**
  * A theme added from a file: its JSON, or a .zip of it (`theme.json`, at the top or in one folder) with the fonts it
- * brings beside it (0202, step 3). Kept and chosen; else what is wrong with it, in words.
+ * brings beside it (0212, step 3). Kept and chosen; else what is wrong with it, in words.
  */
 export async function addOwnThemeFile(file: Blob & { name?: string }): Promise<NamedTheme | Refused> {
   if (file.size > MOST_FILE) return { problem: `it is larger than a theme with its fonts may be (${MOST_FILE / 1e6} MB)` };
@@ -150,7 +150,7 @@ export function chooseTheme(choice: ThemeChoice | null): void {
   applyTheme(choice);
 }
 
-// ── Fonts a theme brings (0202, step 3): loaded from their bytes, under the app's own name for each
+// ── Fonts a theme brings (0212, step 3): loaded from their bytes, under the app's own name for each
 // (fontFileFamily), so nothing is fetched from elsewhere and the interface's font is never one of them. Until a font
 // has loaded, the next in its list is drawn.
 
@@ -160,7 +160,7 @@ export type FontSource = (from: 'host' | 'own', id: string, n: number) => Promis
 let hostFonts: ((id: string, n: number) => Promise<ArrayBuffer>) | null = null;
 const fontSource: FontSource = (from, id, n) => (from === 'own' ? ownFont(id, n) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
 
-/** The fonts a theme brings, as their bytes, in its `fontFiles`' order: for a theme editor to start from (0202). */
+/** The fonts a theme brings, as their bytes, in its `fontFiles`' order: for a theme editor to start from (0212). */
 export async function fontsOf(choice: ThemeChoice): Promise<ArrayBuffer[]> {
   return Promise.all((choice.theme.fontFiles ?? []).map((_, n) => fontSource(choice.from, choice.id, n)));
 }
@@ -194,7 +194,7 @@ async function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayB
 }
 
 let shown: ThemeChoice | null = null;
-/** A theme being edited (0202), shown in place of the chosen one, in the scheme being edited, until it is left. */
+/** A theme being edited (0212), shown in place of the chosen one, in the scheme being edited, until it is left. */
 let previewing: { theme: Theme; scheme: 'light' | 'dark'; fonts: ArrayBuffer[] } | null = null;
 let set: string[] = [];
 let watching = false;
@@ -244,7 +244,7 @@ function previewable(theme: Theme): Theme {
 }
 
 /**
- * The page shown in a theme while it is edited (0202), in a scheme whatever the system's is: every token set, the
+ * The page shown in a theme while it is edited (0212), in a scheme whatever the system's is: every token set, the
  * app's own among them, and the fonts it brings loaded from the bytes given. Not refused for legibility, as it is being
  * made; but only colours, font names and sizes within bounds reach the page, each as one token's value. Null: the
  * theme chosen, again.

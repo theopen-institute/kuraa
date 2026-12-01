@@ -11,8 +11,8 @@
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
 /**
- * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0202, step 2): `sizes`, a
- * document's text size, line spacing and width. 1.2 (0202, step 3): `fontFiles`, fonts a theme brings for a document.
+ * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
+ * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
  */
 export const THEME_API_VERSION = 1;
 export const THEME_API_MINOR = 2;
@@ -35,7 +35,7 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
 export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
 
 /**
- * The page's sizes a theme may give (0202, step 2; theme 1.1), the same in light and dark: a document's text, in px;
+ * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px;
  * its line spacing, a multiple of the text's size; its width, in rem. Each between bounds it can be read in.
  */
 export const THEME_SIZES = {
@@ -63,7 +63,7 @@ export interface Theme {
 }
 
 /**
- * A font a theme brings as a file (0202, step 3), for a document's fonts alone (`serif`, `mono`), which name its
+ * A font a theme brings as a file (0212, step 3), for a document's fonts alone (`serif`, `mono`), which name its
  * family: WOFF2, beside the theme (in its package, or with it in a .zip). Loaded by the page from its bytes, under a
  * name of the app's own (`fontFileFamily`), so the interface's font, in which the app's own words and warnings are
  * drawn, is never one a theme brings: a font draws any letter as any shape.
@@ -145,7 +145,7 @@ export interface LegibilityCheck {
 
 /**
  * Every pair the legibility check compares in a scheme, as a theme makes its colours (the app's own for the rest):
- * for an editor to show as it goes (0202). `themeProblem` refuses a theme where one is not ok.
+ * for an editor to show as it goes (0212). `themeProblem` refuses a theme where one is not ok.
  */
 export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCheck[] {
   const c = coloursOf(theme, scheme);
@@ -235,7 +235,7 @@ export function withFontFiles(list: string, files: FontFile[] | undefined): stri
   }).join(',').trim();
 }
 
-// ── Styles (0202, step 4): CSS of a host's owner's, full access, as code is. Not checked as a theme is, as nothing
+// ── Styles (0212, step 4): CSS of a host's owner's, full access, as code is. Not checked as a theme is, as nothing
 // in CSS can be made safe: added only by the host's owner, and shown only to those who choose it.
 
 /** The style contract's version: a manifest's `"contracts": { "style": "1.0" }`. What a style may rely on is the page's tokens alone (`var(--accent)`). */

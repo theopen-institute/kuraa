@@ -1,4 +1,4 @@
-// A host's style (0202, step 4): CSS the host's owner added, full access, as code is. Each person chooses to show
+// A host's style (0212, step 4): CSS the host's owner added, full access, as code is. Each person chooses to show
 // one, in Settings › You, or none (the default): a style the owner added does not change anyone's page unasked. The
 // choice is kept in this browser with the style's CSS as it was (0173), so the page opens in it at once; brought up to
 // date once the host has said what it offers, and let go where it no longer offers it. Drawn after the page's own

@@ -3,7 +3,7 @@
 // The host's owner's themes (components) and this person's own, added from a file and kept in this browser. Every
 // theme is checked before it is shown or kept (themeProblem): one that is not data, or that would hide text or
 // warnings, is refused, saying why.
-// Components' theme editors (0202) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
+// Components' theme editors (0212) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
 // for a host's), each opening the editor in the chooser's place (SettingsYou).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';

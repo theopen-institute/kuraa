@@ -1,4 +1,4 @@
-// The theme editor's words (0202).
+// The theme editor's words (0212).
 import type { ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
 
 export const S = {

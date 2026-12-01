@@ -14,7 +14,7 @@ describe('themes', () => {
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, light[k]]))).toEqual(DEFAULT_COLOURS.light);
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, dark[k]]))).toEqual(DEFAULT_COLOURS.dark);
     expect({ font: light.font, serif: light.serif, mono: light.mono }).toEqual(DEFAULT_FONTS);
-    // Its sizes (0202): written with their units.
+    // Its sizes (0212): written with their units.
     expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
     // Every colour the page has in its :root is one a theme may give.
     expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS) && !(k in DEFAULT_SIZES)).sort()).toEqual([...THEME_COLOURS].sort());
@@ -50,7 +50,7 @@ describe('themes', () => {
   });
 });
 
-describe('sizes (0202, theme 1.1)', () => {
+describe('sizes (0212, theme 1.1)', () => {
   it('take a document’s text size, line spacing and width, set with their units in either scheme', () => {
     const theme = { label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8, 'doc-width': 38 } };
     expect(themeProblem(theme)).toBeNull();
@@ -68,7 +68,7 @@ describe('sizes (0202, theme 1.1)', () => {
   });
 });
 
-describe('font files (0202, theme 1.2)', () => {
+describe('font files (0212, theme 1.2)', () => {
   const literata = { label: 'Literary', fonts: { serif: "Literata, 'Iowan Old Style', serif" }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2', weight: '200 900' }, { family: 'Literata', file: 'fonts/Literata-Italic.woff2', style: 'italic' as const }] };
 
   it('take fonts a document’s fonts name, and name them as the page loads them', () => {
@@ -101,7 +101,7 @@ describe('font files (0202, theme 1.2)', () => {
   });
 });
 
-describe('legibility (0202)', () => {
+describe('legibility (0212)', () => {
   it('lists every pair it compares, the app’s own all readable', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const checks = legibility({ label: 'X' }, scheme);

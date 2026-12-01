@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
+import { buildHostShared, sharedExternal, writeHostEntry } from './host-shared.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const NATIVE = ['sodium-native', 'udx-native'];
@@ -68,14 +69,16 @@ const nativeAddons = {
 
 await build({
   entryPoints: [join(ROOT, 'packages/server/src/release.ts')],
-  outfile: join(dir, 'kuraa-host.mjs'),
+  // Started by kuraa-host.mjs, which first gives it and components the modules they share (0196: host-shared.mjs).
+  outfile: join(dir, 'kuraa-host-main.mjs'),
   bundle: true,
   platform: 'node',
   target: 'node24',
   format: 'esm',
   sourcemap: 'linked',
   logLevel: 'warning',
-  plugins: [nativeAddons],
+  // The modules it shares with components (0196), each by its exact name: left out, given by kuraa-host.mjs.
+  plugins: [nativeAddons, sharedExternal],
   define: { __KURAA_SERVER__: JSON.stringify({ version, repo: gh ? gh[1] : null, publicKey }) },
   // CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect.
   banner: {
@@ -89,6 +92,8 @@ await build({
     ].join('\n'),
   },
 });
+await buildHostShared(dir);
+writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');
 for (const pkg of NATIVE) {
   for (const p of PLATFORMS) {
     const addon = join(packageDir(pkg), 'prebuilds', p, `${pkg}.node`);

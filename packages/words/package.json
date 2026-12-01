@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "vue": "^3.5.45"

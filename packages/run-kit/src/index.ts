@@ -36,9 +36,17 @@
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';
 import type { Readable, Writable } from 'node:stream';
-import type { ChunkOutput } from '@kuraa/session/model';
 
-export type { ChunkOutput };
+/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
+export type ChunkOutput =
+  | { type: 'text'; text: string }
+  | { type: 'message'; text: string }
+  | { type: 'warning'; text: string }
+  | { type: 'error'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'image'; mime: string; data: string; width: number; height: number }
+  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
+
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
 export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';
@@ -50,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 1;
+export const RUN_API_MINOR = 2;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -312,7 +320,30 @@ export interface Engine {
 // Like a run, a render's processes start through the environment, with the
 // workspace read-only and no network, whatever the workspace asks for.
 
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own (`STANDARD_FORMATS`: 'html', 'docx', 'pdf',
+ * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`).
+ */
+export type RenderFormat = string;
+
+/** A format as people see it and as its output is named and sent (0196, step 9). @since 1.2 */
+export interface RenderFormatInfo {
+  id: RenderFormat;
+  /** What people call it: 'Word', 'Slides'. */
+  label: string;
+  /** Its output's file extension, with the dot: '.docx'. */
+  extension: string;
+  /** Its output's media type: 'application/pdf'. One that is HTML is shown, opened alone, with nothing it may run. */
+  mediaType: string;
+}
+
+/** Kuraa's own formats: their names and their outputs'. @since 1.2 */
+export const STANDARD_FORMATS: readonly RenderFormatInfo[] = [
+  { id: 'html', label: 'HTML', extension: '.html', mediaType: 'text/html; charset=utf-8' },
+  { id: 'docx', label: 'Word', extension: '.docx', mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+  { id: 'pdf', label: 'PDF', extension: '.pdf', mediaType: 'application/pdf' },
+  { id: 'epub', label: 'EPUB', extension: '.epub', mediaType: 'application/epub+zip' },
+];
 
 export interface RenderContext extends ComponentContext {
   /**
@@ -488,7 +519,10 @@ export interface Renderer {
   label: string;
   /** File extensions it renders, lower case, with the dot: ['.md']. */
   extensions: string[];
+  /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  describes?: RenderFormatInfo[];
   /** Why it cannot render to a format here (a program it needs is not on this computer), or null. */
   unavailable(format: RenderFormat): Promise<string | null>;
   /** Why this render is better made where code runs (a PDF asking for LaTeX), or null. */
@@ -598,7 +632,10 @@ export interface RendererContext {
 export interface DocumentRenderer {
   /** File extensions it renders, lower case, with the dot: ['.rmd', '.md']. */
   extensions: string[];
+  /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  describes?: RenderFormatInfo[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 

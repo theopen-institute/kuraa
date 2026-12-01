@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The theme editor (0202): a theme's name, its colours for light and for dark, grouped as people think of them, and
+// The theme editor (0212): a theme's name, its colours for light and for dark, grouped as people think of them, and
 // its fonts by name; the app shown in it as it is made (ctx.preview), in the scheme being edited; whether every pair
 // the legibility check compares is readable, as it goes. Kept as one of the person's own (ctx.save, checked again by
 // the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
@@ -18,7 +18,7 @@ const systemDark = typeof matchMedia === 'function' && matchMedia('(prefers-colo
 const scheme = ref<'light' | 'dark'>(Object.keys(draft.dark).length && !Object.keys(draft.light).length ? 'dark' : Object.keys(draft.light).length && !Object.keys(draft.dark).length ? 'light' : systemDark ? 'dark' : 'light');
 
 const theme = computed(() => themeOf(draft));
-/** The bytes of the fonts it brings, in its fontFiles' order (0202, step 3): had from where its start is kept, or added here. */
+/** The bytes of the fonts it brings, in its fontFiles' order (0212, step 3): had from where its start is kept, or added here. */
 const fontBytes = shallowRef<ArrayBuffer[]>([]);
 const fontsMissing = ref(false);
 const fontsReady = ref(!draft.fontFiles.length);
@@ -67,7 +67,7 @@ function setFont(f: ThemeFont, v: string) {
   else delete draft.fonts[f];
 }
 
-// ── Fonts it brings (0202, step 3): for a document's text or its code, never the app's own; each added first in that
+// ── Fonts it brings (0212, step 3): for a document's text or its code, never the app's own; each added first in that
 // font's list, and checked as the core checks them.
 const fontProblem = ref<string | null>(null);
 const fontInput = ref<HTMLInputElement | null>(null);
@@ -103,7 +103,7 @@ function removeFont(n: number) {
   fontBytes.value = fontBytes.value.filter((_, i) => i !== n);
 }
 
-// ── Sizes (0202, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
+// ── Sizes (0212, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
 const sizeOf = (z: ThemeSize) => draft.sizes[z] ?? DEFAULT_SIZES[z];
 function setSize(z: ThemeSize, n: number | null) {
   if (n === null || !isSize(z, n)) delete draft.sizes[z];
@@ -235,7 +235,7 @@ function saveFile() {
           @input="setFont(f, ($event.target as HTMLInputElement).value)"
         />
         <span class="te-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
-        <!-- Fonts it brings (0202, step 3): a document's text and its code alone. -->
+        <!-- Fonts it brings (0212, step 3): a document's text and its code alone. -->
         <div v-if="f !== 'font'" class="te-brought" :data-testid="`theme-editor-brought-${f}`">
           <span v-for="b in brought(f)" :key="b.file.file" class="te-brought-font">
             {{ S.fontBrought(b.file.family, b.file.weight ?? '400', b.file.style === 'italic') }}

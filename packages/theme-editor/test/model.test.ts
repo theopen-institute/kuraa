@@ -1,4 +1,4 @@
-// The theme editor's model (0202): every colour in one group, a draft made from a theme and back, and its file.
+// The theme editor's model (0212): every colour in one group, a draft made from a theme and back, and its file.
 import { describe, expect, it } from 'vitest';
 import { THEME_COLOURS, themeProblem, type Theme } from '@kuraa/feature-kit/theme';
 import { GROUPS, draftOf, fileName, fontFileOf, longHex, themeOf, themeText, withFamilyFirst } from '../src/model.js';
@@ -37,7 +37,7 @@ describe('the theme editor', () => {
     expect(themeOf(draft)).toEqual({ label: 'Odd', light: { bg: '#fff' } });
   });
 
-  it('writes a document’s sizes it gives, within their bounds, and nothing for those left as Kuraa’s (0202, step 2)', () => {
+  it('writes a document’s sizes it gives, within their bounds, and nothing for those left as Kuraa’s (0212, step 2)', () => {
     const draft = draftOf({ label: 'Large print', sizes: { 'doc-text': 21 } });
     expect(draft.sizes).toEqual({ 'doc-text': 21 });
     draft.sizes['doc-leading'] = 1.8;
@@ -47,7 +47,7 @@ describe('the theme editor', () => {
     expect(draftOf({ label: 'Odd', sizes: { 'doc-text': 99, radius: 3 } } as unknown as Theme).sizes).toEqual({});
   });
 
-  it('reads a font file’s family, weight and style from its name, and puts it beside the theme (0202, step 3)', () => {
+  it('reads a font file’s family, weight and style from its name, and puts it beside the theme (0212, step 3)', () => {
     expect(fontFileOf('Literata-SemiBoldItalic.woff2', [])).toEqual({ family: 'Literata', file: 'fonts/Literata-SemiBoldItalic.woff2', weight: '600', style: 'italic' });
     expect(fontFileOf('Literata-ExtraBold.woff2', [])).toMatchObject({ weight: '800' });
     expect(fontFileOf('Literata-Bold.woff2', [])).toMatchObject({ weight: '700' });

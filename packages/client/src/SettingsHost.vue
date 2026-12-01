@@ -44,7 +44,7 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
   }, () => undefined);
 }, { immediate: true });
 
-/** The styles its owner added (0202, step 4), to say what they may do. */
+/** The styles its owner added (0212, step 4), to say what they may do. */
 const styles = shallowRef<NamedStyle[]>([]);
 watch(() => props.api, (api) => {
   styles.value = [];
@@ -90,7 +90,7 @@ defineExpose({ picking });
             <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
           </ul>
         </fieldset>
-        <!-- Styles its owner added (0202, step 4): full access, said plainly, to its owner and everyone else. -->
+        <!-- Styles its owner added (0212, step 4): full access, said plainly, to its owner and everyone else. -->
         <fieldset v-if="styles.length" class="pref-group" data-testid="host-styles">
           <legend>{{ S.style.hostLegend }}</legend>
           <p class="pref-note">{{ canChangeSettings ? S.style.hostOwner : S.style.hostOthers }}</p>

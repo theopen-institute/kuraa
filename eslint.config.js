@@ -71,7 +71,7 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/formats/src/**'],
+    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
@@ -147,8 +147,13 @@ export default tseslint.config(
     rules: merge(restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/feature-kit*', '@kuraa/run-kit', 'node:*', '@codemirror/*', 'prosemirror-*'], 'feature-ui is what components draw with: it knows no feature and no part of the core.'), noYjs),
   },
   {
+    // The format contract (0196, step 7): its types, and the kernel's and the text format's it gives (built into it).
     files: ['packages/editor-kit/src/**'],
-    rules: merge(restrict(['@kuraa/*', 'vue', 'node:*', '@codemirror/*'], 'editor-kit is types for the format editor contract only.'), noYjs),
+    rules: merge(
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!(kernel|format-text)$)', message: 'editor-kit is the format contract: it takes from the kernel and the text format alone.' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'editor-kit is the format contract: it takes from the kernel and the text format alone.'),
+      noYjs,
+    ),
   },
   {
     // The host core knows no language, no place to run code and no online copy: run components are
@@ -187,7 +192,7 @@ export default tseslint.config(
     // What the app and its components keep in the browser is the person's (0173): through browserStorage(), kept
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
     // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
-    // rooms' cache; a person's own themes' fonts, 0202).
+    // rooms' cache; a person's own themes' fonts, 0212).
     files: ['packages/*/src/**'],
     ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts', 'packages/client/src/themeFonts.ts'],
     rules: {

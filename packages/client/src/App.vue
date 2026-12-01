@@ -5,15 +5,18 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { isShownType, TypeRegistry, workspacePath, type ShownType } from '@kuraa/kernel';
+import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
+import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
+import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
+import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
@@ -59,6 +62,7 @@ import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
+import { followChanges } from './changes.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -69,15 +73,26 @@ const LAYOUT_KEY = 'kuraa:layout';
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
+/**
+ * Formats from components' client halves (0196, step 7), as the page loads them (the feature host): after the app's
+ * own, whose types, editors and views come first where both have an id.
+ */
+const componentFormats = shallowRef<Format[]>([]);
+const allTypes = computed<FormatType[]>(() => {
+  const own = new Set(props.types.map((t) => t.id));
+  return [...props.types, ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
+});
+const allEditors = computed<Record<string, FormatEditor>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))), ...props.editors }));
+const allViews = computed<Record<string, FormatView>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.view ? [[f.type.id, f.view]] : []))), ...props.views }));
 const registry = computed(() => {
   const r = new TypeRegistry();
-  for (const t of props.types) if (!isShownType(t)) r.register(t);
+  for (const t of allTypes.value) if (!isShownType(t)) r.register(t);
   return markRaw(r);
 });
 /** The shown types (0198: a PDF) that are on at the host and that this client has a view for. */
 const shownTypes = computed(() => {
   const on = workspace.value?.types.map((t) => t.id);
-  return props.types.filter((t): t is ShownType => isShownType(t) && !!props.views[t.id] && (!on || on.includes(t.id)));
+  return allTypes.value.filter((t): t is ShownType => isShownType(t) && !!allViews.value[t.id] && (!on || on.includes(t.id)));
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
@@ -209,6 +224,12 @@ const shownFiles = computed(() => {
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 const fh = useFeatureHost({
   clients: () => props.features,
+  // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
+  you: {
+    get: (feature) => you.featureSettings(feature),
+    set: (feature, settings) => you.setFeatureSettings(feature, settings),
+    on: (fn) => you.onFeatureSettings(fn),
+  },
   api,
   ready,
   person,
@@ -248,7 +269,8 @@ const fh = useFeatureHost({
   documentShown: () => !!(path.value && type.value && !viewing.value),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
-  takenKeys: () => takenKeys(props.editors),
+  takenKeys: () => takenKeys(allEditors.value),
+  formats: componentFormats,
   runEditorCommand: (feature, id) => editor.value?.runFeatureCommand(feature, id),
   // The open document's code session (0092): what @kuraa/code offers, through the contract.
   codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
@@ -261,13 +283,14 @@ const fh = useFeatureHost({
   },
 });
 watch(() => status.value?.runner, () => fh.codeChanged());
-// Theme editors (0202): a part of You, so offered wherever their client half is loaded and the person has not hidden
+// Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
 // it, with a workspace open or none; one written for a newer feature contract is not offered.
 const themeEditors = computed(() => Object.values(props.features)
   .filter((f) => f.themeEditor && otherVersion(f) === null && !fh.hidden.value.includes(f.id))
   .map((f) => ({ id: f.id, panel: f.themeEditor! })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
+const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
@@ -497,6 +520,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
+  addFiles: (folder, dropped) => addFiles(folder, dropped),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
@@ -936,7 +960,7 @@ async function moveOutOfCloud(id: string) {
 
 // Each format's editor module, unless this person turned it off (Components).
 const editorsOff = ref(loadEditorsOff());
-const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : props.editors[typeId]);
+const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : allEditors.value[typeId]);
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
 const header = computed(() => {
   const spec = type.value ? editorFor(type.value.id)?.header : undefined;
@@ -944,12 +968,37 @@ const header = computed(() => {
   return spec && e?.view ? { view: e.view, spec, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
 });
 /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
-const editorsOn = computed(() => Object.fromEntries(Object.entries(props.editors).filter(([id]) => !editorsOff.value.includes(id))));
+const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOff.value.includes(id))));
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
+  you.change({ editorsOff: ids });
+}
+
+// Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
+// here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
+const you = useYou({
+  hub: () => hubApi.value,
+  owner: () => canChangeSettings.value,
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
+  apply: (s) => {
+    const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
+    if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
+      saveSettings(next);
+      settings.value = next;
+    }
+    if (s.editorsOff && JSON.stringify(s.editorsOff) !== JSON.stringify(editorsOff.value)) {
+      editorsOff.value = s.editorsOff;
+      saveEditorsOff(s.editorsOff);
+    }
+    if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
+  },
+});
+function setHiddenFeatures(ids: string[]) {
+  fh.setHidden(ids);
+  you.change({ featuresHidden: ids });
 }
 
 function toggleHelp() {
@@ -1302,6 +1351,39 @@ function openDocumentSettings(next: string) {
 // moved row then working from that), and the move's own refresh follows it.
 let treeAsked = 0;
 let treeShown = 0;
+
+/** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
+const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
+/**
+ * Files dropped on the file list from the computer (0209): the images asked about as images pasted into a document
+ * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
+ * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
+ * not an image is said, and left: Import brings in documents.
+ */
+async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
+  const images = dropped.filter(isImageFile);
+  const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
+  if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
+  if (!images.length) return [];
+  const asked = api.value;
+  const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
+  if (!chosen?.length || asked !== api.value) return [];
+  const added: string[] = [];
+  const failed: string[] = [];
+  for (const im of chosen) {
+    try {
+      added.push((await asked.addFolderImage(folder, im.name, im.file, person())).path);
+    } catch (e) {
+      failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
+    }
+  }
+  if (asked !== api.value) return added;
+  if (added.length) await refreshTree();
+  if (added[0]) select(added[0]);
+  if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
+  return added;
+}
+
 /** The panes as kept from before (0178), until the file list has said whether their files are still there. */
 let restored = false;
 async function refreshTree(selectPath?: string | null) {
@@ -1341,6 +1423,47 @@ async function refreshTree(selectPath?: string | null) {
 
 watch([api, editingSettings, ready], () => {
   if (!editingSettings.value && ready.value) void refreshTree();
+}, { immediate: true });
+
+// The workspace's change feed (0204): the host says when its files change, to this page whatever it shows (a
+// document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
+// after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
+// drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
+/** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
+const shownDrawn = shallowRef(new Map<string, number>());
+/** Paths said to have changed since the list was last asked for; null: any may have. */
+let changedSince: Set<string> | null = new Set();
+let treeTimer: ReturnType<typeof setTimeout> | undefined;
+function treeSoon(paths: string[] | null = []) {
+  if (!paths) changedSince = null;
+  else if (changedSince) for (const p of paths) changedSince.add(p);
+  clearTimeout(treeTimer);
+  treeTimer = setTimeout(() => {
+    const changed = changedSince;
+    changedSince = new Set();
+    const shown = openPaths().filter((p) => shownAt(p) && (!changed || changed.has(p)));
+    if (shown.length) {
+      const next = new Map(shownDrawn.value);
+      for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
+      shownDrawn.value = next;
+    }
+    if (!editingSettings.value && ready.value) void refreshTree();
+  }, 150);
+}
+onBeforeUnmount(() => clearTimeout(treeTimer));
+watch([api, ready], ([a, isReady], _was, onCleanup) => {
+  if (!isReady) return;
+  const host = a;
+  onCleanup(followChanges(() => host.changesSocket(), {
+    files: (paths) => treeSoon(paths),
+    // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
+    ready: (first) => {
+      treeSoon(first ? [] : null);
+      if (!first) void you.load();
+    },
+    // Your settings, changed here or on another computer of yours (0205).
+    you: () => void you.load(),
+  }));
 }, { immediate: true });
 
 /**
@@ -1448,7 +1571,7 @@ function openLink(href: string, from: string | null = path.value) {
  * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
  */
 const appContext = getCurrentInstance()!.appContext;
-function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string | null): void }): EmbeddedEditorHandle {
+function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
   const id = files.value.find((f) => f.path === p)?.type;
   const t = id ? registry.value.get(id) : undefined;
   if (!t) throw new Error(S.editor.cannotEmbed(p));
@@ -1466,6 +1589,7 @@ function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string
     // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
     writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
     onGone: (to: string | null) => o?.onGone?.(to),
+    compact: !!o?.compact,
     onOpenLink: openLink,
   });
   vnode.appContext = appContext;
@@ -1616,9 +1740,9 @@ const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
 /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
 let layoutOf: string | null = null;
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
-// A host's theme's fonts (0202, step 3) from the host; one's own's are kept in this browser.
+// A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
-// A host's style (0202, step 4), where this person chose one.
+// A host's style (0212, step 4), where this person chose one.
 watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 watch(api, () => {
   const key = layoutKey();
@@ -1666,7 +1790,8 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  const id = fileAt(p)?.type;
+  // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
+  const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };
 /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
@@ -1675,9 +1800,33 @@ function shownMountOf(p: string, t: ShownType) {
   const key = `${api.value.baseUrl}|${t.id}|${p}`;
   let m = shownMounts.get(key);
   if (!m) {
-    const view = props.views[t.id]!;
+    const view = allViews.value[t.id]!;
     const host = api.value;
-    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    m = (element) => {
+      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+      const own = document.createElement('div');
+      own.className = 'shown-file-view';
+      const layer = document.createElement('div');
+      layer.className = 'shown-file-layer';
+      layer.dataset.testid = 'shown-file-layer';
+      element.append(own, layer);
+      let stopFeatures: (() => void) | null = null;
+      let closed = false;
+      const unmount = view.mount(own, {
+        path: p,
+        name: nameOf(p),
+        file: (o) => host.rawFile(p, o?.signal),
+        // Its places, once it names them: each feature in use that acts on such a file started on it.
+        offer: (places) => {
+          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+        },
+      });
+      return () => {
+        closed = true;
+        stopFeatures?.();
+        unmount();
+      };
+    };
     shownMounts.set(key, m);
   }
   return m;
@@ -1840,6 +1989,7 @@ async function renameWorkspace() {
 function useSettings(s: Settings) {
   saveSettings(s);
   settings.value = s;
+  you.change({ name: s.name, email: s.email, color: s.color });
 }
 
 // The features' runtime stops what it started as the page goes.
@@ -2083,7 +2233,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -2187,7 +2337,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
               <!-- A file shown as it is (0198: a PDF), by its format's view. -->
               <div v-if="v.path && v.shownMount && !editingSettings" class="shown-file-pane">
-                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
+                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}|${shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
               </div>
               <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
               <template v-if="v.mismatch && v.type">
@@ -2252,11 +2402,12 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                     @status="(s) => (v.pane.status = s)"
                     @title="(t) => setLiveTitle(v.path!, t)"
                     @conflicts="(n) => setLiveConflicts(v.path!, n)"
-                    @files-changed="refreshTree()"
+                    @files-changed="treeSoon()"
                     @gone="(to) => followGone(v.path!, to)"
                     @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
                     @carry-taken="carriedEdits = null"
                     @open-link="(href) => openLink(href, v.path)"
+                    @open-file="(p) => navApp.open(p)"
                     @tools-changed="toolsKey++"
                     @committed="historyKey++"
                     @outside-conflict="(s) => outsideConflict(s, v.id)"
@@ -2354,6 +2505,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         @close="fh.closePanel(sidePanel.active.feature.id, sidePanel.panel.id)"
       />
+      <!-- The inspector (0210): a column of its own at the right edge, beside any side panel, open until closed. -->
+      <FeaturePanel
+        v-if="inspectorPanel"
+        :key="`inspector:${inspectorPanel.active.feature.id}:${inspectorPanel.panel.id}`"
+        :active="inspectorPanel.active"
+        :panel="inspectorPanel.panel"
+        :path="path && type && !viewing ? path : null"
+        :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+        :view="() => editor?.view ?? null"
+        :state="() => editor?.featureState(inspectorPanel!.active.feature.id) ?? null"
+        :document="openDocument"
+        :asks="inspectorPanel.asks"
+        :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
+        @close="fh.closePanel(inspectorPanel.active.feature.id, inspectorPanel.panel.id)"
+      />
     </div>
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
@@ -2437,6 +2603,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
       :theme-editors="themeEditors"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"
@@ -2445,7 +2612,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @invite="invite"
       @permissions="openPermissions"
-      @hidden-features="fh.setHidden"
+      @hidden-features="setHiddenFeatures"
       @close="settingsOpen = false; void checkShared(); void fh.load()"
     />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />

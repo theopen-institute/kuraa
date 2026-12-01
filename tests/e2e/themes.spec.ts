@@ -34,7 +34,8 @@ async function withTheme(): Promise<RunningHub> {
 }
 
 /** A token of the page as it is now: what a theme sets, else the app's own. */
-const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+// A token as the page has it, its quotes as single ones: WebKit on Linux gives a font's name back in double quotes.
+const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name).then((v) => v.replace(/"/g, "'"));
 /** A list of fonts without its quotes, which each engine writes back its own way (WebKit's double, Chromium's as given). */
 const unquoted = (fonts: string) => fonts.replace(/["']/g, '');
 
@@ -90,7 +91,7 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
   }
 });
 
-test('a theme made in the theme editor (0202): the app shown in it as it goes, kept only once readable, changed, saved as a file', async ({ page }) => {
+test('a theme made in the theme editor (0212): the app shown in it as it goes, kept only once readable, changed, saved as a file', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -129,7 +130,7 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
     await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
     await expect(muted).toHaveValue('');
 
-    // A document's text (0202, step 2): its size, the same in either scheme, shown as it is moved.
+    // A document's text (0212, step 2): its size, the same in either scheme, shown as it is moved.
     const range = editor.getByTestId('theme-editor-range-doc-text');
     await range.fill('20');
     await expect.poll(() => token(page, '--doc-text')).toBe('20px');
@@ -184,7 +185,7 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
 /** Whether the page has the font a theme brought, by the app's own name for it, loaded. */
 const fraktur = (page: Page) => page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Kuraa Fraktur' && f.status === 'loaded').length);
 
-test('a host’s theme that brings a font (0202, step 3): loaded from the host, a document drawn in it, the app’s own font not', async ({ page }) => {
+test('a host’s theme that brings a font (0212, step 3): loaded from the host, a document drawn in it, the app’s own font not', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -213,7 +214,7 @@ test('a host’s theme that brings a font (0202, step 3): loaded from the host, 
 /** How many fonts by a family the page has loaded, by the app's own name for the fonts a theme brings. */
 const loadedAs = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').length, family);
 
-test('one’s own theme with a font (0202, step 3b): added in the editor, kept in this browser, saved and added again as a .zip', async ({ page }) => {
+test('one’s own theme with a font (0212, step 3b): added in the editor, kept in this browser, saved and added again as a .zip', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -282,7 +283,7 @@ const corners = (page: Page) => page.evaluate(() => {
   return r;
 });
 
-test('a host’s style (0202, step 4): shown only once chosen, said plainly to be full access, kept, and let go', async ({ page }) => {
+test('a host’s style (0212, step 4): shown only once chosen, said plainly to be full access, kept, and let go', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);

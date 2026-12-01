@@ -31,11 +31,13 @@ const props = defineProps<{
   api: HostApi;
   shell: Shell;
   settings: Settings;
-  /** Components' theme editors (0202): a theme made or changed, in the chooser's place. */
+  /** Components' theme editors (0212): a theme made or changed, in the chooser's place. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
+  /** Only on this device, for name, email and colour, where your settings are kept in step (0205); else none. */
+  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
 }>();
 
-/** A theme being made or changed (0202), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
+/** A theme being made or changed (0212), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
 const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart } | null>(null);
 const chooserKey = ref(0);
 function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditStart) {
@@ -66,7 +68,7 @@ defineExpose({ pending });
 
 <template>
   <div data-testid="settings-you">
-    <!-- A theme made or changed (0202): the rest of You hidden meanwhile, not gone, so nothing typed there is lost. -->
+    <!-- A theme made or changed (0212): the rest of You hidden meanwhile, not gone, so nothing typed there is lost. -->
     <template v-if="editing">
       <div class="subpanel-head">
         <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="themeDone">{{ S.person.back(S.sections.you) }}</button>
@@ -82,12 +84,12 @@ defineExpose({ pending });
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
     </div>
     <section v-show="!sub" class="settings-part">
-      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave @save="(s) => emit('saveSettings', s)" />
+      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @save="(s) => emit('saveSettings', s)" />
     </section>
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
-      <!-- A style the host's owner added (0202, step 4), where it offers one: CSS, full access. -->
+      <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">

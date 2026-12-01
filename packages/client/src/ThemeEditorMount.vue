@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A component's theme editor (0202), drawn in Settings › You in the theme chooser's place. It is given the themes'
+// A component's theme editor (0212), drawn in Settings › You in the theme chooser's place. It is given the themes'
 // context: the theme to start from and the fonts it brings, the page shown in a theme as it is made, and a theme kept
 // as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
 // closed, the page shows the theme chosen.

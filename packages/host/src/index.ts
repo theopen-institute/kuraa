@@ -10,7 +10,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
-export { loadComponents, manifestProblem, withComponents, type ComponentManifest, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
+export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';
@@ -48,6 +48,8 @@ export function personKeys() {
   return import('./peers/person.js');
 }
 export type { Person, Vouched } from './peers/person.js';
+export { personFile } from './peers/person.js';
+export { youDir } from './youStore.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { vouchMessage } from './peers/records.js';

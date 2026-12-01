@@ -19,6 +19,23 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 - **Commit on the worktree's branch**; merge into `main` only when the user asks. At the end of the
   task, say whether the worktree is kept, where, and on which branch.
 
+## Tests for the change; the whole suite is CI's
+
+Most of the suite's time is the host's network tests and the browser specs, and few changes reach
+either. So ([0192](docs/decisions/0192-tests-for-the-change.md)), each run through the machine's
+test gate where it has one (`~/.claude/CLAUDE.md`):
+
+- **While working, the unit tests the change reaches**: `pnpm exec vitest related <changed files>
+  --run`. `pnpm test:unit` (about 20 seconds) for a wider look; `pnpm test:integration` (hosts, servers, real
+  network connections: slow) when the change is in the host, the server or the peers.
+- **The browser specs the change reaches, in one engine**: `pnpm e2e-for` names them (from this
+  branch's change, or the files given) and says why; then `pnpm test:e2e <those specs> --project web`.
+  A change to layout or style: `--project webkit` too, as the desktop app on macOS is WebKit. If it
+  names nothing, no browser test is needed.
+- **Before a merge, `pnpm test`** (unit and integration), and the specs `pnpm e2e-for` names for the
+  whole branch. Not every spec in every engine: CI runs those on each pull request and on `main`.
+  Run them all here only for a change to the specs' shared setup, or one whose reach can't be told.
+
 ## Where things are said
 
 Each change that departs from or interprets the design is a decision record in

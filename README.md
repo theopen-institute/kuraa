@@ -988,7 +988,17 @@ put in place.
 pnpm check       # lint (including the package dependency rules), typecheck, unit and host tests
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
+
+pnpm test:unit                    # the unit tests without the host's network ones (about 20 s)
+pnpm test:integration             # those: hosts, servers, real network connections
+pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
+pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
+
+While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
+names; every spec in every engine is left to GitHub ([0192](docs/decisions/0192-tests-for-the-change.md)).
+`pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
+start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](docs/decisions/0122-every-browser-engine.md)).

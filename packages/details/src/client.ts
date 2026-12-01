@@ -31,7 +31,7 @@ export const detailsClient = defineClientFeature({
       return () => app.unmount();
     },
   }],
-  documentMenu: (ctx) => [{ label: `${S.panel}…`, testid: 'menu-details', run: () => ctx.openPanel('details') }],
+  documentMenu: () => [{ command: 'panel:details', testid: 'menu-details' }],
   marks(path): FileMark | null {
     const d = known.value[path];
     if (!d?.label) return null;

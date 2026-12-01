@@ -217,7 +217,7 @@ export const linksClient = defineClientFeature({
   panels: [linkedFromPanel],
   // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
   settings: { workspace: { label: S.outside, inline: true, mount: mountOutside } },
-  documentMenu: (ctx) => [{ label: `${S.linkedFrom}…`, testid: 'menu-linked-from', run: () => ctx.openPanel(LINKED_FROM) }],
+  documentMenu: () => [{ command: `panel:${LINKED_FROM}`, testid: 'menu-linked-from' }],
   openLink(href, _from, ctx) {
     const to = documentLinkOf(href);
     if (!to) return false;

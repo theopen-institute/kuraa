@@ -7,7 +7,7 @@
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
 // first goes back to the field.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import type { FeatureSearchContext } from '@kuraa/feature-kit/client';
+import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import { S } from './strings.js';
 
@@ -109,7 +109,7 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
   return out;
 }
 const openLine = (path: string, l: SearchLine) => props.ctx.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
-const openFile = (path: string) => props.ctx.openFile(path);
+const openFile = (path: string, e?: MouseEvent) => props.ctx.openFile(path, undefined, { in: e ? openIn(e) : 'here' });
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
@@ -143,7 +143,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     </div>
     <ol v-if="result" ref="list" class="search-results" data-testid="search-results" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
       <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
-        <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path)">
+        <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>
         </button>

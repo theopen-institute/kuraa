@@ -21,9 +21,14 @@ export const APP_KEYS = {
   newDocument: 'Mod-Alt-n',
   /** The sidebar (navigation) hidden or shown again (0168). */
   navigation: 'Mod-\\',
-  /** The active pane split, what it shows in a new one to its right, or below it (0178). */
-  splitRight: "Mod-'",
-  splitDown: "Mod-Shift-'",
+  /** The pane beside opened (what the active one shows, again) or closed (0178, 0192). */
+  beside: "Mod-'",
+  /**
+   * Back and forward in the active pane's tab (0192): ⌃⌘← and ⌃⌘→ on a Mac, as editors there have them (⌘[ is a
+   * list's, out of it, in the editor; ⌘← the line's start); Alt+← and Alt+→ elsewhere, as browsers have them.
+   */
+  back: isMac() ? 'Ctrl-Mod-ArrowLeft' : 'Alt-ArrowLeft',
+  forward: isMac() ? 'Ctrl-Mod-ArrowRight' : 'Alt-ArrowRight',
   find: 'Mod-f',
   findNext: 'Mod-g',
   undo: 'Mod-z',
@@ -122,6 +127,8 @@ export function keyMatches(
   if (windows && e.ctrlKey && e.altKey && !e.metaKey && [...e.key].length === 1 && e.key.toLowerCase() !== p.key.toLowerCase()) return false;
   if (p.mod !== (e.metaKey || e.ctrlKey) && !p.ctrl) return false;
   if (p.ctrl && !e.ctrlKey) return false;
+  // ⌃ and ⌘ both (Ctrl-Mod-…, 0192): ⌘ too, not ⌃ alone.
+  if (p.ctrl && p.mod && !e.metaKey && isMac()) return false;
   if (p.alt !== e.altKey) return false;
   if (p.key === '/') return e.key === '/' || (e.code === 'Slash' && !e.shiftKey);
   if (p.shift !== e.shiftKey) return false;

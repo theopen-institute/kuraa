@@ -1,83 +1,164 @@
-// The main area's panes (0178): the layout's tree of splits and groups of tabs, changed as people work in it.
+// The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
+// offers of it, one page or two side by side.
 import { describe, expect, it } from 'vitest';
-import { close, closeOthers, closeWhere, groupOrder, isSplit, keep, move, moveToSide, open, parse, place, removeGroup, renamed, resize, shareBetween, shownTab, single, split, type Layout } from '../src/layout.js';
+import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
   const t = shownTab(l.groups[g]);
   return t?.kind === 'file' ? t.path : null;
 };
-const paths = (l: Layout, g = l.active) => l.groups[g]!.tabs.map((t) => (t.kind === 'file' ? t.path : t.kind === 'page' ? `page:${t.page}` : `${t.view}:${t.folder}`));
+const nameOf = (t: TabTarget) => (t.kind === 'file' ? t.path : t.kind === 'page' ? `page:${t.page}` : `${t.view}:${t.folder}`);
+const paths = (l: Layout, g = l.active) => l.groups[g]!.tabs.map(nameOf);
+const shown = (l: Layout, g = l.active) => shownTab(l.groups[g])!;
 
 describe('opening', () => {
-  it('opens a file in the active group, after the tab shown; its tab shown where it has one', () => {
+  it('opens in place of what the tab shows, keeping the way back; forward forgotten as something else is opened', () => {
     let l = single(file('a.md'));
     l = open(l, file('b.md'));
-    expect(paths(l)).toEqual(['a.md', 'b.md']);
-    l = activateFirst(l);
     l = open(l, file('c.md'));
-    expect(paths(l)).toEqual(['a.md', 'c.md', 'b.md']);
-    l = open(l, file('a.md'));
-    expect(paths(l)).toEqual(['a.md', 'c.md', 'b.md']);
-    expect(shownPath(l)).toBe('a.md');
-  });
-
-  it('a preview takes the place of the preview before it; kept, it stays', () => {
-    let l = single(file('a.md'));
-    l = open(l, file('b.md'), { preview: true });
-    l = open(l, file('c.md'), { preview: true });
-    expect(paths(l)).toEqual(['a.md', 'c.md']);
-    expect(l.groups[l.active]!.tabs[1]!.preview).toBe(true);
-    l = keep(l, l.active, l.groups[l.active]!.shown!);
-    l = open(l, file('d.md'), { preview: true });
-    expect(paths(l)).toEqual(['a.md', 'c.md', 'd.md']);
-    // Opened to be kept: the preview of the same file is kept.
+    expect(paths(l)).toEqual(['c.md']);
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md', 'b.md']);
+    l = go(l, l.active, -1);
+    expect(shownPath(l)).toBe('b.md');
+    expect(shown(l).forward?.map(nameOf)).toEqual(['c.md']);
     l = open(l, file('d.md'));
-    expect(l.groups[l.active]!.tabs.some((t) => t.preview)).toBe(false);
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md', 'b.md']);
+    expect(shown(l).forward).toBeUndefined();
   });
 
-  it('opens a folder in a view as a tab of its own, apart from the same folder in another view', () => {
+  it('in a tab of its own, after the one shown; its tab shown where it has one', () => {
+    let l = single(file('a.md'));
+    l = open(l, file('b.md'), { tab: true });
+    expect(paths(l)).toEqual(['a.md', 'b.md']);
+    expect(shown(l).back).toBeUndefined();
+    l = open(l, file('a.md'));
+    expect(paths(l)).toEqual(['a.md', 'b.md']);
+    expect(shownPath(l)).toBe('a.md');
+    l = open(l, file('c.md'), { tab: true });
+    expect(paths(l)).toEqual(['a.md', 'c.md', 'b.md']);
+  });
+
+  it('a group showing nothing takes what is opened as its first tab', () => {
+    let l = single();
+    l = open(l, file('a.md'));
+    expect(paths(l)).toEqual(['a.md']);
+  });
+
+  it('a folder in another of its views is the same tab, its history as it was', () => {
     let l = single(file('a.md'));
     l = open(l, { kind: 'folder', view: 'corkboard:cards', folder: 'book' });
-    l = open(l, { kind: 'folder', view: 'onetext:text', folder: 'book' });
-    l = open(l, { kind: 'folder', view: 'corkboard:cards', folder: 'book' });
-    expect(paths(l)).toEqual(['a.md', 'corkboard:cards:book', 'onetext:text:book']);
+    const t = shown(l);
+    l = retarget(l, l.active, t.id, { kind: 'folder', view: 'onetext:text', folder: 'book' });
+    expect(paths(l)).toEqual(['onetext:text:book']);
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md']);
   });
 });
 
-function activateFirst(l: Layout): Layout {
-  const g = l.groups[l.active]!;
-  return { ...l, groups: { ...l.groups, [g.id]: { ...g, shown: g.tabs[0]!.id } } };
-}
+describe('back and forward', () => {
+  it('goes back and forward, passing over what is gone and forgetting it', () => {
+    let l = single(file('a.md'));
+    l = open(l, file('gone.md'));
+    l = open(l, file('c.md'));
+    const ok = (t: TabTarget) => nameOf(t) !== 'gone.md';
+    expect(canGo(shown(l), -1, ok)).toBe(true);
+    expect(canGo(shown(l), 1, ok)).toBe(false);
+    l = go(l, l.active, -1, ok);
+    expect(shownPath(l)).toBe('a.md');
+    expect(canGo(shown(l), -1, ok)).toBe(false);
+    l = go(l, l.active, 1, ok);
+    expect(shownPath(l)).toBe('c.md');
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md']);
+  });
+
+  it('nowhere to go: nothing changes', () => {
+    const l = single(file('a.md'));
+    expect(go(l, l.active, -1)).toBe(l);
+    expect(go(l, l.active, 1)).toBe(l);
+  });
+
+  it('remembers fifty places at most', () => {
+    let l = single(file('0.md'));
+    for (let i = 1; i <= 60; i++) l = open(l, file(`${i}.md`));
+    expect(shown(l).back).toHaveLength(50);
+    expect(nameOf(shown(l).back![0]!)).toBe('10.md');
+  });
+});
 
 describe('a component’s pages', () => {
-  it('a page is a tab, the same one for what it shows, whatever its title says', () => {
+  it('a page is opened as a file is, the same one for what it shows, whatever its title says', () => {
     let l = single(file('a.md'));
-    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'x', title: 'Kelp' } }, { preview: true });
+    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'x', title: 'Kelp' } }, { tab: true });
     l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'x', title: 'Kelp forests' } });
     expect(paths(l)).toEqual(['a.md', 'page:library:item']);
-    expect(l.groups[l.active]!.tabs[1]!.preview).toBeUndefined();
-    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'y' } }, { preview: true });
-    expect(paths(l)).toEqual(['a.md', 'page:library:item', 'page:library:item']);
+    l = open(l, { kind: 'page', page: 'library:item', arg: { id: 'y' } });
+    expect(paths(l)).toEqual(['a.md', 'page:library:item']);
+    expect(shown(l).back?.length).toBe(1);
     expect(parse(JSON.stringify(l))).toEqual(l);
-    expect(renamed(l, 'a.md', 'b.md')).not.toBe(l);
   });
 });
 
-describe('splitting', () => {
+describe('beside', () => {
+  it('opens a pane at the right; then into it, never a third (the app’s way, though the tree takes any)', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = beside(l, file('b.md'));
+    const b = l.active;
+    expect(groupOrder(l)).toEqual([a, b]);
+    expect(isSplit(l.root) && l.root.sizes).toEqual([0.5, 0.5]);
+    l = { ...l, active: a };
+    l = beside(l, file('c.md'));
+    expect(groupOrder(l)).toEqual([a, b]);
+    expect(l.active).toBe(b);
+    expect(paths(l, b)).toEqual(['c.md']);
+    expect(shown(l, b).back?.map(nameOf)).toEqual(['b.md']);
+  });
+
+  it('nothing said: what the active pane shows, again beside it; with two, the other made active', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = beside(l, null);
+    expect(paths(l)).toEqual(['a.md']);
+    expect(l.active).not.toBe(a);
+    l = beside(l, null);
+    expect(l.active).toBe(a);
+  });
+
+  it('closing a pane’s last tab takes the pane away; the last pane stays, empty', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'right', file('b.md'));
+    const b = l.active;
+    l = close(l, b, l.groups[b]!.tabs[0]!.id);
+    expect(groupOrder(l)).toEqual([a]);
+    expect(l.root).toEqual({ group: a });
+    l = close(l, a, l.groups[a]!.tabs[0]!.id);
+    expect(l.groups[a]!.tabs).toEqual([]);
+    expect(l.groups[a]!.shown).toBeNull();
+  });
+
+  it('a pane on the left, taken out: the other all of the area', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'left', file('b.md'));
+    const b = l.active;
+    expect(groupOrder(l)).toEqual([b, a]);
+    l = removeGroup(l, b);
+    expect(l.root).toEqual({ group: a });
+  });
+});
+
+describe('the tree (the engine’s: any shape, 0178)', () => {
   it('a group to the right, then below it: a row with a column in it, each half', () => {
     let l = single(file('a.md'));
     const first = l.active;
     l = split(l, first, 'right', file('b.md'));
     const second = l.active;
-    expect(groupOrder(l)).toEqual([first, second]);
-    expect(shownPath(l)).toBe('b.md');
     l = split(l, second, 'down', file('c.md'));
     const third = l.active;
     expect(groupOrder(l)).toEqual([first, second, third]);
     const root = l.root;
     expect(isSplit(root) && root.dir).toBe('row');
-    expect(isSplit(root) && root.sizes).toEqual([0.5, 0.5]);
     const right = isSplit(root) ? root.children[1]! : null;
     expect(right && isSplit(right) && right.dir).toBe('column');
     const p = place(l);
@@ -98,22 +179,7 @@ describe('splitting', () => {
     expect(isSplit(l.root) && l.root.sizes).toEqual([0.25, 0.25, 0.5]);
   });
 
-  it('closing a group’s last tab takes the group away, its share to its neighbours; the last group stays, empty', () => {
-    let l = single(file('a.md'));
-    const a = l.active;
-    l = split(l, a, 'right', file('b.md'));
-    const b = l.active;
-    l = close(l, b, l.groups[b]!.tabs[0]!.id);
-    expect(groupOrder(l)).toEqual([a]);
-    expect(l.root).toEqual({ group: a });
-    expect(l.active).toBe(a);
-    l = close(l, a, l.groups[a]!.tabs[0]!.id);
-    expect(groupOrder(l)).toEqual([a]);
-    expect(l.groups[a]!.tabs).toEqual([]);
-    expect(l.groups[a]!.shown).toBeNull();
-  });
-
-  it('a pane taken out gives its share to the one before it, else the one after', () => {
+  it('a pane taken out gives its share to the one before it, else the one after; a split left with one child is that child', () => {
     let l = single(file('a.md'));
     const a = l.active;
     l = split(l, a, 'right', file('b.md'));
@@ -121,44 +187,34 @@ describe('splitting', () => {
     l = split(l, b, 'right', file('c.md'));
     const c = l.active;
     expect(isSplit(l.root) && l.root.sizes).toEqual([0.5, 0.25, 0.25]);
-    expect(isSplit(removeGroup(l, c).root) && (removeGroup(l, c).root as { sizes: number[] }).sizes).toEqual([0.5, 0.5]);
+    expect((removeGroup(l, c).root as { sizes: number[] }).sizes).toEqual([0.5, 0.5]);
     expect((removeGroup(l, a).root as { sizes: number[] }).sizes).toEqual([0.75, 0.25]);
-  });
-
-  it('a split left with one child is that child, so the tree stays as shallow as what is shown', () => {
-    let l = single(file('a.md'));
-    const a = l.active;
-    l = split(l, a, 'right', file('b.md'));
-    const b = l.active;
-    l = split(l, b, 'down', file('c.md'));
-    const c = l.active;
-    l = removeGroup(l, c);
-    expect(l.root).toEqual({ dir: 'row', children: [{ group: a }, { group: b }], sizes: [0.5, 0.5] });
+    let t = single(file('a.md'));
+    const x = t.active;
+    t = split(t, x, 'right', file('b.md'));
+    const y = t.active;
+    t = split(t, y, 'down', file('c.md'));
+    t = removeGroup(t, t.active);
+    expect(t.root).toEqual({ dir: 'row', children: [{ group: x }, { group: y }], sizes: [0.5, 0.5] });
   });
 });
 
 describe('moving tabs', () => {
-  it('within a group, to another group, and to a new group beside one', () => {
+  it('within a group, to the other group, and to a new group beside', () => {
     let l = single(file('a.md'));
     const a = l.active;
-    l = open(l, file('b.md'));
-    l = open(l, file('c.md'));
+    l = open(l, file('b.md'), { tab: true });
+    l = open(l, file('c.md'), { tab: true });
     const c = l.groups[a]!.tabs[2]!.id;
     l = move(l, a, c, a, 0);
     expect(paths(l, a)).toEqual(['c.md', 'a.md', 'b.md']);
-    l = split(l, a, 'right', file('d.md'));
+    l = moveToSide(l, a, c, a, 'right');
     const d = l.active;
-    l = move(l, a, c, d);
     expect(paths(l, a)).toEqual(['a.md', 'b.md']);
-    expect(paths(l, d)).toEqual(['d.md', 'c.md']);
-    expect(l.active).toBe(d);
-    expect(shownPath(l, d)).toBe('c.md');
-    // To a new group below the first: out of the second.
-    const b = l.groups[a]!.tabs[1]!.id;
-    l = moveToSide(l, a, b, a, 'down');
-    expect(paths(l, a)).toEqual(['a.md']);
-    expect(paths(l)).toEqual(['b.md']);
-    expect(groupOrder(l)).toEqual([a, l.active, d]);
+    expect(paths(l, d)).toEqual(['c.md']);
+    l = move(l, a, l.groups[a]!.tabs[1]!.id, d);
+    expect(paths(l, d)).toEqual(['c.md', 'b.md']);
+    expect(shownPath(l, d)).toBe('b.md');
   });
 
   it('a tab moved to where the same file is open already: that one shown, this one closed; the group it left gone if empty', () => {
@@ -180,8 +236,8 @@ describe('moving tabs', () => {
 describe('closing', () => {
   it('shows the tab after the one closed, else the one before', () => {
     let l = single(file('a.md'));
-    l = open(l, file('b.md'));
-    l = open(l, file('c.md'));
+    l = open(l, file('b.md'), { tab: true });
+    l = open(l, file('c.md'), { tab: true });
     const g = l.active;
     const [ta, tb] = l.groups[g]!.tabs;
     l = { ...l, groups: { ...l.groups, [g]: { ...l.groups[g]!, shown: tb!.id } } };
@@ -189,54 +245,87 @@ describe('closing', () => {
     expect(shownPath(l)).toBe('c.md');
     l = close(l, g, l.groups[g]!.shown!);
     expect(shownPath(l)).toBe('a.md');
-    l = open(l, file('d.md'));
+    l = open(l, file('d.md'), { tab: true });
     l = closeOthers(l, g, ta!.id);
     expect(paths(l)).toEqual(['a.md']);
   });
 
-  it('closes every tab where something says so, groups left empty going too', () => {
+  it('what is gone: forgotten from every history; a tab showing it goes back, else closes, an empty pane going too', () => {
     let l = single(file('a.md'));
     const a = l.active;
+    l = open(l, file('gone.md'));
+    l = open(l, file('b.md'));
     l = split(l, a, 'right', file('gone.md'));
-    l = open(l, file('b.md'), { group: a });
+    const b = l.active;
+    l = open(l, file('c.md'), { group: a });
+    l = go(l, a, -1);
+    l = go(l, a, -1);
+    expect(shownPath(l, a)).toBe('gone.md');
     l = closeWhere(l, (t) => t.kind === 'file' && t.path === 'gone.md');
     expect(groupOrder(l)).toEqual([a]);
-    expect(paths(l, a)).toEqual(['a.md', 'b.md']);
+    expect(l.groups[b]).toBeUndefined();
+    expect(shownPath(l, a)).toBe('a.md');
+    expect(shown(l, a).forward?.map(nameOf)).toEqual(['c.md', 'b.md']);
   });
 });
 
 describe('the rest', () => {
-  it('follows files renamed or moved, a folder and all in it', () => {
+  it('follows files renamed or moved, a folder and all in it, in each tab’s history too', () => {
     let l = single(file('book/one.md'));
-    l = open(l, file('notes.md'));
-    l = open(l, { kind: 'folder', view: 'onetext:text', folder: 'book', paths: ['book/one.md', 'notes.md'] });
+    l = open(l, file('notes.md'), { tab: true });
+    l = open(l, { kind: 'folder', view: 'onetext:text', folder: 'book', paths: ['book/one.md', 'notes.md'] }, { tab: true });
+    l = open(l, file('book/two.md'));
     l = renamed(l, 'book', 'novel');
-    expect(paths(l)).toEqual(['novel/one.md', 'notes.md', 'onetext:text:novel']);
-    const t = l.groups[l.active]!.tabs[2]!;
-    expect(t.kind === 'folder' && t.paths).toEqual(['novel/one.md', 'notes.md']);
+    expect(paths(l)).toEqual(['novel/one.md', 'notes.md', 'novel/two.md']);
+    const back = shown(l).back![0]!;
+    expect(back.kind === 'folder' && [back.folder, back.paths]).toEqual(['novel', ['novel/one.md', 'notes.md']]);
     expect(renamed(l, 'elsewhere', 'x')).toBe(l);
   });
 
   it('a divider moved shares its two panes, neither below the smallest share', () => {
     expect(shareBetween([0.5, 0.5], 0, 0.7)).toEqual([0.7, 0.30000000000000004]);
-    expect(shareBetween([0.25, 0.25, 0.5], 1, 0)).toEqual([0.25, 0.1, 0.65]);
+    expect(shareBetween([0.5, 0.5], 0, 0)).toEqual([0.1, 0.9]);
     let l = single(file('a.md'));
     l = split(l, l.active, 'right', file('b.md'));
     l = resize(l, [], [0.3, 0.7]);
     expect(isSplit(l.root) && l.root.sizes).toEqual([0.3, 0.7]);
+    const p = place(l);
+    expect(Object.values(p.groups)).toEqual([{ x: 0, y: 0, w: 0.3, h: 1 }, { x: 0.3, y: 0, w: 0.7, h: 1 }]);
   });
 
   it('reads back what was kept, and nothing that is not a layout', () => {
     let l = single(file('a.md'));
-    l = split(l, l.active, 'down', file('b.md'));
+    l = open(l, file('b.md'));
+    l = split(l, l.active, 'right', file('c.md'));
     expect(parse(JSON.stringify(l))).toEqual(l);
     expect(parse(null)).toBeNull();
     expect(parse('{')).toBeNull();
     expect(parse(JSON.stringify({ ...l, active: 'nope' }))).toBeNull();
     expect(parse(JSON.stringify({ ...l, root: { group: 'nope' } }))).toBeNull();
-    // A tab that is not one is dropped; what is shown is then the first.
+    // A tab that is not one is dropped; what is shown is then the first. A place in its history not one, likewise.
     const g = l.groups[l.active]!;
-    const odd = { ...l, groups: { ...l.groups, [g.id]: { ...g, tabs: [{ id: 'x', kind: 'odd' }, ...g.tabs], shown: 'x' } } };
-    expect(parse(JSON.stringify(odd))!.groups[g.id]!.shown).toBe(g.tabs[0]!.id);
+    const odd = { ...l, groups: { ...l.groups, [g.id]: { ...g, tabs: [{ id: 'x', kind: 'odd' }, { ...g.tabs[0], back: [{ kind: 'odd' }, file('z.md')] }], shown: 'x' } } };
+    const read = parse(JSON.stringify(odd))!;
+    expect(read.groups[g.id]!.shown).toBe(g.tabs[0]!.id);
+    expect(read.groups[g.id]!.tabs[0]!.back).toEqual([file('z.md')]);
+  });
+
+  it('one kept before 0192 is read as it was, its tree whole, its preview tabs plain', () => {
+    const kept = {
+      root: { dir: 'row', children: [{ group: 'g1' }, { dir: 'column', children: [{ group: 'g2' }, { group: 'g3' }], sizes: [0.5, 0.5] }], sizes: [0.5, 0.5] },
+      groups: {
+        g1: { id: 'g1', tabs: [{ id: 't1', kind: 'file', path: 'a.md', preview: true }], shown: 't1' },
+        g2: { id: 'g2', tabs: [{ id: 't2', kind: 'file', path: 'b.md' }], shown: 't2' },
+        g3: { id: 'g3', tabs: [{ id: 't3', kind: 'file', path: 'c.md' }], shown: 't3' },
+      },
+      active: 'g3',
+    };
+    const l = parse(JSON.stringify(kept))!;
+    expect(groupOrder(l)).toEqual(['g1', 'g2', 'g3']);
+    expect(l.root).toEqual(kept.root);
+    expect(l.groups.g1!.tabs[0]).toEqual({ id: 't1', kind: 'file', path: 'a.md' });
+    // Beside, as the app offers it: into the pane after the active one, else the one before; no fourth.
+    expect(groupOrder(beside(l, file('d.md')))).toEqual(['g1', 'g2', 'g3']);
+    expect(paths(beside(l, file('d.md')), 'g2')).toEqual(['d.md']);
   });
 });

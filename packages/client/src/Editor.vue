@@ -111,7 +111,8 @@ const emit = defineEmits<{
   /** A feature's host half told its client halves something (0082). */
   featureMessage: [feature: string, message: Json, path: string | null];
   /** Where the person is in it (0178): as it is scrolled, and as it goes, for it to be put back when shown again. */
-  place: [place: Place];
+  /** Where the person is in it, and which document (0192: a tab may show another by the time it is told). */
+  place: [place: Place, path: string];
 }>();
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
@@ -717,7 +718,7 @@ let placeTimer: ReturnType<typeof setTimeout> | undefined;
 function tellPlace() {
   clearTimeout(placeTimer);
   const p = placeNow();
-  if (p) emit('place', p);
+  if (p) emit('place', p, props.path);
 }
 function onScrolled() {
   clearTimeout(placeTimer);

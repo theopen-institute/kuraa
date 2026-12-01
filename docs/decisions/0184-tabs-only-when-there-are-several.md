@@ -1,6 +1,6 @@
 # 0184 · Tabs only when there are several
 
-**Status: built.** A pane's tabs are drawn only while there is more than one tab to show. One pane
+**Status: built** (tabs now opened by ⌘-click, a click opening in place: [0192](0192-one-page-tabs-and-beside.md)). A pane's tabs are drawn only while there is more than one tab to show. One pane
 with one tab, as it is most of the time, is all of the main area, the page up to its top. It revises
 [0178](0178-panes-and-tabs.md), which drew every pane's tabs along its top.
 

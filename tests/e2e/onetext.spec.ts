@@ -68,7 +68,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Boats');
 });
 
-test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard, are one text together (0150)', async ({ page }) => {
+test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the keyboard, are one text together (0150, 0192)', async ({ page }) => {
   const folder = `chosen-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);
@@ -79,9 +79,9 @@ test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard,
   const shown = () => page.locator('[data-testid^="one-text:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.slice('one-text:'.length)));
   const chosenRows = () => page.locator('.tree .chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path));
 
-  // One open; ⌘-click (Ctrl elsewhere) another: both, as one text, the rows marked.
+  // One open; ⇧⌘-click (Shift+Ctrl elsewhere) another: both, as one text, the rows marked.
   await row(`${folder}/a.md`).click();
-  await row(`${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
+  await row(`${folder}/c.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
   await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
   // One view takes files chosen together: no switch with only it in it.
   await expect(page.locator('[data-testid^="one-text-view:"]')).toHaveCount(0);
@@ -93,7 +93,7 @@ test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard,
   await row(`${folder}/a.md`).click({ modifiers: ['Shift'] });
   await expect.poll(shown).toEqual([`${folder}/a.md`, `${folder}/b.md`, `${folder}/c.md`]);
   // A folder chosen too: with all that is in it, under its heading.
-  await page.getByTestId(`folder:${folder}/sub`).click({ modifiers: ['ControlOrMeta'] });
+  await page.getByTestId(`folder:${folder}/sub`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
   await expect.poll(shown).toEqual([`${folder}/sub`, `${folder}/sub/d.md`, `${folder}/a.md`, `${folder}/b.md`, `${folder}/c.md`]);
   await expect(page.getByTestId('one-text-title')).toHaveText('4 chosen');
 
@@ -107,4 +107,26 @@ test('files chosen in the tree with ⌘ (Ctrl) and Shift, and from the keyboard,
   await page.locator(`[role="treeitem"][data-path="${folder}/b.md"]`).focus();
   await page.keyboard.press('Shift+ArrowDown');
   await expect.poll(shown).toEqual([`${folder}/b.md`, `${folder}/c.md`]);
+});
+
+test('a seam between two documents: Join makes them one, the one below added to the one above (0192)', async ({ page }) => {
+  const folder = `seam-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('cork-view:onetext:text').click();
+  const a = page.getByTestId(`one-text:${folder}/a.md`);
+  const b = page.getByTestId(`one-text:${folder}/b.md`);
+  await expect(a.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  await expect(b).toContainText('Little ones in the harbour.');
+  // None above the first; above the second, Join, as the seam is pointed at.
+  await expect(page.getByTestId(`one-text-seam:${folder}/a.md`)).toHaveCount(0);
+  await b.hover();
+  await page.getByTestId(`seam-join:${folder}/b.md`).click();
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect.poll(() => existsSync(join(E2E.dir, `${folder}/b.md`))).toBe(false);
+  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toMatch(/We came by sea\.\n\n# Boats\n\nLittle ones in the harbour\./);
+  await expect(b).toHaveCount(0);
+  await expect(a).toContainText('Little ones in the harbour.');
 });

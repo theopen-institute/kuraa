@@ -1,6 +1,6 @@
 // Linked from (0182): beside the open document, the documents that link to it, each opened by a click; asked of the
 // host again as another document is opened, and when the workspace's texts change (a commit, a merge).
-import type { FeaturePanel, FeaturePanelContext } from '@kuraa/feature-kit/client';
+import { openIn, type FeaturePanel, type FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
 /** Told when what links to what may have changed: each panel open asks again. */
@@ -58,7 +58,7 @@ export const linkedFromPanel: FeaturePanel = {
         where.className = 'kuraa-linked-path';
         where.textContent = d.path;
         b.append(title, where);
-        b.addEventListener('click', () => ctx.openFile(d.path));
+        b.addEventListener('click', (e) => ctx.openFile(d.path, undefined, { in: openIn(e) }));
         li.append(b);
         list.append(li);
       }

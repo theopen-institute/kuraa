@@ -1,6 +1,6 @@
 # 0147 · Documents in documents
 
-**Status: built** (a folder's own text, everywhere through the core; New document inside, a document
+**Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
 dropped onto another, Add text to this folder; Split at cursor; Merge with next document). A
 component, `@kuraa/subdocuments` (on by default), and the core's answer to which file is a folder's
 text, given to every view.

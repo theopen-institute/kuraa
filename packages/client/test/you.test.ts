@@ -89,6 +89,25 @@ describe('your settings in the page (0205)', () => {
     expect(calls.at(-1)).toEqual({ change: { name: 'Ada' }, fill: true });
   });
 
+  it('keeps each feature’s settings for you with yours, telling it when another computer changed them (part 4)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', features: { words: { target: 500 } } });
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: () => undefined });
+    await settle();
+    expect(you.featureSettings('words')).toEqual({ target: 500 });
+    const heard: string[] = [];
+    you.onFeatureSettings((id) => heard.push(id));
+    you.setFeatureSettings('words', { target: 800 });
+    await settle();
+    expect(calls.at(-1)).toEqual({ change: { features: { words: { target: 800 } } }, fill: false });
+    expect(you.featureSettings('words')).toEqual({ target: 800 });
+    expect(heard).toEqual(['words']);
+    // Changed on another computer: the feature is told; a feature not changed is not.
+    state.kept = { ...state.kept, features: { words: { target: 900 }, other: { a: 1 } } };
+    await you.load();
+    expect(heard).toEqual(['words', 'words', 'other']);
+    expect(you.featureSettings('words')).toEqual({ target: 900 });
+  });
+
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
     const a = useYou({ hub: () => none.hub, owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });

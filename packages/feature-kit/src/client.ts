@@ -439,6 +439,17 @@ export interface FeatureClientContext {
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
   saveSettings(settings: FeatureSettings): Promise<void>;
+  /**
+   * Its settings for you (0205, part 4), apart from the workspace's: yours wherever you are, kept in your settings'
+   * workspace and in step among your computers where the hub keeps your settings, else in this browser. Each feature
+   * its own, merged apart from every other's. `set` replaces them whole (null: none); `onChanged` is told when they
+   * change, here or on another computer of yours. @since 2.3
+   */
+  you: {
+    get(): FeatureSettings;
+    set(settings: FeatureSettings | null): void;
+    onChanged(fn: (settings: FeatureSettings) => void): () => void;
+  };
   /** Say something in passing, as the client shows its notices. */
   notify(text: string, kind?: 'info' | 'warn'): void;
   /** Dialogs in the client's style. */

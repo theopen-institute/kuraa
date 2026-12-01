@@ -1,6 +1,6 @@
 # 0105 · Components: the columns a kind is switched at, as you switch it
 
-*Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md): the host's owner has You for features as anyone does, and formats and features have no Host column (built); columns give way to a tab for each tier (step 1b, designed).*
+*Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md): the host's owner has You for features as anyone does, and formats and features have no Host column (built); columns give way to a tab for each tier, each kind's section in it with at most one column (step 1b, built).*
 
 **Status: built.** Changes the columns of Settings › Components ([0095](0095-components-in-one-table.md),
 [0104](0104-components-a-tab-for-each-kind.md)). Each kind's table now has only the levels it is switched

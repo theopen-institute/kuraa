@@ -93,7 +93,7 @@ templates, citation styles, keymaps. These are the contribution points of the co
 each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
 shorthands that make such a contribution.
 
-> Revised by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, designed, not built):
+> Revised by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, built):
 > Settings › Components is divided first by who decides, **Host**, **Workspace** and **You**, and the kinds a
 > component contributes are subheadings within each, shown where some component brings one. A component's
 > settings at each tier are in that tier's tab; what one tier lacks is said in another's as a note.
@@ -511,7 +511,7 @@ guidelines (11).
   choice is kept in this browser with the theme as it was, so the page opens in it at once; a host's theme is
   brought up to date once the host has said what it offers, and the app's own shown where it no longer offers it.
   Shown by setting the page's tokens on the document, for the scheme the system is in, again as it changes.
-- **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
+- **Not yet** (taken up by [0212](0212-theming.md): an editor in the app, sizes, font files, and styles as full access): fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
   kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
   host's themes are listed where they are chosen).
 

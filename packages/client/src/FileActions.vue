@@ -48,6 +48,8 @@ const emit = defineEmits<{
   draft: [path: string];
   /** This file's permissions: who can read it, and who can change it (0066, 0067). */
   permissions: [path: string];
+  /** Images from the computer to add to this folder ('' the top), chosen in the system's dialog (0209). */
+  addImages: [folder: string];
   /** A place to show: made or moved there (its folder opened), or a folder renamed from `from`. */
   reveal: [path: string, from?: string];
 }>();
@@ -97,6 +99,13 @@ const named = (p: string) => madeName.test(p.slice(p.lastIndexOf('/') + 1));
 let open: { path: string; title: string | null; api: HostApi } | null = null;
 /** Documents given their name by hand (Rename…), in this window: kept as named, even a name New file would give. */
 const byHand = new Set<string>();
+/**
+ * New documents left before the file list had them with their title (left at once after typing it, the host not yet
+ * having said so): named after it once the list has it, as if left then. A draft never written is never listed: let
+ * go of after a while.
+ */
+const waiting = new Map<string, { api: HostApi; at: number }>();
+const WAIT_MS = 2 * 60_000;
 
 /** Five letters or digits, by chance (getRandomValues: there in pages served over plain http too). */
 const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
@@ -121,15 +130,30 @@ async function create(folder = ''): Promise<string | null> {
   return path;
 }
 
-// A new document's title, while it is open; once it is left, its filename is made from that title.
+// A new document's title, while it is open; once it is left, its filename is made from that title. Followed from
+// when it is opened, before the file list has it: left before the list has its title, it is named once it does.
 watch(() => [props.selected, props.files] as const, ([selected, files]) => {
   const left = open && open.path !== selected ? open : null;
   const file = selected ? files.find((f) => f.path === selected) : undefined;
-  if (selected && file && 'title' in file && named(selected) && !byHand.has(selected)) {
+  if (selected && (!file || 'title' in file) && named(selected) && !byHand.has(selected)) {
     open = open?.path === selected && open.api === props.api ? open : { path: selected, title: null, api: props.api };
-    open.title = file.title ?? null;
+    if (file) open.title = file.title ?? null;
   } else if (left || selected !== open?.path) open = null;
-  if (left) void nameAfterTitle(left);
+  if (left) {
+    if (left.title && paths.value.includes(left.path)) void nameAfterTitle(left);
+    else waiting.set(left.path, { api: left.api, at: Date.now() });
+  }
+  // Those left before the list had them with their title: named once it has, unless opened again (then followed as
+  // open), renamed by hand, or of another workspace (named when left there).
+  for (const [path, w] of waiting) {
+    const listed = files.find((f) => f.path === path);
+    const title = listed && 'title' in listed ? listed.title : null;
+    if (path === selected || byHand.has(path) || w.api !== props.api || Date.now() - w.at > WAIT_MS) waiting.delete(path);
+    else if (title) {
+      waiting.delete(path);
+      void nameAfterTitle({ path, title, api: w.api });
+    }
+  }
 });
 
 async function nameAfterTitle(made: { path: string; title: string | null; api: HostApi }) {
@@ -297,7 +321,8 @@ function menuItems(path: string, plus = false): ContextItem[] {
         { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
-        ...(file?.type ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
+        // A document's settings (its header); a file shown as it is (a PDF, an image: 0198, 0209) has none.
+        ...(file?.type && props.registry.get(file.type) ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
         ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
       ],
     ];
@@ -309,6 +334,8 @@ function menuItems(path: string, plus = false): ContextItem[] {
     // From a menu, its kind chosen first (the dialog: a title, or a file's name); ＋ itself and a folder's ＋ make a document at once (0097).
     { label: S.tree.newFileMenu(where), run: () => (creating.value = folder ? `${folder}/` : ''), testid: 'context:new-file' },
     { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
+    // Images as files of their own (0209), as a drop on the folder adds them.
+    { label: S.tree.addImagesMenu(where), run: () => emit('addImages', folder), testid: 'context:add-images' },
     // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
     ...(!plus && props.orders?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
     ...(kind === 'folder' ? [

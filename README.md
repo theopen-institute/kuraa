@@ -219,10 +219,18 @@ opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
 counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
-book's total, and a target for the book. **Details…** in the ⋯ menu gives each document a synopsis, a
-label, a status and keywords, kept in its header (`synopsis`, `label`, `status`, `keywords`); a label's
-colour shows by the document in the file tree, and the statuses offered are the workspace's (Settings ›
-Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
+book's total, and a target for the book ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
+
+The **inspector** (**Inspector** in the ⋯ menu, or ⌥⇧⌘I) is a column beside the document that stays open as
+documents are opened, and after a reload, until it is closed. Its sections come from components: a
+**synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
+(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; the
+workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
+Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
+and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
+everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
+its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
+workspace's notes (`.kuraa-notes.md`) ([0210](docs/decisions/0210-the-inspector.md)).
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
@@ -232,6 +240,14 @@ at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after th
 it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
 deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/decisions/0192-one-page-tabs-and-beside.md)).
+
+**Templates** are documents to start new ones from. Right-click a folder for **Use as templates folder**: its documents,
+and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
+**New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
+made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
+into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
+chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
+to type, and nothing is saved until you type ([0211](docs/decisions/0211-templates.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
@@ -287,7 +303,11 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the 💬 at its foot opens the Comments panel,
 which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
-([decision 0209](docs/decisions/0209-reading-pdfs.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+([decision 0214](docs/decisions/0214-reading-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
+the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
+folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
+document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -311,7 +331,8 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
+[0213](docs/decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
@@ -794,12 +815,26 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
-colours (light and dark, `#rgb` or `#rrggbb`) and fonts (by name). It is checked to be only that, and legible,
-before it is offered; everyone using the host chooses their own in Settings › You › Theme, where anyone can also
-add a theme of their own from a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
+colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name), a document's sizes (`doc-text`, `doc-leading`,
+`doc-width`) and WOFF2 fonts it brings beside it for a document's text and code (`fontFiles`). It is checked to be
+only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
+where anyone can also add a theme of their own from a file (its JSON, or a .zip with its fonts), or make one there
+(**New theme…**, the theme editor, 0212) and save it as such a file. Examples:
+[Sepia](packages/host/test/fixtures/acme-sepia/theme.json), and
+[Fraktur](packages/host/test/fixtures/acme-fraktur/theme.json), which brings a font.
 
 ```json
 { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
+A style is CSS of the host's owner's: a package whose manifest names a `style` (a CSS file) and a `label`. It is
+not checked, as nothing in CSS can be made safe: it can change anything on the page, hide the app's warnings and
+send what is shown elsewhere. So only the owner adds one, Settings says so plainly, and it is shown only to those
+who choose it in Settings › You. It may rely on the page's tokens (`var(--accent)`), not its class names. An
+example: [Compact](packages/host/test/fixtures/acme-compact).
+
+```json
+"kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
 ```
 
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
@@ -1082,6 +1117,7 @@ apps say as they say it.
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `packages/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
@@ -1108,12 +1144,14 @@ apps say as they say it.
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
 | `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](docs/decisions/0197-importing-from-obsidian.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
+| `packages/inspector` | Feature: the inspector, a column beside the document of sections other components give (`inspector.sections`), and its own: notes, history, the workspace's notes ([0210](docs/decisions/0210-the-inspector.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
 | `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |

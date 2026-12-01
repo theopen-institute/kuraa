@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
+import { FORMAT_API_MINOR } from '@kuraa/editor-kit';
 import type { FormatType } from '@kuraa/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
@@ -24,7 +25,7 @@ describe('components named by package', () => {
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [], formats: [], components: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], styles: [], clients: [], formats: [], components: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);
@@ -41,8 +42,8 @@ describe('components named by package', () => {
     expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
     expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
     const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
-    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(/its format "acme\.other" was written for version 9\.0 of the format API; this host speaks version 1\.0\./);
-    await expect(loadComponents([{ apiVersion: 1, apiMinor: 99, type } as never])).rejects.toThrow(/version 1\.99 of the format API; this host speaks version 1\.0: it needs a newer Kuraa/);
+    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 1, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 1\\.99 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
     await expect(loadComponents([{ apiVersion: 1, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
     await expect(loadComponents([{ apiVersion: 1, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
     expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '1.0' } }, null)).toBeNull();
@@ -56,6 +57,50 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-unreadable')])).rejects.toThrow(/The component .*acme-unreadable: its theme: its light "warn" \(#fbfaf8\) is too close to "bg"/);
     // The same theme named twice: refused.
     await expect(loadComponents([fixture('acme-sepia'), fixture('acme-sepia')])).rejects.toThrow(/Two components are the theme "acme\.sepia"/);
+  });
+
+  it('take a style as text, named by its label, no larger than a style may be (0212, step 4)', async () => {
+    const loaded = await loadComponents([fixture('acme-compact')]);
+    expect(loaded.styles).toEqual([{ id: 'acme.compact', label: 'Compact', description: 'Tighter lines and square corners.', css: expect.stringContaining('--doc-leading: 1.35') }]);
+    expect(loaded.themes).toEqual([]);
+    await expect(loadComponents([fixture('acme-compact'), fixture('acme-compact')])).rejects.toThrow(/Two components are the style "acme\.compact"/);
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-style-'));
+    try {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/huge', kuraa: { id: 'acme.huge', style: './style.css' } }));
+      writeFileSync(join(pkg, 'style.css'), 'a{}'.repeat(200_000));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its style is larger than a style may be \(512 KB\)/);
+      writeFileSync(join(pkg, 'style.css'), Buffer.from([0xff, 0xfe, 0x00]));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its style is not text/);
+      // No label: known by its package's name, as Settings › Components knows it (0196, §7).
+      writeFileSync(join(pkg, 'style.css'), 'a { color: red }');
+      expect((await loadComponents([pkg])).styles).toEqual([{ id: 'acme.huge', label: '@acme/huge', css: 'a { color: red }' }]);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+    expect(manifestProblem({ id: 'acme.compact', style: './style.css', label: '' }, null)).toMatch(/its "label" is its name for people/);
+    expect(manifestProblem({ id: 'acme.compact', style: 3 }, null)).toMatch(/"style" is the path of a file/);
+    expect(manifestProblem({ id: 'acme.compact', style: './s.css', contracts: { style: '1.0' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.compact', style: './s.css', contracts: { style: '1.1' } }, null)).toMatch(/it needs a newer Kuraa/);
+  });
+
+  it('read the fonts a theme brings beside it, each checked to be a WOFF2 font (0212, step 3)', async () => {
+    const [fraktur] = (await loadComponents([fixture('acme-fraktur')])).themes;
+    expect(fraktur!.theme.fontFiles).toEqual([{ family: 'Fraktur', file: 'fonts/KaTeX_Fraktur-Regular.woff2', weight: '400' }]);
+    expect(fraktur!.fontBytes).toHaveLength(1);
+    expect(new TextDecoder().decode(fraktur!.fontBytes![0]!.slice(0, 4))).toBe('wOF2');
+    // One that is not a font, though named like one; one that is not there.
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-font-'));
+    try {
+      const theme = (file: string) => JSON.stringify({ label: 'Fake', fonts: { serif: 'Fake, serif' }, fontFiles: [{ family: 'Fake', file }] });
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/fake', kuraa: { id: 'acme.fake', theme: './theme.json' } }));
+      writeFileSync(join(pkg, 'fake.woff2'), '<svg onload="alert(1)"/>');
+      writeFileSync(join(pkg, 'theme.json'), theme('fake.woff2'));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font fake\.woff2 is not a WOFF2 font/);
+      writeFileSync(join(pkg, 'theme.json'), theme('gone.woff2'));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font gone\.woff2 could not be read/);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
   });
 
   it('refuse ids that are not the publisher’s, and a package from elsewhere taking one of Kuraa’s own', async () => {
@@ -76,6 +121,9 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.cloud', host: 3 }, null)).toMatch(/"host" is the path of a file/);
     // A theme alone: no code at all (0196, step 4).
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
+    // Written for sizes (0212, theme 1.1) or font files (1.2); one for a theme format still to come is refused.
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.1' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.3' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '2.0', run: '1.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, contracts: { feature: '2.99' } }, null)).toMatch(new RegExp(`written for version 2\\.99 of the feature API; this host speaks version 2\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
@@ -136,8 +184,35 @@ describe('a feature from a package, on a host', () => {
     writeFileSync(join(dir, 'notes.md'), '# Notes\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-sepia')] } });
-    const r = await fetch(`${running.url}/api/themes`, { headers: { authorization: `Bearer ${running.token}` } });
-    expect(((await r.json()) as { themes: { id: string; theme: { label: string } }[] }).themes.map((t) => [t.id, t.theme.label])).toEqual([['acme.sepia', 'Sepia']]);
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-sepia'), fixture('acme-fraktur')] } });
+    const get = (path: string) => fetch(`${running!.url}${path}`, { headers: { authorization: `Bearer ${running!.token}` } });
+    const listed = (await (await get('/api/themes')).json()) as { themes: Record<string, unknown>[] };
+    expect(listed.themes.map((t) => [t.id, (t.theme as { label: string }).label])).toEqual([['acme.sepia', 'Sepia'], ['acme.fraktur', 'Fraktur']]);
+    // A theme's fonts (0212, step 3): not in the list, each asked for by its place.
+    expect(listed.themes.every((t) => !('fontBytes' in t))).toBe(true);
+    const font = await get('/api/themes/acme.fraktur/fonts/0');
+    expect(font.status).toBe(200);
+    expect(font.headers.get('content-type')).toBe('font/woff2');
+    expect(new TextDecoder().decode(new Uint8Array(await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
+    expect((await get('/api/themes/acme.fraktur/fonts/1')).status).toBe(404);
+    expect((await get('/api/themes/acme.sepia/fonts/0')).status).toBe(404);
+  });
+
+  it('offers the styles of the components named, their CSS each asked for (0212, step 4)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-packages-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'T');
+    git('config', 'user.email', 't@example.org');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-compact')] } });
+    const get = (path: string) => fetch(`${running!.url}${path}`, { headers: { authorization: `Bearer ${running!.token}` } });
+    expect(await (await get('/api/styles')).json()).toEqual({ styles: [{ id: 'acme.compact', label: 'Compact', description: 'Tighter lines and square corners.' }] });
+    const css = await get('/api/styles/acme.compact');
+    expect(css.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(await css.text()).toContain('button { border-radius: 0; }');
+    expect((await get('/api/styles/acme.other')).status).toBe(404);
   });
 });

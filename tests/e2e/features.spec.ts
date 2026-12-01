@@ -83,13 +83,13 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await page.keyboard.press('Escape');
 
   // Hidden for you (in this browser; Components' You column): gone from the page, on for everyone else.
-  await openComponents(page);
+  await openComponents(page, 'features', 'you');
   await page.getByTestId('feature-shown-marks').uncheck();
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   await expect(page.getByTestId('editor').locator('.example-mark')).toHaveCount(0);
   expect(marksIn(path)).toHaveLength(1);
-  await openComponents(page);
+  await openComponents(page, 'features', 'you');
   await page.getByTestId('feature-shown-marks').check();
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);

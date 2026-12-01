@@ -126,6 +126,41 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(retrieve.getByTestId('retrieve-row')).toHaveCount(1);
   await expect(retrieve.getByTestId('retrieve-row')).toContainText('I never trusted the council');
 
+  // The document as a whole (0082, revision), from the ⋯ menu: the code box at its top; the code a chip there, above
+  // its text, not a tag in the margin; its coding's target the document alone; Retrieve listing it, first.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-code-document').click();
+  await expect(box).toBeVisible();
+  await page.keyboard.type('Distrust of institutions');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  const top = editor.getByTestId('document-annotations');
+  const chip = top.getByTestId('document-code');
+  await expect(chip).toHaveText('Distrust of institutions');
+  await expect(tags).toHaveCount(1);
+  const [chipBox, heading] = await Promise.all([chip.boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(heading!.y);
+  await expect.poll(() => codings(path).length).toBe(2);
+  expect(codings(path).map((c) => c.target).filter((t) => typeof t === 'string')).toEqual([`../${path}`]);
+  // The same code again, from the chips' ＋ Code: not given twice.
+  await top.getByTestId('document-code-add').click();
+  await expect(box).toBeVisible();
+  await page.keyboard.type('Distrust of institutions');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(chip).toHaveCount(1);
+  expect(codings(path)).toHaveLength(2);
+  await tags.first().click();
+  await page.getByTestId('code-retrieve').click();
+  await expect(retrieve.getByTestId('retrieve-count')).toHaveText('1 passage, 1 whole document');
+  await expect(retrieve.getByTestId('retrieve-row').first()).toContainText('The document as a whole');
+  // Its chip's menu: removed, and the top of the document empty again.
+  await chip.click();
+  await expect(page.getByTestId('code-menu')).toContainText('The document as a whole');
+  await page.getByTestId('code-remove').click();
+  await expect(top).toHaveCount(0);
+  await expect.poll(() => codings(path).length).toBe(1);
+
   // # meant as text: Esc types it, with what followed; at a new line's start, # and a space make a heading.
   await editor.locator('p', { hasText: 'Nobody' }).click({ position: { x: 4, y: 8 } });
   await page.keyboard.press(KEYS.lineEnd);

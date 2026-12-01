@@ -81,7 +81,7 @@ export interface PdfSelection {
   rect: DOMRect;
 }
 
-/** Where a PDF is being read (0209): the page at the top of the view, how far down it (0 to 1), and the zoom (null: the width). */
+/** Where a PDF is being read (0214): the page at the top of the view, how far down it (0 to 1), and the zoom (null: the width). */
 export interface PdfPlace {
   page: number;
   at: number;

@@ -371,6 +371,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2
@@ -536,9 +539,18 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      '@kuraa/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/sets':
+        specifier: workspace:*
+        version: link:../sets
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -688,6 +700,9 @@ importers:
       '@kuraa/import-obsidian':
         specifier: workspace:*
         version: link:../import-obsidian
+      '@kuraa/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa/library':
         specifier: workspace:*
         version: link:../library
@@ -718,6 +733,12 @@ importers:
       '@kuraa/subdocuments':
         specifier: workspace:*
         version: link:../subdocuments
+      '@kuraa/templates':
+        specifier: workspace:*
+        version: link:../templates
+      '@kuraa/theme-editor':
+        specifier: workspace:*
+        version: link:../theme-editor
       '@kuraa/words':
         specifier: workspace:*
         version: link:../words
@@ -739,6 +760,18 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
+  packages/format-image:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -839,6 +872,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -879,6 +915,9 @@ importers:
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
+      '@kuraa/format-image':
+        specifier: workspace:*
+        version: link:../format-image
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
@@ -1018,6 +1057,9 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
@@ -1042,6 +1084,9 @@ importers:
       '@kuraa/sync-git':
         specifier: workspace:*
         version: link:../sync-git
+      '@kuraa/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@kuraa/words':
         specifier: workspace:*
         version: link:../words
@@ -1137,6 +1182,18 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  packages/inspector:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/kernel:
     dependencies:
       any-ascii:
@@ -1169,9 +1226,15 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1184,6 +1247,12 @@ importers:
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/onetext:
     dependencies:
@@ -1411,6 +1480,9 @@ importers:
       '@kuraa/files':
         specifier: workspace:*
         version: link:../files
+      '@kuraa/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1477,6 +1549,40 @@ importers:
         specifier: workspace:*
         version: link:../run-kit
 
+  packages/templates:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/files':
+        specifier: workspace:*
+        version: link:../files
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
+
+  packages/theme-editor:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/tool-tinytex:
     dependencies:
       '@kuraa/run-kit':
@@ -1488,6 +1594,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

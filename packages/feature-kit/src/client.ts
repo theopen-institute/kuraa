@@ -11,6 +11,7 @@ import type { EditorReferences, EditorUi, FilePlaces, HelpItem } from '@kuraa/ed
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { Theme } from './theme.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -86,6 +87,12 @@ export interface ClientFeature {
   ownHeaderFields?: string[];
   /** Its parts of Settings: the workspace's (its settings, while it is on there) and yours. */
   settings?: { workspace?: FeatureSettingsPanel; you?: FeatureSettingsPanel };
+  /**
+   * A theme made or changed (0212): offered under Settings › You › Theme as **New theme…** and **Edit…**, wherever
+   * the host has the component and the person has not hidden it, a workspace open or none (a theme is yours alone,
+   * so no workspace's choice is asked). Given the themes' context, not a workspace's. @since 2.7
+   */
+  themeEditor?: ThemeEditorPanel;
   /**
    * Lines for the Markdown and shortcuts sheet that are not commands: what it
    * adds to typing, and keys its own parts handle (a tree's arrows). Its
@@ -359,6 +366,13 @@ export interface NavigationContext extends FeatureClientContext {
   newFile(folder?: string): Promise<string | null>;
   /** A new folder, its name asked for, in a folder (none: the top level). */
   newFolder(parent?: string): void;
+  /**
+   * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
+   * their own (0209): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
+   * Their paths once added (none: cancelled, or none could be). @since 2.4
+   */
+  addFiles(folder: string, files: File[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */
@@ -439,6 +453,17 @@ export interface FeatureClientContext {
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
   saveSettings(settings: FeatureSettings): Promise<void>;
+  /**
+   * Its settings for you (0205, part 4), apart from the workspace's: yours wherever you are, kept in your settings'
+   * workspace and in step among your computers where the hub keeps your settings, else in this browser. Each feature
+   * its own, merged apart from every other's. `set` replaces them whole (null: none); `onChanged` is told when they
+   * change, here or on another computer of yours. @since 2.3
+   */
+  you: {
+    get(): FeatureSettings;
+    set(settings: FeatureSettings | null): void;
+    onChanged(fn: (settings: FeatureSettings) => void): () => void;
+  };
   /** Say something in passing, as the client shows its notices. */
   notify(text: string, kind?: 'info' | 'warn'): void;
   /** Dialogs in the client's style. */
@@ -557,15 +582,25 @@ export interface FeatureClientContext {
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
-   * has, of a type that opens; it throws otherwise.
+   * has, of a type that opens; it throws otherwise. `compact` (0210: a document's
+   * notes, in the inspector): smaller, with no page margins and no title line.
+   * (`compact` @since 2.5)
    */
-  mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /**
    * An editor of the core's for text that is not a workspace file (0177: a note in a reference library, edited in
    * place): the type's own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own
    * and no room, so one person's, never co-edited live; the text is the component's to load and keep.
    */
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+}
+
+/** How a document's live editor is drawn in a component's element (`mountEditor`). */
+export interface EmbedOptions {
+  /** It was renamed (to this path) or deleted (null): its room is closed. */
+  onGone?(to: string | null): void;
+  /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). @since 2.5 */
+  compact?: boolean;
 }
 
 /** What an editor of text that is not a file is given (`mountTextEditor`, 0177). */
@@ -1093,6 +1128,26 @@ export interface DocumentService {
    * it is. Where it is open, everyone in it sees the change at once.
    */
   setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
+  /**
+   * A document's versions, newest first, renames followed (0210: when it was made
+   * and last changed, and by whom), as its history has them. @since 2.5
+   */
+  history(path: string): Promise<DocumentVersion[]>;
+}
+
+/** A version of a document, in its history (DocumentService.history). @since 2.5 */
+export interface DocumentVersion {
+  /** Its commit. */
+  id: string;
+  /** When it was made, ISO 8601. */
+  date: string;
+  /** Who made it, and those it names as co-authors. */
+  author: { name: string; email: string };
+  coAuthors: { name: string; email: string }[];
+  /** The document's path then, where a rename since has moved it. */
+  path: string;
+  /** A save the host made on its own, a merge, any other commit (a named version), or changes not kept. */
+  kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
 
@@ -1386,7 +1441,7 @@ export interface FeatureDocumentContext extends FeatureClientContext {
 }
 
 /** Where a panel is drawn (FeaturePanel.place). */
-export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot';
+export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot' | 'inspector';
 
 /** A panel the feature draws: beside the open document, or about the workspace. */
 export interface FeaturePanel {
@@ -1397,7 +1452,7 @@ export interface FeaturePanel {
   /**
    * About the open document, and beside a file shown as it is too (0198: a PDF), whose path `path()` then gives: as
    * the Comments panel lists a PDF's comments. Without it, a document's panel is closed while such a file is shown.
-   * @since 2.1
+   * @since 2.7
    */
   shown?: boolean;
   /** Keys that open it, as key bindings write them; the client binds them while the feature is on. */
@@ -1423,6 +1478,13 @@ export interface FeaturePanel {
    * - `foot` (0120): a document's panel in a strip at the foot of the page,
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
+   *
+   * - `inspector` (0210): a narrow column of its own at the page's right edge,
+   *   beside the `side` panel, one at a time, under a heading of the client's;
+   *   open until closed, whatever is opened, and remembered on the device (open
+   *   again after a reload). A `workspace` one is shown with or without a
+   *   document; its `path()`, `header()` and `onDocument` are the open one's.
+   *   @since 2.5
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.
@@ -1507,6 +1569,42 @@ export interface FeatureSettingsPanel {
    */
   inline?: boolean;
   mount(element: HTMLElement, ctx: FeatureClientContext): () => void;
+}
+
+/** A theme editor (0212): drawn in Settings › You in the theme chooser's place, under a way back. @since 2.7 */
+export interface ThemeEditorPanel {
+  /** What it is called where it is offered ("Theme editor"). */
+  label: string;
+  mount(element: HTMLElement, ctx: ThemeEditorContext): () => void;
+}
+
+/**
+ * What a theme editor is given (0212): the theme to start from and the core's ways of showing and keeping one. The
+ * core keeps the themes, checks each before it is shown or kept (themeProblem), and chooses the one kept. @since 2.7
+ */
+export interface ThemeEditorContext {
+  /**
+   * What to start from: a copy of a theme (Kuraa's own is `{ label: … }` with nothing else), and its id if it is one
+   * of the person's own, which `save` then replaces; null for a theme of theirs made anew.
+   */
+  start: {
+    theme: Theme;
+    own: string | null;
+    /** The fonts it brings as files (0212, step 3), their bytes in its `fontFiles`' order, from wherever it is kept. */
+    fonts(): Promise<ArrayBuffer[]>;
+  };
+  /**
+   * The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in), the fonts it
+   * brings from the bytes given (in its `fontFiles`' order); null: as chosen.
+   */
+  preview(theme: Theme | null, scheme?: 'light' | 'dark', fonts?: ArrayBuffer[]): void;
+  /**
+   * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
+   * what is wrong with it, in words.
+   */
+  save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
+  /** Leave the editor: the page shown in the theme chosen, the chooser again. */
+  done(): void;
 }
 
 /**

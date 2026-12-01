@@ -16,13 +16,16 @@ import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
 import { wordsClient } from '@kuraa/words/client';
 import { detailsClient } from '@kuraa/details/client';
+import { inspectorClient } from '@kuraa/inspector/client';
 import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
+import { templatesClient } from '@kuraa/templates/client';
 import { oneTextClient } from '@kuraa/onetext/client';
 import { libraryClient } from '@kuraa/library/client';
 import { linksClient } from '@kuraa/links/client';
 import { devicesClient } from '@kuraa/devices/client';
+import { themeEditorClient } from '@kuraa/theme-editor/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -38,13 +41,16 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   outline: outlineClient,
   words: wordsClient,
   details: detailsClient,
+  inspector: inspectorClient,
   corkboard: corkboardClient,
   sets: setsClient,
   subdocuments: subdocumentsClient,
+  templates: templatesClient,
   onetext: oneTextClient,
   annotations: annotationsClient,
   code: codeClient,
   library: libraryClient,
   links: linksClient,
   devices: devicesClient,
+  'theme-editor': themeEditorClient,
 };

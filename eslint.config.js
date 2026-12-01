@@ -71,7 +71,7 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/formats/src/**'],
+    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
@@ -191,8 +191,10 @@ export default tseslint.config(
   {
     // What the app and its components keep in the browser is the person's (0173): through browserStorage(), kept
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
+    // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
+    // rooms' cache; a person's own themes' fonts, 0212).
     files: ['packages/*/src/**'],
-    ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts'],
+    ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts', 'packages/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173), so each person’s are their own.' }))],
       'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173).' })))],

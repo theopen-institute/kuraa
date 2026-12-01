@@ -1,4 +1,4 @@
-// Reading a PDF (0209): where you were in it, its page and zoom, kept with its tab: put back when you come back to it
+// Reading a PDF (0214): where you were in it, its page and zoom, kept with its tab: put back when you come back to it
 // in the tab, and when the page is loaded anew; and its comments and highlights in the Comments panel, opened from the
 // button at its foot, each taking you to its passage with its thread open.
 import { expect, test, type Page } from '@playwright/test';
@@ -13,7 +13,7 @@ const ADA = { name: 'Ada', email: 'ada@example.org' };
 
 function pdfIn(path: string) {
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
-  writeFileSync(join(E2E.dir, path), pagesPdf(['Page one: the estuary', 'Page two: the saltmarsh', 'Page three: tidal flats in winter']));
+  writeFileSync(join(E2E.dir, path), pagesPdf([['Page one: the estuary'], ['Page two: the saltmarsh'], ['Page three: tidal flats in winter']], { size: 24, width: 612, height: 792 }));
 }
 
 /** The page at the top of the PDF's view. */

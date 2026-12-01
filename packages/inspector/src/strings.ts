@@ -1,0 +1,27 @@
+// The inspector's words.
+
+export const S = {
+  label: 'Inspector',
+  help: 'Show the inspector beside the document: its synopsis, details, fields, notes and more',
+  menu: 'Inspector',
+  notes: 'Notes',
+  projectNotes: 'Project notes',
+  history: 'History',
+  noDocument: 'Open a document to see what the inspector has on it.',
+  writeNotes: 'Write notes on this document…',
+  writeProjectNotes: 'Write notes for the whole workspace…',
+  notesAbout: 'Kept with the document, in its own files; not part of its text.',
+  projectNotesAbout: 'For everyone in the workspace; not part of any document.',
+  notesCannot: 'Notes cannot be written here.',
+  notesDraft: 'Notes can be written once something is written in the document.',
+  open: (what: string) => `Open ${what}`,
+  shut: (what: string) => `Close ${what}`,
+  opened: 'Opened',
+  closed: 'Closed',
+  made: 'Made',
+  changed: 'Last changed',
+  by: (who: string) => `by ${who}`,
+  versions: (n: number) => (n === 1 ? '1 version' : `${n.toLocaleString()} versions`),
+  notYetKept: 'Not yet kept in the history.',
+  historyCannot: 'Its history could not be read.',
+};

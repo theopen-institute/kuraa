@@ -191,9 +191,9 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf']);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image']);
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing runs here, and nothing is allowed it.
@@ -209,7 +209,7 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image']);
   });
 
   /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */
@@ -229,7 +229,7 @@ describe('formats', () => {
     // Its type, and nothing of a document's: no title, and not refused for not being UTF-8.
     expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: 'pdf' });
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string; label: string; version: number }[] };
-    expect(ws.types.at(-1)).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
+    expect(ws.types.find((t) => t.id === 'pdf')).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string; extensions: string[] }[] };
     // Listed among the formats, and no new file is made of it.
     expect(p.formats.find((f) => f.id === 'pdf')).toMatchObject({ extensions: [] });

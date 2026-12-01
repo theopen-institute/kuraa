@@ -5,17 +5,18 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
 import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
+import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
-import { useYou } from './you.js';
+import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
@@ -47,7 +48,8 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, type MatchTarget } from './docActions.js';
+import { keepingFields, matchInShown, type MatchTarget } from './docActions.js';
+import type { FilePlaces } from '@kuraa/editor-kit';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -59,6 +61,7 @@ import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
+import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { followChanges } from './changes.js';
 
@@ -222,6 +225,12 @@ const shownFiles = computed(() => {
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 const fh = useFeatureHost({
   clients: () => props.features,
+  // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
+  you: {
+    get: (feature) => you.featureSettings(feature),
+    set: (feature, settings) => you.setFeatureSettings(feature, settings),
+    on: (fn) => you.onFeatureSettings(fn),
+  },
   api,
   ready,
   person,
@@ -259,7 +268,7 @@ const fh = useFeatureHost({
     return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
   },
   documentShown: () => !!(path.value && type.value && !viewing.value),
-  // A file shown as it is (0198: a PDF), where panels that say so are shown too (0209).
+  // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   panelAsked: () => (docMenu.value = null),
   // The app's keys, and those the editor modules list, are never a feature's (0091).
@@ -277,8 +286,14 @@ const fh = useFeatureHost({
   },
 });
 watch(() => status.value?.runner, () => fh.codeChanged());
+// Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
+// it, with a workspace open or none; one written for a newer feature contract is not offered.
+const themeEditors = computed(() => Object.values(props.features)
+  .filter((f) => f.themeEditor && otherVersion(f) === null && !fh.hidden.value.includes(f.id))
+  .map((f) => ({ id: f.id, panel: f.themeEditor! })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
+const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
@@ -508,6 +523,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
+  addFiles: (folder, dropped) => addFiles(folder, dropped),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
@@ -602,12 +618,49 @@ async function checkShared() {
   }
 }
 
-/** Open a file at a search match. */
+/** Open a file at a search match: a file shown as it is (0213: a PDF), once its view offers its places. */
 async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
+  if (shownAt(p)) {
+    const key = shownKey(p);
+    const places = shownPlaces.get(key);
+    if (places) revealInShown(places, target);
+    else {
+      shownMatches.clear();
+      shownMatches.set(key, target);
+    }
+    return;
+  }
   await nextTick();
   editor.value?.reveal(target);
+}
+
+/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
+const shownPlaces = new Map<string, FilePlaces>();
+/** A match to bring into view in a shown file once its view offers its places (it is still loading). */
+const shownMatches = new Map<string, MatchTarget>();
+const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
+/** How long a match brought into view in a shown file stays marked. */
+const MATCH_MARKED_MS = 2500;
+let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
+/**
+ * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
+ * and marked a moment (under search's layer).
+ */
+function revealInShown(places: FilePlaces, target: MatchTarget) {
+  const at = matchInShown(places.text, target);
+  if (!at) return;
+  places.reveal(at.from);
+  if (matchMarked) {
+    clearTimeout(matchMarked.timer);
+    matchMarked.places.mark('search', []);
+  }
+  places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
+  matchMarked = { places, timer: setTimeout(() => {
+    places.mark('search', []);
+    matchMarked = null;
+  }, MATCH_MARKED_MS) };
 }
 
 /**
@@ -1338,6 +1391,54 @@ function openDocumentSettings(next: string) {
 // moved row then working from that), and the move's own refresh follows it.
 let treeAsked = 0;
 let treeShown = 0;
+
+/** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
+const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
+/**
+ * Files dropped on the file list from the computer, or chosen by a folder's Add images… (0209): the images asked about as images pasted into a document
+ * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
+ * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
+ * not an image is said, and left: Import brings in documents.
+ */
+async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
+  const images = dropped.filter(isImageFile);
+  const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
+  if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
+  if (!images.length) return [];
+  const asked = api.value;
+  const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
+  if (!chosen?.length || asked !== api.value) return [];
+  const added: string[] = [];
+  const failed: string[] = [];
+  for (const im of chosen) {
+    try {
+      added.push((await asked.addFolderImage(folder, im.name, im.file, person())).path);
+    } catch (e) {
+      failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
+    }
+  }
+  if (asked !== api.value) return added;
+  if (added.length) await refreshTree();
+  if (added[0]) select(added[0]);
+  if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
+  return added;
+}
+
+/** Images chosen in the system's dialog, from a folder's menu (Add images…): added to it as dropped ones are. */
+const imagesPicker = useTemplateRef<HTMLInputElement>('imagesPicker');
+let imagesFolder = '';
+function pickImages(folder: string) {
+  const input = imagesPicker.value;
+  if (!input) return;
+  imagesFolder = folder;
+  input.value = '';
+  input.click();
+}
+function imagesPicked() {
+  const files = [...(imagesPicker.value?.files ?? [])];
+  if (files.length) void addFiles(imagesFolder, files);
+}
+
 /** The panes as kept from before (0178), until the file list has said whether their files are still there. */
 let restored = false;
 async function refreshTree(selectPath?: string | null) {
@@ -1364,7 +1465,11 @@ async function refreshTree(selectPath?: string | null) {
       const kept = restored;
       restored = false;
       settleCutOff(now, shown);
-      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+      // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
+      // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
+      // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
+      const moving = (p: string) => [...renaming].some((m) => p === m.from || p.startsWith(`${m.from}/`));
+      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
     }
@@ -1525,7 +1630,7 @@ function openLink(href: string, from: string | null = path.value) {
  * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
  */
 const appContext = getCurrentInstance()!.appContext;
-function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string | null): void }): EmbeddedEditorHandle {
+function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
   const id = files.value.find((f) => f.path === p)?.type;
   const t = id ? registry.value.get(id) : undefined;
   if (!t) throw new Error(S.editor.cannotEmbed(p));
@@ -1543,6 +1648,7 @@ function mountEmbedded(element: HTMLElement, p: string, o?: { onGone?(to: string
     // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
     writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
     onGone: (to: string | null) => o?.onGone?.(to),
+    compact: !!o?.compact,
     onOpenLink: openLink,
   });
   vnode.appContext = appContext;
@@ -1644,7 +1750,7 @@ function keepPlace(key: string, place: TabPlace) {
   placesTimer = setTimeout(savePlaces, 400);
 }
 let placesUnsaved = false;
-/** The tabs' places written for this browser: a moment after the last change, or at once as the page is left (0209). */
+/** The tabs' places written for this browser: a moment after the last change, or at once as the page is left (0214). */
 function savePlaces() {
   clearTimeout(placesTimer);
   if (!placesUnsaved || layoutOf !== layoutKey()) return;
@@ -1710,7 +1816,10 @@ const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
 /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
 let layoutOf: string | null = null;
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
-watch(api, (a) => void startTheme(() => a.themes()), { immediate: true });
+// A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
+watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
+// A host's style (0212, step 4), where this person chose one.
+watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));
@@ -1757,7 +1866,8 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  const id = fileAt(p)?.type;
+  // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
+  const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };
 /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
@@ -1778,21 +1888,31 @@ function shownMountOf(p: string, t: ShownType, tab: string | null) {
       element.append(own, layer);
       let stopFeatures: (() => void) | null = null;
       let closed = false;
+      let offered: FilePlaces | null = null;
+      const placesKey = `${host.baseUrl}|${p}`;
       const unmount = view.mount(own, {
         path: p,
         name: nameOf(p),
         file: (o) => host.rawFile(p, o?.signal),
-        // Where its tab left it (0209: a PDF's page and zoom), and where it is now, kept with the tab.
+        // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
         ...(tab ? { place: tabPlaces.get(tab)?.shown, keep: (place: unknown) => keepPlace(tab, { shown: place }) } : {}),
         // Its places, once it names them: each feature in use that acts on such a file started on it.
         offer: (places) => {
-          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+          if (closed) return;
+          offered = places;
+          shownPlaces.set(placesKey, places);
+          // A search match it was opened at (0213), now that it can be found.
+          const match = shownMatches.get(placesKey);
+          shownMatches.delete(placesKey);
+          if (match) revealInShown(places, match);
+          if (!stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
         },
       });
       return () => {
         closed = true;
         stopFeatures?.();
         unmount();
+        if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
       };
     };
     shownMounts.set(key, m);
@@ -2201,7 +2321,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -2375,6 +2495,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                     @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
                     @carry-taken="carriedEdits = null"
                     @open-link="(href) => openLink(href, v.path)"
+                    @open-file="(p) => navApp.open(p)"
                     @tools-changed="toolsKey++"
                     @committed="historyKey++"
                     @outside-conflict="(s) => outsideConflict(s, v.id)"
@@ -2472,6 +2593,21 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         @close="fh.closePanel(sidePanel.active.feature.id, sidePanel.panel.id)"
       />
+      <!-- The inspector (0210): a column of its own at the right edge, beside any side panel, open until closed. -->
+      <FeaturePanel
+        v-if="inspectorPanel"
+        :key="`inspector:${inspectorPanel.active.feature.id}:${inspectorPanel.panel.id}`"
+        :active="inspectorPanel.active"
+        :panel="inspectorPanel.panel"
+        :path="path && type && !viewing ? path : null"
+        :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
+        :view="() => editor?.view ?? null"
+        :state="() => editor?.featureState(inspectorPanel!.active.feature.id) ?? null"
+        :document="openDocument"
+        :asks="inspectorPanel.asks"
+        :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
+        @close="fh.closePanel(inspectorPanel.active.feature.id, inspectorPanel.panel.id)"
+      />
     </div>
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
@@ -2492,11 +2628,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
+      @add-images="pickImages"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
+    <input ref="imagesPicker" type="file" accept="image/*" multiple hidden data-testid="add-images-file" @change="imagesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
 
@@ -2554,7 +2692,8 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
-      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: 'name' | 'email' | 'color', on: boolean) => you.setHere(k, on) } : null"
+      :theme-editors="themeEditors"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"

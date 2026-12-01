@@ -33,12 +33,12 @@ import { S } from './strings.js';
 import { useDialog } from './vue.js';
 import HelpTip from './HelpTip.vue';
 import SettingsDocument from './SettingsDocument.vue';
-import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
+import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
-import type { FeatureStatus } from '@kuraa/feature-kit/client';
+import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 
 const props = defineProps<{
@@ -47,7 +47,7 @@ const props = defineProps<{
   shell: Shell;
   settings: Settings;
   /** Only on this device, for your name, email and colour, where your settings are kept in step (0205). */
-  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
+  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color' | 'editorsOff' | 'featuresHidden', on: boolean) => void } | null;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -75,6 +75,8 @@ const props = defineProps<{
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
+  /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
+  themeEditors?: { id: string; panel: ThemeEditorPanel }[];
 }>();
 const emit = defineEmits<{
   close: [];
@@ -101,6 +103,8 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 
 /** How many components are available at the highest level you switch them at (SettingsComponents says, once it knows). */
 const available = ref<ComponentsAvailable | null>(null);
+/** The tab Components shows (0201, step 1b): components from elsewhere beneath it only in Host's. */
+const componentsTier = ref<ComponentsTier>('host');
 /** What each section is called in the list, with what it is about now beneath. */
 const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   id,
@@ -208,6 +212,7 @@ useDialog(root, () => {
             :api="api"
             :shell="shell"
             :settings="settings"
+            :theme-editors="themeEditors ?? []"
             :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />
@@ -234,6 +239,7 @@ useDialog(root, () => {
           <SettingsComponents
             v-show="section === 'components'"
             :at="at ?? null"
+            :here="youHere ?? null"
             :api="api"
             :form="hostForm"
             :can-change-settings="canChangeSettings"
@@ -249,9 +255,10 @@ useDialog(root, () => {
             @editors-off="(ids) => emit('editorsOff', ids)"
             @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
+            @tier="(t) => (componentsTier = t)"
           />
-          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove. -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value" :hub="hub" :shell="shell" :form="hostForm" />
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; in the Host tab (0201, step 1b). -->
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsTier === 'host'" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>
 

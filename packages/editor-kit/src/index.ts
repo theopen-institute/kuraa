@@ -31,6 +31,11 @@ export interface EditorUi {
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
   /**
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0209: an image the
+   * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it. @since 1.1
+   */
+  openFile?(path: string): void;
+  /**
    * The spell checker, where the page can ask it (the desktop app's): for a
    * menu of the format's own, which takes the place of the one with spelling
    * suggestions (a table's). Absent in a browser, which does not say.
@@ -138,13 +143,20 @@ export interface WorkspaceFiles {
 /**
  * Commands a format offers the client by name, for its menu and for links
  * elsewhere in the app (a file's conflict count opens it at the first conflict).
- * Each is an ordinary ProseMirror command; a format offers those it has.
+ * Each is an ordinary ProseMirror command, or makes one; a format offers those it has.
  */
 export interface FormatCommands {
   /** Put a small table at the cursor. */
   insertTable?: Command;
   /** Move to the next conflict a merge kept in the document, wrapping round to the first. */
   nextConflict?: Command;
+  /**
+   * Put a file of the workspace in the document, by its path in the workspace, at `at` (else at the selection): an
+   * image dragged from the file list and dropped on the text with ⌥ held is shown there (0209). The command; null for
+   * a file the format puts nothing in for. A document dropped so is a link, the links component's (0182), not this.
+   * @since 1.2
+   */
+  insertFile?(path: string, at?: number): Command | null;
 }
 
 export interface FormatEditor {
@@ -259,12 +271,12 @@ export interface FormatViewContext {
    */
   offer(places: FilePlaces): void;
   /**
-   * Where the view was when it was last left (0209: a PDF's page and zoom), as it said with `keep`: to put it back
+   * Where the view was when it was last left (0214: a PDF's page and zoom), as it said with `keep`: to put it back
    * there, in this tab, as a document's tab is put back where it was (0192). Absent the first time, or where its tab
-   * keeps none. JSON, the view's own shape: one it does not know is passed over.
+   * keeps none. JSON, the view's own shape: one it does not know is passed over. @since 1.2
    */
   place?: unknown;
-  /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. */
+  /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. @since 1.2 */
   keep?(place: unknown): void;
 }
 
@@ -296,7 +308,7 @@ export interface FilePlaces {
   onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
   /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
   reveal(offset: number): void | Promise<void>;
-  /** Where a mark is on the screen, while it is drawn (0209: a comment opened from a list, its card put beside it); else null. */
+  /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. @since 1.2 */
   markRect?(layer: string, id: string): DOMRect | null;
 }
 
@@ -334,7 +346,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 1;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 0;
+export const FORMAT_API_MINOR = 2;
 
 /** A format, as a component gives it. */
 export interface Format {

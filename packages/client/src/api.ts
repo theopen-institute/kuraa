@@ -3,7 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
-import type { NamedTheme } from '@kuraa/feature-kit/theme';
+import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
@@ -32,6 +32,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
+  features?: Record<string, Record<string, Json> | null>;
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
@@ -379,6 +381,11 @@ export class HostApi {
     const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
     return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
+  /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
+  addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
+    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
+    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+  }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */
@@ -616,6 +623,12 @@ export class HostApi {
   /** Search the workspace's text files, and open documents as they are now. */
   /** The themes the host's owner added (0196, step 4), for each person to choose from. */
   themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
+  /** The styles the host's owner added (0212, step 4): CSS, full access, for each person to choose to show. */
+  styles() { return this.json<{ styles: NamedStyle[] }>('/api/styles').then((r) => r.styles); }
+  /** A style's CSS. */
+  async styleCss(id: string): Promise<string> { return (await this.req(`/api/styles/${encodeURIComponent(id)}`)).text(); }
+  /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
+  async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.req(`/api/themes/${encodeURIComponent(id)}/fonts/${n}`)).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
   componentClients() { return this.json<{ clients: { id: string; url: string }[] }>('/api/component-clients').then((r) => r.clients); }
   /** Features (0082): how each the host has stands for this workspace. */
@@ -747,7 +760,7 @@ export interface ComponentInfo {
   funding: string | null;
   from: 'flag' | 'folder';
   path: string;
-  brings: ('feature' | 'format' | 'theme' | 'run' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'run' | 'client')[];
   problem: string | null;
   removed?: boolean;
 }

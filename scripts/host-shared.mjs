@@ -27,6 +27,20 @@ export const NODE_BANNER = [
 /** The modules shared, by name. */
 export const HOST_SHARED = JSON.parse(readFileSync(join(HOST, 'src/shared-modules.json'), 'utf8')).modules;
 
+/**
+ * The shared modules left out of a host's bundle, each by its exact name: an esbuild plugin, in place of `external`,
+ * which leaves out every path under a name too (`@kuraa/feature-kit/theme` with `@kuraa/feature-kit`), a module
+ * shared-hook.mjs does not give, so the host could not start ("Cannot find package"). A module of a shared package
+ * that is not itself shared is bundled, as any other.
+ */
+export const sharedExternal = {
+  name: 'host-shared-external',
+  setup(b) {
+    const exact = new RegExp(`^(${HOST_SHARED.map((n) => n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})$`);
+    b.onResolve({ filter: exact }, (args) => ({ path: args.path, external: true }));
+  },
+};
+
 /** A shared module's file in shared/. */
 export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
 

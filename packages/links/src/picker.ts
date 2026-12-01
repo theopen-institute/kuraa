@@ -191,7 +191,7 @@ export const titleOf = (file: NavigationFile): string => file.title || file.path
  * its own); null where it may not be given one (not this person's to change, or a header not to be read as fields),
  * and then the link is by its path, which works until it is moved, and the person is told so.
  */
-export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: NavigationFile): Promise<string | null> {
+export async function idFor(ctx: Pick<FeatureEditorContext, 'host' | 'notify'>, deps: Pick<PickerDeps, 'knownId' | 'idOf' | 'reload'>, file: NavigationFile): Promise<string | null> {
   const known = deps.knownId(file.path);
   if (known) return known;
   try {

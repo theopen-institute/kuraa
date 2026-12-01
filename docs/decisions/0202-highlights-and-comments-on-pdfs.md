@@ -78,7 +78,7 @@ everyone's files; what you do is written to yours.
   the workspace's files changed (`onFilesChange`), which the change feed ([0204](0204-a-change-feed-for-every-page.md))
   now does whatever the page shows.
 - ~~**A PDF's comments in the Comments panel**~~: listed there beside it, each opened at its passage
-  ([0209](0209-reading-pdfs.md)).
+  ([0214](0214-reading-pdfs.md)).
 - **Comments' Markdown**: shown as typed, as the inline thread shows it.
 - **PDFs with no text** (scans): nothing to select. Boxes on a page (a W3C `SvgSelector` or `FragmentSelector` with
   `viewrect=`) would name places there.

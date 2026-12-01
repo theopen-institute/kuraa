@@ -96,7 +96,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
     for (const fn of [...entry.listeners]) fn();
   }
 
-  // The Comments panel's view of this PDF (0209): its annotations, and how to go to one.
+  // The Comments panel's view of this PDF (0214): its annotations, and how to go to one.
   const entry: ShownComments = {
     path: ctx.path,
     listeners: new Set(),
@@ -378,7 +378,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): () => void
 }
 
 // ---------------------------------------------------------------------------
-// The Comments panel beside a PDF (docs/decisions/0209-reading-pdfs.md)
+// The Comments panel beside a PDF (docs/decisions/0214-reading-pdfs.md)
 
 /** An annotation of a PDF as the panel lists it. */
 export interface ListedAnnotation extends Held {

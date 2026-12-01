@@ -1,4 +1,4 @@
-# 0209 · Reading PDFs: where you were, and their comments in the panel
+# 0214 · Reading PDFs: where you were, and their comments in the panel
 
 **Status: built.** Two things for reading a PDF in the workspace for long. It opens where you left it in its tab, at
 its page and zoom, as a document opens where you left it (0192). And the Comments panel, beside a PDF, lists its
@@ -19,14 +19,13 @@ the zoom changes. Changing the zoom keeps the same place on the same page, where
 scroll fell.
 
 The contract: `FormatViewContext.place` (where the view said it was, JSON in its own shape) and `keep(place)`, both
-optional, so a view that keeps nothing is as it was. The format contract (1.0) is not yet released, so they are added
-to it, not to a 1.1. The core keeps a shown file's place with its tab, beside a document's (`TabPlace.shown`); each
+optional, so a view that keeps nothing is as it was: added at the format contract's 1.2, not yet released. The core keeps a shown file's place with its tab, beside a document's (`TabPlace.shown`); each
 tab of the same PDF has its own.
 
 ### The Comments panel beside a PDF
 
 The Comments panel was a document's, closed while a PDF was shown. A panel about the document may now say it is
-shown beside a file shown as it is too (`FeaturePanel.shown`, feature contract 2.1, not yet released either): then
+shown beside a file shown as it is too (`FeaturePanel.shown`, feature contract 2.7, not yet released either): then
 it stays, its keys and command work, and its `path()` is the PDF's. The Comments panel says so.
 
 Beside a PDF, it lists the PDF's comments, in the order of their passages, each with its passage, who made it, when,
@@ -36,7 +35,7 @@ clicked. A PDF has no ⋯ menu, so a quiet button at its foot (💬, with how ma
 keys open it too.
 
 For that, the view's places (`FilePlaces`) say where a mark is on the screen (`markRect`, optional), and `reveal`
-says when it has brought a place into view (it may return a promise).
+says when it has brought a place into view (it may return a promise), both at 1.2.
 
 ## Not decided
 

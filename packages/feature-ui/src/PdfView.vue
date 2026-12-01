@@ -36,7 +36,7 @@ const emit = defineEmits<{
   selection: [selection: PdfSelection | null];
   /** A mark clicked, and where it is on the screen. */
   mark: [id: string, rect: DOMRect];
-  /** Where it is being read (0209): as it is scrolled or zoomed, a moment after. */
+  /** Where it is being read (0214): as it is scrolled or zoomed, a moment after. */
   place: [place: PdfPlace];
 }>();
 
@@ -44,7 +44,7 @@ type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPa
 
 const box = useTemplateRef<HTMLElement>('box');
 const pages = ref(0);
-/** Where it was left (0209), to open there: its zoom from the start, its page once laid out. */
+/** Where it was left (0214), to open there: its zoom from the start, its page once laid out. */
 const start = pdfPlaceOf(props.place);
 const zoom = ref<number | null>(start?.zoom ?? null); // null: to the width
 const failed = ref<string | null>(null);
@@ -56,6 +56,9 @@ let gone = false;
 /** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
 let contents: TextContent[] = [];
 let model: PdfText | null = null;
+/** Its pages laid out the first time: a place is brought into view (`reveal`) once they are, asked before or after. */
+let laidOut!: () => void;
+const laid = new Promise<void>((resolve) => (laidOut = resolve));
 
 /** The scale a page is drawn at: the zoom chosen, else as wide as the view. */
 async function scaleOf(n: number): Promise<number> {
@@ -284,6 +287,8 @@ function selectionChanged() {
 /** Bring a place in the text into view: its page, then its line once the page is drawn. */
 async function reveal(from: number) {
   if (!model) return;
+  await laid;
+  if (gone) return;
   const n = pageAt(model, from);
   const slot = slotOf(n);
   if (!slot) return;
@@ -323,6 +328,7 @@ onMounted(async () => {
     }
     pages.value = pdf.numPages;
     await lay(start);
+    laidOut();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }

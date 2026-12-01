@@ -3,14 +3,32 @@
 // The host's owner's themes (components) and this person's own, added from a file and kept in this browser. Every
 // theme is checked before it is shown or kept (themeProblem): one that is not data, or that would hide text or
 // warnings, is refused, saying why.
+// Components' theme editors (0212) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
+// for a host's), each opening the editor in the chooser's place (SettingsYou).
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
-import { addOwnTheme, chooseTheme, chosenTheme, ownThemes, removeOwnTheme } from './theme.js';
+import { addOwnThemeFile, chooseTheme, chosenTheme, ownThemes, removeOwnTheme, type EditStart } from './theme.js';
 
-const props = defineProps<{ api: HostApi }>();
+type Editor = { id: string; panel: ThemeEditorPanel };
+const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
+const emit = defineEmits<{ edit: [editor: Editor, start: EditStart] }>();
+
+/** Each editor's way in: New theme…, and the chosen theme edited (one of yours) or copied (a host's). Named by the editor where there are several. */
+const edits = computed(() => (props.editors ?? []).map((editor) => {
+  const named = (text: string) => ((props.editors?.length ?? 0) > 1 ? `${text} (${editor.panel.label})` : text);
+  const c = chosen.value;
+  return {
+    editor,
+    fresh: { label: named(S.theme.newTheme), start: { theme: { label: S.theme.newLabel }, own: null, source: null } },
+    chosen: !c ? null
+      : c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: c.theme, own: c.id, source: c } }
+      : { label: named(S.theme.editCopy), testid: 'theme-edit-copy', start: { theme: { ...c.theme, label: S.theme.copyOf(c.theme.label) }, own: null, source: c } },
+  };
+}));
 
 const hostThemes = shallowRef<NamedTheme[]>([]);
 const own = shallowRef<NamedTheme[]>(ownThemes());
@@ -46,7 +64,7 @@ async function added(e: Event): Promise<void> {
   const f = input.files?.[0];
   input.value = '';
   if (!f) return;
-  const result = addOwnTheme(await f.text());
+  const result = await addOwnThemeFile(f);
   if ('problem' in result) {
     problem.value = S.theme.notAdded(result.problem);
     return;
@@ -80,10 +98,16 @@ function remove(): void {
     </label>
     <p v-if="description" class="menu-facts" data-testid="theme-description">{{ description }}</p>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
+    <div v-if="edits.length" class="menu-actions">
+      <template v-for="e in edits" :key="e.editor.id">
+        <button type="button" data-testid="theme-new" @click="emit('edit', e.editor, e.fresh.start)">{{ e.fresh.label }}</button>
+        <button v-if="e.chosen" type="button" :data-testid="e.chosen.testid" @click="emit('edit', e.editor, e.chosen.start)">{{ e.chosen.label }}</button>
+      </template>
+    </div>
     <div class="menu-actions">
       <button type="button" data-testid="theme-add" @click="file?.click()">{{ S.theme.add }}</button>
       <button v-if="chosenOwn" type="button" data-testid="theme-remove" @click="remove">{{ S.theme.remove }}</button>
-      <input ref="file" type="file" accept=".json,application/json" hidden data-testid="theme-file" @change="added" />
+      <input ref="file" type="file" accept=".json,.zip,application/json,application/zip" hidden data-testid="theme-file" @change="added" />
     </div>
   </fieldset>
 </template>

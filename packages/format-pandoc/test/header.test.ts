@@ -16,6 +16,17 @@ describe('header fields set in a document’s text', () => {
     expect(withHeaderFields('---\nlabel: Scene\n---\n\nJust text.\n', { label: '' })).toBe('Just text.\n');
   });
 
+  it("renames a field Kuraa keeps for itself where it is, written by its name now (0207)", () => {
+    const doc = '---\ntitle: The Storm\ndocument-id: k7f3q2ab # its id\nstatus: Draft\n---\n\nRain.\n';
+    expect(withHeaderFields(doc, { 'document-id': null, 'kuraa-document-id': 'zz99yy88' })).toBe('---\ntitle: The Storm\nkuraa-document-id: zz99yy88\nstatus: Draft\n---\n\nRain.\n');
+    // Where the header has it by its name now already, that is set and the name before taken away.
+    expect(withHeaderFields('---\ndocument-id: a\nkuraa-document-id: b\n---\n', { 'document-id': null, 'kuraa-document-id': 'c' })).toBe('---\nkuraa-document-id: c\n---\n');
+    // Taken away by both names.
+    expect(withHeaderFields(doc, { 'kuraa-document-id': null, 'document-id': null })).toBe('---\ntitle: The Storm\nstatus: Draft\n---\n\nRain.\n');
+    // Only a field taken away by its name before is renamed: written by both, each is set.
+    expect(withHeaderFields('---\ndocument-id: a\n---\n', { 'kuraa-document-id': 'b' })).toBe('---\ndocument-id: a\nkuraa-document-id: b\n---\n');
+  });
+
   it('keeps Windows line ends, and refuses a header that does not parse', () => {
     expect(withHeaderFields('---\r\ntitle: A\r\n---\r\nText\r\n', { status: 'Done' })).toBe('---\r\ntitle: A\r\nstatus: Done\r\n---\r\nText\r\n');
     expect(() => withHeaderFields('---\ntitle: [unclosed\n---\nText\n', { status: 'x' })).toThrow(/not valid YAML/);

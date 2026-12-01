@@ -1,6 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
-import type { ComponentClient } from './component-packages.js';
+import type { ComponentClient, ComponentInfo } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -26,6 +26,7 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { conflictsIn, isAncestor, mergeCommits, mergeSignature, type MergeOutcome } from './merging.js';
+import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
@@ -109,6 +110,8 @@ export interface HostOptions {
   themes?: NamedTheme[];
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
+  /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
+  components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**
@@ -145,6 +148,12 @@ export interface HostOptions {
   watchFiles?: boolean;
   /** Your identity changed through this host's API: tell every workspace that syncs (the hub's), not just this one. */
   personChanged?: () => Promise<void>;
+  /**
+   * Your settings' workspace (0205), kept by the hub: as a device of it here knows it, for the identity's line to
+   * carry; and taking it from another computer of yours, where an identity line imported here carries it.
+   */
+  youSource?: () => Promise<unknown>;
+  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string } }) => Promise<void>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;
@@ -259,6 +268,8 @@ interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 't
 export interface GitState {
   branch: string | null;
   operation: string | null;
+  /** Why the workspace may not be changed by this Kuraa (0208: `.kuraa/format.json` requires what it does not know), or null. */
+  format?: string | null;
 }
 
 /** Files git keeps while an operation is under way (in the repository's git folder). */
@@ -268,7 +279,7 @@ const OPERATIONS = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_H
 export function pausedBecause(st: GitState): string | null {
   if (st.operation) return 'Saving is paused while git is in the middle of an operation in this folder, outside the app. Your edits are kept, and saved when it is done.';
   if (!st.branch) return 'Saving is paused: this folder is showing an earlier version, not a branch. Your edits are kept, and saved when it is back on a branch.';
-  return null;
+  return st.format ?? null;
 }
 
 /** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
@@ -487,6 +498,8 @@ export class Host {
     }
     await mkdir(this.cacheDir, { recursive: true });
     await this.ensureIdentity();
+    // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
+    await this.serial(() => this.ensureFormat());
     // Pushes from other clones update the working tree, so open rooms see them.
     await this.git.run(['config', 'receive.denyCurrentBranch', 'updateInstead']);
     // A link that comes in a commit (from a push, a device or the online copy) is
@@ -910,12 +923,13 @@ export class Host {
       const head = await this.git.head();
       const kept = await this.readUnsaved(key, type);
       const empty = type.parse('');
-      // Begun with what features give a new document (0182: its id), before anything is typed in it: in its first
-      // version, and never changed under the cursor while its title is typed. Nothing is written until something is.
-      // Its header, then what an empty document has (an empty paragraph, where the cursor goes from the title).
-      const begun = kept ? null : this.draftText(path, type);
-      const begunDoc = begun ? type.parse(begun).doc : null;
-      const start = begunDoc ? begunDoc.copy(begunDoc.content.append(empty.doc.content)) : null;
+      // Begun with what features give a new document (0182: its id; 0211: its folder's template), before anything is
+      // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
+      // written until something is. Its header (and a template's text), then, for a header alone, what an empty
+      // document has (an empty paragraph, where the cursor goes from the title).
+      const begun = kept ? null : await this.draftText(path, type);
+      const begunDoc = begun ? type.parse(begun.text).doc : null;
+      const start = begunDoc ? (begun!.body ? begunDoc : begunDoc.copy(begunDoc.content.append(empty.doc.content))) : null;
       return {
         key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
@@ -1339,7 +1353,7 @@ export class Host {
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
       if (!rec.session) await this.saveUnsaved(rec);
-      if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation) void this.checkGit();
+      if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation || st.format !== this.gitState.format) void this.checkGit();
       return;
     }
     let abs: string;
@@ -1842,7 +1856,7 @@ export class Host {
   // -------------------------------------------------------------------------
   // Git, as others use it in this folder: branches switched, operations under way
 
-  /** Where git is, from its files (cheap enough to read before every write). */
+  /** Where git is, from its files, and what the workspace requires of a Kuraa (cheap enough to read before every write). */
   async readGitState(): Promise<GitState> {
     let head = '';
     try {
@@ -1852,13 +1866,45 @@ export class Host {
     }
     const m = /^ref: refs\/heads\/(.+)$/.exec(head);
     const operation = OPERATIONS.find((f) => existsSync(join(this.gitDirPath, f))) ?? null;
-    return { branch: m ? m[1]! : null, operation };
+    // What a Kuraa must know to change it (0208), as the checkout has it.
+    const format = formatPause(await readFormat((p) => this.resolvePath(p)), (n) => this.features.knowsFormat(n));
+    return { branch: m ? m[1]! : null, operation, format };
   }
 
   /** Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out. */
   async requireWritable(): Promise<void> {
     const paused = pausedBecause(await this.readGitState());
     if (paused) throw new HttpError(409, paused);
+  }
+
+  /**
+   * `.kuraa/format.json` made to require what this host may write (0208), where it does not yet: before it writes
+   * anything an older Kuraa would misread, so that one pauses saving rather than misread it. As the host opens a
+   * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
+   * where this host's person may not change the file. One commit of its own, the same bytes from any device. Call
+   * inside serial().
+   */
+  private async ensureFormat(): Promise<void> {
+    if (pausedBecause(this.gitState)) return;
+    const want = this.features.formatWritten();
+    if (!want.length) return;
+    let was = '';
+    try {
+      was = await readFile(this.resolvePath(FORMAT_FILE), 'utf8');
+    } catch {
+      // None yet.
+    }
+    const has = requiredBy(was);
+    // One that cannot be read pauses saving (readGitState): never written over.
+    if (has === null || want.every((n) => has.includes(n))) return;
+    if (this.peers && !(await this.peers.access(FORMAT_FILE)).canWrite) return;
+    try {
+      await mkdir(dirname(this.resolvePath(FORMAT_FILE)), { recursive: true });
+      await this.writeAtomic(this.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
+      await this.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
+    } catch (e) {
+      this.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
+    }
   }
 
   /** Look at where git is, and follow it (followGit). One look at a time; asked again meanwhile, the queued one serves. */
@@ -1888,7 +1934,7 @@ export class Host {
     const at = new Date().toISOString();
     if (paused) {
       if (paused !== pausedBecause(was)) {
-        this.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : 'no branch checked out: saving paused');
+        this.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : !st.branch ? 'no branch checked out: saving paused' : `saving paused: ${paused}`);
         for (const rec of this.records.values()) this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: paused });
       }
       return;
@@ -1908,6 +1954,7 @@ export class Host {
       // What is on may differ too (0189): a host that does not watch its files (a server) heard of it nowhere else.
       void this.features.refresh();
     }
+    if ((from && from !== st.branch) || resumed) await this.ensureFormat();
     if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
     else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.
@@ -1992,6 +2039,8 @@ export class Host {
   }
 
   async checkPath(path: string): Promise<void> {
+    // What a Kuraa must know to change the workspace (0208), changed outside the app: saving may pause, or start again.
+    if (path === FORMAT_FILE) await this.checkGit();
     // Which features are on, changed outside the app (0082).
     if (path === FEATURES_FILE || path === COMPANIONS_FILE) {
       await this.features.refresh();
@@ -2553,6 +2602,8 @@ export class Host {
         await this.features.refresh();
         await this.seedOpenRooms();
       }
+      // What a Kuraa must know to change it (0208), as it came: saving may pause.
+      if (diff?.includes(FORMAT_FILE)) void this.checkGit();
       await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
       // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
@@ -3581,17 +3632,30 @@ export class Host {
   }
 
   /**
-   * What a draft (0097) begins with: a header of the fields features give a new document (0182), or nothing. It is
-   * the start of a document being made in Kuraa, whose title goes into that header as it is typed.
+   * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
+   * fields features give a new document (0182); or nothing. It is the start of a document being made in Kuraa, whose
+   * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
-  private draftText(path: string, type: DocumentType): string | null {
-    if (!type.header) return null;
-    const fields = this.features.newDocumentFields(path, '');
-    if (!Object.keys(fields).length) return null;
+  private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
+    const given = (await this.features.draftText(path)) ?? '';
+    const body = given.trim() !== '' && this.hasBody(type, given);
+    if (!type.header) return given ? { text: given, body } : null;
+    const fields = this.features.newDocumentFields(path, given);
+    if (!Object.keys(fields).length) return given ? { text: given, body } : null;
     try {
-      return type.header.write('', fields);
+      return { text: type.header.write(given, fields), body };
     } catch {
-      return null;
+      return given ? { text: given, body } : null;
+    }
+  }
+
+  /** Whether a document's text has more than its header: what is left differs from its header alone. */
+  private hasBody(type: DocumentType, text: string): boolean {
+    if (!type.header) return true;
+    try {
+      return !type.parse(text).doc.eq(type.parse(type.header.write('', type.header.read(text) ?? {})).doc);
+    } catch {
+      return true;
     }
   }
 
@@ -3604,6 +3668,7 @@ export class Host {
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
+      ensureFormat: () => this.ensureFormat(),
       resolvePath: (p) => this.resolvePath(p),
       writeAtomic: async (abs, text) => {
         await mkdir(dirname(abs), { recursive: true });

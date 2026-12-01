@@ -5,7 +5,8 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -58,6 +59,10 @@ export interface FeatureApp {
   openSettings(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged(): void;
+  /** A feature's settings for you (0205, part 4: `ctx.you`), setting them, and being told, by feature, when they change. */
+  youSettings(feature: string): FeatureSettings;
+  setYouSettings(feature: string, settings: FeatureSettings | null): void;
+  onYouSettings(fn: (feature: string) => void): () => void;
   /** A feature's marks on files changed (0093): navigation asks again. */
   marksChanged(): void;
   /** A feature's settings or choice changed: ask the host how features stand again. */
@@ -76,7 +81,7 @@ export interface FeatureApp {
   newFile(folder?: string): Promise<string | null>;
   deleteFile(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
-  mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177). */
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
@@ -244,6 +249,13 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
       await app.api().setFeature(feature.id, { settings }, app.person());
       app.changed();
     },
+    you: {
+      get: () => app.youSettings(feature.id),
+      set: (settings) => app.setYouSettings(feature.id, settings),
+      onChanged: (fn) => app.onYouSettings((id) => {
+        if (id === feature.id) fn(app.youSettings(feature.id));
+      }),
+    },
     notify: (text, kind) => app.notify(text, kind),
     ui: app.ui,
     openPanel: (id) => app.openPanel(feature.id, id),
@@ -382,6 +394,8 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
       host,
       onMessage: track(ctx.onMessage),
       onPageAlone: track(ctx.onPageAlone),
+      // Its settings for you (0205, part 4): there in every context the core makes; passed over where a context has none.
+      ...(ctx.you ? { you: { ...ctx.you, onChanged: track(ctx.you.onChanged) } } : {}),
       ...(ctx.onFilesChange ? { onFilesChange: track(ctx.onFilesChange) } : {}),
       ...(ctx.onContributions ? { onContributions: track(ctx.onContributions) } : {}),
     },

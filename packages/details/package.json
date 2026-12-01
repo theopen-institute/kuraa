@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/feature-ui": "workspace:*",
+    "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
+    "@kuraa/sets": "workspace:*",
     "vue": "^3.5.45"
   }
 }

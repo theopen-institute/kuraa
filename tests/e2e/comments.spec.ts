@@ -100,10 +100,17 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(thread.getByTestId('annotations-quote')).toHaveText('“After the flood, I never trusted the council.”');
   await expect(thread.getByTestId('annotations-reply')).toContainText('The new one');
 
-  // On the document as a whole.
+  // On the document as a whole: begun from the panel, written in a thread at the top of the document, above its text.
   await panel.getByTestId('annotations-on-document').click();
-  await panel.getByTestId('annotations-text-new').fill('A short interview: ask for more.');
-  await panel.getByTestId('annotations-save').click();
+  const top = editor.getByTestId('document-annotations');
+  await expect(top.getByTestId('document-new')).toBeVisible();
+  await expect(top.getByTestId('document-new-text')).toBeFocused();
+  await page.keyboard.type('A short interview: ask for more.');
+  await page.keyboard.press('Enter');
+  await expect(top.getByTestId('document-new')).toHaveCount(0);
+  await expect(top.getByTestId('document-thread')).toContainText('A short interview: ask for more.');
+  const [topBox, heading] = await Promise.all([top.boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(heading!.y);
   await expect(panel.getByTestId('annotations-thread')).toHaveCount(2);
   await expect(panel.getByTestId('annotations-thread').first()).toContainText('On the document');
   await expect.poll(() => annotations(path).length).toBe(3);
@@ -127,6 +134,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   await expect(editor.locator('.kuraa-commented')).toHaveCount(0);
+  await expect(top).toHaveCount(0);
   await editor.locator('p', { hasText: 'council' }).selectText();
   // Nothing beside the selection: coding is off here too.
   await expect(page.getByTestId('selection-actions')).toHaveCount(0);
@@ -136,6 +144,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   expect((await saved).status()).toBe(200);
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+  await expect(top.getByTestId('document-thread')).toHaveCount(1);
 
   // The comments again (⌥⌘K), and one taken away: its reply stays, no longer found with it gone.
   await editor.locator('p', { hasText: 'Nobody' }).click();

@@ -607,3 +607,34 @@ the full side panel was clumsy: it should be written where the text is, as a cod
   there.
 - **Hooks:** a feature's settings for the workspace may be `inline`: drawn in the list of features,
   under its checkbox, while it is on, not as a subpanel.
+
+## On the document as a whole: codes and comments at its top (revision)
+
+The owner asked how to code a whole document, not a passage of it, and then for codes and comments on
+the document as a whole to be shown at the top of the document, for now.
+
+- **A coding may be of the document as a whole.** Its target is the document's name alone
+  (`"target": "../p01.md"`), with no selector: the form a comment on the document already had, and
+  the W3C model's for an annotation of a whole resource. Nothing is added to the format. *A coding's
+  target is a passage* (above) now reads: a passage, a point, or the document. It is a coding as
+  any other: its coder's own, in their file, naming one code, counted in the Codes panel. One code
+  is given to a document once by each coder (given again, nothing changes).
+- **Not a selection of all the text**, which would keep the whole text as its quote and be *no longer
+  found* after an edit, and would mean the text as it was, not the document; **not a header field
+  or a set's column**, which is written in the document, shared rather than one coder's, and outside
+  the codebook. Facts about a document (an interviewee's age, a site) belong there; what QDA tools
+  call document variables or case attributes are not codes there either.
+- **Shown at the top of the document, above its text**, set apart from it: its codes as chips, each
+  in its code's colour, saying who coded it, opening what a tag in the margin opens (*Remove your
+  coding*, *Everything coded …*, *The codebook…*), with **＋ Code**; then each comment on the
+  document as a thread, drawn as an inline comment's is ([0133](0133-inline-comments.md)): read,
+  replied to, edited and deleted there. Nothing is drawn there while the document has neither.
+- **Begun** from the document's ⋯ menu (**Comment on the document**, **Code the document…**), the
+  chips' ＋ Code, and the Comments panel's **Comment on the document**, which now begins it at the
+  top of the document rather than in the panel. The panel still lists those comments, first.
+- **Retrieve** lists documents coded as a whole, first in their document, saying *The document as a
+  whole*, and counts them apart from passages.
+- **Not yet:** a drawing kept from a device on the document shows in the panel, not at the top; in
+  the exports of step 4, a coding of the whole document goes to REFI-QDA (which has none) as a
+  coding of all its plain text; agreement (step 5) compares documents coded as a whole by whether
+  each coder gave the code.

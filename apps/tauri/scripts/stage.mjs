@@ -23,7 +23,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
-import { buildHostShared, HOST_SHARED, writeHostEntry } from '../../../scripts/host-shared.mjs';
+import { buildHostShared, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const APP = resolve(import.meta.dirname, '..');
@@ -78,14 +78,13 @@ const nativeAddons = {
 await build({
   entryPoints: [join(APP, 'src/host.ts')],
   outfile: join(host, 'kuraa-desktop-main.mjs'),
-  // What it shares with components' host halves: beside it, given by name (0196).
-  external: HOST_SHARED,
   bundle: true,
   platform: 'node',
   target: 'node24',
   format: 'esm',
   logLevel: 'warning',
-  plugins: [nativeAddons],
+  // What it shares with components' host halves: beside it, given by name (0196), each by its exact name.
+  plugins: [nativeAddons, sharedExternal],
   // CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect.
   banner: {
     js: [

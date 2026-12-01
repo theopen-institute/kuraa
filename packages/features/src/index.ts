@@ -18,9 +18,11 @@
 //   @kuraa/quickopen     a file opened by a few letters of its title or name, ⌘P (0157; on by default)
 //   @kuraa/words         the open document's words, live, and targets (0094; on by default)
 //   @kuraa/details       a synopsis, label, status and keywords for each document (0094; on by default)
+//   @kuraa/inspector     a column beside the document of sections components give, notes and history (0210; on by default)
 //   @kuraa/corkboard     a folder as index cards or an outline, in the main area (0096; on by default)
 //   @kuraa/sets          document sets: a folder's documents as a list, with properties from their headers (0142; on by default)
 //   @kuraa/subdocuments  documents with documents in them, a folder's own text (index.md); split and merge (0147; on by default)
+//   @kuraa/templates     documents to start new ones from: a templates folder's, copied with a title (0200; on by default)
 //   @kuraa/onetext       a folder's documents as one text to write in, a folder view (0148; on by default)
 //   @kuraa/code          the document's code session in its menu, and the workspace's packages (0092; on by default)
 //   @kuraa/library       your reference libraries (Zotero) browsed in the sidebar, to cite from (0177; on by default)
@@ -42,12 +44,14 @@ import { searchFeature } from '@kuraa/search';
 import { quickOpenFeature } from '@kuraa/quickopen';
 import { wordsFeature } from '@kuraa/words';
 import { detailsFeature } from '@kuraa/details';
+import { inspectorFeature } from '@kuraa/inspector';
 import { corkboardFeature } from '@kuraa/corkboard';
 import { setsFeature } from '@kuraa/sets';
 import { subdocumentsFeature } from '@kuraa/subdocuments';
+import { templatesFeature } from '@kuraa/templates';
 import { oneTextFeature } from '@kuraa/onetext';
 import { libraryFeature } from '@kuraa/library';
 import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature];

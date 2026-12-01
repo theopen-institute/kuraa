@@ -30,6 +30,8 @@ export interface CodeBoxOptions {
   codes(): Suggestion[];
   /** At a point in the text (the caret), not a passage. */
   point: boolean;
+  /** For the document as a whole, not a passage. */
+  whole?: boolean;
   /** A code chosen: one there is, or a new one by its name. */
   choose(choice: { id: string } | { label: string }): void;
   /** Closed with no code: what to type in its place, if anything (at the caret: what was typed after #, as text). */
@@ -68,7 +70,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   const box = el('div', 'kuraa-codebox');
   box.dataset.testid = 'codebox';
   box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', o.point ? 'Code this point' : 'Code the passage selected');
+  box.setAttribute('aria-label', o.whole ? 'Code the document as a whole' : o.point ? 'Code this point' : 'Code the passage selected');
   const row = el('div', 'kuraa-codebox-input');
   const hash = el('span', 'kuraa-codebox-hash', '#');
   const input = el('input');

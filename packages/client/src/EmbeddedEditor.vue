@@ -35,6 +35,8 @@ const props = defineProps<{
   onGone?: (to: string | null) => void;
   /** A link ⌘-clicked in it: the app's to follow. */
   onOpenLink?: (href: string) => void;
+  /** Smaller, with no page margins and no title line (0210: notes in the inspector). */
+  compact?: boolean;
 }>();
 
 const editor = ref<InstanceType<typeof Editor> | null>(null);
@@ -68,6 +70,7 @@ defineExpose({
   <Editor
     ref="editor"
     embedded
+    :class="{ 'editor-compact': compact }"
     :api="api"
     :settings="settings"
     :path="path"

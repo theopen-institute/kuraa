@@ -1,0 +1,20 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Kuraa's component contracts",
+  "entryPoints": [
+    "packages/feature-kit/src/index.ts",
+    "packages/feature-kit/src/host.ts",
+    "packages/feature-kit/src/client.ts",
+    "packages/feature-kit/src/storage.ts",
+    "packages/feature-kit/src/theme.ts",
+    "packages/run-kit/src/index.ts",
+    "packages/editor-kit/src/index.ts"
+  ],
+  "tsconfig": "tsconfig.contracts.json",
+  "out": "dist/reference",
+  "readme": "templates/component/README.md",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "skipErrorChecking": true,
+  "validation": { "notExported": false, "invalidLink": false, "notDocumented": false }
+}

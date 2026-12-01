@@ -1,0 +1,155 @@
+// Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
+// the second taking it from the first by what the identity's line carries, with no invite link.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { standardTypes } from '@kuraa/formats';
+import { createPerson, exportPerson, youOfLine, type Person } from '../src/peers/person.js';
+import { YouKeeper } from '../src/youStore.js';
+import { startHub, type RunningHub } from '../src/index.js';
+import { Git } from '../src/git.js';
+
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+
+let testnet: Testnet;
+const dirs: string[] = [];
+const keepers: YouKeeper[] = [];
+const hubs: RunningHub[] = [];
+
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+afterEach(async () => {
+  for (const k of keepers.splice(0)) await k.close().catch(() => undefined);
+  for (const h of hubs.splice(0)) await h.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const temp = (prefix: string) => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+};
+
+async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what = 'condition'): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+/** One of Ada's computers: its own signing key and store, her identity; `changed` told when her settings change there. */
+function computer(person: Person, name: string, changed?: () => void): YouKeeper {
+  const k = new YouKeeper({
+    dir: join(temp(`kuraa-you-${name}-`), 'you'),
+    peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
+    types: standardTypes, timings: FAST,
+    log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+    ...(changed ? { changed } : {}),
+  });
+  keepers.push(k);
+  return k;
+}
+
+describe('your settings’ workspace (0205)', () => {
+  it('is founded with you as its owner, its settings changed and committed, on no list', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const k = computer(ada, 'one');
+    await k.start();
+    expect(await k.read()).toEqual({});
+    expect(await k.change({ color: '#30A46C', editorsOff: ['rmarkdown'] })).toEqual({ color: '#30a46c', editorsOff: ['rmarkdown'] });
+    // Filling takes only what is not set.
+    expect(await k.change({ color: '#e5484d', name: 'Ada' }, { fill: true })).toEqual({ color: '#30a46c', editorsOff: ['rmarkdown'], name: 'Ada' });
+    const dir = k.host!.host.dir;
+    const log = (await new Git(dir).run(['log', '--format=%s'])).stdout;
+    expect(log).toContain('Change your settings');
+    // A workspace of one: shared (an id and secret), with a policy whose owner is Ada.
+    const ws = await k.host!.host.peers!.node.identity.workspace();
+    expect(ws?.secret).toBeTruthy();
+    expect((await new Git(dir).run(['config', '--get', 'kuraa.youperson'])).stdout.trim()).toBe(ada.id);
+  });
+
+  it('is held by one process on a computer: not opened while another live one holds the lock; taken from one gone', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const k = computer(ada, 'one');
+    const dir = (k as unknown as { o: { dir: string } }).o.dir;
+    // Another process here (this one's parent, alive) holds it: the page keeps your settings meanwhile.
+    writeFileSync(`${dir}.lock`, String(process.ppid));
+    await k.start();
+    expect(await k.read()).toBeNull();
+    await expect(k.change({ name: 'Ada' })).rejects.toMatchObject({ status: 404 });
+    // That process gone (a pid no process has): taken, and opened.
+    writeFileSync(`${dir}.lock`, '999999');
+    await k.open();
+    expect(await k.read()).toEqual({});
+    expect(readFileSync(`${dir}.lock`, 'utf8')).toBe(String(process.pid));
+  });
+
+  it('is taken by your other computer from the identity’s line, and kept in step both ways', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    let laptopTold = 0;
+    const laptop = computer(ada, 'laptop', () => laptopTold++);
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    // The line Ada copies to her desktop carries the store, as the laptop's device of it knows it.
+    const line = exportPerson(ada, await laptop.source());
+    const src = youOfLine(line);
+    expect(src?.workspace.id).toBe((await laptop.host!.host.peers!.node.identity.workspace())?.id);
+
+    const desktop = computer(ada, 'desktop');
+    await desktop.start();
+    // The desktop had founded one of its own (Ada's identity was here already): what it set is filled in.
+    await desktop.change({ editorsOff: ['text'], color: '#0090ff' });
+    await desktop.join(src!);
+    await until(async () => (await desktop.read())?.name === 'Ada', 30_000, 'the desktop to take the laptop’s settings');
+    expect(await desktop.read()).toMatchObject({ name: 'Ada', color: '#30a46c', editorsOff: ['text'] });
+
+    // Changed on the desktop: the laptop takes it, and says so (for the hub to tell its pages, 0204's feed).
+    const toldBefore = laptopTold;
+    await desktop.change({ color: '#8e4ec6' });
+    await until(async () => (await laptop.read())?.color === '#8e4ec6', 30_000, 'the laptop to take the desktop’s change');
+    await until(() => laptopTold > toldBefore, 10_000, 'the laptop to say your settings changed');
+    expect((await laptop.read())?.editorsOff).toEqual(['text']);
+  });
+
+  it('is kept by a hub that is given its folder, and answered at /hub/api/you; not on its list', async () => {
+    const home = temp('kuraa-you-hub-');
+    const before = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(home, 'person.json');
+    try {
+      await createPerson('Ada', process.env.KURAA_PERSON);
+      const youDir = join(home, 'you');
+      const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: youDir }, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false } });
+      hubs.push(h);
+      const call = (path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      await until(async () => (await call('/hub/api/you')).status === 200, 20_000, 'the hub to keep your settings');
+      const changed = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Ada', color: '#30a46c' } }) });
+      expect(await changed.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c' } });
+      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other', featuresHidden: ['search'] }, fill: true }) });
+      expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', featuresHidden: ['search'] } });
+      expect((await call('/hub/api/you', { method: 'PATCH', body: '{}' })).status).toBe(400);
+      expect(((await (await call('/hub/api/workspaces')).json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
+      expect(existsSync(join(youDir, 'settings.json'))).toBe(true);
+    } finally {
+      if (before === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = before;
+    }
+  });
+
+  it('is not kept by a hub not given its folder: the page keeps your settings', async () => {
+    const home = temp('kuraa-you-hub-');
+    const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), hosts: { timings: FAST } });
+    hubs.push(h);
+    const r = await fetch(`${h.url}/hub/api/you`, { headers: { authorization: `Bearer ${h.token}` } });
+    expect(r.status).toBe(404);
+  });
+});

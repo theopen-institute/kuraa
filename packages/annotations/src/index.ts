@@ -313,7 +313,8 @@ export const annotationsFeature = defineFeature({
           },
         },
         {
-          // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds.
+          // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds; and
+          // every document coded with it as a whole (`whole`, first in its document).
           method: 'GET',
           path: 'retrieve',
           async handle({ query }): Promise<FeatureResponse> {
@@ -327,12 +328,12 @@ export const annotationsFeature = defineFeature({
               if (!id || !codes.has(id)) continue;
               const about = aboutOf(c.item);
               const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
-              rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at });
+              rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document' });
             }
             rows.sort((a, b) => {
-              const x = a as { path: string; at: { from: number } | null };
-              const y = b as { path: string; at: { from: number } | null };
-              return x.path.localeCompare(y.path) || (x.at?.from ?? 0) - (y.at?.from ?? 0);
+              const x = a as { path: string; at: { from: number } | null; whole: boolean };
+              const y = b as { path: string; at: { from: number } | null; whole: boolean };
+              return x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0);
             });
             return { body: rows };
           },

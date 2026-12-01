@@ -14,7 +14,7 @@
 //
 // A module named without a manifest is taken as before: a run component, its ids as it gives them.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -39,6 +39,35 @@ export interface ComponentManifest {
   theme?: string;
   /** The contracts it was written for, as `major.minor`: { feature: '2.0', run: '1.0' }. */
   contracts?: { [contract: string]: string };
+  /** What people call it (0196, §7), up to 60 characters: Settings shows it, loaded or not. Absent, its package's name. */
+  label?: string;
+}
+
+/**
+ * A component as Settings shows it (0196, step 8), read from its package without running it: what it says it is,
+ * where it was named, what it brings, and whether it is in use, or why not.
+ */
+export interface ComponentInfo {
+  /** Its id, where its manifest says one. */
+  id: string | null;
+  label: string;
+  version: string | null;
+  /** What it does, in a phrase (its package's description). */
+  description: string | null;
+  author: string | null;
+  /** Its page, and where to support it: web addresses only (http, https). */
+  homepage: string | null;
+  funding: string | null;
+  /** Named on the command line (`--component`), or in the Components folder. */
+  from: 'flag' | 'folder';
+  /** Its folder. */
+  path: string;
+  /** What it brings, by kind. */
+  brings: ('feature' | 'format' | 'theme' | 'run' | 'client')[];
+  /** Why it is not in use (it could not be loaded, or is not what it says), or null where it is. */
+  problem: string | null;
+  /** Taken out of the Components folder: in use until the app starts again. */
+  removed?: boolean;
 }
 
 /**
@@ -54,6 +83,8 @@ export interface LoadedComponents {
   clients: ComponentClient[];
   /** Formats' types (0196, step 7), for the host's types after its own. */
   formats: FormatType[];
+  /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
+  components: ComponentInfo[];
 }
 
 /**
@@ -140,6 +171,7 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
     if (m[part] !== undefined && (typeof m[part] !== 'string' || !m[part])) return `its "${part}" is the path of a file in its package`;
   }
   if (m.host === undefined && m.client === undefined && m.theme === undefined) return 'it names nothing it brings: "host", "client", "theme"';
+  if (m.label !== undefined && (typeof m.label !== 'string' || !m.label.trim() || m.label.length > 60)) return 'its "label" is its name for people, up to 60 characters';
   if (m.contracts !== undefined) {
     if (!isObject(m.contracts)) return 'its "contracts" are an object, each a version: { "feature": "2.0" }';
     for (const [name, version] of Object.entries(m.contracts)) {
@@ -197,47 +229,55 @@ async function hostModule(spec: string, dir: string, path: string): Promise<unkn
   return Array.isArray(v) ? v : [v];
 }
 
-/**
- * The components named (`--component`), loaded: each a package with a manifest, or a module of a run component as
- * before; those given as modules already loaded pass as they are. Throws, saying which and why, for one that cannot
- * be loaded or is not what it says: the host does not start with it.
- */
-export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = []): Promise<LoadedComponents> {
-  const out: LoadedComponents = { run: [], features: [], themes: [], clients: [], formats: [] };
-  const take = (item: unknown, from: string) => {
-    if (isObject(item) && isRun(item)) out.run.push(item as unknown as RunComponent);
-    else if (isFormat(item)) out.formats.push(checkedFormat(item, from));
-    else if (isObject(item) && typeof item.id === 'string') out.features.push(item as unknown as HostFeature);
-    else throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineFeature) or a format (defineFormat).`);
+const text = (v: unknown, max = 300): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+const webAddress = (v: unknown): string | null => {
+  const s = typeof v === 'string' ? v : isObject(v) && typeof v.url === 'string' ? v.url : null;
+  return s && /^https?:\/\/[^\s]+$/.test(s) ? s : null;
+};
+
+/** What a package says it is, for Settings, without running it. */
+function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown> } | null, from: ComponentInfo['from']): ComponentInfo {
+  const pkg = found?.pkg ?? {};
+  const m = isObject(pkg.kuraa) ? pkg.kuraa : {};
+  return {
+    id: typeof m.id === 'string' ? m.id : null,
+    label: text(m.label, 60) ?? text(pkg.name, 100) ?? basename(spec),
+    version: text(pkg.version, 40),
+    description: text(pkg.description),
+    author: text(pkg.author, 100) ?? (isObject(pkg.author) ? text(pkg.author.name, 100) : null),
+    homepage: webAddress(pkg.homepage),
+    funding: webAddress(Array.isArray(pkg.funding) ? pkg.funding[0] : pkg.funding),
+    from,
+    path: found?.dir ?? spec,
+    brings: [],
+    problem: null,
   };
-  for (const entry of entries) {
-    if (typeof entry !== 'string') {
-      take(entry, 'a component');
-      continue;
-    }
-    const found = await locate(entry);
-    const manifest = found?.pkg.kuraa;
-    if (!found || manifest === undefined) {
-      // Without a manifest: a run component's module, as before (its checks are loadRunComponents's).
-      out.run.push(entry);
-      continue;
-    }
-    const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
-    const problem = manifestProblem(manifest, name);
-    if (problem) throw new Error(`The component ${entry}: ${problem}.`);
-    const m = manifest as ComponentManifest;
-    if (m.theme) {
-      if (out.themes.some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
-      out.themes.push({ id: m.id, theme: await themeFile(entry, found.dir, m.theme) });
-    }
-    if (m.client) {
-      const file = inPackage(entry, found.dir, 'client', m.client);
-      if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
-      if (out.clients.some((c) => c.id === m.id)) throw new Error(`Two components are "${m.id}" (the second is ${entry}).`);
-      const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
-      out.clients.push({ id: m.id, version, dir: dirname(file), module: basename(file) });
-    }
-    if (!m.host) continue;
+}
+
+const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], clients: [], formats: [], components: [] });
+
+/** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
+async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, before: LoadedComponents, into: LoadedComponents, info: ComponentInfo): Promise<void> {
+  const manifest = found.pkg.kuraa;
+  const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
+  const problem = manifestProblem(manifest, name);
+  if (problem) throw new Error(`The component ${entry}: ${problem}.`);
+  const m = manifest as ComponentManifest;
+  const brings = new Set<ComponentInfo['brings'][number]>();
+  if (m.theme) {
+    if ([...before.themes, ...into.themes].some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
+    into.themes.push({ id: m.id, theme: await themeFile(entry, found.dir, m.theme) });
+    brings.add('theme');
+  }
+  if (m.client) {
+    const file = inPackage(entry, found.dir, 'client', m.client);
+    if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
+    if ([...before.clients, ...into.clients].some((c) => c.id === m.id)) throw new Error(`Two components are "${m.id}" (the second is ${entry}).`);
+    const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
+    into.clients.push({ id: m.id, version, dir: dirname(file), module: basename(file) });
+    brings.add('client');
+  }
+  if (m.host) {
     const items = await hostModule(entry, found.dir, m.host);
     const publisher = publisherOf(m.id);
     for (const item of items) {
@@ -247,8 +287,77 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
         const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher);
         if (theirs.length) throw new Error(`The component ${entry} (${m.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…).`);
       }
-      take(item, `The component ${entry}`);
+      brings.add(take(item, `The component ${entry}`, into));
     }
+  }
+  info.brings = [...brings];
+}
+
+/** What a component gives, where it goes; throws, saying so, for what is not a component. */
+function take(item: unknown, from: string, out: LoadedComponents): ComponentInfo['brings'][number] {
+  if (isObject(item) && isRun(item)) {
+    out.run.push(item as unknown as RunComponent);
+    return 'run';
+  }
+  if (isFormat(item)) {
+    out.formats.push(checkedFormat(item, from));
+    return 'format';
+  }
+  if (isObject(item) && typeof item.id === 'string') {
+    out.features.push(item as unknown as HostFeature);
+    return 'feature';
+  }
+  throw new Error(`${from} gives something that is not a component: a run component (defineRunComponent), a feature (defineFeature) or a format (defineFormat).`);
+}
+
+/**
+ * The components named, loaded: each a package with a manifest, or a module of a run component as before; those
+ * given as modules already loaded pass as they are. A package that cannot be loaded, or is not what it says, brings
+ * nothing at all: named on the command line, it stops the host from starting, saying which and why; `tolerant` (the
+ * Components folder, 0196 step 8), it is listed with why, and the rest go on.
+ */
+export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from'] } = {}): Promise<LoadedComponents> {
+  const out = empty();
+  for (const entry of entries) {
+    if (typeof entry !== 'string') {
+      take(entry, 'a component', out);
+      continue;
+    }
+    const found = await locate(entry);
+    if (!found || found.pkg.kuraa === undefined) {
+      // Without a manifest: a run component's module, as before (its checks are loadRunComponents's).
+      out.run.push(entry);
+      continue;
+    }
+    const info = infoOf(entry, found, o.from ?? 'flag');
+    const one = empty();
+    try {
+      await loadPackage(entry, found, out, one, info);
+    } catch (e) {
+      if (!o.tolerant) throw e;
+      info.problem = (e as Error).message;
+      out.components.push(info);
+      continue;
+    }
+    for (const k of ['run', 'features', 'themes', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
+    out.components.push(info);
+  }
+  return out;
+}
+
+/** The packages in a Components folder (0196, step 8): each folder in it with a package.json, by name. */
+export async function componentsIn(dir: string): Promise<string[]> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  for (const n of names.sort()) {
+    if (n.startsWith('.')) continue;
+    const p = join(dir, n);
+    if ((await isDir(p)) && (await stat(join(p, 'package.json')).catch(() => null))?.isFile()) out.push(p);
   }
   return out;
 }
@@ -267,22 +376,46 @@ function checkedFormat(f: Format, from: string): FormatType {
   return f.type;
 }
 
-/**
- * Options with the components they name loaded: their run components in `run.components`, their features after
- * `features`, their themes after `themes`, their formats after the host's own types.
- */
-export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; clients?: ComponentClient[]; types?: FormatType[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
-  const named = o.run?.components;
-  if (!named?.some((c) => typeof c === 'string')) return o;
-  const loaded = await loadComponents(named);
+/** Options a host is given components by. */
+export interface ComponentOptions {
+  features?: HostFeature[];
+  themes?: NamedTheme[];
+  clients?: ComponentClient[];
+  types?: FormatType[];
+  /** Each package named, as Settings shows it (0196, step 8). */
+  components?: ComponentInfo[];
+  run?: { components?: (RunComponent | string)[] };
+}
+
+/** Options with what was loaded added: run components, features, themes, client halves, formats after the host's own types. */
+export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedComponents, run: (RunComponent | string)[]): T {
   return {
     ...o,
     features: [...(o.features ?? []), ...loaded.features],
     themes: [...(o.themes ?? []), ...loaded.themes],
     clients: [...(o.clients ?? []), ...loaded.clients],
     ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
-    run: { ...o.run, components: loaded.run },
+    components: [...(o.components ?? []), ...loaded.components],
+    run: { ...o.run, components: run },
   };
+}
+
+/**
+ * Options with the components they name loaded: those named on the command line (`run.components`, each stopping the
+ * host where it fails), then those in the Components folder (`folder`, each listed where it fails, the rest going on).
+ * `without` (0196, §7: started without components from elsewhere): neither, only what the program starting the
+ * host gives as modules.
+ */
+export async function withComponents<T extends ComponentOptions>(o: T, from: { folder?: string; without?: boolean } = {}): Promise<T> {
+  const given = o.run?.components ?? [];
+  if (from.without) return { ...o, run: { ...o.run, components: given.filter((c) => typeof c !== 'string') } };
+  const inFolder = from.folder ? await componentsIn(from.folder) : [];
+  if (!given.some((c) => typeof c === 'string') && !inFolder.length) return o;
+  const named = await loadComponents(given);
+  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder' });
+  const both = empty();
+  for (const k of ['features', 'themes', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  return withLoaded(o, both, [...named.run, ...folder.run]);
 }
 
 const TYPES: { [ext: string]: string } = {

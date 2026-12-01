@@ -888,6 +888,29 @@ export const S = {
     recovered: 'Your identity is recovered: what the old key signs from now on is no one’s. A new recovery key was made: save it. Copy your identity to your other computers again.',
   },
 
+  /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */
+  elsewhere: {
+    title: 'From elsewhere',
+    about: 'Components from packages, not part of Kuraa: those in the Components folder, loaded as the app starts, and any named when it was started. Each can read every document and act as you: add only what you trust.',
+    folder: (path: string) => `The Components folder: ${path}`,
+    named: 'This host has no Components folder: its components are named when it starts.',
+    without: 'Started without components from elsewhere: none of these are in use until the app starts as usual.',
+    none: 'None.',
+    add: 'Add from a folder…',
+    adding: 'Adding…',
+    choose: 'Choose a component’s folder',
+    remove: 'Remove',
+    version: (v: string) => `version ${v}`,
+    by: (who: string) => `by ${who}`,
+    homepage: 'Its page',
+    funding: 'Support it',
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
+    flag: 'Named when the host started.',
+    notInUse: (why: string) => `Not in use: ${why}`,
+    removed: 'Removed: in use until the app starts again.',
+    added: (label: string) => `${label} added: the page loads again to use it.`,
+  },
   components: {
     /** Settings › Components (decisions 0083, 0084, 0095): every component, by kind, with a column for each level it is switched at. */
     title: 'Components',

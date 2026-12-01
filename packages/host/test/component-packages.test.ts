@@ -24,7 +24,7 @@ describe('components named by package', () => {
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [], formats: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [], formats: [], components: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);

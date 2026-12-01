@@ -7,6 +7,7 @@
 //
 // What is never a setting, because it decides what code runs with the owner's
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
+import type { ComponentInfo } from './component-packages.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { mkdir, open, readdir, rm } from 'node:fs/promises';
@@ -74,6 +75,12 @@ export interface SettingsView {
   features: { id: string; label: string; description: string }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
+  /** Components from packages (0196, step 8), loaded or not, as each says it is. */
+  components: ComponentInfo[];
+  /** The Components folder, whose components are loaded as the app starts and which Add from a folder… adds to; null where there is none. */
+  componentsFolder: string | null;
+  /** Started without components from elsewhere (0196, §7): those named and those in the folder left out. */
+  withoutComponents: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

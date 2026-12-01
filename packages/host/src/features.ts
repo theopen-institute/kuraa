@@ -30,12 +30,15 @@ import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
 import { stable } from './featureFiles.js';
+import { CORE_FORMAT, FORMAT_NAME } from './workspaceFormat.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
   log(message: string): void;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
+  /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
+  ensureFormat(): Promise<void>;
   resolvePath(path: string): string;
   writeAtomic(abs: string, text: string): Promise<void>;
   commitPaths(paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
@@ -51,7 +54,7 @@ export interface FeaturePort {
   liveText(path: string): Promise<string | undefined>;
   /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
   isShown(path: string): boolean;
-  /** A file shown as it is as text, where its format reads one (0205), read on this device and kept. */
+  /** A file shown as it is as text, where its format reads one (0211), read on this device and kept. */
   shownText(path: string): Promise<ShownText | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
@@ -96,6 +99,7 @@ const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 const requiresIs = { error: ": what it requires is a list of other features' ids." };
+const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
 export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
     error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
@@ -115,7 +119,9 @@ export const FeatureShape = z.looseObject({
     write: fn(roomNeeds),
   }, { error: roomNeeds }).optional(),
   requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
+  workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
+  if (f.workspaceFormat?.some((n) => !n.startsWith(`${f.id}:`))) ctx.addIssue({ code: 'custom', message: formatIs.error });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   if (f.requires?.includes(f.id)) ctx.addIssue({ code: 'custom', message: requiresIs.error });
   // Extension points (0146): its own under its id, contributions to points.
@@ -465,6 +471,8 @@ export class HostFeatures {
       await this.port.commitPaths(paths, what, by && by.email ? [by] : []);
     });
     await this.refresh();
+    // A feature turned on may write what its versions from before would misread (0208).
+    if (change.on) await this.port.serial(() => this.port.ensureFormat());
     return (await this.status()).find((s) => s.id === id)!;
   }
 
@@ -549,6 +557,19 @@ export class HostFeatures {
 
   // ---------------------------------------------------------------------------
   // Rooms
+
+  // ---------------------------------------------------------------------------
+  // What a Kuraa must know to change the workspace (0208)
+
+  /** Whether this host knows a name `.kuraa/format.json` requires: the core's, or one a feature it has declares, on or off. */
+  knowsFormat(name: string): boolean {
+    return name in CORE_FORMAT || [...this.loaded.values()].some((f) => f.workspaceFormat?.includes(name));
+  }
+
+  /** The names this host may write into the workspace: the core's, and those of the features on. */
+  formatWritten(): string[] {
+    return [...Object.keys(CORE_FORMAT), ...[...this.loaded.values()].filter((f) => this.isOn(f.id)).flatMap((f) => f.workspaceFormat ?? [])];
+  }
 
   /** Whether features matter to this workspace at all: any loaded, or companions recorded. */
   inUse(): boolean {
@@ -771,7 +792,7 @@ export class HostFeatures {
       settings: () => this.settings(f.id),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
-        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0205: its text is shownText's).
+        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0211: its text is shownText's).
         if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
@@ -780,7 +801,7 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
-      // Null for whatever is not a file shown as it is here, or has no text its format reads (0205).
+      // Null for whatever is not a file shown as it is here, or has no text its format reads (0211).
       shownText: async (path) => {
         try {
           return await this.port.shownText(path);

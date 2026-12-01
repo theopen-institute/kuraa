@@ -2,6 +2,15 @@
 const q = (s: string) => `‘${s}’`;
 
 export const S = {
+  // Bookmarks, in the inspector (0210).
+  bookmarks: 'Bookmarks',
+  projectBookmarks: 'Project bookmarks',
+  noBookmarks: 'Nothing bookmarked from this document yet.',
+  noProjectBookmarks: 'Nothing bookmarked for the workspace yet.',
+  addBookmark: 'Add a document or web address…',
+  removeBookmark: (what: string) => `Remove the bookmark ${what}`,
+  bookmarkMissing: 'The bookmarked document is not in the workspace.',
+  missingBookmark: (b: string) => `Not found (${b})`,
   label: 'Links',
   description: 'Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.',
   /** A link's tooltip, and what following one says. */

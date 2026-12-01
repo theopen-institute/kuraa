@@ -1,4 +1,4 @@
-# 0205 · Search finds text in PDFs
+# 0211 · Search finds text in PDFs
 
 **Status: built.** Search (0042, 0154, 0203) finds words in the workspace's PDFs, and a result opens the PDF with
 what was found brought into view. Until now a PDF (0198) was read as any file and passed over, as it is not text.
@@ -28,7 +28,7 @@ evaluated). So an offset in the text search finds is an offset the view understa
 - a file its format cannot read is remembered as such, and not tried again until it changes; one that took too
   long only until the host starts again.
 
-**Features get it through the contract: `FeatureContext.shownText(path)`** (feature contract 2.1, `@since 2.1`,
+**Features get it through the contract: `FeatureContext.shownText(path)`** (feature contract 2.6, `@since 2.6`,
 required, as what the core gives is since 0196): a shown file's text and pages, or null. It is the format that
 knows how to read its files and the host that runs it; a feature asks for a file's text without knowing what
 kind of file it is, so a shown type from elsewhere (an EPUB) is searched as soon as it reads its text. And

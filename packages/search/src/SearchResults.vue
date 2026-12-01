@@ -6,7 +6,7 @@
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
 // first goes back to the field. Conditions on properties (0203: words:>2000, tag:harbour) are shown as read, and each
-// file found with its values for them. A PDF's lines (0205) are said by their page; PDFs still being read are counted.
+// file found with its values for them. A PDF's lines (0211) are said by their page; PDFs still being read are counted.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';

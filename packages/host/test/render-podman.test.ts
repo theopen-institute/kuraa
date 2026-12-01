@@ -70,7 +70,7 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     writeFileSync(join(dir, 'paper/refs.bib'), '@article{ada2020, title = {Tides}, author = {Lovelace, Ada}, year = {2020}, journal = {Sea}}\n');
     writeFileSync(join(dir, 'paper/dot.png'), DOT);
     // Links between documents (0182): resolved for R's pandoc too, by a Lua filter.
-    writeFileSync(join(dir, 'paper/storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    writeFileSync(join(dir, 'paper/storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
     writeFileSync(join(dir, 'paper/linked.Rmd'), '---\ntitle: Linked\noutput: html_document\n---\n\nSee [doc:k7f3q2ab](doc:k7f3q2ab) and [the storm chapter](doc:k7f3q2ab), `r 6 * 7` times.\n');
     writeFileSync(join(dir, 'paper/linked.md'), '---\ntitle: Linked too\n---\n\nSee <doc:k7f3q2ab> again.\n');
     // The workspace's own bibliography (0195), read with every document: one entry of its own, and a key the header's

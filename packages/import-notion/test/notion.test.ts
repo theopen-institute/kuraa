@@ -154,9 +154,9 @@ describe('planning an export', async () => {
 
   it('makes the page with pages in it a folder with its own text, its pages in the order it shows them', () => {
     expect(written.root).toBe('imports/Writing');
-    expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'document-id': 'id00001' });
+    expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'kuraa-document-id': 'id00001' });
     expect(text('imports/Writing/.kuraa-order')).toMatch(/chapter-one\.md\nTasks\n$/);
-    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'document-id': 'id00002' });
+    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'kuraa-document-id': 'id00002' });
   });
 
   it('makes links between pages Kuraa’s, a link to a database its words, and keeps others', () => {
@@ -283,7 +283,7 @@ describe('the Markdown & CSV export (0200)', () => {
     it('makes pages documents, a page with pages a folder with its text, links Kuraa’s', () => {
       expect(written.root).toBe('imports/Writing');
       expect(text('imports/Writing/.kuraa-order')).toMatch(/\nchapter-one\.md\nTasks\n$/);
-      expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'document-id': 'id00001' });
+      expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'kuraa-document-id': 'id00001' });
       expect(text('imports/Writing/index.md')).toContain([
         'Start with [the first chapter](doc:id00002).', '',
         '> 💡 Remember this.', '',
@@ -293,7 +293,7 @@ describe('the Markdown & CSV export (0200)', () => {
         '`[code](not-a-link.md)` and $x^2$.',
       ].join('\n'));
       expect(file('imports/Writing/index.md.files/map.png')?.bytes).toEqual(PNG);
-      expect(text('imports/Writing/chapter-one.md')).toBe('---\ntitle: Chapter One\ndocument-id: id00002\n---\n\n## The quay\n\nBoats, back to [the start](doc:id00001).\n');
+      expect(text('imports/Writing/chapter-one.md')).toBe('---\ntitle: Chapter One\nkuraa-document-id: id00002\n---\n\n## The quay\n\nBoats, back to [the start](doc:id00001).\n');
     });
 
     it('makes a database a set from its every-row CSV: its rows in order, their values in their headers, its columns’ kinds guessed', () => {
@@ -301,8 +301,8 @@ describe('the Markdown & CSV export (0200)', () => {
       expect(set.properties.map((p) => [p.key, p.type])).toEqual([['status', 'select'], ['tags', 'tags'], ['due-date', 'date'], ['done', 'checkbox'], ['estimate', 'number'], ['related', 'text']]);
       expect(set.properties[0]!.options).toEqual(['Not started', 'Done']);
       expect(text('imports/Writing/Tasks/.kuraa-order')).toMatch(/\nsecond\.md\nfirst\.md\nthird\.md\nhidden\.md\n$/);
-      expect(text('imports/Writing/Tasks/first.md')).toBe('---\ntitle: First\ndocument-id: id00003\nstatus: Done\ntags:\n  - a\n  - b\ndue-date: 2024-01-05\ndone: true\nestimate: 3\n---\n\nThe first task.\n');
-      expect(header('imports/Writing/Tasks/second.md')).toEqual({ title: 'Second', 'document-id': 'id00004', status: 'Not started', tags: ['b'], 'due-date': '2024-01-08', estimate: 5, related: 'Chapter One' });
+      expect(text('imports/Writing/Tasks/first.md')).toBe('---\ntitle: First\nkuraa-document-id: id00003\nstatus: Done\ntags:\n  - a\n  - b\ndue-date: 2024-01-05\ndone: true\nestimate: 3\n---\n\nThe first task.\n');
+      expect(header('imports/Writing/Tasks/second.md')).toEqual({ title: 'Second', 'kuraa-document-id': 'id00004', status: 'Not started', tags: ['b'], 'due-date': '2024-01-08', estimate: 5, related: 'Chapter One' });
       // A row with no page: its values alone.
       expect(header('imports/Writing/Tasks/third.md')).toMatchObject({ title: 'Third', status: 'Done', tags: ['a'], 'due-date': '2024-01-09', estimate: 8 });
       expect(header('imports/Writing/Tasks/hidden.md')).toMatchObject({ title: 'Hidden', estimate: 1 });

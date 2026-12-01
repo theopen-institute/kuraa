@@ -3,7 +3,7 @@
 // read as text (UTF-8, never through a link, large files left out); documents someone has open as their rooms have
 // them now, so what was typed a moment ago is found before it reaches the file. What is kept beside a document (a
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
-// an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0205: a
+// an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0211: a
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
 import { pageOf } from '@kuraa/kernel';
@@ -30,7 +30,7 @@ export interface SearchLine {
   /** Where the first of them starts in the whole line, and what it is as written: to find it again. */
   at: number;
   found: string;
-  /** The page it is on, in a file with pages (0205: a PDF's text). */
+  /** The page it is on, in a file with pages (0211: a PDF's text). */
   page?: number;
 }
 
@@ -60,7 +60,7 @@ export interface SearchResult {
   total?: number | null;
   /** By words: the conditions on properties the query was read to have (0203), to say how it was read. */
   conditions?: Condition[];
-  /** Files shown as they are (0205: PDFs) whose text is still being read, not searched yet; absent for none. */
+  /** Files shown as they are (0211: PDFs) whose text is still being read, not searched yet; absent for none. */
   reading?: number;
 }
 
@@ -168,7 +168,7 @@ export interface FileText {
 
 /**
  * A file's text as searched: its open room's, else its file's; where that is not text, the text its format reads of
- * a file shown as it is (0205: a PDF's), unless `shown` is false (it may take a while the first time). Null where it
+ * a file shown as it is (0211: a PDF's), unless `shown` is false (it may take a while the first time). Null where it
  * has none.
  */
 export async function textOf(ctx: FeatureContext, path: string, room = true, shown = true): Promise<FileText | null> {
@@ -190,7 +190,7 @@ export function described(ctx: FeatureContext, path: string, text: string): Pick
 
 /**
  * The workspace searched for exact text (its case too), as this device holds it and its open documents are now; files
- * shown as they are (0205: PDFs) only where `shownRead` says their text has been read already (by the index, in the
+ * shown as they are (0211: PDFs) only where `shownRead` says their text has been read already (by the index, in the
  * background), so that a search never waits for a PDF to be read.
  */
 export async function searchExact(ctx: FeatureContext, query: string, shownRead: (path: string) => boolean = () => false): Promise<SearchResult> {

@@ -1,4 +1,4 @@
-// Searching the text of PDFs in the workspace (0205): read by the PDF format on the host, as its view counts places
+// Searching the text of PDFs in the workspace (0211): read by the PDF format on the host, as its view counts places
 // in it (0202), kept on this device by the file's content, read in the background so that a search never waits.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ import { pagesPdf } from '../../../tests/e2e/pdfs.js';
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const PDF = pagesPdf([['A survey of the shore', 'Kelp grows in the shallows'], ['Notes', 'The lugworm casts on the sand at low tide']]);
 
-describe('search in PDFs (0205)', () => {
+describe('search in PDFs (0211)', () => {
   let dir: string;
   let running: RunningHost;
 

@@ -9,7 +9,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { ID_FIELD, newDocumentId } from './contract.js';
+import { idFields, newDocumentId } from './contract.js';
 import { S } from './strings.js';
 
 /** `[[` and what is typed after it, up to the cursor: no bracket, no line break. */
@@ -191,7 +191,7 @@ export const titleOf = (file: NavigationFile): string => file.title || file.path
  * its own); null where it may not be given one (not this person's to change, or a header not to be read as fields),
  * and then the link is by its path, which works until it is moved, and the person is told so.
  */
-export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: NavigationFile): Promise<string | null> {
+export async function idFor(ctx: Pick<FeatureEditorContext, 'host' | 'notify'>, deps: Pick<PickerDeps, 'knownId' | 'idOf' | 'reload'>, file: NavigationFile): Promise<string | null> {
   const known = deps.knownId(file.path);
   if (known) return known;
   try {
@@ -199,7 +199,7 @@ export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: N
     const has = await deps.idOf(file.path);
     if (has) return has;
     const id = newDocumentId();
-    await ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
+    await ctx.host.documents.setHeader(file.path, idFields(id));
     void deps.reload();
     return id;
   } catch {

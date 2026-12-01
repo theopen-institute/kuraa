@@ -228,8 +228,9 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
    the two shape the tab once and not twice.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
    storage, applied for every component's settings for you.
-3. **You kept in step**, on a store of the person's: proposed in [0203](0203-your-settings-kept-in-step.md),
-   a workspace of your own.
+3. **You kept in step**, on a store of the person's: [0203](0203-your-settings-kept-in-step.md), a
+   workspace of your own; its parts 1 and 2 built (the owner: *"go ahead with parts 1 and 2"*), ahead of
+   the hold, as they touch no contract.
 4. **Credentials and the version timing**: proposed in [0204](0204-credentials-and-the-version-timing.md),
    with questions for the owner.
 

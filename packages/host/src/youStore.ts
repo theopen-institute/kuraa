@@ -1,0 +1,285 @@
+// Your settings' workspace (decision 0203): a workspace of your own, one member, you, beside your identity
+// (~/.kuraa/you/), opened by the hub of the computer you run Kuraa on and shown on no list. It is a workspace like
+// any other to the peer layer: founded with you as its owner, so your other computers are let in by your vouch, and
+// kept in step among them as any workspace is. Its one file is you.ts's.
+//
+// One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
+// starts first does, and the other keeps your settings in its pages, as before, until it can take it.
+import { existsSync } from 'node:fs';
+import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { createTextType } from '@kuraa/format-text';
+import type { DocumentType, FormatType } from '@kuraa/kernel';
+import { HttpError } from './errors.js';
+import { renameOver } from './files.js';
+import { Git } from './git.js';
+import type { HostTimings } from './host.js';
+import { startHost, type RunningHost } from './index.js';
+import { copyFromDevice } from './peers/join.js';
+import type { PeerOptions } from './peers/peers.js';
+import { readPerson } from './peers/person.js';
+import { changeYou, mergeYouFile, readYou, YOU_FILE, type YouSettings } from './you.js';
+
+/** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
+export const youType: DocumentType = {
+  ...createTextType({ id: 'kuraa-you', label: 'Your settings', files: [{ names: [YOU_FILE] }], priority: 100, version: 1 }),
+  match: (path) => path === YOU_FILE,
+  merge: (base, a, b) => mergeYouFile(base, a, b),
+};
+
+/**
+ * The store as one of its devices knows it, for another computer of yours to copy (copyFromDevice): carried in the
+ * `kuraa-id:` line (person.ts) with your identity.
+ */
+export interface YouSource {
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  from: { key: string; name: string; tcp?: string };
+}
+
+/** Said where your settings are not kept by this host: the page keeps them, as before 0203. */
+const NOT_KEPT = 'Your settings are not kept by this host';
+/** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
+const OWNER_KEY = 'kuraa.youperson';
+
+export interface YouKeeperOptions {
+  /** The store's folder (~/.kuraa/you). */
+  dir: string;
+  /** The peer options of the hub, as for any of its workspaces (its person, signing key, network). */
+  peers: () => PeerOptions;
+  /** The formats the hub's workspaces have: the store's host has them too, and youType. */
+  types: FormatType[];
+  timings?: Partial<HostTimings>;
+  log: (m: string) => void;
+  /** How often to try again for the lock another process holds. Default a minute. */
+  retryMs?: number;
+}
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
+export class YouKeeper {
+  private running: RunningHost | null = null;
+  private locked = false;
+  private closed = false;
+  /** Joining a store from another computer of yours: nothing founds one meanwhile. */
+  private joining: Promise<void> | null = null;
+  /** One opening at a time. */
+  private opening: Promise<void> = Promise.resolve();
+  private retry: ReturnType<typeof setInterval> | undefined;
+
+  constructor(private readonly o: YouKeeperOptions) {}
+
+  private get lockFile(): string {
+    return `${this.o.dir}.lock`;
+  }
+
+  /** The store's host, while it is open here. */
+  get host(): RunningHost | null {
+    return this.running;
+  }
+
+  /** Open it, if there is a person to keep it for and no other process here keeps it; again now and then until then. */
+  start(): Promise<void> {
+    this.retry ??= setInterval(() => {
+      if (!this.running && !this.joining) void this.open().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+    }, this.o.retryMs ?? 60_000);
+    this.retry.unref?.();
+    return this.open();
+  }
+
+  /** Open the store (founding it the first time), unless open, or another process here keeps it. */
+  open(): Promise<void> {
+    const next = this.opening.then(() => this.openNow());
+    this.opening = next.catch(() => undefined);
+    return next;
+  }
+
+  private async person(): Promise<{ id: string } | null> {
+    const p = this.o.peers().person;
+    if (p === null) return null;
+    return p ?? (await readPerson());
+  }
+
+  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
+    if (this.closed || this.running) return;
+    const person = await this.person();
+    if (!person) return;
+    if (!(await this.lock())) return;
+    // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
+    let aside: string | null = null;
+    if (existsSync(join(this.o.dir, '.git'))) {
+      const owner = (await new Git(this.o.dir).run(['config', '--get', OWNER_KEY], { allowFail: true })).stdout.trim();
+      if (owner && owner !== person.id) aside = await this.putAside();
+    }
+    const peers = this.o.peers();
+    await mkdir(this.o.dir, { recursive: true });
+    this.running = await startHost({
+      dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType],
+      // Nothing reaches it but this process: no access code given anyone, on this computer alone.
+      token: randomBytes(24).toString('hex'), host: '127.0.0.1', port: 0,
+      peers: joined ? { ...peers, node: joined } : peers,
+      ...(this.o.timings ? { timings: this.o.timings } : {}),
+      log: (m) => this.o.log(`[your settings] ${m}`),
+    });
+    await this.running.host.git.run(['config', OWNER_KEY, person.id], { allowFail: true });
+    if (aside) await this.fillFrom(aside);
+  }
+
+  /** Take the lock beside the store, unless a live process here holds it. */
+  private async lock(): Promise<boolean> {
+    if (this.locked) return true;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const fh = await open(this.lockFile, 'wx');
+        await fh.writeFile(String(process.pid));
+        await fh.close();
+        this.locked = true;
+        return true;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        const pid = Number((await readFile(this.lockFile, 'utf8').catch(() => '')).trim());
+        if (pid && pid !== process.pid && alive(pid)) return false;
+        // Left by a process that is gone.
+        await rm(this.lockFile, { force: true });
+      }
+    }
+    return false;
+  }
+
+  private async unlock(): Promise<void> {
+    if (!this.locked) return;
+    this.locked = false;
+    await rm(this.lockFile, { force: true });
+  }
+
+  /** Move the store aside (`you.replaced-<time>`), for its settings to fill the next one's; where it went. */
+  private async putAside(): Promise<string> {
+    const aside = `${this.o.dir}.replaced-${Date.now()}`;
+    await rename(this.o.dir, aside);
+    return aside;
+  }
+
+  /** What a store put aside had, filled into this one where it has nothing yet. */
+  private async fillFrom(aside: string): Promise<void> {
+    const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
+    const kept = readYou(before);
+    if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
+  }
+
+  /** Your settings, or null where this host does not keep them. */
+  async read(): Promise<YouSettings | null> {
+    if (!this.running) return null;
+    return readYou(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
+  async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    return r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeYou(before, change, Date.now(), o);
+      if (after !== before) {
+        const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
+        await writeFile(tmp, after);
+        await renameOver(tmp, file);
+        await r.host.commitPaths([YOU_FILE], 'Change your settings');
+      }
+      return readYou(after);
+    });
+  }
+
+  /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
+  async source(): Promise<YouSource | null> {
+    const h = this.running?.host;
+    const node = h?.peers?.node;
+    const ws = node && (await node.identity.workspace());
+    if (!h || !node || !ws?.secret) return null;
+    return {
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.git.branch(), records: await node.identity.records() },
+      from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
+    };
+  }
+
+  /**
+   * Take your store from another computer of yours (its source came with your identity, in the `kuraa-id:` line):
+   * the one here, if any, put aside, and what it had filled in where yours has nothing yet. Started at once; done
+   * in the background, as the other computer is reached.
+   */
+  join(src: YouSource): Promise<void> {
+    const next = (this.joining ?? Promise.resolve()).then(() => this.joinNow(src)).finally(() => {
+      if (this.joining === next) this.joining = null;
+    });
+    this.joining = next;
+    return next;
+  }
+
+  private async joinNow(src: YouSource): Promise<void> {
+    await this.opening;
+    if (this.closed) return;
+    // Already this store: nothing to take.
+    const here = this.running?.host.peers?.node;
+    if (here && (await here.identity.workspace())?.id === src.workspace.id) return;
+    if (!(await this.lock())) {
+      this.o.log('your settings: kept by another Kuraa on this computer, which takes them from your other computer when it can');
+      return;
+    }
+    await this.running?.close().catch(() => undefined);
+    this.running = null;
+    const aside = existsSync(this.o.dir) ? await this.putAside() : null;
+    const { bootstrap, relays, lan, person, vouched, heldByServer, present, signing, computer, revokedFile } = this.o.peers();
+    let copied;
+    try {
+      copied = await copyFromDevice({
+        dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
+        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}),
+        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}),
+      });
+    } catch (e) {
+      // Not reached: the store here as it was, to try again with your identity copied again.
+      await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
+      if (aside) await rename(aside, this.o.dir).catch(() => undefined);
+      this.o.log(`your settings: could not take them from ${src.from.name}: ${(e as Error).message}`);
+      await this.openNow();
+      return;
+    }
+    await this.openNow(copied.node);
+    if (aside) await this.fillFrom(aside);
+  }
+
+  /** Your identity changed (made, or replaced): the store opened, or made anew for it. */
+  async personChanged(): Promise<void> {
+    if (this.joining) return;
+    const person = await this.person();
+    const owner = this.running ? (await this.running.host.git.run(['config', '--get', OWNER_KEY], { allowFail: true })).stdout.trim() : '';
+    if (this.running && person && owner && owner !== person.id) {
+      await this.running.close().catch(() => undefined);
+      this.running = null;
+    }
+    await this.open();
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    clearInterval(this.retry);
+    await this.joining?.catch(() => undefined);
+    await this.opening;
+    await this.running?.close().catch(() => undefined);
+    this.running = null;
+    await this.unlock();
+  }
+}
+
+/** Where a computer keeps your settings' workspace: beside your identity. */
+export function youDir(personFile: string): string {
+  return join(dirname(personFile), 'you');
+}
+

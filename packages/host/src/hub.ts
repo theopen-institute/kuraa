@@ -61,6 +61,7 @@ import { withComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
+import { YouKeeper } from './youStore.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -97,7 +98,7 @@ export interface HubOptions {
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -133,6 +134,11 @@ export interface HubOptions {
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
   deviceName?: string;
+  /**
+   * Your settings' workspace (0203): its folder, beside your identity (youDir). Kept by the hub of the computer you
+   * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047) and not a server's; off without.
+   */
+  you?: { dir: string };
   log?: (m: string) => void;
 }
 
@@ -248,6 +254,8 @@ export function slugOf(name: string): string {
 export class Hub {
   private entries: Entry[] = [];
   private readonly hosts = new Map<string, RunningHost>();
+  /** Your settings' workspace (0203), where this hub keeps it; on no list, at no address. */
+  private you: YouKeeper | null = null;
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
@@ -352,6 +360,14 @@ export class Hub {
         this.sweepTimer.unref();
       }
     }
+    // Your settings' workspace (0203): opened beside the others, on its own, where this hub keeps it.
+    if (this.o.you && this.owner && !this.o.server) {
+      this.you = new YouKeeper({
+        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes,
+        ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
+      });
+      void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
+    }
     this.server = createServer((req, res) => void this.handle(req, res));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
@@ -453,12 +469,13 @@ export class Hub {
 
   /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
   private async personChanged(): Promise<void> {
-    await Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
+    await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
+    await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
   private async knownKeys(id: string): Promise<string[]> {
-    const all = await Promise.all([...this.hosts.values()].map(async (h) =>
+    const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
       (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
     return [...new Set(all.flat())];
   }
@@ -504,6 +521,8 @@ export class Hub {
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
+        youSource: async () => (await this.you?.source()) ?? null,
+        youJoin: async (src) => this.you?.join(src),
       });
       this.hosts.set(e.id, h);
       this.errors.delete(e.id);
@@ -1350,6 +1369,17 @@ export class Hub {
       }
     }
     if (route === 'GET /hub/api/folders') return send(res, 200, await this.folders(url.searchParams.get('path'), url.searchParams.get('hidden') === '1'));
+    if (route === 'GET /hub/api/you' || route === 'PATCH /hub/api/you') {
+      // Your settings (0203): the owner's, where this hub keeps them; elsewhere the page keeps them, as before.
+      this.mayOwn();
+      if (route === 'GET /hub/api/you') {
+        const settings = await this.you?.read();
+        return settings ? send(res, 200, { settings }) : send(res, 404, { error: 'Your settings are not kept by this host' });
+      }
+      const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
+      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
+    }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
     if (route === 'POST /hub/api/workspaces') {
@@ -1445,7 +1475,7 @@ export class Hub {
       return h.close({ saved }).catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`)).finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
-    await Promise.all(stops);
+    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
   }
 }

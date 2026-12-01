@@ -30,7 +30,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { format, parseArgs } from 'node:util';
-import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, setKuraaVersion, SettingsStore, startHub, useGitFolder, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 
@@ -148,6 +148,8 @@ async function startOwnHub(): Promise<RunningHub> {
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
+    // Your settings' workspace (0203), beside your identity.
+    you: { dir: youDir(personFile()) },
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {
       features: standardFeatures,

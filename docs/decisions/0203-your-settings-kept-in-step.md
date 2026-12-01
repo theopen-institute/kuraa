@@ -1,10 +1,12 @@
 # 0203 · Your settings kept in step: a workspace of your own
 
-**Status: proposed.** Step 3 of [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), which
-left it for a decision of its own: *"How You is kept in step is a decision of its own (step 3)."*
-Nothing is built. Building waits, as 0201 says, for the components' review
-([0196](0196-components-from-elsewhere.md)) to reach a pause; its parts 1 and 2 touch no contract and
-could go first. The owner: *"write the decision record for step 3"*.
+**Status: going ahead; parts 1 and 2 built** (see *Parts 1 and 2, as built*). Step 3 of
+[0201](0201-settings-the-hosts-the-workspaces-and-yours.md), which left it for a decision of its own:
+*"How You is kept in step is a decision of its own (step 3)."* The owner: *"write the decision record
+for step 3"*; then, asked whether this is *"like a hidden workspace that just handles settings on the
+backend"* (it is), *"go ahead with parts 1 and 2"*, ahead of the hold 0201 put on the rest until the
+components' review ([0196](0196-components-from-elsewhere.md)) reaches a pause, as they touch no
+contract. Themes stay in the browser until then (0196 built them).
 
 The owner's direction, in 0201: settings are kept at three levels, **Host**, **Workspace** and
 **You**, and **You** is *"User level, shared among devices"*, each setting of yours *"shared by default
@@ -65,8 +67,10 @@ Other ways were weighed:
 
 ### Its id and secret go where your identity goes
 
-The store's id and secret are made with your identity, kept in `person.json` with it (an identity made
-before this gets them the first time a host reads it), and carried wherever the identity is carried:
+The store's id and secret are made when it is founded, the first time a host of yours keeps your
+settings, and kept in its own repository's config, as any workspace's are (`person.json` is written whole
+by every import and recovery, so what else it held would be lost). They are carried wherever the identity
+is carried:
 
 - in the **`kuraa-id:` line** (Copy identity, 0038) and so in **pairing words** too (0171), which carry
   that line as it is: a computer that takes your identity takes your settings;
@@ -89,9 +93,15 @@ One file for each kind of setting, each JSON, written whole by the host:
 | `themes/` | themes of your own (0196), each a file |
 
 **Merged by setting**, as `.kuraa/features.json` is (0189, `mergeFeaturesFile`): each setting taken from
-the side that changed it. Where both changed the same setting, the one changed **later** wins (by its
-commit's time, then by the lower device key), since both sides are you and the later choice is the one
-you meant. The same on every device, as every merge must be (0025).
+the side that changed it. Where both changed the same setting, the one changed **later** wins, since both
+sides are you and the later choice is the one you meant. The same on every device, as every merge must be
+(0025).
+
+*As built (parts 1 and 2), simpler:* one file, `settings.json`, each setting kept with **when it was
+set** (`{ "color": { "value": "#30a46c", "at": … } }`), so the later change is told from the file alone,
+not from commits; a tie in time goes to the same value on every device. A change is never dated before
+what it replaces, so a computer whose clock is behind still makes the later change. Settings of kinds a
+Kuraa does not know (a newer one's) are kept and merged the same way.
 
 ### What is not in it
 
@@ -106,9 +116,9 @@ you meant. The same on every device, as every merge must be (0025).
 Where the page's person is its host's (the desktop app; a host listening only on this computer, whose
 access code makes you its owner, 0047; a seat on a server), **You** comes from the host:
 
-- `GET /hub/api/you` answers your settings; `PATCH /hub/api/you` changes some, committed at once; the
-  hub tells its open pages when they change (another computer of yours changed one), and they apply it
-  as it comes.
+- `GET /hub/api/you` answers your settings; `PATCH /hub/api/you` changes some, committed at once.
+  What another computer of yours changed reaches an open page when it next asks: as built, on the ten
+  seconds it already asks the hub for people and links (a hub has no channel to its pages of its own).
 - **The first time** a host has a store and a page brings settings of its own (kept in the browser
   before this), the page sends them once and they fill in **only what the store does not have yet**: a
   computer joining you takes your settings, rather than overwriting them with its own.
@@ -138,7 +148,40 @@ settle.
 
 Parts 1 to 3 touch no contract. Part 2 adds a kind of workspace the peer layer opens without a list
 entry; whether that needs `PROTOCOL` raised (an older Kuraa offered the store's topic would not know
-it) is for its building to say.
+it) is for its building to say. *As built: it does not.* The store is an ordinary workspace to the peer
+layer; only a Kuraa with this decision ever has its secret.
+
+### Parts 1 and 2, as built
+
+- **The store** (`youStore.ts`, `YouKeeper`): `~/.kuraa/you/` beside `person.json` (`youDir`), opened
+  by the hub with `startHost` and the hub's peer options, founded the first time (an id, a secret, and a
+  policy whose owner is you: `ensureGenesis`), kept out of `entries` and `hosts`, so it is on no list and
+  at no `/w/<id>`; its own access code, given no one. `kuraa.youperson` in its config names whose it is:
+  an identity replaced by another's puts the store aside (`you.replaced-<time>`) and founds one for the
+  new identity, filled with what the old one had.
+- **Its file and merge** (`you.ts`): `settings.json` as above, merged by a text type of its own
+  (`youType`, `kuraa-you@1`), registered only on the store's host, so no other workspace's merges change
+  and `MERGE_VERSION` stays.
+- **Who keeps it**: a hub given `you: { dir }` while it is its owner's (0047) and not a server's: the
+  desktop app, and `pnpm host` unless `KURAA_YOU=off`. `pnpm dev` passes `KURAA_YOU=off` (`KURAA_YOU=on
+  pnpm dev` keeps it), so dev servers, restarted at each change and run in every worktree with your real
+  identity, leave it to the desktop app. **One process a login**: a lock beside it (`you.lock`, the
+  process's id); another live process holding it, the page keeps your settings, and this one asks again
+  each minute; a lock left by a process that is gone is taken.
+- **In the identity's line**: `exportPerson(p, you)` adds the store as a device of it knows it (the
+  workspace's id, secret, genesis, branch, records, and this device's key and name, as a seat's copy is
+  made from, 0170); Copy identity and Show as words carry it. Importing a line that carries it starts
+  `YouKeeper.join` before the identity's change could found another store: `copyFromDevice` from that
+  device, as a seat copies its workspaces; the store here, if any, put aside and filled in. Not reached
+  (the other computer off), the store here is put back.
+- **The page** (`you.ts` in the client): your name, email and colour, formatting as you type, and the
+  features you hid come from the hub where it keeps them; the first time, what the browser kept fills in
+  what the store lacks (an empty name or email is none). Each is still kept in the browser too, for a page
+  of a host that does not keep them. A feature's own settings for you (whose comments are shown, preview
+  on saving, Words' target) wait for part 4.
+- **Tests**: `you.test.ts` (the file and its merge), `youStore.test.ts` (founded and changed; the lock;
+  two computers of one person on a test network, the second taking the store from the first's line and
+  each taking the other's changes; a hub at `/hub/api/you`, on no list), and the client's `you.test.ts`.
 
 ## Left open
 

@@ -682,6 +682,14 @@ with it **Account recovery** recovers your identity on any computer if its key i
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
+**Your settings follow you** ([0203](docs/decisions/0203-your-settings-kept-in-step.md)): your name,
+email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
+`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
+browser, as before.
+
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with
 the lower key makes the merges between them and the other takes them, so their histories never part.

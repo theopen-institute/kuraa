@@ -638,6 +638,8 @@ const personChanged = async (host: Host) => {
   if (host.options.personChanged) await host.options.personChanged();
   else await host.peers?.node.signingKey();
 };
+/** Your settings' workspace as a device of it here knows it (0203), for the identity's line; none where not kept here. */
+const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
 const keysDo = async (fn: () => Promise<unknown>) => {
   try {
     await fn();
@@ -691,6 +693,10 @@ const personRoutes: Route[] = [
     // The line, or a pairing code's words (0171): the line fetched from the computer showing them.
     const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
     await keysDo(async () => (await personKeys()).importPerson(line));
+    // Your settings' workspace, where the line carries it (0203): taken from the other computer, in the background,
+    // before the identity's change could found another here.
+    const you = (await personKeys()).youOfLine(line);
+    if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -770,7 +776,7 @@ const personRoutes: Route[] = [
     const keys = await personKeys();
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
-    send(res, 200, { line: keys.exportPerson(p) });
+    send(res, 200, { line: keys.exportPerson(p, await youSource(host)) });
   }),
 ];
 
@@ -862,7 +868,7 @@ const pairingRoutes: Route[] = [
       const keys = await personKeys();
       const p = await keys.readPerson();
       if (!p) throw new HttpError(404, 'Your identity is not on this computer');
-      shown = keys.exportPerson(p);
+      shown = keys.exportPerson(p, await youSource(host));
     } else {
       // A link made here, by whoever may make them.
       if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');

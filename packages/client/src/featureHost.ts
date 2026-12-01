@@ -32,6 +32,9 @@ export interface OpenDocument {
   header(): DocumentHeader | null;
 }
 
+/** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
+const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
+
 export interface FeatureHostOptions {
   /** The client halves the shell passed, by id. */
   clients: () => Record<string, ClientFeature>;
@@ -205,7 +208,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
   const coreHost: CoreHost = {
     renders: {
-      info: (p) => api.value.renders(p),
+      // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
+      info: async (p) => {
+        const info = await api.value.renders(p);
+        return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
+      },
       render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),

@@ -90,6 +90,7 @@ export interface HubOptions {
    * `peers` are all, and there is nothing to change from the app.
    */
   settings?: SettingsStore;
+  /** The access code: whoever gives it may use every workspace. None for one made at random; an empty one is refused. */
   token?: string;
   host?: string;
   port?: number;
@@ -255,6 +256,8 @@ export interface FolderListing {
 export const OWNER_OFF = 'This host is open to other computers on the network, so Preferences, opening folders and your identity are not available from the app. Start it without --host (listening only on this computer) to use them.';
 
 /** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
+/** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
+export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
 export const SEAT_OWNER_OFF = 'You are signed in to a server: its settings and folders are for whoever runs it, and your identity is managed on your own computer.';
 
 /** An id and folder name from a name: lowercase letters, digits and hyphens. */
@@ -293,6 +296,8 @@ export class Hub {
     if (!o.root && !o.folder && !o.settings && !o.defaultRoot) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder)');
     this.rootDir = this.rootFor();
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
+    // An empty access code is what git sends with no password (kuraa:), and what a room could send: anyone would be let in.
+    if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
   }

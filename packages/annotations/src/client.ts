@@ -57,7 +57,7 @@ import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './cod
 import { openCodeBox, openMenu, type ScreenBox, type Suggestion } from './codebox.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
-import { SHOWN_CSS, shownFile } from './shown.js';
+import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
 import type { RoomAnnotation } from './index.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
@@ -1602,6 +1602,31 @@ const when = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+/**
+ * The Comments panel: a document's (mountComments), or, beside a PDF (0214), its comments and highlights as the PDF's
+ * view of them lists them (shown.ts), each opened at its passage. Which, as what is open changes.
+ */
+function mountCommentsPanel(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+  injectStyle();
+  let showing: string | null = null;
+  let stop: (() => void) | null = null;
+  const pick = () => {
+    const pdf = shownCommentsOf(pctx.path());
+    const want = pdf ? `shown:${pdf.path}` : 'document';
+    if (want === showing) return;
+    stop?.();
+    root.replaceChildren();
+    showing = want;
+    stop = pdf ? mountShownComments(root, pdf) : mountComments(root, pctx);
+  };
+  pick();
+  const stops = [pctx.onDocument(pick), onShownComments(pick)];
+  return () => {
+    for (const s of stops) s();
+    stop?.();
+  };
+}
+
 function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-panel' });
@@ -1709,10 +1734,42 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     }
     draw();
   }
+  /** Render the document as Word with the comments shown here as Word's own (0216), and save it. */
+  let exporting: string | null = null;
+  async function exportToWord() {
+    const s = store;
+    const view = pctx.view();
+    const path = pctx.path();
+    if (!s || !view || !path) return;
+    const name = `${path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '')}.docx`;
+    exporting = `Rendering ${name} with its comments…`;
+    draw();
+    try {
+      const comments = threadsToSend(pctx, collect(s, view.state.doc));
+      let state = await pctx.host.renders.render(path, 'docx', undefined, { comments });
+      for (let i = 0; state.state === 'rendering' && i < 600; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'docx') ?? state;
+      }
+      if (state.state !== 'done') throw new Error(state.message || 'The Word document could not be made.');
+      const url = URL.createObjectURL(await pctx.host.renders.output(path, 'docx'));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      exporting = `Saved ${name}. ${state.message.replace(/^.*?(With \d+ comments?[^.]*\.|No comments to put in\.).*$/s, '$1')}`;
+    } catch (e) {
+      exporting = pctx.explain(e).text;
+    }
+    draw();
+  }
   const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
     pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
-    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending,
+    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending, exporting,
   ]);
   /** The document's store told of something: drawn again only if what is shown changed. */
   const told = () => draw(false);
@@ -1760,6 +1817,14 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       beginDocumentComment(s, view);
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
+
+    // The document as Word, with the comments shown here as Word's own (0216).
+    if (all.some((a) => threaded(a.kind))) {
+      const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
+      b.title = 'Render the document as a Word document with the comments shown here as Word’s own, each on its words, and save it';
+      body.append(el('div', { cls: 'kuraa-bar kuraa-send' }, b));
+      if (exporting) body.append(el('p', { cls: 'kuraa-note', text: exporting, testid: 'annotations-export-status' }));
+    }
 
     // Send the document to a device with its comments (step 4).
     if (sendable.length && state) {
@@ -2446,7 +2511,8 @@ export const annotationsClient = defineClientFeature({
     { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does (where the workspace codes)' },
   ],
   panels: [
-    { id: 'comments', label: 'Comments', about: 'document', keys: PANEL_KEYS, help: 'Show the document’s comments', mount: mountComments },
+    // Beside a PDF too (0214), listing its comments and highlights.
+    { id: 'comments', label: 'Comments', about: 'document', shown: true, keys: PANEL_KEYS, help: 'Show the document’s comments', mount: mountCommentsPanel },
     { id: 'recent', label: 'Recent comments', about: 'workspace', mount: mountRecent },
     { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },

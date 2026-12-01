@@ -116,4 +116,18 @@ export const S = {
   copyTitle: 'Make it a document in the workspace: a copy, not kept in step with Zotero',
   copyLeaves: (what: string[]) => `Copied as a document, it leaves out: ${what.join('; ')}.`,
   copiedLeaving: (what: string[]) => `Copied. Left out: ${what.join('; ')}.`,
+  // Quote (0215): a passage of a PDF in the document last written in, with its citation.
+  quote: 'Quote',
+  quoteTitle: 'Quote it in the document you last wrote in, with its citation',
+  quoted: (key: string) => `Quoted, citing @${key}, where you last wrote.`,
+  quotedItem: 'Quoted, with its citation, where you last wrote.',
+  noDocumentToQuote: 'Open a document to quote in (the quotation goes where you last wrote), then Quote again.',
+  copied: 'No document is open to quote in: the quotation, with its citation, is copied to paste.',
+  quoteFailed: (why: string) => `Not quoted: ${why}`,
+  chooseTitle: 'Which reference is this PDF?',
+  chooseAbout: (file: string) => `${file} is cited by the reference you choose, from now on, whoever quotes it.`,
+  choosePlaceholder: 'Title, author, year or key',
+  chooseNone: 'The workspace’s bibliography has no entries yet: type to search your libraries.',
+  chooseFromLibraries: 'From your libraries',
+  cancel: 'Cancel',
 };

@@ -36,7 +36,7 @@ export * from './extensions.js';
  */
 export type {
   DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, LayoutHint, MergeResult, MergeSide,
-  NodeViewHint, ParsedDocument, Reference, SourceMap,
+  NodeViewHint, ParsedDocument, Reference, ShownText, SourceMap,
 } from '@kuraa/kernel';
 
 /**

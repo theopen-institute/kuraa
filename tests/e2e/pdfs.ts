@@ -1,4 +1,4 @@
-// PDFs for the browser tests, made here rather than kept as files.
+// PDFs for the tests (the browser's, and the host's and formats' too), made here rather than kept as files.
 
 /** A PDF of one page saying `text`, as small as one can be, its cross-references right. */
 export function tinyPdf(text: string): Uint8Array {
@@ -18,6 +18,43 @@ export function tinyPdf(text: string): Uint8Array {
   });
   const xref = out.length;
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
+
+/** Text as a PDF string literal: its backslashes and brackets escaped (ASCII alone, as Helvetica's encoding has it). */
+const literal = (s: string) => `(${s.replace(/[\\()]/g, (c) => `\\${c}`)})`;
+
+/**
+ * A PDF of pages, each of lines of text in Helvetica, one under another, from the top: each line a text item of its
+ * own, so that pdf.js reads each as one item, ended by a line end.
+ */
+export function pagesPdf(pages: string[][], o: { size?: number; width?: number; height?: number } = {}): Uint8Array {
+  const size = o.size ?? 12;
+  const width = o.width ?? 400;
+  const height = o.height ?? Math.max(200, 60 + Math.max(1, ...pages.map((p) => p.length)) * size * 1.5);
+  // Objects: 1 catalog, 2 pages, 3 font, then each page and its content.
+  const objects: string[] = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const kids: string[] = [];
+  for (const lines of pages) {
+    const page = objects.length + 1;
+    kids.push(`${page} 0 R`);
+    // The first line 40 points in, `size` below the top less a margin; each next line 1.5 sizes lower (T*).
+    const stream = lines.length
+      ? `BT /F1 ${size} Tf ${size * 1.5} TL 40 ${height - 40 - size} Td ${lines.map((l, i) => `${i ? 'T* ' : ''}${literal(l)} Tj`).join(' ')} ET`
+      : '';
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${page + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  }
+  objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((obj, i) => {
+    at.push(out.length);
+    out += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(out);
 }

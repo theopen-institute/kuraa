@@ -183,7 +183,8 @@ test('closing the window quits, saying so, with the last edits saved (0131)', as
     await openNotes(app);
     await typeAtEnd(app, 'Light rain', ' Typed just before closing.');
     await expect.poll(() => read(dir), { timeout: 10_000 }).toContain('Typed just before closing.');
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Initial');
+    // Not committed yet (the host's own commit as it opens the folder, 0208, aside): closing commits it.
+    expect(git(dir, 'show', 'HEAD:notes.md')).not.toContain('Typed just before closing.');
     // The window closed (its close button), not Quit: the app quits all the same, the window saying so meanwhile.
     await app.close();
   } finally {

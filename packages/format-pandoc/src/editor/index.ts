@@ -18,7 +18,7 @@ import { headerBehaviour, headerSpec } from './header.js';
 import { nextConflict } from './conflicts.js';
 import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews } from './columns.js';
 import { citationPlugins, citationRules, citationViews } from './citations.js';
-import { imagePlacement, imagePlugins, imageRules, imageViews } from './images.js';
+import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
 import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
@@ -307,7 +307,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: INSERT, does: 'Footnote', type: '[^label]', keys: ['Mod-Alt-f'] },
   { group: INSERT, does: 'Inline note', type: '^[text]' },
   { group: INSERT, does: 'Citation', type: '@', note: 'pick from the bibliography' },
-  { group: INSERT, does: 'Image', type: '![caption](file.png)', note: 'or paste or drop one' },
+  { group: INSERT, does: 'Image', type: '![caption](file.png)', note: 'or paste or drop one; ⌥-drop one from the file list' },
   { group: INSERT, does: 'Image’s width and place', type: '{width=50% fig-align=right}', note: 'straight after an image; or select it, drag its sides, and place it from the bar above' },
   { group: INSERT, does: 'Columns', type: '::: columns', enter: true, note: 'or drag an image or selected text to the side of a paragraph; drag the gap between them' },
   { group: INSERT, does: 'Math', type: '$x^2$' },
@@ -353,7 +353,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
       ...imageViews(ctx),
     }),
     header: headerSpec(ext.headerFields),
-    commands: () => ({ insertTable, nextConflict }),
+    commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path) }),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],
   };
 }

@@ -10,10 +10,10 @@
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
+import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -22,7 +22,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -71,6 +71,8 @@ export interface FeatureHostOptions {
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
   documentShown(): boolean;
+  /** A file shown as it is is open (0198: a PDF), where a document's panels that say `shown` can be shown (0214). */
+  fileShown?(): boolean;
   /** A panel was asked for: menus over the page close. */
   panelAsked?(): void;
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
@@ -226,7 +228,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const info = await api.value.renders(p);
         return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
       },
-      render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
+      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
     },
@@ -262,6 +264,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
       cited: async () => (await api.value.citedReferences()).cited,
       updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
       citeInDocument: (id) => citeInOpenDocument(id),
+      // Where no document is open to quote in (the PDF shown in its place), the last one written in, opened beside it (0215).
+      quoteInDocument: async (q) => {
+        if (await quoteInOpenDocument(q)) return true;
+        const doc = lastClosedForQuoting();
+        if (!doc) return false;
+        o.openFile(doc, undefined, { in: 'beside' });
+        for (let tries = 0; tries < 50; tries++) {
+          await new Promise((r) => setTimeout(r, 100));
+          if (await quoteInOpenDocument(q)) return true;
+        }
+        return false;
+      },
       notes: (item) => api.value.referenceNotes(item),
       libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
       file: (item, key, opts) => api.value.referenceFile(item, key, opts),
@@ -496,11 +510,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else browserStorage().local.remove(INSPECTOR_KEY);
   });
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
+  /** Whether a panel may be shown now: a workspace's always; a document's with a document, or beside a shown file where it says so (0214). */
+  const panelHere = (panel: FeaturePanelSpec) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.());
+  /** Whether a command may be used now: a document's with a document; a panel's where its panel may be shown. */
+  const commandHere = (c: BoundCommand) => {
+    if (c.about !== 'document') return true;
+    if (o.documentShown()) return true;
+    const panel = c.panel ? findPanel(c.feature, c.panel) : undefined;
+    return !!panel && panelHere(panel);
+  };
   function shown(open: OpenPanel | null): ShownPanel | null {
     if (!open) return null;
     const active = features.value.find((f) => f.feature.id === open.feature);
     const panel = active?.feature.panels?.find((p) => p.id === open.panel);
-    if (!active || !panel || (panel.about === 'document' && !o.documentShown())) return null;
+    if (!active || !panel || !panelHere(panel)) return null;
     return { active, panel, asks: open.asks };
   }
   const sidePanel = computed(() => shown(side.value));
@@ -611,7 +634,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else if (c.view) askView(`${c.feature}:${c.view}`);
     else if (c.panel) askPanel(c.feature, c.panel);
     else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
-    else if (c.about === 'document' && !o.documentShown()) return;
+    else if (!commandHere(c)) return;
     else c.run?.();
   }
   /**
@@ -623,7 +646,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const c of commands.value) {
       if (!c.keys || c.about === 'editor' || !keyMatches(e, c.keys)) continue;
       // A document's command waits for a document (the keys do nothing without one).
-      if (c.about === 'document' && !o.documentShown()) return false;
+      if (!commandHere(c)) return false;
       e.preventDefault();
       if (c.search) {
         askSearch();
@@ -645,9 +668,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
    * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
    */
   function featureCommandList(): PaletteCommand[] {
-    const doc = o.documentShown();
     return commands.value
-      .filter((c) => !c.search && (c.about === 'workspace' || doc) && !(c.feature === 'quickopen' && c.panel === 'open'))
+      .filter((c) => !c.search && (c.about === 'editor' ? o.documentShown() : commandHere(c)) && !(c.feature === 'quickopen' && c.panel === 'open'))
       .map((c) => ({ id: `${c.feature}:${c.id}`, label: c.label, keys: c.keys, group: c.group, run: () => runCommand(c) }));
   }
   /** A feature's menu entries as lines to draw: a command named by its label, keys and what it does (0091); notes as they are. */
@@ -760,8 +782,59 @@ export function useFeatureHost(o: FeatureHostOptions) {
    */
   function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
     const host = api.value;
-    let started: { id: string; stop: (() => void) | void }[] = [];
+    let started: { id: string; shown: FeatureShown | null; stop: (() => void) | null }[] = [];
+    let bar: HTMLElement | null = null;
+    const hideBar = () => {
+      bar?.remove();
+      bar = null;
+    };
+    /**
+     * The passage selected (0215): one bar above it with what every feature offers for it (Highlight, Comment, Quote),
+     * in the order the features are; none where none offers anything. An action chosen hides it.
+     */
+    const showBar = (sel: FileSelection | null) => {
+      hideBar();
+      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return;
+      const items = started.flatMap((s) => {
+        try {
+          return s.shown?.selectionActions?.(sel) ?? [];
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} offered nothing for a selection in ${path}`, e);
+          return [];
+        }
+      });
+      if (!items.length) return;
+      const at = layer.getBoundingClientRect();
+      const b = document.createElement('div');
+      b.className = 'shown-selection-bar';
+      b.dataset.testid = 'shown-selection-bar';
+      b.setAttribute('role', 'toolbar');
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.label;
+        if (item.testid) button.dataset.testid = item.testid;
+        if (item.title) button.title = item.title;
+        button.disabled = !!item.disabled;
+        // Not taking the selection away as it is pressed.
+        button.addEventListener('mousedown', (e) => e.preventDefault());
+        button.addEventListener('click', () => {
+          hideBar();
+          try {
+            item.run();
+          } catch (e) {
+            console.error(`[kuraa] ${item.label} failed in ${path}`, e);
+          }
+        });
+        b.append(button);
+      }
+      b.style.left = `${Math.max(4, sel.rect.left - at.left)}px`;
+      b.style.top = `${Math.max(4, sel.rect.top - at.top - 34)}px`;
+      layer.append(b);
+      bar = b;
+    };
     const stopAll = () => {
+      hideBar();
       for (const s of started) {
         try {
           s.stop?.();
@@ -778,18 +851,23 @@ export function useFeatureHost(o: FeatureHostOptions) {
       for (const f of features.value) {
         if (!f.feature.shown) continue;
         try {
-          started.push({ id: f.feature.id, stop: f.feature.shown({
+          const got = f.feature.shown({
             ...f.ctx, path, type, places, layer,
             companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
-          }) });
+          });
+          // A function (2.1) is how it stops; an object (2.7) may offer actions for a selection too.
+          const shown = got && typeof got === 'object' ? got : null;
+          started.push({ id: f.feature.id, shown, stop: typeof got === 'function' ? got : shown?.stop ? () => shown.stop!() : null });
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} could not act on ${path}`, e);
         }
       }
     };
     start();
+    const offSelection = places.onSelection(showBar);
     const unwatch = watch(() => features.value.filter((f) => f.feature.shown).map((f) => f.feature.id).join(' '), start);
     return () => {
+      offSelection();
       unwatch();
       stopAll();
     };

@@ -371,6 +371,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2
@@ -733,6 +736,9 @@ importers:
       '@kuraa/templates':
         specifier: workspace:*
         version: link:../templates
+      '@kuraa/theme-editor':
+        specifier: workspace:*
+        version: link:../theme-editor
       '@kuraa/words':
         specifier: workspace:*
         version: link:../words
@@ -866,6 +872,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1048,12 +1057,18 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/library':
+        specifier: workspace:*
+        version: link:../library
       '@kuraa/links':
         specifier: workspace:*
         version: link:../links
@@ -1558,6 +1573,18 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+
+  packages/theme-editor:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
 
   packages/tool-tinytex:
     dependencies:

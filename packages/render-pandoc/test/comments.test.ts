@@ -42,6 +42,17 @@ describe('keeping comments in pandoc’s document', () => {
     });
   });
 
+  it('keeps both ends of two comments ending together, the second inside the first as pandoc gives it (0216)', () => {
+    const doc = {
+      blocks: [para(
+        span(['comment-start'], [['comment-id', '0']], [str('A')]), span(['comment-start'], [['comment-id', '1']], [str('B')]), str('words'),
+        span(['comment-end'], [['comment-id', '1']], [span(['comment-end'], [['comment-id', '0']], [])]),
+      )],
+    };
+    keepComments(doc);
+    expect(doc.blocks[0]).toEqual(para(str('⟦c:0⟧'), str('⟦c:1⟧'), str('words'), str('⟦/c:1⟧'), str('⟦/c:0⟧')));
+  });
+
   it('tells a .docx with comments by the part Word keeps them in', () => {
     expect(docxHasComments(new TextEncoder().encode('PK…word/document.xml…word/comments.xml…'))).toBe(true);
     expect(docxHasComments(new TextEncoder().encode('PK…word/document.xml…'))).toBe(false);

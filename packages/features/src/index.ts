@@ -28,6 +28,7 @@
 //   @kuraa/library       your reference libraries (Zotero) browsed in the sidebar, to cite from (0177; on by default)
 //   @kuraa/links         links between documents by a permanent id, shown as the document's title (0182; on by default)
 //   @kuraa/devices       your paired devices (a reMarkable) in the sidebar: what was sent, notebooks, its library (0181; on by default)
+//   @kuraa/theme-editor  a theme of your own made or changed in Settings › You › Theme, the app shown in it as you go (0212; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
 import { codeFeature } from '@kuraa/code';
@@ -37,6 +38,7 @@ import { compositionFeature } from '@kuraa/composition';
 import { importFeature } from '@kuraa/import';
 import { notionImportFeature } from '@kuraa/import-notion';
 import { obsidianImportFeature } from '@kuraa/import-obsidian';
+import { themeEditorFeature } from '@kuraa/theme-editor';
 import { sidebarFeature } from '@kuraa/sidebar';
 import { outlineFeature } from '@kuraa/outline';
 import { previewFeature } from '@kuraa/preview';
@@ -54,4 +56,4 @@ import { libraryFeature } from '@kuraa/library';
 import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature];

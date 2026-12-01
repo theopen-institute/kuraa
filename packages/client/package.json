@@ -27,6 +27,7 @@
     "@kuraa/session": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
+    "fflate": "^0.8.3",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.1",
     "prosemirror-inputrules": "^1.6.0",

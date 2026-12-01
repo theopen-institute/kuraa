@@ -52,7 +52,7 @@ import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './cod
 import { openCodeBox, openMenu, type ScreenBox, type Suggestion } from './codebox.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
-import { SHOWN_CSS, shownFile } from './shown.js';
+import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
 import type { RoomAnnotation } from './index.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
@@ -1352,6 +1352,31 @@ const when = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+/**
+ * The Comments panel: a document's (mountComments), or, beside a PDF (0209), its comments and highlights as the PDF's
+ * view of them lists them (shown.ts), each opened at its passage. Which, as what is open changes.
+ */
+function mountCommentsPanel(root: HTMLElement, pctx: FeaturePanelContext): () => void {
+  injectStyle();
+  let showing: string | null = null;
+  let stop: (() => void) | null = null;
+  const pick = () => {
+    const pdf = shownCommentsOf(pctx.path());
+    const want = pdf ? `shown:${pdf.path}` : 'document';
+    if (want === showing) return;
+    stop?.();
+    root.replaceChildren();
+    showing = want;
+    stop = pdf ? mountShownComments(root, pdf) : mountComments(root, pctx);
+  };
+  pick();
+  const stops = [pctx.onDocument(pick), onShownComments(pick)];
+  return () => {
+    for (const s of stops) s();
+    stop?.();
+  };
+}
+
 function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   injectStyle();
   const body = el('div', { cls: 'kuraa-comments', testid: 'annotations-panel' });
@@ -2205,7 +2230,8 @@ export const annotationsClient = defineClientFeature({
     { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does (where the workspace codes)' },
   ],
   panels: [
-    { id: 'comments', label: 'Comments', about: 'document', keys: PANEL_KEYS, help: 'Show the document’s comments', mount: mountComments },
+    // Beside a PDF too (0209), listing its comments and highlights.
+    { id: 'comments', label: 'Comments', about: 'document', shown: true, keys: PANEL_KEYS, help: 'Show the document’s comments', mount: mountCommentsPanel },
     { id: 'recent', label: 'Recent comments', about: 'workspace', mount: mountRecent },
     { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },

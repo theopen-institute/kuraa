@@ -1,4 +1,4 @@
-# 0214 · A host on phones
+# 0221 · A host on phones
 
 **Status: proposed.** Nothing built. A path to Kuraa on iOS, then Android, as a host of its own: the
 steps that make Kuraa better on every platform first, then the phone.
@@ -101,6 +101,8 @@ What it finds is added here, and the steps changed if they must.
 
 ### Step 1 · Kuraa makes its own merges (merge version 8)
 
+Done: [0222](0222-kuraa-makes-its-own-merges.md), which says what was built and measured.
+
 Kuraa merges the trees itself, over git's objects: the three trees walked (folders whose hash is the
 same skipped); a file changed on one side taken from it; changed on both, merged by its type, or the
 kernel's lines or words, as conflicted files are now; changed on one side and deleted on the other,
@@ -113,8 +115,8 @@ The room's merge of a change made outside the app (`host.ts`, `git merge-file`) 
   (the merge signature names git's version), and a desktop makes a server's merges again with its own.
   Files both sides changed without clashing are merged as documents (blocks, then words), not by line.
 - **For phones:** any git that stores objects merges alike, by construction.
-- **Changes what counts**, so devices on 7 and 8 must not judge each other's merges: a `PROTOCOL`
-  bump, a minor release (as 0174's).
+- **Changes what counts**, but needs no `PROTOCOL` bump: devices on 7 and 8 merge differently, and
+  devices that do are already kept from making each other's merges (0038, 0071). See 0222.
 - **Tested** over random histories: the same merge, byte for byte, whichever git stores the objects
   (with step 3).
 
@@ -239,7 +241,6 @@ paths are to be one.
 
 ## Not decided
 
-- Step 1's rule for renames, and when its `PROTOCOL` bump ships.
 - isomorphic-git or another in-process git (step 0).
 - When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
 - A formatting bar on touch screens (step 6), against 0008.

@@ -16,6 +16,7 @@ import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { markdownToNote, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
 import { openComponents } from './settings.js';
+import { showView } from './sidebar.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
 const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
 
@@ -259,7 +260,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await page.keyboard.type(' See ');
 
   // The Library: one library at a time, its collections, its items.
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   await expect(library.getByTestId('library-total')).toHaveText('2 items');
@@ -287,8 +288,8 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   const was = MINE[1]!.csl;
   MINE[1]!.csl = { ...was, title: 'Borders, Revised' };
   try {
-    await page.getByTestId('sidebar-view:files:files').click();
-    await page.getByTestId('sidebar-view:library:library').click();
+    await showView(page, 'files:files');
+    await showView(page, 'library:library');
     await expect(library.getByTestId('library-changed')).toContainText('A cited entry differs from Refs now.');
     expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
     await library.getByTestId('library-update').click();
@@ -300,10 +301,10 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   }
 
   // Dragged into the document (open again): cited where it lands, the key the workspace already has for it kept.
-  await page.getByTestId('sidebar-view:files:files').click();
+  await showView(page, 'files:files');
   await page.getByTestId('file:notes.md').click();
   await expect(editor).toContainText('On borders.');
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   await library.getByTestId('library-collections-toggle').click();
   await library.getByTestId('library-all').click();
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
@@ -322,7 +323,7 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
@@ -353,7 +354,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
@@ -401,7 +402,7 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
@@ -453,7 +454,7 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
@@ -490,7 +491,7 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(file).toHaveCount(0);
 
   // A document opened: in the item's place, a preview's; the PDF's tab, kept, stays.
-  await page.getByTestId('sidebar-view:files:files').click();
+  await showView(page, 'files:files');
   await page.getByTestId('file:memo.md').click();
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeVisible();
@@ -503,7 +504,7 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   await call('/api/references/key', { source: 'refs', key: KEY });
   await call('/api/references/library', { source: 'refs', library: 'lib/2', on: true });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'Refuge group' });
   await expect(library.getByTestId('library-total')).toHaveText('121 items');
@@ -522,7 +523,7 @@ test('the Library without a key, or with every library off, links to where that 
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key?source=refs`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('sidebar-view:library:library').click();
+  await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Reference libraries to browse your library here.');
 

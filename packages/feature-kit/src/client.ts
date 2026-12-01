@@ -107,7 +107,7 @@ export interface ClientFeature {
   /**
    * A search of the workspace (0156): what navigation's search field finds. The
    * layout draws the field and, while something is typed in it, shows what this
-   * finds below it (the sidebar: Search's view in its strip, 0176). The
+   * finds below it (the sidebar: Search, opened by the magnifier above the files, 0190). The
    * first feature in use with one is the workspace's.
    */
   search?: FeatureSearch;
@@ -173,6 +173,14 @@ export interface ConnectionInfo {
   peers: string[];
 }
 
+/** An item of a layout's own in the core's menu of workspaces (0190): checked where it is what is shown. */
+export interface WorkspaceMenuItem {
+  label: string;
+  run(): void;
+  checked?: boolean;
+  testid?: string;
+}
+
 /** What the client gives a layout. Everything here is the core's: the layout only places it. */
 export interface LayoutContext extends FeatureClientContext {
   /**
@@ -187,8 +195,11 @@ export interface LayoutContext extends FeatureClientContext {
   connection(): ConnectionInfo;
   /** Be told when the workspace, its connection, the views, the panels' buttons or navigationHidden() change. Returns how to stop. */
   onChange(fn: () => void): () => void;
-  /** The core's menu of workspaces (switch, add, sync, Settings), under an element. */
-  workspaceMenu(at: HTMLElement): void;
+  /**
+   * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, the layout's own items,
+   * drawn below the workspaces and apart from them (0190: the sidebar's views other than the files).
+   */
+  workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
   settings(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
@@ -263,7 +274,8 @@ export interface NavigationView {
   label: string;
   /**
    * Its icon, drawn as a file's is (thin strokes on a 16 by 16 grid): where a layout offers its views as
-   * icons (the sidebar's strip down its left, 0176). Without one, a layout draws the label's first letter.
+   * icons (0176; the sidebar, which had them in a strip, now offers its views by name, 0190). Without one, a layout
+   * draws the label's first letter.
    */
   icon?: FileIcon;
   /**

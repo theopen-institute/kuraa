@@ -24,8 +24,10 @@ test('search finds words in every file and opens the file where they are', async
   const input = page.getByTestId('search-input');
   const panel = page.getByTestId('search-panel');
   await expect(input).toBeFocused();
-  // Search's view, in the files' place; nothing typed, nothing found. Something typed: what is found.
-  await expect(page.getByTestId('sidebar-view:search')).toHaveAttribute('aria-selected', 'true');
+  // Search's view, in the files' place, ‹ beside its field back to them (0190); nothing typed, nothing found. Something
+  // typed: what is found.
+  await expect(page.getByTestId('sidebar-back')).toBeVisible();
+  await expect(page.getByTestId('sidebar-search')).toHaveCount(0);
   await expect(page.getByTestId(`file:${doc}`)).toBeHidden();
   await expect(panel).toHaveCount(0);
   await page.keyboard.type(word);
@@ -71,15 +73,22 @@ test('search finds words in every file and opens the file where they are', async
   await expect(panel).toHaveCount(0);
   await expect(input).toBeFocused();
 
-  // The files again from the strip, as they were; Search again, what was typed kept, and what it finds.
+  // The files again by ‹ (0190), as they were; Search again by the magnifier above them, what was typed kept, and what
+  // it finds.
   await input.fill(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
-  await page.getByTestId('sidebar-view:files:files').click();
+  await page.getByTestId('sidebar-back').click();
   await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
   await expect(input).toHaveCount(0);
-  await page.getByTestId('sidebar-view:search').click();
+  await page.getByTestId('sidebar-search').click();
   await expect(input).toHaveValue(word);
+  await expect(input).toBeFocused();
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+  // Escape twice: what was typed cleared, then back to the files.
+  await input.press('Escape');
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
 });
 
 test('search lists the best files first, and more of them when asked', async ({ page }) => {
@@ -90,8 +99,8 @@ test('search lists the best files first, and more of them when asked', async ({ 
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${`${word} `.repeat(i + 1)}\n` }) })).status).toBe(201);
   }
   await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
-  // Its keys once the page has them (the workspace open, Search in the sidebar's strip, 0176).
-  await expect(page.getByTestId('sidebar-view:search')).toBeVisible();
+  // Its keys once the page has them (the workspace open, Search's magnifier above the files, 0190).
+  await expect(page.getByTestId('sidebar-search')).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const panel = page.getByTestId('search-panel');
   await page.getByTestId('search-input').fill(word);

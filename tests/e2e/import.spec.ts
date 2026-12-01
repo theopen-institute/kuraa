@@ -149,3 +149,32 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   await page.getByTestId('import-open').click();
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });
+
+test('an Obsidian vault’s folder imported (0197): its folders and notes as they are, [[links]] by id, an embedded image among its note’s files', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const vault = join(mkdtempSync(join(tmpdir(), 'kuraa-vault-')), `Garden ${id}`);
+  const put = (p: string, s: string | Buffer) => {
+    mkdirSync(join(vault, p, '..'), { recursive: true });
+    writeFileSync(join(vault, p), s);
+  };
+  put('.obsidian/app.json', '{}');
+  put('Seeds.md', 'Plant [[Beans|the beans]] early. ![[sprout.png|200]]\n\n> [!tip] Water\n> Daily.\n');
+  put('Beds/Beans.md', '---\ntags: [veg]\n---\nThey climb.\n');
+  put('att/sprout.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+
+  await openThenImport(page, page.getByTestId('new-menu'));
+  await expect(page.getByTestId('import-dialog')).toContainText('an Obsidian vault');
+  await page.getByTestId('import-folder').setInputFiles(vault);
+  await expect(page.getByTestId('import-chosen')).toContainText(`“Garden ${id}”, an Obsidian vault (3 files to send)`);
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-made')).toContainText(`Made “Garden ${id}”: 2 documents, 1 folder in it, 1 image.`, { timeout: 30_000 });
+  const root = `Garden ${id}`;
+  const beans = readIn(`${root}/Beds/beans.md`);
+  const beansId = /^document-id: (\S+)$/m.exec(beans)?.[1];
+  expect(beans).toMatch(/^title: Beans\n[\s\S]*^tags:\n {2}- veg\n---\n\nThey climb\.\n$/m);
+  expect(readIn(`${root}/seeds.md`)).toContain(`Plant [the beans](doc:${beansId}) early. ![](seeds.md.files/sprout.png){width=200px}\n\n::: {.callout-tip title="Water"}\nDaily.\n:::\n`);
+  expect(readdirSync(join(E2E.dir, `${root}/seeds.md.files`))).toEqual(['sprout.png']);
+  expect(readdirSync(join(E2E.dir, root)).filter((n) => !n.startsWith('.')).sort()).toEqual(['Beds', 'seeds.md', 'seeds.md.files']);
+  await page.getByTestId('import-open').click();
+  await expect(page.getByTestId('editor')).toContainText('They climb.');
+});

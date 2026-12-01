@@ -133,10 +133,10 @@ export const importFeature = defineFeature({
             if (!file || !bytes) throw new Refused(400, 'Nothing was sent to import.');
             const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
             if (!WORD_KINDS.includes(ext)) throw new Refused(400, `${file} is not a kind of file that can be imported (Word, OpenDocument, RTF, EPUB or HTML).`);
-            const r = await ctx.convert(file, bytes);
+            const r = await ctx.convert(file, bytes, { comments: true });
             if (!r.ok) throw new Refused(422, r.message);
             const split: Split = body.split === 'sections' || body.split === 'none' ? body.split : 'chapters';
-            folder = planWord(r.markdown, name, split, r.media);
+            folder = planWord(r.markdown, name, split, r.media, r.comments ?? []);
           } else if (body.kind === 'scrivener') {
             const file = projectFile([...s.files.keys()], name);
             if (!file) throw new Refused(400, 'This is not a Scrivener project: it has no .scrivx file.');

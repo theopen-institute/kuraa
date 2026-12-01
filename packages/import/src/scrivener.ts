@@ -23,6 +23,7 @@ import { DOMParser, type Element } from '@xmldom/xmldom';
 import type { ConvertedFile } from '@kuraa/feature-kit/host';
 import { splitHeader as headerOf } from './word.js';
 import type { ImportedComment, Planned, PlannedDocument, PlannedFolder } from './plan.js';
+import { quoteAt } from './quote.js';
 
 export interface ScrivenerItem {
   id: string;
@@ -134,14 +135,6 @@ export function readProjectNotes(xml: string): { id: string; title: string }[] {
   return [...doc.getElementsByTagName('Note')].map((n) => ({ id: n.getAttribute('ID') ?? '', title: text(kid(n, 'Title')) })).filter((n) => n.id);
 }
 
-/** Markdown as it reads, its spacing kept: notes' marks, links' addresses, emphasis and escapes taken away. */
-const asRead = (md: string) => md
-  .replace(/\[\^[^\]]*\]/g, '')
-  .replace(/!?\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?/g, '$1')
-  .replace(/(\*\*|__|\*|_|~~|`)/g, '')
-  .replace(/\\(.)/g, '$1')
-  .replace(/\n/g, ' ');
-
 /** A converted note's text, for a comment (as it is) or a footnote (its paragraphs after the first indented). */
 const footnoteText = (md: string) => md.split('\n').map((l, i) => (i === 0 || !l ? l : `    ${l}`)).join('\n');
 
@@ -181,17 +174,14 @@ export function anchorNotes(markdown: string, notes: Map<string, { footnote: boo
   out += markdown.slice(last);
   for (const [id, n] of notes) {
     const span = spans.get(id);
-    const exact = span ? asRead(out.slice(span.from, span.to)).replace(/\s+/g, ' ').trim() : '';
-    if (!span || !exact) {
+    const quote = span ? quoteAt(out, span.from, span.to) : null;
+    if (!quote) {
       // Not in the text (or on nothing): a comment on the whole document; a footnote whose anchor was not found, too.
       if (!span && n.footnote && lastOf.has(id)) continue;
       comments.push({ body: n.footnote ? `Footnote: ${n.body}` : n.body, author: n.author, date: n.date, quote: null });
       continue;
     }
-    // What is around it in its paragraph, as it reads (the quote decides; this says which, where it is there twice).
-    const before = out.slice(0, span.from).split(/\n\s*\n/).pop()!;
-    const after = out.slice(span.to).split(/\n\s*\n/)[0]!;
-    comments.push({ body: n.body, author: n.author, date: n.date, quote: { exact, prefix: asRead(before).slice(-32), suffix: asRead(after).slice(0, 32) } });
+    comments.push({ body: n.body, author: n.author, date: n.date, quote });
   }
   const text = footnotes.length ? `${out.replace(/\s+$/, '')}\n\n${footnotes.map((f, i) => `[^s${i + 1}]: ${f}`).join('\n\n')}` : out;
   return { text, comments };

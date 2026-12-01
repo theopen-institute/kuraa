@@ -1,7 +1,7 @@
 // Components' own extension points (docs/decisions/0146-components-own-extension-points.md):
 // the tokens, the checks, and how contributions are found and guarded.
 import { describe, expect, it } from 'vitest';
-import { FEATURE_ID, contribute, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, pointOwner, publisherOf, requiresLoop, type Extending } from '../src/index.js';
+import { FEATURE_ID, contribute, contributeOpened, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, pointOwner, publisherOf, requiresLoop, type Extending } from '../src/index.js';
 
 describe('extension points', () => {
   it('are named under their component, with a version from 1', () => {
@@ -65,6 +65,25 @@ describe('contributions', () => {
     const b: Extending = { id: 'b', contributes: [contribute(extensionPoint<object>('files.rows', 2), {}), contribute(ROWS, { badge: () => 'B' })] };
     const got = contributionsTo(files, ROWS, [files, b, a], () => undefined);
     expect(got.map((c) => [c.from, c.value.badge('x')])).toEqual([['b', 'B'], ['a', 'A']]);
+  });
+
+  it('may be made from their component\'s own context, where it is open; passed over where none is given (0218)', () => {
+    const files: Extending = { id: 'files', provides: [ROWS] };
+    const made: string[] = [];
+    const a: Extending = { id: 'a', contributes: [contributeOpened(ROWS, (ctx: { name: string }) => (made.push(ctx.name), { badge: () => ctx.name }))] };
+    const b: Extending = { id: 'b', contributes: [contribute(ROWS, { badge: () => 'B' })] };
+    // On the page: no context to make it from.
+    expect(contributionsTo(files, ROWS, [a, b], () => undefined).map((c) => c.from)).toEqual(['b']);
+    // Made from the context of the component it is from; not open: passed over.
+    const opened = (from: string, make: (ctx: never) => unknown) => (from === 'a' ? make({ name: 'A here' } as never) : undefined);
+    expect(contributionsTo(files, ROWS, [a, b], () => undefined, opened).map((c) => [c.from, c.value.badge('x')])).toEqual([['a', 'A here'], ['b', 'B']]);
+    expect(made).toEqual(['A here']);
+    expect(contributionsTo(files, ROWS, [a], () => undefined, () => undefined)).toEqual([]);
+    // One that fails to be made: reported, passed over.
+    const failed: string[] = [];
+    const bad: Extending = { id: 'bad', contributes: [contributeOpened(ROWS, () => { throw new Error('no'); })] };
+    expect(contributionsTo(files, ROWS, [bad], (from, e) => failed.push(`${from}: ${(e as Error).message}`), (_, make) => make(undefined as never))).toEqual([]);
+    expect(failed).toEqual(['bad: no']);
   });
 
   it('are read only by the component that offers the point', () => {

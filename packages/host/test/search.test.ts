@@ -12,6 +12,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
 import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/search';
+import { annotationsFeature, writeCodebook, writePage, type Item } from '@kuraa/annotations';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
@@ -209,6 +210,91 @@ describe('search', () => {
     expect(paths(await search('tag:shore'))).toEqual(['a.md', 'b.md', 'c.md']);
     expect(paths(await search('tag:shore modified:2001')).sort()).toEqual(['a.md', 'b.md']);
   });
+
+  it('narrows by what other components add (0218): codes and comments, from annotations while it is on', async () => {
+    await running.close();
+    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature] });
+    const turn = (on: boolean) => fetch(`${running.url}/api/features/annotations`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on, by: ADA }) });
+    expect((await turn(true)).status).toBe(200);
+    // Harbour under Place; codings, comments and a reply by two people on the notes, a comment on the draft.
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa', 'codebook.jsonld'), writeCodebook({ scheme: 'urn:uuid:s', label: 'Codebook', codes: [{ id: 'urn:uuid:place', label: 'Place' }, { id: 'urn:uuid:harbour', label: 'Harbour', broader: 'urn:uuid:place' }] }));
+    const item = (id: string, motivation: string, body: Item['body'], on = '../notes.md'): Item => ({ id, type: 'Annotation', motivation, body, target: { source: on, selector: [] } } as Item);
+    const said = (value: string) => ({ type: 'TextualBody', value, purpose: 'commenting' });
+    const me = 'a'.repeat(64);
+    const you = 'b'.repeat(64);
+    const write = (path: string, items: Item[], person: string) => {
+      mkdirSync(join(dir, path.slice(0, path.lastIndexOf('/'))), { recursive: true });
+      writeFileSync(join(dir, path), writePage(items, person)!);
+    };
+    write(`notes.md.annotations/@${me}.jsonld`, [
+      item('urn:uuid:k1', 'classifying', { type: 'SpecificResource', source: 'urn:uuid:harbour', purpose: 'classifying' }),
+      item('urn:uuid:c1', 'commenting', said('Which harbour?')),
+      item('urn:uuid:r1', 'replying', said('The old one.')),
+    ], me);
+    write(`notes.md.annotations/@${you}.jsonld`, [item('urn:uuid:c2', 'commenting', said('Dates?'))], you);
+    write(`draft.txt.annotations/@${me}.jsonld`, [item('urn:uuid:c3', 'commenting', said('Tables of what?'), '../draft.txt')], me);
+
+    expect(paths(await search('code:place'))).toEqual(['notes.md']);
+    expect(paths(await search('tide code:harbour'))).toEqual(['notes.md']);
+    expect(paths(await search('tide comments:>1'))).toEqual(['notes.md']);
+    expect(paths(await search('tide comments:1')).sort()).toEqual(['draft.txt']);
+    expect(paths(await search('tide -has:comments'))).toEqual(['code.R']);
+    const r = await search('tide code:harbour comments:>0');
+    expect(r.conditions).toEqual([
+      { key: 'code', op: ':', value: 'harbour', not: false, from: 'annotations' },
+      { key: 'comments', op: '>', value: '0', not: false, from: 'annotations' },
+    ]);
+    expect(r.files[0]!.values).toEqual([{ key: 'code', value: 'Harbour, Place' }, { key: 'comments', value: '2' }]);
+    // What it can be narrowed by: theirs too, with what each is and its values in use.
+    const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
+    expect(list.added).toEqual([
+      { key: 'code', from: 'annotations', about: 'a code on it, or under one', kind: 'tags', count: 1, values: [{ value: 'Harbour', count: 1 }, { value: 'Place', count: 1 }] },
+      { key: 'comments', from: 'annotations', about: 'how many comments are on it', kind: 'number', count: 2, values: [] },
+    ]);
+    // Annotations off: no such property, so the words as typed.
+    expect((await turn(false)).status).toBe(200);
+    const off = await search('code:place');
+    expect(off.conditions).toBeUndefined();
+    expect(paths(off)).toEqual([]);
+    expect(((await (await api('/api/features/search/properties')).json()) as PropertyList).added).toBeUndefined();
+  });
+
+  it('passes over another component’s properties that are not keys, or are taken, and does not wait for one that is slow (0218)', async () => {
+    const { contribute, defineFeature } = await import('@kuraa/feature-kit/host');
+    const { PROPERTIES } = await import('@kuraa/search/contract');
+    const bad = defineFeature({
+      id: 'bad-props',
+      label: 'Bad properties',
+      onByDefault: true,
+      contributes: [contribute(PROPERTIES, {
+        properties: [{ key: 'words', kind: 'number', about: 'a built-in' }, { key: 'Big Key', kind: 'text', about: 'no key' }, { key: 'mood', kind: 'text', about: 'how it feels' }],
+        values: (paths) => Object.fromEntries(paths.map((p) => [p, { mood: p === 'notes.md' ? 'calm' : 'tense', words: 1 }])),
+      })],
+    });
+    const slow = defineFeature({
+      id: 'slow-props',
+      label: 'Slow properties',
+      onByDefault: true,
+      contributes: [contribute(PROPERTIES, {
+        properties: [{ key: 'mood', kind: 'text', about: 'taken' }, { key: 'pace', kind: 'text', about: 'never comes' }],
+        values: () => new Promise<never>(() => undefined),
+      })],
+    });
+    await running.close();
+    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, bad, slow] });
+    expect(paths(await search('tide mood:calm'))).toEqual(['notes.md']);
+    // words still the built-in's.
+    expect(paths(await search('tide words:1'))).toEqual([]);
+    const at = Date.now();
+    expect(paths(await search('tide pace:fast'))).toEqual([]);
+    // Not waited for beyond a few seconds.
+    expect(Date.now() - at).toBeLessThan(9000);
+    const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
+    expect(list.added?.map((a) => [a.key, a.from])).toEqual([['mood', 'bad-props'], ['pace', 'slow-props']]);
+    expect(list.added![0]!.values.map((v) => v.value)).toContain('calm');
+    expect(list.added![1]!.count).toBe(0);
+  }, 20_000);
 
   it('finds what is being typed in an open document before it reaches the file', async () => {
     const { room } = (await (await api('/api/rooms?path=notes.md')).json()) as { room: string };

@@ -6,6 +6,8 @@
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { constants, existsSync, lstatSync, statSync } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
@@ -30,7 +32,7 @@ import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
-import { ownerOf } from '@kuraa/feature-kit/host';
+import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 
@@ -40,6 +42,32 @@ const MAX_BODY = 64 * 1024 * 1024;
 export function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
+}
+
+/** A media type as a response names one: type/subtype, and parameters; anything else is sent as bytes. */
+const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}(?:\s*;\s*[a-z0-9-]+=[a-z0-9._-]+)*$/i;
+
+/**
+ * A file a feature's route answers with (0196, step 10): its bytes, or streamed. Sent so that, opened alone on the
+ * host's address, it runs nothing and reaches nothing, whatever its type says (as a rendered page is sent), and is
+ * never read as another type than it says.
+ */
+export async function sendFeatureFile(res: ServerResponse, status: number, file: FeatureFile): Promise<void> {
+  const type = MEDIA_TYPE.test(file.type) ? file.type : 'application/octet-stream';
+  const name = file.name?.replace(/[\u0000-\u001f\u007f/\\]/g, '').slice(0, 200);
+  res.writeHead(status, {
+    'content-type': type,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
+    ...(file.size !== undefined ? { 'content-length': file.size } : {}),
+    ...(name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+  });
+  if (file.data instanceof Uint8Array) {
+    res.end(file.data);
+    return;
+  }
+  await pipeline(Readable.from(file.data), res);
 }
 
 /**
@@ -1119,6 +1147,7 @@ const featureRoutes: Route[] = [
     // The feature's own body, opaque here, and who asked.
     const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
     const r = await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
+    if (r.file) return sendFeatureFile(res, r.status ?? 200, r.file);
     send(res, r.status ?? 200, r.body ?? null);
   })),
 ];

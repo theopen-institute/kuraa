@@ -10,6 +10,7 @@
 import { defineFeature, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
+import { PROPERTIES } from './contract.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
 export type { Comparison, Condition } from './keys.js';
@@ -23,6 +24,8 @@ export const searchFeature = defineFeature({
   label: 'Search',
   description: 'Search every file of the workspace (⇧⌘F).',
   onByDefault: true,
+  // Properties other components add (0218).
+  provides: [PROPERTIES],
   open(ctx) {
     const index = new WorkspaceIndex(ctx);
     const stops = [

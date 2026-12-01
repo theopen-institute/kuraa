@@ -112,6 +112,7 @@ round, or for its place or type, which are shown already. The hint while the fie
    typed in place of a Filter button; no chips in the field): keys as one is typed, with how many documents have each, and after `tag:` or
    `status:` the values in use. Chips in the field itself, and a **Filter** button that writes conditions as a set's
    does. The field is the core's (0156), so this needs an addition to `FeatureSearchContext`.
-4. **An extension point of Search's** (`search.properties`, 0146), so that other components add properties: annotation
-   codes (`code:`), links to a document, citations, comment counts.
+4. ~~**An extension point of Search's**~~, built in [0218](0218-search-properties-from-other-components.md)
+   (`search.properties`, 0146), so that other components add properties: annotation codes (`code:`) and comment counts
+   (`comments:`) first; links to a document and citations still to come.
 5. **Saved searches**: a set across the whole workspace, from the same conditions.

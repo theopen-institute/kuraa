@@ -1404,7 +1404,11 @@ async function refreshTree(selectPath?: string | null) {
       const kept = restored;
       restored = false;
       settleCutOff(now, shown);
-      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+      // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
+      // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
+      // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
+      const moving = (p: string) => [...renaming].some((m) => p === m.from || p.startsWith(`${m.from}/`));
+      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
       // Which features are on may have come with the files (a merge): asked again.
       void fh.load();
     }

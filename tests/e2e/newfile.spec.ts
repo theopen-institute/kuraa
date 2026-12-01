@@ -379,6 +379,9 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(title).toBeFocused();
   await done;
+  // What the page kept of its panes, said with the test's results: what a reload finds, if it does not find the tab.
+  const kept = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.includes('kuraa:layout'))));
+  await test.info().attach('panes kept before the reload', { body: JSON.stringify(kept, null, 2), contentType: 'application/json' });
   await page.reload();
   gone();
   await page.unrouteAll({ behavior: 'ignoreErrors' });

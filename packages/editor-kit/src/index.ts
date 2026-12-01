@@ -253,6 +253,61 @@ export interface FormatViewContext {
   name: string;
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
+  /**
+   * The view offers the places in the file (0202), once it can name them (a PDF: once its text is read), for
+   * features to mark (annotations: highlights, comments). Called at most once.
+   */
+  offer(places: FilePlaces): void;
+}
+
+/**
+ * Places in a file shown as it is (0202), as its view names them: offsets in its text (a PDF's: its pages' text,
+ * one after another), so that what marks a passage of it names that passage as W3C selectors do (a quote with what
+ * is around it, and a position), as it would in a document's text. What it draws, and when, is the view's.
+ */
+export interface FilePlaces {
+  /** The file's text as the view reads it: what places are offsets in. */
+  text: string;
+  /**
+   * A W3C FragmentSelector's say of where a place is in the file, where its kind of file has one: a PDF's page,
+   * `{ conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=3' }`. Null where it has none.
+   */
+  fragment(offset: number): { conformsTo: string; value: string } | null;
+  /** The passage selected now, and where it is on the screen; null for none. */
+  selection(): FileSelection | null;
+  /** Be told when the passage selected changes (null: none now). Returns how to stop. */
+  onSelection(fn: (selection: FileSelection | null) => void): () => void;
+  /** No passage selected. */
+  clearSelection(): void;
+  /**
+   * Mark passages over the file: all of one layer's at once (a feature's id), in place of what it marked before.
+   * Each layer's marks are drawn together, the layers in the order they were first marked.
+   */
+  mark(layer: string, marks: PassageMark[]): void;
+  /** Be told when a mark is clicked: its layer and id, and where it is on the screen. Returns how to stop. */
+  onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
+  /** Bring a place into view. */
+  reveal(offset: number): void;
+}
+
+/** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
+export interface FileSelection {
+  from: number;
+  to: number;
+  rect: DOMRect;
+}
+
+/** A passage marked over a file shown as it is: its id (its layer's to give), offsets, and how it looks. */
+export interface PassageMark {
+  id: string;
+  from: number;
+  to: number;
+  /** #rrggbb. */
+  color: string;
+  /** A highlight, or a comment's passage (underlined too, something to open). */
+  kind?: 'highlight' | 'comment';
+  /** Said when the pointer rests on it. */
+  title?: string;
 }
 
 // ── A format as one component (0196, step 7) ─────────────────────────────────────────────────────────────────────

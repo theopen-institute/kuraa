@@ -37,7 +37,15 @@ globalThis.Module = {
 globalThis.require = createRequire(glue);
 globalThis.__filename = glue;
 globalThis.__dirname = dir;
-vm.runInThisContext(readFileSync(glue, 'utf8'), { filename: glue });
+// This thread is the module's main one, which LibreOffice's threads hand their file system calls to. Under Node it
+// is let block outright (Atomics.wait) while it waits for one of LibreOffice's locks, and would then never hand
+// them back: the two would wait for each other. Said not to block, it waits as a browser's main thread does, in
+// short turns, doing what is handed to it between them.
+let source = readFileSync(glue, 'utf8');
+const canBlock = /(__emscripten_thread_init\(\s*[A-Za-z_$][\w$]*\s*,\s*(?:\/\*is_main=\*\/)?\s*!ENVIRONMENT_IS_WORKER\s*,\s*(?:\/\*is_runtime=\*\/)?\s*1\s*,\s*(?:\/\*can_block=\*\/)?\s*)!ENVIRONMENT_IS_WEB/;
+if (canBlock.test(source)) source = source.replace(canBlock, '$1false');
+else log('kuraa: could not find where the glue says the main thread may block; LibreOffice may hang');
+vm.runInThisContext(source, { filename: glue });
 const M = globalThis.Module;
 
 // LibreOfficeKit's function tables (LibreOfficeKit.h): each entry's place, nSize first.

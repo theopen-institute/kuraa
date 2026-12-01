@@ -52,6 +52,7 @@ import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './cod
 import { openCodeBox, openMenu, type ScreenBox, type Suggestion } from './codebox.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
+import { SHOWN_CSS, shownFile } from './shown.js';
 import type { RoomAnnotation } from './index.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
@@ -1298,8 +1299,8 @@ function creator(ctx: FeatureClientContext, me: string): Json {
 /** A comment in the margin (0129): a speech bubble, as line art in a 16×16 box. */
 const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7.5l-3.25 2.75v-2.75H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z'] };
 
-/** A new annotation of this person's. */
-function newItem(ctx: FeatureClientContext, me: string, motivation: 'commenting' | 'replying', value: string, target: Json): Item {
+/** A new annotation of this person's: a comment or a reply, with its text; a highlight (0201), with none. */
+function newItem(ctx: FeatureClientContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -1308,7 +1309,7 @@ function newItem(ctx: FeatureClientContext, me: string, motivation: 'commenting'
     created: now,
     modified: now,
     creator: creator(ctx, me),
-    body: { type: 'TextualBody', value, format: 'text/markdown', purpose: motivation },
+    ...(motivation === 'highlighting' ? {} : { body: { type: 'TextualBody', value, format: 'text/markdown', purpose: motivation } }),
     target,
   };
 }
@@ -2163,7 +2164,7 @@ function injectStyle() {
 `;
   const style = document.createElement('style');
   style.dataset.feature = 'annotations';
-  style.textContent = css + INLINE_CSS;
+  style.textContent = css + INLINE_CSS + SHOWN_CSS;
   document.head.append(style);
 }
 
@@ -2194,6 +2195,8 @@ export const annotationsClient = defineClientFeature({
   uses: ['devices', 'renders'],
   activate: forWorkspace,
   editor,
+  // A file shown as it is (0201: a PDF): its passages highlighted and commented on.
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, commenting }),
   helpGroup: 'Comments and coding',
   // Done in the open document, by its editor (commands, in editor()), with the focus there.
   commands: [

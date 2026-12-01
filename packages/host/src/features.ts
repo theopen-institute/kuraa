@@ -774,7 +774,8 @@ export class HostFeatures {
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
         // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
         const check = async () => {
-          if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
+          // Beside a file that is there, whatever it holds (0201: a PDF, which is not text), as the gate has it.
+          if (mine.doc !== null && text !== null && !(await lstat(this.port.resolvePath(mine.doc)).then((s) => s.isFile(), () => false))) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
           if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
           if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
           if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);

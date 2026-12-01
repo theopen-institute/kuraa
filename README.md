@@ -279,7 +279,10 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
+**highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
+and drawn over its pages in everyone's colours; a comment's mark opens its thread
+([decision 0201](docs/decisions/0201-highlights-and-comments-on-pdfs.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -1063,6 +1066,7 @@ apps say as they say it.
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0201](docs/decisions/0201-highlights-and-comments-on-pdfs.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |

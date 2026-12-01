@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -15,6 +15,8 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 
 export * from './index.js';
 export * from './storage.js';
+/** What a file shown as it is names places in it by (0201), for `FeatureShownContext.places`. */
+export type { FilePlaces, FileSelection, PassageMark } from '@kuraa/editor-kit';
 
 export interface ClientFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
@@ -25,6 +27,13 @@ export interface ClientFeature {
   id: string;
   /** For each open document: the live one, and past versions (read only). */
   editor?(ctx: FeatureEditorContext): FeatureEditor;
+  /**
+   * For each file shown as it is (0198: a PDF), open, whose view names places in it (0201): what the feature does
+   * there (annotations: highlights and comments on its passages). Returns how to stop: when it is closed, or the
+   * feature goes out of use.
+   * @since 2.1
+   */
+  shown?(ctx: FeatureShownContext): (() => void) | void;
   /** Panels beside the document, its own or the workspace's. */
   panels?: FeaturePanel[];
   /**
@@ -1215,6 +1224,29 @@ export interface FeatureEditorContext extends FeatureClientContext {
   sourceMap(doc: Node): SourceMap;
   /** Ask the client to draw again what it draws for the feature (the margin, the selection's actions). */
   redraw(): void;
+}
+
+/**
+ * A file shown as it is (0198: a PDF), open in a pane, with the places its view names in it (0201).
+ * @since 2.1
+ */
+export interface FeatureShownContext extends FeatureClientContext {
+  path: string;
+  /** Its shown type's id ('pdf'). */
+  type: string;
+  /** The places in it: its text, the passage selected, marks drawn over it. */
+  places: FilePlaces;
+  /**
+   * Everyone's own files beside it by a suffix, with their text, as they are (0082: a person's annotations on it,
+   * `paper.pdf.annotations/@<identity ID>.jsonld`).
+   */
+  companions(suffix: string): Promise<{ person: string; text: string }[]>;
+  /**
+   * An element over the file, as large as what shows it, for the feature to draw in (a bar beside the selection, a
+   * box beside a mark): positioned, so what is in it is placed from its top left; its own pointer events off, so
+   * what is in it takes them only where something is drawn. Emptied when the file is closed.
+   */
+  layer: HTMLElement;
 }
 
 /** What a feature does in one open document. */

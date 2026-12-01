@@ -51,3 +51,6 @@ export function fileIconElement(icon?: FileIcon, doc: Document = document): SVGS
   }
   return svg;
 }
+
+// A PDF's text, as places in it are counted (0201), and what PdfView.vue marks and says of a selection.
+export { PAGE_BREAK, pageAt, pdfTextOf, trimmed, type PdfMark, type PdfPageText, type PdfSelection, type PdfText, type PdfTextItem } from './pdfText.js';

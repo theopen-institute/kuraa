@@ -9,6 +9,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readCodebook, readPage, textOf, writeCodebook, type Item } from '@kuraa/annotations';
+import type { Json } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
 
@@ -310,5 +311,44 @@ describe('comments', () => {
     await new Promise((res) => setTimeout(res, 500));
     expect(file('codebook.jsonld')).not.toBeNull();
     expect(file('.kuraa/codebook.jsonld')).toBeNull();
+  });
+
+  it('keeps highlights, comments and replies on a PDF (0201) in your own file beside it, its passages named by page, quote and place', async () => {
+    // A PDF's bytes are not text (its second line, as most PDFs have it): what is kept beside it is all the same.
+    writeFileSync(join(dir, 'smith.pdf'), Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A source');
+    const shown = (body: object, path = 'smith.pdf') => api('/api/features/annotations/shown', { method: 'POST', body: JSON.stringify({ body: { path, ...body }, by: ALICE }) });
+    const target: { [k: string]: Json } = { source: 'smith.pdf', selector: [{ type: 'FragmentSelector', conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=2' }, { type: 'TextQuoteSelector', exact: 'tidal flats', prefix: 'the ', suffix: ' in winter' }, { type: 'TextPositionSelector', start: 120, end: 131 }] };
+    const now = new Date().toISOString();
+    const highlight: Item = { id: 'urn:uuid:00000000-0000-4000-8000-000000000001', type: 'Annotation', motivation: 'highlighting', created: now, modified: now, creator: { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Alice Ng' }, target };
+    const said = comment('commenting', 'urn:uuid:00000000-0000-4000-8000-000000000002', 'Which winter?', target);
+    const reply = comment('replying', 'urn:uuid:00000000-0000-4000-8000-000000000003', '2019, she says.', said.id as string);
+    for (const put of [highlight, said, reply]) {
+      const r = await shown({ put });
+      expect(r.status, await r.clone().text()).toBe(200);
+    }
+    const mine = `smith.pdf.annotations/@${ME}.jsonld`;
+    const items = readPage(file(mine));
+    expect(items.map((i) => i.motivation)).toEqual(['highlighting', 'commenting', 'replying']);
+    // The passage as it was named, the page with it; its source the PDF, from its own file.
+    expect(items[0]!.target).toEqual({ ...target, source: '../smith.pdf' });
+    expect(aboutOf(items[0]!)).toMatchObject({ kind: 'passage', exact: 'tidal flats', start: 120 });
+    expect(textOf(items[2]!)).toBe('2019, she says.');
+    expect(git(dir, 'status', '--porcelain', '--', mine)).toBe('');
+    // Everyone's, as the core gives a feature what is kept beside a file.
+    const kept = (await (await api('/api/companions?path=smith.pdf&suffix=.annotations')).json()) as { companions: { person: string; path: string }[] };
+    expect(kept.companions).toEqual([expect.objectContaining({ person: ME, path: mine })]);
+    // Taken away, one at a time; the last gone, the file with it.
+    for (const remove of [highlight.id, said.id]) expect((await shown({ remove })).status).toBe(200);
+    expect(readPage(file(mine)).map((i) => i.id)).toEqual([reply.id]);
+    expect((await shown({ remove: reply.id })).status).toBe(200);
+    expect(file(mine)).toBeNull();
+    // Refused: a file not here, a document (its annotations are kept as it is edited), and what is not a highlight, comment or reply on its kind of target.
+    expect((await shown({ put: highlight }, 'gone.pdf')).status).toBe(404);
+    expect((await shown({ put: highlight }, 'notes.md')).status).toBe(400);
+    expect((await shown({ put: { ...highlight, motivation: 'classifying' } })).status).toBe(400);
+    expect((await shown({ put: { ...reply, target } })).status).toBe(400);
+    expect((await shown({ put: { ...highlight, id: 'not-a-uuid' } })).status).toBe(400);
   });
 });

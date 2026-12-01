@@ -24,7 +24,7 @@ export const S = {
   moreFiles: 'Show more files',
   /** Exact text: how many matches. */
   summary: (matches: number, files: number, truncated: boolean) => `${count(matches, 'match', 'matches')} in ${count(files, 'file', 'files')}${truncated ? ' (only the first are shown)' : ''}.`,
-  /** Files not text (0212: PDFs among them) whose text is still being read: not searched yet. */
+  /** Files not text (0213: PDFs among them) whose text is still being read: not searched yet. */
   reading: (n: number) => `Still reading ${count(n, 'file', 'files')} that ${n === 1 ? 'is' : 'are'} not text (PDFs): not searched yet.`,
   /** A line of a PDF's text: the page it is on. */
   page: (n: number) => `p. ${n}`,

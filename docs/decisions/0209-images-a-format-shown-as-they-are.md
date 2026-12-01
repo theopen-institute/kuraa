@@ -1,9 +1,11 @@
 # 0209 · Images: a format shown as they are, added to a folder, opened from a document
 
-**Status: built** (stage 1: images shown and added). **Editing images: not decided** (below). Adds to
+**Status: built** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
+document by a drop with ⌥, below). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
 dialog) and [0109](0109-a-documents-own-files.md) (a document's own files). The feature contract is **2.4**
-(`NavigationContext.addFiles`) and the format contract **1.1** (`EditorUi.openFile`).
+(`NavigationContext.addFiles`) and the format contract **1.1** (`EditorUi.openFile`), **1.2** with the revision
+(`FormatCommands.insertFile`).
 
 The owner asked whether an image should be a format of its own: *"Down the line, this could include some editing
 functions? Now, images can be embedded in docs, but it could also be possible to treat them as docs in their own
@@ -62,6 +64,33 @@ has **Open** where it is one of the workspace's files, and ⌘-click (Ctrl-click
 editor asks through `EditorUi.openFile(path)` (editor-kit), which the client gives a live document's editor; it opens
 the file where a click in the file list would.
 
+## Revision: chosen from a folder's menu, and put in a document
+
+The owner, of the next steps suggested (a workspace image put in a document by a drag; **Add images…** in a folder's
+menu): *"do 1 and 2 together."* An image of its own is worth having where more than one document shows it, which
+needed a way into a document; and a drop is not the only way to give the app files (nor one a keyboard has).
+
+**Add images…** is in a folder's menu and the top level's (and so ＋'s), after New folder: the system's dialog for
+choosing files, images only, several at once, then all as for images dropped on the folder (the dialog, the host, the
+first opened). It is the core's menu; the file list needs nothing new.
+
+**An image dragged from the file list and dropped on a document's text with ⌥ held is shown there**, as a document
+dropped so is linked (0182): `![Bay at night](<../figures/Bay at night.png>)`, written relative to the document as
+0109 keeps every reference, described by its name as a dropped image with a name is (and described anew from its
+bar). Without ⌥ the pane opens it, as before (0178). One rule for both: ⌥ puts what is dropped *in* the document.
+
+- **Where it is taken**: the client takes the drop around the text (the editor's mount), not on it, where the links
+  component already takes a document's; a place that does not take a drop passes it to the one around it, and only
+  the innermost one acts, so a document is still linked, an image shown, and neither opened in the pane.
+- **What is put in is the format's**: the client knows a file was dropped and where, not how its format writes an
+  image. `FormatCommands.insertFile(path, at?)` (editor-kit, `@since 1.2`) gives the command putting the file in at
+  a place (else in place of the selection), or none for a file the format puts nothing in for. Pandoc's takes the
+  kinds a document's image may be by name (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.avif`): an SVG too,
+  which shown in a document is a picture whatever opens it on its own.
+- Not offered in a document that may not be changed, nor in its Source view; a document is not put in itself.
+- The image stays where it is, shared: nothing is copied into the document's own files (0109), and moving or renaming
+  it in the app writes the reference again, as for any file it names.
+
 ## Not decided
 
 - **Editing an image.** Crop, rotate, flip and make smaller would each write a whole new file, which git keeps for
@@ -73,7 +102,6 @@ the file where a click in the file list would.
   through places its view names (`FilePlaces`, `FormatViewContext.offer`). An image's view names none: its places
   would be a point or a region, the shape devices' marks have (0181). A file's own versions in History are left with
   0198's.
-- **Adding images other than by a drop**: a folder's menu could choose files from the computer.
 - **An image changed while shown** (written by another program, or pulled) is shown as it was until it is opened
   again, as 0198 has it for a PDF. The file list itself is told of changes with no document open since
   [0204](0204-a-change-feed-for-every-page.md)'s change feed, which the view could also listen to.

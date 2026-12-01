@@ -192,7 +192,7 @@ export interface ShownType {
   /** The small icon a file of this type is shown with (in the sidebar). */
   icon?(path: string): FileIcon | undefined;
   /**
-   * The text in one of its files, where it has text to read (0212: a PDF's, which search finds words in), as places
+   * The text in one of its files, where it has text to read (0213: a PDF's, which search finds words in), as places
    * in it are counted (0202): what its view counts offsets in, so that a place found in this text is one its view can
    * bring into view. Given the file's bytes; reads nothing else and evaluates nothing in them. Stops, rejecting, once
    * `signal` is aborted (the host gives it a time). Rejects where the file cannot be read. The host runs it (on this

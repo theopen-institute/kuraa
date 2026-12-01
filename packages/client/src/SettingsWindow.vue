@@ -38,7 +38,7 @@ import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
-import type { FeatureStatus } from '@kuraa/feature-kit/client';
+import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 
 const props = defineProps<{
@@ -75,6 +75,8 @@ const props = defineProps<{
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
   hiddenFeatures?: string[];
+  /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
+  themeEditors?: { id: string; panel: ThemeEditorPanel }[];
 }>();
 const emit = defineEmits<{
   close: [];
@@ -210,6 +212,7 @@ useDialog(root, () => {
             :api="api"
             :shell="shell"
             :settings="settings"
+            :theme-editors="themeEditors ?? []"
             :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />

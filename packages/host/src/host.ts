@@ -1,6 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { NamedTheme } from '@kuraa/feature-kit/theme';
-import type { ComponentClient, ComponentInfo } from './component-packages.js';
+import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -108,7 +107,12 @@ export interface HostOptions {
    * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
-  themes?: NamedTheme[];
+  themes?: HostTheme[];
+  /**
+   * Styles (0212, step 4): CSS from components the owner named, full access, as code is. Offered to everyone using
+   * the host, shown only to those who choose one in Settings › You.
+   */
+  styles?: HostStyle[];
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
@@ -355,7 +359,7 @@ export class Host {
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
-  /** The text of files shown as they are, read by their formats and kept on this device (0212: search finds words in PDFs). */
+  /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -718,7 +722,7 @@ export class Host {
   }
 
   /**
-   * A file shown as it is (0198), as text, where its format reads one (0212): read by the format, bounded, and kept on
+   * A file shown as it is (0198), as text, where its format reads one (0213): read by the format, bounded, and kept on
    * this device (shown-text.ts). Null where a document type claims the file, no shown type does, or it has no text.
    */
   async shownText(path: string): Promise<ShownText | null> {

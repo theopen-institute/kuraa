@@ -1,4 +1,4 @@
-// A PDF's text as places in it are counted (0202), read for the host (0212: search finds words in it): its pages'
+// A PDF's text as places in it are counted (0202), read for the host (0213: search finds words in it): its pages'
 // text items, as pdf.js gives them, joined by pdfTextOf, the same function its view counts places with, so that an
 // offset found in this text is one the view brings into view. Read with pdf.js's build for Node, given the bytes
 // alone: no fonts fetched, no scripts run, no forms, no WebAssembly. Loaded only once a PDF's text is asked for

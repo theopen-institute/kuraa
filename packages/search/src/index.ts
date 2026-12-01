@@ -1,5 +1,5 @@
 // Search (docs/decisions/0089-preview-search-and-outline-are-components.md, 0124, 0154): every text file of the
-// workspace, and open documents as they are being typed; PDFs by their text, as the host reads it (0212). Its host
+// workspace, and open documents as they are being typed; PDFs by their text, as the host reads it (0213). Its host
 // half searches, through the feature contract alone: by words, from an index it keeps of them (./workspace.ts), or
 // for exact text, read from the files (./search.ts).
 //

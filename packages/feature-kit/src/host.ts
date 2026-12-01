@@ -286,7 +286,7 @@ export interface FeatureContext {
    * not through a link); null otherwise. `maxBytes`: null for a file larger
    * than this, which is then not read. Null for a file shown as it is (0198:
    * a PDF, never text to the app, even where its bytes are UTF-8): its text is
-   * `shownText`'s (0212).
+   * `shownText`'s (0213).
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
@@ -296,7 +296,7 @@ export interface FeatureContext {
    */
   live(path: string): Promise<string | null>;
   /**
-   * A file shown as it is (0198: a PDF) as text, where its format reads one (0212): its text as places in it are
+   * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
    * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
    * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
    * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,

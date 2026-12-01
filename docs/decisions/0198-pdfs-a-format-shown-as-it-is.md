@@ -58,7 +58,7 @@ priority, as `TypeRegistry.resolve` does).
 Everything else asks `typeFor(path)`, which knows only document types. So a PDF still has no room, is never
 merged as text (git keeps its bytes, and a conflict over one is left to the person, as for any file the app does
 not open), and has no words and no title. Search reads it as it did before, as any file: most PDFs are not text,
-and are passed over (until [0212](0212-search-finds-text-in-pdfs.md), which reads their text).
+and are passed over (until [0213](0213-search-finds-text-in-pdfs.md), which reads their text).
 
 **What a shown type does in the client is its view module**, as what a document type does there is its editor
 module (0012). `@kuraa/editor-kit` has the contract, framework-free:
@@ -93,6 +93,6 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
   ([0204](0204-a-change-feed-for-every-page.md)); at its first page, for now.
 - **Annotations on a PDF.** Decided in [0202](0202-highlights-and-comments-on-pdfs.md): highlights and comments on
   its passages, named by page, quote and place in its text.
-- ~~**Searching a PDF's text**~~, which pdf.js could read: decided in [0212](0212-search-finds-text-in-pdfs.md), the
+- ~~**Searching a PDF's text**~~, which pdf.js could read: decided in [0213](0213-search-finds-text-in-pdfs.md), the
   format reading its text on the host and search finding words in it. Still open: the file's own versions in History.
 - **Other shown types**: images (since [0209](0209-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.

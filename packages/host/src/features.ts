@@ -54,7 +54,7 @@ export interface FeaturePort {
   liveText(path: string): Promise<string | undefined>;
   /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
   isShown(path: string): boolean;
-  /** A file shown as it is as text, where its format reads one (0212), read on this device and kept. */
+  /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
   shownText(path: string): Promise<ShownText | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
@@ -806,7 +806,7 @@ export class HostFeatures {
       settings: () => this.settings(f.id),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
-        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0212: its text is shownText's).
+        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
         if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
@@ -815,7 +815,7 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
-      // Null for whatever is not a file shown as it is here, or has no text its format reads (0212).
+      // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
       shownText: async (path) => {
         try {
           return await this.port.shownText(path);

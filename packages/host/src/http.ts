@@ -1045,6 +1045,8 @@ const FEATURE_IN_PATH = '([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)';
 const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status() })),
+  // The themes the host's owner added (0190, step 4), for everyone using it to choose from: data only, checked.
+  route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {
     const asked = query(z.object({

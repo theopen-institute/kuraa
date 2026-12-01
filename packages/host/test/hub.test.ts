@@ -143,6 +143,21 @@ describe('a hub', () => {
     expect((await call(third, '/w/gone/api/tree')).status).toBe(503);
   });
 
+  it('gives every workspace the features of the components named by package (0190)', async () => {
+    const dir = temp('kuraa-pkg-');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Ada');
+    git(dir, 'config', 'user.email', 'ada@example.org');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    const cloud = join(import.meta.dirname, 'fixtures', 'acme-cloud');
+    const h = await startHub({ folder: { dir }, hosts: { timings: FAST, features: [], run: { components: [cloud] } } });
+    running.push(h);
+    const features = (await (await call(h, `/w/${slugOf(basename(dir))}/api/features`)).json()) as { features: { id: string }[] };
+    expect(features.features.map((f) => f.id)).toEqual(['acme.cloud']);
+  });
+
   it('of one folder: serves it as its only workspace, and lets no one add or remove workspaces', async () => {
     const dir = temp('kuraa-one-');
     git(dir, 'init', '-q', '-b', 'main');

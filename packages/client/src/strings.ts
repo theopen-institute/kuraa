@@ -1112,6 +1112,18 @@ export const S = {
   },
 
   /** The Settings window (decision 0060): you, then this computer's host. */
+  theme: {
+    legend: 'Theme',
+    about: 'The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.',
+    label: 'Theme',
+    own: 'Kuraa’s own',
+    yours: (label: string) => `${label} (yours)`,
+    hostGroup: 'Added to this host',
+    yoursGroup: 'Yours, in this browser',
+    add: 'Add a theme from a file…',
+    remove: 'Remove this theme',
+    notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+  },
   preferences: {
     title: 'Settings',
     you: 'You',

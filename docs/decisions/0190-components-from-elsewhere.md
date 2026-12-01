@@ -1,6 +1,6 @@
 # 0190 · Components from elsewhere
 
-**Status: going ahead; steps 1 and 2 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -73,7 +73,7 @@ Extension points (0146), `uses` and the checks 0189 made are the right foundatio
    contribute to one.
 
 **What is missing: kinds with no code.** The safest component has no code, and needs no sandbox.
-The page already has 55 colour and font tokens, light and dark: a **theme** is values for them.
+The page already has its colours and fonts as tokens (26 colours, each light and dark, and 3 fonts): a **theme** is values for them.
 Document templates, citation styles, export templates, keymaps and snippets are data too. A **style**
 that is arbitrary CSS is not safe: the page loads images from any address (`img-src http: https:`),
 so a stylesheet can send text out by selectors and `url()`, and it can hide or disguise the app's own
@@ -290,8 +290,58 @@ Each step is useful alone; later steps assume the earlier ones.
   (`/api/features/acme.wordcloud/…`, `/api/syncs/acme.backup`), `.kuraa/features.json` (read and merged),
   each person's map of a feature in a room (`feature:acme.wordcloud:<person>`), and what is kept on this device
   under a feature's id. Nothing splits an id at a dot but `pointOwner`, and no selector is built from one.
-- **Kuraa's own ids are not yet kept from others.** That needs to know where a component came from, which the
-  manifest gives (step 3): then an id with no dot is refused from any package not published as `@kuraa/…`.
+- **Kuraa's own ids are kept from others by the manifest** (step 3): an id with no dot is refused from any
+  package not published as `@kuraa/…`.
+
+**Step 3: one way of being a component, loaded at run time** (`component-packages.ts`).
+
+- **`--component` takes a package of any kind**: a package, or a folder laid out as one, whose `package.json`
+  has a `kuraa` manifest (`id`, `host`, `client`, `contracts`). The manifest is read and checked before
+  anything of the package runs: its id; its modules, paths inside its package; and each contract it names,
+  served by this host (the same major, a minor no newer).
+- **Its `host` module's default export is a run component, a feature's host half, or a list of them.** Each
+  goes where its kind goes: run components to the run components, features after the features the program
+  starting the host gives (so the first listed is still Kuraa's own, where two could answer). A feature from a
+  package is offered as any other: in Settings › Components, turned on by a workspace, its routes asked.
+- **Every id a package from elsewhere brings is its publisher's**, the manifest's: its features', and its
+  engines', environments', tools', syncs', renderers', reference sources' and devices'. One that takes another's,
+  or Kuraa's own (a word), is refused, saying which.
+- **Loaded once, for every workspace.** The hub loads the named components before any workspace's host starts,
+  so its list of the owner's features has them; a host started alone does the same.
+- **A component that cannot be loaded stops the host from starting**, saying which and why, as a run component
+  that cannot be loaded did: they are named on the command line, by the owner. Listing one that failed in
+  Settings instead belongs with the desktop app's Components folder (step 8), whose components nobody names
+  as the app starts.
+- **A module named without a manifest is a run component, as before**, its ids as it gives them.
+- **Settings' tabs are still the core's kinds**, shown where any component brings one of that kind, as
+  before. A tab for a kind the core does not know waits for a kind a component offers (§5).
+- **A package's `client` half is not loaded yet** (step 7). A feature with only a host half works now: its
+  routes and events, and its place in Settings.
+
+**Step 4: themes, the first kind with no code** (`@kuraa/feature-kit/theme`, the client's `theme.ts`).
+
+- **A theme is a JSON object**: a `label`, perhaps a `description`, `light` and `dark` colours and `fonts`, each
+  optional. Its colours are the page's own tokens (`bg`, `text`, `accent`, `warn`, the syntax colours…), written
+  `#rgb` or `#rrggbb`; its fonts the page's three (`font`, `serif`, `mono`), as lists of names. The app's own are
+  kept for whatever it does not give.
+- **It is checked before it is shown or kept, wherever it comes from** (`themeProblem`). Nothing in it can run,
+  fetch or point anywhere: no `url()`, no CSS of its own, no key the page does not have. And it must be legible,
+  in each scheme it gives: text and muted text at least 4.5:1 on every background they sit on, warnings 4.5:1, the
+  accent 3:1, as the app's own are (0044). So a theme can neither send a document's text out nor hide the app's
+  warnings, and any theme is safe to add. A test keeps the contract's list of the app's own colours the same as
+  the page's stylesheet.
+- **The host's owner adds one for everyone using the host**: a package whose manifest names only a `theme` (a
+  JSON file in it), with `--component`. The host reads it as data, checks it, and offers it (`GET /api/themes`).
+  A theme that fails the check stops the host from starting, saying why, as any component named does.
+- **A person adds one for themselves**, in Settings › You › Theme, from a file: checked in the page, refused
+  saying why, else kept in this browser for them alone (0173), never in a workspace and never sent anywhere.
+- **Each person chooses their own**, in Settings › You: Kuraa's own, one of the host's, or one of theirs. The
+  choice is kept in this browser with the theme as it was, so the page opens in it at once; a host's theme is
+  brought up to date once the host has said what it offers, and the app's own shown where it no longer offers it.
+  Shown by setting the page's tokens on the document, for the scheme the system is in, again as it changes.
+- **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
+  kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
+  host's themes are listed where they are chosen).
 
 ## Answered by the owner
 

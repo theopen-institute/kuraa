@@ -56,6 +56,7 @@ import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
+import { startTheme } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), features: () => ({}) });
 
@@ -1516,6 +1517,8 @@ function folderScrolled(group: string, e: Event) {
 const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
 /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
 let layoutOf: string | null = null;
+// The theme chosen in this browser (0190, step 4): shown at once, then one of the host's brought up to date.
+watch(api, (a) => void startTheme(() => a.themes()), { immediate: true });
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));

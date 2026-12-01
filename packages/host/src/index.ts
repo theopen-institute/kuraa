@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Host, type CloseOptions, type HostOptions } from './host.js';
+import { withComponents } from './component-packages.js';
 import { localUrl } from './http.js';
 
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
@@ -9,6 +10,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
+export { loadComponents, manifestProblem, withComponents, type ComponentManifest, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';
@@ -73,7 +75,9 @@ export interface RunningHost {
 }
 
 /** Start a host on a git working tree. */
-export async function startHost(options: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
+export async function startHost(given: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
+  // The components named by package (0190): their features and run components, before the host is made.
+  const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
   const host = new Host({ ...options, token });
   return { host, url: localUrl(await host.start()), token, close: (o) => host.close(o) };

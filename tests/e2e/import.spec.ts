@@ -74,7 +74,7 @@ test('a Word document imported into a folder: a document for each chapter, in or
   await expect(page.locator(`.tree [role="treeitem"][data-path="${folder}/Harbour Book/departure.md"]`)).toBeVisible();
 });
 
-test('a Word document’s comments imported (0198): each on the words it was on, the importing person’s, saying who wrote it in Word', async ({ page }) => {
+test('a Word document’s comments imported (0199): each on the words it was on, the importing person’s, saying who wrote it in Word', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `word-comments-${id}`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/readme.md`, content: '# Comments\n' }) })).status).toBe(201);

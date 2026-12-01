@@ -257,7 +257,7 @@ export type ConvertedFile =
   | { ok: false; message: string };
 
 /**
- * How a converted file's Markdown marks where a comment is (0198): `start` before the words it is on, `end` after
+ * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
  * them, both together where it is on no words. The same as run-kit's `commentMarks`. @since 2.1
  */
 export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });
@@ -324,7 +324,7 @@ export interface FeatureContext {
    * whatever here converts its kind (0116: pandoc for Word, OpenDocument, RTF,
    * EPUB, HTML), given nothing of the workspace: pandoc's Markdown and the
    * media it held, by the names the Markdown gives them; or why not. With
-   * `comments`, the comments it holds too (a Word document's, 0198), marked
+   * `comments`, the comments it holds too (a Word document's, 0199), marked
    * where they are (`commentMarks`; `comments` @since 2.1).
    */
   convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;

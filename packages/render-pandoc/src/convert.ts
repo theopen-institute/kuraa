@@ -57,7 +57,7 @@ export async function convertToMarkdown(ctx: RendererContext, req: ConvertReques
     return { ok: false, message: `It could not be read: pandoc: ${last ?? `it stopped with status ${r.code}`}`, log: said };
   };
   ctx.status('Converting…');
-  // A Word document's comments, where they are asked for and it has some (0198): read with every change Word
+  // A Word document's comments, where they are asked for and it has some (0199): read with every change Word
   // tracks, made as if accepted here, each comment marked where it is; then written as Markdown.
   const withComments = req.comments === true && reader === 'docx' && docxHasComments(bytes);
   let comments: ConvertedComment[] | undefined;

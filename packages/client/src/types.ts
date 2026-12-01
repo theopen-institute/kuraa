@@ -1,6 +1,6 @@
 // Types shared by the client's components.
-import type { DocumentType } from '@kuraa/kernel';
-import type { FormatEditor } from '@kuraa/editor-kit';
+import type { FormatType } from '@kuraa/kernel';
+import type { FormatEditor, FormatView } from '@kuraa/editor-kit';
 import type { ClientFeature } from '@kuraa/feature-kit/client';
 import type { ConnectionStatus, Peer } from '@kuraa/session/client';
 import type { RoomInfo } from './api.js';
@@ -9,8 +9,11 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 
 export interface AppProps {
-  /** Document types this client can edit. Must be the same implementations the host loads. */
-  types: DocumentType[];
+  /**
+   * Formats this client has: document types it can edit, and shown types (0198: files shown as they are, a PDF).
+   * Must be the same implementations the host loads.
+   */
+  types: FormatType[];
   /** Settings supplied by the shell (desktop app, URL parameters); they win over stored ones. */
   overrides?: Partial<Settings>;
   /** Suggestions from the shell, used only where nothing is stored (e.g. name and email from git). */
@@ -19,6 +22,8 @@ export interface AppProps {
   shell?: Shell;
   /** Each type's editor module, by type id: what the type does in the editor. */
   editors?: Record<string, FormatEditor>;
+  /** Each shown type's view module, by type id (0198): how its files are drawn. A shown type without one is not opened. */
+  views?: Record<string, FormatView>;
   /** Features' client halves, by id (0082): used where the host has the feature on for the workspace. */
   features?: Record<string, ClientFeature>;
 }

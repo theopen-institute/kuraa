@@ -4,7 +4,7 @@
 // folders), or kept whole. A part's heading is its document's title; the
 // headings below it move up a level, as a document's own headings go below its
 // title (0093). What comes before the first heading is a document of its own.
-// A Word document's comments (0198) go with the document their words are in,
+// A Word document's comments (0199) go with the document their words are in,
 // as comments on those words; one on a heading a document is titled by, on
 // the whole document.
 import { parse } from 'yaml';
@@ -47,12 +47,12 @@ const metaText = (v: unknown): string | null => {
   return null;
 };
 
-/** Where a comment is, as the host's convert marks it (0198): `⟦c:ID⟧` before its words, `⟦/c:ID⟧` after. */
+/** Where a comment is, as the host's convert marks it (0199): `⟦c:ID⟧` before its words, `⟦/c:ID⟧` after. */
 const MARKS = /⟦(\/?)c:([^⟧\s]+)⟧/g;
 /** The comments a text's marks begin. */
 const startsIn = (s: string) => [...s.matchAll(MARKS)].filter((m) => !m[1]).map((m) => m[2]!);
 
-/** A comment the host's convert found in a Word document (0198). */
+/** A comment the host's convert found in a Word document (0199). */
 export interface WordComment {
   id: string;
   body: string;
@@ -175,7 +175,7 @@ function marked(text: string): string[] {
 /**
  * The folder an imported file makes: named by its title (its own, or `name`),
  * its title and author kept for Compile; its documents as `split` says; its
- * comments (0198, marked in the Markdown) on them.
+ * comments (0199, marked in the Markdown) on them.
  */
 export function planWord(markdown: string, name: string, split: Split, media: { name: string; bytes: Uint8Array }[], comments: readonly WordComment[] = []): PlannedFolder {
   const { meta, body: whole } = splitHeader(markdown);

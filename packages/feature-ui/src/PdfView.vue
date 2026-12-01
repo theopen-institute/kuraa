@@ -2,7 +2,8 @@
 // A PDF shown, by pdf.js, Mozilla's renderer: the same in every engine and in
 // the desktop app, nothing of the browser's own viewer. Shared by components
 // (@kuraa/feature-ui/PdfView.vue): a reference library item's file (0178, 0185),
-// a document of a device's library (0181). Read in pdf.js's worker (which evaluates nothing; its
+// a document of a device's library (0181), a PDF of the workspace (0198: the PDF
+// format's view module). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
 // over it, to select and copy. Zoom: out, in, and to the width.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';

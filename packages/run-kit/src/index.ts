@@ -538,14 +538,14 @@ export interface ConvertRequest {
   /** The file, in the render's scratch folder. */
   input: string;
   /**
-   * Whether to keep the comments it holds (a Word document's, 0198): each marked in the Markdown where it is
+   * Whether to keep the comments it holds (a Word document's, 0199): each marked in the Markdown where it is
    * (`commentMarks`) and given in `ConvertResult.comments`. Without it, comments are left out.
    * @since 1.1
    */
   comments?: boolean;
 }
 
-/** A comment a converted file held (0198): its text (Markdown), who wrote it and when, where the file says. @since 1.1 */
+/** A comment a converted file held (0199): its text (Markdown), who wrote it and when, where the file says. @since 1.1 */
 export interface ConvertedComment {
   /** As the Markdown's marks name it. */
   id: string;
@@ -556,7 +556,7 @@ export interface ConvertedComment {
 }
 
 /**
- * How a converted file's Markdown marks where a comment is (0198): `start` before the words it is on, `end` after
+ * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
  * them, both together where it is on no words. The same as feature-kit's `commentMarks`. @since 1.1
  */
 export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });

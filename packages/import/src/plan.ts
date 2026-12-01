@@ -32,7 +32,7 @@ export function isoDate(s: string | null): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
-/** A comment as an annotation of the importer's (0082), saying what it came from (Scrivener, Word: 0198). */
+/** A comment as an annotation of the importer's (0082), saying what it came from (Scrivener, Word: 0199). */
 function commentItem(c: ImportedComment, docName: string, by: Importer, now: string): Item {
   const when = isoDate(c.date) ?? now;
   const source = c.source ?? 'Scrivener';

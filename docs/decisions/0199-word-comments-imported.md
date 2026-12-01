@@ -1,4 +1,4 @@
-# 0198 · A Word document's comments imported
+# 0199 · A Word document's comments imported
 
 **Status: built.** Importing a Word document ([0116](0116-importing.md)) now keeps its comments. Each
 becomes a Kuraa comment ([0082](0082-annotations.md)) on the words it was on, in the document those

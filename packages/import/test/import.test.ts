@@ -229,7 +229,7 @@ describe('a Scrivener project', () => {
   });
 });
 
-describe('a Word document’s comments (0198)', () => {
+describe('a Word document’s comments (0199)', () => {
   const md = [
     '# Arrival ⟦c:3⟧⟦/c:3⟧', '',
     'We came to ⟦c:0⟧the **old** harbour⟦/c:0⟧ at dawn, and ⟦c:1⟧waited⟦/c:1⟧.', '',

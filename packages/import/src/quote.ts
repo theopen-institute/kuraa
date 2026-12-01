@@ -1,6 +1,6 @@
 // What a comment imported on some words quotes (0082, 0116): the words as they
 // read, and a little of what is around them in their paragraph, to say which
-// where they are there twice. Scrivener's comments and Word's (0198) alike.
+// where they are there twice. Scrivener's comments and Word's (0199) alike.
 
 /** Markdown as it reads, its spacing kept: notes' marks, links' addresses, emphasis and escapes taken away. */
 export const asRead = (md: string) => md

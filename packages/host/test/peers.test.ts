@@ -13,7 +13,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { standardTypes } from '@kuraa/formats';
-import { mergeLines, type DocumentType } from '@kuraa/kernel';
+import { mergeLines, type DocumentType, type FormatType } from '@kuraa/kernel';
 import { searchFeature } from '@kuraa/search';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { commitSigner } from '../src/signing.js';
@@ -143,7 +143,7 @@ async function joinWorkspace(o: Parameters<typeof joinWorkspaceAs>[0]) {
 
 type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort' | 'outputsPublishMs'>;
 
-async function start(dir: string, extra: { types?: DocumentType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[] } = {}): Promise<RunningHost> {
+async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[] } = {}): Promise<RunningHost> {
   const { person, node, dialMs, lookupsMs, bootstrap, net, timings, ...rest } = extra;
   const h = await startHost({ features: [searchFeature], ...rest, dir, timings: { ...FAST, ...timings }, peers: { bootstrap: (bootstrap ?? testnet.bootstrap) as never, signing: signingKeyFor(dir), person: person ?? (await personFor(dir)), node, dialMs, lookupsMs, ...net }, log: process.env.PEER_LOG ? (m) => console.log(`[${dir.slice(-6)}] ${m}`) : undefined });
   hosts.push(h);
@@ -309,7 +309,7 @@ describe('devices of one workspace', () => {
     writeFileSync(join(dirB, 'notes.md'), NOTES.replace('It rained.', 'It poured.'));
     git(dirB, 'commit', '-q', '-am', 'Bo, apart');
     // Bo's device now has a type of its own that merges: it merges differently.
-    const text = standardTypes.find((t) => t.id === 'text')!;
+    const text = standardTypes.find((t) => t.id === 'text') as DocumentType;
     const odd: DocumentType = { ...text, id: 'odd', match: (p) => p.endsWith('.odd'), merge: (base, x, y, sides) => mergeLines(base, x, y, sides) };
     const b2 = await start(dirB, { types: [...standardTypes, odd] });
     await until(() => head(dirA) === head(dirB), 20_000, 'the same commit on both');

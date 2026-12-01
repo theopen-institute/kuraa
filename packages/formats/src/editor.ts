@@ -1,10 +1,16 @@
-// The editor modules for the standard document types, by type id: what each
-// format does in the editor. Browser only; the host never loads this.
-import type { FormatEditor } from '@kuraa/editor-kit';
+// The editor modules for the standard document types, and the view modules for
+// the standard shown types (0198), by type id: what each format does in the
+// client. Browser only; the host never loads this.
+import type { FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { pandocEditor } from '@kuraa/format-pandoc/editor';
 import { rmarkdownEditor } from '@kuraa/format-rmarkdown/editor';
+import { pdfView } from '@kuraa/format-pdf/view';
 
 export const standardEditors: Record<string, FormatEditor> = {
   'pandoc-markdown': pandocEditor,
   rmarkdown: rmarkdownEditor,
+};
+
+export const standardViews: Record<string, FormatView> = {
+  pdf: pdfView,
 };

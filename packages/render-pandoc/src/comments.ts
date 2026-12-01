@@ -1,4 +1,4 @@
-// A Word document's comments, kept as it is converted (0198). pandoc keeps them
+// A Word document's comments, kept as it is converted (0199). pandoc keeps them
 // only reading with --track-changes=all, which keeps the changes Word tracks as
 // well, so its document (pandoc's JSON) is made here what --track-changes=accept
 // would have made, and each comment marked where it is:

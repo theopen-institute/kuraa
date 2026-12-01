@@ -5,7 +5,7 @@
 // change (0047), the ones most people need in view and the others under
 // Advanced; a setting a flag overrides says so. What the host can do, its
 // components, is Settings › Components, beneath it in the window's list. To
-// anyone else, what it lets code do (0199): its operator's, shown, not changed.
+// anyone else, what it lets code do (0201): its operator's, shown, not changed.
 //
 // The owner's changes, here and in Components (one form, hostSettings.ts), are
 // applied once, as the window closes: every workspace reopens (writing and

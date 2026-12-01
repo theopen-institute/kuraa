@@ -251,7 +251,7 @@ export class HostFeatures {
     return [...this.loaded.values()].flatMap((f) => f.types ?? []);
   }
 
-  /** On for the host: loaded (0199: a host's operator turns none off; each workspace turns them on for itself). */
+  /** On for the host: loaded (0201: a host's operator turns none off; each workspace turns them on for itself). */
   onForHost(id: string): boolean {
     return this.loaded.has(id);
   }
@@ -327,7 +327,7 @@ export class HostFeatures {
   }
 
   /**
-   * What the workspace has on that this host lacks (0199), by id: its entry says on, and no feature of that id is
+   * What the workspace has on that this host lacks (0201), by id: its entry says on, and no feature of that id is
    * loaded here. Said in Settings, so whoever runs this host can tell a workspace uses something it does not have.
    */
   missing(): string[] {

@@ -323,7 +323,7 @@ describe('features', () => {
     expect((await turn('search', false)).status).toBe(200);
   });
 
-  it('says which features the workspace has on that this host lacks (0199)', async () => {
+  it('says which features the workspace has on that this host lacks (0201)', async () => {
     expect(((await json('/api/features')).body as { missing: string[] }).missing).toEqual([]);
     mkdirSync(join(dir, '.kuraa'), { recursive: true });
     writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "acme.gone": {\n    "on": true\n  },\n  "acme.off": {\n    "on": false\n  },\n  "marks": {\n    "on": true\n  }\n}\n');

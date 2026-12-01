@@ -85,7 +85,7 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Document types this host has, every one of them on (0199: no host turns one off). Clients must load the same
+   * Document types this host has, every one of them on (0201: no host turns one off). Clients must load the same
    * ones. Default: `standardTypes` from @kuraa/formats.
    */
   types?: DocumentType[];
@@ -385,7 +385,7 @@ export class Host {
   }
 
   /**
-   * Every component, and what the host allows them (0199). Set by the host's options (flags, its operator's
+   * Every component, and what the host allows them (0201). Set by the host's options (flags, its operator's
    * settings); people using the app only see them. Every format it has is on.
    */
   async components() {

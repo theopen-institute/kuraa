@@ -73,7 +73,7 @@ describe('run components', () => {
     expect(await echo()).toEqual({ status: 202, text: 'echo hello [in fake, cwd /work, workspace read-only, network false] (asked {"image":"x"})' });
   });
 
-  it('says to everyone what the host allows code (0199)', async () => {
+  it('says to everyone what the host allows code (0201)', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], allowNetwork: true, allowInstalls: true });
     const p = (await (await api('/api/components')).json()) as { allows: unknown };
     expect(p.allows).toEqual({ runCode: true, environment: { label: expect.any(String), sandboxed: true }, network: true, write: false, installs: true });
@@ -186,7 +186,7 @@ describe('run components', () => {
 });
 
 describe('formats', () => {
-  it('every one the host has is on (0199); the app can only look; what the host allows is said', async () => {
+  it('every one the host has is on (0201); the app can only look; what the host allows is said', async () => {
     running = await startHost({ dir: repo(), port: 0 });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));

@@ -85,7 +85,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--disk` | `2g` | The most a code session may write (its scratch folder and `/tmp`); past it, the session is stopped | Settings: Running code › Advanced |
 | `--max-sessions` | `8` | The most code sessions at once (one for each document that runs code). Past it, the one unused longest is stopped for the next; when all are busy, a run for another document is refused, saying so | Command line only, for now |
 | `--r-image` | the default | Further base images a workspace may name for R in `.kuraa/run.json` (repeatable) | Settings: Running code › Advanced |
-| `--format`, `--feature` | — | Taken and passed over, saying so: every format and feature a host has is on, each workspace turning on the features it uses in Settings › Components ([decision 0199](docs/decisions/0199-settings-the-hosts-the-workspaces-and-yours.md)) | — |
+| `--format`, `--feature` | — | Taken and passed over, saying so: every format and feature a host has is on, each workspace turning on the features it uses in Settings › Components ([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)) | — |
 | `--allow-write`, `--allow-network` | off | Let a workspace ask for write access to itself, or for the network | Settings: Running code › Advanced |
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
@@ -733,7 +733,7 @@ browser. The Host section also lists the **tools** the host knows (TeX, as TinyT
 where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
 the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). Every
 format the host has is on; a file of one it lacks opens as a Text file
-([decision 0199](docs/decisions/0199-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
+([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
 `.kuraa/run.json`, but cannot loosen what the host allows:
 
 ```json

@@ -28,12 +28,12 @@ export interface ComponentsInfo {
   engines: { id: string; label: string; description: string; on: boolean }[];
   /** Places code can run; the one in use is on. */
   environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string }[];
-  /** Every format the host has, each on (0199). */
+  /** Every format the host has, each on (0201). */
   formats: { id: string; label: string; description: string; extensions: string[] }[];
-  /** What the host lets code do (0199): its operator's, shown to everyone using it. */
+  /** What the host lets code do (0201): its operator's, shown to everyone using it. */
   allows: HostAllows;
 }
-/** What a host lets code do (0199). */
+/** What a host lets code do (0201). */
 export interface HostAllows {
   runCode: boolean;
   environment: { label: string; sandboxed: boolean } | null;
@@ -595,7 +595,7 @@ export class HostApi {
   themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
-  /** Features the workspace has on that this host lacks, by id (0199). */
+  /** Features the workspace has on that this host lacks, by id (0201). */
   missingFeatures() { return this.json<{ missing?: string[] }>('/api/features').then((r) => r.missing ?? []); }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */
   setFeature(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: { name: string; email: string; color: string }) {

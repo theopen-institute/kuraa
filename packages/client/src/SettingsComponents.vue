@@ -15,7 +15,7 @@ let lastKind: Kind | null = null;
 //   workspace on it (its operator's, in the host's settings, shared with Settings
 //   › Host and applied with them as the window closes): running code and where;
 //   a tool's Download and Remove (anyone's, where the host allows installs). No
-//   format or feature is turned off for the host (0199): every one it has is on.
+//   format or feature is turned off for the host (0201): every one it has is on.
 // - Workspace: on or off for everyone in the open workspace, saved in it at once
 //   (a feature, by whoever may change its settings); a sync's settings for it.
 // - You: on or off for you alone, on this device (a format's editor, a feature
@@ -189,7 +189,7 @@ const toolStatus = (t: ToolInfo) => {
   return S.components.toolSize(megabytes(t.downloadBytes));
 };
 
-// ── Formats: every one the host has, each on (0199); their editors, yours.
+// ── Formats: every one the host has, each on (0201); their editors, yours.
 const formatRows = computed(() => components.value?.formats
   ?? view.value?.formats.map((x) => ({ ...x, description: '', extensions: [] as string[] }))
   ?? []);
@@ -197,7 +197,7 @@ function toggleEditor(id: string, on: boolean) {
   emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
 }
 
-// ── Features: every one the host has (0199: none off for the host), on for the workspace, and shown for you; each
+// ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
 type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null };
 const featureRows = computed<FeatureRow[]>(() => {
@@ -320,7 +320,7 @@ function tabKey(e: KeyboardEvent) {
 }
 const L = S.components.levels;
 
-// ── The columns (0105, 0199): only the levels a kind is switched at. Formats and features have no Host column (every
+// ── The columns (0105, 0201): only the levels a kind is switched at. Formats and features have no Host column (every
 // one the host has is on), so the host's owner has You as anyone does: turning a feature off for the workspace is
 // turning it off for everyone in it. Formatting as you type is a column of its own, not You.
 type Level = 'host' | 'workspace' | 'you' | 'editing';
@@ -443,7 +443,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </tr>
             </thead>
 
-            <!-- Document formats: every one the host has, on (0199); formatting as you type, yours. -->
+            <!-- Document formats: every one the host has, on (0201); formatting as you type, yours. -->
             <tbody v-if="shown === 'formats'">
               <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                 <td class="component-text">
@@ -535,7 +535,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                   </td>
                 </tr>
               </template>
-              <!-- What the workspace has on that this host lacks (0199): said, nothing to switch here. -->
+              <!-- What the workspace has on that this host lacks (0201): said, nothing to switch here. -->
               <tr v-for="id in missingFeatures" :key="`missing:${id}`" class="component-row" :data-testid="`component:feature-missing:${id}`">
                 <td class="component-text">
                   <span class="component-name">{{ id }}</span>

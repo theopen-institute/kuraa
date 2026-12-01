@@ -2,7 +2,7 @@
 // 0063, 0084): one copy, made by the window and shared by its Host and
 // Components sections, so a choice of where code runs in one and a limit changed
 // in the other are applied together, once, as the window closes. No format or
-// feature is turned off here (0199): every one the host has is on.
+// feature is turned off here (0201): every one the host has is on.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { HubApi, HubSettings, SettingsView } from './api.js';
 import { S } from './strings.js';

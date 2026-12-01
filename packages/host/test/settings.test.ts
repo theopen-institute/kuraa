@@ -66,7 +66,7 @@ describe('settings', () => {
     });
   });
 
-  it('keep no list of formats or features on (0199): one from before is read, or saved, without it', () => {
+  it('keep no list of formats or features on (0201): one from before is read, or saved, without it', () => {
     for (const strict of [true, false]) {
       const s = settingsFrom({ memory: '2g', formats: ['text'], features: ['search'] }, strict);
       expect(s).toEqual({ ...DEFAULT_SETTINGS, memory: '2g' });
@@ -264,7 +264,7 @@ describe('a hub’s settings', () => {
 
     const elsewhere = join(root, '..', 'elsewhere');
     const res = await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...DEFAULT_SETTINGS, formats: ['pandoc-markdown', 'text'], workspaces: elsewhere }) });
-    // `formats` from an app from before 0199 is passed over: every format the host has stays on.
+    // `formats` from an app from before 0201 is passed over: every format the host has stays on.
     expect(res.status).toBe(200);
     // Committed while closing.
     expect(versions()).toBe(before + 1);

@@ -150,10 +150,10 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   workspaces: values.workspaces ? resolve(values.workspaces) : undefined,
 }).filter(([, v]) => v !== undefined));
 
-// --format and --feature are taken and do nothing (0199): every format and feature a host has is on, each workspace
+// --format and --feature are taken and do nothing (0201): every format and feature a host has is on, each workspace
 // turning features on for itself. A service installed with them still starts.
 for (const [flag, given] of [['--format', values.format], ['--feature', values.feature]] as const) {
-  if (given?.length) console.log(`[kuraa] ${flag} no longer turns anything off: every one this host has is on (docs/decisions/0199)`);
+  if (given?.length) console.log(`[kuraa] ${flag} no longer turns anything off: every one this host has is on (docs/decisions/0201)`);
 }
 
 // Kept with the app's data, apart from the desktop app's (its preferences.json and list).

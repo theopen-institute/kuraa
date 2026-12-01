@@ -140,7 +140,7 @@ function settingsSchema(strict: boolean) {
     allowInstalls: flag(DEFAULT_SETTINGS.allowInstalls),
     renderWhereCodeRuns: flag(DEFAULT_SETTINGS.renderWhereCodeRuns),
     dataDir: field(text.pipe(whole('The folder for packages and tools').nullable()), null),
-    // No `formats` nor `features` (0199): every format and feature a host has is available, each workspace turning
+    // No `formats` nor `features` (0201): every format and feature a host has is available, each workspace turning
     // features on for itself. A file from before that names them is read without them.
     saveSeconds: seconds('Writing edits to the file', 0.2),
     versionSeconds: seconds('Saving a version', 1),

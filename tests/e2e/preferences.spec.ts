@@ -31,7 +31,7 @@ async function yourWorkspaces(): Promise<{ hub: RunningHub; app: string }> {
   return { hub, app };
 }
 
-test('Settings in the browser: a wrong value refused, no kind of document turned off (0199), applied on closing', async ({ page }) => {
+test('Settings in the browser: a wrong value refused, no kind of document turned off (0201), applied on closing', async ({ page }) => {
   const { hub, app } = await yourWorkspaces();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -46,7 +46,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
     // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083);
-    // no format or feature is turned off for the host (0199).
+    // no format or feature is turned off for the host (0201).
     const switches = page.getByTestId('preferences-components');
     await expect(switches).toBeHidden();
     // Beneath it in the list, how many there are at the highest level its owner switches them at: the host (0095).
@@ -61,7 +61,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('kind:formats').press('ArrowRight');
     await expect(page.getByTestId('kind:features')).toBeFocused();
     await expect(page.getByTestId('kind:features')).toHaveAttribute('aria-selected', 'true');
-    // Its owner's columns for features (0199): Workspace and You, as anyone's; no Host column.
+    // Its owner's columns for features (0201): Workspace and You, as anyone's; no Host column.
     await expect(page.getByTestId('column:host')).toHaveCount(0);
     await expect(page.getByTestId('column:workspace')).toBeVisible();
     await expect(page.getByTestId('column:you')).toBeVisible();

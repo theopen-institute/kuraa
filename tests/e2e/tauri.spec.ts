@@ -305,7 +305,7 @@ test('renders after downloading pandoc when first needed, and saves what it rend
   }
 });
 
-test('flags set what runs; --format turns nothing off (0199); the window shows only the app', async () => {
+test('flags set what runs; --format turns nothing off (0201); the window shows only the app', async () => {
   const dir = makeRepo();
   writeFileSync(join(dir, 'analysis.Rmd'), '# Analysis\n\n```{r}\n1 + 1\n```\n');
   git(dir, 'add', '-A');

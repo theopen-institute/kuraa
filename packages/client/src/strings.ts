@@ -918,7 +918,7 @@ export const S = {
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     shownWhenOn: 'Shown or hidden for you once it is on for this workspace.',
-    /** A feature the workspace has on that this host lacks (0199). */
+    /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
@@ -1183,7 +1183,7 @@ export const S = {
     relaysHelp: 'For computers that cannot connect to each other directly (some office, campus and phone networks). The other computers of a workspace relay for each other already; name one here when a workspace is on only two. Whoever runs one gets its key from kuraa-host relay. A relay passes on what it cannot read.',
     /** Where its settings are not this page's to change, and the hub gives no reason. */
     notYours: 'Other computers, limits on running code, new workspaces and saving: set by whoever runs this host.',
-    /** What a host lets code do, to anyone but its owner (0199). */
+    /** What a host lets code do, to anyone but its owner (0201). */
     allows: 'What this host allows',
     allowsRun: (where: string, sandboxed: boolean) => `Code in documents runs${where ? ` ${where}` : ''}${sandboxed ? '' : ', not sandboxed'}.`,
     allowsNoRun: 'Code in documents doesn’t run here.',

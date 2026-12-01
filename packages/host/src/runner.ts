@@ -101,7 +101,7 @@ interface WorkspaceRunConfig {
   [engine: string]: unknown;
 }
 
-/** What a host lets code do (0199): its operator's, shown to everyone using it. */
+/** What a host lets code do (0201): its operator's, shown to everyone using it. */
 export interface HostAllows {
   /** Code in documents runs here. */
   runCode: boolean;
@@ -465,7 +465,7 @@ export class Runner {
   }
 
   /**
-   * What this host lets code do (0199): its operator's, shown to everyone using it. Running code, and where; whether
+   * What this host lets code do (0201): its operator's, shown to everyone using it. Running code, and where; whether
    * a workspace may ask for the network or to write its own folder; whether people may install packages and tools.
    */
   get allows(): HostAllows {

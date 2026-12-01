@@ -58,7 +58,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     // Host: how the host itself works, not this page's to change; its components a section of their own (0084, 0095).
     await openSettingsAt(page, 'host');
     await expect(page.getByTestId('host-settings').getByTestId('settings-owner-off')).toBeVisible();
-    // What it lets code do, said (0199): nothing runs here.
+    // What it lets code do, said (0201): nothing runs here.
     await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
     await expect(page.getByTestId('host-allows-network')).toHaveCount(0);
     await expect(page.getByTestId('host-allows-installs')).toBeVisible();
@@ -71,7 +71,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('settings-scope')).not.toContainText('--format');
     // Each component once, under its kind (0083).
     for (const kind of ['Document formats', 'Languages', 'Environments', 'Syncs']) await expect(page.getByTestId('component-kinds')).toContainText(kind);
-    // A tab for each (0104), the first shown; no Host column for formats (0199: every one the host has is on), and
+    // A tab for each (0104), the first shown; no Host column for formats (0201: every one the host has is on), and
     // formatting as you type is a column of its own (0105).
     await expect(page.getByTestId('kind:formats')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('column:host')).toHaveCount(0);

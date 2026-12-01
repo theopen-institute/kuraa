@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 9 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 9 and 11 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -670,6 +670,45 @@ which waits for the contracts to be built.
 - **The proof** (`render-formats.test.ts`): formats described, wrongly described and undescribed; a renderer's
   own format listed, rendered to, and its output named and sent as described, HTML's protection with it; a format
   nothing renders the document to refused, saying so, and one that is no format's id.
+
+**Step 11: ready to publish, with the test kit, the template and the reference** (with what §7 adopted for it).
+**Nothing is published yet**: the packages are built as they would be, and go to npm when the owner says so
+(*"Build ready, publish later"*).
+
+- **What is published**: the contracts (`@kuraa/feature-kit`, `@kuraa/run-kit`, `@kuraa/editor-kit`), and now
+  `@kuraa/feature-ui` (the page's shared components: built as a library, Vue and pdf.js its peers, its stylesheet
+  beside it) and `@kuraa/component-test`. `pnpm build:contracts` builds each with declarations that need nothing
+  unpublished; each package's `publishConfig` points its exports at what is built.
+- **The test kit, `@kuraa/component-test`, carries a real host** (the owner: *"A real host too"*), built into it as
+  the server's release builds one, leaving out what the host shares with components (they are its peers, the
+  author's own copies) and Hyperswarm's native addons (its dependencies, installed for the author's platform):
+  - `checkComponent(dir)`: the built package's manifest, a `label`, its files, its `contracts` against its
+    `peerDependencies` (one that names a contract version its peer dependency does not allow is refused, so that
+    npm chooses, for an older Kuraa, the newest version of a component it serves: §7), and that a host loads it
+    as one loads it from the Components folder. `kuraa-component check [folder]` says the same from a terminal.
+  - `startTestHost({ components, files })`: a real host on a workspace of its own (a git repository, made and
+    removed), with the component and nothing else of Kuraa's but its formats; its API asked as the page asks it,
+    the feature turned on, files written into the workspace.
+- **The template**, `templates/component/` in this repository (the owner's choice): a feature with a host half (a
+  route) and a page half (a command, a line in a document's ⋯ menu), each one module, built by esbuild leaving out
+  what Kuraa shares, tested with the kit. Its README is the author's guide: making it one's own (a publisher's id,
+  the published versions), building, testing, adding it to Kuraa, and **the guidelines** (§7): the contracts alone,
+  `uses` said, keys only where free, the network said, one's own files, answering at once, quiet when off,
+  versions honest.
+- **The author's quick loop** (§7): `--component-dev <folder>` has the host load a component again as its build
+  changes, every workspace opened again with it, its page half served at an address of its own (its version and a
+  count), so the page takes the new one when it loads again. The template's `dev` script rebuilds as its sources
+  change.
+- **The reference**: `pnpm docs:contracts` makes the contracts' reference from their comments (TypeDoc, into
+  `dist/reference`), the template's README its first page.
+- **Not yet**: publishing (npm, the owner's say); a client context for testing a page half without a browser (§6:
+  a page half is tried in the app, with `--component-dev`); lint rules for the guidelines that can be checked; a
+  page half taken again without the page loading again.
+- **The proof**: the template built, checked and used on the kit's host (`templates/component/test`); a component
+  loaded again as its build changes (`components-folder.test.ts`); and **the template made outside the
+  repository** (`packages/component-test/test/outside.test.ts`): the contracts and the kit as `pnpm pack` makes
+  them, the template's sources copied out, built, checked and tested on the kit's own host by plain Node, with no
+  TypeScript and nothing of the repository's.
 
 ## Answered by the owner
 

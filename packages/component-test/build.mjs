@@ -1,0 +1,30 @@
+// @kuraa/component-test built to be published (0196, step 11): its API and its command in dist/, with Kuraa's own host
+// built into them (as the server's release bundles it: scripts/build-server.mjs), so that a component's author tests
+// against a real host without Kuraa's repository. Left out of it, and named in its package.json:
+//
+// - what the host shares with components (the contracts, ProseMirror's own): peers, the author's own copies, one of
+//   each, which the host's resolve hook gives the component too (shared-hook.mjs, beside the bundle);
+// - Hyperswarm's native addons: dependencies, which npm installs for the author's platform.
+//
+// The host's own files read at run time (its font for what it draws into PDFs) are beside the bundle, as in the app.
+import { build } from 'esbuild';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { HOST_SHARED, NODE_BANNER } from '../../scripts/host-shared.mjs';
+
+const HERE = import.meta.dirname;
+const ROOT = resolve(HERE, '../..');
+/** Native addons, installed by npm for the platform: never built in. */
+export const NATIVE = ['sodium-native', 'udx-native'];
+
+rmSync(join(HERE, 'dist'), { recursive: true, force: true });
+mkdirSync(join(HERE, 'dist'), { recursive: true });
+const common = { absWorkingDir: HERE, bundle: true, platform: 'node', target: 'node24', format: 'esm', banner: { js: NODE_BANNER }, logLevel: 'warning' };
+// One module, not split: the host's modules start in the order they do from source (split into chunks, the links'
+// kinds registered themselves before the list they go in was there).
+await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...HOST_SHARED, ...NATIVE] });
+// The command, using that module beside it.
+await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
+cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
+// device-comments.ts looks for it at ../assets beside the bundle (dist/).
+cpSync(join(ROOT, 'packages/host/assets'), join(HERE, 'assets'), { recursive: true });

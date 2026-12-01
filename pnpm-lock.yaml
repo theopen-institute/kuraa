@@ -448,16 +448,40 @@ importers:
 
   packages/component-test:
     dependencies:
+      sodium-native:
+        specifier: 5.2.1
+        version: 5.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      udx-native:
+        specifier: 1.22.1
+        version: 1.22.1(bare-url@2.5.8)
+    devDependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
       '@kuraa/host':
         specifier: workspace:*
         version: link:../host
-      semver:
-        specifier: 7.8.6
-        version: 7.8.6
-    devDependencies:
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
 
   packages/composition:
     dependencies:
@@ -609,12 +633,19 @@ importers:
 
   packages/feature-ui:
     dependencies:
-      '@kuraa/kernel':
-        specifier: workspace:*
-        version: link:../kernel
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
+    devDependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@vitejs/plugin-vue':
+        specifier: ^6.0.11
+        version: 6.0.11(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

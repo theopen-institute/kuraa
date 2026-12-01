@@ -17,8 +17,9 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
+import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { citeInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
@@ -96,20 +97,37 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const hidden = ref(loadHiddenFeatures());
   const messages = new FeatureMessages();
   let asked = 0;
+  /** Asking again after the host did not answer (0189): how long until then, and the timer. */
+  let retryMs = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   async function load() {
     const at = api.value;
     const n = ++asked;
+    clearTimeout(retry);
     let list: FeatureStatus[];
     try {
       list = await at.features();
-    } catch {
-      list = [];
+    } catch (e) {
+      // No answer is not "no features": what is drawn stays as it is (or as assumed, until the host has said), and the
+      // host is asked again, a little later each time. Taken as none, every feature stopped, navigation went and every
+      // open document was opened again, until something else happened to ask.
+      if (at !== api.value || n !== asked) return;
+      retryMs = Math.min(retryMs ? retryMs * 2 : 1000, 30_000);
+      console.warn(`[kuraa] the host did not say how features stand; asking again in ${retryMs / 1000}s`, e);
+      retry = setTimeout(() => {
+        if (at === api.value && n === asked) void load();
+      }, retryMs);
+      return;
     }
+    if (at !== api.value || n !== asked) return;
+    retryMs = 0;
     // Only a change is taken: the same answer keeps what is drawn from it.
-    if (at === api.value && n === asked && JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
-    if (at === api.value && n === asked) known.value = true;
+    if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
+    known.value = true;
   }
   watch([api, ready], () => {
+    clearTimeout(retry);
+    retryMs = 0;
     status.value = [];
     known.value = false;
     if (ready.value) void load();
@@ -198,6 +216,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       },
       send: (device, path, comments) => api.value.sendToDevice(device, path, comments),
       marks: (path, fresh) => api.value.deviceMarks(path, fresh),
+      captures: async () => (await api.value.deviceCaptures()).captures,
+      take: (device, id, folder) => api.value.takeCapture(device, id, folder, o.person()),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
@@ -319,21 +339,35 @@ export function useFeatureHost(o: FeatureHostOptions) {
     saveHiddenFeatures(ids);
   }
 
-  // Features in use are started (activate), and stopped when they go out of use or another workspace opens.
-  const activated = new Map<string, (() => void) | void>();
-  const stop = (id: string, fn: (() => void) | void) => {
-    try { fn?.(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
+  // Features in use are started (activate), and stopped when they go out of use or another workspace opens: their
+  // own stop, then every subscription made through the context they were started with (0189).
+  const activated = new Map<string, () => void>();
+  /** Those whose activate threw: not started again (at every change) until they go out of use and come back. */
+  const failedToStart = new Set<string>();
+  const stop = (id: string, fn: () => void) => {
+    try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
   };
   watch(features, (list) => {
     const keep = new Set<string>();
     for (const f of list) {
       if (!f.feature.activate) continue;
-      keep.add(f.feature.id);
-      if (activated.has(f.feature.id)) continue;
+      const id = f.feature.id;
+      keep.add(id);
+      if (activated.has(id) || failedToStart.has(id)) continue;
+      const tracked = trackedContext(f.ctx);
       try {
-        activated.set(f.feature.id, f.feature.activate(f.ctx));
+        const own = f.feature.activate(tracked.ctx);
+        activated.set(id, () => {
+          try {
+            if (typeof own === 'function') own();
+          } finally {
+            tracked.undo();
+          }
+        });
       } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not start`, e);
+        console.error(`[kuraa] the feature ${id} could not start`, e);
+        tracked.undo();
+        failedToStart.add(id);
       }
     }
     for (const [id, fn] of [...activated]) {
@@ -341,10 +375,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
       activated.delete(id);
       stop(id, fn);
     }
+    for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
   }, { immediate: true });
   function dispose() {
+    clearTimeout(retry);
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
+    failedToStart.clear();
   }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
@@ -603,18 +640,34 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return () => {
       const made = list.flatMap((f) => {
         try {
-          return [f.feature.editor!({
+          return [{ id: f.feature.id, editor: f.feature.editor!({
             ...f.ctx, path: at, type, schema: type.schema, readOnly: true, state: null,
             companions: async (suffix) => (await host.companions(at, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
             sourceMap: (d) => sourceMapOf(type, d, type.parse(type.serialize(d))),
             redraw: () => undefined,
-          })];
+          }) }];
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} could not show a past version`, e);
           return [];
         }
       });
-      return { plugins: made.flatMap((e) => e.plugins?.() ?? []), destroy: () => made.forEach((e) => e.destroy?.()) };
+      // Each feature's plugins guarded (0189), and each taken down on its own: one that fails never blanks the version, or keeps another from stopping.
+      const plugins = made.flatMap(({ id, editor }) => {
+        try {
+          return (editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => console.error(`[kuraa] the feature ${id}'s plugin failed (${where}) on a past version`, e)));
+        } catch (e) {
+          console.error(`[kuraa] the feature ${id} has no plugins for a past version`, e);
+          return [];
+        }
+      });
+      const destroy = () => made.forEach(({ id, editor }) => {
+        try {
+          editor.destroy?.();
+        } catch (e) {
+          console.error(`[kuraa] the feature ${id} did not close a past version cleanly`, e);
+        }
+      });
+      return { plugins, destroy };
     };
   }
 
@@ -635,8 +688,15 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const layouts = navFeatures.value.filter((f) => f.feature.layout);
     return layouts.find((f) => f.feature.layout!.id === storedLayout) ?? layouts[0] ?? null;
   });
-  /** No layout gives navigation: the core's own menu at the upper left. */
-  const fallback = computed(() => !layout.value?.feature.layout?.navigation);
+  /** The layout that could not draw itself (its `feature:layout`), if one could not (0189): taken as none. */
+  const layoutFailed = ref<string | null>(null);
+  const layoutKey = (l: ActiveFeature | null) => (l?.feature.layout ? `${l.feature.id}:${l.feature.layout.id}` : '');
+  /** A layout's mount threw: navigation is the core's menu, as with no layout, rather than an empty column. */
+  function layoutCouldNotDraw(key: string) {
+    layoutFailed.value = key;
+  }
+  /** No layout gives navigation (or the one there is could not draw itself): the core's own menu at the upper left. */
+  const fallback = computed(() => !layout.value?.feature.layout?.navigation || layoutFailed.value === layoutKey(layout.value));
   const views = computed(() => (ready.value ? navFeatures.value.flatMap((f) => (f.feature.views ?? []).map((view) => ({ active: f, view }))) : []));
   /** Views of a folder for the main area (0096), by `feature:view`, from the features in use. */
   const folderViews = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.folderViews ?? []).map((view) => ({ active: f, view, key: `${f.feature.id}:${view.id}` }))) : []));
@@ -650,7 +710,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
-    layout, fallback, views, folderViews, pages,
+    layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }
 

@@ -232,8 +232,10 @@ test('New file… from ＋’s menu asks its kind: a document by its title, a te
 
 test('dragging moves files into folders, and folders to the top level', async ({ page }) => {
   const stamp = Date.now().toString(36);
-  const file = `runs/drag-${stamp}.md`;
-  const folder = `runs/drag-${stamp}-dir`;
+  // In a folder of their own, side by side: in runs/, among what other tests leave there, the drag would scroll the
+  // tree between them, and the drop would miss.
+  const file = `drag-${stamp}/drag-${stamp}.md`;
+  const folder = `drag-${stamp}/drag-${stamp}-dir`;
   const call = (path: string, body: object) => fetch(`${E2E.url}${path}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },

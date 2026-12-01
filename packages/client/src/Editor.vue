@@ -36,6 +36,7 @@ import { APP_KEYS, isMac, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
+import { guardPlugin } from './guardPlugin.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -548,13 +549,29 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');
     disposeFeatures = () => {
       featuresHere.value = '';
-      for (const stop of stops) stop();
-      for (const f of featureEditors) f.editor.destroy?.();
+      // A feature that fails to stop never keeps the document from closing (its room, its view) or another feature from stopping.
+      for (const stop of stops) {
+        try {
+          stop();
+        } catch (e) {
+          console.error(`[kuraa] a feature did not stop following ${path}`, e);
+        }
+      }
+      for (const f of featureEditors) {
+        try {
+          f.editor.destroy?.();
+        } catch (e) {
+          console.error(`[kuraa] the feature ${f.id} did not close ${path} cleanly`, e);
+        }
+      }
       featureEditors = [];
     };
     const featurePlugins = featureEditors.flatMap((f) => {
       try {
-        return f.editor.plugins?.() ?? [];
+        // Each guarded (0189): one that throws is said once and does nothing more, the document edited and synced without it.
+        return (f.editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => {
+          console.error(`[kuraa] the feature ${f.id}'s plugin failed (${where}) in ${path}; it is off in this document until it is opened again`, e);
+        }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.id} has no plugins for ${path}`, e);
         return [];

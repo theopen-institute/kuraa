@@ -16,7 +16,7 @@
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
 import { constants } from 'node:fs';
-import { mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
@@ -29,6 +29,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
+import { stable } from './featureFiles.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -152,12 +153,6 @@ type Entry = { on?: boolean } & FeatureSettings;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** JSON with its keys in order, two spaces: every device writes the same bytes. */
-function stable(v: unknown): string {
-  const sort = (x: unknown): unknown => (Array.isArray(x) ? x.map(sort) : isObject(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sort(x[k])])) : x);
-  return `${JSON.stringify(sort(v), null, 2)}\n`;
-}
-
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
   let fh;
@@ -173,6 +168,17 @@ async function readPlain(abs: string, maxBytes = Infinity): Promise<string | nul
     return isUtf8(bytes) ? bytes.toString('utf8') : null;
   } finally {
     await fh.close();
+  }
+}
+
+/** Whether anything is at a path: a file of any kind, a folder, a link. */
+async function present(abs: string): Promise<boolean> {
+  try {
+    await lstat(abs);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT' || (e as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
+    throw e;
   }
 }
 
@@ -311,8 +317,9 @@ export class HostFeatures {
   async refresh(): Promise<void> {
     if (this.closed) return;
     const before = this.entries;
-    this.entries = await this.readEntries();
-    this.recorded = await this.readRecorded();
+    // A file that is not JSON (edited by hand, or merged outside the app with conflict markers) keeps what was last read.
+    this.entries = (await this.readEntries()) ?? this.entries;
+    this.recorded = (await this.readRecorded()) ?? this.recorded;
     this.me = await this.port.person().catch(() => null);
     const wasOn = [...this.open.keys()].join(' ');
     for (const f of this.loaded.values()) {
@@ -339,27 +346,30 @@ export class HostFeatures {
     }
   }
 
-  private async readEntries(): Promise<Record<string, Entry>> {
+  /** What .kuraa/features.json says, by id ({} where there is none); null where it is not JSON, said in the log. */
+  private async readEntries(): Promise<Record<string, Entry> | null> {
     const text = await readPlain(this.port.resolvePath(FEATURES_FILE));
     if (text === null) return {};
     try {
       const v = JSON.parse(text) as unknown;
-      if (!isObject(v)) return {};
+      if (!isObject(v)) throw new Error('not an object');
       return Object.fromEntries(Object.entries(v).filter(([id, e]) => FEATURE_ID.test(id) && isObject(e))) as Record<string, Entry>;
     } catch {
-      this.port.log(`${FEATURES_FILE} is not valid JSON: every feature is off until it is`);
-      return {};
+      this.port.log(`${FEATURES_FILE} is not valid JSON: features stay as they were last read until it is mended`);
+      return null;
     }
   }
 
-  private async readRecorded(): Promise<string[]> {
+  /** The suffixes .kuraa/companions.json records ([] where there is none); null where it is not JSON. */
+  private async readRecorded(): Promise<string[] | null> {
     const text = await readPlain(this.port.resolvePath(COMPANIONS_FILE));
     if (text === null) return [];
     try {
       const v = JSON.parse(text) as { suffixes?: unknown };
       return Array.isArray(v.suffixes) ? v.suffixes.filter((s): s is string => typeof s === 'string' && COMPANION_SUFFIX.test(s)) : [];
     } catch {
-      return [];
+      this.port.log(`${COMPANIONS_FILE} is not valid JSON: the suffixes last read are kept until it is mended`);
+      return null;
     }
   }
 
@@ -374,7 +384,9 @@ export class HostFeatures {
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
+      // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
       const entries = await this.readEntries();
+      if (!entries) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       const was = entries[id] ?? {};
       const settings = change.settings !== undefined ? change.settings : this.settingsOf(was);
       if (!isObject(settings)) throw new HttpError(400, 'Settings are an object');
@@ -385,10 +397,13 @@ export class HostFeatures {
       const next: Entry = { ...settings, ...(on !== byDefault ? { on } : {}) };
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];
+      const recorded = await this.readRecorded();
+      if (!recorded) throw new HttpError(409, `${COMPANIONS_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
+      // Suffixes are only ever added: those recorded, and this feature's once it is on.
+      const suffixes = [...new Set([...recorded, ...(on ? f.companions ?? [] : [])])].sort();
       const paths = [FEATURES_FILE];
       await this.port.writeAtomic(this.port.resolvePath(FEATURES_FILE), stable(entries));
-      const suffixes = [...new Set([...(await this.readRecorded()), ...(on ? f.companions ?? [] : [])])].sort();
-      if (stable({ suffixes }) !== stable({ suffixes: this.recorded })) {
+      if (stable({ suffixes }) !== stable({ suffixes: recorded })) {
         await this.port.writeAtomic(this.port.resolvePath(COMPANIONS_FILE), stable({ suffixes }));
         paths.push(COMPANIONS_FILE);
       }
@@ -674,11 +689,16 @@ export class HostFeatures {
       write: async (path, text, o) => {
         const mine = own(path);
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
-        if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
-        if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
-        if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
+        const check = async () => {
+          if (mine.doc !== null && text !== null && (await readPlain(this.port.resolvePath(mine.doc))) === null) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
+          if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
+          if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
+          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        };
+        await check();
         await this.port.serial(async () => {
+          await check();
           await this.port.requireWritable();
           const abs = this.port.resolvePath(path);
           const before = await readPlain(abs);
@@ -709,12 +729,19 @@ export class HostFeatures {
           if (own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${p}`);
         }
         if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
-        for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
+        const check = async () => {
+          for (const p of [from, to]) if (this.port.roomOpen(p)) throw new HttpError(409, `${p} is open: close it to move it`);
+          for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        };
+        await check();
         await this.port.serial(async () => {
+          await check();
           await this.port.requireWritable();
           const text = await readPlain(this.port.resolvePath(from));
           if (text === null) throw new HttpError(404, `No ${from} to move`);
-          if ((await readPlain(this.port.resolvePath(to))) !== null) throw new HttpError(409, `${to} is there already: ${from} not moved`);
+          // Anything there at all, text or not (a picture, a folder): never written over.
+          if (await present(this.port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
           await this.port.writeAtomic(this.port.resolvePath(to), text);
           await this.removeOwn(from);
           await this.port.commitPaths([from, to], `Move ${from} to ${to}`);

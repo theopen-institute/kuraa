@@ -275,6 +275,31 @@ describe('features', () => {
     expect(((await json('/api/features')).body as S).features.find((f) => f.id === 'marks')).toMatchObject({ on: true });
   });
 
+  it('keeps what .kuraa/features.json said while it is not JSON, and never writes over it then', async () => {
+    type S = { features: { id: string; on: boolean }[] };
+    const marksOn = async () => ((await json('/api/features')).body as S).features.find((f) => f.id === 'marks')!.on;
+    await turn('marks', true);
+    expect(await marksOn()).toBe(true);
+    // A merge made outside the app leaves its markers in it.
+    const broken = '{\n<<<<<<< ours\n  "marks": { "on": true }\n=======\n  "marks": { "on": false }\n>>>>>>> theirs\n}\n';
+    writeFileSync(join(dir, '.kuraa/features.json'), broken);
+    git(dir, 'commit', '-q', '-am', 'A merge made elsewhere');
+    await running.close();
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature] });
+    // Read at start, it is nothing to go on: each feature as it is by default.
+    expect(await marksOn()).toBe(false);
+    // Turning a feature on or off is refused, saying why, and the file (with everyone's choices in it) is left as it is.
+    const r = await turn('search', false);
+    expect(r.status).toBe(409);
+    expect(JSON.stringify(r.body)).toMatch(/not valid JSON/);
+    expect(file('.kuraa/features.json')).toBe(broken);
+    // Mended: read again, and changeable again.
+    writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "marks": {\n    "on": true\n  }\n}\n');
+    git(dir, 'commit', '-q', '-am', 'Mended');
+    await until(marksOn, 15_000, 'the mended file read');
+    expect((await turn('search', false)).status).toBe(200);
+  });
+
   it('is off where the host has it off, whatever the workspace says', async () => {
     await turn('marks', true);
     await running.close();
@@ -451,6 +476,20 @@ describe('features', () => {
     git(dir, 'commit', '-q', '-m', 'Spy again');
     expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
     expect(file('.kuraa/spy.json')).toBe('{"kept": true}\n');
+    // Something there that is not text: not moved over either (0189).
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 0xff]);
+    writeFileSync(join(dir, '.kuraa/spy.json'), bytes);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Bytes');
+    expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
+    expect(readFileSync(join(dir, '.kuraa/spy.json'))).toEqual(bytes);
+    // Open in a room: the room's, never moved from under it (0189).
+    git(dir, 'rm', '-q', '.kuraa/spy.json');
+    git(dir, 'commit', '-q', '-m', 'No bytes');
+    await connect('spy.json');
+    expect(await move('spy.json', '.kuraa/spy.json')).toBe(409);
+    expect(file('spy.json')).toBe('{"again": true}\n');
+    expect(file('.kuraa/spy.json')).toBeNull();
   });
 
   it('writes into your file only what you did: what a sync put in your map is shown, never signed as yours', async () => {

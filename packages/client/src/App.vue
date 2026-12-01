@@ -490,10 +490,21 @@ let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null 
 const layoutMount = computed(() => {
   const key = navLayoutKey.value;
   const l = navLayout.value;
-  if (!key || !l) return null;
+  // One that could not draw itself is none (0189): the core's own menu, not an empty column.
+  if (!key || !l || fh.layoutFailed.value === key) return null;
   if (drawnLayout?.key !== key) {
     const feature = l.feature;
-    drawnLayout = { key, mount: (el: HTMLElement) => feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents)) };
+    drawnLayout = {
+      key,
+      mount: (el: HTMLElement) => {
+        try {
+          return feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents));
+        } catch (e) {
+          fh.layoutCouldNotDraw(key);
+          throw e;
+        }
+      },
+    };
   }
   return drawnLayout.mount;
 });

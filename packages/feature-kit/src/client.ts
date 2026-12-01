@@ -733,6 +733,15 @@ export interface SentComment {
   replies: { by: string; text: string }[];
 }
 
+/** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
+export interface CaptureView {
+  device: { id: string; label: string };
+  id: string;
+  name: string;
+  /** The folders below Kuraa's own on the device it is in. */
+  folder: string[];
+}
+
 /** A mark made on a device on what was sent of a document (0181, step 2). */
 export interface DeviceMark {
   /** Its id, the same on every computer: what an annotation made of it is called. */
@@ -773,6 +782,10 @@ export interface DeviceService {
    * that could not be read, in words.
    */
   marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
+  /** What can be brought in from the devices paired here (0181, step 5: notebooks in the Kuraa folder). Absent in a core from before it. */
+  captures?(): Promise<CaptureView[]>;
+  /** One brought in as a new document in `folder` ('' for the top level): its path. Absent in a core from before it. */
+  take?(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. Absent in a core from before it. */
   onMarks?(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */

@@ -69,6 +69,13 @@ function testDevice(): Device {
           async sent() { return SENT.map((s) => s.item); },
           async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
         },
+        // A notebook in the Kuraa folder, to bring in.
+        captures: {
+          async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
+          async take(_capture, filesDir) {
+            return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
+          },
+        },
         changes(fn) {
           subscriptions++;
           HEARING.add(fn);
@@ -263,6 +270,32 @@ describe('devices on a host', () => {
     // Both hosts stopped listening: the subscription let go.
     await running.close();
     expect(HEARING.size).toBe(0);
+  }, 30_000);
+
+  it('brings a notebook in as a new document, its drawings in its own folder, in one commit, credited', async () => {
+    await start();
+    expect((await api('/api/devices/captures')).status).toBe(200);
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    const listed = await (await api('/api/devices/captures')).json() as { captures: { id: string; name: string; device: { label: string } }[] };
+    expect(listed.captures).toEqual([{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [], device: { id: 'tablet', label: 'Tablet' } }]);
+    const by = { name: 'Ana Lima', email: 'ana@example.org' };
+    const r = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: 'notes', by });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ path: 'notes/field-notebook.md', files: 1 });
+    expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toBe('---\ntitle: "Field Notebook"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
+    expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Bring in Field Notebook from Tablet');
+    expect(git(dir, 'log', '-1', '--format=%b')).toContain('Ana Lima <ana@example.org>');
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['notes/field-notebook.md', 'notes/field-notebook.md.files/page-1-1.svg']);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // Brought in again: another document beside it, never over it.
+    const again = await (await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: 'notes', by })).json() as { path: string };
+    expect(again.path).not.toBe('notes/field-notebook.md');
+    expect(again.path.startsWith('notes/field-notebook')).toBe(true);
+    // One no longer there: said in words.
+    const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-2', folder: '', by });
+    expect(gone.status).toBe(422);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
 
   it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {

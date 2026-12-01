@@ -1,7 +1,8 @@
 # 0201 · Search by properties
 
-**Status: step 1 built** (conditions on header fields, words, title, tags, folder and type; a set's types and
-defaults; the conditions shown as read, and each file's values). Steps 2 to 5 below are proposed.
+**Status: steps 1 and 2 built** (conditions on header fields, words, title, tags, folder and type; a set's types and
+defaults; the conditions shown as read, and each file's values; then the history, and dates as periods). Steps 3 to 5
+below are proposed.
 
 The owner: *"I would like to extend our current search interface to be able to target specific metadata properties
 like word count, date, tags, etc."* Offered conditions typed in the search field, sharing what a set's filters mean
@@ -19,7 +20,8 @@ A condition is `key:value`, at the start of the query or after a space. The valu
 typographic, as a phrase is. Between the colon and the value can come `>`, `>=`, `<` or `<=`. A range is
 `words:1000..5000`. A `-` in front turns the condition round: files without a red label, including those with no label
 at all. Every condition must hold, and words still rank what is left (BM25+, as before). With conditions alone and no
-words, every file they hold for is listed, by path.
+words, every file they hold for is listed, the one changed last first (by the history, below; those it has no history
+for last, by path).
 
 **Only a property's key makes a condition.** `key:` is read as a condition when the key is a built-in, or a header
 field some file in the workspace has, or a property of a set. Anything else stays words, searched for as typed:
@@ -33,7 +35,7 @@ are matched whatever their case.
 | text | holds `x`, whatever its case and accents (`status:draft` finds *First draft*) | numbers in it compared as numbers |
 | a list (tags, keywords) | has `x` as one of its items, whole | — |
 | a number | is `x` | by size |
-| a date | is in that day, month or year (`due:2026-11`) | a month or year taken whole: after November is after its last day |
+| a date | is in the period typed (`due:2026-11`, `modified:7d`) | the period taken whole: after November is after its last day |
 | a checkbox | is checked for `yes`, `true`, `on`, `x`; unchecked for `no`, `false`, `off` | — |
 
 A file without the field matches no condition, except one turned round with `-`. A condition still waiting for its
@@ -53,7 +55,30 @@ panel says to type what comes after the colon.
   (`type:markdown`).
 - `has`: whether a field has a value (`has:synopsis`, `-has:due`).
 
+- `created`, `modified`: when it was made and when last changed, from the history (below).
+- `created-by`, `modified-by`: who made it, and who changed it last; `by`: anyone who has changed it.
+
 A header field named like a built-in is reached as `header.<key>`: `header.words:many`.
+
+**A typed date is a period**, its first and last days here (not in UTC): a day (`2026-11-20`), a month (`2026-11`), a
+year (`2026`); `today`, `yesterday`; `this-week` and `last-week` (from Monday), `this-month`, `last-month`,
+`this-year`, `last-year`; or up to today from some days, weeks, months or years ago: `7d`, `2w`, `3m`, `1y`. So
+`modified:7d` is changed in the last seven days, `created:<1y` made more than a year ago, and `due:>=this-month` due
+this month or later. The words for periods are English, like the keys; the dates themselves are written as ISO 8601
+writes them, in every language.
+
+**The history** is read as a set's columns from it are ([0166](0166-a-sets-columns-from-history.md)): through
+`historiesFrom` and `withEdited`, now in `@kuraa/sets/contract`. Merges are left out and renames followed, and a commit
+credits its co-authors (an automatic save names whoever changed its documents) before its author. What is open and not
+committed yet counts as changed now, by those changing it. `historiesFrom` gains `people`: everyone credited with any
+change, newest first, for `by:`; a set's list does not ask for it. A set's names for these, `file.created`,
+`file.modified`, `file.created-by` and `file.modified-by`, are taken as Search's.
+
+The history is read only for a search that needs it: one with a condition on it, or conditions alone (to put the
+newest first). What each commit changed is kept in memory, since a commit never changes. The list of commits is asked
+again at most every five seconds, as a search is asked at each pause in typing, and at once after a merge, a branch
+switched or git run outside the app. A file never committed has no history: it matches no condition on it but one
+turned round. If the history cannot be read, the search goes on without it, and conditions on it find nothing.
 
 **A document in a set is searched as its list shows it.** It gets its set's property types (a set's number is compared
 as a number however the header writes it) and its defaults, which are taken, never written (0142): `priority:2` finds
@@ -81,8 +106,8 @@ round, or for its place or type, which are shown already. The hint while the fie
 
 ## Not yet
 
-2. **History**: `created:`, `modified:`, `by:`, from the history as a set's columns are (0166), worked out only for a
-   query that uses them; relative dates (`modified:<7d`). With them, conditions alone list the newest change first.
+(Step 2, the history and dates as periods, is built: above.)
+
 3. **Suggestions in the field**: keys as one is typed, with how many documents have each, and after `tag:` or
    `status:` the values in use. Chips in the field itself, and a **Filter** button that writes conditions as a set's
    does. The field is the core's (0156), so this needs an addition to `FeatureSearchContext`.

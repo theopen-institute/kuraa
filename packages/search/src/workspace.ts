@@ -6,13 +6,13 @@
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
 // With each file, what it is searched by beside its words (0201): its facts (./properties.ts), kept with it.
 import { createHash } from 'node:crypto';
-import type { FeatureContext, Json } from '@kuraa/feature-kit/host';
+import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
 import { proseWords } from '@kuraa/kernel';
-import { readSet, setFolder, type Property } from '@kuraa/sets/contract';
+import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';
-import { holds, plainFields, shownValues, takeConditions, type Facts } from './properties.js';
+import { holds, needsHistory, plainFields, shownValues, takeConditions, type Facts } from './properties.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
@@ -44,6 +44,9 @@ interface Kept {
 const hashOf = (text: string) => createHash('sha1').update(text).digest('base64');
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+
+/** The history's commits are asked for again at most this often: a search asks at each pause in typing (0201). */
+const LOG_FOR_MS = 5000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
 const CHUNK = 4000;
@@ -102,6 +105,9 @@ export class WorkspaceIndex {
   private readonly langs = new Map<string, number>();
   /** How many files have each header field, by its key in lower case: the keys a condition may be on (0201). */
   private readonly keys = new Map<string, number>();
+  /** The history's commits, newest first, as last asked (and when), and what each changed (a commit never changes). */
+  private log: { at: number; commits: HistoryCommit[] } | null = null;
+  private readonly commitChanges = new Map<string, FileChange[]>();
   /** Files that may have changed since they were indexed; or any of them may have (`everything`). */
   private readonly stale = new Set<string>();
   private everything = false;
@@ -132,6 +138,8 @@ export class WorkspaceIndex {
   changed(paths: readonly string[], everything = false): void {
     for (const p of paths) this.stale.add(p);
     if (everything) this.everything = true;
+    // A merge, a branch switched, git run outside the app: the history may be another.
+    this.log = null;
   }
 
   /** Build the index if it is not built yet. */
@@ -157,17 +165,28 @@ export class WorkspaceIndex {
     const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()));
     const query = parseQuery(rest, [...this.langs.keys()]);
     const setOf = (path: string, facts: Facts) => (facts.fields ? (sets.get(folderOf(path)) ?? null) : null);
+    const today = new Date();
+    // Each file's history, where a condition is on it.
+    let histories = needsHistory(conditions) ? await this.histories([...this.entries.keys()]) : null;
+    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null });
     const kept = (id: number) => {
       const path = this.paths.get(id)!;
-      const facts = this.entries.get(path)!.facts;
-      return conditions.every((c) => holds({ path, ...facts }, c, setOf(path, facts)));
+      const f = fact(path);
+      return conditions.every((c) => holds(f, c, setOf(path, f), today));
     };
     let hits = query.clauses.length
       ? this.words.search(query.clauses)
       : [...this.paths.keys()].sort((a, b) => this.paths.get(a)!.localeCompare(this.paths.get(b)!)).map((id) => ({ id, score: 0, matched: [] as Set<string>[] }));
     if (conditions.length) hits = hits.filter((h) => kept(h.id));
     // Conditions alone, every one still waiting for its value: nothing is asked for yet.
-    if (!query.clauses.length && !query.phrases.length && conditions.every((c) => !c.value)) hits = [];
+    const alone = !query.clauses.length && !query.phrases.length;
+    if (alone && conditions.every((c) => !c.value)) hits = [];
+    // Conditions alone, nothing to rank them by: the file changed last first (those with no history last, by path).
+    if (alone && hits.length) {
+      histories ??= await this.histories(hits.map((h) => this.paths.get(h.id)!));
+      const when = (id: number) => histories?.get(this.paths.get(id)!)?.modified?.date ?? '';
+      hits = hits.map((h) => ({ h, at: when(h.id) })).sort((a, b) => (a.at === b.at ? 0 : !a.at ? 1 : !b.at ? -1 : a.at < b.at ? 1 : -1)).map((x) => x.h);
+    }
     // Without phrases, every file found is listed: those before the page need not be read.
     const total = query.phrases.length ? null : hits.length;
     let skip = from;
@@ -205,12 +224,32 @@ export class WorkspaceIndex {
         });
         const whole = terms.size ? findWords(got.text, this.entries.get(path)?.lang ?? null, terms, marks) : true;
         const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES);
-        const facts = this.entries.get(path)!.facts;
-        const values = shownValues({ path, ...facts }, conditions, setOf(path, facts));
+        const f = fact(path);
+        const values = shownValues(f, conditions, setOf(path, f));
         files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole, ...(values.length ? { values } : {}) });
       }
     }
     return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}) };
+  }
+
+  /**
+   * Files' histories (0166, read as a set's columns from it are): when each was made and last changed, by whom, and
+   * everyone who changed it; what is open and not committed yet as changed now. None where the history cannot be read.
+   */
+  private async histories(paths: readonly string[]): Promise<Map<string, FileHistory> | null> {
+    try {
+      if (!this.log || Date.now() - this.log.at > LOG_FOR_MS) this.log = { at: Date.now(), commits: await this.ctx.history.log({ merges: false }) };
+      const commits = this.log.commits;
+      const todo = commits.map((c) => c.id).filter((id) => !this.commitChanges.has(id));
+      if (todo.length) {
+        const asked = await this.ctx.history.changes(todo);
+        for (const id of todo) this.commitChanges.set(id, asked[id] ?? []);
+      }
+      return withEdited(historiesFrom(paths, commits, (id) => this.commitChanges.get(id) ?? [], { people: true }), await this.ctx.edited());
+    } catch (e) {
+      this.ctx.log(`could not read the history: ${(e as Error).message}`);
+      return null;
+    }
   }
 
   /**

@@ -178,6 +178,31 @@ describe('search', () => {
     expect(paths(await search('status:', true))).toEqual(['harbour.md']);
   });
 
+  it('narrows by the history (0201): when made and last changed, by whom; conditions alone, the last changed first', async () => {
+    const commitAs = (who: string, date: string, file: string, text: string) => {
+      writeFileSync(join(dir, file), text);
+      git(dir, 'add', file);
+      execFileSync('git', ['commit', '-q', '-m', `${file} by ${who}`], { cwd: dir, env: { ...process.env, GIT_AUTHOR_NAME: who, GIT_AUTHOR_EMAIL: `${who.toLowerCase()}@example.org`, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    };
+    commitAs('Ana', '2001-01-05T12:00:00Z', 'a.md', '---\ntitle: A\nkeywords: [shore]\n---\n\nFirst.\n');
+    commitAs('Bo', '2001-11-28T12:00:00Z', 'b.md', '---\ntitle: B\nkeywords: [shore]\n---\n\nSecond.\n');
+    commitAs('Cy', '2001-12-03T12:00:00Z', 'a.md', '---\ntitle: A\nkeywords: [shore]\n---\n\nFirst, again.\n');
+    // The last changed first: a (Cy, December) before b (Bo, November).
+    expect(paths(await search('tag:shore'))).toEqual(['a.md', 'b.md']);
+    expect(paths(await search('tag:shore created:2001-11'))).toEqual(['b.md']);
+    expect(paths(await search('modified:2001-12'))).toEqual(['a.md']);
+    expect(paths(await search('created:<2001-02'))).toEqual(['a.md']);
+    expect(paths(await search('by:ana')).sort()).toEqual(['a.md']);
+    expect(paths(await search('tag:shore -by:cy'))).toEqual(['b.md']);
+    expect(paths(await search('modified-by:cy created-by:ana'))).toEqual(['a.md']);
+    const r = await search('second modified:2001');
+    expect(r.files.map((f) => [f.path, f.values])).toEqual([['b.md', [{ key: 'modified', value: '2001-11-28' }]]]);
+    // Never committed: no history, so not found by it.
+    writeFileSync(join(dir, 'c.md'), '---\ntitle: C\nkeywords: [shore]\n---\n\nThird.\n');
+    expect(paths(await search('tag:shore'))).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(paths(await search('tag:shore modified:2001')).sort()).toEqual(['a.md', 'b.md']);
+  });
+
   it('finds what is being typed in an open document before it reaches the file', async () => {
     const { room } = (await (await api('/api/rooms?path=notes.md')).json()) as { room: string };
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ADA, schema: pandocMarkdown.schema });

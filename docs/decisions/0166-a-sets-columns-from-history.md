@@ -1,5 +1,7 @@
 # 0166 · A set's columns from each document's history
 
+*Since [0201](0201-search-by-properties.md):* `historiesFrom` and `withEdited` are in `@kuraa/sets/contract`, for Search's `created:`, `modified:` and `by:`; `historiesFrom` also lists everyone credited with any change (`people`) where asked, which a set's list does not ask.
+
 > Adds to [0142](0142-document-sets.md) (document sets) and [0144](0144-a-sets-title-among-its-columns.md)
 > (the title among the columns): columns that are no header field, but each document's own, as its
 > title is.

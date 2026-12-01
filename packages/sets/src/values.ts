@@ -16,6 +16,8 @@ export interface Stamp {
 export interface FileHistory {
   created: Stamp | null;
   modified: Stamp | null;
+  /** Everyone credited with any change of it, newest first: where it was asked for (Search's `by:`, 0201). */
+  people?: string[];
 }
 
 /** A document of a set, as the list shows it: its own title and text, and its header's fields as YAML has them. */

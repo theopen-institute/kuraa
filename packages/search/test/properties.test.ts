@@ -1,7 +1,7 @@
 // Searching by a document's properties (0201): conditions read from a query, and whether a file's facts hold to them.
 import { describe, expect, it } from 'vitest';
 import type { Property } from '@kuraa/sets/contract';
-import { holds, plainFields, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
+import { holds, needsHistory, period, plainFields, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
 
 const known = (key: string) => ['status', 'due', 'label', 'keywords', 'done', 'words', 'Priority'].includes(key);
 const take = (q: string) => takeConditions(q, known);
@@ -128,6 +128,78 @@ describe('whether a file holds to them', () => {
     // Without the field, the set's default.
     expect(is('Priority:2', fact({ fields: {} }), set)).toBe(true);
     expect(is('Priority:2', fact({ fields: {} }), null)).toBe(false);
+  });
+});
+
+// Tuesday 1 December 2026, here.
+const TODAY = new Date(2026, 11, 1, 15, 0);
+/** A moment of that day, here, in UTC as the history keeps it. */
+const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12, 0).toISOString();
+const withHistory = fact({
+  history: {
+    created: { date: at(2026, 3, 2), by: ['Ana'] },
+    modified: { date: at(2026, 11, 28), by: ['Bo Lind'] },
+    people: ['Bo Lind', 'Ana'],
+  },
+});
+const when = (q: string, f: Fact = withHistory) => take(q).conditions.every((c) => holds(f, c, null, TODAY));
+
+describe('dates as periods, and the history (0201, step 2)', () => {
+  it('takes a typed date as the days it stands for', () => {
+    expect(period('2026-11-20', TODAY)).toEqual(['2026-11-20', '2026-11-20']);
+    expect(period('2026-02', TODAY)).toEqual(['2026-02-01', '2026-02-28']);
+    expect(period('2024-02', TODAY)).toEqual(['2024-02-01', '2024-02-29']);
+    expect(period('2026', TODAY)).toEqual(['2026-01-01', '2026-12-31']);
+    expect(period('today', TODAY)).toEqual(['2026-12-01', '2026-12-01']);
+    expect(period('Yesterday', TODAY)).toEqual(['2026-11-30', '2026-11-30']);
+    // Weeks from Monday.
+    expect(period('this-week', TODAY)).toEqual(['2026-11-30', '2026-12-06']);
+    expect(period('last-week', TODAY)).toEqual(['2026-11-23', '2026-11-29']);
+    expect(period('last-month', TODAY)).toEqual(['2026-11-01', '2026-11-30']);
+    expect(period('this-year', TODAY)).toEqual(['2026-01-01', '2026-12-31']);
+    expect(period('7d', TODAY)).toEqual(['2026-11-24', '2026-12-01']);
+    expect(period('2w', TODAY)).toEqual(['2026-11-17', '2026-12-01']);
+    expect(period('3m', TODAY)).toEqual(['2026-09-01', '2026-12-01']);
+    expect(period('1y', TODAY)).toEqual(['2025-12-01', '2026-12-01']);
+    expect(period('draft', TODAY)).toBeNull();
+  });
+
+  it('finds by when a file was made and last changed, a period taken whole', () => {
+    expect(when('modified:7d')).toBe(true);
+    expect(when('modified:last-week')).toBe(true);
+    expect(when('modified:this-week')).toBe(false);
+    expect(when('modified:2026-11')).toBe(true);
+    expect(when('created:<7d')).toBe(true);
+    expect(when('created:<2026-03')).toBe(false);
+    expect(when('created:2026-03..2026-04')).toBe(true);
+    expect(when('modified:>=last-month')).toBe(true);
+    // A set's name for the column.
+    expect(when('file.modified:2026-11-28')).toBe(true);
+    // Never committed: no history, so nothing but what is turned round.
+    expect(when('modified:2026', fact())).toBe(false);
+    expect(when('-modified:2026', fact())).toBe(true);
+    expect(when('has:modified', fact())).toBe(false);
+  });
+
+  it('finds by who made it, last changed it, or changed it at all', () => {
+    expect(when('by:ana')).toBe(true);
+    expect(when('by:lind')).toBe(true);
+    expect(when('created-by:bo')).toBe(false);
+    expect(when('modified-by:"bo lind"')).toBe(true);
+  });
+
+  it('says which conditions need the history', () => {
+    expect(needsHistory(take('tag:x words:>3').conditions)).toBe(false);
+    expect(needsHistory(take('modified:7d').conditions)).toBe(true);
+    expect(needsHistory(take('-has:created').conditions)).toBe(true);
+    expect(needsHistory(take('file.created-by:ana').conditions)).toBe(true);
+  });
+
+  it('shows a moment from the history as its day', () => {
+    expect(shownValues(withHistory, take('modified:7d by:ana').conditions, null)).toEqual([
+      { key: 'modified', value: '2026-11-28' },
+      { key: 'by', value: 'Bo Lind, Ana' },
+    ]);
   });
 });
 

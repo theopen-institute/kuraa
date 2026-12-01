@@ -1,7 +1,7 @@
 // Documents linked to what was made on a device (decision 0191): a notebook in
 // the Kuraa folder of a reMarkable, brought in as a document whose header names
 // it (`kuraa-<device>-notebook: <id>`, `kuraa-remarkable-notebook`; without
-// `kuraa-` before 0203) and who linked it, and
+// `kuraa-` before 0207) and who linked it, and
 // kept in step from the device, one way. A device takes no changes back to a
 // notebook (0181: a notebook's text written so the tablet accepts it is not
 // built), so the document is the notebook's: read only in Kuraa, its body and
@@ -31,7 +31,7 @@ import { bringIn, nameable, personDevices } from './devices.js';
 import type { PresenceUser } from '@kuraa/session/server';
 import { addLinkKind, byView, linkedBy, linkerFields, linkerOf, UNLINKED, whose, type Linker, type OutsideLinkView } from './outside-links.js';
 
-/** The header field naming a device's notebook a document is linked to (0203: Kuraa's own). */
+/** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
 /** How often linked notebooks are looked at while the host runs (and a moment after the device says it changed). */
 export const NOTEBOOK_SYNC_MS = 120_000;
@@ -67,7 +67,7 @@ async function writeStore(host: Host, links: Record<string, Kept>): Promise<void
 
 interface Linked {
   path: string;
-  /** The header field naming the notebook, as the document has it (by its name now, or before 0203). */
+  /** The header field naming the notebook, as the document has it (by its name now, or before 0207). */
   field: string;
   device: Device;
   id: string;

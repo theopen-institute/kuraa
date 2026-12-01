@@ -39,7 +39,7 @@ export function withHeaderFields(text: string, fields: Record<string, unknown>):
   if (parsed.contents !== null && !isMap(parsed.contents)) throw new Error('The document’s header is not a set of fields');
   const doc = parsed.contents ? parsed : new Document({});
   const gone = (value: unknown) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
-  // A field Kuraa keeps for itself written by its name now, its name before 0203 taken away (`writingFields`): renamed
+  // A field Kuraa keeps for itself written by its name now, its name before 0207 taken away (`writingFields`): renamed
   // where it is, so the header reads as it did.
   const done = new Set<string>();
   for (const [key, value] of Object.entries(fields)) {

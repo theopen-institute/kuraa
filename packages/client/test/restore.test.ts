@@ -22,7 +22,7 @@ describe('a past version restored', () => {
     expect(restored).toContain('Rain.\n');
   });
 
-  it('reads the id by its name before 0203 too, and keeps it by its name now', () => {
+  it('reads the id by its name before 0207 too, and keeps it by its name now', () => {
     const old = (id: string) => `---\ntitle: Storm\ndocument-id: ${id}\n---\n\nRain.\n`;
     // The version's, by the name before, another: the document's now, by the name now, in its place.
     expect(keepingFields(md, old('zz99yy88'), NOW, keep)).toBe('---\ntitle: Storm\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');

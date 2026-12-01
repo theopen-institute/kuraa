@@ -41,7 +41,7 @@ local function header(file)
   f:close()
   local yaml = text:match('^%-%-%-[ \\t]*\\r?\\n(.-)\\r?\\n[%-%.][%-%.][%-%.]')
   if not yaml then return nil end
-  -- The id by its field's name now (kuraa-document-id), else by its name before decision 0203 (document-id).
+  -- The id by its field's name now (kuraa-document-id), else by its name before decision 0207 (document-id).
   local id, former, title
   for line in (yaml .. '\\n'):gmatch('([^\\r\\n]*)\\r?\\n') do
     id = id or line:match('^kuraa%-document%-id:%s*["\\']?([%w_%-]+)["\\']?%s*$')

@@ -95,7 +95,7 @@ export async function planVault(input: PlanInput, newId: () => string = newDocum
     }
     for (const p of paths.filter((x) => dirName(x) === dir).sort(byName)) {
       if (isNote(p)) {
-        // An id the note had (by the field's name now, or before 0203) is given way to the one it is given here.
+        // An id the note had (by the field's name now, or before 0207) is given way to the one it is given here.
         const { title: _title, [ID_FIELD]: _id, [formerFieldName(ID_FIELD) ?? ID_FIELD]: _former, ...fields } = read.get(p)!.fields;
         const mine = media.get(p);
         out.push({

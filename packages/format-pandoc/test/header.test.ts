@@ -16,7 +16,7 @@ describe('header fields set in a document’s text', () => {
     expect(withHeaderFields('---\nlabel: Scene\n---\n\nJust text.\n', { label: '' })).toBe('Just text.\n');
   });
 
-  it("renames a field Kuraa keeps for itself where it is, written by its name now (0203)", () => {
+  it("renames a field Kuraa keeps for itself where it is, written by its name now (0207)", () => {
     const doc = '---\ntitle: The Storm\ndocument-id: k7f3q2ab # its id\nstatus: Draft\n---\n\nRain.\n';
     expect(withHeaderFields(doc, { 'document-id': null, 'kuraa-document-id': 'zz99yy88' })).toBe('---\ntitle: The Storm\nkuraa-document-id: zz99yy88\nstatus: Draft\n---\n\nRain.\n');
     // Where the header has it by its name now already, that is set and the name before taken away.

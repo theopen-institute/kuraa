@@ -526,6 +526,12 @@ importers:
 
   packages/editor-kit:
     devDependencies:
+      '@kuraa/format-text':
+        specifier: workspace:*
+        version: link:../format-text
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -847,12 +853,18 @@ importers:
       '@hyperswarm/secret-stream':
         specifier: ^6.9.2
         version: 6.9.2(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa/features':
         specifier: workspace:*
         version: link:../features
+      '@kuraa/format-text':
+        specifier: workspace:*
+        version: link:../format-text
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../formats
@@ -962,9 +974,6 @@ importers:
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
@@ -1258,6 +1267,12 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/sets':
+        specifier: workspace:*
+        version: link:../sets
       '@orama/stemmers':
         specifier: ^3.1.18
         version: 3.1.18

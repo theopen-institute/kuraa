@@ -27,7 +27,7 @@ export type ColumnType = 'checkbox' | 'number' | 'date' | 'select' | 'tags' | 't
 
 /**
  * Header fields a property may not be written as: the document's own, and fields other parts of Kuraa read (its own,
- * 0203, by their names before too; and any beginning `kuraa-`).
+ * 0207, by their names before too; and any beginning `kuraa-`).
  */
 const RESERVED = new Set(['title', 'body', 'bibliography', 'references', 'lang', 'synopsis', 'label', 'keywords', ...['document-id', 'zotero-note', 'linked-by', 'linked-by-id'].flatMap((f) => fieldNames(kuraaField(f)))]);
 

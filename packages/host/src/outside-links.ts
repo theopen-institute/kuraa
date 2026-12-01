@@ -5,7 +5,7 @@
 // in, a mark kept) is the workspace's own from then on. A link is a document
 // whose header names what it is linked to (`kuraa-zotero-note`,
 // `kuraa-remarkable-notebook`) and who linked it (`kuraa-linked-by`,
-// `kuraa-linked-by-id`; each without `kuraa-` before 0203), kept in step with
+// `kuraa-linked-by-id`; each without `kuraa-` before 0207), kept in step with
 // its source by that person's Kuraa alone: both ways where the source takes changes (a
 // Zotero note), from there only where it cannot (a notebook, read only here).
 //
@@ -21,7 +21,7 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 
-/** The header fields naming who linked a document: their name, and their identity's ID where they have one (0203: Kuraa's own). */
+/** The header fields naming who linked a document: their name, and their identity's ID where they have one (0207: Kuraa's own). */
 export const LINKED_BY = 'kuraa-linked-by';
 export const LINKED_BY_ID = 'kuraa-linked-by-id';
 
@@ -82,7 +82,7 @@ export function linkerFields(me: string | null, by: { name: string } | null | un
   return { ...(name ? { [LINKED_BY]: name } : {}), ...(id ? { [LINKED_BY_ID]: id } : {}) };
 }
 
-/** The fields taken away with a link (by their names now and before 0203). */
+/** The fields taken away with a link (by their names now and before 0207). */
 export const UNLINKED = writingFields({ [LINKED_BY]: null, [LINKED_BY_ID]: null });
 
 /**
@@ -127,7 +127,7 @@ export async function linkedBy(host: Host, fields: (name: string) => boolean): P
       headers.set(key, (have = { stamp, fields: fieldsRead }));
     }
     if (!have.fields) continue;
-    // A field by its name now before one by its name before 0203.
+    // A field by its name now before one by its name before 0207.
     const entries = Object.entries(have.fields).sort(([a], [b]) => Number(b.startsWith(KURAA_FIELD_PREFIX)) - Number(a.startsWith(KURAA_FIELD_PREFIX)));
     for (const [field, value] of entries) {
       if (!fields(field) || typeof value !== 'string' || !value.trim()) continue;

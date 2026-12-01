@@ -132,6 +132,9 @@ const host = run('host', bin('tsx'), [
   ...(values['allow-network'] ? ['--allow-network'] : []),
 ], {
   KURAA_TOKEN: token,
+  // Your settings' workspace (0205) is the desktop app's to keep, with your real identity: not every dev server's,
+  // restarted at each change. KURAA_YOU=on pnpm dev keeps it here.
+  KURAA_YOU: process.env.KURAA_YOU ?? 'off',
   // Called <computer>-dev to other devices, not by the computer's name as the desktop app on it is.
   // A device given a name (renamed in the Devices section, or kuraa-host name) keeps it.
   KURAA_DEVICE_NAME: process.env.KURAA_DEVICE_NAME || `${hostname().replace(/\.local$/, '')}-dev`,

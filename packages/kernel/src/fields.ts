@@ -1,7 +1,7 @@
-// The header fields Kuraa keeps for itself (decision 0203): a document's id, who
+// The header fields Kuraa keeps for itself (decision 0207): a document's id, who
 // linked it, what outside it is linked to. They are named with `kuraa-`
 // (`kuraa-document-id`), so that no other tool's field, a template's variable or
-// a person's own field meets them. Before 0203 they were named without it
+// a person's own field meets them. Before 0207 they were named without it
 // (`document-id`): a field is still read by that name where a header has none by
 // its name now, and the old name is taken out whenever the field is written.
 //
@@ -13,21 +13,21 @@
 /** What the names of the header fields Kuraa keeps for itself begin with. */
 export const KURAA_FIELD_PREFIX = 'kuraa-';
 
-/** A field Kuraa keeps for itself, by its name before 0203 (`document-id`): its name now (`kuraa-document-id`). */
+/** A field Kuraa keeps for itself, by its name before 0207 (`document-id`): its name now (`kuraa-document-id`). */
 export const kuraaField = (name: string): string => `${KURAA_FIELD_PREFIX}${name}`;
 
-/** The name a field Kuraa keeps for itself had before 0203 (`kuraa-document-id` → `document-id`); null for any other field. */
+/** The name a field Kuraa keeps for itself had before 0207 (`kuraa-document-id` → `document-id`); null for any other field. */
 export function formerFieldName(field: string): string | null {
   return field.startsWith(KURAA_FIELD_PREFIX) && field.length > KURAA_FIELD_PREFIX.length ? field.slice(KURAA_FIELD_PREFIX.length) : null;
 }
 
-/** Each name a field has had: its name now, then its name before 0203, where it had another. */
+/** Each name a field has had: its name now, then its name before 0207, where it had another. */
 export function fieldNames(field: string): string[] {
   const former = formerFieldName(field);
   return former ? [field, former] : [field];
 }
 
-/** A field's value in a header's fields: by its name now, else by its name before 0203; undefined where it has neither. */
+/** A field's value in a header's fields: by its name now, else by its name before 0207; undefined where it has neither. */
 export function fieldIn(fields: Record<string, unknown> | null | undefined, field: string): unknown {
   const now = fields?.[field];
   if (now !== undefined && now !== null) return now;
@@ -37,7 +37,7 @@ export function fieldIn(fields: Record<string, unknown> | null | undefined, fiel
 
 /**
  * Fields to write into a header (null takes one away), each by its name now: a field Kuraa keeps for itself has its
- * name before 0203 taken away with it, so a header holds it once, by the name now.
+ * name before 0207 taken away with it, so a header holds it once, by the name now.
  */
 export function writingFields<V>(fields: Record<string, V>): Record<string, V | null> {
   const out: Record<string, V | null> = {};

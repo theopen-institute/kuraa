@@ -1,4 +1,4 @@
-# 0203 · Metadata across formats, and Kuraa's own fields named `kuraa-`
+# 0207 · Metadata across formats, and Kuraa's own fields named `kuraa-`
 
 **Status: step 1 built.** Kuraa's own header fields are named with `kuraa-`. The old names are still read,
 and are replaced whenever Kuraa writes the field. Where a format with no YAML header keeps its fields, and the
@@ -93,7 +93,7 @@ Kuraa's fields would be one field, so two people changing different ones at once
   `fieldIn(fields, field)` reads it by its name now, else by its name before; `writingFields(fields)` writes
   each by its name now and takes the old name away; `fieldNames(field)` gives both names.
 - **Read by either name, indefinitely.** A header with the field by its name now is read by that. Without it,
-  the field is read by its name before. Every document written before 0203 keeps working as it was.
+  the field is read by its name before. Every document written before 0207 keeps working as it was.
 - **Written by the name now, the old name taken away**, whenever Kuraa writes the field: an id given to a copy
   or a document linked to, a link made, taken over or unlinked. Pandoc's header renames the field where it is,
   so the header reads as it did, with one line changed. Nothing is renamed for its own sake: no commit no one
@@ -107,7 +107,7 @@ Kuraa's fields would be one field, so two people changing different ones at once
 
 ## Compatibility
 
-This changes the files a workspace keeps, and **a Kuraa from before 0203 cannot read what this one writes.** It
+This changes the files a workspace keeps, and **a Kuraa from before 0207 cannot read what this one writes.** It
 does not see `kuraa-document-id`, so to it a document made or copied by a newer Kuraa has no id. If it links to
 that document, it gives it a `document-id` of its own. The newer Kuraa reads the name now first, so the older
 one's links to that document do not resolve on the newer. A link made by a newer Kuraa is not seen by an older

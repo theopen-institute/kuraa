@@ -74,9 +74,9 @@ everyone's files; what you do is written to yours.
 
 ## Not decided
 
-- **Others' annotations as they are made.** They come by git, and are shown when the file list is told the
-  workspace's files changed (`onFilesChange`): with no document open, that is
-  [0198](0198-pdfs-a-format-shown-as-it-is.md)'s first *Not decided*, being taken up apart.
+- ~~**Others' annotations as they are made.**~~ They come by git, and are read again when the file list is told
+  the workspace's files changed (`onFilesChange`), which the change feed ([0204](0204-a-change-feed-for-every-page.md))
+  now does whatever the page shows.
 - **A PDF's comments in the Comments panel**, which lists the open document's. Recent comments in every document
   lists them already (with their quotes).
 - **Comments' Markdown**: shown as typed, as the inline thread shows it.

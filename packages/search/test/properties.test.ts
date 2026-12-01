@@ -1,0 +1,219 @@
+// Searching by a document's properties (0203): conditions read from a query, and whether a file's facts hold to them.
+import { describe, expect, it } from 'vitest';
+import type { Property } from '@kuraa/sets/contract';
+import { holds, needsHistory, period, plainFields, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
+
+const known = (key: string) => ['status', 'due', 'label', 'keywords', 'done', 'words', 'Priority'].includes(key);
+const take = (q: string) => takeConditions(q, known);
+const one = (q: string): Condition => take(q).conditions[0]!;
+
+const fact = (over: Partial<Fact> = {}): Fact => ({
+  path: 'Draft/Chapters/harbour.md',
+  fields: { title: 'The harbour', status: 'First draft', label: 'Chapter', keywords: ['harbour', 'Night'], due: '2026-11-20', done: false, words: 'header words' },
+  words: 2340,
+  title: 'The harbour',
+  type: 'pandoc-markdown',
+  typeLabel: 'Pandoc Markdown',
+  ...over,
+});
+const is = (q: string, f: Fact = fact(), set: Property[] | null = null) => take(q).conditions.every((c) => holds(f, c, set));
+
+describe('conditions in a query', () => {
+  it('takes out conditions on built-ins and known fields, leaving the words', () => {
+    const { conditions, rest } = take('tide words:>2000 tag:harbour status:"first draft" -label:red kelp');
+    expect(conditions).toEqual([
+      { key: 'words', op: '>', value: '2000', not: false },
+      { key: 'tag', op: ':', value: 'harbour', not: false },
+      { key: 'status', op: ':', value: 'first draft', not: false },
+      { key: 'label', op: ':', value: 'red', not: true },
+    ]);
+    expect(rest.split(/\s+/).filter(Boolean)).toEqual(['tide', 'kelp']);
+  });
+
+  it('leaves as words what only looks like a condition', () => {
+    expect(take('at 10:30 note: x http://example.org').conditions).toEqual([]);
+    expect(take('Words:>10').conditions[0]).toMatchObject({ key: 'words' });
+  });
+
+  it('reads ranges, comparisons, typographic quotes, a header field named as a built-in, and one being typed', () => {
+    expect(one('words:1000..5000')).toEqual({ key: 'words', op: ':', value: '1000', to: '5000', not: false });
+    expect(one('due:<=2026-12')).toMatchObject({ op: '<=', value: '2026-12' });
+    expect(one('status:“final draft”')).toMatchObject({ value: 'final draft' });
+    expect(one('status:"final dr')).toMatchObject({ value: 'final dr' });
+    expect(one('header.words:many')).toMatchObject({ key: 'header.words', value: 'many' });
+    expect(one('status:')).toMatchObject({ key: 'status', value: '' });
+  });
+
+  it('ends the words being typed where a condition is', () => {
+    expect(take('tide status:draft').rest.endsWith(' ')).toBe(true);
+  });
+});
+
+describe('whether a file holds to them', () => {
+  it('compares words as numbers, by order and in a range', () => {
+    expect(is('words:>2000')).toBe(true);
+    expect(is('words:<2000')).toBe(false);
+    expect(is('words:2340')).toBe(true);
+    expect(is('words:2000..3000')).toBe(true);
+    expect(is('words:3000..4000')).toBe(false);
+    // A file without prose has no words.
+    expect(is('words:>0', fact({ words: null }))).toBe(false);
+  });
+
+  it('finds text inside a field, whatever its case and accents', () => {
+    expect(is('status:draft')).toBe(true);
+    expect(is('status:"FIRST DRAFT"')).toBe(true);
+    expect(is('status:final')).toBe(false);
+    expect(is('label:chápter')).toBe(true);
+  });
+
+  it('finds a tag whole, among keywords and tags', () => {
+    expect(is('tag:night')).toBe(true);
+    expect(is('tag:nigh')).toBe(false);
+    expect(is('tag:x', fact({ fields: { tags: 'x, y' } }))).toBe(true);
+    expect(is('keywords:harbour')).toBe(true);
+  });
+
+  it('compares dates by the day, a month or a year as a whole', () => {
+    expect(is('due:2026-11')).toBe(true);
+    expect(is('due:2026')).toBe(true);
+    expect(is('due:2026-11-20')).toBe(true);
+    expect(is('due:<2026-12')).toBe(true);
+    // After November is after its last day; before it, before its first.
+    expect(is('due:>2026-11')).toBe(false);
+    expect(is('due:<2026-11')).toBe(false);
+    expect(is('due:>=2026-11')).toBe(true);
+    expect(is('due:2026-11-01..2026-11-30')).toBe(true);
+  });
+
+  it('takes a checkbox by yes or no', () => {
+    expect(is('done:no')).toBe(true);
+    expect(is('done:yes')).toBe(false);
+  });
+
+  it('turns a condition round with -, a file without the field among those kept', () => {
+    expect(is('-label:chapter')).toBe(false);
+    expect(is('-label:scene')).toBe(true);
+    expect(is('-label:scene', fact({ fields: {} }))).toBe(true);
+    expect(is('label:scene', fact({ fields: {} }))).toBe(false);
+  });
+
+  it('finds by folder, by type, and by whether a field has a value', () => {
+    expect(is('in:chapters')).toBe(true);
+    expect(is('in:draft/chapters')).toBe(true);
+    expect(is('in:draft')).toBe(true);
+    expect(is('in:notes')).toBe(false);
+    expect(is('type:markdown')).toBe(true);
+    expect(is('type:md')).toBe(true);
+    expect(is('type:R')).toBe(false);
+    expect(is('type:.R', fact({ path: 'model.R', type: null, typeLabel: null }))).toBe(true);
+    expect(is('header.words:header')).toBe(true);
+    expect(is('has:due')).toBe(true);
+    expect(is('has:synopsis')).toBe(false);
+    expect(is('-has:synopsis')).toBe(true);
+  });
+
+  it('keeps every file while a condition waits for its value', () => {
+    expect(is('status:')).toBe(true);
+    expect(is('-status:')).toBe(true);
+  });
+
+  it('takes a document in a set as its list shows it: the type and default its set gives', () => {
+    const set: Property[] = [
+      { key: 'priority', name: 'Priority', type: 'number', default: 2, options: [], finishes: false },
+      { key: 'reviewed', name: 'Reviewed', type: 'checkbox', default: false, options: [], finishes: false },
+    ];
+    const f = fact({ fields: { priority: '5' } });
+    expect(is('Priority:>3', f, set)).toBe(true);
+    // Without the field, the set's default.
+    expect(is('Priority:2', fact({ fields: {} }), set)).toBe(true);
+    expect(is('Priority:2', fact({ fields: {} }), null)).toBe(false);
+  });
+});
+
+// Tuesday 1 December 2026, here.
+const TODAY = new Date(2026, 11, 1, 15, 0);
+/** A moment of that day, here, in UTC as the history keeps it. */
+const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12, 0).toISOString();
+const withHistory = fact({
+  history: {
+    created: { date: at(2026, 3, 2), by: ['Ana'] },
+    modified: { date: at(2026, 11, 28), by: ['Bo Lind'] },
+    people: ['Bo Lind', 'Ana'],
+  },
+});
+const when = (q: string, f: Fact = withHistory) => take(q).conditions.every((c) => holds(f, c, null, TODAY));
+
+describe('dates as periods, and the history (0203, step 2)', () => {
+  it('takes a typed date as the days it stands for', () => {
+    expect(period('2026-11-20', TODAY)).toEqual(['2026-11-20', '2026-11-20']);
+    expect(period('2026-02', TODAY)).toEqual(['2026-02-01', '2026-02-28']);
+    expect(period('2024-02', TODAY)).toEqual(['2024-02-01', '2024-02-29']);
+    expect(period('2026', TODAY)).toEqual(['2026-01-01', '2026-12-31']);
+    expect(period('today', TODAY)).toEqual(['2026-12-01', '2026-12-01']);
+    expect(period('Yesterday', TODAY)).toEqual(['2026-11-30', '2026-11-30']);
+    // Weeks from Monday.
+    expect(period('this-week', TODAY)).toEqual(['2026-11-30', '2026-12-06']);
+    expect(period('last-week', TODAY)).toEqual(['2026-11-23', '2026-11-29']);
+    expect(period('last-month', TODAY)).toEqual(['2026-11-01', '2026-11-30']);
+    expect(period('this-year', TODAY)).toEqual(['2026-01-01', '2026-12-31']);
+    expect(period('7d', TODAY)).toEqual(['2026-11-24', '2026-12-01']);
+    expect(period('2w', TODAY)).toEqual(['2026-11-17', '2026-12-01']);
+    expect(period('3m', TODAY)).toEqual(['2026-09-01', '2026-12-01']);
+    expect(period('1y', TODAY)).toEqual(['2025-12-01', '2026-12-01']);
+    expect(period('draft', TODAY)).toBeNull();
+  });
+
+  it('finds by when a file was made and last changed, a period taken whole', () => {
+    expect(when('modified:7d')).toBe(true);
+    expect(when('modified:last-week')).toBe(true);
+    expect(when('modified:this-week')).toBe(false);
+    expect(when('modified:2026-11')).toBe(true);
+    expect(when('created:<7d')).toBe(true);
+    expect(when('created:<2026-03')).toBe(false);
+    expect(when('created:2026-03..2026-04')).toBe(true);
+    expect(when('modified:>=last-month')).toBe(true);
+    // A set's name for the column.
+    expect(when('file.modified:2026-11-28')).toBe(true);
+    // Never committed: no history, so nothing but what is turned round.
+    expect(when('modified:2026', fact())).toBe(false);
+    expect(when('-modified:2026', fact())).toBe(true);
+    expect(when('has:modified', fact())).toBe(false);
+  });
+
+  it('finds by who made it, last changed it, or changed it at all', () => {
+    expect(when('by:ana')).toBe(true);
+    expect(when('by:lind')).toBe(true);
+    expect(when('created-by:bo')).toBe(false);
+    expect(when('modified-by:"bo lind"')).toBe(true);
+  });
+
+  it('says which conditions need the history', () => {
+    expect(needsHistory(take('tag:x words:>3').conditions)).toBe(false);
+    expect(needsHistory(take('modified:7d').conditions)).toBe(true);
+    expect(needsHistory(take('-has:created').conditions)).toBe(true);
+    expect(needsHistory(take('file.created-by:ana').conditions)).toBe(true);
+  });
+
+  it('shows a moment from the history as its day', () => {
+    expect(shownValues(withHistory, take('modified:7d by:ana').conditions, null)).toEqual([
+      { key: 'modified', value: '2026-11-28' },
+      { key: 'by', value: 'Bo Lind, Ana' },
+    ]);
+  });
+});
+
+describe('what is kept and shown', () => {
+  it('shows a file’s values for the conditions, not for those turned round or on its place', () => {
+    const { conditions } = take('words:>10 tag:night -label:x in:draft status:');
+    expect(shownValues(fact(), conditions, null)).toEqual([
+      { key: 'words', value: '2,340' },
+      { key: 'tag', value: 'harbour, Night' },
+      { key: 'status', value: 'First draft' },
+    ]);
+  });
+
+  it('keeps a header’s fields as plain data', () => {
+    expect(plainFields({ due: new Date('2026-11-20T00:00:00Z'), n: 3, tags: ['a', { x: 1 }], map: { a: 1 }, none: null })).toEqual({ due: '2026-11-20', n: 3, tags: ['a'], none: null });
+  });
+});

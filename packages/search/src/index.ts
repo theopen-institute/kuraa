@@ -10,6 +10,7 @@ import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
+export type { Comparison, Condition } from './properties.js';
 
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;

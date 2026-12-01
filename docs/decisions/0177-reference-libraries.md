@@ -1,6 +1,6 @@
 # 0177 · Reference libraries
 
-*Since [0203](0203-metadata-across-formats-and-kuraas-own-fields.md):* a linked document's header names its note as `kuraa-zotero-note`; `zotero-note`, as below, is still read.
+*Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* a linked document's header names its note as `kuraa-zotero-note`; `zotero-note`, as below, is still read.
 
 **Status: built** (citing from Zotero, browsing it in the sidebar, and its notes: read, copied into the workspace, added from a document, linked to documents kept in step both ways, and edited in place, images and all: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built*; not built: sending an image added in Kuraa to Zotero, and co-editing a note in place live).
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a

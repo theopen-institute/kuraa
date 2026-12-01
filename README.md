@@ -6,8 +6,10 @@ shown as they are.
 
 The files in git are the source of truth. A host process holds the working tree, relays live edits
 between clients (Yjs over Hocuspocus), writes them back to the files, commits them with everyone
-who edited as a co-author, and merges changes made outside the app into the live session. A
-workspace stays an ordinary git repository that works with git, RStudio or any text editor.
+who edited as a co-author, and merges changes made outside the app into the live session. Every
+page of a workspace is told when its files change, whatever it shows, through a change feed beside
+the rooms ([0204](docs/decisions/0204-a-change-feed-for-every-page.md)). A workspace stays an
+ordinary git repository that works with git, RStudio or any text editor.
 
 This is the phase 0–1 prototype from the design doc. Deviations from that spec are recorded in
 [docs/decisions/](docs/decisions/).
@@ -135,7 +137,7 @@ an item clicked shows it whole in the main area, its details, abstract, notes an
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
-entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0203](docs/decisions/0203-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](docs/decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under
@@ -306,8 +308,9 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
-the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+typed, by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
+[0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
@@ -684,6 +687,14 @@ with it **Account recovery** recovers your identity on any computer if its key i
 ([0066](docs/decisions/0066-permissions-without-a-centre.md)). From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
+
+**Your settings follow you** ([0205](docs/decisions/0205-your-settings-kept-in-step.md)): your name,
+email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
+`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
+browser, as before.
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with

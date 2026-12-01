@@ -19,7 +19,7 @@ export function keepingFields(type: DocumentType, past: string, now: string, fie
   const had = header.read(past);
   if (!has || !had) return past;
   const kept: Record<string, unknown> = {};
-  // A field of Kuraa's is read by its name now or its name before 0203 (`fieldIn`), so the two are one field here.
+  // A field of Kuraa's is read by its name now or its name before 0207 (`fieldIn`), so the two are one field here.
   const former = new Set(fields.map(formerFieldName));
   for (const f of fields) {
     if (former.has(f) && fields.some((g) => formerFieldName(g) === f)) continue;
@@ -29,7 +29,7 @@ export function keepingFields(type: DocumentType, past: string, now: string, fie
   }
   if (!Object.keys(kept).length) return past;
   try {
-    // A field of Kuraa's kept by its name now, where the version had it by its name before 0203: by the name now alone.
+    // A field of Kuraa's kept by its name now, where the version had it by its name before 0207: by the name now alone.
     return header.write(past, writingFields(kept));
   } catch {
     return past;

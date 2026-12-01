@@ -83,7 +83,7 @@ function withBody(text: string, body: string, title: string | null): string {
 function linkOf(text: string): string | null {
   const m = HEADER.exec(text);
   if (!m) return null;
-  // By its name now, else by its name before 0203.
+  // By its name now, else by its name before 0207.
   for (const name of fieldNames(LINK_FIELD)) {
     const note = new RegExp(`^${name}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1];
     if (note) return note;

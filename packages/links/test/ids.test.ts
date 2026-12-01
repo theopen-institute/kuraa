@@ -25,7 +25,7 @@ describe('ids', () => {
     }
   });
 
-  it('are read by the name before 0203 where a header has none by the name now, and written by the name now', () => {
+  it('are read by the name before 0207 where a header has none by the name now, and written by the name now', () => {
     expect(idInHeader({ 'document-id': 'k7f3q2' })).toBe('k7f3q2');
     expect(idInHeader({ 'document-id': 'old1', 'kuraa-document-id': 'new1' })).toBe('new1');
     expect(idInHeader({ 'document-id': 'old1', 'kuraa-document-id': '' })).toBeNull();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldIn, fieldNames, formerFieldName, kuraaField, writingFields } from '../src/index.js';
 
-describe("Kuraa's own header fields (0203)", () => {
+describe("Kuraa's own header fields (0207)", () => {
   it('are named with kuraa-, and know their names before', () => {
     expect(kuraaField('document-id')).toBe('kuraa-document-id');
     expect(formerFieldName('kuraa-document-id')).toBe('document-id');

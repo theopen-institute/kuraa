@@ -442,7 +442,7 @@ describe('reference libraries on a host', () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });
     await post('/api/references/cite', { item: ITEMS[1]!.id, by: ANA });
-    // Linked on another computer, by a Kuraa from before 0203: its header names the note by the field's name then
+    // Linked on another computer, by a Kuraa from before 0207: its header names the note by the field's name then
     // (`zotero-note`), and nothing of it is kept here.
     writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020], here.\n`);
     git(dir, 'add', '-A');
@@ -485,7 +485,7 @@ describe('reference libraries on a host', () => {
       expect(((await (await api('/api/outside-links')).json()) as { links: View[] }).links.map((l) => l.path)).toEqual(['reading-notes.md']);
       expect(await (await api('/api/outside-links?path=paper.md')).json()).toEqual({ link: null });
 
-      // Another person's link (as one synced from their computer, by a Kuraa from before 0203: who linked it by the
+      // Another person's link (as one synced from their computer, by a Kuraa from before 0207: who linked it by the
       // fields' names then): theirs to keep in step, not this one's.
       writeFileSync(join(dir, 'reading-notes.md'), doc().replace(`kuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"`, 'linked-by: "Bo Chen"\nlinked-by-id: "Eother"'));
       git(dir, 'commit', '-q', '-am', 'From Bo');

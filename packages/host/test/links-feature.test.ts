@@ -117,9 +117,9 @@ describe('Links: ids', () => {
     expect(id).not.toBe('k7f3q2ab');
   });
 
-  it('reads an id by its name before 0203, and gives a copy of one its own by the name now, the name before taken away', async () => {
+  it('reads an id by its name before 0207, and gives a copy of one its own by the name now, the name before taken away', async () => {
     await lookup();
-    // Written on the disk, as a document from before 0203 comes (by a merge, or a checkout).
+    // Written on the disk, as a document from before 0207 comes (by a merge, or a checkout).
     writeFileSync(join(dir, 'harbour.md'), '---\ntitle: Harbour\ndocument-id: old0harb\n---\n\nBoats.\n');
     await until(lookup, (l) => l.ids.old0harb === 'harbour.md', 'the id by its name before in the lookup');
     await make('harbour-copy.md', '---\ntitle: Harbour\ndocument-id: old0harb\n---\n\nBoats.\n');

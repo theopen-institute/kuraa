@@ -127,6 +127,48 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
     known.value = true;
   }
+  /**
+   * Components' client halves the host serves (0196, step 6), loaded once each for this page: a module of this page's
+   * origin (the only scripts its policy lets run), its default export a client half or a list of them, which import
+   * what the page shares (its import map). The app's own, built into the page, come first where both have an id.
+   */
+  const loaded = shallowRef<Record<string, ClientFeature>>({});
+  const tried = new Set<string>();
+  const clients = (): Record<string, ClientFeature> => ({ ...loaded.value, ...o.clients() });
+  async function loadClients(at: HostApi): Promise<void> {
+    let list: { id: string; url: string }[];
+    try {
+      list = await at.componentClients();
+    } catch {
+      return;
+    }
+    const add: Record<string, ClientFeature> = {};
+    for (const { id, url } of list) {
+      const href = new URL(url, at.baseUrl).href;
+      if (tried.has(href)) continue;
+      tried.add(href);
+      if (new URL(href).origin !== location.origin) {
+        console.warn(`[kuraa] the component ${id}'s client half is not loaded: it is from another host than this page`);
+        continue;
+      }
+      try {
+        const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
+        const given = mod.default ?? mod;
+        for (const f of Array.isArray(given) ? given : [given]) {
+          const c = f as Partial<ClientFeature> | null;
+          if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is not a client half (defineClientFeature)`);
+        }
+      } catch (e) {
+        console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);
+      }
+    }
+    if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
+  }
+  watch([api, ready], () => {
+    if (ready.value) void loadClients(api.value);
+  }, { immediate: true });
+
   watch([api, ready], () => {
     clearTimeout(retry);
     retryMs = 0;
@@ -318,11 +360,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const contexts = new FeatureContexts(app, messages, () => status.value);
 
   /** The client halves in use: on for the workspace, and not hidden by this person. */
-  const features = computed(() => activeFeatures(o.clients(), status.value, hidden.value, contexts));
+  const features = computed(() => activeFeatures(clients(), status.value, hidden.value, contexts));
   /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
-  const forSettings = computed(() => activeFeatures(o.clients(), status.value, [], contexts));
+  const forSettings = computed(() => activeFeatures(clients(), status.value, [], contexts));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
-  const relations = computed(() => featureRelations(status.value, o.clients(), hidden.value));
+  const relations = computed(() => featureRelations(status.value, clients(), hidden.value));
   // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
   watch(() => features.value.map((f) => f.feature.id).join(' '), () => {
     const inUse = new Set(features.value.map((f) => f.feature.id));
@@ -749,10 +791,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (known.value && ready.value) return features.value;
-    const assumed: FeatureStatus[] = Object.values(o.clients())
+    const assumed: FeatureStatus[] = Object.values(clients())
       .filter((f) => f.layout || f.views?.length)
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
-    return activeFeatures(o.clients(), assumed, hidden.value, contexts);
+    return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
   /** The layout in use: the one this person chose (in this browser), else the first. */
   const layout = computed(() => {

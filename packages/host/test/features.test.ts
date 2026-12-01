@@ -593,8 +593,8 @@ describe('the feature contract, checked', () => {
   const wrong: [string, unknown, string][] = [
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
     ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
-    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0.`],
-    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0: it needs a newer Kuraa.`],
+    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${marksFeature.apiMinor}.`],
+    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${marksFeature.apiMinor}: it needs a newer Kuraa.`],
     ['a minor version not a whole number', { ...marksFeature, apiMinor: 1.5 }, 'the feature "marks": its apiMinor is a whole number from 0.'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],

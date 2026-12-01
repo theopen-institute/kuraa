@@ -193,7 +193,7 @@ export const annotationsFeature = defineFeature({
     return {
       routes: [
         {
-          // Your annotations on a file shown as it is (0201: a PDF), which has no room: one added or changed (`put`, by
+          // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by
           // its id), or taken away (`remove`, an id), in your own file beside it, committed. Highlights, comments and
           // replies; a document's are kept in its room, not here.
           method: 'POST',

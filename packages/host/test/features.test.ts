@@ -11,7 +11,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { contribute, defineFeature, extensionPoint, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, extensionPoint, FEATURE_API_MINOR, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
@@ -130,8 +130,8 @@ describe('features', () => {
     return c;
   };
   const file = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
-  const start = async (o: { featuresOn?: string[] } = {}) => {
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], ...o });
+  const start = async () => {
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature] });
   };
   /** Mark a phrase in an open document, as a client's editor would. */
   const mark = (c: HeadlessClient, id: string, phrase: string, by = ALICE) => {
@@ -323,13 +323,14 @@ describe('features', () => {
     expect((await turn('search', false)).status).toBe(200);
   });
 
-  it('is off where the host has it off, whatever the workspace says', async () => {
-    await turn('marks', true);
-    await running.close();
-    await start({ featuresOn: ['spy'] });
-    const s = (await json('/api/features')).body as { features: { id: string; on: boolean; host: boolean; workspace: boolean }[] };
-    expect(s.features.find((f) => f.id === 'marks')).toMatchObject({ on: false, host: false, workspace: true });
-    expect((await api('/api/features/marks/all')).status).toBe(409);
+  it('says which features the workspace has on that this host lacks (0201)', async () => {
+    expect(((await json('/api/features')).body as { missing: string[] }).missing).toEqual([]);
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "acme.gone": {\n    "on": true\n  },\n  "acme.off": {\n    "on": false\n  },\n  "marks": {\n    "on": true\n  }\n}\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A feature this host lacks');
+    await until(async () => ((await json('/api/features')).body as { missing: string[] }).missing.length > 0, 15_000, 'the missing feature');
+    expect(((await json('/api/features')).body as { missing: string[] }).missing).toEqual(['acme.gone']);
   });
 
   it('keeps marks in the room, written beside the document into the same commit, moving as people type', async () => {
@@ -593,8 +594,8 @@ describe('the feature contract, checked', () => {
   const wrong: [string, unknown, string][] = [
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
     ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
-    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${marksFeature.apiMinor}.`],
-    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${marksFeature.apiMinor}: it needs a newer Kuraa.`],
+    ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${FEATURE_API_MINOR}.`],
+    ['a newer minor version (0196)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.${FEATURE_API_MINOR}: it needs a newer Kuraa.`],
     ['a minor version not a whole number', { ...marksFeature, apiMinor: 1.5 }, 'the feature "marks": its apiMinor is a whole number from 0.'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],

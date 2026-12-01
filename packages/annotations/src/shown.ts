@@ -1,4 +1,4 @@
-// Annotations on a file shown as it is (docs/decisions/0201-highlights-and-comments-on-pdfs.md): a PDF's passages
+// Annotations on a file shown as it is (docs/decisions/0202-highlights-and-comments-on-pdfs.md): a PDF's passages
 // highlighted and commented on, as a document's are, in each person's own file beside it
 // (`paper.pdf.annotations/@<identity ID>.jsonld`), W3C Web Annotations whose target names the passage by a page
 // (a FragmentSelector, RFC 3778's `page=3`), its quote with what is around it, and its place in the PDF's text.

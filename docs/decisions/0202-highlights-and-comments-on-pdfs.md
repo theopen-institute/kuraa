@@ -1,4 +1,4 @@
-# 0201 · Highlights and comments on PDFs
+# 0202 · Highlights and comments on PDFs
 
 **Status: built.** A passage of a PDF in the workspace is highlighted or commented on as a document's is. Select
 text in it and a bar above the selection offers **Highlight** and **Comment**. Each is kept in your own file beside

@@ -15,7 +15,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 
 export * from './index.js';
 export * from './storage.js';
-/** What a file shown as it is names places in it by (0201), for `FeatureShownContext.places`. */
+/** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark } from '@kuraa/editor-kit';
 
 export interface ClientFeature {
@@ -28,7 +28,7 @@ export interface ClientFeature {
   /** For each open document: the live one, and past versions (read only). */
   editor?(ctx: FeatureEditorContext): FeatureEditor;
   /**
-   * For each file shown as it is (0198: a PDF), open, whose view names places in it (0201): what the feature does
+   * For each file shown as it is (0198: a PDF), open, whose view names places in it (0202): what the feature does
    * there (annotations: highlights and comments on its passages). Returns how to stop: when it is closed, or the
    * feature goes out of use.
    * @since 2.1
@@ -1227,7 +1227,7 @@ export interface FeatureEditorContext extends FeatureClientContext {
 }
 
 /**
- * A file shown as it is (0198: a PDF), open in a pane, with the places its view names in it (0201).
+ * A file shown as it is (0198: a PDF), open in a pane, with the places its view names in it (0202).
  * @since 2.1
  */
 export interface FeatureShownContext extends FeatureClientContext {

@@ -109,9 +109,9 @@ export interface FeatureStatus {
   id: string;
   label: string;
   description: string;
-  /** On for this workspace here: the host has it on, and the workspace too. */
+  /** On for this workspace here: the host has it, and the workspace has it on. */
   on: boolean;
-  /** The host has it on (its operator's choice). */
+  /** The host has it: always, as only what it has is listed (since 0201 no host turns one off; kept for components that read it). */
   host: boolean;
   /** The workspace has it on (.kuraa/features.json). */
   workspace: boolean;

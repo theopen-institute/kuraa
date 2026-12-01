@@ -1,4 +1,4 @@
-// A PDF's text, as places in it are counted (0201): each page's text items (pdf.js's, in their order) one after
+// A PDF's text, as places in it are counted (0202): each page's text items (pdf.js's, in their order) one after
 // another, a line ended where pdf.js says one ends, and a blank line between pages. Places in a PDF (a passage
 // highlighted, commented on) are offsets in this text, as a document's are in its file's text; what pdf.js draws
 // over each page (its text layer: a span for each item, in order) is mapped to it item by item.

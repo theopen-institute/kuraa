@@ -834,6 +834,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .settings-part > h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .pref-group { border: 0; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--border); display: grid; gap: 6px; min-width: 0; }
 .pref-group legend { font-weight: 600; padding: 0; margin-bottom: 4px; float: left; width: 100%; }
+/* What a host lets code do, to anyone but its owner (0201). */
+.host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
 .pref-check > input { margin: 3px 0 0; }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: 12.5px; }
@@ -1040,7 +1042,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .shown-file > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Over it, what features draw (0201): placed from its top left, taking the pointer only where something is. */
+/* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */
 .shown-file > .shown-file-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .shown-file > .shown-file-layer > * { pointer-events: auto; }
 

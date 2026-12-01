@@ -253,14 +253,14 @@ export interface FormatViewContext {
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
   /**
-   * The view offers the places in the file (0201), once it can name them (a PDF: once its text is read), for
+   * The view offers the places in the file (0202), once it can name them (a PDF: once its text is read), for
    * features to mark (annotations: highlights, comments). Called at most once. Absent in a core from before it.
    */
   offer?(places: FilePlaces): void;
 }
 
 /**
- * Places in a file shown as it is (0201), as its view names them: offsets in its text (a PDF's: its pages' text,
+ * Places in a file shown as it is (0202), as its view names them: offsets in its text (a PDF's: its pages' text,
  * one after another), so that what marks a passage of it names that passage as W3C selectors do (a quote with what
  * is around it, and a position), as it would in a document's text. What it draws, and when, is the view's.
  */

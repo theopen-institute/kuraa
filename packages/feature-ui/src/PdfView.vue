@@ -7,7 +7,7 @@
 // forms off). Its pages drawn as they come into view, each with its text
 // over it, to select and copy. Zoom: out, in, and to the width.
 //
-// With `places` (0201), places in it are named as offsets in its text
+// With `places` (0202), places in it are named as offsets in its text
 // (pdfText.ts): the passage selected is said (`selection`), passages are marked
 // over its pages (`marks`: highlights, comments' passages), a mark clicked is
 // said (`mark`), and a place is brought into view (`reveal`).
@@ -309,7 +309,7 @@ const step = (by: number) => {
 .pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .pdf-page canvas { display: block; }
-/* Marks over the page (0201): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */
+/* Marks over the page (0202): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */
 .pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .pdf-page .pdf-mark { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }

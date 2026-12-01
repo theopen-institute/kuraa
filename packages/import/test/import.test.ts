@@ -228,3 +228,48 @@ describe('a Scrivener project', () => {
     expect(left).toEqual(['1 item in Scrivener’s Trash', '1 web page kept in the project in a way that cannot be brought', 'snapshots (earlier versions Scrivener kept)']);
   });
 });
+
+describe('a Word document’s comments (0199)', () => {
+  const md = [
+    '# Arrival ⟦c:3⟧⟦/c:3⟧', '',
+    'We came to ⟦c:0⟧the **old** harbour⟦/c:0⟧ at dawn, and ⟦c:1⟧waited⟦/c:1⟧.', '',
+    'A point⟦c:2⟧⟦/c:2⟧ here; one running ⟦c:5⟧on', '',
+    '# Departure', '',
+    'into the next chapter⟦/c:5⟧. We left.', '',
+  ].join('\n');
+  const comments = [
+    { id: '0', body: 'Which *one*?', author: 'Ed', date: '2024-01-05T10:00:00Z' },
+    { id: '1', body: 'How long?', author: null, date: null },
+    { id: '2', body: 'Here.', author: 'Ed', date: null },
+    { id: '3', body: 'On the heading.', author: 'Ed', date: null },
+    { id: '4', body: 'Its marks lost.', author: 'Ed', date: null },
+    { id: '5', body: 'Across chapters.', author: 'Ed', date: null },
+  ];
+
+  it('go with the document their words are in, quoting them; on a heading, on the whole document; found nowhere, the first’s', () => {
+    const folder = planWord(md, 'Coast', 'chapters', [], comments);
+    const [arrival, departure] = folder.items as Extract<PlannedFolder['items'][number], { kind: 'document' }>[];
+    expect(arrival!.title).toBe('Arrival');
+    expect(arrival!.body).toBe('We came to the **old** harbour at dawn, and waited.\n\nA point here; one running on');
+    expect(departure!.body).toBe('into the next chapter. We left.');
+    expect(arrival!.comments).toEqual([
+      { body: 'Its marks lost.', author: 'Ed', date: null, quote: null, source: 'Word' },
+      { body: 'On the heading.', author: 'Ed', date: null, quote: null, source: 'Word' },
+      { body: 'Which *one*?', author: 'Ed', date: '2024-01-05T10:00:00Z', quote: { exact: 'the old harbour', prefix: 'We came to ', suffix: ' at dawn, and waited.' }, source: 'Word' },
+      { body: 'How long?', author: null, date: null, quote: { exact: 'waited', prefix: 'to the old harbour at dawn, and ', suffix: '.' }, source: 'Word' },
+      { body: 'Here.', author: 'Ed', date: null, quote: null, source: 'Word' },
+      // Its end in another document: on the whole of the one it begins in.
+      { body: 'Across chapters.', author: 'Ed', date: null, quote: null, source: 'Word' },
+    ]);
+    expect(departure!.comments).toBeUndefined();
+  });
+
+  it('are made the importing person’s, saying who wrote them in Word', () => {
+    const me = 'b'.repeat(64);
+    const w = writePlan(planWord(md, 'Coast', 'none', [], comments.slice(0, 1)), '', [], { id: me, name: 'Ada' });
+    expect(w.comments).toBe(1);
+    const page = readPage(text(w.files, `Coast/coast.md.annotations/@${me}.jsonld`) ?? null);
+    expect(page[0]).toMatchObject({ body: { value: 'Which *one*?\n\n— Ed, in Word' }, target: { selector: [{ exact: 'the old harbour' }] }, generator: { name: 'Word' } });
+    expect(text(w.files, 'Coast/coast.md')).not.toContain('⟦');
+  });
+});

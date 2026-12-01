@@ -1,4 +1,4 @@
-// Highlights and comments on a PDF (0201): a passage selected in a PDF of the workspace, highlighted or commented on
+// Highlights and comments on a PDF (0202): a passage selected in a PDF of the workspace, highlighted or commented on
 // from the bar above it; each kept in the person's own file beside the PDF as a W3C annotation naming the passage by
 // its page, its quote and its place; drawn over the page in their colour, again once the page is loaded anew; a
 // comment's thread opened from its mark and replied to; a highlight taken away from its own.

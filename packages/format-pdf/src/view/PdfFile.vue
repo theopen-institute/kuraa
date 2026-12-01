@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A PDF of the workspace, shown: fetched from the host, then drawn. Its fetch
 // stopped if it is closed first; a failure said, with Try again. Once its text
-// is read, the places in it offered (0201: FilePlaces), for features to mark.
+// is read, the places in it offered (0202: FilePlaces), for features to mark.
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
 import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa/editor-kit';
 import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '@kuraa/feature-ui';

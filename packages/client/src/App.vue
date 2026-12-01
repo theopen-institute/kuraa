@@ -1669,7 +1669,7 @@ function shownMountOf(p: string, t: ShownType) {
     const view = props.views[t.id]!;
     const host = api.value;
     m = (element) => {
-      // The view's own element, and over it a layer for features to draw in (0201: a bar by the selection).
+      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
       const own = document.createElement('div');
       own.className = 'shown-file-view';
       const layer = document.createElement('div');

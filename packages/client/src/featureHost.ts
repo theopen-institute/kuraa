@@ -661,7 +661,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   })));
 
   /**
-   * A file shown as it is, open, with the places its view names in it (0201): each feature in use that acts there
+   * A file shown as it is, open, with the places its view names in it (0202): each feature in use that acts there
    * (`shown`) started on it, and again as the features in use change; each guarded, so one that fails keeps no other
    * from it. Returns how to stop them all (the file closed).
    */

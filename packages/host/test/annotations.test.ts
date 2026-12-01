@@ -313,7 +313,7 @@ describe('comments', () => {
     expect(file('.kuraa/codebook.jsonld')).toBeNull();
   });
 
-  it('keeps highlights, comments and replies on a PDF (0201) in your own file beside it, its passages named by page, quote and place', async () => {
+  it('keeps highlights, comments and replies on a PDF (0202) in your own file beside it, its passages named by page, quote and place', async () => {
     // A PDF's bytes are not text (its second line, as most PDFs have it): what is kept beside it is all the same.
     writeFileSync(join(dir, 'smith.pdf'), Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')]));
     git(dir, 'add', '-A');

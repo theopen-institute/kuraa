@@ -5,8 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
 import { loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
+import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine.mjs');

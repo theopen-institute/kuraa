@@ -1,4 +1,4 @@
-// A PDF's text, as places in it are counted (0201): its pages' items one after another, a line ended where pdf.js
+// A PDF's text, as places in it are counted (0202): its pages' items one after another, a line ended where pdf.js
 // says, a blank line between pages, each item's start kept for the span that draws it.
 import { describe, expect, it } from 'vitest';
 import { PAGE_BREAK, pageAt, pdfTextOf, trimmed } from '../src/pdfText.js';

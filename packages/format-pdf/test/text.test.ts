@@ -25,8 +25,9 @@ describe('a PDF’s text (0205)', () => {
     expect(pageOf(t, t.text.indexOf('Kelp'))).toBe(3);
   });
 
-  it('reads a page of one line', async () => {
+  it('reads a page of one line, given its bytes as Node reads them (a Buffer) too', async () => {
     expect((await pdfFile.text!(tinyPdf('Tidal flats'))).text.trim()).toBe('Tidal flats');
+    expect((await pdfFile.text!(Buffer.from(tinyPdf('Tidal flats')))).text.trim()).toBe('Tidal flats');
   });
 
   it('rejects what is not a PDF, and stops when told', async () => {

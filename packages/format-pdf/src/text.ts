@@ -20,7 +20,8 @@ const stopped = (signal?: AbortSignal) => {
 export async function pdfFileText(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownText> {
   stopped(o?.signal);
   const task = getDocument({
-    data: bytes.slice(),
+    // A copy, and a plain Uint8Array (pdf.js refuses a Node Buffer), which pdf.js may take over.
+    data: new Uint8Array(bytes),
     useSystemFonts: false,
     disableFontFace: true,
     enableXfa: false,

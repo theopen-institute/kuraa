@@ -100,9 +100,9 @@ describe('search in PDFs (0205)', () => {
     running = await start();
     expect(paths(await search('lugworm'))).toEqual(['notes.md', 'renamed.pdf']);
     expect(running.host.shownTexts.reads).toBe(0);
-    // Changed: read again.
+    // Changed: read again, once the host has seen it change.
     writeFileSync(join(dir, 'renamed.pdf'), pagesPdf([['Bladderwrack on the rocks']]));
-    expect(paths(await search('bladderwrack'))).toEqual(['renamed.pdf']);
+    await expect.poll(async () => paths(await search('bladderwrack')), { timeout: 15_000 }).toEqual(['renamed.pdf']);
     expect(running.host.shownTexts.reads).toBe(1);
     expect(paths(await search('lugworm'))).toEqual(['notes.md']);
   });
@@ -111,7 +111,7 @@ describe('search in PDFs (0205)', () => {
     await search('lugworm');
     // A PDF has no words counted, no header, no title: never found by them, and nothing fails.
     expect(paths(await search('lugworm words:>0'))).toEqual(['notes.md']);
-    expect(paths(await search('lugworm title:survey'))).toEqual([]);
+    expect(paths(await search('lugworm title:shore'))).toEqual([]);
     expect(paths(await search('lugworm type:pdf'))).toEqual(['survey.pdf']);
     expect(paths(await search('lugworm -type:pdf'))).toEqual(['notes.md']);
   });

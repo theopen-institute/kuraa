@@ -56,6 +56,7 @@
     "@kuraa/import": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
+    "@kuraa/references-file": "workspace:*",
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/search": "workspace:*",
     "@kuraa/sets": "workspace:*",

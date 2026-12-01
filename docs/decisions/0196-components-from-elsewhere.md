@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 9, 11 and 12 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 12 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -712,7 +712,7 @@ which waits for the contracts to be built.
   TypeScript and nothing of the repository's.
 
 **Step 10: references and devices moved into their features** (being built, in parts; each part merged as it is
-done, nothing changing for people; parts 1 to 4 built).
+done, nothing changing for people; all five built).
 
 - **Zotero and reMarkable stay host components** (the owner's choice, of two: *"Host components, as
   services"*). A reference source and a device are still the run contract's, added by the host's operator; their
@@ -792,6 +792,18 @@ done, nothing changing for people; parts 1 to 4 built).
     opened (the Library keeping links in step, the Devices feature hearing a device) had none, and never started:
     the services are made first now, and a test says so; the host has its devices only after, so the feature listens
     to each as it is first seen.
+- **Part 5, built: the note link written for any library, and a second one.** A document's link to a note is
+  `kuraa-reference-note` (`@kuraa/library`'s `LINK_FIELD`), the note's address saying whose; `kuraa-zotero-note` (and,
+  before 0207, `zotero-note`) is read as it, indefinitely, and taken away where a link is written (linking, taking
+  over is not: nothing is renamed for its own sake, as 0207 has it). An older Kuraa does not know the new name: a
+  document linked by a newer one shows it no banner, and it does not keep it in step, which only the linker's
+  computer does anyway; nothing in the document is lost. The run contract's words for an account's name and an item's
+  citation key are any library's. **A second reference source** (`@kuraa/references-file`): a CSL JSON file on this
+  computer (what any reference manager exports), its path the "credential", one library, read only, no notes; with
+  Zotero's, both are searched, cited from into one bibliography, each entry saying where it came from, and listed as
+  cited (`references.test.ts`: two reference sources, side by side). It is built and tested, not among the sources
+  the app offers: whether people are offered it is the owner's to say. The page's words for notes still say Zotero
+  ("Link to a Zotero note…", "In Zotero"), as only Zotero's library has notes.
 - **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
   and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
   registry of linked documents (`outside-links`) a service the Library and Devices use; (4) devices: sending,

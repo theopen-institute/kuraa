@@ -1,5 +1,5 @@
 // Documents linked to notes in a reference library (decision 0177, step 3; the Library's since 0196 step 10, the
-// core's before): a Markdown document whose header names a note (`kuraa-zotero-note: <address>`), kept in step with
+// core's before): a Markdown document whose header names a note (`kuraa-reference-note: <address>`), kept in step with
 // it both ways. The note's text is the document's: its first heading the document's title (where it begins with one),
 // the rest its body; the header is the document's alone.
 //
@@ -31,8 +31,17 @@ import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
 import { fail, refuse, route, str, type Cited, type LibraryAccess } from './references.js';
 
-/** The header field naming the note a document is linked to. */
-export const LINK_FIELD = 'kuraa-zotero-note';
+/**
+ * The header field naming the note a document is linked to: any library's (0196, step 10), the note's address saying
+ * whose. Before, `kuraa-zotero-note` (and before 0207, `zotero-note`): read as it, taken away when a link is written.
+ */
+export const LINK_FIELD = 'kuraa-reference-note';
+/** What the link was called before (each by its name now and before 0207). */
+const FORMER_LINK_FIELD = 'kuraa-zotero-note';
+/** Every name a document's header may name its note by: now, then those before. */
+const LINK_NAMES = [...fieldNames(LINK_FIELD), ...fieldNames(FORMER_LINK_FIELD)];
+/** The header's fields for a link to `note` (null: none), written by its name now, those before taken away. */
+const linkFields = (note: string | null): { [field: string]: Json } => ({ ...writingFields({ [FORMER_LINK_FIELD]: null }), ...writingFields({ [LINK_FIELD]: note }) });
 /** How often links are kept in step while the host runs. */
 export const LINK_SYNC_MS = 60_000;
 
@@ -72,7 +81,7 @@ function linkOf(text: string): string | null {
   const m = HEADER.exec(text);
   if (!m) return null;
   // By its name now, else by its name before 0207.
-  for (const name of fieldNames(LINK_FIELD)) {
+  for (const name of LINK_NAMES) {
     const note = new RegExp(`^${name}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1];
     if (note) return note;
   }
@@ -171,6 +180,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     await writeStore(links);
   };
 
+  /** The libraries' name for people, where a note's own library is not known: the sources here, together. */
+  const l0label = () => service()?.sources().map((s) => s.label).join(' or ') || 'your library';
   const statuses = new Map<string, LinkStatus>();
   const saidOf = (s: LinkStatus) => statuses.set(s.note, { ...s, at: new Date().toISOString() });
   const said = (s: LinkStatus) => saidOf({ ...s, place: s.place ?? statuses.get(s.note)?.place });
@@ -180,7 +191,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
 
   /** The workspace's documents linked to notes: each one's path, the note it names, and who linked it. */
   const linkedDocs = async (): Promise<{ path: string; note: string; by: Linker | null }[]> =>
-    ((await linked()?.find([LINK_FIELD])) ?? []).map((d) => ({ path: d.path, note: d.value, by: linkerOf(d.fields) }));
+    ((await linked()?.find([LINK_FIELD, FORMER_LINK_FIELD])) ?? []).map((d) => ({ path: d.path, note: d.value, by: linkerOf(d.fields) }));
 
   /** A document's text as last committed, or null where it is not yet. */
   const committedText = async (path: string): Promise<string | null> => (await ctx.history.read([{ commit: 'HEAD', path }]))[0] ?? null;
@@ -293,7 +304,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     const state = links[uri];
     if (!state) return void said({ path, note: uri, state: 'elsewhere', why: elsewhereWhy(me, linker) });
     const found = await readNote(libs, uri, path, state.by);
-    if (!found) return void said({ path, note: uri, state: 'gone', why: ['The note is not in your libraries switched on (deleted or trashed in Zotero, or its library switched off): nothing is kept in step.'] });
+    if (!found) return void said({ path, note: uri, state: 'gone', why: [`The note is not in your libraries switched on (deleted or trashed in ${l0label()}, or its library switched off): nothing is kept in step.`] });
     const { l, read } = found;
     const place = l.info.name;
     // Only what is committed is sent: what is being typed goes once it is.
@@ -371,7 +382,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     const links = await readStore();
     const me = ctx.me();
     const by = new Map((await linkedDocs()).map((d) => [d.path, d.by]));
-    const label = service()?.sources()[0]?.label ?? 'Zotero';
+    const label = l0label();
     return (await statusList()).map((s) => {
       const linker = by.get(s.path) ?? null;
       return {
@@ -387,7 +398,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     const text = await ctx.read(path);
     const note = text ? linkOf(text) : null;
     if (!note) return false;
-    await ctx.setHeader(path, { ...writingFields({ [LINK_FIELD]: null }), ...UNLINKED } as { [field: string]: Json }, { message: `Unlink ${path} from its note`, by });
+    await ctx.setHeader(path, { ...linkFields(null), ...UNLINKED } as { [field: string]: Json }, { message: `Unlink ${path} from its note`, by });
     const links = await readStore();
     delete links[note];
     await writeStore(links);
@@ -678,7 +689,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       if (read.why?.length) return fail(409, `This note cannot be kept in step with a document: ${read.why.join('; ')}.`);
       const { title, body: text, titled } = docOfNote(read.markdown);
       const me = ctx.me();
-      await ctx.edit(path, (t) => (t === null ? null : withHeaderFields(withBody(t, text, title), { ...writingFields({ [LINK_FIELD]: id }), ...UNLINKED, ...linkerFields(me, person) })), { message: `Link ${path} to a note in ${l.source.label}`, by: credited(who) });
+      await ctx.edit(path, (t) => (t === null ? null : withHeaderFields(withBody(t, text, title), { ...linkFields(id), ...UNLINKED, ...linkerFields(me, person) })), { message: `Link ${path} to a note in ${l.source.label}`, by: credited(who) });
       await keepLink(id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });
       said({ path, note: id, state: 'in-step', place: l.info.name });
       return { body: { path } };
@@ -703,11 +714,11 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       if (!/\.(md|markdown)$/i.test(path)) return fail(400, 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
       if (text === null) return fail(404, `${path} is not there.`);
-      // Its title is the note's first line, as Zotero names notes; its header is not part of the note.
+      // Its title is the note's first line, as a library names notes; its header is not part of the note.
       const title = pandocTitle.read(text);
       const bodyText = text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, '').replace(/^\s*\n/, '');
       const markdown = `${title ? `# ${title}\n\n` : ''}${bodyText}`;
-      // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for Zotero to show.
+      // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for its library to show.
       const byKey = new Map<string, Cited>();
       for (const c of await citedIn()) if (c.source === l.source.id && !byKey.has(c.key)) byKey.set(c.key, c);
       const data = new Map<string, CslItem>();
@@ -721,7 +732,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       // The document linked to the note made from it: the two kept in step, and the Library opens it rather than a copy.
       let linkedTo: string | null = path;
       try {
-        await ctx.setHeader(path, { ...writingFields({ [LINK_FIELD]: r.note.id }), ...UNLINKED, ...linkerFields(ctx.me(), person) } as { [field: string]: Json }, { message: `Link ${path} to a new note in ${l.source.label}`, by: person });
+        await ctx.setHeader(path, { ...linkFields(r.note.id), ...UNLINKED, ...linkerFields(ctx.me(), person) } as { [field: string]: Json }, { message: `Link ${path} to a new note in ${l.source.label}`, by: person });
         const keys = new Map((await citedIn()).map((c) => [c.id, c.key]));
         const read = await l.library.note?.(r.note.id, (uri) => keys.get(uri) ?? null);
         const who = kept(person);

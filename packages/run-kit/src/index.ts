@@ -921,7 +921,7 @@ export interface ReferenceLibraryInfo {
 
 /** Who a credential is, and the libraries it reaches. */
 export interface ReferenceAccount {
-  /** Its name at the source: the Zotero username. */
+  /** Its name at the source, as people know the account there (Zotero: the username). */
   name: string;
   libraries: ReferenceLibraryInfo[];
 }
@@ -930,7 +930,7 @@ export interface ReferenceAccount {
 export interface ReferenceItem {
   /** Its address, which never changes: `http://zotero.org/users/123/items/ABCD2345`. */
   id: string;
-  /** The citation key the item says it has (Zotero 8's own field, or Better BibTeX's in Extra), if any. */
+  /** The citation key the item says it has at its source, if any (Zotero: its own field, or Better BibTeX's in Extra). */
   citationKey: string | null;
   /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
   csl: CslItem;

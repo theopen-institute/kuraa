@@ -1115,6 +1115,9 @@ importers:
       '@kuraa/links':
         specifier: workspace:*
         version: link:../links
+      '@kuraa/references-file':
+        specifier: workspace:*
+        version: link:../references-file
       '@kuraa/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
@@ -1380,6 +1383,12 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/references-file:
+    dependencies:
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
 
   packages/references-zotero:
     dependencies:

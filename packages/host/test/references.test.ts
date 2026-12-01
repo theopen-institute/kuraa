@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa/library';
+import { fileSource } from '@kuraa/references-file';
 import { createPerson, personFile } from '../src/peers/person.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
@@ -354,7 +355,7 @@ describe('reference libraries on a host', () => {
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
     // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
-    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-zotero-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
+    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
@@ -390,7 +391,7 @@ describe('reference libraries on a host', () => {
 
     // Unlinked: the fields gone from the header; both stay.
     expect((await post('/api/references/links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);
-    expect(doc()).not.toContain('zotero-note');
+    expect(doc()).not.toMatch(/reference-note|zotero-note/);
     expect(doc()).not.toContain('linked-by');
     expect(await links()).toEqual([]);
   }, 60_000);
@@ -497,7 +498,7 @@ describe('reference libraries on a host', () => {
 
       // Linked: its header names the note and who linked it, by name and identity.
       await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
-      expect(doc()).toContain(`kuraa-zotero-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"\n`);
+      expect(doc()).toContain(`kuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"\n`);
       expect(await link()).toMatchObject({ source: 'Refs', what: 'note', name: 'My Library', both: true, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
       expect(((await (await api('/api/outside-links')).json()) as { links: View[] }).links.map((l) => l.path)).toEqual(['reading-notes.md']);
       expect(await (await api('/api/outside-links?path=paper.md')).json()).toEqual({ link: null });
@@ -517,7 +518,7 @@ describe('reference libraries on a host', () => {
 
       // Unlinked by anyone who may change it: what it is linked to, and who linked it, gone; both stay.
       expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);
-      expect(doc()).not.toMatch(/zotero-note|linked-by/);
+      expect(doc()).not.toMatch(/reference-note|zotero-note|linked-by/);
       expect(await link()).toBeNull();
       expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(404);
     } finally {
@@ -535,7 +536,7 @@ describe('reference libraries on a host', () => {
     const r = await post('/api/references/note/link-document', { id: NOTE, path: 'paper.md', by: ANA });
     expect(r.status).toBe(200);
     const text = readFileSync(join(dir, 'paper.md'), 'utf8');
-    expect(text).toContain(`kuraa-zotero-note: ${NOTE}`);
+    expect(text).toContain(`kuraa-reference-note: ${NOTE}`);
     expect(text).toContain('As argued [@okafor2020].');
     expect(text).toMatch(/title: "?Reading notes"?/);
     expect(git(dir, 'log', '-2', '--format=%s')).toContain('Link paper.md to a note in Refs');
@@ -602,5 +603,63 @@ describe('reference libraries on a host', () => {
     expect(status.canConnect).toBe(false);
     expect(status.sources[0]!.account).toBeNull();
     expect((await search('hall')).reason).toMatch(/only on the computer running this host/);
+  }, 30_000);
+});
+
+// A second reference source beside the first (0196, step 10): a CSL JSON file on this computer. Searching, citing and
+// the workspace's bibliography are the Library's, written against a source, not against Zotero: both are searched,
+// each item cited from its own, each entry saying where it came from, and both listed as what the workspace cites.
+describe('two reference sources, side by side', () => {
+  let dir: string;
+  let running: RunningHost;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const library = (path: string, b?: object) => api(`/api/features/library/${path}`, b ? { method: 'POST', body: JSON.stringify({ body: b, by: ANA }) } : {});
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-two-sources-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, timings: FAST, managePerson: true, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource(), fileSource] })] } });
+  });
+  afterEach(async () => {
+    await running.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('searches both, cites from each into one bibliography, and lists both as cited', async () => {
+    // The file: an export of the person's own, outside the workspace.
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-csl-file-')), 'library.json');
+    writeFileSync(file, JSON.stringify([
+      { id: 'ngozi2021', type: 'book', title: 'Harbours of the Delta', author: [{ family: 'Ngozi', given: 'A.' }], issued: { 'date-parts': [[2021]] } },
+      { id: 'hall1999', type: 'book', title: 'Older Harbours', author: [{ family: 'Hall', given: 'B.' }], issued: { 'date-parts': [[1999]] } },
+    ]));
+    expect((await api('/api/references/key', { method: 'POST', body: JSON.stringify({ source: 'refs', key: KEY }) })).status).toBe(200);
+    expect((await api('/api/references/key', { method: 'POST', body: JSON.stringify({ source: 'csl-file', key: file }) })).status).toBe(200);
+    // A path that is no CSL JSON file is refused, saying why.
+    const bad = await api('/api/references/key', { method: 'POST', body: JSON.stringify({ source: 'csl-file', key: join(dir, 'paper.md') }) });
+    expect(bad.status).toBe(422);
+
+    // Searched together: each library's matches, the sources named.
+    const found = await (await library('search?q=hall')).json() as { label: string; items: { id: string; key: string | null; library?: string }[] };
+    expect(found.label).toBe('Refs, CSL JSON file');
+    expect(found.items.map((i) => i.key)).toEqual(expect.arrayContaining(['hall2017city', 'hall1999']));
+
+    // Cited from each: one bibliography, each entry saying where it came from.
+    const fromFile = found.items.find((i) => i.key === 'hall1999')!;
+    expect(await (await library('cite', { item: fromFile.id })).json()).toMatchObject({ key: 'hall1999', file: '.kuraa/references.json' });
+    expect(await (await library('cite', { item: ITEMS[0]!.id })).json()).toMatchObject({ key: 'hall2017city' });
+    const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[];
+    expect(entries.map((e) => [e.id, e.custom])).toEqual([
+      ['hall1999', { 'csl-file': fromFile.id }],
+      ['hall2017city', { refs: ITEMS[0]!.id }],
+    ]);
+    // Listed as cited, each from its own source, neither changed since.
+    const cited = await (await library('cited')).json() as { cited: { key: string; source: string; changed: boolean | null }[] };
+    expect(cited.cited.map((c) => [c.key, c.source, c.changed]).sort()).toEqual([['hall1999', 'csl-file', false], ['hall2017city', 'refs', false]]);
   }, 30_000);
 });

@@ -5,7 +5,8 @@
 // (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
-// first goes back to the field.
+// first goes back to the field. Conditions on properties (0201: words:>2000, tag:harbour) are shown as read, and each
+// file found with its values for them.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
@@ -74,6 +75,9 @@ onBeforeUnmount(() => {
 });
 
 const words = computed(() => result.value?.mode === 'words');
+const conditions = computed(() => (words.value ? (result.value?.conditions ?? []) : []));
+/** Conditions alone, none with its value yet: nothing asked for. */
+const waiting = computed(() => !!conditions.value.length && conditions.value.every((c) => !c.value) && !result.value?.files.length);
 
 /** The next page of files found by words, after those listed. */
 async function more() {
@@ -127,13 +131,18 @@ function move(e: KeyboardEvent, by: 1 | -1) {
   <div class="search-panel" data-testid="search-panel">
     <div class="search-bar">
       <p v-if="result && searched" class="search-summary" data-testid="search-summary">
-        <template v-if="!result.files.length">{{ S.nothing(searched) }}</template>
+        <template v-if="waiting">{{ S.waiting }}</template>
+        <template v-else-if="!result.files.length">{{ S.nothing(searched) }}</template>
         <template v-else-if="words">{{ S.found(result.total ?? result.files.length, result.total == null && result.truncated) }}</template>
         <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
       </p>
       <p v-else class="search-summary">{{ S.searching }}</p>
       <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
     </div>
+    <p v-if="conditions.length" class="search-where" data-testid="search-where">
+      <span class="muted">{{ S.where }}</span>
+      <span v-for="(c, i) in conditions" :key="i" class="search-condition" data-testid="search-condition">{{ S.condition(c.key, c.op, c.value, c.to, c.not) }}</span>
+    </p>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">
       <span>{{ error.text }}</span>
       <details v-if="error.details" class="error-details">
@@ -146,6 +155,9 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>
+          <span v-if="f.values?.length" class="search-values" data-testid="search-values">
+            <span v-for="v in f.values" :key="v.key"><span class="muted">{{ v.key }}</span> {{ v.value }}</span>
+          </span>
         </button>
         <ol class="search-matches">
           <li v-for="l in shown(f)" :key="l.line">
@@ -175,6 +187,10 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-file-name { display: grid; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 2px 6px; background: none; }
 .search-file-title { font-weight: 600; font-size: 13px; }
 .search-file-path { font-size: 11px; }
+/* The conditions as read (0201), and a file's values for them. */
+.search-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; padding: 6px 12px 0; font-size: 12px; }
+.search-condition { padding: 0 6px; border-radius: 9px; background: var(--accent-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.search-values { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
 .search-results button:hover, .search-results button:focus-visible { background: var(--selected); }

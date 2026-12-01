@@ -5,6 +5,7 @@
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
 // an index, is workspace.ts's.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
+import type { Condition } from './properties.js';
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;
@@ -41,6 +42,8 @@ export interface SearchFile {
   lines: SearchLine[];
   /** More lines had something than are listed. */
   more: boolean;
+  /** By words with conditions (0201): its values for the properties they are on, as typed in the query. */
+  values?: { key: string; value: string }[];
 }
 
 export interface SearchResult {
@@ -51,6 +54,8 @@ export interface SearchResult {
   truncated: boolean;
   /** By words: how many files were found in all, where that is known without reading them (not with a phrase). */
   total?: number | null;
+  /** By words: the conditions on properties the query was read to have (0201), to say how it was read. */
+  conditions?: Condition[];
 }
 
 /**

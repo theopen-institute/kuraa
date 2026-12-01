@@ -4,7 +4,7 @@
 // from an index kept as files change, or for exact text.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -142,6 +142,40 @@ describe('search', () => {
     await expect.poll(async () => paths(await search('lugworm')).sort(), { timeout: 5000 }).toEqual(['draft.txt', 'worms.txt']);
     rmSync(join(dir, 'worms.txt'));
     expect(paths(await search('lugworm'))).toEqual(['draft.txt']);
+  });
+
+  it('narrows by properties (0201): header fields, words, a set’s defaults, with or without words, as files change', async () => {
+    mkdirSync(join(dir, 'tasks'));
+    writeFileSync(join(dir, 'harbour.md'), '---\ntitle: The harbour\nstatus: First draft\nkeywords: [harbour, night]\ndue: 2026-11-20\n---\n\nThe tide at night, long and slow.\n');
+    writeFileSync(join(dir, 'tasks', '.kuraa-set.yml'), 'properties:\n  - key: priority\n    type: number\n    default: 2\n');
+    writeFileSync(join(dir, 'tasks', 'one.md'), '---\ntitle: One\npriority: 5\n---\n\nFix the tide table.\n');
+    writeFileSync(join(dir, 'tasks', 'two.md'), '---\ntitle: Two\n---\n\nNothing yet.\n');
+    expect(paths(await search('status:draft'))).toEqual(['harbour.md']);
+    expect(paths(await search('tide status:draft'))).toEqual(['harbour.md']);
+    expect(paths(await search('tide -status:draft')).sort()).toEqual(['code.R', 'draft.txt', 'notes.md', 'tasks/one.md']);
+    expect(paths(await search('tag:night due:2026-11'))).toEqual(['harbour.md']);
+    expect(paths(await search('words:>5 words:<10')).sort()).toEqual(['harbour.md']);
+    // A set's default for a document without the field.
+    expect(paths(await search('priority:2'))).toEqual(['tasks/two.md']);
+    expect(paths(await search('priority:>=2')).sort()).toEqual(['tasks/one.md', 'tasks/two.md']);
+    const r = await search('tide status:draft tag:harbour');
+    expect(r.conditions).toEqual([
+      { key: 'status', op: ':', value: 'draft', not: false },
+      { key: 'tag', op: ':', value: 'harbour', not: false },
+    ]);
+    expect(r.files[0]!.values).toEqual([{ key: 'status', value: 'First draft' }, { key: 'tag', value: 'harbour, night' }]);
+    // Not a field anywhere: words, as typed.
+    expect((await search('colour:red')).conditions).toBeUndefined();
+    // Waiting for its value: nothing asked for yet.
+    expect(paths(await search('status:'))).toEqual([]);
+    // A field changed outside the app, and kept between starts.
+    writeFileSync(join(dir, 'harbour.md'), '---\ntitle: The harbour\nstatus: Final draft\n---\n\nThe tide.\n');
+    await expect.poll(async () => paths(await search('status:final')), { timeout: 5000 }).toEqual(['harbour.md']);
+    await running.close();
+    running = await start();
+    expect(paths(await search('status:final'))).toEqual(['harbour.md']);
+    // Match case is the text exactly as typed.
+    expect(paths(await search('status:', true))).toEqual(['harbour.md']);
   });
 
   it('finds what is being typed in an open document before it reaches the file', async () => {

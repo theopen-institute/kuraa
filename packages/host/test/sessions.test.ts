@@ -237,10 +237,15 @@ async function settled(devices: Device[], ps: Someone[], ms = 30_000): Promise<v
     const [text] = [...texts];
     return devices.every((d) => file(d) === text && clean(d) && head(d) === head(devices[0]!));
   }, ms, 'one session, the same text in every room and file, committed, on one commit').catch((e: Error) => {
-    for (const d of devices) console.log(`DEVICE ${d.key.slice(0, 6)} session=${session(d)} head=${head(d).slice(0, 7)} clean=${clean(d)}\nFILE:\n${file(d)}\nROOM:\n${roomText(d)}`);
-    for (const p of ps) console.log(`PERSON on ${p.d.key.slice(0, 6)}:\n${p.text()}`);
+    report(devices, ps);
     throw e;
   });
+}
+
+/** How each device and person stands, said when a wait times out: what failed now and then on CI can be told only so. */
+function report(devices: Device[], ps: Someone[]): void {
+  for (const d of devices) console.log(`DEVICE ${d.key.slice(0, 6)} session=${session(d)} rooms=${d.host.host.liveRooms().length} head=${head(d).slice(0, 7)} clean=${clean(d)}\nFILE:\n${file(d)}\nROOM:\n${roomText(d)}`);
+  for (const p of ps) console.log(`PERSON on ${p.d.key.slice(0, 6)}${p.c.messages.some((m) => m.type === 'reseeded') ? ' (their room replaced: reseeded)' : ''}:\n${p.text()}`);
 }
 
 /** The two devices of a pair, by key: the leader (lower) and the other. */
@@ -262,8 +267,14 @@ describe('one leader per session (0077)', () => {
         await settled(devices, [ada, bo]);
         bo.leave();
         if (dropped) await until(() => !boD.host.host.liveRooms().length, 10_000, 'Bo’s device left the session');
+        // In the room her device has now, as the app would be: one replaced meanwhile (the devices met again, the link
+        // between them made anew) is followed, not typed in after it has gone.
+        await ada.follow();
         ada.type('It rained', 'Ada2: ');
-        await until(() => git(boD.dir, 'show', 'HEAD:notes.md').includes('Ada2') && head(boD) === head(adaD) && clean(adaD) && clean(boD), 20_000, 'Ada’s edit committed, and on Bo’s device');
+        await until(() => git(boD.dir, 'show', 'HEAD:notes.md').includes('Ada2') && head(boD) === head(adaD) && clean(adaD) && clean(boD), 20_000, 'Ada’s edit committed, and on Bo’s device').catch((e: Error) => {
+          report(devices, [ada]);
+          throw e;
+        });
         await sleep(500);
         expect(file(boD)).toBe(file(adaD));
         const bo2 = await person(boD, BO);

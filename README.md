@@ -127,7 +127,9 @@ Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the k
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
-workspace's `references.json` (named in the header if it was not), so everyone renders the document
+workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
+any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
+([decision 0195](docs/decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
 with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
@@ -201,7 +203,7 @@ properties, and the links between its pages kept ([0194](docs/decisions/0194-imp
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown
-([0195](docs/decisions/0195-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
+([0196](docs/decisions/0196-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
 
 **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
@@ -1061,7 +1063,7 @@ apps say as they say it.
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
-| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0195](docs/decisions/0195-importing-from-obsidian.md)) |
+| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0196](docs/decisions/0196-importing-from-obsidian.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |

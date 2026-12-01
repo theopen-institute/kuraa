@@ -150,7 +150,7 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });
 
-test('an Obsidian vault’s folder imported (0195): its folders and notes as they are, [[links]] by id, an embedded image among its note’s files', async ({ page }) => {
+test('an Obsidian vault’s folder imported (0196): its folders and notes as they are, [[links]] by id, an embedded image among its note’s files', async ({ page }) => {
   const id = Date.now().toString(36);
   const vault = join(mkdtempSync(join(tmpdir(), 'kuraa-vault-')), `Garden ${id}`);
   const put = (p: string, s: string | Buffer) => {

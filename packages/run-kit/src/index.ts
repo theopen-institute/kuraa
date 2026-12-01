@@ -432,6 +432,14 @@ export interface RenderRequest {
   resources?: string[];
   /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
   links?: RenderLinks;
+  /**
+   * Bibliographies on the host (inside the workspace) read besides those the
+   * document's header names (0195: the workspace's own, where it has one).
+   * Given to pandoc before the header's (`--bibliography` each, which takes the
+   * place of the header's list, so those are given too, after): a key both
+   * hold is the header's file's.
+   */
+  bibliography?: string[];
 }
 
 export interface RenderResult {

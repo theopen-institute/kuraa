@@ -1,4 +1,4 @@
-// An Obsidian vault planned as a folder (0195): its folders as they are
+// An Obsidian vault planned as a folder (0196): its folders as they are
 // (folders first, then notes and files, each by name, as Obsidian lists them);
 // each note a document titled by its name (or its `title` property), keeping
 // its properties in its header and given a permanent id (0182), its text made

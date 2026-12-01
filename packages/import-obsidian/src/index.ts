@@ -1,4 +1,4 @@
-// Obsidian import (docs/decisions/0195-importing-from-obsidian.md): an Obsidian
+// Obsidian import (docs/decisions/0196-importing-from-obsidian.md): an Obsidian
 // vault, or any folder of Markdown notes, made into a folder of the workspace
 // as it is, its notes documents keeping their properties, their [[links]] and
 // embeds Kuraa's links and images. A component built on Import (0146, 0194):

@@ -10,7 +10,7 @@
 //   @kuraa/composition   composition mode: the page alone, full screen, typewriter scrolling (0120)
 //   @kuraa/import        a Word document or a Scrivener project made into a folder of documents (0116)
 //   @kuraa/import-notion a Notion export (HTML) made into a folder: pages, databases as sets, links kept (0194; on by default)
-//   @kuraa/import-obsidian an Obsidian vault (or a folder of Markdown) made into a folder: [[links]] and embeds kept (0195; on by default)
+//   @kuraa/import-obsidian an Obsidian vault (or a folder of Markdown) made into a folder: [[links]] and embeds kept (0196; on by default)
 //   @kuraa/annotations   comments and coding on documents, kept beside them
 //   @kuraa/preview       the document rendered beside it, and saved (0089; on by default)
 //   @kuraa/search        every file searched (0089; on by default)

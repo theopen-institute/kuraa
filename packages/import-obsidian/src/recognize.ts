@@ -1,5 +1,5 @@
 // An Obsidian vault, recognised among what is dropped or chosen in Import's
-// dialog (0195): its folder, a .zip of it, or one note. A vault has a
+// dialog (0196): its folder, a .zip of it, or one note. A vault has a
 // `.obsidian` folder of its settings; any folder of Markdown notes is taken as
 // one too, as Obsidian would open it. What is sent is its notes and every other
 // file in it, never what is hidden (`.obsidian`, `.trash`, `.git`, a Mac's

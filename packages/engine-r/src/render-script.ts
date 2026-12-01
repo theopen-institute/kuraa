@@ -38,6 +38,8 @@ local({
   resources <- if (length(args) >= 4 && nzchar(args[[4]])) strsplit(args[[4]], ":", fixed = TRUE)[[1]] else character()
   # Links the host resolved (0182), as a Lua filter for pandoc; none where there are none.
   links_filter <- if (length(args) >= 5 && nzchar(args[[5]])) args[[5]] else NULL
+  # The workspace's own bibliography (0195), read besides those the header names.
+  own_bib <- if (length(args) >= 6 && nzchar(args[[6]])) strsplit(args[[6]], ":", fixed = TRUE)[[1]] else character()
   out_dir <- file.path(scratch, "out")
   tmp_dir <- file.path(scratch, "tmp")
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
@@ -73,6 +75,16 @@ local({
   options(tinytex.clean = FALSE)
 
   have <- function(program) nzchar(Sys.which(program))
+
+  # The workspace's own bibliography first (0195), then those the header names, from the document's folder:
+  # --bibliography takes the place of the header's list, so those are given too, after it (a key both hold is theirs).
+  bib_args <- function(header, dir) {
+    if (!length(own_bib)) return(character())
+    named <- unlist(header[["bibliography"]])
+    named <- if (is.character(named)) named[nzchar(named)] else character()
+    named <- ifelse(grepl("^/", named), named, file.path(dir, named))
+    paste0("--bibliography=", c(own_bib, named))
+  }
   # A program that is there but cannot start (a TeX built for another C library, say).
   runs <- function(program) isTRUE(tryCatch(suppressWarnings(system2(program, "--version", stdout = FALSE, stderr = FALSE)) == 0, error = function(e) FALSE))
   LATEX <- c("pdflatex", "xelatex", "lualatex", "tectonic", "latexmk")
@@ -131,13 +143,13 @@ local({
       }
     }
 
-    if (grepl("\\.rmd$", input, ignore.case = TRUE)) render_rmd(chosen, opts, toc, numbered, pdf_engine)
+    if (grepl("\\.rmd$", input, ignore.case = TRUE)) render_rmd(header, chosen, opts, toc, numbered, pdf_engine)
     else render_md(header, opts, toc, numbered, pdf_engine, top)
     if (!file.exists(out_file)) stop("The render finished but made no file.")
   }
 
   # R Markdown: knitted by rmarkdown::render, in the document's folder, everything it writes in scratch.
-  render_rmd <- function(chosen, opts, toc, numbered, pdf_engine) {
+  render_rmd <- function(header, chosen, opts, toc, numbered, pdf_engine) {
     format_function <- function(name) {
       fn <- tryCatch(eval(parse(text = if (grepl("::", name, fixed = TRUE)) name else paste0("rmarkdown::", name))), error = function(e) NULL)
       if (is.function(fn)) names(formals(fn)) else character()
@@ -173,11 +185,11 @@ local({
         pandoc = rmarkdown::pandoc_options(to = "typst", ext = ".pdf", args = c("--pdf-engine=typst", if (toc) "--toc", if (numbered) "--number-sections")),
         keep_md = FALSE, clean_supporting = TRUE)
     }
-    if (!is.null(links_filter)) {
-      filter_arg <- paste0("--lua-filter=", links_filter)
+    extra_args <- c(if (!is.null(links_filter)) paste0("--lua-filter=", links_filter), bib_args(header, dirname(input)))
+    if (length(extra_args)) {
       if (is.character(output_format)) {
-        if ("pandoc_args" %in% format_function(output_format)) output_options$pandoc_args <- c(output_options$pandoc_args, filter_arg)
-      } else output_format$pandoc$args <- c(output_format$pandoc$args, filter_arg)
+        if ("pandoc_args" %in% format_function(output_format)) output_options$pandoc_args <- c(output_options$pandoc_args, extra_args)
+      } else output_format$pandoc$args <- c(output_format$pandoc$args, extra_args)
     }
     rmarkdown::render(input, output_format = output_format, output_options = if (length(output_options)) output_options else NULL,
       output_file = out_name, output_dir = out_dir, intermediates_dir = tmp_dir, knit_root_dir = dirname(input),
@@ -219,6 +231,7 @@ local({
     if (toc) args <- c(args, "--toc")
     if (numbered) args <- c(args, "--number-sections")
     if (!is.null(links_filter)) args <- c(args, paste0("--lua-filter=", links_filter))
+    args <- c(args, bib_args(header, dir))
     if (!reads_files) args <- c(args, "--sandbox")
     cat("pandoc", args, "\n")
     said <- suppressWarnings(system2("pandoc", shQuote(args), stdout = TRUE, stderr = TRUE))

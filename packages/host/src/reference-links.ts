@@ -162,10 +162,10 @@ async function linkedDocs(host: Host): Promise<{ path: string; note: string; by:
 type Libs = Awaited<ReturnType<ReturnType<typeof refs>['onOpened']>>;
 
 /**
- * What a note cites, by the keys the workspace has: items not yet cited put in the bibliography first (as citing
- * does), and named in the document's header where it does not name it. Returns the keys, by the items' addresses.
+ * What a note cites, by the keys the workspace has: items not yet cited put in the workspace's own bibliography
+ * first (as citing does: 0195, read with every document, named in no header). Returns the keys, by the items' addresses.
  */
-async function citeAll(host: Host, libs: Libs, uris: string[], doc: string | null, by: { name: string; email: string } | undefined): Promise<Map<string, string>> {
+async function citeAll(host: Host, libs: Libs, uris: string[], by: { name: string; email: string } | undefined): Promise<Map<string, string>> {
   const keys = new Map<string, string>();
   for (const c of await citedIn(host)) if (!keys.has(c.id)) keys.set(c.id, c.key);
   const missing = uris.filter((u) => !keys.has(u));
@@ -188,20 +188,9 @@ async function citeAll(host: Host, libs: Libs, uris: string[], doc: string | nul
       }
       return next;
     };
-    const paths = [bib];
     if (await textOf(host, bib) !== null) await host.changeText(bib, (text) => entriesText(add(readEntries(text, bib))));
     else await host.makeFiles([{ path: bib, abs: host.resolvePath(bib), data: entriesText(add([])) }], async () => undefined);
-    // The document names the bibliography, where it did not.
-    if (doc) {
-      const rel = relativeTarget(doc, bib);
-      await host.changeText(doc, (text) => {
-        const m = HEADER.exec(text);
-        if (m && new RegExp(`^bibliography:.*${rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'm').test(m[0])) return text;
-        return m && /^bibliography:/m.test(m[0]) ? text : withHeaderFields(text, { bibliography: rel });
-      });
-      paths.push(doc);
-    }
-    return host.commitPaths(paths, 'Cite what a linked note cites', by?.email ? [{ ...by, color: '' }] : []);
+    return host.commitPaths([bib], 'Cite what a linked note cites', by?.email ? [{ ...by, color: '' }] : []);
   });
   return keys;
 }
@@ -211,7 +200,7 @@ async function readNote(host: Host, libs: Libs, uri: string, doc: string | null,
   for (const l of libs) {
     const first = await l.lib.note?.(uri, () => null);
     if (!first) continue;
-    const keys = await citeAll(host, libs, first.cites, doc, by);
+    const keys = await citeAll(host, libs, first.cites, by);
     const src = doc && first.images?.length ? await bringImages(host, l, uri, doc, first.images, by) : undefined;
     const read = (await l.lib.note!(uri, (u) => keys.get(u) ?? null, src ? { imageSrc: src } : {}))!;
     return { l, read, keys };
@@ -550,9 +539,8 @@ export const referenceLinkRoutes: Route[] = [
       markdown = (await l.lib.note!(b.id, (u) => keys.get(u) ?? null, { imageSrc: src }))!.markdown;
     }
     const { body: text, titled } = docOfNote(markdown);
-    const cites = read.cites.some((u) => keys.has(u));
     const linked = Object.entries(linkerFields(await host.personId(), by)).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
-    const header = `---\ntitle: ${JSON.stringify(name)}\n${LINK_FIELD}: ${b.id}\n${linked}${cites ? `bibliography: ${relativeTarget(path, DEFAULT_BIBLIOGRAPHY)}\n` : ''}---\n\n`;
+    const header = `---\ntitle: ${JSON.stringify(name)}\n${LINK_FIELD}: ${b.id}\n${linked}---\n\n`;
     const space = host.peers ? await host.peers.spaceForNew(path) : null;
     const coAuthors = who ? [{ ...who, color: '' }] : [];
     await host.serial(async () => {

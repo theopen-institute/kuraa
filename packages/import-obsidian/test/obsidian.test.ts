@@ -1,4 +1,4 @@
-// Obsidian import (0195): a vault recognised, its notes' links, embeds and
+// Obsidian import (0196): a vault recognised, its notes' links, embeds and
 // Obsidian's own Markdown made Kuraa's, planned and written as Import writes them.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';

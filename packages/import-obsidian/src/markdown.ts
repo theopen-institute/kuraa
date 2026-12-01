@@ -1,4 +1,4 @@
-// A note's text from Obsidian's Markdown into pandoc's (0195). Most of it is
+// A note's text from Obsidian's Markdown into pandoc's (0196). Most of it is
 // the same; what Obsidian adds is made what Kuraa reads:
 //
 //   [[Note]]                       [doc:k7f3q2](doc:k7f3q2), the note's title shown as it is now (0182)

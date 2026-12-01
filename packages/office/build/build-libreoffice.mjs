@@ -2,7 +2,10 @@
 // (static/README.wasm.md, "Building headless LibreOffice as WASM for use in another
 // product"), from the commit sources.json's tag names, headless (no Qt: Kuraa draws
 // the window, LibreOfficeKit paints the document), with Writer, Calc and Impress,
-// and the two patches in patches/ (what they change is said at the top of each hunk).
+// and the patches in patches/ (what each changes is said where it changes it):
+// memory that grows and the runtime's helpers exported (01), every posted event
+// handled in one pass of the main loop (02), and LibreOfficeKit's callbacks queued in
+// the module's memory for a JavaScript client on any thread (03).
 //
 //   node packages/office/build/build-libreoffice.mjs [--minutes <n>]
 //     → packages/office/build/out/: soffice.js.br, soffice.wasm.br, soffice.data.br,
@@ -14,8 +17,8 @@
 // build stopped by --minutes (exit 3, "not finished") goes on where it stopped when
 // run again over the same work folder (KURAA_LO_WORK), or over a new one with
 // ccache's cache (configure finds ccache; the LibreOffice workflow keeps its cache
-// between runs). KURAA_LO_TARBALLS: where the
-// external projects' source tarballs are kept.
+// between runs). KURAA_LO_TARBALLS: where the external projects' source tarballs
+// are kept.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -104,7 +107,7 @@ const program = join(SRC, 'instdir', 'program');
 const FILES = ['soffice.js', 'soffice.wasm', 'soffice.data', 'soffice.data.js.metadata'];
 for (const f of FILES) if (!existsSync(join(program, f))) throw new Error(`the build made no ${f}`);
 const glue = readFileSync(join(program, 'soffice.js'), 'utf8');
-for (const needed of ['libreofficekit_hook_2', 'addFunction', 'getWasmTableEntry']) {
+for (const needed of ['libreofficekit_hook_2', 'kuraa_lok_take', 'getWasmTableEntry', 'callMain']) {
   if (!glue.includes(needed)) throw new Error(`soffice.js has no ${needed}: are the patches applied?`);
 }
 if (!glue.includes('swriter') || !glue.includes('scalc') || !glue.includes('simpress')) {

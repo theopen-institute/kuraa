@@ -239,11 +239,8 @@ export class HostFeatures {
   constructor(
     private readonly port: FeaturePort,
     features: HostFeature[] = [],
-    /** Which of them the host has on (its operator's choice), by id; all if absent. */
-    private readonly hostOn?: string[],
   ) {
     for (const f of checkFeatures(features)) this.loaded.set(f.id, f);
-    for (const id of hostOn ?? []) if (!this.loaded.has(id)) port.log(`no feature "${id}" is loaded: passed over`);
     for (const f of this.loaded.values()) {
       for (const r of f.requires ?? []) if (!this.loaded.has(r)) port.log(`${f.id} requires the feature "${r}", which is not loaded: it stays off`);
     }
@@ -254,9 +251,9 @@ export class HostFeatures {
     return [...this.loaded.values()].flatMap((f) => f.types ?? []);
   }
 
-  /** On for the host: loaded, and its operator has it on. */
+  /** On for the host: loaded (0199: a host's operator turns none off; each workspace turns them on for itself). */
   onForHost(id: string): boolean {
-    return this.loaded.has(id) && (!this.hostOn || this.hostOn.includes(id));
+    return this.loaded.has(id);
   }
 
   /** On for the workspace, here: the host has it on, and the workspace too. */
@@ -327,6 +324,14 @@ export class HostFeatures {
   private onForWorkspace(id: string): boolean {
     const said = this.entries[id]?.on;
     return typeof said === 'boolean' ? said : this.loaded.get(id)?.onByDefault === true;
+  }
+
+  /**
+   * What the workspace has on that this host lacks (0199), by id: its entry says on, and no feature of that id is
+   * loaded here. Said in Settings, so whoever runs this host can tell a workspace uses something it does not have.
+   */
+  missing(): string[] {
+    return Object.keys(this.entries).filter((id) => this.entries[id]?.on === true && !this.loaded.has(id)).sort();
   }
 
   /** Its settings for the workspace: its entry in .kuraa/features.json, without `on`. */

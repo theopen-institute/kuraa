@@ -4,14 +4,15 @@
 // running code's limits and permissions, new workspaces, saving. Its owner's to
 // change (0047), the ones most people need in view and the others under
 // Advanced; a setting a flag overrides says so. What the host can do, its
-// components, is Settings › Components, beneath it in the window's list.
+// components, is Settings › Components, beneath it in the window's list. To
+// anyone else, what it lets code do (0199): its operator's, shown, not changed.
 //
 // The owner's changes, here and in Components (one form, hostSettings.ts), are
 // applied once, as the window closes: every workspace reopens (writing and
 // committing first), then the page reloads; a value that is wrong is refused,
 // saying what (0063).
-import { shallowRef } from 'vue';
-import type { HubApi } from './api.js';
+import { shallowRef, watch } from 'vue';
+import type { HostAllows, HostApi, HubApi } from './api.js';
 import type { FolderPurpose, Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
@@ -21,6 +22,8 @@ import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{
   hub: HubApi;
+  /** The open workspace's host: what it lets code do, said to anyone but its owner. */
+  api: HostApi;
   shell: Shell;
   /** The host's settings, as its owner changes them (shared with Settings › Components). */
   form: HostSettingsForm;
@@ -30,6 +33,15 @@ const props = defineProps<{
   ownerOff: string | null;
 }>();
 const { view, loadError, error, f, editable, flagged } = props.form;
+
+/** What the host lets code do, to anyone but its owner (who sees the settings themselves). */
+const allows = shallowRef<HostAllows | null>(null);
+watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
+  allows.value = null;
+  if (!owner) api.components().then((c) => {
+    if (api === props.api) allows.value = c.allows ?? null;
+  }, () => undefined);
+}, { immediate: true });
 
 /** Choosing a folder: the shell's own dialog, else the page's. */
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);
@@ -57,6 +69,17 @@ defineExpose({ picking });
       <div v-if="error" class="components-error" role="alert" data-testid="pref-error">{{ error }}</div>
       <section class="settings-part" data-testid="host-settings">
         <p v-if="!canChangeSettings" class="pref-note" data-testid="settings-owner-off">{{ ownerOff ?? S.preferences.notYours }}</p>
+        <fieldset v-if="!canChangeSettings && allows" class="pref-group" data-testid="host-allows">
+          <legend>{{ S.preferences.allows }}</legend>
+          <ul class="host-allows">
+            <li data-testid="host-allows-run">{{ allows.runCode ? S.preferences.allowsRun(allows.environment?.label ?? '', allows.environment?.sandboxed ?? true) : S.preferences.allowsNoRun }}</li>
+            <template v-if="allows.runCode">
+              <li data-testid="host-allows-network">{{ allows.network ? S.preferences.allowsNetwork : S.preferences.allowsNoNetwork }}</li>
+              <li data-testid="host-allows-write">{{ allows.write ? S.preferences.allowsWrite : S.preferences.allowsNoWrite }}</li>
+            </template>
+            <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
+          </ul>
+        </fieldset>
         <template v-if="canChangeSettings">
           <ErrorBanner v-if="loadError" :error="loadError" inline />
           <p v-if="!view && !loadError" class="muted">{{ S.common.loading }}</p>

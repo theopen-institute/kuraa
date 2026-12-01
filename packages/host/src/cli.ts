@@ -13,8 +13,6 @@
 //
 // The owner's settings (settings.ts; Preferences in the app) can also be given as
 // flags, which win over them for as long as the host runs:
-//   formats:      [--format pandoc-markdown --format text ...]   (default: all)
-//   features:     [--feature <id> ...]   features on here (default: all loaded); each workspace turns them on too (0082)
 //   running code: [--engine r | --engine none] [--env podman]
 //                 [--allow-write] [--allow-network] [--no-allow-installs] [--data-dir path]
 //                 [--render-where-code-runs]   Markdown rendered in Podman too, not by the built-in pandoc (0107)
@@ -147,12 +145,16 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   allowInstalls: values['allow-installs'],
   renderWhereCodeRuns: values['render-where-code-runs'],
   dataDir: values['data-dir'] ? resolve(values['data-dir']) : undefined,
-  formats: values.format,
-  features: values.feature,
   saveSeconds: flushMs !== undefined ? flushMs / 1000 : undefined,
   versionSeconds: commitMs !== undefined ? commitMs / 1000 : undefined,
   workspaces: values.workspaces ? resolve(values.workspaces) : undefined,
 }).filter(([, v]) => v !== undefined));
+
+// --format and --feature are taken and do nothing (0199): every format and feature a host has is on, each workspace
+// turning features on for itself. A service installed with them still starts.
+for (const [flag, given] of [['--format', values.format], ['--feature', values.feature]] as const) {
+  if (given?.length) console.log(`[kuraa] ${flag} no longer turns anything off: every one this host has is on (docs/decisions/0199)`);
+}
 
 // Kept with the app's data, apart from the desktop app's (its preferences.json and list).
 const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings.json'));

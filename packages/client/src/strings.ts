@@ -918,11 +918,8 @@ export const S = {
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     shownWhenOn: 'Shown or hidden for you once it is on for this workspace.',
-    /** To anyone but the host's owner (0105). */
-    featureOffOnHost: 'Off on this host: it does nothing here until whoever runs the host turns it on.',
-    formatOffOnHost: 'Off on this host: its files open as Text files.',
-    /** To the host's owner: on for the workspace, off in their own column. */
-    featureOffHere: 'On for this workspace, but off on this computer: it does nothing here until it is on here too.',
+    /** A feature the workspace has on that this host lacks (0199). */
+    featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
@@ -934,9 +931,6 @@ export const S = {
       owner
         ? `Written for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} does not offer (it offers ${list(offered.map(String))}): not used.`
         : `Adds to ${point}, which no component here offers: not used.`,
-    /** A feature its owner hid for themselves (a You column they no longer have). */
-    hiddenHere: 'Hidden for you on this device.',
-    showIt: 'Show it',
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     kindsLabel: 'Kinds of component',
@@ -952,8 +946,8 @@ export const S = {
       devices: 'Devices',
     },
     kindAbout: {
-      formats: 'The kinds of document the app opens and edits. A file whose format is off on the host opens as a Text file. Formatting as you type is yours: off, you edit the file’s text as written.',
-      features: 'What workspaces can do beyond writing. On for the host, each workspace turns on those it uses, keeping what they make in files beside the documents.',
+      formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
+      features: 'What workspaces can do beyond writing. Each workspace turns on those it uses, from those this host has, keeping what they make in files beside the documents.',
       engines: 'The languages code in documents is written in.',
       environments: 'Where code runs, kept apart from the rest of this computer unless it says not.',
       tools: 'Downloaded when needed: kept once on this computer, for every workspace, and used only where code runs.',
@@ -969,9 +963,9 @@ export const S = {
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,
     /** Shown to whoever may not change the host's settings. */
-    setBy: 'Whoever runs the host decides which components it has on, in Settings on that computer or with flags as it starts (--engine, --env, --format, --feature and --component).',
+    setBy: 'Whoever runs the host decides which components it has, and what it lets code do, in Settings on that computer or with flags as it starts (--engine, --env and --component).',
     /** Shown to its owner. */
-    ownerSets: 'Which components the host has is decided as it starts (--engine, --env, --format, --feature and --component); the switches here turn them on and off.',
+    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Every format and feature it has is available; each workspace turns features on for itself.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',
@@ -1189,6 +1183,16 @@ export const S = {
     relaysHelp: 'For computers that cannot connect to each other directly (some office, campus and phone networks). The other computers of a workspace relay for each other already; name one here when a workspace is on only two. Whoever runs one gets its key from kuraa-host relay. A relay passes on what it cannot read.',
     /** Where its settings are not this page's to change, and the hub gives no reason. */
     notYours: 'Other computers, limits on running code, new workspaces and saving: set by whoever runs this host.',
+    /** What a host lets code do, to anyone but its owner (0199). */
+    allows: 'What this host allows',
+    allowsRun: (where: string, sandboxed: boolean) => `Code in documents runs${where ? ` ${where}` : ''}${sandboxed ? '' : ', not sandboxed'}.`,
+    allowsNoRun: 'Code in documents doesn’t run here.',
+    allowsNetwork: 'A workspace may ask for the network while its code runs.',
+    allowsNoNetwork: 'Code never gets the network.',
+    allowsWrite: 'A workspace may ask to write to its own folder.',
+    allowsNoWrite: 'Code reads its workspace’s files, and never writes them.',
+    allowsInstalls: 'Packages and tools may be installed.',
+    allowsNoInstalls: 'Nothing may be installed.',
     running: 'Running code',
     run: 'Run R code in documents',
     where: 'Where code runs',

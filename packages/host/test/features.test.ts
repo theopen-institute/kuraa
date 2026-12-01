@@ -130,8 +130,8 @@ describe('features', () => {
     return c;
   };
   const file = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
-  const start = async (o: { featuresOn?: string[] } = {}) => {
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], ...o });
+  const start = async () => {
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature] });
   };
   /** Mark a phrase in an open document, as a client's editor would. */
   const mark = (c: HeadlessClient, id: string, phrase: string, by = ALICE) => {
@@ -323,13 +323,14 @@ describe('features', () => {
     expect((await turn('search', false)).status).toBe(200);
   });
 
-  it('is off where the host has it off, whatever the workspace says', async () => {
-    await turn('marks', true);
-    await running.close();
-    await start({ featuresOn: ['spy'] });
-    const s = (await json('/api/features')).body as { features: { id: string; on: boolean; host: boolean; workspace: boolean }[] };
-    expect(s.features.find((f) => f.id === 'marks')).toMatchObject({ on: false, host: false, workspace: true });
-    expect((await api('/api/features/marks/all')).status).toBe(409);
+  it('says which features the workspace has on that this host lacks (0199)', async () => {
+    expect(((await json('/api/features')).body as { missing: string[] }).missing).toEqual([]);
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/features.json'), '{\n  "acme.gone": {\n    "on": true\n  },\n  "acme.off": {\n    "on": false\n  },\n  "marks": {\n    "on": true\n  }\n}\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A feature this host lacks');
+    await until(async () => ((await json('/api/features')).body as { missing: string[] }).missing.length > 0, 15_000, 'the missing feature');
+    expect(((await json('/api/features')).body as { missing: string[] }).missing).toEqual(['acme.gone']);
   });
 
   it('keeps marks in the room, written beside the document into the same commit, moving as people type', async () => {

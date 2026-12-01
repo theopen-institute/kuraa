@@ -1,6 +1,6 @@
 # 0199 · Settings: the host's, the workspace's and yours, overridden on a device
 
-**Status: proposed.** Nothing is built yet; the steps are at the end. It revises how Settings is
+**Status: going ahead; step 1 built** (*"start on step 1"*): see [Steps](#steps). It revises how Settings is
 sorted ([0064](0064-four-kinds-of-settings.md), [0169](0169-settings-say-whose-and-where.md)), the
 components' Host column ([0083](0083-host-components-by-kind.md), [0084](0084-components-under-host.md),
 [0095](0095-components-in-one-table.md)), and where your own settings are kept (0169: "Kept on this
@@ -40,8 +40,9 @@ operator is whoever runs the server, who may be no one in any workspace on it. A
 computer of its person's (it signs as them), but not a host: it runs inside the server's.
 
 The word was confusing partly because the code uses it for two processes: the hub, one per host, and
-the process the hub starts for each workspace (`startHost`, 0029). In the code, the second is renamed
-a **workspace process**. In the interface, *host* means only the first.
+the process the hub starts for each workspace (`startHost`, 0029). In the code, the second is to be
+renamed a **workspace process** (a step of its own, below). In the interface, *host* means only the
+first.
 
 ## What is decided
 
@@ -183,10 +184,12 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
 
 ## Steps
 
-1. **Host as its operator's.** The Host column's checkboxes and the host's format and feature lists go
-   (a format or feature the host has is available); what a host allows and lacks said in the
-   component's row and where the workspace uses it; Host shown to others as what it allows. The
-   workspace process renamed in the code.
+1. **Host as its operator's** (built). The Host column's checkboxes and the host's format and feature
+   lists go (a format or feature the host has is available); what a host allows and lacks said; Host
+   shown to others as what it allows. See *Step 1, as built*.
+1a. **The workspace process renamed in the code** (`Host`, `startHost`, `RunningHost`). It touches
+   nearly every file and test of the host, so it waits for a time when few other branches are open,
+   and changes nothing anyone sees.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
    storage, applied for every component's settings for you.
 3. **You kept in step**, on a store of the person's: its own decision record first.
@@ -196,3 +199,23 @@ Each step is useful alone. Step 1 changes what a host does with settings it alre
 feature its operator had turned off is available again, its `formats` and `features` lists no longer
 read (and their flags, `--format` and `--feature`, gone or kept only to say so). An update's notes
 (0143) say it.
+
+### Step 1, as built
+
+- **No host turns a format or feature off.** `formats` and `features` are gone from the host's
+  settings (`settings.ts`); a settings file, or an app from before, that names them is read without
+  them. `HostOptions.formats` and `featuresOn` are gone: a host registers every type it has
+  (`types`, which an embedder or a test may narrow: what the host *has*), and `HostFeatures` has no
+  list of its own (`onForHost` is *loaded*). `FeatureStatus.host` stays in the contract, always true.
+- **`--format` and `--feature` are taken and passed over**, saying so (`cli.ts`, the desktop app's
+  host), so a service installed with them still starts.
+- **What the host allows, said to everyone**: `/api/components` answers `allows` (running code and
+  where, network, writing its folder, installs; `Runner.allows`). Settings › Host shows it, as *What
+  this host allows*, to anyone but its owner, who sees the settings themselves.
+- **What a workspace uses that the host lacks**: `/api/features` answers `missing`, the features the
+  workspace has on that this host has not loaded; Components lists each in a row of its own, *On for
+  this workspace, but this host doesn't have it*.
+- **Components**: formats have no Host column (formatting as you type alone); features have
+  Workspace and You for everyone, the host's owner too (its old note for a feature hidden in its
+  browser, from when it had no You column, is gone). The Host column stays for languages,
+  environments and tools, which the host's operator does decide.

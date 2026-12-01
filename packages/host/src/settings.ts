@@ -47,10 +47,6 @@ export interface Settings {
   renderWhereCodeRuns: boolean;
   /** Where package versions and tools are kept (--data-dir); null for the app's data folder. */
   dataDir: string | null;
-  /** Document types that are on, by id (--format); null for all. */
-  formats: string[] | null;
-  /** Features that are on, by id (--feature; 0082); null for all. Each workspace turns them on for itself too. */
-  features: string[] | null;
   /** Seconds of quiet before edits are written to the file (--flush-ms); null for the default. */
   saveSeconds: number | null;
   /** Seconds of quiet before a version is saved (--commit-ms); null for the default. */
@@ -85,7 +81,7 @@ export const DEFAULT_SETTINGS: Settings = {
   relays: [],
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, dataDir: null,
-  formats: null, features: null, saveSeconds: null, versionSeconds: null, workspaces: null,
+  saveSeconds: null, versionSeconds: null, workspaces: null,
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -144,9 +140,8 @@ function settingsSchema(strict: boolean) {
     allowInstalls: flag(DEFAULT_SETTINGS.allowInstalls),
     renderWhereCodeRuns: flag(DEFAULT_SETTINGS.renderWhereCodeRuns),
     dataDir: field(text.pipe(whole('The folder for packages and tools').nullable()), null),
-    // A document always opens as something: none on is no choice. (Unlike features.)
-    formats: field(strings.pipe(z.array(z.string()).min(1, 'Turn on at least one kind of document.').nullable()), null),
-    features: strings,
+    // No `formats` nor `features` (0199): every format and feature a host has is available, each workspace turning
+    // features on for itself. A file from before that names them is read without them.
     saveSeconds: seconds('Writing edits to the file', 0.2),
     versionSeconds: seconds('Saving a version', 1),
     workspaces: field(text.pipe(whole('The folder for new workspaces').nullable()), null),
@@ -270,12 +265,9 @@ export class SettingsStore {
   }
 }
 
-/** What runs, which formats are on, the timings and syncing, for every host of a hub, from its settings. */
+/** What runs, the timings and syncing, for every host of a hub, from its settings. */
 export interface FromSettings {
   run: RunOptions;
-  formats: string[] | undefined;
-  /** Features on, by id (0082): undefined for all. */
-  features: string[] | undefined;
   timings: Partial<HostTimings>;
   peers: { bootstrap?: string[]; relays?: string[] };
 }
@@ -283,15 +275,14 @@ export interface FromSettings {
 /**
  * Host options from settings. `fixed` is what only flags set (the components,
  * --allow-unsandboxed, the Podman program, engines named with --engine) and
- * timings that win over the settings (tests). An engine, environment or format
- * the host does not have is passed over, not an error at every start.
+ * timings that win over the settings (tests). An engine or environment the host
+ * does not have is passed over, not an error at every start.
  */
 export function fromSettings(
   s: Settings,
-  fixed: { run?: Partial<RunOptions>; timings?: Partial<HostTimings>; engines?: string[]; environments?: string[]; formats?: string[] } = {},
+  fixed: { run?: Partial<RunOptions>; timings?: Partial<HostTimings>; engines?: string[]; environments?: string[] } = {},
 ): FromSettings {
   const environment = s.environment && (!fixed.environments || fixed.environments.includes(s.environment)) ? s.environment : undefined;
-  const formats = s.formats?.filter((id) => !fixed.formats || fixed.formats.includes(id));
   const r = fixed.run ?? {};
   return {
     run: {
@@ -308,8 +299,6 @@ export function fromSettings(
       disk: s.disk ?? undefined,
       options: { ...r.options, r: { ...(r.options?.r as object | undefined), images: s.rImages } },
     },
-    formats: formats?.length ? formats : undefined,
-    features: s.features ?? undefined,
     timings: {
       ...(s.saveSeconds !== null ? { flushMs: Math.round(s.saveSeconds * 1000) } : {}),
       ...(s.versionSeconds !== null ? { idleCommitMs: Math.round(s.versionSeconds * 1000) } : {}),

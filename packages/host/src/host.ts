@@ -84,13 +84,11 @@ export interface HostOptions {
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   identity?: { name: string; email: string };
-  /** Document types this host has. Clients must load the same ones. Default: `standardTypes` from @kuraa/formats. */
-  types?: DocumentType[];
   /**
-   * Which of those are on, by id (--format). Default: all. A file whose type is
-   * off opens as the next type that claims it (markdown files as Text files).
+   * Document types this host has, every one of them on (0199: no host turns one off). Clients must load the same
+   * ones. Default: `standardTypes` from @kuraa/formats.
    */
-  formats?: string[];
+  types?: DocumentType[];
   /**
    * Running code chunks: the run components (engines and environments), which
    * engines are on, and where code runs (see runner.ts). Off by default.
@@ -106,8 +104,6 @@ export interface HostOptions {
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
   themes?: NamedTheme[];
-  /** Which of them are on here, by id (--feature, Settings › Host). Default: all. Each workspace turns them on for itself too. */
-  featuresOn?: string[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**
@@ -375,10 +371,8 @@ export class Host {
       GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email,
     } : {});
     this.allTypes = options.types ?? standardTypes;
-    const known = this.allTypes.map((t) => t.id);
-    for (const id of options.formats ?? []) if (!known.includes(id)) throw new Error(`Unknown format "${id}". Known: ${known.join(', ')}.`);
-    for (const t of this.allTypes) if (!options.formats || options.formats.includes(t.id)) this.registry.register(t);
-    this.features = new HostFeatures(this.featurePort(), options.features, options.featuresOn);
+    for (const t of this.allTypes) this.registry.register(t);
+    this.features = new HostFeatures(this.featurePort(), options.features);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
@@ -390,13 +384,17 @@ export class Host {
     this.options.log?.(msg);
   }
 
-  /** Every component, and whether it is on. Set by the host's options (flags); people using the app only see them. */
+  /**
+   * Every component, and what the host allows them (0199). Set by the host's options (flags, its operator's
+   * settings); people using the app only see them. Every format it has is on.
+   */
   async components() {
     const run = await this.runner.catalog();
     return {
       engines: run.engines,
       environments: run.environments,
-      formats: this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [], on: this.registry.get(t.id) === t })),
+      formats: this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
+      allows: this.runner.allows,
     };
   }
 

@@ -12,6 +12,7 @@ import { defineRunComponent, type Engine, type EngineSession, type Environment }
 import { standardRunComponents } from '@kuraa/run-components';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
+import { standardTypes } from '@kuraa/formats';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine.mjs');
 const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
@@ -70,6 +71,12 @@ describe('run components', () => {
     expect(ws.run).toMatchObject({ enabled: true, engines: [{ id: 'echo', label: 'Echo', handles: ['echo'] }], environment: { id: 'fake', sandboxed: true, available: true } });
     // The workspace asked for another environment: it does not choose; the operator did.
     expect(await echo()).toEqual({ status: 202, text: 'echo hello [in fake, cwd /work, workspace read-only, network false] (asked {"image":"x"})' });
+  });
+
+  it('says to everyone what the host allows code (0199)', async () => {
+    await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], allowNetwork: true, allowInstalls: true });
+    const p = (await (await api('/api/components')).json()) as { allows: unknown };
+    expect(p.allows).toEqual({ runCode: true, environment: { label: expect.any(String), sandboxed: true }, network: true, write: false, installs: true });
   });
 
   it('runs in the only environment loaded; with several, the operator chooses', async () => {
@@ -179,20 +186,30 @@ describe('run components', () => {
 });
 
 describe('formats', () => {
-  it('only those the host turns on; a file whose format is off opens as text; the app can only look', async () => {
-    running = await startHost({ dir: repo(), port: 0, formats: ['pandoc-markdown', 'text'] });
+  it('every one the host has is on (0199); the app can only look; what the host allows is said', async () => {
+    running = await startHost({ dir: repo(), port: 0 });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
-    expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
+    expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'text']);
-    const p = (await (await api('/api/components')).json()) as { formats: { id: string; on: boolean }[]; environments: unknown[] };
-    expect(p.formats.map((f) => [f.id, f.on])).toEqual([['pandoc-markdown', true], ['rmarkdown', false], ['text', true]]);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text']);
+    const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text']);
+    expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no run components loaded
+    // Nothing runs here, and nothing is allowed it.
+    expect(p.allows).toEqual({ runCode: false, environment: null, network: false, write: false, installs: false });
     // Nothing about the host changes from the app.
     for (const method of ['PUT', 'POST', 'PATCH']) {
       expect((await api('/api/components', { method, body: JSON.stringify({ formats: { rmarkdown: true } }) })).status).toBe(404);
     }
-    await expect(startHost({ dir, port: 0, formats: ['asciidoc'] })).rejects.toThrow('Unknown format "asciidoc". Known: pandoc-markdown, rmarkdown, text.');
+  });
+
+  it('a host that has fewer formats opens a file of one it lacks as the next that claims it', async () => {
+    running = await startHost({ dir: repo(), port: 0, types: standardTypes.filter((t) => t.id !== 'rmarkdown') });
+    const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
+    expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
+    const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text']);
   });
 });
 

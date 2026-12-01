@@ -8,7 +8,7 @@
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage } from '@kuraa/feature-kit/client';
+import { browserStorage, openIn } from '@kuraa/feature-kit/client';
 import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import NoteList from './NoteList.vue';
@@ -161,9 +161,9 @@ async function loadCited() {
 }
 const changed = computed(() => cited.value.filter((c) => c.changed));
 
-/** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178). */
-function choose(id: string, title?: string | null) {
-  if (props.ctx.showPage?.('item', title ? { id, title } : { id })) selected.value = id;
+/** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178); ⌘ a tab, ⌥ beside (0192). */
+function choose(id: string, title?: string | null, e?: MouseEvent) {
+  if (props.ctx.showPage?.('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
 }
 
 /** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
@@ -344,7 +344,7 @@ function who(names: string[]): string {
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
-            <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id, it.title)" @dragstart="drag($event, it)">
+            <button type="button" class="library-row" :aria-current="selected === it.id ? 'page' : undefined" draggable="true" :title="S.dragTitle" @click="choose(it.id, it.title, $event)" @dragstart="drag($event, it)">
               <span class="library-who">{{ who(it.authors) || S.untitled }}<template v-if="it.year"> ({{ it.year }})</template></span>
               <span class="library-title">{{ it.title || S.untitled }}</span>
               <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited)" data-testid="library-cited">@{{ it.cited }}</span>

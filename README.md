@@ -213,25 +213,29 @@ Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-d
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
-heads the folder by that title, its text first. **New document inside** (a document's menu) and dropping a document onto
-another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
-⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
-with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
-and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
+heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
+dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
+at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
+it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
+file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
+deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/decisions/0192-one-page-tabs-and-beside.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
-Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
-for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
+Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
+or one less) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
-The main area is **panes with tabs**, split as you like. A click in the file tree opens a document in the pane you are
-working in, as a preview (its tab's title in italics) that the next click takes the place of, until you write in it or
-double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
-**Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
-pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
-document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes, and where you were in each tab, are kept in this browser,
-for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
+The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
+place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
+**⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
+or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
+closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
+panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
+where you were in each are kept in this browser, for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md),
+[0192](docs/decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
+name, with its keys.
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file

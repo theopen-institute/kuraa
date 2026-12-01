@@ -7,7 +7,7 @@
 // from the device then, never put in the workspace). Looked at again when the
 // device syncs, when a pairing changes, and when asked.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { DeviceLibraryEntry, DeviceOverview, DeviceService, NavigationContext } from '@kuraa/feature-kit/client';
+import { openIn, type DeviceLibraryEntry, type DeviceOverview, type DeviceService, type NavigationContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -118,16 +118,17 @@ function toggle(device: string, id: string) {
   expanded.value = next;
 }
 
-function openDocument(d: DeviceOverview, e: DeviceLibraryEntry) {
-  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name });
+function openDocument(d: DeviceOverview, e: DeviceLibraryEntry, ev?: MouseEvent) {
+  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
 }
 
 /** A document sent, opened: the document it was made from, or the folder compiled. */
 const exists = (path: string) => path === '/' || (path.endsWith('/') ? props.ctx.files().some((f) => f.path.startsWith(path)) : props.ctx.files().some((f) => f.path === path));
-function openSent(path: string) {
+function openSent(path: string, ev?: MouseEvent) {
   if (!exists(path)) return;
-  if (path.endsWith('/')) props.ctx.showFolder(path === '/' ? '' : path.slice(0, -1));
-  else props.ctx.open(path);
+  const how = ev ? openIn(ev) : 'here';
+  if (path.endsWith('/')) props.ctx.showFolder(path === '/' ? '' : path.slice(0, -1), undefined, { in: how });
+  else props.ctx.open(path, { in: how });
 }
 
 const bringing = ref<string | null>(null);
@@ -186,7 +187,7 @@ const pairNote = computed(() => {
           <p v-if="!d.sent.length" class="devices-note" data-testid="devices-sent-none">{{ S.sentNone(d.label) }}</p>
           <ul v-else class="devices-list">
             <li v-for="s in d.sent" :key="s.id" data-testid="devices-sent">
-              <button type="button" class="devices-row" :disabled="!exists(s.path)" :title="exists(s.path) ? s.path : `${s.path}: ${S.gone}`" @click="openSent(s.path)">
+              <button type="button" class="devices-row" :disabled="!exists(s.path)" :title="exists(s.path) ? s.path : `${s.path}: ${S.gone}`" @click="openSent(s.path, $event)">
                 <span class="devices-row-name">{{ s.name }}</span>
                 <span class="devices-row-sub">
                   <span data-testid="devices-sent-marks">{{ S.marks(s.highlights, s.drawings) }}</span>
@@ -231,7 +232,7 @@ const pairNote = computed(() => {
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.e.id === libraries.get(d.id)?.own" class="devices-muted devices-own">{{ S.own }}</span>
                 </button>
-                <button v-else type="button" class="devices-tree-row devices-doc" :style="{ paddingLeft: `${16 + r.depth * 12}px` }" :title="r.path ? `${r.path} / ${r.e.name}` : r.e.name" @click="openDocument(d, r.e)">
+                <button v-else type="button" class="devices-tree-row devices-doc" :style="{ paddingLeft: `${16 + r.depth * 12}px` }" :title="r.path ? `${r.path} / ${r.e.name}` : r.e.name" @click="openDocument(d, r.e, $event)">
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.path" class="devices-muted devices-path">{{ r.path }}</span>
                 </button>

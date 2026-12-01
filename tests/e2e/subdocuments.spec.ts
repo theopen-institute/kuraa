@@ -65,7 +65,7 @@ test('a document dropped onto another goes inside it (the tree’s rows, 0146)',
   await expect(page.getByTestId(`file:${folder}/coast/boats.md`)).toBeVisible();
 });
 
-test('Split at cursor makes what follows a new document after this one; Merge with next puts it back', async ({ page }) => {
+test('Split at cursor (its keys) makes what follows a new document after this one; Merge with next (the tree’s menu) puts it back', async ({ page }) => {
   const folder = `subsplit-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/long.md`, 'Long', 'The first part.\n\n## The second\n\nMore of it.')).status).toBe(201);
   expect((await doc(`${folder}/zz.md`, 'Zz last', 'At the end.')).status).toBe(201);
@@ -74,11 +74,18 @@ test('Split at cursor makes what follows a new document after this one; Merge wi
   const editor = page.getByTestId('editor');
   await expect(editor).toContainText('More of it.');
 
-  // The cursor at the start of the heading: what follows goes, titled by the heading.
-  await editor.getByText('The second').click();
-  await page.keyboard.press(KEYS.lineStart);
-  await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-split').click();
+  // The cursor at the start of the heading: what follows goes, titled by the heading (in the live editor, once it is
+  // there: not the file as read from disk, shown while it opens).
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  // The caret there, as the keys are pressed: an editor made again as it settles (its components loaded) is clicked again.
+  await expect(async () => {
+    await editor.getByText('The second').click();
+    await page.keyboard.press(KEYS.lineStart);
+    expect(await page.evaluate(() => [getSelection()?.anchorNode?.textContent, getSelection()?.anchorOffset])).toEqual(['The second', 0]);
+  }).toPass();
+  // Not in the ⋯ menu (0192): at the cursor, by its keys.
+  await expect(page.getByTestId('menu-split')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Alt+Shift+k');
   await expect.poll(() => readIn(`${folder}/the-second.md`)).toContain('More of it.');
   expect(withoutId(readIn(`${folder}/the-second.md`))).toMatch(/^---\ntitle: The second\n---/);
   await expect(editor).not.toContainText('More of it.');
@@ -86,9 +93,10 @@ test('Split at cursor makes what follows a new document after this one; Merge wi
   // Right after the one split, in the folder's order.
   await expect.poll(() => readIn(`${folder}/.kuraa-order`).split('\n').filter((l) => l && !l.startsWith('#')).join(' ')).toBe('long.md the-second.md zz.md');
 
-  // Merge with next: asked, then the next document's text is added here under its title, and it is deleted.
-  await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-merge').click();
+  // Merge with next, from the document's menu in the tree (0192): asked, then the next document's text is added here
+  // under its title, and it is deleted.
+  await page.getByTestId(`file:${folder}/long.md`).click({ button: 'right' });
+  await page.getByTestId('context:merge').click();
   await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
   await expect(editor).toContainText('More of it.');
   await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);

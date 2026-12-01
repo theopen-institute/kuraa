@@ -1,15 +1,20 @@
 // Documents in documents' client half (0147): a folder's own text for every view
 // (the core asks `folderText`); New document inside a document, and a document
 // dropped onto another (the tree's `files.rows`, 0146), putting documents in it;
-// Add text to a folder; Split at cursor, and Merge with next document.
+// Add text to a folder; Split at cursor (its keys), and Merge with next document.
+// Where they are offered (0192): what changes documents as things in the tree, on
+// a document's or folder's menu in the tree; a split, at the cursor, by its keys;
+// none of them in the document's ⋯ menu, which is about the document as a whole.
 //
 // Its contribution to the tree's rows is declared once, with the feature; what
 // it does needs this component's own context, which it keeps while it is in use
 // (`activate`): a contribution reaches its component that way.
 import { contribute, defineClientFeature, type FeatureClientContext, type FeatureMenuEntry } from '@kuraa/feature-kit/client';
 import type { DocumentType } from '@kuraa/kernel';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { ROWS } from '@kuraa/files/contract';
+import { SEAMS } from '@kuraa/onetext/contract';
 import { folderTextName, isFolderText, nestedPlace, orderAfterNesting } from './contract.js';
 import { bodyBlocks, cutNow, footnoteLabels, planSplit, relabelled } from './split.js';
 import { S } from './strings.js';
@@ -21,6 +26,16 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 /** This component's context while it is in use, for its contribution to the tree (above). */
 let active: FeatureClientContext | null = null;
+/** The live documents' editors, by path (0192: a merge asked for from the tree is made in the document's own). */
+const views = new Map<string, EditorView>();
+
+/** A document's live editor: the one there is, else the document opened and its editor waited for (a few seconds). */
+async function viewOf(ctx: FeatureClientContext, path: string): Promise<EditorView | null> {
+  if (views.has(path)) return views.get(path)!;
+  ctx.openFile(path);
+  for (let i = 0; i < 50 && !views.has(path); i++) await new Promise((r) => setTimeout(r, 100));
+  return views.get(path) ?? null;
+}
 /** The folders with text of their own, as its host half last said. */
 let withText = new Set<string>();
 
@@ -128,11 +143,16 @@ async function split(ctx: FeatureClientContext, path: string, type: DocumentType
  * footnotes relabelled where this one has the same; then it is deleted (its
  * history stays). Asked first.
  */
-async function mergeNext(ctx: FeatureClientContext, path: string, type: DocumentType, view: EditorView): Promise<void> {
+async function mergeNext(ctx: FeatureClientContext, path: string, type: DocumentType, view: EditorView, expected?: string): Promise<void> {
   try {
     const { next } = (await ctx.request('GET', `neighbours?path=${encodeURIComponent(path)}`)) as { next: { path: string; title: string } | null };
     if (!next) {
       ctx.notify(S.mergeNothing, 'warn');
+      return;
+    }
+    // Joined at a seam (0192): only the one that is next to it in its folder, as the seam showed it.
+    if (expected && next.path !== expected) {
+      ctx.notify(S.joinNotNext, 'warn');
       return;
     }
     if (!(await ctx.ui.askConfirm(S.mergeAsk(next.title), S.mergeOk))) return;
@@ -152,6 +172,32 @@ async function mergeNext(ctx: FeatureClientContext, path: string, type: Document
   }
 }
 
+/**
+ * Join at a seam of the Text view (0192): the document after the seam merged into the one before it, in that one's
+ * editor there (made, as it is right above the seam).
+ */
+async function joinAt(ctx: FeatureClientContext, before: string, after: string): Promise<void> {
+  const type = ctx.typeOf(before);
+  const view = views.get(before);
+  if (!type?.title || !view) {
+    ctx.notify(S.mergeNotOpen, 'warn');
+    return;
+  }
+  await mergeNext(ctx, before, type, view, after);
+}
+
+/** Merge with next document, asked for on a document's menu in the tree (0192): in its live editor, opened if it is not. */
+async function mergeFrom(ctx: FeatureClientContext, path: string): Promise<void> {
+  const type = ctx.typeOf(path);
+  if (!type?.title) return;
+  const view = await viewOf(ctx, path);
+  if (!view) {
+    ctx.notify(S.mergeNotOpen, 'warn');
+    return;
+  }
+  await mergeNext(ctx, path, type, view);
+}
+
 export const subdocumentsClient = defineClientFeature({
   id: 'subdocuments',
   helpGroup: S.helpGroup,
@@ -168,7 +214,13 @@ export const subdocumentsClient = defineClientFeature({
     };
   },
   // A document dropped onto another in the file tree (0146): the one dropped onto gets documents in it.
-  contributes: [contribute(ROWS, {
+  contributes: [contribute(SEAMS, {
+    // At the seam between two documents in the Text view (0192): the one after joined to the one before, where they
+    // are documents of the same folder, one after the other (the merge checks it is so as it is asked).
+    actions: (before, after) => (active && isDocument(active, before) && isDocument(active, after) && folderOf(before) === folderOf(after)
+      ? [{ label: S.join, title: S.joinTitle, testid: `seam-join:${after}`, run: () => void joinAt(active!, before, after) }]
+      : []),
+  }), contribute(ROWS, {
     canDrop: (dragged, onto) => !!active && dragged !== onto && !onto.startsWith(`${dragged}/`) && isDocument(active, onto) && nestedPlace(onto).folder !== folderOf(dragged),
     drop: async (dragged, onto) => {
       const ctx = active;
@@ -191,10 +243,21 @@ export const subdocumentsClient = defineClientFeature({
         ? [{ label: S.showFolder, testid: 'context:show-folder', run: () => void ctx.showFolder?.(folder) }]
         : [{ label: S.addText, testid: 'context:add-text', run: () => void addText(ctx, folder) }];
     }
-    return isDocument(ctx, path) ? [{ label: S.newInside, testid: 'context:new-inside', run: () => void newInside(ctx, path) }] : [];
+    if (!isDocument(ctx, path)) return [];
+    return [
+      { label: S.newInside, testid: 'context:new-inside', run: () => void newInside(ctx, path) },
+      { label: S.merge, testid: 'context:merge', run: () => void mergeFrom(ctx, path) },
+    ];
   },
   commands: [{ id: 'split', label: S.split, keys: SPLIT_KEYS, about: 'editor', help: S.splitHelp }],
   editor: (ctx) => ({
+    // Each live document's editor kept by its path, while it is there, for a merge asked for from the tree.
+    plugins: () => (ctx.readOnly ? [] : [new Plugin({
+      view: (view) => {
+        views.set(ctx.path, view);
+        return { destroy: () => views.get(ctx.path) === view && views.delete(ctx.path) };
+      },
+    })]),
     commands: {
       split: (view) => {
         if (ctx.readOnly || !ctx.type.title) return false;
@@ -203,13 +266,4 @@ export const subdocumentsClient = defineClientFeature({
       },
     },
   }),
-  documentMenu: (ctx) => {
-    const view = ctx.view();
-    if (!view || ctx.source || !ctx.type.title) return [];
-    return [
-      { command: 'split', testid: 'menu-split' },
-      { label: S.merge, testid: 'menu-merge', run: () => void mergeNext(ctx, ctx.path, ctx.type, view) },
-      ...(isFolderText(ctx.path) ? [] : [{ label: S.newInside, testid: 'menu-new-inside', run: () => void newInside(ctx, ctx.path) }]),
-    ];
-  },
 });

@@ -286,15 +286,22 @@ function menuItems(path: string, plus = false): ContextItem[] {
   const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
   if (kind === 'file') {
     const file = props.files.find((f) => f.path === path);
-    return [
-      // Opened beside the open one, in the pane to its right (0178): opening it here is a click.
-      ...(file?.type ? [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }] : []),
-      ...(file?.type ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
-      ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
-      { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
-      { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
-      ...(props.featureItems?.(path) ?? []).map((item, i) => ({ ...item, divided: i === 0 })),
+    // In groups (0192): where to open it; what features do with it as a thing in the tree (New document inside, Merge
+    // with next, …); renaming and deleting it; its settings.
+    const groups: ContextItem[][] = [
+      // Opened beside, in the other pane (0178, 0192; ⌥-click): opening it here is a click.
+      file?.type ? [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }] : [],
+      (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),
+      [
+        { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
+        { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
+      ],
+      [
+        ...(file?.type ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
+        ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
+      ],
     ];
+    return groups.filter((g) => g.length).flatMap((g, n) => g.map((item, i) => ({ ...item, divided: n > 0 && i === 0 })));
   }
   const folder = path.replace(/\/+$/, '');
   const where = kind === 'folder' ? S.tree.inFolder(folder.slice(folder.lastIndexOf('/') + 1)) : '';

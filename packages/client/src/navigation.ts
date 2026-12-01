@@ -4,7 +4,7 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, OpenIn, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -37,7 +37,7 @@ export interface NavigationApp {
   files(): NavigationFile[];
   folders(): ReturnType<NavigationContext['folders']>;
   selected(): string | null;
-  open(path: string): void;
+  open(path: string, o?: { in?: OpenIn }): void;
   openConflicts(path: string): void;
   prefetch(path: string | null, now?: boolean): void;
   newFile(folder?: string): Promise<string | null>;
@@ -49,9 +49,9 @@ export interface NavigationApp {
   place(path: string, folder: string, names: string[]): Promise<boolean>;
   sortByName(folder: string): void;
   marks(path: string): FileMark[];
-  showFolder(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   shownFolder(): string | null;
-  showFiles(paths: string[], view?: string): boolean;
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   shownFiles(): string[] | null;
   fileMenu(path: string, at: { x: number; y: number }): void;
   icon(file: NavigationFile): FileIcon | undefined;
@@ -122,7 +122,7 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
     selected: () => app.selected(),
     onChange: (fn) => events.files.add(fn),
     onReveal: (fn) => events.reveal.add(fn),
-    open: (path) => app.open(path),
+    open: (path, o) => app.open(path, o),
     openConflicts: (path) => app.openConflicts(path),
     prefetch: (path, now) => app.prefetch(path, now),
     blank: () => app.blank(),
@@ -135,9 +135,9 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
     place: (path, folder, names) => app.place(path, folder, names),
     sortByName: (folder) => app.sortByName(folder),
     marks: (path) => app.marks(path),
-    showFolder: (folder, view) => app.showFolder(folder, view),
+    showFolder: (folder, view, o) => app.showFolder(folder, view, o),
     shownFolder: () => app.shownFolder(),
-    showFiles: (paths, view) => app.showFiles(paths, view),
+    showFiles: (paths, view, o) => app.showFiles(paths, view, o),
     shownFiles: () => app.shownFiles(),
     fileMenu: (path, at) => app.fileMenu(path, at),
     icon: (file) => app.icon(file),

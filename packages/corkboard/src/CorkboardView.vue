@@ -282,7 +282,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         <h2 data-testid="cork-title">{{ title }}</h2>
       </nav>
       <span class="cork-summary" data-testid="cork-summary">{{ summary }}</span>
-      <span class="cork-views">
+      <span v-if="views.length > 1" class="cork-views">
         <button
           v-for="v in views"
           :key="v.key"

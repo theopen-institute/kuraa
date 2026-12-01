@@ -150,7 +150,7 @@ function onKey(e: KeyboardEvent) {
         <h2 data-testid="one-text-title">{{ title }}</h2>
       </nav>
       <span class="onetext-summary" data-testid="one-text-summary">{{ S.summary(documents) }}</span>
-      <span class="onetext-views">
+      <span v-if="views.length > 1" class="onetext-views">
         <button
           v-for="v in views"
           :key="v.key"

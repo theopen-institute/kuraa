@@ -16,7 +16,7 @@ export const S = {
   where: 'Where',
   condition: (key: string, op: string, value: string, to: string | undefined, not: boolean) =>
     `${not ? 'not ' : ''}${key}${to !== undefined ? ` ${value}–${to}` : op === ':' ? (value ? `: ${value}` : ': …') : ` ${op === '<=' ? '≤' : op === '>=' ? '≥' : op} ${value}`}`,
-  /** Suggestions (0204): what each built-in is, in how many files, and what a period or a checkbox's value means. */
+  /** Suggestions (0212): what each built-in is, in how many files, and what a period or a checkbox's value means. */
   suggestions: 'Suggestions',
   narrowBy: 'Narrow by',
   builtIn: {

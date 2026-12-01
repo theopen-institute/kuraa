@@ -69,7 +69,7 @@ export interface Shell {
 }
 
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */
-export type FolderPurpose = 'open' | 'workspaces' | 'data';
+export type FolderPurpose = 'open' | 'workspaces' | 'data' | 'component';
 
 /** You on this computer (the host's peers/person.ts, 0035). */
 export interface PersonInfo {

@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
+import { FORMAT_API_MINOR } from '@kuraa/editor-kit';
+import type { FormatType } from '@kuraa/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine.mjs');
@@ -23,10 +25,28 @@ describe('components named by package', () => {
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [], formats: [], components: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);
+  });
+
+  it('take a format as its type, after the host’s own, and refuse one of another version or missing what a type needs (0196, step 7)', async () => {
+    const loaded = await loadComponents([fixture('acme-lines')]);
+    expect(loaded.formats.map((t) => [t.id, t.label])).toEqual([['acme.lines', 'Lines']]);
+    expect(loaded.features).toEqual([]);
+    // Its page half served too.
+    expect(loaded.clients.map((c) => c.id)).toEqual(['acme.lines']);
+    // Named to a host: its types after the host's own.
+    const o = await withComponents<{ types?: FormatType[]; run: { components: string[] } }>({ run: { components: [fixture('acme-lines')] } });
+    expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
+    expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
+    const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
+    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 1, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 1\\.99 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
+    await expect(loadComponents([{ apiVersion: 1, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
+    await expect(loadComponents([{ apiVersion: 1, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
+    expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '1.0' } }, null)).toBeNull();
   });
 
   it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0196, step 4)', async () => {
@@ -92,6 +112,20 @@ describe('a feature from a package, on a host', () => {
     const by = { name: 'T', email: 't@example.org', color: '#000' };
     expect((await api('/api/features/acme.cloud', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
     expect(await (await api('/api/features/acme.cloud/hello')).json()).toEqual({ hello: 'from a package' });
+  });
+
+  it('gives a file the type of a format from a package (0196, step 7)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-packages-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'T');
+    git('config', 'user.email', 't@example.org');
+    writeFileSync(join(dir, 'todo.lines'), 'bread\nmilk\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-lines')] } });
+    const r = await fetch(`${running.url}/api/rooms?path=todo.lines`, { headers: { authorization: `Bearer ${running.token}` } });
+    expect(((await r.json()) as { type: string }).type).toBe('acme.lines');
   });
 
   it('offers the themes of the components named, for everyone using it to choose from (0196, step 4)', async () => {

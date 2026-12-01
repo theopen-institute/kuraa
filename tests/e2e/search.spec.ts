@@ -25,7 +25,7 @@ test('search finds words in every file and opens the file where they are', async
   const panel = page.getByTestId('search-panel');
   await expect(input).toBeFocused();
   // Search's view, in the files' place, ‹ beside its field back to them (0190); nothing typed, nothing found, but what a
-  // search can be narrowed by (0204). Something typed: what is found.
+  // search can be narrowed by (0212). Something typed: what is found.
   await expect(page.getByTestId('sidebar-back')).toBeVisible();
   await expect(page.getByTestId('sidebar-search')).toHaveCount(0);
   await expect(page.getByTestId(`file:${doc}`)).toBeHidden();
@@ -150,7 +150,7 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
 });
 
-test('search suggests keys and the values in use, taken from the keyboard or by a click (0204)', async ({ page }) => {
+test('search suggests keys and the values in use, taken from the keyboard or by a click (0212)', async ({ page }) => {
   const id = Date.now().toString(36);
   const key = `phase${id}`;
   const a = `runs/suggest-a-${id}.md`;

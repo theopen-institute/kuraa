@@ -1,5 +1,5 @@
 // What a condition is (0203), and the properties Search names itself: shared by its host half, which reads and checks
-// conditions (./properties.ts), and its page, which suggests them (./suggest.ts, 0204). Plain data: nothing here
+// conditions (./properties.ts), and its page, which suggests them (./suggest.ts, 0212). Plain data: nothing here
 // reads, analyses or stems.
 
 /** How a condition compares: `:` (is, has, contains; a date in that period), or by order. */

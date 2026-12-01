@@ -23,6 +23,18 @@ export interface RunInfo {
   /** Where this workspace's code runs, and whether that is available. */
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
 }
+/** Your settings as the hub keeps them (0205): each absent where never set. */
+export interface YouSettings {
+  name?: string;
+  email?: string;
+  color?: string;
+  /** Formats whose formatting as you type you turned off, by id. */
+  editorsOff?: string[];
+  /** Features you hid, by id. */
+  featuresHidden?: string[];
+  /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
+  features?: Record<string, Record<string, Json> | null>;
+}
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
   engines: { id: string; label: string; description: string; on: boolean }[];
@@ -266,7 +278,8 @@ export interface CommitInfo {
   kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/** A format by its id: Kuraa's own, or one a renderer on the host describes (0196, step 9). */
+export type RenderFormat = string;
 /** A document's latest render in one format (the host's renders.ts). */
 export interface RenderState {
   path: string;
@@ -286,6 +299,8 @@ export interface RenderState {
 export interface RenderInfo {
   /** Formats the document can be rendered to here; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9); absent from a host of an earlier release. */
+  described?: { id: RenderFormat; label: string; extension: string; mediaType: string }[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
@@ -301,6 +316,16 @@ export class HostApi {
 
   get collabUrl(): string {
     return this.baseUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/collab';
+  }
+
+  /**
+   * The workspace's change feed (0204, changes.ts): a WebSocket of its own beside the rooms', the token its
+   * first message (no page can set a WebSocket's headers).
+   */
+  changesSocket(): WebSocket {
+    const ws = new WebSocket(this.baseUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/changes');
+    ws.addEventListener('open', () => ws.send(JSON.stringify({ token: this.token })), { once: true });
+    return ws;
   }
 
   protected async req(path: string, init: RequestInit = {}): Promise<Response> {
@@ -355,6 +380,11 @@ export class HostApi {
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
     const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
     return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+  }
+  /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
+  addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
+    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
+    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
@@ -705,6 +735,28 @@ export interface SettingsView {
   features: { id: string; label: string; description: string }[];
   /** New workspaces can be added (where they go is a setting). */
   canAdd: boolean;
+  /** Components from packages (0196, step 8), loaded or not, as each says it is. */
+  components: ComponentInfo[];
+  /** The Components folder, which Add from a folder… adds to; null where the host has none. */
+  componentsFolder: string | null;
+  /** Started without components from elsewhere (0196, §7). */
+  withoutComponents: boolean;
+}
+
+/** A component from a package, as Settings shows it (the host's component-packages.ts). */
+export interface ComponentInfo {
+  id: string | null;
+  label: string;
+  version: string | null;
+  description: string | null;
+  author: string | null;
+  homepage: string | null;
+  funding: string | null;
+  from: 'flag' | 'folder';
+  path: string;
+  brings: ('feature' | 'format' | 'theme' | 'run' | 'client')[];
+  problem: string | null;
+  removed?: boolean;
 }
 
 /** The folders in one of the host's computer's folders, to choose one. */
@@ -793,6 +845,23 @@ export class HubApi extends HostApi {
   settings() { return this.json<SettingsView>('/hub/api/settings'); }
   /** Save the settings; answers once every workspace has reopened with them. */
   saveSettings(s: HubSettings) { return this.json<SettingsView>('/hub/api/settings', { method: 'PUT', body: JSON.stringify(s) }); }
+  /** Add a component from a folder of the host's computer (0196, step 8): answers once every workspace has reopened with it. */
+  addComponent(path: string) { return this.json<SettingsView>('/hub/api/components', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Take a component out of the Components folder: in use until the app starts again. */
+  removeComponent(id: string) { return this.json<SettingsView>(`/hub/api/components/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
+  async you(): Promise<YouSettings | null> {
+    try {
+      return (await this.json<{ settings: YouSettings }>('/hub/api/you')).settings;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
+  changeYou(change: YouSettings, fill = false) {
+    return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);
+  }
 
   /** Take a workspace off the list (its folder stays). */
   remove(id: string) {

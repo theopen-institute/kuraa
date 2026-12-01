@@ -72,13 +72,13 @@ export interface ClientFeature {
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /**
    * Header fields a past version restored keeps as the document has them now
-   * (0182: `document-id`, which links name the document by: a version from
+   * (0182: `kuraa-document-id`, which links name the document by: a version from
    * before it had one would take it away). A field the document does not have
    * now is restored as the version had it.
    */
   restoreKeeps?: string[];
   /**
-   * Header fields it keeps for itself (0182: `document-id`), not the writer's
+   * Header fields it keeps for itself (0182: `kuraa-document-id`), not the writer's
    * to fill in: not listed among a document's fields in Document settings
    * (its YAML shows them, as it shows all). Changing a field there leaves them
    * as they are.
@@ -229,7 +229,7 @@ export interface LayoutContext extends FeatureClientContext {
    * The workspace's search (0156), where a feature in use has one: what its
    * field says while empty, what it finds (a tooltip), and the keys that put
    * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
-   * 0204: @since 2.2). Null: no search to offer.
+   * 0212: @since 2.7). Null: no search to offer.
    */
   search(): { placeholder: string; hint?: string; keys?: string; empty?: boolean } | null;
   /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
@@ -360,6 +360,13 @@ export interface NavigationContext extends FeatureClientContext {
   newFile(folder?: string): Promise<string | null>;
   /** A new folder, its name asked for, in a folder (none: the top level). */
   newFolder(parent?: string): void;
+  /**
+   * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
+   * their own (0209): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
+   * Their paths once added (none: cancelled, or none could be). @since 2.4
+   */
+  addFiles(folder: string, files: File[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */
@@ -440,6 +447,17 @@ export interface FeatureClientContext {
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
   saveSettings(settings: FeatureSettings): Promise<void>;
+  /**
+   * Its settings for you (0205, part 4), apart from the workspace's: yours wherever you are, kept in your settings'
+   * workspace and in step among your computers where the hub keeps your settings, else in this browser. Each feature
+   * its own, merged apart from every other's. `set` replaces them whole (null: none); `onChanged` is told when they
+   * change, here or on another computer of yours. @since 2.3
+   */
+  you: {
+    get(): FeatureSettings;
+    set(settings: FeatureSettings | null): void;
+    onChanged(fn: (settings: FeatureSettings) => void): () => void;
+  };
   /** Say something in passing, as the client shows its notices. */
   notify(text: string, kind?: 'info' | 'warn'): void;
   /** Dialogs in the client's style. */
@@ -558,15 +576,25 @@ export interface FeatureClientContext {
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
-   * has, of a type that opens; it throws otherwise.
+   * has, of a type that opens; it throws otherwise. `compact` (0210: a document's
+   * notes, in the inspector): smaller, with no page margins and no title line.
+   * (`compact` @since 2.5)
    */
-  mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /**
    * An editor of the core's for text that is not a workspace file (0177: a note in a reference library, edited in
    * place): the type's own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own
    * and no room, so one person's, never co-edited live; the text is the component's to load and keep.
    */
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+}
+
+/** How a document's live editor is drawn in a component's element (`mountEditor`). */
+export interface EmbedOptions {
+  /** It was renamed (to this path) or deleted (null): its room is closed. */
+  onGone?(to: string | null): void;
+  /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). @since 2.5 */
+  compact?: boolean;
 }
 
 /** What an editor of text that is not a file is given (`mountTextEditor`, 0177). */
@@ -707,8 +735,22 @@ export interface MatchTarget {
   caseSensitive: boolean;
 }
 
-/** A format a document renders to (the host's renders, 0041). */
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/**
+ * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
+ * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
+ */
+export type RenderFormat = string;
+
+/** A format as people see it and as its output is named (0196, step 9). @since 2.2 */
+export interface RenderFormatInfo {
+  id: RenderFormat;
+  /** What people call it: 'Word', 'Slides'. */
+  label: string;
+  /** Its output's file extension, with the dot: '.docx'. */
+  extension: string;
+  /** Its output's media type. */
+  mediaType: string;
+}
 
 /** A document's latest render in one format. */
 export interface RenderState {
@@ -728,8 +770,10 @@ export interface RenderState {
 }
 
 export interface RenderInfo {
-  /** Formats the document can be rendered to here; none if it cannot be. */
+  /** Formats the document can be rendered to here, Kuraa's own first; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9). @since 2.2 */
+  described: RenderFormatInfo[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
@@ -1078,6 +1122,26 @@ export interface DocumentService {
    * it is. Where it is open, everyone in it sees the change at once.
    */
   setHeader(path: string, fields: { [key: string]: unknown }): Promise<void>;
+  /**
+   * A document's versions, newest first, renames followed (0210: when it was made
+   * and last changed, and by whom), as its history has them. @since 2.5
+   */
+  history(path: string): Promise<DocumentVersion[]>;
+}
+
+/** A version of a document, in its history (DocumentService.history). @since 2.5 */
+export interface DocumentVersion {
+  /** Its commit. */
+  id: string;
+  /** When it was made, ISO 8601. */
+  date: string;
+  /** Who made it, and those it names as co-authors. */
+  author: { name: string; email: string };
+  coAuthors: { name: string; email: string }[];
+  /** The document's path then, where a rename since has moved it. */
+  path: string;
+  /** A save the host made on its own, a merge, any other commit (a named version), or changes not kept. */
+  kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
 
@@ -1371,7 +1435,7 @@ export interface FeatureDocumentContext extends FeatureClientContext {
 }
 
 /** Where a panel is drawn (FeaturePanel.place). */
-export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot';
+export type PanelPlace = 'side' | 'over' | 'dialog' | 'foot' | 'inspector';
 
 /** A panel the feature draws: beside the open document, or about the workspace. */
 export interface FeaturePanel {
@@ -1402,6 +1466,13 @@ export interface FeaturePanel {
    * - `foot` (0120): a document's panel in a strip at the foot of the page,
    *   low and quiet (a count, a status), all of it the panel's own; it stays
    *   open beside any other panel, and while the page is alone (setPageAlone).
+   *
+   * - `inspector` (0210): a narrow column of its own at the page's right edge,
+   *   beside the `side` panel, one at a time, under a heading of the client's;
+   *   open until closed, whatever is opened, and remembered on the device (open
+   *   again after a reload). A `workspace` one is shown with or without a
+   *   document; its `path()`, `header()` and `onDocument` are the open one's.
+   *   @since 2.5
    *
    * A place added later is a value added here; a client that does not know a
    * panel's place draws it beside the document.
@@ -1459,8 +1530,8 @@ export interface FeatureSearch {
   /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
   mount(element: HTMLElement, ctx: FeatureSearchContext): () => void;
   /**
-   * Drawn while nothing is typed too (what it can be narrowed by, say: 0204), not only once something is; unsaid,
-   * only once something is. A layout from before it draws it only once something is. @since 2.2
+   * Drawn while nothing is typed too (what it can be narrowed by, say: 0212), not only once something is; unsaid,
+   * only once something is. A layout from before it draws it only once something is. @since 2.7
    */
   empty?: boolean;
 }
@@ -1476,11 +1547,11 @@ export interface SearchField {
   /** Be told when ↓ is pressed in it: the results take the focus. Returns how to stop. */
   onDown(fn: () => void): () => void;
   /**
-   * Put this in it in place of what is typed (a suggestion taken, 0204), the cursor at `caret` (its end, unsaid),
-   * and the cursor back in it. The field is the layout's: one from before 2.2 may not give it. @since 2.2
+   * Put this in it in place of what is typed (a suggestion taken, 0212), the cursor at `caret` (its end, unsaid),
+   * and the cursor back in it. The field is the layout's: one from before 2.7 may not give it. @since 2.7
    */
   set?(query: string, caret?: number): void;
-  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.2 */
+  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.7 */
   caret?(): number;
 }
 

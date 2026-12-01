@@ -1,4 +1,4 @@
-// Suggestions in the search field (0204): as a property's key is typed, the keys it may be (`sta` → `status:`), and
+// Suggestions in the search field (0212): as a property's key is typed, the keys it may be (`sta` → `status:`), and
 // after its colon, the values in use (`status:` → First draft, Final draft), periods for a date, yes or no for a
 // checkbox, the workspace's folders for `in:` and its types for `type:`. While nothing is typed, what a search can be
 // narrowed by. Each is the query with it taken and where the cursor goes, for the field's `set`.

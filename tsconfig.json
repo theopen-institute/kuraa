@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/src/**/*.vue", "packages/*/test", "apps/*/src", "tests", "scripts", "*.config.ts"]
+  "include": ["packages/*/src", "packages/*/src/**/*.vue", "packages/*/test", "apps/*/src", "templates/*/src", "templates/*/test", "tests", "scripts", "*.config.ts"]
 }

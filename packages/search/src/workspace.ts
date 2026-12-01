@@ -154,7 +154,7 @@ export class WorkspaceIndex {
     await this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`));
   }
 
-  /** What the workspace can be narrowed by (0204): its header fields and sets' properties, with the values in use; its folders and types. */
+  /** What the workspace can be narrowed by (0212): its header fields and sets' properties, with the values in use; its folders and types. */
   async properties(): Promise<PropertyList> {
     await this.build();
     const sets = await this.sets();

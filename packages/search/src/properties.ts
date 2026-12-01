@@ -273,10 +273,10 @@ export function plainFields(fields: { [key: string]: unknown }): { [key: string]
   return out;
 }
 
-/** The kinds of value a property has, as suggestions offer them (0204). */
+/** The kinds of value a property has, as suggestions offer them (0212). */
 export type PropertyKind = 'number' | 'date' | 'checkbox' | 'tags' | 'text';
 
-/** A header field the workspace's files have, or a set's property, as the field suggests it (0204). */
+/** A header field the workspace's files have, or a set's property, as the field suggests it (0212). */
 export interface PropertyInfo {
   key: string;
   /** How many files have it with a value (a set's default counted for its documents). */
@@ -286,7 +286,7 @@ export interface PropertyInfo {
   values: { value: string; count: number }[];
 }
 
-/** What the workspace can be narrowed by, beyond the built-ins (0204): its fields, its folders, its files' types. */
+/** What the workspace can be narrowed by, beyond the built-ins (0212): its fields, its folders, its files' types. */
 export interface PropertyList {
   fields: PropertyInfo[];
   folders: string[];
@@ -310,7 +310,7 @@ function kindOf(values: readonly unknown[]): PropertyKind {
 const KIND_OF_TYPE: { [type: string]: PropertyKind } = { checkbox: 'checkbox', number: 'number', date: 'date', tags: 'tags', select: 'text', text: 'text' };
 
 /**
- * The workspace's fields, folders and types, from its files' facts and its sets' properties, for suggestions (0204).
+ * The workspace's fields, folders and types, from its files' facts and its sets' properties, for suggestions (0212).
  * A set's property is of the kind its set says, its default counted for the set's documents without the field, a
  * choice's options offered.
  */

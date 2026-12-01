@@ -42,6 +42,7 @@ export interface NavigationApp {
   prefetch(path: string | null, now?: boolean): void;
   newFile(folder?: string): Promise<string | null>;
   newFolder(parent?: string): void;
+  addFiles(folder: string, files: File[]): Promise<string[]>;
   rename(path: string): void;
   remove(path: string): void;
   move(path: string, folder: string): void;
@@ -128,6 +129,7 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
     blank: () => app.blank(),
     newFile: (folder) => app.newFile(folder),
     newFolder: (parent) => app.newFolder(parent),
+    addFiles: (folder, files) => app.addFiles(folder, files),
     rename: (path) => app.rename(path),
     remove: (path) => app.remove(path),
     move: (path, folder) => app.move(path, folder),

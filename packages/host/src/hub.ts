@@ -30,7 +30,7 @@
 // one waits for it.
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -57,10 +57,11 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { serveComponentFile, withComponents } from './component-packages.js';
+import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
+import { YouKeeper } from './youStore.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -94,10 +95,23 @@ export interface HubOptions {
   port?: number;
   /** The built web client, served at `/`. */
   staticDir?: string;
+  /**
+   * The Components folder (0196, step 8): each package in it loaded as the hub starts, for every workspace, one
+   * that fails listed with why rather than stopping it; Add from a folder… copies a component into it.
+   */
+  componentsDir?: string;
+  /** Started without components from elsewhere (0196, §7: --without-components): neither the folder's nor those named. */
+  withoutComponents?: boolean;
+  /**
+   * Components an author is making (0196, step 11: --component-dev): each loaded as one named is, but one that fails
+   * listed rather than stopping the hub; and loaded again, every workspace opened again with it, when its built files
+   * change. The page loads its part again when it is loaded again itself.
+   */
+  componentsDev?: string[];
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -133,6 +147,11 @@ export interface HubOptions {
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
   deviceName?: string;
+  /**
+   * Your settings' workspace (0205): its folder, beside your identity (youDir). Kept by the hub of the computer you
+   * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047) and not a server's; off without.
+   */
+  you?: { dir: string };
   log?: (m: string) => void;
 }
 
@@ -248,6 +267,8 @@ export function slugOf(name: string): string {
 export class Hub {
   private entries: Entry[] = [];
   private readonly hosts = new Map<string, RunningHost>();
+  /** Your settings' workspace (0205), where this hub keeps it; on no list, at no address. */
+  private you: YouKeeper | null = null;
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
@@ -352,6 +373,18 @@ export class Hub {
         this.sweepTimer.unref();
       }
     }
+    // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
+    if (this.o.you && this.owner && !this.o.server) {
+      this.you = new YouKeeper({
+        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes,
+        ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
+        // Every page of every workspace told at once, for it to ask again (0204's feed).
+        changed: () => {
+          for (const h of this.hosts.values()) h.host.changes?.youChanged();
+        },
+      });
+      void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
+    }
     this.server = createServer((req, res) => void this.handle(req, res));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
@@ -453,12 +486,13 @@ export class Hub {
 
   /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
   private async personChanged(): Promise<void> {
-    await Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
+    await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
+    await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
   private async knownKeys(id: string): Promise<string[]> {
-    const all = await Promise.all([...this.hosts.values()].map(async (h) =>
+    const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
       (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
     return [...new Set(all.flat())];
   }
@@ -504,6 +538,8 @@ export class Hub {
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
+        youSource: async () => (await this.you?.source()) ?? null,
+        youJoin: async (src) => this.you?.join(src),
       });
       this.hosts.set(e.id, h);
       this.errors.delete(e.id);
@@ -908,7 +944,69 @@ export class Hub {
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
       features: (this.o.hosts?.features ?? []).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '' })),
       canAdd: this.canAdd,
+      components: this.o.hosts?.components ?? [],
+      componentsFolder: this.o.componentsDir ?? null,
+      withoutComponents: !!this.o.withoutComponents,
     };
+  }
+
+  /**
+   * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
+   * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
+   * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
+   */
+  addComponent(from: unknown): Promise<SettingsView> {
+    return this.serial(async () => {
+      this.mayOwn();
+      const dir = this.o.componentsDir;
+      if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
+      if (this.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
+      if (typeof from !== 'string' || !isAbsolute(from)) throw new HttpError(400, 'Which folder? Its full path');
+      let pkg: Record<string, unknown>;
+      try {
+        pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
+      } catch {
+        throw new HttpError(400, `${from} is not a component: it has no package.json`);
+      }
+      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+      if (problem) throw new HttpError(400, `${from} is not a component this host can add: ${problem}`);
+      const id = (pkg.kuraa as { id: string }).id;
+      const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
+      if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
+      const to = join(dir, id);
+      if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
+      await mkdir(dir, { recursive: true });
+      await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
+      const loaded = await loadComponents([to], { tolerant: true, from: 'folder' });
+      const info = loaded.components[0];
+      if (!info || info.problem) {
+        await rm(to, { recursive: true, force: true });
+        throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
+      }
+      const hosts = this.o.hosts ?? {};
+      this.o.hosts = withLoaded(hosts, loaded, [...(hosts.run?.components ?? []), ...loaded.run]);
+      this.log(`added the component ${info.label} (${id}) from ${from}`);
+      await this.reconfigure();
+      return this.settingsView();
+    });
+  }
+
+  /**
+   * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
+   * starts again (a module once loaded cannot be unloaded), and Settings says so.
+   */
+  removeComponent(id: string): Promise<SettingsView> {
+    return this.serial(async () => {
+      this.mayOwn();
+      const c = (this.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
+      if (!c || !this.o.componentsDir) throw new HttpError(404, `No component ${id} in the Components folder`);
+      const at = resolve(c.path);
+      if (dirname(at) !== resolve(this.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
+      await rm(at, { recursive: true, force: true });
+      c.removed = true;
+      this.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
+      return this.settingsView();
+    });
   }
 
   /**
@@ -1352,8 +1450,22 @@ export class Hub {
       }
     }
     if (route === 'GET /hub/api/folders') return send(res, 200, await this.folders(url.searchParams.get('path'), url.searchParams.get('hidden') === '1'));
+    if (route === 'GET /hub/api/you' || route === 'PATCH /hub/api/you') {
+      // Your settings (0205): the owner's, where this hub keeps them; elsewhere the page keeps them, as before.
+      this.mayOwn();
+      if (route === 'GET /hub/api/you') {
+        const settings = await this.you?.read();
+        return settings ? send(res, 200, { settings }) : send(res, 404, { error: 'Your settings are not kept by this host' });
+      }
+      const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
+      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
+    }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
+    // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
+    if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
+    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) return send(res, 200, await this.removeComponent(decodeURIComponent(url.pathname.slice('/hub/api/components/'.length))));
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
         body({ kind: z.literal('new'), name: opaque }),
@@ -1431,7 +1543,58 @@ export class Hub {
   }
 
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
+  /** Components an author is making (0196, step 11), by folder: what each brought when it was last loaded. */
+  private dev = new Map<string, LoadedComponents>();
+  private devWatchers: FSWatcher[] = [];
+  private devLoads = 0;
+
+  /** Watch each component an author is making, and load it again (every workspace opened again) when its built files change. */
+  watchComponents(dev: Map<string, LoadedComponents>): void {
+    for (const [dir, loaded] of dev) {
+      this.dev.set(dir, loaded);
+      // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
+      let watched = [dir];
+      try {
+        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string } }).kuraa ?? {};
+        watched = [...new Set([m.host, m.client, m.theme].filter((f): f is string => !!f).map((f) => dirname(resolve(dir, f))))];
+      } catch { /* listed already, with why */ }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      for (const at of watched) {
+        try {
+          const w = watch(at, () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => void this.reloadComponent(dir).catch((e: Error) => this.log(`reloading ${dir} failed: ${e.message}`)), 300);
+          });
+          this.devWatchers.push(w);
+        } catch (e) {
+          this.log(`cannot watch ${at} for changes: ${(e as Error).message}`);
+        }
+      }
+      this.log(`watching the component in ${dir}: it is loaded again as its build changes`);
+    }
+  }
+
+  /** A component an author is making, loaded again: what it brought before taken out, what it brings now put in, every workspace opened again. */
+  reloadComponent(dir: string): Promise<void> {
+    return this.serial(async () => {
+      const before = this.dev.get(dir);
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads });
+      const hosts = this.o.hosts ?? {};
+      const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
+      this.o.hosts = withLoaded(
+        { ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), clients: less(hosts.clients, before?.clients), components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}) },
+        loaded,
+        [...less(hosts.run?.components, before?.run), ...loaded.run],
+      );
+      this.dev.set(dir, loaded);
+      const problem = loaded.components[0]?.problem;
+      this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
+      await this.reconfigure();
+    });
+  }
+
   async close(o: CloseOptions = {}): Promise<void> {
+    for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     const closed = new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
@@ -1447,7 +1610,7 @@ export class Hub {
       return h.close({ saved }).catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`)).finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
-    await Promise.all(stops);
+    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
   }
 }
@@ -1473,8 +1636,18 @@ export { isLoopback };
 
 /** Start a hub on a folder of workspaces. */
 export async function startHub(options: HubOptions): Promise<RunningHub> {
-  // The components named by package (0196), loaded once for every workspace's host, so that the hub lists their features.
-  const hub = new Hub(options.hosts ? { ...options, hosts: await withComponents(options.hosts) } : options);
+  // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
+  const from = { folder: options.componentsDir, without: options.withoutComponents };
+  let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;
+  // Those an author is making (step 11), each kept apart, so that it can be loaded again.
+  const dev = new Map<string, LoadedComponents>();
+  for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag' });
+    dev.set(resolve(dir), loaded);
+    hosts = withLoaded(hosts ?? {}, loaded, [...(hosts?.run?.components ?? []), ...loaded.run]);
+  }
+  const hub = new Hub(hosts ? { ...options, hosts } : options);
+  hub.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }
 

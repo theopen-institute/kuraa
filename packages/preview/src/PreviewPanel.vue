@@ -27,7 +27,10 @@ const path = computed(() => doc.value?.path ?? '');
 const writtenAt = computed(() => doc.value?.writtenAt ?? null);
 const unsynced = computed(() => doc.value?.unsynced ?? 0);
 
-const LABELS = S.formats;
+/** A format's name, as the host describes it (0196, step 9: a renderer's own too), else Kuraa's own as named here. */
+const label = (f: RenderFormat) => info.value?.described.find((d) => d.id === f)?.label ?? S.formats[f] ?? f;
+/** Its output's file extension, as the host describes it. */
+const extension = (f: RenderFormat) => info.value?.described.find((d) => d.id === f)?.extension ?? `.${f}`;
 const ON_SAVE_KEY = 'kuraa:preview-on-save';
 
 const info = shallowRef<RenderInfo | null>(null);
@@ -219,7 +222,7 @@ function exportShown(format: RenderFormat): boolean {
 
 async function save(format: RenderFormat) {
   try {
-    saveFile(await ctx.host.renders.output(path.value, format), outputName(path.value, format));
+    saveFile(await ctx.host.renders.output(path.value, format), outputName(path.value, format, extension(format)));
   } catch (e) {
     error.value = e;
   }
@@ -227,7 +230,7 @@ async function save(format: RenderFormat) {
 
 async function saveMadeFrom(format: RenderFormat) {
   try {
-    const name = `${outputName(path.value, format).replace(/\.[^.]*$/, '')}-${format}-made-from.zip`;
+    const name = `${outputName(path.value, format, extension(format)).replace(/\.[^.]*$/, '')}-${format}-made-from.zip`;
     saveFile(await ctx.host.renders.madeFrom(path.value, format), name);
   } catch (e) {
     error.value = e;
@@ -277,7 +280,7 @@ const status = computed(() => {
   if (fetching.value) return S.downloading(fetching.value.label, fetching.value.progress);
   if (delivery.value && s?.state !== 'rendering') return delivery.value;
   if (!s) return null;
-  if (s.state === 'rendering') return S.rendering(LABELS[s.format]!, s.progress);
+  if (s.state === 'rendering') return S.rendering(label(s.format), s.progress);
   if (s.state === 'failed') return s.message;
   return S.done(s.message, time(s.finishedAt), s.by);
 });
@@ -301,11 +304,11 @@ const status = computed(() => {
         :key="f"
         type="button"
         :disabled="!!info.unavailable"
-        :title="info.unavailable ?? S.saveTitle(LABELS[f]!)"
+        :title="info.unavailable ?? S.saveTitle(label(f))"
         :data-testid="`save-${f}`"
         data-export
         @click="render(f, true)"
-      >{{ LABELS[f] }}…</button>
+      >{{ label(f) }}…</button>
       <button
         v-for="d in info.formats.includes('pdf') ? devices : []"
         :key="`device:${d.id}`"

@@ -6,7 +6,7 @@
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
 // first goes back to the field. Conditions on properties (0203: words:>2000, tag:harbour) are shown as read, and each
-// file found with its values for them. Suggestions (0204): above what is found, the keys a word being typed may be,
+// file found with its values for them. Suggestions (0212): above what is found, the keys a word being typed may be,
 // or after a key's colon the values in use; while nothing is typed, what a search can be narrowed by. One taken is put
 // in the field (its `set`), the cursor after it. ↓ from the field reaches them first.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
@@ -29,7 +29,7 @@ const error = shallowRef<{ text: string; details: string | null } | null>(null);
 const searching = ref(false);
 const loadingMore = ref(false);
 const root = ref<HTMLElement | null>(null);
-/** Where the cursor was in the field as the query last changed (0204): its end, where the field cannot say. */
+/** Where the cursor was in the field as the query last changed (0212): its end, where the field cannot say. */
 const caretAt = ref(query.value.length);
 /** What the workspace can be narrowed by (GET properties), and when it was asked: asked again once it is a while old. */
 const properties = shallowRef<PropertyList | null>(null);
@@ -95,7 +95,7 @@ const later = () => {
   timer = setTimeout(() => void search(), 250);
 };
 watch(query, later);
-// The field cleared (Escape, ×): Match case with it, as when the panel went with what was typed (it stays now: 0204).
+// The field cleared (Escape, ×): Match case with it, as when the panel went with what was typed (it stays now: 0212).
 watch(query, (q) => {
   if (!q.trim()) caseSensitive.value = false;
 });
@@ -239,7 +239,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; padding: 6px 12px 0; font-size: 12px; }
 .search-condition { padding: 0 6px; border-radius: 9px; background: var(--accent-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .search-values { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; }
-/* Suggestions (0204): above what is found; while nothing is typed, what a search can be narrowed by. */
+/* Suggestions (0212): above what is found; while nothing is typed, what a search can be narrowed by. */
 .search-suggest { list-style: none; margin: 0; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .search-suggest ul { list-style: none; margin: 0; padding: 0; }
 .search-suggest h3 { margin: 4px 6px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }

@@ -15,7 +15,7 @@ export const searchClient = defineClientFeature({
     hint: S.hint,
     keys: KEYS.open,
     help: S.help,
-    // While nothing is typed: what a search can be narrowed by (0204).
+    // While nothing is typed: what a search can be narrowed by (0212).
     empty: true,
     mount(element, ctx) {
       const app = createApp(SearchResults, { ctx });

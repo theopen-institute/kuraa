@@ -37,6 +37,7 @@ export const SHARED: { name: string; default?: true }[] = [
   { name: '@kuraa/feature-ui' },
   { name: '@kuraa/feature-ui/FileIcon.vue', default: true },
   { name: '@kuraa/feature-ui/PdfView.vue', default: true },
+  { name: '@kuraa/feature-ui/FieldInput.vue', default: true },
 ];
 const NAMES = new Set(SHARED.map((s) => s.name));
 
@@ -57,6 +58,7 @@ function entryFiles(root: string): Map<string, string> {
     [pkg('feature-ui/src/index.ts'), '@kuraa/feature-ui'],
     [pkg('feature-ui/src/FileIcon.vue'), '@kuraa/feature-ui/FileIcon.vue'],
     [pkg('feature-ui/src/PdfView.vue'), '@kuraa/feature-ui/PdfView.vue'],
+    [pkg('feature-ui/src/FieldInput.vue'), '@kuraa/feature-ui/FieldInput.vue'],
   ]);
 }
 

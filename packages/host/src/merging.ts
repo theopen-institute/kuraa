@@ -35,6 +35,7 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 7: .kuraa/format.json merged as the union of the names either side requires (workspaceFormat.ts, 0208).
 // 8: Kuraa merges the trees itself (0222): every file both sides changed by its type or the kernel's lines, not git's
 //    lines first; renames by the same content under a new name, not git's guess by likeness; which git, no matter.
+//    A change kept out (0066) is not carried to where the other side moved the file (followRenames).
 export const MERGE_VERSION = 8;
 
 /**
@@ -307,11 +308,20 @@ async function renamesOf(git: Git, s: Map<string, Change>, o: Map<string, Change
  * Where one side (`s`) renamed a file and the other (`o`) changed it, and did
  * nothing at the new name: the change made under the new name instead, so the
  * merge has the file once, renamed and changed.
+ *
+ * Not a change kept out (0066: the file is kept, but not as `o` has it): kept
+ * at the old name, it would come in at the new one, unseen, as no one's change,
+ * since every device makes the merge alike. The file at the new name stays as
+ * `s` has it, and is put in `kept` (new name → old), for the merge to say so.
  */
-function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: Map<string, string>): void {
+function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: Map<string, string>, keeps: Map<string, string | null>, kept: Map<string, string>): void {
   for (const [from, to] of renames) {
     const theirs = o.get(from);
     if (!theirs?.old || !theirs.new || o.has(to)) continue;
+    if (keeps.has(from) && keeps.get(from) !== theirs.new.oid) {
+      if (!keeps.has(to)) kept.set(to, from);
+      continue;
+    }
     o.delete(from);
     o.set(to, { old: theirs.old, new: theirs.new });
     s.set(to, { old: theirs.old, new: s.get(to)!.new });
@@ -337,6 +347,8 @@ interface TreeMerge {
   edits: Map<string, Entry | null>;
   conflicts: { path: string; count: number }[];
   copies: string[];
+  /** Files one side renamed, left as it has them, where the other's change to them was kept out (followRenames): new name → old. */
+  keptMoved: Map<string, string>;
 }
 
 /** How a text both sides changed is merged: the core's own files as what they are, a document by its type, else by lines. */
@@ -359,8 +371,9 @@ async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: M
   for (const [path, c] of d1) inFirst.set(path, c.new);
   for (const [path, c] of d2) if (!inFirst.has(path)) inFirst.set(path, c.old);
   const [r1, r2] = await Promise.all([renamesOf(git, d1, d2, ctx.commits?.[0], ctx.bases), renamesOf(git, d2, d1, ctx.commits?.[1], ctx.bases)]);
-  followRenames(d1, d2, r1);
-  followRenames(d2, d1, r2);
+  const keptMoved = new Map<string, string>();
+  followRenames(d1, d2, r1, ctx.keeps, keptMoved);
+  followRenames(d2, d1, r2, ctx.keeps, keptMoved);
 
   const result = new Map<string, Entry | null>();
   const toMerge: { path: string; old: Entry | null; a: Entry; b: Entry; mode: string }[] = [];
@@ -431,7 +444,7 @@ async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: M
     const had = inFirst.has(path) ? inFirst.get(path) : undefined;
     if (had === undefined ? e !== null : !sameEntry(had, e)) edits.set(path, e);
   }
-  return { from: t1, edits, conflicts, copies: copies.sort(byCodeUnit) };
+  return { from: t1, edits, conflicts, copies: copies.sort(byCodeUnit), keptMoved };
 }
 
 /**
@@ -464,7 +477,7 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
 
   // Where `y` holds `x`, its tree is the merge (but for what is kept).
   let merged: TreeMerge;
-  if (forward) merged = { from: y === c1 ? tree1 : tree2, edits: new Map(), ...none };
+  if (forward) merged = { from: y === c1 ? tree1 : tree2, edits: new Map(), ...none, keptMoved: new Map() };
   else {
     const ctx: MergeContext = { typeFor: opts.typeFor, tmpDir: opts.tmpDir, sides, keeps, commits: [c1, c2], bases };
     const base = bases.length === 1 ? shown[2]![0]! : await baseTree(git, bases, { ...ctx, keeps: new Map() });
@@ -484,12 +497,15 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   const finalTree = await writeTree(git, opts.tmpDir, merged.from, merged.edits);
   const at = `@${Math.max(Number(t1), Number(t2))} +0000`;
   const lines = [`Merge ${c1.slice(0, 7)} and ${c2.slice(0, 7)}`];
-  if (conflicts.length || copies.length || keeps.size) {
+  // A file kept where it was moved to is said as kept too: a device making the merge again (plainly: peers/gate.ts) has
+  // the change there, and takes the merge's word only for a file it says it kept.
+  const kept = [...keeps.keys(), ...merged.keptMoved.keys()].sort(byCodeUnit);
+  if (conflicts.length || copies.length || kept.length) {
     lines.push('');
     for (const c of conflicts) lines.push(`Conflict kept in ${c.path} (${c.count})`);
     for (const c of copies) lines.push(`Other version saved as ${c}`);
-    for (const path of [...keeps.keys()].sort()) {
-      const r = opts.refused?.find((x) => x.path === path);
+    for (const path of kept) {
+      const r = opts.refused?.find((x) => x.path === (merged.keptMoved.get(path) ?? path));
       lines.push(`Kept ${path} as it was: not ${r?.by ?? 'theirs'} to change`);
     }
   }

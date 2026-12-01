@@ -235,9 +235,10 @@ export interface LayoutContext extends FeatureClientContext {
   /**
    * The workspace's search (0156), where a feature in use has one: what its
    * field says while empty, what it finds (a tooltip), and the keys that put
-   * the cursor in it. Null: no search to offer.
+   * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
+   * 0217: @since 2.9). Null: no search to offer.
    */
-  search(): { placeholder: string; hint?: string; keys?: string } | null;
+  search(): { placeholder: string; hint?: string; keys?: string; empty?: boolean } | null;
   /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
   mountSearch(element: HTMLElement, field: SearchField): () => void;
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
@@ -1558,6 +1559,11 @@ export interface FeatureSearch {
   help?: string;
   /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
   mount(element: HTMLElement, ctx: FeatureSearchContext): () => void;
+  /**
+   * Drawn while nothing is typed too (what it can be narrowed by, say: 0217), not only once something is; unsaid,
+   * only once something is. A layout from before it draws it only once something is. @since 2.9
+   */
+  empty?: boolean;
 }
 
 /** The layout's search field, as the search sees it. */
@@ -1570,6 +1576,13 @@ export interface SearchField {
   focus(): void;
   /** Be told when ↓ is pressed in it: the results take the focus. Returns how to stop. */
   onDown(fn: () => void): () => void;
+  /**
+   * Put this in it in place of what is typed (a suggestion taken, 0217), the cursor at `caret` (its end, unsaid),
+   * and the cursor back in it. The field is the layout's: one from before 2.9 may not give it. @since 2.9
+   */
+  set?(query: string, caret?: number): void;
+  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.9 */
+  caret?(): number;
 }
 
 export interface FeatureSearchContext extends FeatureClientContext {

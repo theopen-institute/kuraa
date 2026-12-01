@@ -7,7 +7,7 @@
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
 import { pageOf } from '@kuraa/kernel';
-import type { Condition } from './properties.js';
+import type { Condition } from './keys.js';
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;

@@ -1,6 +1,6 @@
 # 0190 · Components from elsewhere
 
-**Status: proposed.** Nothing built. A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: proposed; the owner agreed to go ahead** (*"Yes, let's move forward with this"*). Nothing built yet. A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -37,7 +37,70 @@ more generalizable for use by other people who want to extend the kuraa applicat
   every component has full access; only the host's owner adds one; **a workspace never brings code**,
   and `.kuraa/features.json` turns on only what the host already has.
 
+## The kinds of component, reviewed
+
+The owner asked whether the kinds of component are coherent, what is missing, and whether they
+should be refactored.
+
+| Kind | Contract | Runs | Version | Loaded | Its settings |
+|---|---|---|---|---|---|
+| Document formats | `DocumentType` (kernel) and `FormatEditor` (editor-kit), two lists matched by id | host and page | none (`version` is its schema's) | built in | on or off |
+| Features | `HostFeature` and `ClientFeature` (feature-kit) | host and page | `FEATURE_API_VERSION` | built in | its own panels |
+| Run components: engines, environments, tools, syncs, renderers, reference sources, devices | `RunComponent`, seven arrays in one file (run-kit) | host | `RUN_API_VERSION` | `--component` | the operator's `options`, or sections the core draws |
+
+**What is coherent.** Each contract, taken alone. A feature is not overloaded: layouts, views,
+pages, panels and commands are contribution points of one kind, as an editor's extension has them.
+Engines, environments, tools and renderers belong to the core, which really runs code and renders.
+Extension points (0146), `uses` and the checks 0189 made are the right foundations.
+
+**What is not, worst first:**
+
+1. **References and devices pass through the core.** A reference source and a device are run
+   components; the Library and Devices views are features; between them the host's core holds
+   about 2,900 lines of what those two features do (notes kept in step with documents, ink placed on
+   the words, comments drawn into PDFs), and the client about 550 lines of their settings. A feature
+   cannot reach a run component, only the core can, so each new kind changed the core and both
+   contracts (0177, 0181), and a third party's sync, library or device cannot have settings of its own.
+2. **Three ways of being a component.** Each kind is packaged, checked and versioned differently
+   (a hand-written check for run components, a schema for features, nothing for formats).
+3. **A format is two lists kept in step.** The host's types and the page's editors are passed apart
+   ("clients must load the same ones", says the host); features carry formats too (`types`).
+4. **Closed lists.** Render formats are a union (`'html' | 'docx' | 'pdf' | 'epub'`), so nobody can
+   add an export format; Settings' eight kinds, and which of them have settings of their own, are
+   written into the client; importing is split between a renderer's `convertsFrom` and the import
+   feature.
+5. **Extension points join features only.** Formats and run components can neither offer one nor
+   contribute to one.
+
+**What is missing: kinds with no code.** The safest component has no code, and needs no sandbox.
+The page already has 55 colour and font tokens, light and dark: a **theme** is values for them.
+Document templates, citation styles, export templates, keymaps and snippets are data too. A **style**
+that is arbitrary CSS is not safe: the page loads images from any address (`img-src http: https:`),
+so a stylesheet can send text out by selectors and `url()`, and it can hide or disguise the app's own
+warnings. A safe theme is checked values (colours, font names, sizes, font files it brings); CSS of
+one's own would be full access.
+
+**Sandboxed code, later.** The page allows no workers or frames (`worker-src 'none'`,
+`frame-src 'none'`); a sandboxed kind would open one of them, for it alone.
+
 ## The proposal
+
+### 0. One component model, in two tiers
+
+A component is a package that lists what it **contributes**: formats, features' parts, engines,
+environments, tools, syncs, renderers, reference sources, devices, themes, and later templates,
+citation styles, keymaps. These are the contribution points of the core. Settings › Components shows a tab for
+each kind that some component contributes, not a fixed list. `defineFeature` and `defineRunComponent` stay, as
+shorthands that make such a contribution.
+
+What a component may be trusted with follows from what it contains:
+
+- **Declarative** (data only: a theme now; templates, citation styles, keymaps later). Checked
+  against a schema, never run. Safe: the host's owner adds one for everyone, and a person may add one
+  for themselves alone (a **You** setting, kept in their settings, never in a workspace).
+- **Full access** (any code). As 0091 says: only the host's owner adds one, and Settings says plainly
+  what that means.
+- **Sandboxed code**, a third tier, later.
 
 ### 1. A component is a package, and says what it is in a manifest
 
@@ -165,19 +228,26 @@ published contracts alone, then added to a running host and used in the browser 
 
 Each step is useful alone; later steps assume the earlier ones.
 
-1. **Versions as `major.minor`**, and the "absent in a core from before it" members made required at
-   the minor that added them. Internal; nothing loads differently.
-2. **Ids with a publisher** accepted and checked everywhere an id goes; first-party ids reserved.
-3. **Contracts built and publishable** (not yet published); the kernel's needed parts re-exported;
-   the example feature built apart from the app, from those builds alone.
-4. **The manifest, and host halves loaded at run time** for every kind (`--component`).
-5. **Client halves loaded at run time**: the shared modules and import map, served halves, the e2e
-   test above.
-6. **The desktop app's Components folder** and **Add from a folder…**.
-7. **Published**, with the test kit, the template, and a reference generated from the contracts'
-   comments.
-8. Later, each when its occasion comes: services from components (§5), `uses` on the host half,
-   people's own keys.
+1. **Versions as `major.minor`**, for every contract, and the members marked "absent in a core from
+   before it" made required at the minor that added them. Internal; nothing loads differently.
+2. **Ids with a publisher**, accepted and checked everywhere an id goes; first-party ids reserved.
+3. **One component model**: the manifest, one check for every kind, every kind's host part loaded at
+   run time with `--component`; Settings' tabs from what components contribute.
+4. **Themes**, the first declarative kind: values for the page's tokens, light and dark, checked;
+   added by the owner for everyone or by a person for themselves.
+5. **A format as one package** with both halves, in a kit, versioned.
+6. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
+   the example feature built apart from the app from those builds alone.
+7. **Client halves loaded at run time**: the shared modules and import map (its hash allowed by the
+   page's `script-src`), served halves, the e2e test above.
+8. **The desktop app's Components folder** and **Add from a folder…**.
+9. **Closed lists opened**: renderers declare the formats they make (label, extension).
+10. **References and devices moved into their features**: sources and devices reached as services
+    (§5); the core keeps what is the person's (credentials, pairings, and that only the host's own
+    person uses them), offered through the context.
+11. **Published**, with the test kit, the template and a reference made from the contracts' comments.
+12. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
+    templates, citation styles and keymaps as declarative kinds.
 
 ## Answered by the owner
 

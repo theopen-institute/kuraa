@@ -3,9 +3,11 @@
 // read as text (UTF-8, never through a link, large files left out); documents someone has open as their rooms have
 // them now, so what was typed a moment ago is found before it reaches the file. What is kept beside a document (a
 // feature's companions, its own files) and the app's own files in folders are not searched. Searching by words, from
-// an index, is workspace.ts's.
+// an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0213: a
+// PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { FeatureContext } from '@kuraa/feature-kit/host';
-import type { Condition } from './properties.js';
+import { pageOf } from '@kuraa/kernel';
+import type { Condition } from './keys.js';
 
 /** Files larger than this are not searched. */
 export const MAX_FILE = 2 * 1024 * 1024;
@@ -28,6 +30,8 @@ export interface SearchLine {
   /** Where the first of them starts in the whole line, and what it is as written: to find it again. */
   at: number;
   found: string;
+  /** The page it is on, in a file with pages (0213: a PDF's text). */
+  page?: number;
 }
 
 export interface SearchFile {
@@ -56,6 +60,8 @@ export interface SearchResult {
   total?: number | null;
   /** By words: the conditions on properties the query was read to have (0203), to say how it was read. */
   conditions?: Condition[];
+  /** Files shown as they are (0213: PDFs) whose text is still being read, not searched yet; absent for none. */
+  reading?: number;
 }
 
 /**
@@ -91,7 +97,7 @@ export type Mark = [start: number, end: number, of: number];
  * The lines of a text with what was found in them, each cut around its first mark. `ranked`: those with the most of
  * the query's words first (then in order); else in order. At most `max`, and whether there were more.
  */
-export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_LINES): { lines: SearchLine[]; more: boolean } {
+export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_LINES, pages?: number[]): { lines: SearchLine[]; more: boolean } {
   if (!found.length) return { lines: [], more: false };
   const marks = [...found].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   const byLine: { line: number; start: number; end: number; marks: [number, number][]; of: Set<number> }[] = [];
@@ -129,7 +135,8 @@ export function linesOf(text: string, found: Mark[], ranked: boolean, max = MAX_
     const marks = l.marks
       .map(([s, e]) => [Math.max(s + shift, prefix.length), Math.min(e + shift, top)] as [number, number])
       .filter(([s, e]) => e > s);
-    return { line: l.line, text: shown, marks, at, found: text.slice(first[0], first[1]) };
+    const page = pages ? pageOf({ text, pages }, l.start) : null;
+    return { line: l.line, text: shown, marks, at, found: text.slice(first[0], first[1]), ...(page ? { page } : {}) };
   });
   return { lines, more: byLine.length > max };
 }
@@ -152,12 +159,26 @@ export async function searchable(ctx: FeatureContext): Promise<string[]> {
   return (await ctx.list()).filter((p) => !appFile(p) && !dataFile(p) && ctx.belongsTo(p) === null).sort();
 }
 
-/** A file's text as searched: its open room's, else its file's; null where it is not text. */
-export async function textOf(ctx: FeatureContext, path: string, room = true): Promise<{ text: string; live: boolean } | null> {
+/** A file's text as searched (`pages`: where each page starts, in a shown file's). */
+export interface FileText {
+  text: string;
+  live: boolean;
+  pages?: number[];
+}
+
+/**
+ * A file's text as searched: its open room's, else its file's; where that is not text, the text its format reads of
+ * a file shown as it is (0213: a PDF's), unless `shown` is false (it may take a while the first time). Null where it
+ * has none.
+ */
+export async function textOf(ctx: FeatureContext, path: string, room = true, shown = true): Promise<FileText | null> {
   const live = room ? await ctx.live(path) : null;
   const text = live ?? (await ctx.read(path, { maxBytes: MAX_FILE }));
-  // Not text: binary files git would not search either.
-  if (text === null || text.includes('\0')) return null;
+  // Not text: binary files git would not search either; a PDF, by the text its format reads.
+  if (text === null || text.includes('\0')) {
+    const read = shown ? await ctx.shownText(path).catch(() => null) : null;
+    return read ? { text: read.text, live: false, ...(read.pages ? { pages: read.pages } : {}) } : null;
+  }
   return { text, live: live !== null };
 }
 
@@ -167,14 +188,18 @@ export function described(ctx: FeatureContext, path: string, text: string): Pick
   return { type: type?.id ?? null, ...(type?.title ? { title: type.title.read(text) } : {}) };
 }
 
-/** The workspace searched for exact text (its case too), as this device holds it and its open documents are now. */
-export async function searchExact(ctx: FeatureContext, query: string): Promise<SearchResult> {
+/**
+ * The workspace searched for exact text (its case too), as this device holds it and its open documents are now; files
+ * shown as they are (0213: PDFs) only where `shownRead` says their text has been read already (by the index, in the
+ * background), so that a search never waits for a PDF to be read.
+ */
+export async function searchExact(ctx: FeatureContext, query: string, shownRead: (path: string) => boolean = () => false): Promise<SearchResult> {
   const paths = await searchable(ctx);
   const files: SearchFile[] = [];
   let total = 0;
   let truncated = false;
   for (let i = 0; i < paths.length && !truncated; i += READ_AT_ONCE) {
-    const read = await Promise.all(paths.slice(i, i + READ_AT_ONCE).map(async (path) => ({ path, got: await textOf(ctx, path) })));
+    const read = await Promise.all(paths.slice(i, i + READ_AT_ONCE).map(async (path) => ({ path, got: await textOf(ctx, path, true, shownRead(path)) })));
     for (const { path, got } of read) {
       if (!got) continue;
       // Most files hold no match: said at once, without going through their lines.
@@ -188,7 +213,7 @@ export async function searchExact(ctx: FeatureContext, query: string): Promise<S
         found.length = MAX_MATCHES - total;
         truncated = true;
       }
-      const { lines, more } = linesOf(got.text, found.map(([s, e]) => [s, e, 0]), false);
+      const { lines, more } = linesOf(got.text, found.map(([s, e]) => [s, e, 0]), false, MAX_LINES, got.pages);
       total += lines.reduce((n, l) => n + l.marks.length, 0);
       if (more) truncated = true;
       files.push({ path, ...described(ctx, path, got.text), live: got.live, lines, more });

@@ -7,6 +7,9 @@
 import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa/sets/contract';
 import type { Json } from '@kuraa/feature-kit/host';
 import { fold } from './analyze.js';
+import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition } from './keys.js';
+
+export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type Condition } from './keys.js';
 
 /** What Search keeps of a file to search it by its properties, as it indexes it. */
 export interface Facts {
@@ -21,41 +24,9 @@ export interface Facts {
   typeLabel: string | null;
 }
 
-/** How a condition compares: `:` (is, has, contains; a date in that day, month or year), or by order. */
-export type Comparison = ':' | '<' | '<=' | '>' | '>=';
-
-export interface Condition {
-  /** A property's key as it was typed: a built-in's, or a header field's (`header.<key>` for one named as a built-in). */
-  key: string;
-  op: Comparison;
-  /** What it compares with, as typed ('' while it is being typed: the condition keeps every file). */
-  value: string;
-  /** A range's end (`words:1000..5000`), the start being `value`. */
-  to?: string;
-  /** `-key:value`: the files it does not hold for. */
-  not: boolean;
-}
-
-/** Properties from a file's history (0166, as a set's columns from it): when it was made and last changed, by whom, and everyone who changed it. */
-export const HISTORY = ['created', 'modified', 'created-by', 'modified-by', 'by'] as const;
-/**
- * Properties every file has, named as Search names them. `tag` is a document's keywords (pandoc's, which Document
- * details and Scrivener's import write, 0094) and its `tags` (as Notion's import and others write them), together.
- */
-export const BUILT_IN = ['words', 'title', 'tag', 'in', 'type', 'has', ...HISTORY] as const;
-export type BuiltIn = (typeof BUILT_IN)[number];
-/** A set's names for the history's columns (0166), taken as Search's. */
-const ALIASES: { [key: string]: BuiltIn } = { 'file.created': 'created', 'file.modified': 'modified', 'file.created-by': 'created-by', 'file.modified-by': 'modified-by' };
-/** A key as a built-in's (in any case, or as a set names it), else null. */
-const builtIn = (key: string): BuiltIn | null => {
-  const k = key.toLowerCase();
-  return (BUILT_IN as readonly string[]).includes(k) ? (k as BuiltIn) : (ALIASES[k] ?? null);
-};
 /** Whether conditions need the files' histories: one on a property from it, or on whether a file has one. */
 export const needsHistory = (conditions: readonly Condition[]): boolean =>
   conditions.some((c) => (HISTORY as readonly string[]).includes(c.key) || (c.key === 'has' && (HISTORY as readonly string[]).includes(builtIn(c.value) ?? '')));
-/** A header field named as a built-in is reached by this before its key. */
-export const HEADER_PREFIX = 'header.';
 /** The fields read as a document's tags. */
 const TAG_FIELDS = ['keywords', 'tags'];
 
@@ -300,4 +271,103 @@ export function plainFields(fields: { [key: string]: unknown }): { [key: string]
     }
   }
   return out;
+}
+
+/** The kinds of value a property has, as suggestions offer them (0217). */
+export type PropertyKind = 'number' | 'date' | 'checkbox' | 'tags' | 'text';
+
+/** A header field the workspace's files have, or a set's property, as the field suggests it (0217). */
+export interface PropertyInfo {
+  key: string;
+  /** How many files have it with a value (a set's default counted for its documents). */
+  count: number;
+  kind: PropertyKind;
+  /** Its values in use, the most used first; none where they are typed, not chosen (numbers, dates, a synopsis). */
+  values: { value: string; count: number }[];
+}
+
+/** What the workspace can be narrowed by, beyond the built-ins (0217): its fields, its folders, its files' types. */
+export interface PropertyList {
+  fields: PropertyInfo[];
+  folders: string[];
+  types: { id: string; label: string; count: number }[];
+}
+
+/** The most values offered for a field. */
+const MAX_VALUES = 50;
+/** A value longer than this is not offered: it is written, not chosen. */
+const LONG_VALUE = 60;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What kind a field's values are: all of one kind, else text. */
+function kindOf(values: readonly unknown[]): PropertyKind {
+  if (values.every((v) => typeof v === 'boolean')) return 'checkbox';
+  if (values.every((v) => typeof v === 'number')) return 'number';
+  if (values.every((v) => Array.isArray(v))) return 'tags';
+  if (values.every((v) => typeof v === 'string' && DAY.test(v.trim()))) return 'date';
+  return 'text';
+}
+const KIND_OF_TYPE: { [type: string]: PropertyKind } = { checkbox: 'checkbox', number: 'number', date: 'date', tags: 'tags', select: 'text', text: 'text' };
+
+/**
+ * The workspace's fields, folders and types, from its files' facts and its sets' properties, for suggestions (0217).
+ * A set's property is of the kind its set says, its default counted for the set's documents without the field, a
+ * choice's options offered.
+ */
+export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, readonly Property[]>): PropertyList {
+  type Gathered = { key: string; raw: unknown[]; declared: Property | null; values: Map<string, { value: string; count: number }> };
+  const byKey = new Map<string, Gathered>();
+  const entry = (key: string): Gathered => {
+    const k = key.toLowerCase();
+    let e = byKey.get(k);
+    if (!e) byKey.set(k, (e = { key, raw: [], declared: null, values: new Map() }));
+    return e;
+  };
+  for (const props of sets.values()) {
+    for (const p of props) {
+      const e = entry(p.key);
+      e.declared ??= p;
+      for (const o of p.options) if (!e.values.has(lower(o))) e.values.set(lower(o), { value: o, count: 0 });
+    }
+  }
+  const folders = new Set<string>();
+  const types = new Map<string, { id: string; label: string; count: number }>();
+  for (const f of files) {
+    const folder = folderOf(f.path);
+    if (folder) {
+      const parts = folder.split('/');
+      for (let i = 1; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/'));
+    }
+    if (f.type) {
+      const t = types.get(f.type) ?? { id: f.type, label: f.typeLabel ?? f.type, count: 0 };
+      t.count++;
+      types.set(f.type, t);
+    }
+    if (!f.fields) continue;
+    const set = sets.get(folder) ?? null;
+    for (const key of new Set([...Object.keys(f.fields), ...(set ?? []).map((p) => p.key)])) {
+      if (key === 'title') continue;
+      const v = propertyValue(f, key, set);
+      if (isEmpty(v)) continue;
+      const e = entry(key);
+      e.raw.push(v);
+      for (const x of Array.isArray(v) ? v : [v]) {
+        if (x === null || typeof x === 'object' || typeof x === 'boolean') continue;
+        const s = String(x).trim();
+        if (!s || s.length > LONG_VALUE) continue;
+        const had = e.values.get(lower(s));
+        if (had) had.count++;
+        else e.values.set(lower(s), { value: s, count: 1 });
+      }
+    }
+  }
+  const fields = [...byKey.values()].map((e): PropertyInfo => {
+    const kind = e.declared ? KIND_OF_TYPE[e.declared.type]! : kindOf(e.raw);
+    const sorted = [...e.values.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+    // Typed, not chosen: numbers, dates and checkboxes; and text whose every value is its own (a synopsis, an id).
+    const typed = kind !== 'text' && kind !== 'tags' ? true : kind === 'text' && sorted.length > 3 && sorted.every((v) => v.count <= 1);
+    return { key: e.key, count: e.raw.length, kind, values: typed ? [] : sorted.slice(0, MAX_VALUES) };
+  });
+  fields.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  return { fields, folders: [...folders].sort(), types: [...types.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };
 }

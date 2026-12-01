@@ -260,7 +260,14 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
         } catch (e) {
           last = e;
         }
-        if (Date.now() > end) throw new Error(`Waited for ${js}: ${last instanceof Error ? last.message : JSON.stringify(last)}`);
+        if (Date.now() > end) {
+          // What the window showed then, to tell why from the runner's report alone (Windows, where nothing else says).
+          const showing = await evaluate<string>(
+            `(() => location.href + ' (' + document.readyState + ')\\n' + (document.body?.innerText ?? '(no body)').slice(0, 3000))()`,
+            w.window,
+          ).catch((e: Error) => `(not asked: ${e.message})`);
+          throw new Error(`Waited for ${js}: ${last instanceof Error ? last.message : JSON.stringify(last)}\nThe window showed: ${showing}`);
+        }
         await new Promise((r) => setTimeout(r, 100));
       }
     },

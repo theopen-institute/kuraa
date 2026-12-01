@@ -1,0 +1,81 @@
+// A document's comments put into its Word render as Word's own (0216): each on
+// the words it quotes, in the Markdown pandoc reads; and, with the built-in
+// pandoc where it has been fetched, a Word file made so read back with its
+// comments (0199) on those words.
+import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pandocRenderer } from '@kuraa/render-pandoc';
+import { pandocWasm } from '../../render-pandoc/src/where.js';
+import { withWordComments } from '../src/render-comments.js';
+
+const c = (exact: string | null, text: string, by = 'Ed', more: { prefix?: string; suffix?: string } = {}, replies: { by: string; text: string }[] = []) =>
+  ({ quote: exact === null ? null : { exact, ...more }, by, text, replies });
+
+describe('comments put into the Markdown, as Word’s', () => {
+  it('on the words they quote, within their formatting', () => {
+    const r = withWordComments('We came to the **old harbour** at dawn.\n', [c('old harbour', 'Which one?')]);
+    expect(r.text).toBe('We came to the **[Which one?]{.comment-start id="0" author="Ed"}old harbour[]{.comment-end id="0"}** at dawn.\n');
+    expect(r).toMatchObject({ placed: 1, atStart: 0 });
+  });
+
+  it('where the words are twice, at the one its prefix and suffix say', () => {
+    const r = withWordComments('The sea. Then the sea again.\n', [c('the sea', 'This one.', 'Ed', { prefix: 'Then ', suffix: ' again' })]);
+    expect(r.text).toBe('The sea. Then [This one.]{.comment-start id="0" author="Ed"}the sea[]{.comment-end id="0"} again.\n');
+  });
+
+  it('its replies comments of their own on the same words; its words escaped for a span and a table', () => {
+    const r = withWordComments('| a | the quay |\n|---|---|\n', [c('the quay', 'See [this] | that', 'Ed', {}, [{ by: 'Ana "A"', text: 'Agreed.\n\nYes.' }])]);
+    expect(r.text).toBe('| a | [See \\[this\\] \\| that]{.comment-start id="0" author="Ed"}[Agreed. Yes.]{.comment-start id="1" author="Ana \\"A\\""}the quay[]{.comment-end id="1"}[]{.comment-end id="0"} |\n|---|---|\n');
+  });
+
+  it('outside code it is on; at the start where its words are not found, or it is on the whole document; a highlight alone left out', () => {
+    const text = '---\ntitle: T\n---\n\nRun `make all` now.\n\n```\nin code\n```\n';
+    const r = withWordComments(text, [
+      c('make', 'Which target?'),
+      c('in code', 'In a block.'),
+      c('nowhere here at all', 'Gone.'),
+      c(null, 'Overall, good.'),
+      { quote: { exact: 'now' }, by: 'Ed', text: '', highlightOnly: true, replies: [] },
+    ]);
+    expect(r.text).toBe([
+      '---', 'title: T', '---', '',
+      '[On “in code” (not found in this version): In a block.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}'
+        + '[On “nowhere here at all” (not found in this version): Gone.]{.comment-start id="2" author="Ed"}[]{.comment-end id="2"}'
+        + '[On the document: Overall, good.]{.comment-start id="3" author="Ed"}[]{.comment-end id="3"}'
+        + 'Run [Which target?]{.comment-start id="0" author="Ed"}`make all`[]{.comment-end id="0"} now.',
+      '', '```', 'in code', '```', '',
+    ].join('\n'));
+    expect(r).toMatchObject({ placed: 1, atStart: 3 });
+  });
+
+  it('in a heading, writes out the identifier its words gave it; at the start, not in a heading', () => {
+    const r = withWordComments('# The *Old* Harbour\n\nText.\n', [c('Old Harbour', 'Rename?'), c(null, 'Overall.')]);
+    expect(r.text).toBe('# The *[Rename?]{.comment-start id="0" author="Ed"}Old* Harbour[]{.comment-end id="0"} {#the-old-harbour}\n\n[On the document: Overall.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}Text.\n');
+    // One with its own is left alone.
+    expect(withWordComments('# Harbour {#h}\n', [c('Harbour', 'Hm.')]).text).toBe('# [Hm.]{.comment-start id="0" author="Ed"}Harbour[]{.comment-end id="0"} {#h}\n');
+  });
+
+  it('keeps an escape with what it escapes', () => {
+    expect(withWordComments('A \\*starred\\* word.\n', [c('*starred*', 'Odd.')]).text).toBe('A [Odd.]{.comment-start id="0" author="Ed"}\\*starred\\*[]{.comment-end id="0"} word.\n');
+  });
+});
+
+describe.skipIf(!pandocWasm())('a Word file made with them', () => {
+  it('is read back with each comment on its words', async () => {
+    const md = '# Arrival\n\nWe came to the **old harbour** at dawn, and waited.\n';
+    const { text } = withWordComments(md, [c('old harbour', 'Which one?', 'Ed', {}, [{ by: 'Ana', text: 'The north one.' }]), c(null, 'Overall, good.', 'Ana')]);
+    const s = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+    writeFileSync(join(s, 'in.md'), text);
+    const ctx = (dir: string) => ({ scratch: dir, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
+    const made = await pandocRenderer.render(ctx(join(s, 'r')) as never, { input: join(s, 'in.md'), format: 'docx' });
+    expect(made.ok).toBe(true);
+    const c2 = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+    writeFileSync(join(c2, 'in.docx'), readFileSync(join(s, 'r', made.output!)));
+    const back = await pandocRenderer.convert!(ctx(c2) as never, { input: join(c2, 'in.docx'), comments: true });
+    // Word's range around the bold words, as Word gives it; the comment on the document at the text's start.
+    expect(back.markdown).toContain('⟦c:0⟧⟦/c:0⟧We came to the ⟦c:1⟧⟦c:2⟧**old harbour**⟦/c:2⟧⟦/c:1⟧ at dawn, and waited.');
+    expect(back.comments?.map((x) => [x.author, x.body])).toEqual([['Ana', 'On the document: Overall, good.'], ['Ed', 'Which one?'], ['Ana', 'The north one.']]);
+  });
+});

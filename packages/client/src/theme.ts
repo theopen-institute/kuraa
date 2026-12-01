@@ -1,11 +1,13 @@
-// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4): its colours and fonts, chosen by each
-// person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the host's owner
-// added (components, offered to everyone using the host) and their own, added here from a file, which never leave
-// this browser. A theme is data, checked (themeProblem) before it is shown or kept: colours and font names, nothing
-// that runs or fetches. Shown by setting the page's tokens on the document (`--bg`, `--serif`…), for the scheme the
-// system is in now, again when it changes.
+// The page's theme (docs/decisions/0196-components-from-elsewhere.md, step 4; 0212): its colours, fonts and sizes,
+// chosen by each person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the
+// host's owner added (components, offered to everyone using the host) and their own, added here from a file or made in
+// a theme editor, which never leave this browser. A theme is data, checked (themeProblem) before it is shown or kept:
+// colours, font names, sizes and fonts it brings as files, nothing that runs or fetches. Shown by setting the page's
+// tokens on the document (`--bg`, `--serif`…), for the scheme the system is in now, again when it changes.
+import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa/feature-kit/storage';
-import { coloursOf, DEFAULT_FONTS, themeProblem, themeTokens, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isWoff2, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
 export interface ThemeChoice {
@@ -13,6 +15,19 @@ export interface ThemeChoice {
   id: string;
   theme: Theme;
 }
+
+/**
+ * What a theme editor starts from (0212): a theme, the person's own one it changes (null: one made anew), and the
+ * theme whose fonts it brings, wherever those are kept (null: none).
+ */
+export interface EditStart {
+  theme: Theme;
+  own: string | null;
+  source: ThemeChoice | null;
+}
+
+/** What went wrong, in words for the person, where a theme was not kept. */
+export type Refused = { problem: string };
 
 const CHOSEN_KEY = 'kuraa:theme';
 const OWN_KEY = 'kuraa:themes';
@@ -32,23 +47,91 @@ export function ownThemes(): NamedTheme[] {
   return v.filter((t): t is NamedTheme => !!t && typeof (t as NamedTheme).id === 'string' && themeProblem((t as NamedTheme).theme) === null);
 }
 
-/** A theme added from a file's text: kept, and given an id of its own; else what is wrong with it, in words. */
-export function addOwnTheme(text: string): NamedTheme | { problem: string } {
-  const v = parse(text);
-  if (v === null) return { problem: 'it is not JSON' };
-  const problem = themeProblem(v);
-  if (problem) return { problem };
-  const own = ownThemes();
-  let n = own.length + 1;
-  while (own.some((t) => t.id === `own-${n}`)) n++;
-  const added = { id: `own-${n}`, theme: v as Theme };
-  browserStorage().local.set(OWN_KEY, JSON.stringify([...own, added]));
-  return added;
+/** What is wrong with the fonts given for a theme (0212, step 3), or null: one for each of its font files, each a WOFF2 font within the limits. */
+function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
+  const files = theme.fontFiles ?? [];
+  if (fonts.length !== files.length) return `it names ${files.length} font files, and ${fonts.length} came with it`;
+  let total = 0;
+  for (const [n, bytes] of fonts.entries()) {
+    if (!isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength)))) return `its font ${files[n]!.file} is not a WOFF2 font`;
+    if (bytes.byteLength > FONT_FILE_LIMITS.bytes) return `its font ${files[n]!.file} is larger than a theme's font may be (${FONT_FILE_LIMITS.bytes / 1e6} MB)`;
+    total += bytes.byteLength;
+  }
+  return total > FONT_FILE_LIMITS.total ? `its fonts are larger together than a theme's may be (${FONT_FILE_LIMITS.total / 1e6} MB)` : null;
 }
 
-/** One of this person's own themes forgotten; the app's own shown, where it was the one chosen. */
+/**
+ * A theme kept as one of this person's own, with the fonts it brings (in its `fontFiles`' order): replacing the one of
+ * theirs it was made from, if given and still there, else added; checked first. Chosen, as what was just made or added
+ * is what they want to see.
+ */
+export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = []): Promise<NamedTheme | Refused> {
+  const problem = themeProblem(theme) ?? fontsProblem(theme, fonts);
+  if (problem) return { problem };
+  const own = ownThemes();
+  let id = replacing && own.some((t) => t.id === replacing) ? replacing : null;
+  if (!id) {
+    let n = own.length + 1;
+    while (own.some((t) => t.id === `own-${n}`)) n++;
+    id = `own-${n}`;
+  }
+  try {
+    if (!(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
+  } catch (e) {
+    return { problem: `the fonts it brings could not be kept: ${(e as Error).message}` };
+  }
+  const saved = { id, theme };
+  const now = ownThemes();
+  browserStorage().local.set(OWN_KEY, JSON.stringify(now.some((t) => t.id === id) ? now.map((t) => (t.id === id ? saved : t)) : [...now, saved]));
+  chooseTheme({ from: 'own', id, theme });
+  return saved;
+}
+
+/** The largest theme file taken: a .zip with its fonts, or its JSON. */
+const MOST_FILE = FONT_FILE_LIMITS.total + 1_000_000;
+
+/**
+ * A theme added from a file: its JSON, or a .zip of it (`theme.json`, at the top or in one folder) with the fonts it
+ * brings beside it (0212, step 3). Kept and chosen; else what is wrong with it, in words.
+ */
+export async function addOwnThemeFile(file: Blob & { name?: string }): Promise<NamedTheme | Refused> {
+  if (file.size > MOST_FILE) return { problem: `it is larger than a theme with its fonts may be (${MOST_FILE / 1e6} MB)` };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b;
+  if (!zipped) {
+    const v = parse(new TextDecoder().decode(bytes));
+    if (v === null) return { problem: 'it is not JSON, nor a .zip of a theme' };
+    if ((v as Theme).fontFiles?.length && themeProblem(v) === null) return { problem: 'it brings fonts: add it as a .zip with them beside its theme.json' };
+    return saveOwnTheme(v as Theme, null);
+  }
+  let entries: Record<string, Uint8Array>;
+  try {
+    // Only what a theme may hold is unpacked, each no larger than it may be.
+    entries = unzipSync(bytes, { filter: (f) => (/(^|\/)theme\.json$/.test(f.name) ? f.originalSize <= 200_000 : /\.woff2$/i.test(f.name) && f.originalSize <= FONT_FILE_LIMITS.bytes) });
+  } catch (e) {
+    return { problem: `it could not be read as a .zip: ${(e as Error).message}` };
+  }
+  const json = Object.keys(entries).filter((n) => /(^|\/)theme\.json$/.test(n) && n.split('/').length <= 2).sort((a, b) => a.length - b.length)[0];
+  if (!json) return { problem: 'the .zip has no theme.json, at its top or in one folder' };
+  const v = parse(new TextDecoder().decode(entries[json]));
+  if (v === null) return { problem: `its ${json} is not JSON` };
+  const problem = themeProblem(v);
+  if (problem) return { problem };
+  const theme = v as Theme;
+  const folder = json.slice(0, json.length - 'theme.json'.length);
+  const fonts: ArrayBuffer[] = [];
+  for (const f of theme.fontFiles ?? []) {
+    const found = entries[folder + f.file];
+    if (!found) return { problem: `its font ${f.file} is not in the .zip beside its theme.json` };
+    fonts.push(found.slice().buffer);
+  }
+  return saveOwnTheme(theme, null, fonts);
+}
+
+/** One of this person's own themes forgotten, with its fonts; the app's own shown, where it was the one chosen. */
 export function removeOwnTheme(id: string): void {
   browserStorage().local.set(OWN_KEY, JSON.stringify(ownThemes().filter((t) => t.id !== id)));
+  void forgetOwnFonts(id).catch(() => undefined);
   const chosen = chosenTheme();
   if (chosen?.from === 'own' && chosen.id === id) chooseTheme(null);
 }
@@ -64,25 +147,78 @@ export function chosenTheme(): ThemeChoice | null {
 export function chooseTheme(choice: ThemeChoice | null): void {
   if (choice) browserStorage().local.set(CHOSEN_KEY, JSON.stringify(choice));
   else browserStorage().local.remove(CHOSEN_KEY);
-  applyTheme(choice?.theme ?? null);
+  applyTheme(choice);
 }
 
-let shown: Theme | null = null;
+// ── Fonts a theme brings (0212, step 3): loaded from their bytes, under the app's own name for each
+// (fontFileFamily), so nothing is fetched from elsewhere and the interface's font is never one of them. Until a font
+// has loaded, the next in its list is drawn.
+
+/** Where a theme's font files come from, by where the theme is from, its id, and the file's place in its list. */
+export type FontSource = (from: 'host' | 'own', id: string, n: number) => Promise<ArrayBuffer>;
+/** A host's from the host (set as the page starts); one's own from this browser. */
+let hostFonts: ((id: string, n: number) => Promise<ArrayBuffer>) | null = null;
+const fontSource: FontSource = (from, id, n) => (from === 'own' ? ownFont(id, n) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
+
+/** The fonts a theme brings, as their bytes, in its `fontFiles`' order: for a theme editor to start from (0212). */
+export async function fontsOf(choice: ThemeChoice): Promise<ArrayBuffer[]> {
+  return Promise.all((choice.theme.fontFiles ?? []).map((_, n) => fontSource(choice.from, choice.id, n)));
+}
+
+let fontFaces: FontFace[] = [];
+let fontsAsked = 0;
+
+/** The fonts of the theme shown (or being edited) loaded, those of the one before let go. */
+async function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
+  const asked = ++fontsAsked;
+  if (typeof document === 'undefined' || !document.fonts || typeof FontFace === 'undefined') return;
+  for (const face of fontFaces) document.fonts.delete(face);
+  fontFaces = [];
+  let total = 0;
+  for (const [n, file] of (theme?.fontFiles ?? []).entries()) {
+    try {
+      const bytes = await get(n);
+      if (asked !== fontsAsked) return;
+      total += bytes.byteLength;
+      // Checked here too, wherever they came from: a font, and no larger than a theme's may be.
+      if (!isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) || bytes.byteLength > FONT_FILE_LIMITS.bytes || total > FONT_FILE_LIMITS.total) throw new Error('not a WOFF2 font within the limits');
+      const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal' });
+      await face.load();
+      if (asked !== fontsAsked) return;
+      document.fonts.add(face);
+      fontFaces.push(face);
+    } catch (e) {
+      console.warn(`[kuraa] the theme's font ${file.file} was not loaded: ${(e as Error).message}`);
+    }
+  }
+}
+
+let shown: ThemeChoice | null = null;
+/** A theme being edited (0212), shown in place of the chosen one, in the scheme being edited, until it is left. */
+let previewing: { theme: Theme; scheme: 'light' | 'dark'; fonts: ArrayBuffer[] } | null = null;
 let set: string[] = [];
 let watching = false;
 const listeners = new Set<() => void>();
 
-const isDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const systemScheme = (): 'light' | 'dark' => (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+/** Every token a theme makes in a scheme, the app's own among them, and the scheme itself: nothing of the system's shows through. */
+function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
+  const out: Record<string, string> = { 'color-scheme': scheme };
+  for (const [k, value] of Object.entries(coloursOf(theme, scheme))) out[`--${k}`] = value;
+  for (const [k, value] of Object.entries({ ...DEFAULT_FONTS, ...theme.fonts })) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
+  for (const [k, n] of Object.entries({ ...DEFAULT_SIZES, ...theme.sizes })) out[`--${k}`] = sizeValue(k as ThemeSize, n);
+  return out;
+}
 
 function paint(): void {
   const root = document.documentElement;
   for (const name of set) root.style.removeProperty(name);
   set = [];
-  if (shown) {
-    for (const [name, value] of Object.entries(themeTokens(shown, isDark() ? 'dark' : 'light'))) {
-      root.style.setProperty(name, value);
-      set.push(name);
-    }
+  const tokens = previewing ? allTokens(previewing.theme, previewing.scheme) : shown ? themeTokens(shown.theme, systemScheme()) : {};
+  for (const [name, value] of Object.entries(tokens)) {
+    root.style.setProperty(name, value);
+    set.push(name);
   }
   for (const fn of [...listeners]) fn();
 }
@@ -92,8 +228,10 @@ function paint(): void {
  * 0196, step 12).
  */
 export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: string]: string } } {
-  const scheme = isDark() ? 'dark' : 'light';
-  return { scheme, tokens: { ...coloursOf(shown ?? { label: '' }, scheme), ...DEFAULT_FONTS, ...(shown?.fonts ?? {}) } };
+  // A theme being edited (0212), as the page shows it, in the scheme being edited.
+  const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
+  const scheme = previewing?.scheme ?? systemScheme();
+  return { scheme, tokens: { ...coloursOf(theme, scheme), ...DEFAULT_FONTS, ...(theme.fonts ?? {}) } };
 }
 
 /** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */
@@ -104,30 +242,68 @@ export function keptTheme(): { scheme: 'light'; tokens: { [name: string]: string
 /** Told when the theme shown changes, or the system's scheme: returns how to stop. */
 export function onThemeShown(fn: () => void): () => void {
   listeners.add(fn);
-  if (!watching && typeof matchMedia === 'function') {
-    watching = true;
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
-  }
+  watch();
   return () => listeners.delete(fn);
 }
 
-/** Show a theme (null: the app's own) on this page, following the system's light or dark as it changes. */
-export function applyTheme(theme: Theme | null): void {
-  shown = theme && themeProblem(theme) === null ? theme : null;
+function watch(): void {
   if (!watching && typeof matchMedia === 'function') {
     watching = true;
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
   }
+}
+
+const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
+
+/**
+ * A theme being made, what is not yet a colour, a font name or a size within bounds left out (half a colour typed):
+ * only those reach the page. Its fonts brought as files only where the theme would be taken with them.
+ */
+function previewable(theme: Theme): Theme {
+  const pick = (o: Record<string, unknown> | undefined, ok: RegExp) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => typeof v === 'string' && ok.test(v)));
+  const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => Object.hasOwn(THEME_SIZES, k) && typeof n === 'number' && n >= THEME_SIZES[k as ThemeSize].least && n <= THEME_SIZES[k as ThemeSize].most));
+  const out: Theme = { label: theme.label, light: pick(theme.light, COLOUR), dark: pick(theme.dark, COLOUR), fonts: pick(theme.fonts, FONT), sizes };
+  if (theme.fontFiles?.length && themeProblem({ label: 'x', fonts: out.fonts, fontFiles: theme.fontFiles }) === null) out.fontFiles = theme.fontFiles;
+  return out;
+}
+
+/**
+ * The page shown in a theme while it is edited (0212), in a scheme whatever the system's is: every token set, the
+ * app's own among them, and the fonts it brings loaded from the bytes given. Not refused for legibility, as it is being
+ * made; but only colours, font names and sizes within bounds reach the page, each as one token's value. Null: the
+ * theme chosen, again.
+ */
+export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = systemScheme(), fonts: ArrayBuffer[] = []): void {
+  const before = previewing;
+  previewing = theme ? { theme: previewable(theme), scheme, fonts } : null;
+  watch();
   paint();
+  // Fonts loaded again only where they changed, not as each colour is picked.
+  const now = previewing;
+  if (now && before && before.fonts === now.fonts && JSON.stringify(before.theme.fontFiles) === JSON.stringify(now.theme.fontFiles)) return;
+  if (now) void loadFonts(now.theme, (n) => (now.fonts[n] ? Promise.resolve(now.fonts[n]!) : Promise.reject(new Error('not given'))));
+  else void loadFonts(shown?.theme ?? null, (n) => fontSource(shown!.from, shown!.id, n));
+}
+
+/** Show a theme (null: the app's own) on this page, following the system's light or dark as it changes; its fonts loaded. */
+export function applyTheme(choice: ThemeChoice | null): void {
+  shown = choice && themeProblem(choice.theme) === null ? choice : null;
+  watch();
+  paint();
+  const now = shown;
+  if (!previewing) void loadFonts(now?.theme ?? null, (n) => fontSource(now!.from, now!.id, n));
 }
 
 /**
  * As the page opens: the theme chosen shown at once, as it was when chosen; then, once the host has said which themes
- * it offers, one of the host's brought up to date, or the app's own where the host no longer offers it.
+ * it offers, one of the host's brought up to date, or the app's own where the host no longer offers it. `fonts`: where
+ * a host's theme's fonts are had from.
  */
-export async function startTheme(hostThemes: () => Promise<NamedTheme[]>): Promise<void> {
+export async function startTheme(hostThemes: () => Promise<NamedTheme[]>, fonts: (id: string, n: number) => Promise<ArrayBuffer>): Promise<void> {
+  hostFonts = fonts;
   const chosen = chosenTheme();
-  applyTheme(chosen?.theme ?? null);
+  applyTheme(chosen);
   if (chosen?.from !== 'host') return;
   let offered: NamedTheme[];
   try {

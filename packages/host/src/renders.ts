@@ -33,6 +33,8 @@ import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
+import type { SentComment } from './device-comments.js';
+import { withWordComments, type Commented } from './render-comments.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
 
@@ -184,6 +186,8 @@ export class Renders {
 
   /** What a render of a folder (a path ending in `/`, the top level `/`: 0093) compiles, as it was asked. */
   private readonly compiling = new Map<string, Json>();
+  /** The comments a document's Word render puts in, as Word's (0216), as it was asked. */
+  private readonly commenting = new Map<string, readonly SentComment[]>();
 
   private dir(path: string): string {
     return join(this.o.stateDir, 'renders', createHash('sha1').update(path).digest('hex').slice(0, 20));
@@ -286,13 +290,17 @@ export class Renders {
     }
   }
 
-  /** Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has finished. */
-  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json): Promise<{ state: RenderState; done: Promise<RenderState> }> {
+  /**
+   * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
+   * finished. A document's Word render may put in its comments, as Word's (0216).
+   */
+  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[]): Promise<{ state: RenderState; done: Promise<RenderState> }> {
     const by = person?.name ?? null;
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
     if (under) return under;
     if (path.endsWith('/')) this.compiling.set(key, compile ?? {});
+    else if (format === 'docx' && comments?.length) this.commenting.set(key, comments);
     const route = await this.route(path, format);
     const previous = await this.saved(path, format);
     const now = new Date().toISOString();
@@ -302,6 +310,7 @@ export class Renders {
     };
     if ('why' in route) {
       this.compiling.delete(key);
+      this.commenting.delete(key);
       const failed = { ...state, state: 'failed' as const, message: route.why, finishedAt: now };
       return { state: failed, done: Promise.resolve(failed) };
     }
@@ -312,6 +321,7 @@ export class Renders {
     }).then(async (s) => {
       this.current.delete(key);
       this.compiling.delete(key);
+      this.commenting.delete(key);
       await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
       return s;
     });
@@ -363,11 +373,22 @@ export class Renders {
       this.o.log(`could not find the drawings of ${path}'s blocks: ${e.message}`);
       return { found: [], undrawn: 0 };
     });
+    // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
+    const comments = joined ? undefined : this.commenting.get(`${path}\0${format}`);
+    let commented: Commented | null = null;
+    if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
       if (drawings.found.length) {
         await mkdir(join(scratch, 'drawings'), { recursive: true });
         for (const d of drawings.found) await copyFile(d.from, join(scratch, d.drawing.file));
+      }
+      if (commented) {
+        // Its copy beside nothing: what it refers to is found in its own folder (resources).
+        const input = join(scratch, 'in', posix.basename(path));
+        await mkdir(dirname(input), { recursive: true });
+        await writeFile(input, commented.text);
+        return input;
       }
       if (!joined) return resolve(this.o.root, path);
       const input = join(scratch, 'in', `${bookName(path)}.md`);
@@ -377,7 +398,7 @@ export class Renders {
       for (const f of joined.files ?? []) await copyFile(f.from, join(scratch, 'in', f.name));
       return input;
     };
-    const resources = joined ? { resources: joined.resources } : {};
+    const resources = joined ? { resources: joined.resources } : commented ? { resources: [resolve(this.o.root, posix.dirname(path))] } : {};
     // Links the components in use resolve (0182: a document by its id): to its section of a book, else its words alone.
     const links = await this.renderLinks(path, joined).catch((e: Error) => {
       this.o.log(`could not resolve the links in ${path}: ${e.message}`);
@@ -432,7 +453,7 @@ export class Renders {
       }
       state.needs = result.needs ? this.o.runner.toolOffer(result.needs.tool) : null;
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
-      state.message = result.message;
+      state.message = result.ok && commented ? `${result.message} ${Renders.said(commented)}` : result.message;
       if (result.ok && result.output) {
         const bytes = await readOutput(scratch, result.output);
         if (!bytes) {
@@ -454,6 +475,13 @@ export class Renders {
       state.finishedAt = new Date().toISOString();
       await emptyDir(scratch).catch(() => undefined);
     }
+  }
+
+  /** What a Word render with comments says of them (0216): how many there are, and how many are at the start. */
+  private static said(c: Commented): string {
+    const n = (k: number) => `${k} ${k === 1 ? 'comment' : 'comments'}`;
+    if (!c.placed && !c.atStart) return 'No comments to put in.';
+    return `With ${n(c.placed + c.atStart)}${c.atStart ? ` (${c.atStart} at the start: on the whole document, or their words not found)` : ''}.`;
   }
 
   private async keep(state: RenderState): Promise<void> {

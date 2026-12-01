@@ -65,6 +65,8 @@ export function keepComments(doc: { blocks: Node[] }): Omit<ConvertedComment, 'b
         if (classes.includes('comment-end')) {
           const id = byWordId.get(kv.get('comment-id') ?? kv.get('id') ?? '');
           if (id !== undefined) out.push({ t: 'Str', c: commentMarks(id).end });
+          // Where two end together, pandoc gives the second inside the first.
+          out.push(...list(content));
           continue;
         }
       }

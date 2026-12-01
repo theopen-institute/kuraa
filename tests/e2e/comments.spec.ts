@@ -4,8 +4,11 @@
 // thread opened from its 💬, replied to and edited there; the panel; a comment on the whole document;
 // the workspace's newest; comments turned off and on again on their own; taken away again.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
+import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 import { openComponents } from './settings.js';
 
@@ -269,6 +272,44 @@ test('comments: shown as by whose own file they are in, not by the name they giv
   await expect(recent).toHaveCount(2);
   await expect(recent.filter({ hasText: 'Which council?' })).toContainText(`${path} · Ada ·`);
   await expect(recent.filter({ hasText: 'Nobody at all?' })).toContainText(`${path} · Ben ·`);
+
+  await annotationsOn(page, false);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
+test('comments exported to Word (0216): the document as Word, each comment Word’s own on its words, saved', async ({ page }) => {
+  test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
+  const path = `word-out-${Date.now().toString(36)}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n' }) })).status).toBe(201);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await annotationsOn(page, true);
+  const editor = page.getByTestId('editor');
+  await editor.locator('p', { hasText: 'dawn' }).selectText();
+  await page.getByTestId('annotations-comment').click();
+  await page.keyboard.type('Which dawn?');
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('.kuraa-commented')).toHaveText('The sea came in at dawn.');
+
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const saving = page.waitForEvent('download', { timeout: 60_000 });
+  await panel.getByTestId('annotations-export-word').click();
+  const download = await saving;
+  expect(download.suggestedFilename()).toBe(path.replace(/\.md$/, '.docx'));
+  await expect(panel.getByTestId('annotations-export-status')).toContainText(`Saved ${path.replace(/\.md$/, '.docx')}. With 1 comment.`);
+
+  // Read back as Word's import reads it (0199): the comment on its words, by Ada.
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-word-out-'));
+  await download.saveAs(join(dir, 'in.docx'));
+  const back = await pandocRenderer.convert!({ scratch: dir, workspace: dir, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} } as never, { input: join(dir, 'in.docx'), comments: true });
+  expect(back.markdown).toContain('⟦c:0⟧The sea came in at dawn.⟦/c:0⟧');
+  expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?' })]);
+  // The document itself as it was.
+  expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe('# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n');
 
   await annotationsOn(page, false);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });

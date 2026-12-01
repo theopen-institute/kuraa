@@ -68,7 +68,9 @@ function ready(text: PdfText) {
       clickListeners.add(fn);
       return () => clickListeners.delete(fn);
     },
-    reveal: (offset) => void view.value?.reveal(offset),
+    reveal: (offset) => view.value?.reveal(offset),
+    markRect: (layer, id) => view.value?.markRect(drawnId(layer, id)) ?? null,
+    pageLabel: (offset) => view.value?.pageLabel(offset) ?? null,
   };
   props.ctx.offer(places);
 }
@@ -94,7 +96,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" @ready="ready" @selection="selected" @mark="clicked" />
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" @ready="ready" @selection="selected" @mark="clicked" @place="(p) => ctx.keep?.(p)" />
     <div v-else-if="failed" class="pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>

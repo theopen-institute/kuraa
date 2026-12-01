@@ -6,10 +6,15 @@
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
 // first goes back to the field. Conditions on properties (0203: words:>2000, tag:harbour) are shown as read, and each
-// file found with its values for them.
+// file found with its values for them. A PDF's lines (0213) are said by their page; PDFs still being read are counted.
+// Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
+// use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
+// after it. ↓ from the field reaches them first.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
+import type { PropertyList } from './properties.js';
+import { narrowBy, suggest, type Suggestion } from './suggest.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeatureSearchContext }>();
@@ -24,7 +29,31 @@ const searched = ref('');
 const error = shallowRef<{ text: string; details: string | null } | null>(null);
 const searching = ref(false);
 const loadingMore = ref(false);
-const list = ref<HTMLElement | null>(null);
+const root = ref<HTMLElement | null>(null);
+/** Where the cursor was in the field as the query last changed (0217): its end, where the field cannot say. */
+const caretAt = ref(query.value.length);
+/** What the workspace can be narrowed by (GET properties), and when it was asked: asked again once it is a while old. */
+const properties = shallowRef<PropertyList | null>(null);
+let propertiesAt = 0;
+const PROPERTIES_FOR_MS = 15_000;
+async function loadProperties() {
+  if (propertiesAt && Date.now() - propertiesAt < PROPERTIES_FOR_MS) return;
+  propertiesAt = Date.now();
+  try {
+    properties.value = (await props.ctx.request('GET', 'properties')) as unknown as PropertyList;
+  } catch {
+    // Without them, no suggestions: the search is as it was.
+    propertiesAt = 0;
+  }
+}
+const canSet = typeof props.ctx.field.set === 'function';
+/** While nothing is typed: what a search can be narrowed by. */
+const narrowing = computed<Suggestion[]>(() => (canSet && !query.value.trim() && properties.value ? narrowBy(properties.value) : []));
+/** As something is typed: keys and values for the part where the cursor is. Not for exact text, which has no conditions. */
+const suggestions = computed<Suggestion[]>(() => (canSet && query.value.trim() && !caseSensitive.value && properties.value ? suggest(query.value, caretAt.value, properties.value) : []));
+function take(sg: Suggestion) {
+  props.ctx.field.set?.(sg.query, sg.caret);
+}
 /** Files whose every line is shown. */
 const open = reactive(new Set<string>());
 let asked = 0;
@@ -58,16 +87,23 @@ async function search() {
 // changes.
 const stopQuery = props.ctx.field.onQuery(() => {
   query.value = props.ctx.field.query();
+  caretAt.value = props.ctx.field.caret?.() ?? query.value.length;
+  void loadProperties();
 });
+void loadProperties();
 const later = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void search(), 250);
 };
 watch(query, later);
+// The field cleared (Escape, ×): Match case with it, as when the panel went with what was typed (it stays now: 0217).
+watch(query, (q) => {
+  if (!q.trim()) caseSensitive.value = false;
+});
 watch(caseSensitive, () => void search());
 later();
 // ↓ in the field: the first result.
-const stopDown = props.ctx.field.onDown(() => list.value?.querySelector<HTMLButtonElement>('button')?.focus());
+const stopDown = props.ctx.field.onDown(() => root.value?.querySelector<HTMLButtonElement>('.search-suggest button, .search-results button')?.focus());
 onBeforeUnmount(() => {
   stopQuery();
   stopDown();
@@ -117,7 +153,7 @@ const openFile = (path: string, e?: MouseEvent) => props.ctx.openFile(path, unde
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
-  const items = [...(list.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+  const items = [...(root.value?.querySelectorAll<HTMLButtonElement>('.search-suggest button, .search-results button') ?? [])];
   if (!items.length) return;
   e.preventDefault();
   const i = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -128,8 +164,21 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 </script>
 
 <template>
-  <div class="search-panel" data-testid="search-panel">
-    <div class="search-bar">
+  <div ref="root" class="search-panel" data-testid="search-panel" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
+    <section v-if="narrowing.length" class="search-suggest search-narrow" :aria-label="S.narrowBy" data-testid="search-narrow">
+      <h3 class="muted">{{ S.narrowBy }}</h3>
+      <ul>
+        <li v-for="sg in narrowing" :key="sg.label">
+          <button type="button" :title="sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label search-suggest-key">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+        </li>
+      </ul>
+    </section>
+    <ul v-if="suggestions.length" class="search-suggest" :aria-label="S.suggestions" data-testid="search-suggestions">
+      <li v-for="sg in suggestions" :key="sg.label">
+        <button type="button" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label" :class="{ 'search-suggest-key': sg.label.endsWith(':') }">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+      </li>
+    </ul>
+    <div v-if="query.trim()" class="search-bar">
       <p v-if="result && searched" class="search-summary" data-testid="search-summary">
         <template v-if="waiting">{{ S.waiting }}</template>
         <template v-else-if="!result.files.length">{{ S.nothing(searched) }}</template>
@@ -137,9 +186,10 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
       </p>
       <p v-else class="search-summary">{{ S.searching }}</p>
+      <p v-if="result?.reading" class="search-summary search-reading" data-testid="search-reading">{{ S.reading(result.reading) }}</p>
       <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
     </div>
-    <p v-if="conditions.length" class="search-where" data-testid="search-where">
+    <p v-if="conditions.length && query.trim()" class="search-where" data-testid="search-where">
       <span class="muted">{{ S.where }}</span>
       <span v-for="(c, i) in conditions" :key="i" class="search-condition" data-testid="search-condition">{{ S.condition(c.key, c.op, c.value, c.to, c.not) }}</span>
     </p>
@@ -150,7 +200,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <pre>{{ error.details }}</pre>
       </details>
     </div>
-    <ol v-if="result" ref="list" class="search-results" data-testid="search-results" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
+    <ol v-if="result && query.trim()" class="search-results" data-testid="search-results">
       <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
@@ -162,7 +212,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <ol class="search-matches">
           <li v-for="l in shown(f)" :key="l.line">
             <button type="button" data-testid="search-match" @click="openLine(f.path, l)">
-              <span class="search-line">{{ l.line }}</span>
+              <span class="search-line" :title="l.page ? S.pageHint(l.page) : undefined">{{ l.page ? S.page(l.page) : l.line }}</span>
               <span class="search-text"><template v-for="(p, i) in parts(l)" :key="i"><mark v-if="p.found">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
             </button>
           </li>
@@ -181,6 +231,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 /* What was found, and Match case, above the results. */
 .search-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .search-summary { margin: 0; min-width: 0; }
+.search-reading { flex-basis: 100%; order: 3; }
 .search-case { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .search-results { list-style: none; margin: 0; padding: 0 6px 12px; overflow: auto; flex: 1; }
 .search-file { margin-top: 8px; }
@@ -191,6 +242,16 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; padding: 6px 12px 0; font-size: 12px; }
 .search-condition { padding: 0 6px; border-radius: 9px; background: var(--accent-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .search-values { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; }
+/* Suggestions (0217): above what is found; while nothing is typed, what a search can be narrowed by. */
+.search-suggest { list-style: none; margin: 0; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.search-suggest ul { list-style: none; margin: 0; padding: 0; }
+.search-suggest h3 { margin: 4px 6px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.search-suggest button { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
+.search-suggest button:hover, .search-suggest button:focus-visible { background: var(--selected); }
+.search-suggest-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A key as it is typed (`status:`); a value as written. */
+.search-suggest-key { font-family: var(--font-mono, ui-monospace, monospace); }
+.search-narrow { border-bottom: 0; overflow: auto; }
 .search-matches { list-style: none; margin: 0; padding: 0; }
 .search-matches button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 3px 6px; background: none; font-size: 12px; }
 .search-results button:hover, .search-results button:focus-visible { background: var(--selected); }

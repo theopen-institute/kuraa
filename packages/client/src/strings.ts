@@ -365,6 +365,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
+    addImagesMenu: (where: string) => `Add images${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -410,7 +411,7 @@ export const S = {
   },
 
   addFiles: {
-    notImages: (names: string[]) => `Only images are added by dropping them here, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },
 
@@ -914,7 +915,7 @@ export const S = {
     by: (who: string) => `by ${who}`,
     homepage: 'Its page',
     funding: 'Support it',
-    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', run: 'running code', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
@@ -1220,6 +1221,22 @@ export const S = {
     add: 'Add a theme from a file…',
     remove: 'Remove this theme',
     notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+    newTheme: 'New theme…',
+    newLabel: 'My theme',
+    edit: 'Edit…',
+    editCopy: 'Edit a copy…',
+    copyOf: (label: string) => `${label} (copy)`,
+  },
+  style: {
+    legend: 'Style',
+    about: 'Styles are CSS the host’s owner added. Unlike a theme, a style is not checked: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere, so choose one only from someone you trust. It may also look wrong after Kuraa is updated.',
+    label: 'Style',
+    none: 'None',
+    chosen: 'This style can change anything on the page, including the app’s warnings. Choose None if something looks wrong.',
+    notHad: (why: string) => `That style could not be had: ${why}.`,
+    hostLegend: 'Styles',
+    hostOwner: 'You added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. Each person using this host chooses whether to show one, in Settings › You.',
+    hostOthers: 'The host’s owner added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. None is shown unless you choose it, in Settings › You.',
   },
   preferences: {
     title: 'Settings',

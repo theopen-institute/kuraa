@@ -52,7 +52,7 @@ test('a component’s client half from a package: loaded by the page, sharing it
     expect(ok.status()).toBe(200);
     expect(ok.headers()['content-type']).toMatch(/^text\/javascript/);
     expect(ok.headers()['cache-control']).toContain('immutable');
-    for (const path of ['/components/acme.hello/1.2.3/../host.mjs', '/components/acme.hello/1.2.3/%2E%2E/host.mjs', '/components/acme.hello/9.9.9/client.mjs', '/components/acme.other/1.2.3/client.mjs']) {
+    for (const path of ['/components/acme.hello/1.2.3/host.mjs', '/components/acme.hello/1.2.3/../host.mjs', '/components/acme.hello/1.2.3/%2E%2E/host.mjs', '/components/acme.hello/9.9.9/client.mjs', '/components/acme.other/1.2.3/client.mjs']) {
       expect((await page.request.get(`${hub.url}${path}`)).status(), path).toBe(404);
     }
   } finally {

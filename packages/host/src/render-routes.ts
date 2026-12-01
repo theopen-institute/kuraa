@@ -9,6 +9,7 @@ import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
 import { STANDARD_FORMATS } from '@kuraa/run-kit';
+import { Comments } from './device-routes.js';
 import { MAX_DRAWING } from '@kuraa/editor-kit/drawing';
 import type { Json } from '@kuraa/feature-kit';
 
@@ -24,8 +25,11 @@ const pathOf = (c: Context, asked: unknown) => {
   return `${folder}/`;
 };
 
-/** A render asked for: what of, as what, by whom, and how a folder is compiled (0093, 0106; an object, else as Compile does by default). */
-const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}) });
+/**
+ * A render asked for: what of, as what, by whom, how a folder is compiled (0093, 0106; an object, else as Compile does
+ * by default), and the comments a document's Word render puts in (0216), as a device is sent them (0181).
+ */
+const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}), comments: Comments });
 
 /** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
 const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
@@ -53,7 +57,7 @@ export const renderRoutes: Route[] = [
   route('POST', '/api/renders', async (c) => {
     const b = await readChecked(c.req, RenderIn);
     const path = pathOf(c, b.path);
-    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile));
+    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments);
     send(c.res, state.state === 'failed' ? 422 : 202, state);
   }),
 

@@ -105,14 +105,15 @@ keepLog();
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
 
+// --format and --feature are taken and do nothing (0201): every format and feature the host has is on.
+for (const flag of ['format', 'feature'] as const) if (list(flags[flag])) console.log(`[desktop] --${flag} no longer turns anything off: every one the host has is on`);
+
 /** The settings flags set, which win over the preferences, and which the Preferences dialog shows as such. */
 function flagSettings(): Partial<Settings> {
   const engines = list(flags.engine);
   return {
     ...(engines ? { runCode: engines.some((e) => e !== 'none') } : {}),
     ...(list(flags['r-image']) ? { rImages: list(flags['r-image']) } : {}),
-    ...(list(flags.format) ? { formats: list(flags.format) } : {}),
-    ...(list(flags.feature) ? { features: list(flags.feature) } : {}),
     ...(text(flags.env) ? { environment: text(flags.env) } : {}),
     ...(text(flags.workspaces) ? { workspaces: resolve(text(flags.workspaces)!) } : {}),
   };

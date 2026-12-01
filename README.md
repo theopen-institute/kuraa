@@ -86,8 +86,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--disk` | `2g` | The most a code session may write (its scratch folder and `/tmp`); past it, the session is stopped | Settings: Running code › Advanced |
 | `--max-sessions` | `8` | The most code sessions at once (one for each document that runs code). Past it, the one unused longest is stopped for the next; when all are busy, a run for another document is refused, saying so | Command line only, for now |
 | `--r-image` | the default | Further base images a workspace may name for R in `.kuraa/run.json` (repeatable) | Settings: Running code › Advanced |
-| `--format` | all | The document formats that are on: `--format pandoc-markdown --format text` | Settings: Kinds of documents |
-| `--feature` | all | The features that are on here ([decision 0082](docs/decisions/0082-annotations.md)); each workspace turns on those it uses, in Settings › Components (its Workspace column) | Settings: Features |
+| `--format`, `--feature` | — | Taken and passed over, saying so: every format and feature a host has is on, each workspace turning on the features it uses in Settings › Components ([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)) | — |
 | `--allow-write`, `--allow-network` | off | Let a workspace ask for write access to itself, or for the network | Settings: Running code › Advanced |
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
@@ -687,7 +686,7 @@ Devices running different versions of kuraa can work together. Each tells the ot
 (a version, and the document types that merge on their own); where two differ, only the one with
 the lower key makes the merges between them and the other takes them, so their histories never part.
 **Devices** in the menu marks such a device *other version*. Merges read files with every format the
-host has, whether or not `--format` turns it on, so formats turned off do not change them.
+host has.
 
 ## Running R chunks
 
@@ -736,9 +735,10 @@ takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
 browser. The Host section also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
 where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
-the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). A
-file whose format is off opens as a Text file
-([decision 0017](docs/decisions/0017-components-panel.md)); a PDF with its format off is not opened. A workspace can say what it needs in
+the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). Every
+format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
+its format is not opened
+([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
 `.kuraa/run.json`, but cannot loosen what the host allows:
 
 ```json
@@ -859,7 +859,7 @@ It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the progra
 Kuraa                                   # your workspaces (new ones in ~/Kuraa Workspaces)
 Kuraa --workspaces ~/research           # new workspaces in another folder
 Kuraa --open ~/research/notes
-Kuraa --open ~/research/notes --engine none --format pandoc-markdown --format text
+Kuraa --open ~/research/notes --engine none            # nothing runs code
 Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 

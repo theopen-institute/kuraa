@@ -115,10 +115,28 @@ export interface EditorReferences {
    * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
    * had focus (ms; 0 never), so the one last written in is asked; `where`, its document and its cursor's place, kept
    * as it closes, so a citation asked for once it is open again (0179: from an item's page) goes where the cursor was
-   * (`at`; `insert` says false where the document is not yet there to put it). Returns how to stop. Absent where
+   * (`at`; `insert` says false where the document is not yet there to put it). `quote`, where the editor writes
+   * quotations (0215), puts one there as `insert` puts a citation (@since 1.2). Returns how to stop. Absent where
    * nothing will ask (a component's own editor for a note).
    */
-  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }): () => void;
+  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }, quote?: (q: Quotation, at?: number) => Promise<boolean>): () => void;
+}
+
+/**
+ * Words quoted from a source, with what to cite them by (0215: a passage of a PDF, Quote): put where the cursor is,
+ * as an editor that cites writes a quotation (Pandoc's Markdown: a short one in quotation marks, a long one a block
+ * quote, each with its citation and locator). Cited by an item of a library (`id`, its entry put in the bibliography
+ * as citing it from the Library does) or by an entry the workspace's bibliography has (`key`). @since 1.2
+ */
+export interface Quotation {
+  /** The words, as read from the source: lines ended where the source's lines ended, paragraphs by a blank line. */
+  text: string;
+  /** Where in the source, as a citation's locator says it: 'p. 12'. */
+  locator?: string;
+  /** An item of a library, cited as `cite` cites it. */
+  id?: string;
+  /** An entry's key in the workspace's bibliography. */
+  key?: string;
 }
 
 /**
@@ -310,6 +328,11 @@ export interface FilePlaces {
   reveal(offset: number): void | Promise<void>;
   /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. @since 1.2 */
   markRect?(layer: string, id: string): DOMRect | null;
+  /**
+   * How the page a place is on is numbered in the file, where it says (a PDF's page labels: 'xii', '12'), for a
+   * citation's locator (0215); null where it says nothing, and the page's place in the file is all there is. @since 1.2
+   */
+  pageLabel?(offset: number): string | null;
 }
 
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */

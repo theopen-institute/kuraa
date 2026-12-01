@@ -512,6 +512,8 @@ export interface FeatureSession {
  * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
  */
 export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
   return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };

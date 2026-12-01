@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, FilePlaces, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, FileSelection, HelpItem, Quotation } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -17,7 +17,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 export * from './index.js';
 export * from './storage.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
-export type { FilePlaces, FileSelection, PassageMark } from '@kuraa/editor-kit';
+export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
 export interface ClientFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
@@ -34,7 +34,7 @@ export interface ClientFeature {
    * feature goes out of use.
    * @since 2.1
    */
-  shown?(ctx: FeatureShownContext): (() => void) | void;
+  shown?(ctx: FeatureShownContext): FeatureShown | (() => void) | void;
   /** Panels beside the document, its own or the workspace's. */
   panels?: FeaturePanel[];
   /**
@@ -1080,6 +1080,12 @@ export interface ReferenceService {
    * citing failed.
    */
   citeInDocument(id: string): Promise<boolean>;
+  /**
+   * Quote words in the open document (the one last in focus) at its cursor, with their citation (0215: a passage of a
+   * PDF): by an item of a library (`id`, its entry put in the bibliography) or a key the workspace's bibliography has.
+   * Whether there was a document to quote it in; rejects, saying why, if citing failed. @since 2.7
+   */
+  quoteInDocument(q: Quotation): Promise<boolean>;
   /** An item's notes (0177, step 3), and whether the key may read notes there. */
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
@@ -1318,6 +1324,16 @@ export interface FeatureShownContext extends FeatureClientContext {
    * what is in it takes them only where something is drawn. Emptied when the file is closed.
    */
   layer: HTMLElement;
+}
+
+/**
+ * What a feature does in a file shown as it is, open (0215): what it offers for the passage selected, drawn by the
+ * core in one bar above the selection with every feature's (as a document's `selectionActions`), and how to stop.
+ * @since 2.7
+ */
+export interface FeatureShown {
+  selectionActions?(selection: FileSelection): FeatureMenuItem[];
+  stop?(): void;
 }
 
 /** What a feature does in one open document. */

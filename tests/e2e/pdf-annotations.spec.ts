@@ -63,7 +63,7 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     expect(selectors.find((s) => s.type === 'FragmentSelector')?.value).toBe('page=1');
     expect(selectors.find((s) => s.type === 'TextQuoteSelector')?.exact).toBe('flats');
     await expect(shown.getByTestId(`pdf-mark:annotations:${h!.id}`).first()).toBeVisible();
-    await expect(page.getByTestId('pdf-selection-bar')).toHaveCount(0);
+    await expect(page.getByTestId('shown-selection-bar')).toHaveCount(0);
 
     // Commented on: in a card below the passage.
     await select(page, 'winter');

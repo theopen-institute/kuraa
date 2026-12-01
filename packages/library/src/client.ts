@@ -11,6 +11,7 @@ import ItemPage from './ItemPage.vue';
 import FilePage from './FilePage.vue';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
+import { quoteIn } from './quote.js';
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M2.75 2.75h2.5v10.5h-2.5z', 'M6.25 2.75h2.5v10.5h-2.5z', 'M9.6 3.4l2.4-.65 2.7 10.1-2.4.65z'] };
@@ -31,6 +32,8 @@ export const libraryClient = defineClientFeature({
   id: 'library',
   uses: ['references'],
   views: [view],
+  // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
+  shown: (ctx) => quoteIn(ctx),
   // A note edited in place (0177, step 3): in a window over the page, the core's editor of text that is not a file.
   panels: [{
     id: 'note',

@@ -5,9 +5,12 @@
 // converts their texts into Markdown (the host's convert: pandoc, in the host,
 // no Podman), plans the folder (word.ts, scrivener.ts, plan.ts) and adds it,
 // all at once (the host's create: new files only, nothing overwritten).
+// Other components bring kinds of their own (0194): what they contribute to
+// PLANS plans the folder from what their page half said to send.
 //
 //   its routes   POST upload, run, cancel
 import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
+import { PLANS } from './contract.js';
 import { writePlan, type PlannedFolder } from './plan.js';
 import { planScrivener, projectFile, readProject } from './scrivener.js';
 import { planWord, type Split } from './word.js';
@@ -15,6 +18,7 @@ import { planWord, type Split } from './word.js';
 export { planWord, splitHeader, headingsUp, plainTitle } from './word.js';
 export { readProject, readNotes, readProjectNotes, anchorNotes, projectFile, itemFiles, planScrivener } from './scrivener.js';
 export { writePlan, documentText } from './plan.js';
+export { PLANS, SOURCES } from './contract.js';
 
 /** The most one import may send, and how long it is kept unused. */
 const MAX_BYTES = 1024 * 1024 * 1024;
@@ -62,6 +66,7 @@ export const importFeature = defineFeature({
   label: 'Import',
   description: 'A Word document or a Scrivener project made into a folder of documents: Import… on a folder’s menu.',
   onByDefault: true,
+  provides: [PLANS],
   open(ctx: FeatureContext) {
     const staged = new Map<string, Staged>();
     const sweep = () => {
@@ -115,7 +120,7 @@ export const importFeature = defineFeature({
         method: 'POST',
         path: 'run',
         handle: (req: FeatureRequest) => answer(async () => {
-          const body = (req.body ?? {}) as { session?: unknown; kind?: unknown; into?: unknown; name?: unknown; split?: unknown; snapshots?: unknown };
+          const body = (req.body ?? {}) as { session?: unknown; kind?: unknown; source?: unknown; into?: unknown; name?: unknown; split?: unknown; snapshots?: unknown };
           const s = sessionOf(body.session, false);
           const into = typeof body.into === 'string' ? body.into.replace(/^\/+|\/+$/g, '') : '';
           const all = await ctx.list();
@@ -144,7 +149,17 @@ export const importFeature = defineFeature({
             const plan = await planScrivener(project, name, s.files, (n, b) => ctx.convert(n, b), { snapshots: body.snapshots === true });
             folder = plan.folder;
             left = plan.left;
-          } else throw new Refused(400, 'kind: word or scrivener');
+          } else if (body.kind === 'source') {
+            // Another component's kind (0194): its host half's planner, by the component's id.
+            const planner = (ctx.contributions?.(PLANS) ?? []).find((c) => c.from === body.source)?.value;
+            if (!planner) throw new Refused(409, `${typeof body.source === 'string' ? body.source : 'That component'} is not on here, so this cannot be imported (Settings › Components).`);
+            const plan = await planner.plan({ files: s.files, name, convert: (n, b) => ctx.convert(n, b) });
+            // A planner that throws is said to have answered nothing (0146): it is logged with its component.
+            if (!plan) throw new Refused(422, `${body.source} could not read what was sent.`);
+            if (!plan.ok) throw new Refused(422, plan.message);
+            folder = plan.folder;
+            left = [...plan.left];
+          } else throw new Refused(400, 'kind: word, scrivener or source');
           const me = ctx.me();
           const written = writePlan(folder, into, namesIn(all, into), me ? { id: me, name: req.person?.name || 'You' } : null);
           const { skipped } = await ctx.create(written.files, { message: `Import ${name} into ${into ? `${into}/` : 'the top level'}`, by: req.person });

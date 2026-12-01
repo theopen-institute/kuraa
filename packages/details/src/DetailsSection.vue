@@ -167,11 +167,11 @@ async function colour(c: string | null) {
 <style>
 .details-synopsis textarea { font: inherit; resize: vertical; min-height: 4.5em; }
 .details-colours {
-  position: fixed; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 184px; padding: 7px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  position: fixed; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); width: 184px; padding: var(--sp-7);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
 }
 .details-colour { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
 .details-colour:hover { outline: 2px solid var(--border); outline-offset: 1px; }
-.details-colour-auto { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 12px; }
+.details-colour-auto { border: 0; background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--fs-12); }
 .details-colour-auto:hover { color: var(--text); }
 </style>

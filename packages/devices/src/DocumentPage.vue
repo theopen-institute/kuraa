@@ -109,13 +109,13 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 .device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .device-doc-title { font-weight: 600; }
 .device-doc-warn { color: var(--warn, #b45309); }
-.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--sunken, #e9e7e3); padding: 0 16px 24px; }
-.device-notebook-head { position: sticky; top: 0; display: flex; gap: 12px; align-items: baseline; margin: 0 -16px 16px; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--border); font-size: 12px; }
-.device-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: 24px 32px 32px; background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.device-notebook-n { margin: 0 0 12px; font-size: 11px; }
-.device-notebook-heading { font-size: 20px; margin: 0 0 10px; }
+.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--sunken, #e9e7e3); padding: 0 var(--sp-16) var(--sp-24); }
+.device-notebook-head { position: sticky; top: 0; display: flex; gap: var(--sp-12); align-items: baseline; margin: 0 -16px 16px; padding: var(--sp-6) var(--sp-16); background: var(--bg); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+.device-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: var(--sp-24) var(--sp-32) var(--sp-32); background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.device-notebook-n { margin: 0 0 12px; font-size: var(--fs-11); }
+.device-notebook-heading { font-size: var(--fs-20); margin: 0 0 10px; }
 .device-notebook-text { margin: 0 0 6px; line-height: 1.5; }
-.device-notebook-text.style-bullet, .device-notebook-text.style-bullet2, .device-notebook-text.style-check, .device-notebook-text.style-checked, .device-notebook-text.style-numbered { margin: 0 0 2px; padding-left: 22px; position: relative; }
+.device-notebook-text.style-bullet, .device-notebook-text.style-bullet2, .device-notebook-text.style-check, .device-notebook-text.style-checked, .device-notebook-text.style-numbered { margin: 0 0 2px; padding-left: var(--sp-22); position: relative; }
 .device-notebook-text.style-bullet2 { margin-left: 22px; }
 .device-notebook-text.style-bullet::before, .device-notebook-text.style-bullet2::before { content: '•'; position: absolute; left: 6px; }
 .device-notebook-text.style-check::before { content: '☐'; position: absolute; left: 2px; }

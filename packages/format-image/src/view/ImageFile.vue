@@ -180,13 +180,13 @@ onBeforeUnmount(() => {
 
 <style>
 .image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--sunken, #e9e7e3); }
-.image-file-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); font-size: 12px; }
+.image-file-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .image-file-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .image-file-zoom { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
-.image-file-bar button { font-size: 12px; padding: 2px 8px; }
-.image-file-failed { margin: 0; padding: 12px 16px; font-size: 13px; color: var(--warn, #b45309); }
+.image-file-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+.image-file-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
 .image-file-failed p { margin: 0 0 8px; }
-.image-file-pane { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 16px; outline: none; }
+.image-file-pane { flex: 1; min-height: 0; overflow: auto; display: flex; padding: var(--sp-16); outline: none; }
 .image-file-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2563eb); }
 /* In its middle while smaller than the pane; from its corner (to scroll to every part of it) once larger. */
 .image-file-pane > img {

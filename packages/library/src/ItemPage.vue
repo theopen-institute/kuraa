@@ -249,19 +249,19 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 
 <style>
 .item-page { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; height: 100%; min-height: 0; overflow: auto; }
-.item-main { padding: 28px 32px 40px; overflow: auto; min-height: 0; }
-.item-library { margin: 0 0 6px; font-size: 12px; }
-.item-title { margin: 0 0 6px; font-size: 24px; line-height: 1.25; }
-.item-authors { margin: 0 0 14px; font-size: 15px; }
-.item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; }
+.item-main { padding: var(--sp-28) var(--sp-32) var(--sp-40); overflow: auto; min-height: 0; }
+.item-library { margin: 0 0 6px; font-size: var(--fs-12); }
+.item-title { margin: 0 0 6px; font-size: var(--fs-24); line-height: 1.25; }
+.item-authors { margin: 0 0 14px; font-size: var(--fs-15); }
+.item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin: 0 0 12px; }
 .item-section { margin-top: 22px; }
-.item-section h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.item-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.item-section h2 { margin: 0 0 8px; font-size: var(--fs-13); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.item-fields { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-14); margin: 0; font-size: var(--fs-13); }
 .item-fields dt { color: var(--muted); }
 .item-fields dd { margin: 0; overflow-wrap: anywhere; }
 .item-abstract { margin: 0; line-height: 1.55; white-space: pre-wrap; }
-.item-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.item-files li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
-.item-file-type { grid-column: 1; font-size: 11px; }
-.item-file-do { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: 10px; }
+.item-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.item-files li { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
+.item-file-type { grid-column: 1; font-size: var(--fs-11); }
+.item-file-do { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: var(--sp-10); }
 </style>

@@ -197,14 +197,14 @@ async function rename(current: string) {
 </template>
 
 <style scoped>
-.member-part { gap: 10px; }
-.member-facts { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.member-part { gap: var(--sp-10); }
+.member-facts { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-13); }
 .member-label { color: var(--muted); }
 .member-dot { margin-left: 12px; }
 .member-state { color: var(--muted); }
 .member-view .menu-devices .device-state { margin-left: auto; }
 .member-view .menu-devices button.lost { color: var(--warn); }
-.member-remove { display: grid; gap: 4px; justify-items: start; padding-top: 10px; border-top: 1px solid var(--border); }
+.member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .member-remove button.danger { color: var(--warn); }
 .member-remove .member-block { margin-top: 8px; }
 </style>

@@ -150,23 +150,23 @@ function tagKey(e: KeyboardEvent) {
 </template>
 
 <style>
-.field-input { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.field-input { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
 .field-input > input, .field-input > select { flex: 1; min-width: 0; font: inherit; }
 .field-input-imputed > input, .field-input-imputed > select, .field-input-imputed .field-input-tag, .field-input-imputed .field-input-check { opacity: 0.55; }
 .field-input-check { display: flex; align-items: center; min-height: 24px; }
-.field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 4px; font-size: 14px; line-height: 1; }
+.field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); font-size: var(--fs-14); line-height: 1; }
 .field-input-clear:hover { color: var(--text); }
 .field-input-tags {
-  flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: text;
+  flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); cursor: text;
 }
-.field-input .field-input-tags > input { flex: 1; min-width: 5em; border: 0; outline: none; background: none; box-shadow: none; font: inherit; padding: 2px; }
+.field-input .field-input-tags > input { flex: 1; min-width: 5em; border: 0; outline: none; background: none; box-shadow: none; font: inherit; padding: var(--sp-2); }
 .field-input-tag {
-  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 4px 1px 6px;
-  border-radius: 999px; background: var(--selected); font-size: 12px; line-height: 1.5;
+  display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 100%; padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-6);
+  border-radius: 999px; background: var(--selected); font-size: var(--fs-12); line-height: 1.5;
 }
 .field-input-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-input-tag-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; flex: none; cursor: pointer; }
-.field-input-tag-x { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 13px; line-height: 1; }
+.field-input-tag-x { border: 0; background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--fs-13); line-height: 1; }
 .field-input-tag-x:hover { color: var(--text); }
 </style>

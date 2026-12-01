@@ -384,16 +384,16 @@ const step = (by: number) => {
 
 <style>
 .pdf-view { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sunken, #e9e7e3); }
-.pdf-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); font-size: 12px; }
+.pdf-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.pdf-bar button { font-size: 12px; padding: 2px 8px; }
-.pdf-failed { margin: 0; padding: 8px 12px; color: var(--warn, #b45309); font-size: 12px; }
-.pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+.pdf-failed { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--warn, #b45309); font-size: var(--fs-12); }
+.pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-16); display: flex; flex-direction: column; align-items: center; gap: var(--sp-12); }
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .pdf-page canvas { display: block; }
 /* Marks over the page (0202): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */
 .pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.pdf-page .pdf-mark { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
+.pdf-page .pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
 /* pdf.js's text layer, as its own viewer has it: the text over each page, clear, to select and copy. */
 .pdf-page .textLayer { color-scheme: only light; position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }

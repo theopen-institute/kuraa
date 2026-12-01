@@ -1,5 +1,6 @@
 // Themes (docs/decisions/0196-components-from-elsewhere.md, step 4): checked before anything shows them.
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontNames, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles, type ThemeSize } from '../src/theme.js';
@@ -62,7 +63,8 @@ describe('sizes (0212, theme 1.1)', () => {
     expect(themeProblem({ label: 'X', sizes: { 'doc-leading': 9 } })).toMatch(/from 1\.2 to 2\.2, not 9/);
     expect(themeProblem({ label: 'X', sizes: { 'doc-width': '40rem' } })).toMatch(/not "40rem"/);
     expect(themeProblem({ label: 'X', sizes: { 'doc-text': null } })).toMatch(/not null/);
-    expect(themeProblem({ label: 'X', sizes: { radius: 4 } })).toMatch(/"radius" is not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: { margin: 4 } })).toMatch(/"margin" is not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: { radius: 4 } })).toMatch(/"radius" is a number from 0 to 2, not 4/);
     expect(themeProblem({ label: 'X', sizes: { constructor: 4 } })).toMatch(/not one of the page's sizes/);
     expect(themeProblem({ label: 'X', sizes: [] })).toMatch(/sizes are an object/);
   });
@@ -116,5 +118,26 @@ describe('legibility (0212)', () => {
     expect(bad.map((x) => `${x.fore}/${x.back}`)).toEqual(['muted/bg', 'muted/panel', 'muted/surface', 'muted/selected']);
     expect(bad[0]!.least).toBe(4.5);
     expect(themeProblem(theme)).toMatch(/"muted" \(#d0d0d0\) is too close to "bg"/);
+  });
+});
+
+describe('sizes as factors (0196, step 13; theme 1.3)', () => {
+  it('take a document’s headings, and the interface’s text, corners and spacing, each a factor of the app’s own', () => {
+    const theme = { label: 'Roomy', sizes: { 'doc-headings': 0.5, 'ui-text': 1.2, radius: 0, density: 1.3 } };
+    expect(themeProblem(theme)).toBeNull();
+    expect(themeTokens(theme, 'light')).toEqual({ '--doc-headings': '0.5', '--ui-text': '1.2', '--radius': '0', '--density': '1.3' });
+    // Within bounds where nothing is hidden or unreadable.
+    expect(themeProblem({ label: 'X', sizes: { 'ui-text': 0.5 } })).toMatch(/"ui-text" is a number from 0\.85 to 1\.4, not 0\.5/);
+    expect(themeProblem({ label: 'X', sizes: { density: 3 } })).toMatch(/"density" is a number from 0\.75 to 1\.4, not 3/);
+  });
+
+  it('scale every interface size of the page: none is written as a number outside a document’s own styles', () => {
+    // scripts/theme-scale.mjs --check: each text size, radius and inner spacing from the page's scale (`--fs-12`…).
+    expect(() => execFileSync(process.execPath, [join(import.meta.dirname, '../../../scripts/theme-scale.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();
+    // Each token of the scale is its number times its factor.
+    const css = readFileSync(join(import.meta.dirname, '../../client/src/style.css'), 'utf8');
+    expect(css).toContain('--fs-12: calc(12px * var(--ui-text));');
+    expect(css).toContain('--r-6: calc(6px * var(--radius));');
+    expect(css).toContain('--sp-8: calc(8px * var(--density));');
   });
 });

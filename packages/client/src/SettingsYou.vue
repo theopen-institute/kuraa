@@ -27,6 +27,8 @@ const props = defineProps<{
   api: HostApi;
   shell: Shell;
   settings: Settings;
+  /** Only on this device, for name, email and colour, where your settings are kept in step (0205); else none. */
+  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
 }>();
 const emit = defineEmits<{ saveSettings: [settings: Settings] }>();
 
@@ -53,7 +55,7 @@ defineExpose({ pending });
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
     </div>
     <section v-show="!sub" class="settings-part">
-      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave @save="(s) => emit('saveSettings', s)" />
+      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @save="(s) => emit('saveSettings', s)" />
     </section>
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">

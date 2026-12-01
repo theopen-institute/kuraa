@@ -46,6 +46,8 @@ const props = defineProps<{
   api: HostApi;
   shell: Shell;
   settings: Settings;
+  /** Only on this device, for your name, email and colour, where your settings are kept in step (0205). */
+  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -206,6 +208,7 @@ useDialog(root, () => {
             :api="api"
             :shell="shell"
             :settings="settings"
+            :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" />

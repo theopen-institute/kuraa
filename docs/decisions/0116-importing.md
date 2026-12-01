@@ -131,7 +131,7 @@ document at once, written when something is written in it (0097).
 
 - Scrivener's inline annotations and inline footnotes (kept in the text itself, as coloured or marked
   text), which come as their words.
-- Word's own comments.
+- Word's own comments: *since [0198](0198-word-comments-imported.md), each a comment on the words it was on.*
 - Collections (saved searches and lists), custom metadata, and document targets.
 - Scrivener 1 projects (`.scriv` without a `.scrivx`), and Word's old `.doc` files (save as `.docx`).
 - Importing Markdown folders (Obsidian, Ulysses): *since [0197](0197-importing-from-obsidian.md), an Obsidian vault or any folder of Markdown notes, its links and embeds made Kuraa's.*

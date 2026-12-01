@@ -359,6 +359,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2
@@ -1416,6 +1419,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

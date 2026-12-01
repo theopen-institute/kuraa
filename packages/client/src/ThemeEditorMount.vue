@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // A component's theme editor (0202), drawn in Settings › You in the theme chooser's place. It is given the themes'
-// context: the theme to start from, the page shown in a theme as it is made, and a theme kept as one of the person's
-// own (checked again here, as any theme is) and chosen. Left, or Settings closed, the page shows the theme chosen.
+// context: the theme to start from and the fonts it brings, the page shown in a theme as it is made, and a theme kept
+// as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
+// closed, the page shows the theme chosen.
 import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { Theme } from '@kuraa/feature-kit/theme';
-import { previewTheme, saveOwnTheme } from './theme.js';
+import { fontsOf, previewTheme, saveOwnTheme, type EditStart } from './theme.js';
 
-const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: { theme: Theme; own: string | null } }>();
+const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{ done: [] }>();
 
 const el = useTemplateRef<HTMLElement>('el');
@@ -18,11 +19,12 @@ let own = props.start.own;
 const copy = (theme: Theme): Theme => JSON.parse(JSON.stringify(theme)) as Theme;
 
 onMounted(() => {
+  const source = props.start.source ? { ...props.start.source, theme: copy(props.start.source.theme) } : null;
   const ctx: ThemeEditorContext = {
-    start: { theme: copy(props.start.theme), own: props.start.own },
-    preview: (theme, scheme) => previewTheme(theme, scheme),
-    save: (theme) => {
-      const r = saveOwnTheme(copy(theme), own);
+    start: { theme: copy(props.start.theme), own: props.start.own, fonts: () => (source ? fontsOf(source) : Promise.resolve([])) },
+    preview: (theme, scheme, fonts) => previewTheme(theme, scheme, fonts),
+    save: async (theme, fonts = []) => {
+      const r = await saveOwnTheme(copy(theme), own, fonts);
       if ('problem' in r) return r;
       own = r.id;
       return { id: r.id };

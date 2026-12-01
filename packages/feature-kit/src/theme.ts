@@ -11,11 +11,11 @@
 //   { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
 
 /**
- * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.1" }`. 1.1 (0202, step 2): `sizes`, a
- * document's text size, line spacing and width.
+ * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0202, step 2): `sizes`, a
+ * document's text size, line spacing and width. 1.2 (0202, step 3): `fontFiles`, fonts a theme brings for a document.
  */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 1;
+export const THEME_API_MINOR = 2;
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
@@ -58,7 +58,38 @@ export interface Theme {
   fonts?: Partial<Fonts>;
   /** @since 1.1 */
   sizes?: Partial<Sizes>;
+  /** @since 1.2 */
+  fontFiles?: FontFile[];
 }
+
+/**
+ * A font a theme brings as a file (0202, step 3), for a document's fonts alone (`serif`, `mono`), which name its
+ * family: WOFF2, beside the theme (in its package, or with it in a .zip). Loaded by the page from its bytes, under a
+ * name of the app's own (`fontFileFamily`), so the interface's font, in which the app's own words and warnings are
+ * drawn, is never one a theme brings: a font draws any letter as any shape.
+ */
+export interface FontFile {
+  /** The family the theme's fonts name it by: `Literata`. */
+  family: string;
+  /** Its file, beside the theme: `fonts/Literata-Regular.woff2`. */
+  file: string;
+  /** Its weight or range of weights, as CSS has them: `400`, `100 900`; normal if not said. */
+  weight?: string;
+  style?: 'normal' | 'italic';
+}
+
+/** How many font files a theme may bring, and how large: each, and all together, in bytes. */
+export const FONT_FILE_LIMITS = { files: 12, bytes: 2_000_000, total: 8_000_000 } as const;
+
+/** Whether bytes are a WOFF2 font: its signature, `wOF2`. */
+export const isWoff2 = (b: Uint8Array): boolean => b.length >= 4 && b[0] === 0x77 && b[1] === 0x4f && b[2] === 0x46 && b[3] === 0x32;
+
+/** The family a font a theme brings is loaded as: a name of the app's own, which no theme may name itself. */
+export const fontFileFamily = (family: string): string => `Kuraa ${family}`;
+const RESERVED = /^kuraa /i;
+
+/** The fonts a list names, without their quotes: `Literata, 'Iowan Old Style', serif` is three. */
+export const fontNames = (list: string): string[] => list.split(',').map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2').trim()).filter(Boolean);
 
 /** A size as the page has it: its number and its unit (`17px`, `1.65`, `46rem`). */
 export const sizeValue = (size: ThemeSize, n: number): string => `${n}${THEME_SIZES[size].unit}`;
@@ -71,6 +102,9 @@ export interface NamedTheme {
 
 const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
+const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/;
+const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.woff2$/;
+const WEIGHT = /^[1-9]00(?: [1-9]00)?$/;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A colour's relative luminance (WCAG 2), from #rgb or #rrggbb. */
@@ -124,8 +158,8 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes'].includes(k));
-  if (extra.length) return `a theme has only a label, a description, light, dark, fonts and sizes; not ${extra.map((k) => `"${k}"`).join(', ')}`;
+  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles'].includes(k));
+  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes and font files; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';
   if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined) return 'it gives nothing: light colours, dark colours, fonts or sizes';
@@ -151,6 +185,26 @@ export function themeProblem(v: unknown): string | null {
     for (const [k, value] of Object.entries(v.fonts)) {
       if (!(THEME_FONTS as readonly string[]).includes(k)) return `"${k}" is not one of the page's fonts (${THEME_FONTS.join(', ')})`;
       if (typeof value !== 'string' || !FONT.test(value)) return `its font "${k}" is a list of fonts by name (letters, digits, spaces, quotes, commas and dashes)`;
+      if (fontNames(value).some((f) => RESERVED.test(f))) return `its font "${k}" names a font beginning "Kuraa", which is the app's own name for the fonts a theme brings`;
+    }
+  }
+  if (v.fontFiles !== undefined) {
+    const files = v.fontFiles;
+    if (!Array.isArray(files)) return 'its font files are a list: [{ "family": "Literata", "file": "fonts/Literata.woff2" }]';
+    if (files.length > FONT_FILE_LIMITS.files) return `it brings ${files.length} font files, where at most ${FONT_FILE_LIMITS.files} are taken`;
+    const fonts = isObject(v.fonts) ? (v.fonts as Partial<Fonts>) : {};
+    const named = (k: ThemeFont) => fontNames(fonts[k] ?? '').map((f) => f.toLowerCase());
+    for (const f of files as unknown[]) {
+      if (!isObject(f)) return 'each font file is an object: { "family": "Literata", "file": "fonts/Literata.woff2" }';
+      const odd = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style'].includes(k));
+      if (odd.length) return `a font file has only a family, a file, a weight and a style; not ${odd.map((k) => `"${k}"`).join(', ')}`;
+      if (typeof f.family !== 'string' || !FAMILY.test(f.family) || RESERVED.test(f.family)) return `a font file's family is a name (letters, digits, spaces and dashes, up to 60), not ${JSON.stringify(f.family)}`;
+      if (typeof f.file !== 'string' || !FONT_FILE.test(f.file) || f.file.split('/').some((p) => p === '.' || p === '..')) return `the font file of "${f.family}" is a .woff2 file beside the theme (fonts/${f.family}.woff2), not ${JSON.stringify(f.file)}`;
+      if (f.weight !== undefined && (typeof f.weight !== 'string' || !WEIGHT.test(f.weight))) return `the weight of "${f.family}" is a weight or two, 100 to 900 (400, or 100 900), not ${JSON.stringify(f.weight)}`;
+      if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') return `the style of "${f.family}" is normal or italic, not ${JSON.stringify(f.style)}`;
+      const family = f.family.toLowerCase();
+      if (named('font').includes(family)) return `"${f.family}" is a font it brings, which may be a document's (serif, mono) but not the app's own (font), in which its words and warnings are drawn`;
+      if (!named('serif').includes(family) && !named('mono').includes(family)) return `it brings "${f.family}" but its fonts do not name it: put it in its serif or mono`;
     }
   }
   for (const scheme of ['light', 'dark'] as const) {
@@ -166,7 +220,17 @@ export function themeProblem(v: unknown): string | null {
 export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
-  for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = value;
+  for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
   for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize, value);
   return out;
+}
+
+/** A document's list of fonts, those a theme brings as files named as the page loads them (`"Kuraa Literata"`), the rest as written. */
+export function withFontFiles(list: string, files: FontFile[] | undefined): string {
+  if (!files?.length) return list;
+  const brought = new Set(files.map((f) => f.family.toLowerCase()));
+  return list.split(',').map((raw) => {
+    const name = fontNames(raw)[0];
+    return name && brought.has(name.toLowerCase()) ? ` "${fontFileFamily(files.find((f) => f.family.toLowerCase() === name.toLowerCase())!.family)}"` : raw;
+  }).join(',').trim();
 }

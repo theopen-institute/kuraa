@@ -24,7 +24,7 @@ import SignInOnServer from './SignInOnServer.vue';
 import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
-import type { Theme } from '@kuraa/feature-kit/theme';
+import type { EditStart } from './theme.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -35,9 +35,9 @@ const props = defineProps<{
 }>();
 
 /** A theme being made or changed (0202), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
-const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: { theme: Theme; own: string | null } } | null>(null);
+const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart } | null>(null);
 const chooserKey = ref(0);
-function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: { theme: Theme; own: string | null }) {
+function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditStart) {
   sub.value = null;
   editing.value = { editor, start };
 }

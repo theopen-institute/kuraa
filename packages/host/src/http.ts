@@ -1048,7 +1048,14 @@ const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status(), missing: host.features.missing() })),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
-  route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
+  route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: (host.options.themes ?? []).map(({ id, theme }) => ({ id, theme })) })),
+  // A font one of them brings (0202, step 3), by its place in the theme's fontFiles: read and checked as the host started.
+  route('GET', /^\/api\/themes\/([a-z0-9.-]{1,90})\/fonts\/(\d{1,2})$/, async ({ host, res, params }) => {
+    const bytes = host.options.themes?.find((t) => t.id === params[0])?.fontBytes?.[Number(params[1])];
+    if (!bytes) throw new HttpError(404, 'No such font');
+    res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
+    res.end(bytes);
+  }),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {
     const asked = query(z.object({

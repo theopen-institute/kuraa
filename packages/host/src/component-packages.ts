@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
-import { THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { FONT_FILE_LIMITS, isWoff2, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
 
 /** What a component's package.json says of it (its `kuraa` field). */
@@ -44,7 +44,12 @@ export interface LoadedComponents {
   run: (RunComponent | string)[];
   features: HostFeature[];
   /** Themes, each by its component's id. */
-  themes: NamedTheme[];
+  themes: HostTheme[];
+}
+
+/** A theme as the host has it: and the bytes of the fonts it brings (0202, step 3), in its `fontFiles`' order, checked. */
+export interface HostTheme extends NamedTheme {
+  fontBytes?: Uint8Array[];
 }
 
 /** The contracts a manifest may name, and the version this host speaks of each. */
@@ -142,8 +147,8 @@ function inPackage(spec: string, dir: string, part: string, path: string): strin
   return file;
 }
 
-/** A package's theme, by its manifest: read as JSON, checked, never run. */
-async function themeFile(spec: string, dir: string, path: string): Promise<Theme> {
+/** A package's theme, by its manifest: read as JSON, checked, never run; the fonts it brings read beside it, checked to be fonts. */
+async function themeFile(spec: string, dir: string, path: string): Promise<{ theme: Theme; fontBytes?: Uint8Array[] }> {
   let v: unknown;
   try {
     v = JSON.parse(await readFile(inPackage(spec, dir, 'theme', path), 'utf8'));
@@ -152,7 +157,26 @@ async function themeFile(spec: string, dir: string, path: string): Promise<Theme
   }
   const problem = themeProblem(v);
   if (problem) throw new Error(`The component ${spec}: its theme: ${problem}.`);
-  return v as Theme;
+  const theme = v as Theme;
+  if (!theme.fontFiles?.length) return { theme };
+  // Beside the theme, in the package; each a WOFF2 font, no larger than a theme's fonts may be (0202, step 3).
+  const beside = dirname(inPackage(spec, dir, 'theme', path));
+  const fontBytes: Uint8Array[] = [];
+  let total = 0;
+  for (const f of theme.fontFiles) {
+    let bytes: Uint8Array;
+    try {
+      bytes = await readFile(inPackage(spec, dir, 'theme', relative(dir, resolve(beside, f.file))));
+    } catch (e) {
+      throw new Error(`The component ${spec}: its theme's font ${f.file} could not be read: ${(e as Error).message}`, { cause: e });
+    }
+    if (!isWoff2(bytes)) throw new Error(`The component ${spec}: its theme's font ${f.file} is not a WOFF2 font.`);
+    if (bytes.byteLength > FONT_FILE_LIMITS.bytes) throw new Error(`The component ${spec}: its theme's font ${f.file} is larger than a theme's font may be (${FONT_FILE_LIMITS.bytes / 1e6} MB).`);
+    total += bytes.byteLength;
+    if (total > FONT_FILE_LIMITS.total) throw new Error(`The component ${spec}: its theme's fonts are larger together than a theme's may be (${FONT_FILE_LIMITS.total / 1e6} MB).`);
+    fontBytes.push(bytes);
+  }
+  return { theme, fontBytes };
 }
 
 /** A package's host module, by its manifest: the module's default export (or the module), as a list. */
@@ -198,7 +222,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
     const m = manifest as ComponentManifest;
     if (m.theme) {
       if (out.themes.some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
-      out.themes.push({ id: m.id, theme: await themeFile(entry, found.dir, m.theme) });
+      out.themes.push({ id: m.id, ...(await themeFile(entry, found.dir, m.theme)) });
     }
     if (!m.host) continue;
     const items = await hostModule(entry, found.dir, m.host);
@@ -220,7 +244,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
  * Options with the components they name loaded: their run components in `run.components`, their features after
  * `features`, their themes after `themes`.
  */
-export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
+export async function withComponents<T extends { features?: HostFeature[]; themes?: HostTheme[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
   const named = o.run?.components;
   if (!named?.some((c) => typeof c === 'string')) return o;
   const loaded = await loadComponents(named);

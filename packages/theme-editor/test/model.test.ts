@@ -1,7 +1,7 @@
 // The theme editor's model (0202): every colour in one group, a draft made from a theme and back, and its file.
 import { describe, expect, it } from 'vitest';
 import { THEME_COLOURS, themeProblem, type Theme } from '@kuraa/feature-kit/theme';
-import { GROUPS, draftOf, fileName, longHex, themeOf, themeText } from '../src/model.js';
+import { GROUPS, draftOf, fileName, fontFileOf, longHex, themeOf, themeText, withFamilyFirst } from '../src/model.js';
 import { S } from '../src/strings.js';
 
 describe('the theme editor', () => {
@@ -45,6 +45,29 @@ describe('the theme editor', () => {
     expect(themeOf(draft)).toEqual({ label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8 } });
     expect(themeProblem(themeOf(draft))).toBeNull();
     expect(draftOf({ label: 'Odd', sizes: { 'doc-text': 99, radius: 3 } } as unknown as Theme).sizes).toEqual({});
+  });
+
+  it('reads a font file’s family, weight and style from its name, and puts it beside the theme (0202, step 3)', () => {
+    expect(fontFileOf('Literata-SemiBoldItalic.woff2', [])).toEqual({ family: 'Literata', file: 'fonts/Literata-SemiBoldItalic.woff2', weight: '600', style: 'italic' });
+    expect(fontFileOf('Literata-ExtraBold.woff2', [])).toMatchObject({ weight: '800' });
+    expect(fontFileOf('Literata-Bold.woff2', [])).toMatchObject({ weight: '700' });
+    expect(fontFileOf('Literata-VariableFont_opsz,wght.woff2', [])).toEqual({ family: 'Literata', file: 'fonts/Literata-VariableFont_opsz-wght.woff2', weight: '100 900' });
+    expect(fontFileOf('Literata[opsz,wght].woff2', [])).toMatchObject({ family: 'Literata', weight: '100 900' });
+    expect(fontFileOf('Fira_Code.woff2', [])).toMatchObject({ family: 'Fira Code', weight: '400' });
+    expect(fontFileOf('KaTeX_Fraktur-Regular.woff2', ['fonts/KaTeX_Fraktur-Regular.woff2'])).toEqual({ family: 'KaTeX Fraktur', file: 'fonts/KaTeX_Fraktur-Regular-2.woff2', weight: '400' });
+    // Whatever it is called, what the theme check takes.
+    for (const name of ['Ünïcode Fönt-Light.woff2', '.hidden.woff2', '----.woff2', 'a b c.WOFF2']) {
+      const f = fontFileOf(name, []);
+      expect(themeProblem({ label: 'X', fonts: { serif: withFamilyFirst('serif', f.family) }, fontFiles: [f] })).toBeNull();
+    }
+  });
+
+  it('puts a family it brings first in a document’s fonts, once', () => {
+    expect(withFamilyFirst("'Iowan Old Style', serif", 'Literata')).toBe("Literata, 'Iowan Old Style', serif");
+    expect(withFamilyFirst('serif', 'Fira Code')).toBe("'Fira Code', serif");
+    expect(withFamilyFirst("'Fira Code', monospace", 'Fira Code')).toBe("'Fira Code', monospace");
+    const draft = draftOf({ label: 'Lit', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/l.woff2' }] });
+    expect(themeOf(draft).fontFiles).toEqual([{ family: 'Literata', file: 'fonts/l.woff2' }]);
   });
 
   it('saves a file Add a theme from a file… takes, named by the theme', () => {

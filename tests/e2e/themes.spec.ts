@@ -12,6 +12,7 @@ import { openSettings } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const SEPIA = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-sepia', import.meta.url));
+const FRAKTUR = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-fraktur', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test.use({ colorScheme: 'light' });
@@ -25,7 +26,7 @@ async function withTheme(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA] } },
+    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA, FRAKTUR] } },
   });
   await hub.hub.create('Notes');
   return hub;
@@ -174,6 +175,99 @@ test('a theme made in the theme editor (0202): the app shown in it as it goes, k
     await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
     await editor.getByTestId('theme-editor-save').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
+  } finally {
+    await hub.close();
+  }
+});
+
+/** Whether the page has the font a theme brought, by the app's own name for it, loaded. */
+const fraktur = (page: Page) => page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Kuraa Fraktur' && f.status === 'loaded').length);
+
+test('a host’s theme that brings a font (0202, step 3): loaded from the host, a document drawn in it, the app’s own font not', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('theme-choice').selectOption({ label: 'Fraktur' });
+    // A document's fonts name it by the app's own name for it; the interface's are the app's own.
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Kuraa Fraktur, Iowan Old Style, serif');
+    expect(unquoted(await token(page, '--font'))).toBe('system-ui, -apple-system, Segoe UI, sans-serif');
+    // Loaded from its bytes, which the host served.
+    await expect.poll(() => fraktur(page)).toBe(1);
+    // Again as the page opens, and gone with the theme.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await expect.poll(() => fraktur(page)).toBe(1);
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('theme-choice').selectOption({ label: 'Kuraa’s own' });
+    await expect.poll(() => fraktur(page)).toBe(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+/** How many fonts by a family the page has loaded, by the app's own name for the fonts a theme brings. */
+const loadedAs = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').length, family);
+
+test('one’s own theme with a font (0202, step 3b): added in the editor, kept in this browser, saved and added again as a .zip', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+    const choice = theme.getByTestId('theme-choice');
+    await theme.getByTestId('theme-new').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Blackletter');
+
+    // Not a font, though named like one: refused, saying why.
+    await editor.getByTestId('theme-editor-font-file').setInputFiles({ name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
+    await expect(editor.getByTestId('theme-editor-font-problem')).toHaveText('Fake-Regular.woff2 was not added: it is not a WOFF2 font.');
+    // A font: first in a document's fonts, and the page drawn in it at once.
+    await editor.getByTestId('theme-editor-font-file').setInputFiles(join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
+    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+    // Not for the app's own words.
+    await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('may be a document\'s (serif, mono) but not the app\'s own (font)');
+    await editor.getByTestId('theme-editor-font-font').fill('');
+
+    // Kept, with its font, in this browser: there again as the page opens.
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+
+    // Saved as a file: a .zip of it with its font beside it.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await theme.getByTestId('theme-edit').click();
+    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    const download = page.waitForEvent('download');
+    await editor.getByTestId('theme-editor-save-file').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('blackletter.zip');
+    const zipPath = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-zip-')), 'blackletter.zip');
+    await file.saveAs(zipPath);
+    await editor.getByTestId('theme-editor-cancel').click();
+
+    // Removed, its font with it; added again from the .zip.
+    await theme.getByTestId('theme-remove').click();
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
+    await theme.getByTestId('theme-file').setInputFiles(zipPath);
+    await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+    // Its JSON alone, without the font it names: refused, saying how to add it.
+    const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
+    await theme.getByTestId('theme-file').setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
   } finally {
     await hub.close();
   }

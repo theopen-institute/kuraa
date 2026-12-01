@@ -186,8 +186,10 @@ export default tseslint.config(
   {
     // What the app and its components keep in the browser is the person's (0173): through browserStorage(), kept
     // apart for each person signed in to a server and not at all on a shared computer, never the browser's own.
+    // Those that keep an IndexedDB database of their own open it by the name browserStorage().database() gives (the
+    // rooms' cache; a person's own themes' fonts, 0202).
     files: ['packages/*/src/**'],
-    ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts'],
+    ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts', 'packages/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173), so each person’s are their own.' }))],
       'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173).' })))],

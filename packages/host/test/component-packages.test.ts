@@ -37,6 +37,26 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-sepia'), fixture('acme-sepia')])).rejects.toThrow(/Two components are the theme "acme\.sepia"/);
   });
 
+  it('read the fonts a theme brings beside it, each checked to be a WOFF2 font (0202, step 3)', async () => {
+    const [fraktur] = (await loadComponents([fixture('acme-fraktur')])).themes;
+    expect(fraktur!.theme.fontFiles).toEqual([{ family: 'Fraktur', file: 'fonts/KaTeX_Fraktur-Regular.woff2', weight: '400' }]);
+    expect(fraktur!.fontBytes).toHaveLength(1);
+    expect(new TextDecoder().decode(fraktur!.fontBytes![0]!.slice(0, 4))).toBe('wOF2');
+    // One that is not a font, though named like one; one that is not there.
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-font-'));
+    try {
+      const theme = (file: string) => JSON.stringify({ label: 'Fake', fonts: { serif: 'Fake, serif' }, fontFiles: [{ family: 'Fake', file }] });
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/fake', kuraa: { id: 'acme.fake', theme: './theme.json' } }));
+      writeFileSync(join(pkg, 'fake.woff2'), '<svg onload="alert(1)"/>');
+      writeFileSync(join(pkg, 'theme.json'), theme('fake.woff2'));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font fake\.woff2 is not a WOFF2 font/);
+      writeFileSync(join(pkg, 'theme.json'), theme('gone.woff2'));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font gone\.woff2 could not be read/);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+  });
+
   it('refuse ids that are not the publisher’s, and a package from elsewhere taking one of Kuraa’s own', async () => {
     await expect(loadComponents([fixture('acme-wrong')])).rejects.toThrow(/\(acme\.wrong\) brings ids that are not its publisher's: "search" \(each is acme\.…\)/);
     // Refused before its module is loaded (which would throw "never loaded").
@@ -55,9 +75,9 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.cloud', host: 3 }, null)).toMatch(/"host" is the path of a file/);
     // A theme alone: no code at all (0196, step 4).
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
-    // Written for sizes (0202, theme 1.1); one for a theme format still to come is refused.
+    // Written for sizes (0202, theme 1.1) or font files (1.2); one for a theme format still to come is refused.
     expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.1' } }, null)).toBeNull();
-    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.2' } }, null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.3' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '2.0', run: '1.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, contracts: { feature: '2.99' } }, null)).toMatch(new RegExp(`written for version 2\\.99 of the feature API; this host speaks version 2\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
@@ -104,8 +124,17 @@ describe('a feature from a package, on a host', () => {
     writeFileSync(join(dir, 'notes.md'), '# Notes\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-sepia')] } });
-    const r = await fetch(`${running.url}/api/themes`, { headers: { authorization: `Bearer ${running.token}` } });
-    expect(((await r.json()) as { themes: { id: string; theme: { label: string } }[] }).themes.map((t) => [t.id, t.theme.label])).toEqual([['acme.sepia', 'Sepia']]);
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-sepia'), fixture('acme-fraktur')] } });
+    const get = (path: string) => fetch(`${running!.url}${path}`, { headers: { authorization: `Bearer ${running!.token}` } });
+    const listed = (await (await get('/api/themes')).json()) as { themes: Record<string, unknown>[] };
+    expect(listed.themes.map((t) => [t.id, (t.theme as { label: string }).label])).toEqual([['acme.sepia', 'Sepia'], ['acme.fraktur', 'Fraktur']]);
+    // A theme's fonts (0202, step 3): not in the list, each asked for by its place.
+    expect(listed.themes.every((t) => !('fontBytes' in t))).toBe(true);
+    const font = await get('/api/themes/acme.fraktur/fonts/0');
+    expect(font.status).toBe(200);
+    expect(font.headers.get('content-type')).toBe('font/woff2');
+    expect(new TextDecoder().decode(new Uint8Array(await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
+    expect((await get('/api/themes/acme.fraktur/fonts/1')).status).toBe(404);
+    expect((await get('/api/themes/acme.sepia/fonts/0')).status).toBe(404);
   });
 });

@@ -1478,11 +1478,22 @@ export interface ThemeEditorContext {
    * What to start from: a copy of a theme (Kuraa's own is `{ label: … }` with nothing else), and its id if it is one
    * of the person's own, which `save` then replaces; null for a theme of theirs made anew.
    */
-  start: { theme: Theme; own: string | null };
-  /** The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in); null: as chosen. */
-  preview(theme: Theme | null, scheme?: 'light' | 'dark'): void;
-  /** Keep it as one of the person's own (replacing `start.own`, if given) and choose it; else what is wrong with it, in words. */
-  save(theme: Theme): { id: string } | { problem: string };
+  start: {
+    theme: Theme;
+    own: string | null;
+    /** The fonts it brings as files (0202, step 3), their bytes in its `fontFiles`' order, from wherever it is kept. */
+    fonts(): Promise<ArrayBuffer[]>;
+  };
+  /**
+   * The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in), the fonts it
+   * brings from the bytes given (in its `fontFiles`' order); null: as chosen.
+   */
+  preview(theme: Theme | null, scheme?: 'light' | 'dark', fonts?: ArrayBuffer[]): void;
+  /**
+   * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
+   * what is wrong with it, in words.
+   */
+  save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
   /** Leave the editor: the page shown in the theme chosen, the chooser again. */
   done(): void;
 }

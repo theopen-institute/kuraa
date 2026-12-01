@@ -1,6 +1,6 @@
 # 0202 · Theming: themes made in the app, and more of the page themed
 
-**Status: going ahead; steps 1 and 2 built.** A person changes how Kuraa looks without writing a file by
+**Status: going ahead; steps 1 to 3 built.** A person changes how Kuraa looks without writing a file by
 hand. [0196](0196-components-from-elsewhere.md) (step 4) made a theme data: checked values for the
 page's 26 colours, light and dark, and its 3 fonts by name, added by a host's owner as a package or
 by a person from a JSON file. This record goes on from there in four steps:
@@ -57,9 +57,9 @@ workspace's. The core keeps the themes; the component only edits one:
 
 | `ThemeEditorContext` | |
 | --- | --- |
-| `start` | the theme to start from (a copy of one, or nothing for a new one) and, if it is one of yours, its id |
-| `preview(theme, scheme)` | the page shown in a theme, in a scheme, while editing; null shows the chosen one again |
-| `save(theme)` | kept as one of yours, checked again by the core (replacing the one edited, if it was yours), and chosen |
+| `start` | the theme to start from (a copy of one, or nothing for a new one); if it is one of yours, its id; `fonts()`, the bytes of the fonts it brings (step 3) |
+| `preview(theme, scheme, fonts)` | the page shown in a theme, in a scheme, with the fonts given, while editing; null shows the chosen one again |
+| `save(theme, fonts)` | kept as one of yours with its fonts, checked again by the core (replacing the one edited, if it was yours), and chosen; a promise, as fonts are kept apart |
 | `done()` | the editor closed, the page back in the theme chosen |
 
 **What it edits**: the theme's name and description; each colour, light and dark, grouped as people
@@ -97,18 +97,38 @@ times), its corners in some 140. A token for any of them first needs those writt
 and are themed together then. A person who wants larger text throughout meanwhile has the
 platform's zoom (⌘+), which the app follows.
 
-### 3. Fonts a theme brings (designed, not built)
+### 3. Fonts a theme brings
 
 A theme 1.2 may name **font files** for its fonts: `"fontFiles": [{ "family": "Literata", "file":
 "fonts/Literata.woff2", "weight": "400", "style": "normal" }]`.
 
-- **From a host's package**: the files beside its `theme.json`, WOFF2 only, each checked to be one
-  (its signature) and no larger than 2 MB, 8 MB for a theme. The host serves them.
-- **A person's own**: a theme added from a folder or a .zip with its fonts, kept in this browser's
-  storage with the theme.
-- **Loaded from their bytes** (`new FontFace(family, bytes)`), not from an address, so the page's
-  `font-src` stays as it is and nothing is fetched from elsewhere. A family a theme brings is used
-  only where its fonts name it.
+- **For a document's text and its code alone.** A font draws any letter as any shape, so a font a
+  theme brings could make the app's own words say something else: a warning drawn blank, *Delete*
+  drawn as *Cancel*. The legibility check cannot see that. So a font file serves only the fonts a
+  document is drawn in (`serif`, `mono`), which must name its family; the app's own font (`font`), in
+  which its words, buttons and warnings are drawn, stays fonts by name, and may not name one a theme
+  brings. A theme with fonts stays safe to add, as 0196 has every theme: the most it can do is draw
+  the person's own document in a font they chose.
+- **Under a name of the app's own.** Each is loaded as `Kuraa <family>`, and a document's fonts are
+  rewritten to name it so; no theme may name a font beginning `Kuraa` itself. So no other list of
+  fonts reaches a file a theme brings, whatever it is called.
+- **WOFF2, checked**: its signature, at most 2 MB each, 8 MB together, 12 files; a file beside the
+  theme (`fonts/…`, nothing above it). Checked by the host for a package's, by the page for a
+  person's, and again by the page as it loads any.
+- **From a host's package**: the files beside its `theme.json`, read and checked as the host starts
+  (one that fails stops it, saying why, as any component does), served by their place in the list
+  (`GET /api/themes/<id>/fonts/<n>`); `/api/themes` lists the themes without them.
+- **A person's own**: added from a .zip (`theme.json` at its top or in one folder, the fonts beside
+  it), or in the theme editor. Kept in this browser (IndexedDB, by the name `browserStorage()` gives
+  the person, so forgotten as they sign out; on a shared computer not kept at all), forgotten with
+  the theme. A theme's JSON alone that names fonts is refused, saying to add it as a .zip.
+- **Loaded from their bytes** (`new FontFace(name, bytes)`), not from an address, so the page's
+  `font-src` stays as it is and nothing is fetched from elsewhere. Until one has loaded, the next in
+  its list is drawn.
+- **In the editor**: **Add a font file…** beside a document's text and its code; its family, weight
+  and style read from its name (`Literata-SemiBoldItalic.woff2`), put first in that list; each listed
+  with a way to remove it. **Save as file…** writes a .zip where the theme brings fonts. A theme
+  copied from a host's brings the host's fonts with it.
 
 ### 4. Styles: CSS of one's own, full access (designed, not built)
 
@@ -129,8 +149,8 @@ only what they can see, but "paste this into your settings" is how such things a
 
 1. **The theme editor** (built, below).
 2. **Sizes**: a document's, as tokens; theme 1.1; the editor edits them (built, below).
-3. **Font files**: theme 1.2; the host serves a package's; a person's own from a folder or .zip; the
-   editor adds them.
+3. **Font files**: theme 1.2; the host serves a package's; a person's own from a .zip or the editor
+   (built; what is decided above says how).
 4. **Styles**: the `style` kind in the manifest; Settings › Host and You; the full-access warning.
 
 ## Built

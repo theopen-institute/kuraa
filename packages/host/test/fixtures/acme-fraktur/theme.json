@@ -1,0 +1,6 @@
+{
+  "label": "Fraktur",
+  "description": "A document in blackletter (KaTeX's Fraktur, MIT licensed), the app as it was.",
+  "fonts": { "serif": "Fraktur, 'Iowan Old Style', serif" },
+  "fontFiles": [{ "family": "Fraktur", "file": "fonts/KaTeX_Fraktur-Regular.woff2", "weight": "400" }]
+}

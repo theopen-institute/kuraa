@@ -170,6 +170,37 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });
 
+test('a Notion export as Markdown & CSV imported (0200): its pages, its database a set from its CSV, its columns’ kinds guessed, links kept', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const hex = (n: number) => `${n}`.padStart(32, 'd');
+  const [H, Q, L, M] = [hex(1), hex(2), hex(3), hex(4)];
+  const exported = join(mkdtempSync(join(tmpdir(), 'kuraa-notion-md-')), 'Export-0b5c1a2e-1111-2222-3333-444455556666');
+  const put = (p: string, s: string) => {
+    mkdirSync(join(exported, p, '..'), { recursive: true });
+    writeFileSync(join(exported, p), s);
+  };
+  const top = `Harbour ${id} ${H}`;
+  const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
+  put(`${top}.md`, `# Harbour ${id}\n\nWe walk to [the quay](${enc(`${top}/Quay ${Q}.md`)}).\n\n[Log](${enc(`${top}/Log ${L}.csv`)})\n`);
+  put(`${top}/Quay ${Q}.md`, '# Quay\n\nBoats.\n');
+  put(`${top}/Log ${L}.csv`, 'Name,Status,Rough\nMonday,Done,Yes\nTuesday,Done,No\n');
+  put(`${top}/Log ${L}/Monday ${M}.md`, '# Monday\n\nStatus: Done\nRough: Yes\n\nCalm.\n');
+
+  await openThenImport(page, page.getByTestId('new-menu'));
+  await page.getByTestId('import-folder').setInputFiles(exported);
+  await expect(page.getByTestId('import-chosen')).toContainText(`“Harbour ${id}”, a Notion export (4 files to send)`);
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-made')).toContainText(`Made “Harbour ${id}”: 4 documents, 1 folder in it.`, { timeout: 30_000 });
+  const root = `Harbour ${id}`;
+  const quayId = /^document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
+  expect(readIn(`${root}/index.md`)).toContain(`We walk to [the quay](doc:${quayId}).\n\nLog\n`);
+  expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox/);
+  expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\n---\n\nCalm\.\n$/m);
+  expect(readIn(`${root}/Log/tuesday.md`)).toMatch(/^title: Tuesday\n[\s\S]*^status: Done\n---\n$/m);
+  await page.getByTestId('import-open').click();
+  await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
+});
+
 test('an Obsidian vault’s folder imported (0197): its folders and notes as they are, [[links]] by id, an embedded image among its note’s files', async ({ page }) => {
   const id = Date.now().toString(36);
   const vault = join(mkdtempSync(join(tmpdir(), 'kuraa-vault-')), `Garden ${id}`);

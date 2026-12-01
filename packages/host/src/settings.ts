@@ -261,9 +261,15 @@ export class SettingsStore {
     return (Object.keys(this.flags) as (keyof Settings)[]).filter((k) => this.flags[k] !== undefined);
   }
 
-  /** Check and keep new settings; whether what applies changed. A wrong value is refused (HttpError 400) and nothing is kept. */
+  /**
+   * Check and keep new settings; whether what applies changed. A wrong value is refused (HttpError 400) and nothing is
+   * kept. A setting a flag gives keeps what was saved for it, whatever is sent: the flag wins for as long as the host runs
+   * (0047), and no longer. Preferences sends back every setting as it showed them, the flags' among them, so taking
+   * them would keep --allow-network or --allow-write for every later start without the flag.
+   */
   async save(v: unknown): Promise<boolean> {
-    const next = settingsFrom(v, true);
+    const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
+    const next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
     if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
     const before = JSON.stringify(this.current);
     await writeSettings(this.file, next);

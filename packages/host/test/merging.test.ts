@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git, gitProblem } from '../src/git.js';
-import { MERGE_VERSION, mergeCommits, mergeSignature } from '../src/merging.js';
+import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
 import { startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
 
@@ -124,6 +124,129 @@ describe('mergeCommits', () => {
   });
 });
 
+/** A commit of these changes made on `parents` (the first's tree), by `who`: a merge where there are two. */
+function make(dir: string, parents: string[], who: string, files: Record<string, string | Buffer | null>, executable: string[] = [], message = `${who}'s edit`): string {
+  git(dir, 'checkout', '-q', '-f', '--detach', parents[0]!);
+  git(dir, 'clean', '-q', '-fd');
+  for (const [f, content] of Object.entries(files)) {
+    if (content === null) rmSync(join(dir, f), { recursive: true, force: true });
+    else {
+      mkdirSync(join(dir, f, '..'), { recursive: true });
+      writeFileSync(join(dir, f), content);
+    }
+  }
+  git(dir, 'add', '-A');
+  for (const f of executable) git(dir, 'update-index', '--chmod=+x', f);
+  const tree = git(dir, 'write-tree');
+  const commit = git(dir, '-c', `user.name=${who}`, '-c', `user.email=${who.toLowerCase()}@example.org`, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', message);
+  git(dir, 'checkout', '-q', '-f', 'main');
+  return commit;
+}
+
+describe('Kuraa’s own merges (0222)', () => {
+  /** The merge both ways round, which must be the same commit. */
+  async function both(dir: string, a: string, b: string) {
+    const g = new Git(dir);
+    const one = await mergeCommits(g, a, b, opts(dir));
+    expect((await mergeCommits(g, b, a, opts(dir))).commit).toBe(one.commit);
+    return one;
+  }
+  const files = (dir: string, c: string) => git(dir, 'ls-tree', '-r', '--name-only', c).split('\n');
+
+  it('takes a change made under a new name where the other side renamed the file unchanged, either way round', async () => {
+    const dir = repo();
+    const base = git(dir, 'rev-parse', 'main');
+    const ada = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': readFileSync(join(dir, 'notes.md')) });
+    const bo = make(dir, [base], 'Bo', { 'notes.md': '# Notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained all day.\n' });
+    const r = await both(dir, ada, bo);
+    expect(r.conflicts).toEqual([]);
+    expect(files(dir, r.commit)).toEqual(['field/notes.md', 'gone.md', 'plot.png']);
+    expect(show(dir, `${r.commit}:field/notes.md`)).toContain('It rained all day.');
+  });
+
+  it('takes a change to where the host said it moved the file, though the move changed it too', async () => {
+    const dir = repo();
+    const base = git(dir, 'rev-parse', 'main');
+    const moved = '# Field notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained.\n';
+    const ada = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': moved }, [], `Rename notes.md to field/notes.md\n\n${movedTrailer('notes.md', 'field/notes.md')}`);
+    const bo = make(dir, [base], 'Bo', { 'notes.md': '# Notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained all day.\n' });
+    const r = await both(dir, ada, bo);
+    expect(r.conflicts).toEqual([]);
+    expect(files(dir, r.commit)).toEqual(['field/notes.md', 'gone.md', 'plot.png']);
+    expect(show(dir, `${r.commit}:field/notes.md`)).toBe('# Field notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained all day.');
+    // Without the host's word for it, a file changed as it moved is another file: the change stays where it was made.
+    const unsaid = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': moved });
+    expect(files(dir, (await both(dir, unsaid, bo)).commit)).toEqual(['field/notes.md', 'gone.md', 'notes.md', 'plot.png']);
+  });
+
+  it('follows a folder the host moved, and a move made after it', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { 'drafts/one.md': '# One\n\nFirst.\n\nSecond.\n\nThird.\n' });
+    const a1 = make(dir, [base], 'Ada', { 'drafts/one.md': null, 'book/one.md': '# One\n\nFirst, see [two](two.md).\n\nSecond.\n\nThird.\n' }, [], `Move drafts/ to book/\n\n${movedTrailer('drafts', 'book')}`);
+    const ada = make(dir, [a1], 'Ada', { 'book/one.md': null, 'book/part/one.md': '# One\n\nFirst, see [two](../two.md).\n\nSecond.\n\nThird.\n' }, [], `Move book/one.md to book/part/\n\n${movedTrailer('book/one.md', 'book/part/one.md')}`);
+    const bo = make(dir, [base], 'Bo', { 'drafts/one.md': '# One\n\nFirst.\n\nSecond.\n\nThird, and Bo’s.\n' });
+    const r = await both(dir, ada, bo);
+    expect(files(dir, r.commit)).toEqual(['book/part/one.md', 'gone.md', 'notes.md', 'plot.png']);
+    expect(show(dir, `${r.commit}:book/part/one.md`)).toBe('# One\n\nFirst, see [two](../two.md).\n\nSecond.\n\nThird, and Bo’s.');
+  });
+
+  it('guesses no rename where the same content left or came at more than one name', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { 'a.md': 'Same.\n', 'b.md': 'Same.\n' });
+    const ada = make(dir, [base], 'Ada', { 'a.md': null, 'b.md': null, 'c.md': 'Same.\n', 'd.md': 'Same.\n' });
+    const bo = make(dir, [base], 'Bo', { 'a.md': 'Changed.\n' });
+    const r = await both(dir, ada, bo);
+    // Changed on one side, deleted on the other: kept, changed, where it was.
+    expect(files(dir, r.commit)).toEqual(['a.md', 'c.md', 'd.md', 'gone.md', 'notes.md', 'plot.png']);
+    expect(show(dir, `${r.commit}:a.md`)).toBe('Changed.');
+  });
+
+  it('keeps a mode one side changed with the change the other made to the file', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { 'run.sh': 'echo one\necho two\n' });
+    const ada = make(dir, [base], 'Ada', {}, ['run.sh']);
+    const bo = make(dir, [base], 'Bo', { 'run.sh': 'echo one\necho three\n' });
+    const r = await both(dir, ada, bo);
+    expect(git(dir, 'ls-tree', r.commit, '--', 'run.sh')).toMatch(/^100755 /);
+    expect(show(dir, `${r.commit}:run.sh`)).toBe('echo one\necho three');
+  });
+
+  it('merges changes to lines a line apart, in a file no type opens', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { 'list.txt': 'one\ntwo\nthree\nfour\nfive\n' });
+    const ada = make(dir, [base], 'Ada', { 'list.txt': 'one\nTWO\nthree\nfour\nfive\n' });
+    const bo = make(dir, [base], 'Bo', { 'list.txt': 'one\ntwo\nthree\nFOUR\nfive\n' });
+    const r = await both(dir, ada, bo);
+    expect(r.conflicts).toEqual([]);
+    expect(show(dir, `${r.commit}:list.txt`)).toBe('one\nTWO\nthree\nFOUR\nfive');
+  });
+
+  it('keeps a folder where the other side has a file of its name, and the file beside it', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { drafts: 'A file.\n' });
+    const ada = make(dir, [base], 'Ada', { drafts: null, 'drafts/one.md': 'In a folder now.\n' });
+    const bo = make(dir, [base], 'Bo', { drafts: 'A file, changed.\n' });
+    const r = await both(dir, ada, bo);
+    const beside = `drafts.conflict-${bo.slice(0, 7)}`;
+    expect(r.copies).toEqual([beside]);
+    expect(files(dir, r.commit)).toEqual(expect.arrayContaining(['drafts/one.md', beside]));
+    expect(show(dir, `${r.commit}:${beside}`)).toBe('A file, changed.');
+  });
+
+  it('merges from the merge of the common ancestors where there are several, so a choice each side made differently stays a conflict', async () => {
+    const dir = repo();
+    const base = make(dir, ['main'], 'Base', { 'list.txt': 'one\ntwo\nthree\n' });
+    const ada = make(dir, [base], 'Ada', { 'list.txt': 'one\nAda\nthree\n' });
+    const bo = make(dir, [base], 'Bo', { 'list.txt': 'one\nBo\nthree\n' });
+    // Each merged the other's, choosing differently: two common ancestors, ada and bo.
+    const x = make(dir, [ada, bo], 'Ada', { 'list.txt': 'one\nAda\nthree\n' });
+    const y = make(dir, [bo, ada], 'Bo', { 'list.txt': 'one\nBo\nthree\n' });
+    expect(git(dir, 'merge-base', '--all', x, y).split('\n')).toHaveLength(2);
+    const r = await both(dir, x, y);
+    expect(r.conflicts).toEqual([{ path: 'list.txt', count: 1 }]);
+  });
+});
+
 describe('merges whatever this computer’s git settings (0025)', () => {
   /** Run `fn` with git set up against merging the same way as others: settings and attributes of the person's, the system's, and the repository's. */
   async function hostile<T>(dir: string, fn: () => Promise<T>): Promise<T> {
@@ -187,18 +310,6 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(git(dir, 'log', '-1', '--format=%B', plain.commit)).toContain(`Kuraa-Merge: ${MERGE_VERSION}`);
   });
 
-  it('merges an outside edit with git’s own markers, whatever merge.conflictStyle says', async () => {
-    const dir = repo();
-    const base = 'a\nb\nc\n';
-    const plain = await new Git(dir).mergeFile('a\nX\nc\n', base, 'a\nY\nc\n', join(dir, '.git', 'kuraa'));
-    const odd = await hostile(dir, () => new Git(dir).mergeFile('a\nX\nc\n', base, 'a\nY\nc\n', join(dir, '.git', 'kuraa')));
-    // The markers name temporary files, different each time.
-    const label = (r: { text: string; conflict: boolean }) => ({ ...r, text: r.text.replace(/^(<<<<<<<|>>>>>>>) .*$/gm, '$1') });
-    expect(label(odd)).toEqual(label(plain));
-    expect(plain.conflict).toBe(true);
-    expect(plain.text).not.toContain('|||||||');
-  });
-
   it('merges in a repository with sha256 ids', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-merge-'));
     dirs.push(dir);
@@ -215,10 +326,8 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
   });
 
-  it('says which git merges, as part of how this device merges (0038)', () => {
-    expect(mergeSignature([], '2.55.0')).toBe(`merge@${MERGE_VERSION} git@2.55.0`);
-    expect(mergeSignature([], '2.55.0')).not.toBe(mergeSignature([], '2.39.5-(Apple-Git-154)'));
-    expect(mergeSignature([])).toMatch(/ git@\d+\.\d+/);
+  it('says nothing of which git merges, which stores the objects only (0222)', () => {
+    expect(mergeSignature([])).toBe(`merge@${MERGE_VERSION}`);
   });
 });
 

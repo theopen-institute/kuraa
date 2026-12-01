@@ -5,7 +5,9 @@
 import type { FileIcon, ShownType } from '@kuraa/kernel';
 
 /** The formats it opens, by extension, and the format LibreOffice saves each back in (as its saveAs names them). */
-const FORMATS: { [ext: string]: string } = { docx: 'docx', odt: 'odt' };
+const FORMATS: { [ext: string]: string } = { docx: 'docx', odt: 'odt', xlsx: 'xlsx', ods: 'ods', pptx: 'pptx', odp: 'odp' };
+/** What kind of document each is, for its icon. */
+const KIND: { [format: string]: 'text' | 'sheet' | 'slides' } = { docx: 'text', odt: 'text', xlsx: 'sheet', ods: 'sheet', pptx: 'slides', odp: 'slides' };
 
 /** The format a file is saved back in, by its extension; null for one it does not open. */
 export function officeFormatOf(path: string): string | null {
@@ -17,14 +19,28 @@ export function officeFormatOf(path: string): string | null {
 export const officeIcon: FileIcon = {
   paths: ['M4 1.5h5.5l3 3v10H4z', 'M9.5 1.5v3h3', 'M6 7h3', 'M6 9.5h4.5', 'M6 12h4.5'],
 };
+/** A grid of cells, its first row and column set apart: a spreadsheet. */
+export const sheetIcon: FileIcon = {
+  paths: ['M2 2.5h12v11H2z', 'M2 5.5h12', 'M2 9.5h12', 'M5.5 2.5v11', 'M9.75 5.5v8'],
+};
+/** A screen on its stand, a heading and a box on it: a presentation. */
+export const slidesIcon: FileIcon = {
+  paths: ['M1.5 2.5h13v9h-13z', 'M8 11.5v2.5', 'M5.5 14h5', 'M4 5h5', 'M4 7.5h3.5v2H4z'],
+};
+
+/** A file's icon, by the kind of document it is. */
+export function officeIconOf(path: string): FileIcon {
+  const kind = KIND[officeFormatOf(path) ?? ''];
+  return kind === 'sheet' ? sheetIcon : kind === 'slides' ? slidesIcon : officeIcon;
+}
 
 export const officeFile: ShownType = {
   shown: true,
   id: 'office',
   version: 1,
   label: 'Office documents',
-  description: 'Word and OpenDocument text documents in the workspace (.docx, .odt), opened and edited as they are by LibreOffice, run here, and saved back in their own format',
+  description: 'Word, Excel and PowerPoint files and OpenDocument text, spreadsheets and presentations in the workspace (.docx, .odt, .xlsx, .ods, .pptx, .odp), opened and edited as they are by LibreOffice, run here, and saved back in their own format',
   match: (path) => officeFormatOf(path) !== null,
   mediaType: 'application/octet-stream',
-  icon: () => officeIcon,
+  icon: (path) => officeIconOf(path),
 };

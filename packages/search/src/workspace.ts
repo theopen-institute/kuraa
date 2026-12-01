@@ -494,11 +494,17 @@ export class WorkspaceIndex {
           this.shownToRead.add(path);
           return;
         }
-        if (this.closed || !this.shownToRead.delete(path)) return;
-        if (got) await this.put(path, got.text, true);
-        else {
-          this.drop(path);
-          this.noText.add(path);
+        if (this.closed || !this.shownToRead.has(path)) return;
+        // Still to read until it is in the index: a search meanwhile (which runs beside this once the index is built)
+        // says so, and asks again, rather than taking an answer without it as whole.
+        try {
+          if (got) await this.put(path, got.text, true);
+          else {
+            this.drop(path);
+            this.noText.add(path);
+          }
+        } finally {
+          this.shownToRead.delete(path);
         }
       }).catch((e: unknown) => this.ctx.log(`could not index ${path}: ${(e as Error).message}`));
     }

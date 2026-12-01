@@ -18,7 +18,7 @@ import type { Host } from './host.js';
 import { killGroup, LITERAL_PATHS } from './git.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
-import { MERGE_AUTHOR } from './merging.js';
+import { MERGE_AUTHOR, movedTrailer } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
@@ -527,7 +527,9 @@ const fileRoutes: Route[] = [
       const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
       const refs = await host.rewriteReferences([[from, to], ...companions], mayChange);
       left = refs.left;
-      return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
+      // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
+      const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
+      return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`, [], moves);
     });
     if (host.peers) await host.peers.moved(from, to, isFolder);
     // The orders follow (0093): the new name where the old was, or out of one folder's and at the end of another's.

@@ -28,7 +28,7 @@ import { linkedDocumentsService } from './linked-documents.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, isAncestor, mergeCommits, mergeSignature, type MergeOutcome } from './merging.js';
+import { conflictsIn, isAncestor, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
@@ -2151,7 +2151,7 @@ export class Host {
   /**
    * Merge an outside version of the file into the room. With no unflushed
    * edits, apply it as a minimal difference. Otherwise merge three ways, by
-   * line. Where that conflicts: a version another program wrote is saved beside
+   * its type (blocks, then words) or by line. Where that conflicts: a version another program wrote is saved beside
    * the file, and the live session wins (0037); one that came in a commit (a
    * merge, a push, git outside the app) is merged as commits are (0025), both
    * versions of what met kept in the document (0136).
@@ -2174,10 +2174,12 @@ export class Host {
     }
     const base = rec.previous.text;
     const ours = rec.type.serialize(this.current(rec), rec.previous);
-    const merged = await this.git.mergeFile(ours, base, text, join(this.cacheDir, '..'));
+    // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
+    const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
+    const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
     rec.previous = theirs;
     rec.lastHash = blobId(text);
-    if (!merged.conflict) {
+    if (merged.conflicts === 0) {
       this.applyDoc(rec, rec.type.parse(merged.text).doc, merged.text);
       if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
       this.log(`outside change merged into ${rec.path}`);
@@ -2997,7 +2999,7 @@ export class Host {
       const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;
       bySpace.set(id, [...(bySpace.get(id) ?? []), { path: p, content: null }, { path: next }]);
     }
-    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], await this.policyTrailer());
+    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.policyTrailer()), movedTrailer(from, to)]);
     for (const [id, changes] of bySpace) await this.spaces.commit(id, branch, changes, message, (raw) => this.signRaw(raw));
     await this.spaces.refresh(branch);
     this.refsChanged();

@@ -368,7 +368,7 @@ jobs:
             const body = pem.split("\n").filter((l) => l && !l.startsWith("-----")).join("");
             const bundle = fs.readFileSync(process.argv[1], "utf8").replace(/\\n/g, "");
             if (!bundle.includes(body)) throw new Error("the server does not carry the release key");
-          ' "unpacked/kuraa-server-$v/kuraa-host.mjs"
+          ' "unpacked/kuraa-server-$v/kuraa-host-main.mjs"
       - name: Sign the server with the release key
         env:
           SERVER_SIGNING_KEY: ${{ secrets.SERVER_SIGNING_KEY }}

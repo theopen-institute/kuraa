@@ -1,8 +1,10 @@
 # 0219 · Office documents, opened and edited by LibreOffice
 
-**Status: built for text documents** (LibreOffice 26.8.3.1, published as `libreoffice-v26.8.3.1-kuraa`); spreadsheets, presentations and the engine in the page still to come. A Word or OpenDocument text document in the workspace (`.docx`, `.odt`) opens in Kuraa
-and is edited there as it is, by LibreOffice: its pages drawn as LibreOffice draws them, typed in, and saved back
-to the same file in the same format. Nothing is converted into Kuraa's own text (importing, 0116, still does
+**Status: built** for text documents, spreadsheets and presentations (LibreOffice 26.8.3.1, published as
+`libreoffice-v26.8.3.1-kuraa`); the engine in the page still to come. A Word, Excel or PowerPoint file, or an
+OpenDocument text, spreadsheet or presentation, in the workspace (`.docx`, `.odt`, `.xlsx`, `.ods`, `.pptx`,
+`.odp`) opens in Kuraa and is edited there as it is, by LibreOffice: drawn as LibreOffice draws it, typed in, and
+saved back to the same file in the same format. Nothing is converted into Kuraa's own text (importing, 0116, still does
 that). **Office documents** is a format of its own (`@kuraa/office`), a shown type (0198) whose view edits.
 
 The owner: *"Is there a good web assembly module for viewing and editing office documents?"*, then, of the ways
@@ -83,8 +85,9 @@ as rendering has one (0107).
 
 ## In the host
 
-**The format** is a shown type (0198): `office` matches `.docx` and `.odt` by name, with an icon of its own,
-listed in Settings › Components › Document formats. The core lists the files it claims as it lists PDFs, and
+**The format** is a shown type (0198): `office` matches `.docx`, `.odt`, `.xlsx`, `.ods`, `.pptx` and `.odp` by
+name, each kind with an icon of its own (a page, a grid, a screen), listed in Settings › Components › Document
+formats. The core lists the files it claims as it lists PDFs, and
 never reads them as text.
 
 **A shown type's service** is a new kind of run component (**run contract 1.2**): `RunComponent.formats`, each a
@@ -99,9 +102,11 @@ can serve a shown type of its own the same way, once formats can come from elsew
 
 `@kuraa/office/component` is the office format's run component, in `@kuraa/run-components`. Its routes: `status`
 and `download` (LibreOffice, fetched when first needed), `open` (a viewer of a document, opening it if no one has
-it open: its info, the tile size, and whether the person may change it), `tile` (a PNG), `input` (keys, mouse,
-`.uno:` commands, text, another part), `events` (callbacks, long-polled for 25 seconds), `selection` (the text
-selected, for copying), `save`, `close`. Only `.uno:` commands are taken, never a macro or a URL LibreOffice would
+it open: its info, the tile size, and whether the person may change it), `info` (how it stands now: its parts,
+their names, the size of the one shown), `tile` (a PNG, of the part asked for, whichever the view shows),
+`thumbnail` (a whole part drawn small, a PNG), `headers` (a spreadsheet's rows and columns over an area), `input`
+(keys, mouse, `.uno:` commands, text, another part, what is in sight), `events` (callbacks, long-polled for 25
+seconds), `selection` (the text selected, for copying), `save`, `close`. Only `.uno:` commands are taken, never a macro or a URL LibreOffice would
 open; one who may only read the document moves about and selects, and nothing else of theirs reaches it.
 
 **Saving** writes the file whole, in its own format, and commits it, as a document's room commits. A binary
@@ -119,13 +124,27 @@ LibreOffice says; the cursor and the selection drawn over them; keys (with an in
 the mouse sent to LibreOffice. A bar over it has undo and redo, bold, italic and underline, zoom, and whether it
 is saved. ⌘S saves at once; ⌘C and ⌘X copy the selection as text, and a paste is typed in (its lines as
 paragraphs). The ⌘ shortcuts LibreOffice has for text (bold, italic, underline, undo, redo, select all, the
-alignments) are LibreOffice's; the others stay the app's. The first version is for text documents; spreadsheets and presentations (headers, sheet tabs, slides)
-come next, with the build already holding Calc and Impress.
+alignments) are LibreOffice's; the others stay the app's.
+
+**A spreadsheet** shows its grid at 100%, with its column letters above and its row numbers beside it (LibreOffice's
+`.uno:ViewRowColumnHeaders` for what is in sight, kept in step as it scrolls), the cell's address and what is in
+it in a bar above (typed there and entered in the cell with Enter, `.uno:EnterString`; Escape leaves it), the cell
+the cursor is on outlined, and its sheets as tabs below. LibreOffice is told what is in sight
+(`setClientVisibleArea`), so that the sheet grows as it is scrolled; and each view's zoom (`setClientZoom`), at
+which a spreadsheet lays its cells out on whole pixels: its headers and its cursor are in those pixels, turned
+into twips at the view's zoom so that they line up with the tiles.
+
+**A presentation** shows one slide at a time, fitted to the pane, beside a list of its slides drawn small (each
+painted whole, at its own scale, without the view leaving the slide it shows: `paintPartTile`), drawn again a
+moment after a slide changes; a slide is shown by clicking it, and the bar adds **New slide** and **Delete slide**.
+Its parts change with it (a slide added shown at once, as LibreOffice says; a sheet or slide added, removed or
+renamed asked for again).
 
 ## Not decided
 
-- Spreadsheets and presentations, and which formats beyond `.docx` and `.odt` (`.doc`, `.rtf`: LibreOffice
-  opens them, but saving back into them loses more).
+- Which formats beyond these (`.doc`, `.xls`, `.ppt`, `.rtf`: LibreOffice opens them, but saving back into them
+  loses more); a spreadsheet's sheets added, renamed and moved from their tabs; a presentation's slides moved, and
+  shown as a slideshow.
 - Two devices editing the same file: each its own LibreOffice, and a file changed on both kept as two.
 - Comments (0082) on an office document, and its text in Search.
 - The engine in the page, and choosing where it runs.

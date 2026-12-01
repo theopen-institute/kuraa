@@ -348,23 +348,6 @@ export class Git {
     return this.out(['rev-parse', '--absolute-git-dir']);
   }
 
-  /** Three-way text merge. Returns the merged text and whether it conflicted. */
-  async mergeFile(ours: string, base: string, theirs: string, tmpDir: string): Promise<{ text: string; conflict: boolean }> {
-    const dir = join(tmpDir, `merge-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    await mkdir(dir, { recursive: true });
-    try {
-      await writeFile(join(dir, 'ours'), ours);
-      await writeFile(join(dir, 'base'), base);
-      await writeFile(join(dir, 'theirs'), theirs);
-      // Markers as git makes them by default, whatever anyone's merge.conflictStyle.
-      const r = await this.run([...MERGE_SETTINGS, 'merge-file', '-p', join(dir, 'ours'), join(dir, 'base'), join(dir, 'theirs')], { allowFail: true, env: NO_SETTINGS });
-      if (r.code < 0 || r.code > 127) throw new Error(`git merge-file failed: ${r.stderr}`);
-      return { text: r.stdout, conflict: r.code !== 0 };
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  }
-
   /**
    * This repository's git as merges use it (merging.ts), the same on every
    * device (0025): nothing of this computer's or this repository's settings, nor

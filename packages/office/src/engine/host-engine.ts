@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { TILE_PX, type OfficeDocumentInfo, type OfficeEngine, type OfficeInput, type TileRequest } from './protocol.js';
+import { TILE_PX, headersOf, type Headers, type OfficeDocumentInfo, type OfficeEngine, type OfficeInput, type Thumbnail, type TileRequest } from './protocol.js';
 import { threadScript, WORKER } from './worker-script.js';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
@@ -117,6 +117,14 @@ export class HostOfficeEngine implements OfficeEngine {
 
   tile(doc: number, view: number, t: TileRequest): Promise<Uint8Array> {
     return this.call('tile', [doc, view, t]);
+  }
+
+  thumbnail(doc: number, view: number, part: number, width: number): Promise<Thumbnail> {
+    return this.call('thumbnail', [doc, view, part, width]);
+  }
+
+  async headers(doc: number, view: number, a: { x: number; y: number; w: number; h: number }): Promise<Headers> {
+    return headersOf(await this.call('headers', [doc, view, a.x, a.y, a.w, a.h]));
   }
 
   async input(doc: number, view: number, input: OfficeInput[]): Promise<void> {

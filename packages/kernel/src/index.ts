@@ -10,6 +10,7 @@ export { countWords, liveWords, proseWords, targetOf, wordChange } from './words
 export { documentOfFiles, filesFolderOf, FILES_SUFFIX, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { folderName, pathForTitle, slugify } from './filenames.js';
+export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';

@@ -9,7 +9,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { ID_FIELD, newDocumentId } from './contract.js';
+import { idFields, newDocumentId } from './contract.js';
 import { S } from './strings.js';
 
 /** `[[` and what is typed after it, up to the cursor: no bracket, no line break. */
@@ -199,7 +199,7 @@ export async function idFor(ctx: FeatureEditorContext, deps: PickerDeps, file: N
     const has = await deps.idOf(file.path);
     if (has) return has;
     const id = newDocumentId();
-    await ctx.host.documents.setHeader(file.path, { [ID_FIELD]: id });
+    await ctx.host.documents.setHeader(file.path, idFields(id));
     void deps.reload();
     return id;
   } catch {

@@ -415,6 +415,23 @@ describe('pnpm host', () => {
     expect(readdirSync(dir)).toEqual(['settings.json']);
   });
 
+  it('refuses an empty access code at start, as a service file with KURAA_TOKEN= left empty gives', () => {
+    const r = (() => {
+      try {
+        // Its own settings, and a time to give up: started, it would run until stopped.
+        const settings = join(temp('kuraa-empty-token-'), 'settings.json');
+        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/host/src/cli.ts', '--settings', settings, '--port', '0', '--host', '0.0.0.0'], {
+          cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8', stdio: 'pipe', env: { ...process.env, KURAA_TOKEN: '', KURAA_YOU: 'off' }, timeout: 30_000,
+        });
+        return { status: 0, stderr: '' };
+      } catch (e) {
+        return e as { status: number; stderr: string };
+      }
+    })();
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('The access code (--token, or KURAA_TOKEN) is empty');
+  });
+
   it('refuses the flags that are gone, saying why', () => {
     const r = (() => {
       try {

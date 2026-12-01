@@ -40,7 +40,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
+import { EMPTY_TOKEN, gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -197,6 +197,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static'] as const;
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
+  // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
+  const token = values.token ?? process.env.KURAA_TOKEN;
+  if (token !== undefined && !token.trim()) fail(EMPTY_TOKEN, 2);
   const web = values['web-domain']
     ? {
         domain: values['web-domain'],
@@ -219,7 +222,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     host: values.host,
     port,
     // As a service, its access code is the service's (KURAA_TOKEN), the same across restarts; never printed.
-    token: values.token ?? process.env.KURAA_TOKEN,
+    token,
     publicAddress: values['public-address'],
     peerPort,
     dhtPort,

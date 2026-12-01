@@ -1,6 +1,6 @@
 # 0219 · Office documents, opened and edited by LibreOffice
 
-**Status: in progress.** A Word or OpenDocument text document in the workspace (`.docx`, `.odt`) opens in Kuraa
+**Status: built for text documents** (LibreOffice 26.8.3.1, published as `libreoffice-v26.8.3.1-kuraa`); spreadsheets, presentations and the engine in the page still to come. A Word or OpenDocument text document in the workspace (`.docx`, `.odt`) opens in Kuraa
 and is edited there as it is, by LibreOffice: its pages drawn as LibreOffice draws them, typed in, and saved back
 to the same file in the same format. Nothing is converted into Kuraa's own text (importing, 0116, still does
 that). **Office documents** is a format of its own (`@kuraa/office`), a shown type (0198) whose view edits.

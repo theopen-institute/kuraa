@@ -145,6 +145,12 @@ export interface HostOptions {
   watchFiles?: boolean;
   /** Your identity changed through this host's API: tell every workspace that syncs (the hub's), not just this one. */
   personChanged?: () => Promise<void>;
+  /**
+   * Your settings' workspace (0205), kept by the hub: as a device of it here knows it, for the identity's line to
+   * carry; and taking it from another computer of yours, where an identity line imported here carries it.
+   */
+  youSource?: () => Promise<unknown>;
+  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string } }) => Promise<void>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;

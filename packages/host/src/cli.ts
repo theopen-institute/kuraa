@@ -47,6 +47,8 @@ import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
+import { personFile } from './peers/person.js';
+import { youDir } from './youStore.js';
 
 if (PEER_COMMANDS.includes(process.argv[2] ?? '')) {
   try {
@@ -177,6 +179,8 @@ const hub = await startHub({
   token: values.token ?? process.env.KURAA_TOKEN,
   staticDir: values.static,
   allowOrigins: values['allow-origin'],
+  // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off (pnpm dev, by default).
+  ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()) } }),
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
     features: standardFeatures,

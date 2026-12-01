@@ -32,7 +32,8 @@ async function withTheme(): Promise<RunningHub> {
 }
 
 /** A token of the page as it is now: what a theme sets, else the app's own. */
-const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+// A token as the page has it, its quotes as single ones: WebKit on Linux gives a font's name back in double quotes.
+const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name).then((v) => v.replace(/"/g, "'"));
 
 test('a theme chosen in Settings › You: the host’s, one’s own from a file, light and dark, kept in this browser', async ({ page }) => {
   const hub = await withTheme();

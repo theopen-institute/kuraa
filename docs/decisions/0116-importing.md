@@ -134,4 +134,4 @@ document at once, written when something is written in it (0097).
 - Word's own comments.
 - Collections (saved searches and lists), custom metadata, and document targets.
 - Scrivener 1 projects (`.scriv` without a `.scrivx`), and Word's old `.doc` files (save as `.docx`).
-- Importing Markdown folders (Obsidian, Ulysses): files that are Markdown already can be copied in.
+- Importing Markdown folders (Obsidian, Ulysses): *since [0197](0197-importing-from-obsidian.md), an Obsidian vault or any folder of Markdown notes, its links and embeds made Kuraa's.*

@@ -180,7 +180,7 @@ const workspaceRoutes: Route[] = [
     named: host.sharedName !== null,
     branch: await host.git.branch(),
     head: await host.git.head(),
-    // The formats on: document types, then shown types (0197).
+    // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
     run: await host.runner.describe(),
   })),

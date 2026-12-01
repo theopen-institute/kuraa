@@ -3,6 +3,9 @@
 // file. A heading reworded keeps the links to it: the identifier it had is kept as another name for the one it has
 // now (an alias), worked out on each device from the versions it sees, never written into any document.
 import type { Node as PMNode } from 'prosemirror-model';
+import { pandocIdentifier } from './contract.js';
+
+export { pandocIdentifier } from './contract.js';
 
 export interface Heading {
   /** Its identifier, as pandoc gives it. */
@@ -14,18 +17,6 @@ export interface Heading {
   own: boolean;
   /** Its line in the file (1 the first), where it could be found; null where not. */
   line: number | null;
-}
-
-/** An identifier made from words, as pandoc's auto_identifiers makes one (Pandoc's Markdown, not GitHub's). */
-export function pandocIdentifier(words: string): string {
-  const kept = words
-    .split('')
-    .filter((c) => /[\p{L}\p{N}_\-. \t\n]/u.test(c))
-    .join('')
-    .replace(/[ \t\n]+/g, '-')
-    .toLocaleLowerCase();
-  const first = kept.search(/\p{L}/u);
-  return first < 0 ? 'section' : kept.slice(first);
 }
 
 /** The lines of ATX and setext headings in a Markdown text, in order, outside fenced code (1 the first line). */

@@ -91,7 +91,7 @@ export default tseslint.config(
     ),
   },
   {
-    // A shown type's view module (0197): how its files are drawn in the browser. It may draw
+    // A shown type's view module (0198): how its files are drawn in the browser. It may draw
     // with Vue and @kuraa/feature-ui; it reaches the client only through editor-kit's FormatView.
     files: ['packages/format-*/src/view/**'],
     rules: merge(

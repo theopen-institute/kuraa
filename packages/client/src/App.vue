@@ -73,7 +73,7 @@ const registry = computed(() => {
   for (const t of props.types) if (!isShownType(t)) r.register(t);
   return markRaw(r);
 });
-/** The shown types (0197: a PDF) that are on at the host and that this client has a view for. */
+/** The shown types (0198: a PDF) that are on at the host and that this client has a view for. */
 const shownTypes = computed(() => {
   const on = workspace.value?.types.map((t) => t.id);
   return props.types.filter((t): t is ShownType => isShownType(t) && !!props.views[t.id] && (!on || on.includes(t.id)));
@@ -487,7 +487,7 @@ const navApp: NavigationApp = {
     else void refreshTree().then(() => select(p, { in: how?.in }));
   },
   openConflicts: (p) => showConflicts(p),
-  // A file shown as it is (0197) has no room to get ready.
+  // A file shown as it is (0198) has no room to get ready.
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
@@ -1655,7 +1655,7 @@ watch([layout, drafts], keepLayout);
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
 /** What a file is called: its title, or its filename. */
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
-/** A file shown as it is (0197: a PDF), as the file list says it (a draft is a document's). */
+/** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
   const id = fileAt(p)?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
@@ -2176,7 +2176,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
               </div>
               <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
-              <!-- A file shown as it is (0197: a PDF), by its format's view. -->
+              <!-- A file shown as it is (0198: a PDF), by its format's view. -->
               <div v-if="v.path && v.shownMount && !editingSettings" class="shown-file-pane">
                 <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
               </div>

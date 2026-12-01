@@ -163,7 +163,7 @@ export interface FileIcon {
 }
 
 /**
- * A kind of file shown as it is, never edited (0197): a PDF. A format, as a
+ * A kind of file shown as it is, never edited (0198): a PDF. A format, as a
  * document type is: listed among them, turned on and off with them, its files
  * given its id in the file list and opened in a tab. But nothing in it is text
  * to the app: no schema, no room, no merging (git keeps its bytes as they

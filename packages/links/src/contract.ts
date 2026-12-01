@@ -38,6 +38,21 @@ export function idInHeader(fields: Record<string, unknown> | null | undefined): 
 export const docHref = (id: string): string => `${DOC_SCHEME}${id}`;
 
 /**
+ * An identifier made from words, as pandoc's auto_identifiers makes one (Pandoc's Markdown, not GitHub's):
+ * a heading's, which a link may name after its document's id (`doc:k7f3q2#the-harbour`).
+ */
+export function pandocIdentifier(words: string): string {
+  const kept = words
+    .split('')
+    .filter((c) => /[\p{L}\p{N}_\-. \t\n]/u.test(c))
+    .join('')
+    .replace(/[ \t\n]+/g, '-')
+    .toLocaleLowerCase();
+  const first = kept.search(/\p{L}/u);
+  return first < 0 ? 'section' : kept.slice(first);
+}
+
+/**
  * Where each id is, as the host half says (`GET ids`): the path of the document
  * that carries it; the title of each such document as its header says now (null
  * where it has none); and, where more than one carries the same id (a copy made

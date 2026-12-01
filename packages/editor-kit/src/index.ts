@@ -235,7 +235,7 @@ export interface HeaderField {
 
 
 /**
- * What a shown type does in the client (0197): draws a file shown as it is (a
+ * What a shown type does in the client (0198): draws a file shown as it is (a
  * PDF), never edited. The format's view module (`@kuraa/format-pdf/view`)
  * implements it; the shell passes view modules to the client by type id, as it
  * passes editor modules. Framework-free: the client gives an element, the view

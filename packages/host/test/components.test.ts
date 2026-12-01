@@ -206,7 +206,7 @@ describe('formats', () => {
   }
   type Tree = { files: { path: string; type: string | null; cannotOpen?: string; title?: unknown }[] };
 
-  it('a PDF shown as it is (0197): listed with its type, never read as text; its bytes as they are', async () => {
+  it('a PDF shown as it is (0198): listed with its type, never read as text; its bytes as they are', async () => {
     running = await startHost({ dir: withPdf(), port: 0 });
     const tree = (await (await api('/api/tree')).json()) as Tree;
     // Its type, and nothing of a document's: no title, and not refused for not being UTF-8.

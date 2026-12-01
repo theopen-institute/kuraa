@@ -85,7 +85,7 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Formats this host has: document types, and shown types (0197: files shown as they are, a PDF). Clients must
+   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF). Clients must
    * load the same ones. Default: `standardTypes` from @kuraa/formats.
    */
   types?: FormatType[];
@@ -303,7 +303,7 @@ export class Host {
   readonly registry = new TypeRegistry();
   /** Every document type this host has, on or off. */
   private readonly allTypes: DocumentType[];
-  /** Every shown type this host has (0197), on or off, and those on: nothing but the file list and the formats know them. */
+  /** Every shown type this host has (0198), on or off, and those on: nothing but the file list and the formats know them. */
   private readonly allShown: ShownType[];
   readonly shown: ShownType[];
   /**
@@ -3003,7 +3003,7 @@ export class Host {
     // A link (git keeps them as they are) is listed, never opened or read.
     if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
     const type = this.typeFor(path);
-    // A file shown as it is (0197: a PDF), where no document type claims it: never read here.
+    // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
     if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
     const entry: TreeEntry = { path, type: type.id };
     const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });

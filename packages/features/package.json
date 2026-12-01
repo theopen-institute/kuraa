@@ -19,6 +19,7 @@
     "@kuraa/files": "workspace:*",
     "@kuraa/import": "workspace:*",
     "@kuraa/import-notion": "workspace:*",
+    "@kuraa/import-obsidian": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
     "@kuraa/onetext": "workspace:*",

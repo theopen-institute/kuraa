@@ -1,4 +1,4 @@
-// PDFs in the workspace (0197): a shown type, a file shown as it is and never
+// PDFs in the workspace (0198): a shown type, a file shown as it is and never
 // edited. The core says which files it shows and how they look in the file
 // list; the host and the client both load it. What it does in the client, its
 // pages drawn by pdf.js, is its view module (./view), which the host never loads.

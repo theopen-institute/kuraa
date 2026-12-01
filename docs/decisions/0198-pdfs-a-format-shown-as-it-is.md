@@ -1,4 +1,4 @@
-# 0197 · PDFs: a format shown as it is
+# 0198 · PDFs: a format shown as it is
 
 **Status: built.** A PDF in the workspace opens in Kuraa: clicked in the file list, it is shown in the main area,
 drawn by pdf.js, its text there to select and copy. It is never edited. **PDF** is a document format of its own

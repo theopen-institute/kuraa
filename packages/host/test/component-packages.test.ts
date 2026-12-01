@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
+import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const ECHO = fixture('echo-engine.mjs');
@@ -16,11 +16,13 @@ describe('components named by package', () => {
     expect(loaded.features.map((f) => f.id)).toEqual(['acme.both', 'acme.cloud']);
     expect(loaded.run).toHaveLength(1);
     expect((loaded.run[0] as { engines: { id: string }[] }).engines.map((e) => e.id)).toEqual(['acme.echo']);
+    // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6).
+    expect(loaded.clients.map((c) => [c.id, c.version, c.module, clientUrl(c)])).toEqual([['acme.both', '1.0.0', 'client.mjs', '/components/acme.both/1.0.0/client.mjs']]);
   });
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], clients: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);

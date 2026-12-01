@@ -9,14 +9,12 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
-import { startHost, type RunningHost } from '../src/index.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const CONTRACTS = ['editor-kit', 'feature-kit', 'run-kit'];
 const PROSEMIRROR = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view'];
 
 let work: string;
-let running: RunningHost | undefined;
 
 /** A package's folder as the repository has it installed (its real path, so its own dependencies resolve beside it). */
 function installed(name: string): string {
@@ -54,8 +52,7 @@ beforeAll(() => {
   }));
 }, 300_000);
 
-afterAll(async () => {
-  await running?.close();
+afterAll(() => {
   if (work) rmSync(work, { recursive: true, force: true });
 });
 
@@ -71,7 +68,7 @@ describe('a component built outside the repository (0196)', () => {
     expect(out).toBe('');
   });
 
-  it('builds as a third party would, and runs on a host as any feature does', async () => {
+  it('builds as a third party would, and runs on a host as any feature does, given the host’s own contracts', async () => {
     const pkg = join(work, 'pkg');
     // Its host half and its client half, each one module; the contracts and ProseMirror are the host's and the page's.
     await build({
@@ -90,9 +87,7 @@ describe('a component built outside the repository (0196)', () => {
       type: 'module',
       kuraa: { id: 'marks', host: './dist/host.js', client: './dist/client.js', contracts: { feature: '2.0' } },
     }));
-    // Until the host gives a component its own copies of the contracts (step 7), it finds them installed beside it.
-    symlinkSync(join(work, 'node_modules'), join(pkg, 'node_modules'), 'dir');
-
+    // Nothing installed beside it: what it imports by name, the contracts and ProseMirror, are the host's own (step 6).
     const dir = join(work, 'workspace');
     mkdirSync(dir);
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
@@ -102,15 +97,48 @@ describe('a component built outside the repository (0196)', () => {
     writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe tide came in.\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [], run: { engines: [], components: [pkg] } });
-    const api = (path: string, init: RequestInit = {}) =>
-      fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
-    const status = (await (await api('/api/features')).json()) as { features: { id: string; on: boolean }[] };
-    expect(status.features.map((f) => f.id)).toEqual(['marks', 'mark-lengths']);
-    const by = { name: 'T', email: 't@example.org', color: '#000' };
-    expect((await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
-    const all = await api('/api/features/marks/all');
-    expect(all.status).toBe(200);
-    expect(await all.json()).toEqual([]);
+    // A host in a process of its own, as it runs (Node loads the component, with the host's resolve hook), from source.
+    const script = join(work, 'run-host.mts');
+    writeFileSync(script, `
+      import { startHost } from ${JSON.stringify(join(ROOT, 'packages/host/src/index.ts'))};
+      const [dir, pkg] = process.argv.slice(2);
+      const running = await startHost({ dir, features: [], run: { engines: [], components: [pkg] } });
+      const api = (path, init = {}) => fetch(running.url + path, { ...init, headers: { authorization: 'Bearer ' + running.token, 'content-type': 'application/json' } });
+      const features = (await (await api('/api/features')).json()).features.map((f) => f.id);
+      const by = { name: 'T', email: 't@example.org', color: '#000' };
+      const turned = (await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status;
+      const all = await api('/api/features/marks/all');
+      console.log(JSON.stringify({ features, turned, all: all.status, marks: await all.json() }));
+      await running.close();
+    `);
+    const out = execFileSync(join(ROOT, 'node_modules/.bin/tsx'), [script, dir, pkg], { cwd: work, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }).toString();
+    const result = JSON.parse(out.trim().split('\n').pop()!) as unknown;
+    expect(result).toEqual({ features: ['marks', 'mark-lengths'], turned: 200, all: 200, marks: [] });
+  });
+
+  it('shares one copy of ProseMirror with a host shipped as the desktop app and the server ship it', async () => {
+    // A host bundled as they bundle it (scripts/host-shared.mjs): the shared modules left out of the bundle and
+    // beside it, given by the entry's resolve hook to the bundle and to the component alike; run by plain Node.
+    const shipped = join(work, 'shipped');
+    mkdirSync(shipped);
+    const { HOST_SHARED, NODE_BANNER, buildHostShared, writeHostEntry } = (await import(join(ROOT, 'scripts/host-shared.mjs'))) as {
+      HOST_SHARED: string[];
+      NODE_BANNER: string;
+      buildHostShared(dir: string): Promise<void>;
+      writeHostEntry(dir: string, entry: string, bundle: string): void;
+    };
+    const main = join(work, 'main.ts');
+    writeFileSync(main, `
+      import { Node } from 'prosemirror-model';
+      import { loadComponents } from ${JSON.stringify(join(ROOT, 'packages/host/src/component-packages.ts'))};
+      const { features } = await loadComponents([process.argv[2]]);
+      const type = features[0].types[0];
+      console.log(JSON.stringify({ features: features.map((f) => f.id), same: type.parse('{}\\n').doc instanceof Node }));
+    `);
+    await build({ entryPoints: [main], outfile: join(shipped, 'main.mjs'), bundle: true, platform: 'node', target: 'node24', format: 'esm', external: HOST_SHARED, banner: { js: NODE_BANNER }, logLevel: 'silent' });
+    await buildHostShared(shipped);
+    writeHostEntry(shipped, 'entry.mjs', 'main.mjs');
+    const out = execFileSync(process.execPath, [join(shipped, 'entry.mjs'), join(work, 'pkg')], { cwd: shipped, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }).toString();
+    expect(JSON.parse(out.trim().split('\n').pop()!)).toEqual({ features: ['marks', 'mark-lengths'], same: true });
   });
 });

@@ -100,7 +100,7 @@ export interface HostOptions {
    */
   features?: HostFeature[];
   /**
-   * Themes (0190, step 4): the page's colours and fonts, from components the owner named, checked
+   * Themes (0195, step 4): the page's colours and fonts, from components the owner named, checked
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
   themes?: NamedTheme[];

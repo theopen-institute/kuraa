@@ -108,7 +108,7 @@ describe('features’ state in a room, a map per person', () => {
     updateIn(ydoc, 'marks', BO, { set: { b1: 'bo' } });
     expect(entriesIn(ydoc, 'marks', ANA)).toEqual({ m2: 'two' });
     expect(peopleIn(ydoc, 'marks')).toEqual([ANA, BO]);
-    // A feature from elsewhere, its id with a publisher (0190): its maps found as any feature's.
+    // A feature from elsewhere, its id with a publisher (0195): its maps found as any feature's.
     updateIn(ydoc, 'acme.cloud', BO, { set: { c1: 'cloud' } });
     expect(entriesIn(ydoc, 'acme.cloud', BO)).toEqual({ c1: 'cloud' });
     expect(peopleIn(ydoc, 'acme.cloud')).toEqual([BO]);

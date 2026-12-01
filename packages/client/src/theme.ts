@@ -1,4 +1,4 @@
-// The page's theme (docs/decisions/0190-components-from-elsewhere.md, step 4): its colours and fonts, chosen by each
+// The page's theme (docs/decisions/0195-components-from-elsewhere.md, step 4): its colours and fonts, chosen by each
 // person in Settings › You, kept in this browser for them alone (0173). They choose among the themes the host's owner
 // added (components, offered to everyone using the host) and their own, added here from a file, which never leave
 // this browser. A theme is data, checked (themeProblem) before it is shown or kept: colours and font names, nothing

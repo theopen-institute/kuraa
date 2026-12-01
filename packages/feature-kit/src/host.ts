@@ -11,7 +11,7 @@ export * from './index.js';
 export interface HostFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineFeature. */
   apiVersion: number;
-  /** The minor version of the contract it was written for (0190); stamped by defineFeature. Absent, 0. */
+  /** The minor version of the contract it was written for (0195); stamped by defineFeature. Absent, 0. */
   apiMinor?: number;
   /** Its id (FEATURE_ID): 'annotations'. */
   id: string;

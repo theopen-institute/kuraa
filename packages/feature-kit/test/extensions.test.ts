@@ -14,7 +14,7 @@ describe('extension points', () => {
     expect(() => extensionPoint('files.rows', 1.5)).toThrow(/a whole number from 1/);
   });
 
-  it('are named under a component from elsewhere too, its id with a publisher (0190)', () => {
+  it('are named under a component from elsewhere too, its id with a publisher (0195)', () => {
     expect(FEATURE_ID.test('acme.wordcloud')).toBe(true);
     for (const id of ['acme.word.cloud', 'Acme.cloud', '.cloud', 'acme.', 'acme..cloud', 'acme.1cloud']) expect(FEATURE_ID.test(id), id).toBe(false);
     expect(publisherOf('acme.wordcloud')).toBe('acme');

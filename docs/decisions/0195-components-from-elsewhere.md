@@ -1,4 +1,4 @@
-# 0190 · Components from elsewhere
+# 0195 · Components from elsewhere
 
 **Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
@@ -358,9 +358,7 @@ Each step is useful alone; later steps assume the earlier ones.
   okay if components have more control. Some components need full access, and it's okay if users want
   to take that risk. Other components, like styles and themes, don't need that, and users can be more
   confident installing them."*
-
-## Open, for the owner
-
-- **The shared modules.** Sharing Vue and `feature-ui` makes components small and look like the app,
-  but ties the page's Vue major version to the contract. Sharing only ProseMirror and Yjs leaves each
-  component to bring its own UI.
+- **The page shares Vue and `feature-ui` with components, as well as ProseMirror and Yjs.** *"Share both."*
+  Components stay small and look like the app, as nearly every feature does now through `feature-ui`. The
+  page's Vue major version becomes part of the client contract: a new major of Vue is a new major of the
+  feature contract, and components are built again for it.

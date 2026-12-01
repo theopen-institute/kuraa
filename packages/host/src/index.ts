@@ -76,7 +76,7 @@ export interface RunningHost {
 
 /** Start a host on a git working tree. */
 export async function startHost(given: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
-  // The components named by package (0190): their features and run components, before the host is made.
+  // The components named by package (0195): their features and run components, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
   const host = new Host({ ...options, token });

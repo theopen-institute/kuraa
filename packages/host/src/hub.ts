@@ -1473,7 +1473,7 @@ export { isLoopback };
 
 /** Start a hub on a folder of workspaces. */
 export async function startHub(options: HubOptions): Promise<RunningHub> {
-  // The components named by package (0190), loaded once for every workspace's host, so that the hub lists their features.
+  // The components named by package (0195), loaded once for every workspace's host, so that the hub lists their features.
   const hub = new Hub(options.hosts ? { ...options, hosts: await withComponents(options.hosts) } : options);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }

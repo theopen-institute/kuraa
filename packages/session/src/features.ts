@@ -20,7 +20,7 @@ import { FRAGMENT, type FeatureJson } from './model.js';
 
 /** The name of one person's map for a feature in a room. */
 export const featureMap = (id: string, person: string) => `feature:${id}:${person}`;
-/** A feature's id (feature-kit's FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0190). */
+/** A feature's id (feature-kit's FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0195). */
 const ID = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
 const MAP = new RegExp(`^feature:(${ID}):([0-9a-f]{64})$`);
 

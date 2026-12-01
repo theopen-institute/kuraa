@@ -191,7 +191,7 @@ describe('features', () => {
     expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
   });
 
-  it('takes ids from elsewhere, with a publisher: turned on, asked by its routes, its points under its id (0190)', async () => {
+  it('takes ids from elsewhere, with a publisher: turned on, asked by its routes, its points under its id (0195)', async () => {
     const SHAPES = extensionPoint<{ shape: string }>('acme.cloud.shapes', 1);
     const cloud = defineFeature({
       id: 'acme.cloud',
@@ -594,7 +594,7 @@ describe('the feature contract, checked', () => {
     ['not an object', 'marks', 'a feature is not a Kuraa feature: it should be made with defineFeature().'],
     ['no API version', { id: 'x' }, 'the feature "x" is not a Kuraa feature: it should be made with defineFeature().'],
     ['another API version', { ...marksFeature, apiVersion: 99 }, `the feature "marks" was written for version 99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0.`],
-    ['a newer minor version (0190)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0: it needs a newer Kuraa.`],
+    ['a newer minor version (0195)', { ...marksFeature, apiMinor: 99 }, `the feature "marks" was written for version ${marksFeature.apiVersion}.99 of the feature API; this host speaks version ${marksFeature.apiVersion}.0: it needs a newer Kuraa.`],
     ['a minor version not a whole number', { ...marksFeature, apiMinor: 1.5 }, 'the feature "marks": its apiMinor is a whole number from 0.'],
     ['an id with capitals', { ...marksFeature, id: 'Marks' }, `the feature "Marks" needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],
     ['no id', { ...marksFeature, id: undefined }, `a feature needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud).`],

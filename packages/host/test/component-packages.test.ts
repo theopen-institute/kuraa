@@ -1,4 +1,4 @@
-// Components named by package (docs/decisions/0190-components-from-elsewhere.md, step 3): a package's manifest read
+// Components named by package (docs/decisions/0195-components-from-elsewhere.md, step 3): a package's manifest read
 // before anything of it runs, every kind it brings taken, ids from elsewhere their publisher's.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +26,7 @@ describe('components named by package', () => {
     expect(await withComponents(o)).toBe(o);
   });
 
-  it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0190, step 4)', async () => {
+  it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0195, step 4)', async () => {
     const loaded = await loadComponents([fixture('acme-sepia')]);
     expect(loaded.run).toEqual([]);
     expect(loaded.features).toEqual([]);
@@ -52,7 +52,7 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'Acme.Cloud', host: './h.js' }, null)).toMatch(/its id/);
     expect(manifestProblem({ id: 'acme.cloud' }, null)).toMatch(/names nothing it brings/);
     expect(manifestProblem({ id: 'acme.cloud', host: 3 }, null)).toMatch(/"host" is the path of a file/);
-    // A theme alone: no code at all (0190, step 4).
+    // A theme alone: no code at all (0195, step 4).
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '2.0', run: '1.0' } }, null)).toBeNull();
@@ -91,7 +91,7 @@ describe('a feature from a package, on a host', () => {
     expect(await (await api('/api/features/acme.cloud/hello')).json()).toEqual({ hello: 'from a package' });
   });
 
-  it('offers the themes of the components named, for everyone using it to choose from (0190, step 4)', async () => {
+  it('offers the themes of the components named, for everyone using it to choose from (0195, step 4)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-packages-'));
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
     git('init', '-q', '-b', 'main');

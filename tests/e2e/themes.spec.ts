@@ -1,4 +1,4 @@
-// Themes (decision 0190, step 4): the app's colours and fonts, chosen in Settings › You for this person alone,
+// Themes (decision 0195, step 4): the app's colours and fonts, chosen in Settings › You for this person alone,
 // among the host's owner's (a component with no code) and their own, added from a file; every one checked.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';

@@ -30,7 +30,7 @@
 export * from './extensions.js';
 
 /**
- * The feature contract's version, major and minor (0190). The major is bumped by any change a feature written for
+ * The feature contract's version, major and minor (0195). The major is bumped by any change a feature written for
  * the one before could break on; the host and the page refuse a feature written for another major. The minor is
  * bumped by what is added, each addition marked `@since 2.n`: a feature written for 2.n (`defineFeature` stamps the
  * kit's) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
@@ -82,12 +82,12 @@ export const COMPANIONS_FILE = '.kuraa/companions.json';
 
 /**
  * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
- * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0190: 'acme.wordcloud'), so that
+ * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0195: 'acme.wordcloud'), so that
  * components nobody coordinated do not take each other's ids.
  */
 export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?$/;
 
-/** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0190). */
+/** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0195). */
 export const publisherOf = (id: string): string | null => (id.includes('.') ? id.slice(0, id.indexOf('.')) : null);
 
 /** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */

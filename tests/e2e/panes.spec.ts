@@ -1,23 +1,26 @@
-// The main area's panes (docs/decisions/0178-panes-and-tabs.md): tabs along each pane's top while there are several (0184), a click in the file tree
-// opening a preview the next click takes the place of, kept once written in or double-clicked; a pane split (⌘', its
-// button), a file opened to the side; tabs dragged to another pane or to a new pane at a side of one, and files from
-// the file tree too; each pane written in, the open document the active pane's; dividers dragged; the panes as they
-// were after a reload; a pane closed with its last tab; a deleted file's tabs closed.
+// The main area's panes (docs/decisions/0192-one-page-tabs-and-beside.md, revising 0178 and 0184): one page, a
+// click opening in place of what it shows, Back and Forward to go back; ⌘-click a tab of its own (the strip drawn
+// while there are several); ⌥-click, Open beside or ⌘' a pane beside, never a third; each pane written in, the open
+// document the active pane's; each place as it was left, by Back too; tabs and files dragged; dividers dragged; the
+// panes as they were after a reload; a deleted file's tabs gone back from, or closed.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
 
+const MAC = process.platform === 'darwin';
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 const doc = (path: string, title: string, body: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) });
 const readIn = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(E2E.dir, p), 'utf8') : '');
 
-/** Each pane, in the order drawn: whether it is the active one, and its tabs (~ a preview, * the one shown). */
+/** Each pane, in the order drawn: whether it is the active one, and its tabs (* the one shown). */
 const panesNow = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => ({
   active: (p as HTMLElement).dataset.active === 'true',
-  tabs: [...p.querySelectorAll('.tab')].map((t) => `${t.classList.contains('preview') ? '~' : ''}${t.querySelector('.tab-title')!.textContent}${t.classList.contains('shown') ? '*' : ''}`),
+  tabs: [...p.querySelectorAll('.tab')].map((t) => `${t.querySelector('.tab-title')!.textContent}${t.classList.contains('shown') ? '*' : ''}`),
 })));
+/** What each pane shows, by its document's title. */
+const titles = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => p.querySelector('h1.doc-title')?.textContent ?? ''));
 
 /** A drag with the mouse, from the middle of one element to a point of another (shares of its box). */
 async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>, fx = 0.5, fy = 0.5) {
@@ -35,7 +38,7 @@ async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnTyp
   await page.mouse.up();
 }
 
-test('tabs: a preview from the file tree, kept once written in; a pane split, written in, its own; the active pane’s the open document', async ({ page }) => {
+test('one page: a click in place of what it shows, Back and Forward; ⌘-click a tab; ⌥-click and ⌘\' beside, never a third pane', async ({ page }) => {
   const folder = `panes-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
@@ -43,67 +46,93 @@ test('tabs: a preview from the file tree, kept once written in; a pane split, wr
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   const pane = (i: number) => page.getByTestId('pane').nth(i);
 
-  // A click in the tree: a preview; the next click takes its place.
+  // A click in the tree: in the page; the next click in its place, no tabs.
   await page.getByTestId(`file:${folder}/a.md`).click();
   await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['~Arrival*'] }]);
-  // One tab alone: no strip, the pane all of the main area.
-  await expect(page.getByTestId('tab-strip')).toBeHidden();
   await page.getByTestId(`file:${folder}/b.md`).click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['~Boats*'] }]);
-  // Written in: kept. The next click opens a tab of its own.
-  await expect(pane(0).locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
-  await pane(0).getByText('Little ones in the harbour.').click();
-  await page.keyboard.press(KEYS.lineEnd);
-  await page.keyboard.type(' Red and blue.');
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats*'] }]);
-  await page.getByTestId(`file:${folder}/c.md`).click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats', '~Cliffs*'] }]);
-  // Two tabs: the strip drawn.
-  await expect(page.getByTestId('tab-strip')).toBeVisible();
-  // Double-clicked: kept.
-  await page.getByTestId(`tab:${folder}/c.md`).dblclick();
+  await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(page.getByTestId('pane')).toHaveCount(1);
+  await expect(page.getByTestId('tab-strip')).toBeHidden();
+
+  // Back and Forward: the buttons, and the keys.
+  await pane(0).getByTestId('pane-back').click();
+  await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
+  await expect(pane(0).getByTestId('pane-forward')).toBeEnabled();
+  await page.keyboard.press(MAC ? 'Control+Meta+ArrowRight' : 'Alt+ArrowRight');
+  await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
+  await page.keyboard.press(MAC ? 'Control+Meta+ArrowLeft' : 'Alt+ArrowLeft');
+  await expect(pane(0).locator('h1.doc-title')).toHaveText('Arrival');
+  // Something else opened: forward forgotten.
+  await page.getByTestId(`file:${folder}/b.md`).click();
+  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
+
+  // ⌘-click (Ctrl elsewhere): a tab of its own, after the one shown; the strip drawn.
+  await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats', 'Cliffs*'] }]);
-  // A tab clicked: shown.
+  await expect(page.getByTestId('tab-strip')).toBeVisible();
+  // Its own way back: none yet.
+  await expect(pane(0).getByTestId('pane-history')).toHaveCount(0);
   await page.getByTestId(`tab:${folder}/b.md`).click();
   await expect(pane(0).locator('h1.doc-title')).toHaveText('Boats');
+  await expect(pane(0).getByTestId('pane-back')).toBeEnabled();
 
-  // Split (⌘'): the same, again, to the right, the new pane active; a click in the tree opens there.
-  await page.keyboard.press("ControlOrMeta+'");
-  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Boats*'] }]);
+  // ⌥-click: beside, the new pane active; again: into that pane, in place of what it shows.
+  await page.getByTestId(`file:${folder}/a.md`).click({ modifiers: ['Alt'] });
+  await expect.poll(() => titles(page)).toEqual(['Boats', 'Arrival']);
+  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Arrival*'] }]);
   await expect(page.getByTestId('pane-divider')).toHaveCount(1);
-  await page.getByTestId(`file:${folder}/a.md`).click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Boats', '~Arrival*'] }]);
   await expect(page).toHaveTitle(/^Arrival · /);
+  // Tabs only in a pane with several: the pane beside, with one, has none.
+  await expect(pane(0).getByTestId('tab-strip')).toBeVisible();
+  await expect(pane(1).getByTestId('tab-strip')).toBeHidden();
+  await pane(0).getByText('Little ones in the harbour.').click();
+  await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['Alt'] });
+  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Cliffs*'] }]);
+  await expect(page.getByTestId('pane')).toHaveCount(2);
 
   // Each written in, to its own file; a click in a pane makes it the active one.
   await expect(pane(1).locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
-  await pane(1).getByText('We came by sea.').click();
+  await pane(1).getByText('High and white.').click();
   await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' At dawn.');
-  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toContain('We came by sea. At dawn.');
+  await expect.poll(() => readIn(`${folder}/c.md`), { timeout: 15_000 }).toContain('High and white. At dawn.');
   await pane(0).getByText('Little ones in the harbour.').click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats*', 'Cliffs'] }, { active: false, tabs: ['Boats', 'Arrival*'] }]);
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Red and blue.');
   await expect(page).toHaveTitle(/^Boats · /);
   await expect.poll(() => readIn(`${folder}/b.md`), { timeout: 15_000 }).toContain('Little ones in the harbour. Red and blue.');
 
-  // Open to the side, from a file's menu: in the pane after the active one.
-  await page.getByTestId(`file:${folder}/c.md`).click({ button: 'right' });
-  await page.getByTestId('context:open-to-side').click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Boats', 'Arrival', 'Cliffs*'] }]);
-
-  // Closing a pane's tabs: its last one closes the pane.
-  for (let i = 0; i < 3; i++) await pane(1).locator('.tab.shown [data-testid="tab-close"]').click();
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats*', 'Cliffs'] }]);
+  // ⌘': the pane beside closed (the one not worked in); again: back as it was, the pane worked in still the one.
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByTestId('pane-divider')).toHaveCount(0);
-  // Down to one tab: the strip gone again.
-  await expect(page.getByTestId('tab-strip')).toBeVisible();
-  await pane(0).locator('.tab:not(.shown) [data-testid="tab-close"]').click();
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect.poll(() => titles(page)).toEqual(['Boats', 'Cliffs']);
+  await expect(page).toHaveTitle(/^Boats · /);
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect.poll(() => titles(page)).toEqual(['Boats']);
+
+  // Open beside, from a file's menu; then a tab's menu moves a tab to the other side.
+  await page.getByTestId(`file:${folder}/a.md`).click({ button: 'right' });
+  await page.getByTestId('context:open-to-side').click();
+  await expect.poll(() => titles(page)).toEqual(['Boats', 'Arrival']);
+  await pane(0).getByTestId(`tab:${folder}/c.md`).click({ button: 'right' });
+  await page.getByTestId('tab-menu:move-beside').click();
+  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*'] }, { active: true, tabs: ['Arrival', 'Cliffs*'] }]);
+
+  // A tab closed: down to one, its strip gone; the pane's × closes it, the other then all of the area.
+  await pane(1).locator('.tab.shown [data-testid="tab-close"]').click();
+  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*'] }, { active: true, tabs: ['Arrival*'] }]);
+  await expect(pane(1).getByTestId('tab-strip')).toBeHidden();
+  await pane(1).hover();
+  await pane(1).getByTestId('pane-close').click();
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats*'] }]);
   await expect(page.getByTestId('tab-strip')).toBeHidden();
+  await expect(page.getByTestId('pane-close')).toHaveCount(0);
 });
 
-test('each tab where it was left: scrolled as it was when shown again, and after a reload', async ({ page }) => {
+test('each place as it was left: shown again by its tab, by Back, and after a reload', async ({ page }) => {
   const folder = `panes-place-${Date.now().toString(36)}`;
   const long = Array.from({ length: 80 }, (_, i) => `Paragraph ${i + 1} of the long one.`).join('\n\n');
   expect((await doc(`${folder}/long.md`, 'Long', long)).status).toBe(201);
@@ -113,31 +142,33 @@ test('each tab where it was left: scrolled as it was when shown again, and after
   // The live editor's, not the file as read from disk shown while it opens (scrolled, it goes, and the live one is at 0).
   const scroller = () => page.getByTestId('pane').first().locator('.editor-scroll:not(.editor-preview)');
   const scrolled = () => scroller().evaluate((e) => Math.round(e.scrollTop));
+  const title = () => page.getByTestId('pane').first().locator('h1.doc-title');
 
   await page.getByTestId(`file:${folder}/long.md`).click();
-  // Kept by writing in it (a tab alone has no strip to double-click).
-  await scroller().getByText('Paragraph 1 of the long one.').click();
-  await page.keyboard.press(KEYS.lineEnd);
-  await page.keyboard.type(' Kept.');
   await expect(scroller().getByText('Paragraph 80 of the long one.')).toBeAttached();
-  await expect(scroller()).toBeVisible();
   await scroller().evaluate((e) => (e.scrollTop = 900));
   await expect.poll(scrolled).toBe(900);
-  // Another tab shown, then this one again: where it was.
+  // Something else in its place, then Back: where it was.
   await page.getByTestId(`file:${folder}/short.md`).click();
-  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Short');
+  await expect(title()).toHaveText('Short');
+  await page.getByTestId('pane-back').click();
+  await expect(title()).toHaveText('Long');
+  await expect.poll(scrolled).toBe(900);
+  // Another tab shown, then this one again: where it was.
+  await page.getByTestId(`file:${folder}/short.md`).click({ modifiers: ['ControlOrMeta'] });
+  await expect(title()).toHaveText('Short');
   await page.getByTestId(`tab:${folder}/long.md`).click();
-  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Long');
+  await expect(title()).toHaveText('Long');
   await expect.poll(scrolled).toBe(900);
   // Reloaded: still.
   await scroller().evaluate((e) => (e.scrollTop = 1200));
   await page.waitForTimeout(800);
   await page.reload();
-  await expect(page.getByTestId('pane').first().locator('h1.doc-title')).toHaveText('Long');
+  await expect(title()).toHaveText('Long');
   await expect.poll(scrolled).toBe(1200);
 });
 
-test('tabs and files dragged into a pane or to a new pane at its side; dividers dragged; all as it was after a reload; a deleted file’s tabs closed', async ({ page }) => {
+test('tabs and files dragged into a pane or to a new pane beside; dividers dragged; all as it was after a reload; a deleted file gone back from', async ({ page }) => {
   const folder = `panes-drag-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);
@@ -146,31 +177,22 @@ test('tabs and files dragged into a pane or to a new pane at its side; dividers 
   const pane = (i: number) => page.getByTestId('pane').nth(i);
 
   await page.getByTestId(`file:${folder}/a.md`).click();
-  // Kept by writing in it (a tab alone has no strip to double-click).
-  await expect(pane(0).locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
-  await pane(0).getByText('We came by sea.').click();
-  await page.keyboard.press(KEYS.lineEnd);
-  await page.keyboard.type(' Kept.');
-  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival*'] }]);
-  await page.getByTestId(`file:${folder}/b.md`).click();
-  await page.getByTestId(`tab:${folder}/b.md`).dblclick();
+  await page.getByTestId(`file:${folder}/b.md`).click({ modifiers: ['ControlOrMeta'] });
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival', 'Boats*'] }]);
 
   // A tab to the pane's right side: a new pane there, with it.
   await drag(page, page.getByTestId(`tab:${folder}/b.md`), pane(0).locator('.pane-body'), 0.95, 0.5);
   await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Arrival*'] }, { active: true, tabs: ['Boats*'] }]);
-  // A file from the tree to the second pane's foot: a new pane below it.
-  await drag(page, page.getByTestId(`file:${folder}/c.md`), pane(1).locator('.pane-body'), 0.5, 0.95);
-  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Arrival*'] }, { active: false, tabs: ['Boats*'] }, { active: true, tabs: ['Cliffs*'] }]);
-  const box = async (i: number) => (await pane(i).boundingBox())!;
-  expect(Math.round((await box(2)).x)).toBe(Math.round((await box(1)).x));
-  expect((await box(2)).y).toBeGreaterThan((await box(1)).y + 50);
-  await expect(page.getByTestId('pane-divider')).toHaveCount(2);
-  // A tab into another pane's middle: moved there; the pane it left, gone.
+  // With two, a file dragged to a pane's side goes into it: never a third pane.
+  await drag(page, page.getByTestId(`file:${folder}/c.md`), pane(1).locator('.pane-body'), 0.95, 0.5);
+  await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Arrival*'] }, { active: true, tabs: ['Boats', 'Cliffs*'] }]);
+  await expect(page.getByTestId('pane-divider')).toHaveCount(1);
+  // A tab into another pane's middle: moved there.
   await drag(page, page.getByTestId(`tab:${folder}/c.md`), pane(0).locator('.pane-body'));
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival', 'Cliffs*'] }, { active: false, tabs: ['Boats*'] }]);
 
   // The divider dragged: the first pane wider.
+  const box = async (i: number) => (await pane(i).boundingBox())!;
   const before = (await box(0)).width;
   const d = (await page.getByTestId('pane-divider').boundingBox())!;
   await page.mouse.move(d.x + d.width / 2, d.y + 300);
@@ -187,7 +209,11 @@ test('tabs and files dragged into a pane or to a new pane at its side; dividers 
   await expect.poll(() => panesNow(page)).toEqual(was);
   expect(Math.abs((await box(0)).width - wide)).toBeLessThan(4);
 
-  // A file deleted: its tabs close, here as in the pane not shown; a pane left with none goes.
+  // A file deleted: a tab showing it goes back to what it showed before, where it has that; else it closes, and a
+  // pane left with none goes.
+  await pane(0).getByTestId(`tab:${folder}/a.md`).click();
+  await page.getByTestId(`file:${folder}/b.md`).click();
+  await expect.poll(() => titles(page)).toEqual(['Boats', 'Boats']);
   expect((await api(`/api/files?path=${encodeURIComponent(`${folder}/b.md`)}`, { method: 'DELETE' })).ok).toBe(true);
-  await expect.poll(() => panesNow(page), { timeout: 15_000 }).toEqual([{ active: true, tabs: ['Arrival', 'Cliffs*'] }]);
+  await expect.poll(() => panesNow(page), { timeout: 15_000 }).toEqual([{ active: true, tabs: ['Arrival*', 'Cliffs'] }]);
 });

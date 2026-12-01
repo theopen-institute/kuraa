@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -37,7 +37,9 @@ export interface FeatureApp {
   setPageAlone(on: boolean): void;
   pageAlone(): boolean;
   onPageAlone(fn: (on: boolean) => void): () => void;
-  openFile(path: string, at?: { from: number; to: number }): void;
+  openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
+  /** What can be done now, by name (0192). */
+  commandList(): PaletteCommand[];
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
@@ -48,9 +50,9 @@ export interface FeatureApp {
   keyLabel(keys: string): string;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142). */
-  showFolder(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /** One of a feature's pages in the main area (0179), and the one shown. */
-  showPage(feature: string, page: string, arg: Json, o?: { keep?: boolean }): boolean;
+  showPage(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage(feature: string): { page: string; arg: Json } | null;
   /** Settings, opened at a place (0183). */
   openSettings(place: SettingsPlace): void;
@@ -249,7 +251,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     setPageAlone: (on) => app.setPageAlone(on),
     pageAlone: () => app.pageAlone(),
     onPageAlone: (fn) => app.onPageAlone(fn),
-    openFile: (path, at) => app.openFile(path, at),
+    openFile: (path, at, o) => app.openFile(path, at, o),
+    commandList: () => app.commandList(),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
     onMessage: (fn) => messages.on(feature.id, fn),
@@ -258,7 +261,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     explain: (error) => app.explain(error),
     keyLabel: (keys) => app.keyLabel(keys),
     moveFile: (from, to) => app.moveFile(from, to),
-    showFolder: (folder, view) => app.showFolder(folder, view),
+    showFolder: (folder, view, o) => app.showFolder(folder, view, o),
     showPage: (page, arg, o) => app.showPage(feature.id, page, arg, o),
     shownPage: () => app.shownPage(feature.id),
     openSettings: (place) => app.openSettings(place),

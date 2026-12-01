@@ -1,5 +1,5 @@
-// Opening Settings in the browser tests: ⚙ at the foot of the sidebar's strip
-// (0186), at the workspace.
+// Opening Settings in the browser tests: ⚙ at the foot of the sidebar, at its right
+// (0186, 0190), at the workspace.
 // Components (0095): Settings, at Components, where every component is switched,
 // at the tab of a kind (0104): Features unless said.
 import type { Page } from '@playwright/test';

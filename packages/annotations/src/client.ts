@@ -2208,8 +2208,8 @@ export const annotationsClient = defineClientFeature({
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },
   ],
   documentMenu: (ctx) => [
+    // The comments' panel, under Show (0192); an inline comment is made at the selection (its actions, its keys).
     ...(commenting(ctx) ? [
-      { command: 'inline', testid: 'menu-inline' },
       { command: 'panel:comments', testid: 'menu-comments' },
     ] : []),
     ...(coding(ctx) ? [

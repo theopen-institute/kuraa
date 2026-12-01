@@ -1,6 +1,6 @@
 # 0187 · The workspace's tile, the sidebar put away
 
-**Status: built.** Put away, the sidebar's corner above its strip holds the workspace's tile in place
+**Status: superseded by [0190](0190-the-sidebar-without-its-strip.md)** (no strip, and so no narrow form for the tile to sit on). **Before that, built.** Put away, the sidebar's corner above its strip holds the workspace's tile in place
 of the connection's light alone. It revises [0180](0180-the-sidebar-put-away-to-its-strip.md).
 
 The owner, of the light there: not convinced by a green dot in the corner. Of the alternatives

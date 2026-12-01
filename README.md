@@ -128,7 +128,7 @@ bibliography the header names, and citations show as "Smith 2020", a key the bib
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
 workspace's `references.json` (named in the header if it was not), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** browses them (collections;
+with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
@@ -146,7 +146,7 @@ reMarkable*), and so is what you write by hand, its drawing beside the words it 
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
 panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
 **Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
-the sidebar's strip, shows what was sent from the workspace with the marks not kept yet, the notebooks to
+the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
 ([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
@@ -195,6 +195,10 @@ section); a Scrivener project its binder's folders and documents in order, with 
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
+A Notion export (exported as HTML; its .zip or its folder) gets its pages as documents, a page with
+pages in it as a folder with its own text, each database as a document set whose columns are its
+properties, and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md)).
+Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
 
 **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
@@ -213,25 +217,29 @@ Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-d
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
-heads the folder by that title, its text first. **New document inside** (a document's menu) and dropping a document onto
-another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
-⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
-with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
-and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
+heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
+dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
+at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
+it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
+file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
+deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/decisions/0192-one-page-tabs-and-beside.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
-Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
-for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
+Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
+or one less) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
-The main area is **panes with tabs**, split as you like. A click in the file tree opens a document in the pane you are
-working in, as a preview (its tab's title in italics) that the next click takes the place of, until you write in it or
-double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
-**Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
-pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
-document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes, and where you were in each tab, are kept in this browser,
-for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
+The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
+place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
+**⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
+or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
+closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
+panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
+where you were in each are kept in this browser, for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md),
+[0192](docs/decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
+name, with its keys.
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
@@ -254,10 +262,14 @@ every condition holds for, and a column's heading sorts by it. The set is kept i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](docs/decisions/0142-document-sets.md)).
 
-Below the sidebar's header, down its far left, a strip of icons chooses what it shows: the files (⇧⌘E), Search (⇧⌘F), and what other
-components add; the icon of what is shown, clicked, puts the sidebar away ([0176](docs/decisions/0176-the-sidebars-strip-of-views.md)). The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
-another kind, a new folder, or Settings ([decision 0156](docs/decisions/0156-the-sidebars-header.md)).
-Below it, the workspace folder; right-click the space below the files for a new folder, and each folder has buttons for both on hover. Documents (Markdown and R Markdown) are listed by their **title**;
+The sidebar's header has the workspace's name and, at its right, **＋**, with ▾ beside it for a new file of
+another kind or a new folder ([decision 0156](docs/decisions/0156-the-sidebars-header.md)). The workspace's name opens
+the menu of workspaces, and below them the other views: the Library and Devices, and what other components add. Below
+the header are the files (⇧⌘E), with a quiet bar above them and a magnifier at its right for Search (⇧⌘F); ‹ in the bar
+goes back to the files from Search or another view. At the sidebar's foot, the button at its left puts it away (as ⌘\
+does), and brings it back from the same corner; ⚙ at its right opens Settings
+([0190](docs/decisions/0190-the-sidebar-without-its-strip.md)).
+Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
@@ -285,8 +297,8 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
 the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
-[0154](docs/decisions/0154-search-by-words.md)) is a view in the sidebar's strip: its field, and what it finds
-below it (Escape, or ×, clears the field: [0156](docs/decisions/0156-the-sidebars-header.md), [0176](docs/decisions/0176-the-sidebars-strip-of-views.md));
+[0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
+below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](docs/decisions/0157-quick-open.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
@@ -1004,7 +1016,17 @@ put in place.
 pnpm check       # lint (including the package dependency rules), typecheck, unit and host tests
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
+
+pnpm test:unit                    # the unit tests without the host's network ones (about 20 s)
+pnpm test:integration             # those: hosts, servers, real network connections
+pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
+pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
+
+While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
+names; every spec in every engine is left to GitHub ([0193](docs/decisions/0193-tests-for-the-change.md)).
+`pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
+start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](docs/decisions/0122-every-browser-engine.md)).
@@ -1055,6 +1077,7 @@ apps say as they say it.
 | `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
+| `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |

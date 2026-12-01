@@ -9,7 +9,7 @@
 // document last open and cites it at its cursor; New note from this document
 // adds it to the library, linked.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePageContext, ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from '@kuraa/feature-kit/client';
+import { openIn, type FeaturePageContext, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
 import { lastDocument } from './store.js';
@@ -54,13 +54,16 @@ onBeforeUnmount(() => stopSaving?.abort());
 /** The first PDF kept at the library: offered at the top. */
 const firstPdf = computed(() => item.value?.files.find((f) => f.kind === 'stored' && isPdf(f)) ?? null);
 
-/** A PDF or an image, in a tab of its own beside this page's (0185): fetched there, as it is shown. */
-function open(f: File) {
+/**
+ * A PDF or an image, in this page's place (0192: Back comes back here), or where ⌘ or ⌥ say: fetched there, as it is
+ * shown (0185).
+ */
+function open(f: File, e?: MouseEvent) {
   const arg = {
     item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,
     itemTitle: item.value?.title || S.untitled, from: item.value?.source.label ?? '',
   };
-  props.ctx.showPage('file', arg, { keep: true });
+  props.ctx.showPage('file', arg, { in: e ? openIn(e) : 'here' });
 }
 
 /** Any file kept at the library: saved, by its name, how far it has come shown as it comes. */
@@ -179,11 +182,10 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
         <p v-if="people('author')" class="item-authors">{{ people('author') }}</p>
 
         <div class="item-actions">
-          <button v-if="firstPdf" type="button" :title="firstPdf.title" data-testid="item-open-pdf" @click="open(firstPdf)">{{ S.openPdf }}</button>
+          <button v-if="firstPdf" type="button" :title="firstPdf.title" data-testid="item-open-pdf" @click="open(firstPdf, $event)">{{ S.openPdf }}</button>
           <button type="button" class="primary" :disabled="busy || !lastDocument" :title="lastDocument ? S.citeIn(docName!) : S.noDocument" data-testid="item-cite" @click="cite">{{ lastDocument ? S.citeIn(docName!) : S.cite }}</button>
           <a v-if="item.openIn" class="library-link" :href="item.openIn" data-testid="item-open-in">{{ S.openIn(item.source.label) }}</a>
           <button v-if="lastDocument" type="button" class="library-link" :disabled="busy" :title="S.newNoteTitle(item.source.label)" data-testid="item-new-note" @click="newNote">{{ S.newNoteFrom(docName!) }}</button>
-          <button v-if="lastDocument" type="button" class="library-link" data-testid="item-back" @click="ctx.openFile(lastDocument!)">{{ S.backTo(docName!) }}</button>
         </div>
 
         <!-- Where the workspace cites it, and whether the entry there differs from the library now. -->

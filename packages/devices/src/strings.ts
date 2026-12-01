@@ -22,10 +22,17 @@ export const S = {
   wholeWorkspace: 'The whole workspace',
   gone: 'no longer in the workspace',
 
-  notebooks: 'Notebooks to bring in',
+  notebooks: 'Notebooks',
   notebooksNone: (label: string) => `None in the Kuraa folder. Put a notebook there on your ${label} to bring it in as a document.`,
+  notebooksAbout: (label: string) => `Bring in: a copy, the workspace’s own. Link: a document kept in step with the notebook as it changes on your ${label}, read only here.`,
   bringIn: 'Bring in',
+  bringInTitle: 'A copy in the workspace: yours to edit, never changed by the notebook again',
   bringing: 'Bringing in…',
+  link: 'Link',
+  linkTitle: (label: string) => `A document kept in step with the notebook as it changes on your ${label}, read only here`,
+  linking: 'Linking…',
+  linked: 'Linked',
+  linkedTitle: (path: string) => `Linked to ${path}: open it`,
   broughtIn: (path: string) => `Made ${path.split('/').pop()}.`,
   open: 'Open',
 

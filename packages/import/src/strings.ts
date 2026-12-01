@@ -1,17 +1,24 @@
 // Import's words.
+
+/** `a, b or c`. */
+const anyOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs.at(-1)}`);
+
 export const S = {
   label: 'Import',
   menu: 'Import…',
   heading: (into: string | null) => (into ? `Import into “${into}”` : 'Import'),
   intro: 'A Word document becomes a folder of documents, one for each chapter. A Scrivener project becomes a folder as its binder is, with each document’s synopsis, label, status, keywords and comments, and what goes in its book.',
-  drop: 'Drop a Word document or a Scrivener project here',
+  /** What can be dropped, with the kinds other components bring (0194: 'a Notion export'). */
+  drop: (more: string[]) => `Drop ${anyOf(['a Word document', 'a Scrivener project', ...more])} here`,
   or: 'or',
   chooseFile: 'Choose a file…',
   chooseProject: 'Choose a Scrivener project…',
+  chooseFolder: 'Choose a folder…',
   kinds: 'Word (.docx), OpenDocument (.odt), RTF, EPUB or HTML; a Scrivener project, or a .zip of one.',
-  notOne: 'That is not a Word document or a Scrivener project.',
+  notOne: (more: string[]) => `That is not ${anyOf(['a Word document', 'a Scrivener project', ...more])}.`,
   chosenWord: (name: string) => `“${name}”, a document`,
   chosenProject: (name: string, files: number) => `“${name}”, a Scrivener project (${files.toLocaleString()} files to send)`,
+  chosenSource: (name: string, label: string, files: number) => `“${name}”, ${label} (${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} to send)`,
   other: 'Choose another',
   split: 'Make a document of',
   splits: { chapters: 'Each chapter (Heading 1)', sections: 'Each section (Heading 2), chapters as folders', none: 'The whole file' } as Record<string, string>,

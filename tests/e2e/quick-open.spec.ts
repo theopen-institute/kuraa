@@ -53,3 +53,31 @@ test('quick open finds a file by letters of its title or path, and opens it', as
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+test('after >, or by ⇧⌘P: the commands there are now, by name, with their keys; Enter does one (0192)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const doc = `runs/commands-${id}/one.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: doc, content: `---\ntitle: One ${id}\n---\n\nThe first.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Opener&email=o%40example.org`);
+  await page.getByTestId(`file:${doc}`).click();
+  await expect(page.getByTestId('editor')).toContainText('The first.');
+
+  // ⇧⌘P: `>` typed, the commands listed; what is typed after it is a command's name.
+  await page.keyboard.press(`${MOD}+Shift+P`);
+  const dialog = page.getByTestId('quick-open');
+  await expect(dialog.getByTestId('quick-open-input')).toHaveValue('> ');
+  await expect(dialog.getByTestId('quick-open-command:core:save-version')).toBeVisible();
+  await page.keyboard.type('pane beside');
+  const beside = dialog.getByTestId('quick-open-command:core:beside');
+  await expect(beside).toHaveAttribute('aria-selected', 'true');
+  await expect(beside).toContainText(/⌘'|Ctrl\+'/);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('pane')).toHaveCount(2);
+
+  // ⌘P, then `>`: the same; a component's command among them (the Outline's panel).
+  await page.keyboard.press(`${MOD}+P`);
+  await page.keyboard.type('>outline');
+  await expect(dialog.locator('[data-testid^="quick-open-command:"]').first()).toContainText('Outline');
+  await page.keyboard.press('Escape');
+});

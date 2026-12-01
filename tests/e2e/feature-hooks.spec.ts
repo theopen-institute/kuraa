@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
+import { showView } from './sidebar.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
@@ -52,7 +53,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await expect(page.getByTestId('feature-panel-marks-marks')).toBeVisible();
 
   // A navigation view, in the sidebar beside the file tree; its item in ＋, a command done anywhere.
-  await page.getByTestId('sidebar-view:marks:marked').click();
+  await showView(page, 'marks:marked');
   await expect(page.getByTestId(`example-view:${path}`)).toHaveText(`Hooks ${id}`);
   // ＋ makes a document at once (0097); its menu, with what views add, is ▾ beside it (0156), as ＋ right-clicked below.
   await expect(page.getByTestId('new-menu-more')).toHaveAttribute('aria-expanded', 'false');

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Go to a file (⌘P, 0157): a field, and the files its letters match (match.ts), the best first, each by its title or
-// name, with where it is; the letters matched marked. ↑ and ↓ choose one, Enter or a click opens it. The dialog is
-// the core's (a panel placed as one): Escape or a click outside closes it.
+// name, with where it is; the letters matched marked. ↑ and ↓ choose one, Enter or a click opens it. After `>` (or
+// opened by ⇧⌘P), the commands there are now, by name, with their keys (0192): Enter or a click does one. The dialog
+// is the core's (a panel placed as one): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { FeaturePanelContext, NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type FeaturePanelContext, type NavigationFile, type OpenIn, type PaletteCommand } from '@kuraa/feature-kit/client';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
-import { find, parts } from './match.js';
+import { asked } from './ask.js';
+import { find, findCommands, parts } from './match.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
@@ -17,27 +19,63 @@ const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
 const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files()));
+/** Asked for its commands (⇧⌘P): `>` typed, ready for a name. */
+/**
+ * The cursor at the end of what is typed: a frame later, after the core's dialog has focused the field as it opens
+ * (choosing all of what is in it).
+ */
+const toEnd = () => requestAnimationFrame(() => field.value?.setSelectionRange(query.value.length, query.value.length));
+function takeAsked() {
+  if (!asked.commands) return false;
+  asked.commands = false;
+  query.value = '> ';
+  commands.value = props.ctx.commandList();
+  return true;
+}
+// Asked for (as it opens, or again): the field ready; what is in it chosen to type over, but for the commands (`>`
+// kept, the cursor after it, so what is typed is a command's name).
 const stopAsk = props.ctx.onAsk(() => {
+  takeAsked();
   field.value?.focus();
-  field.value?.select();
+  if (query.value.startsWith('>')) toEnd();
+  else field.value?.select();
 });
-onMounted(() => field.value?.focus());
+onMounted(() => {
+  takeAsked();
+  field.value?.focus();
+  if (query.value.startsWith('>')) toEnd();
+});
 onBeforeUnmount(() => {
   stopFiles?.();
   stopAsk();
 });
 
-const listed = computed(() => find(files.value, query.value));
-watch(listed, () => (chosen.value = 0));
+/** After `>`: the commands there are (asked for as it is typed, so they are those of now). */
+const commanding = computed(() => query.value.startsWith('>'));
+const commands = shallowRef<PaletteCommand[]>([]);
+watch(commanding, (on) => {
+  if (on) commands.value = props.ctx.commandList();
+}, { immediate: true });
+const listed = computed(() => (commanding.value ? [] : find(files.value, query.value)));
+const listedCommands = computed(() => (commanding.value ? findCommands(commands.value, query.value.slice(1)) : []));
+const count = computed(() => (commanding.value ? listedCommands.value.length : listed.value.length));
+watch([listed, listedCommands], () => (chosen.value = 0));
 const iconOf = (path: string) => props.ctx.typeOf(path)?.icon?.(path);
 
-function open(path: string) {
+/** A file opened (0192): in place of what is shown; with ⌘ (a click or Enter) in a tab of its own, with ⌥ beside. */
+function open(path: string, how: OpenIn = 'here') {
   props.ctx.closePanel('open');
-  props.ctx.openFile(path);
+  props.ctx.openFile(path, undefined, { in: how });
+}
+
+/** A command done: the dialog closed first, so what it opens or asks for is not under it. */
+function run(c: PaletteCommand) {
+  props.ctx.closePanel('open');
+  c.run();
 }
 
 function move(by: 1 | -1) {
-  const n = listed.value.length;
+  const n = count.value;
   if (!n) return;
   chosen.value = (chosen.value + by + n) % n;
   void nextTick(() => list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
@@ -47,8 +85,13 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'ArrowDown') move(1);
   else if (e.key === 'ArrowUp') move(-1);
   else if (e.key === 'Enter') {
-    const f = listed.value[chosen.value];
-    if (f) open(f.path);
+    if (commanding.value) {
+      const c = listedCommands.value[chosen.value];
+      if (c) run(c.command);
+    } else {
+      const f = listed.value[chosen.value];
+      if (f) open(f.path, openIn(e));
+    }
   } else return;
   e.preventDefault();
 }
@@ -63,8 +106,8 @@ function onKey(e: KeyboardEvent) {
       role="combobox"
       aria-expanded="true"
       aria-controls="quick-open-list"
-      :aria-activedescendant="listed.length ? `quick-open-${chosen}` : undefined"
-      :aria-label="S.field"
+      :aria-activedescendant="count ? `quick-open-${chosen}` : undefined"
+      :aria-label="commanding ? S.commandsField : S.field"
       :placeholder="S.placeholder"
       spellcheck="false"
       autocomplete="off"
@@ -81,14 +124,31 @@ function onKey(e: KeyboardEvent) {
         :class="{ chosen: i === chosen }"
         :data-testid="`quick-open-item:${f.path}`"
         @mousemove="chosen = i"
-        @click="open(f.path)"
+        @click="open(f.path, openIn($event))"
       >
         <FileIcon :icon="iconOf(f.path)" />
         <span class="quick-open-shown"><template v-for="(p, k) in parts(f.shown, f.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
         <span class="quick-open-where muted"><template v-for="(p, k) in parts(f.where, f.whereAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
       </li>
     </ol>
-    <p v-else class="quick-open-empty muted" data-testid="quick-open-empty">{{ query.trim() ? S.nothing(query.trim()) : S.noFiles }}</p>
+    <ol v-else-if="listedCommands.length" id="quick-open-list" ref="list" class="quick-open-list quick-open-commands" role="listbox" :aria-label="S.commands">
+      <li
+        v-for="(c, i) in listedCommands"
+        :id="`quick-open-${i}`"
+        :key="c.command.id"
+        role="option"
+        :aria-selected="i === chosen"
+        :class="{ chosen: i === chosen }"
+        :data-testid="`quick-open-command:${c.command.id}`"
+        @mousemove="chosen = i"
+        @click="run(c.command)"
+      >
+        <span class="quick-open-shown"><template v-for="(p, k) in parts(c.command.label, c.shownAt)" :key="k"><mark v-if="p.matched">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+        <span class="quick-open-where muted">{{ c.command.group }}</span>
+        <kbd v-if="c.command.keys" class="quick-open-keys muted">{{ ctx.keyLabel(c.command.keys) }}</kbd>
+      </li>
+    </ol>
+    <p v-else class="quick-open-empty muted" data-testid="quick-open-empty">{{ commanding ? S.noCommand(query.slice(1).trim()) : query.trim() ? S.nothing(query.trim()) : S.noFiles }}</p>
   </div>
 </template>
 
@@ -104,4 +164,7 @@ function onKey(e: KeyboardEvent) {
 .quick-open-where { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-list mark { background: none; color: inherit; font-weight: 700; }
 .quick-open-empty { margin: 0; padding: 4px 16px 16px; font-size: 13px; }
+/* The commands (0192): the name, whose it is, its keys at the right. */
+.quick-open-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
+.quick-open-keys { font: inherit; font-size: 12px; white-space: nowrap; }
 </style>

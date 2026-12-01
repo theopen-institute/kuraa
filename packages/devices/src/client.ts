@@ -1,5 +1,5 @@
 // The Devices view's client half (0181, the Devices view): a navigation view
-// (0087) in the sidebar's strip (0176), with its own icon, and a page (0179) for
+// (0087), in the sidebar's workspaces' menu (0190), with its own icon, and a page (0179) for
 // a document of a device's library, opened in a tab of its own. It asks the
 // core's devices (`uses: ['devices']`), which are the person's own, paired with
 // their own account.

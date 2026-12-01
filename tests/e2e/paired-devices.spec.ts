@@ -16,6 +16,7 @@ import { originOf } from '../../packages/host/src/devices.js';
 import { lineText, pdfText } from '../../packages/host/src/pdf-text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
+import { showView } from './sidebar.js';
 
 const CODE = 'abcdefgh';
 const TOKEN = 'tablet-pairing-not-for-pages';
@@ -332,7 +333,7 @@ test('the Devices view in the strip: what was sent with its marks, a notebook br
   expect(SENT.length).toBeGreaterThan(0);
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
-  await page.getByTestId('sidebar-view:devices:devices').click();
+  await showView(page, 'devices:devices');
   const view = page.getByTestId('devices-view');
   const tablet = view.getByTestId('device:tablet');
   await expect(tablet.getByTestId('devices-account')).toHaveText('Paired with ana@example.org');
@@ -372,4 +373,33 @@ test('the Devices view in the strip: what was sent with its marks, a notebook br
   await library.getByTestId('devices-entry:A book of my own').locator('button').click();
   await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+});
+
+test('a notebook linked from the Devices view (0191): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+  await tablet.getByTestId('devices-link').click();
+  await expect(tablet.getByTestId('devices-brought')).toContainText(/Made field-notebook.*\.md\./);
+  await tablet.getByTestId('devices-open-brought').click();
+
+  // Opened: the notebook's text, read only, and above it what it is linked to.
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The bridge');
+  const banner = page.getByTestId('outside-link');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Field Notebook on your Tablet');
+  await expect(banner.getByTestId('outside-link-way')).toContainText('read only here');
+  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(editor).toHaveAttribute('contenteditable', 'false');
+  // The view says it is linked, and to which.
+  await expect(tablet.getByTestId('devices-linked')).toBeVisible();
+
+  // Unlinked: the banner gone, and it may be typed in, as the workspace's own.
+  await banner.getByTestId('outside-link-unlink').click();
+  await banner.getByTestId('outside-link-unlink-yes').click();
+  await expect(page.getByTestId('outside-link')).toHaveCount(0);
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await expect(tablet.getByTestId('devices-link')).toBeVisible();
 });

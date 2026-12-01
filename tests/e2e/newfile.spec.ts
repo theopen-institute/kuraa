@@ -185,12 +185,16 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await expect(row).toBeVisible();
   expect(existsSync(join(E2E.dir, folder, '.gitkeep'))).toBe(true);
   await expect(page.locator('[data-testid$="/.gitkeep"]')).toHaveCount(0);
+  // No buttons on a folder's row for a new file or folder: its menu has them.
   await row.hover();
-  await row.getByRole('button', { name: /^New file in/ }).click();
-  // In the folder, once something is written in it (0097).
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
-  await page.keyboard.type('Field day');
-  await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', new RegExp(`^${folder}/untitled-[a-z0-9]{5}\\.md$`));
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await row.click({ button: 'right' });
+  await expect(page.getByTestId('context:new-file')).toHaveText(`New file in ${folder.split('/')[1]}…`);
+  await page.getByTestId('context:new-file').click();
+  const dialog = page.getByTestId('new-file');
+  await dialog.locator('input[name="title"]').fill('Field day');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', `${folder}/field-day.md`);
 
   // ⌘, (Ctrl+, elsewhere) opens Settings, at the open document (decision 0065); Escape closes it.
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Comma' : 'Control+Comma');

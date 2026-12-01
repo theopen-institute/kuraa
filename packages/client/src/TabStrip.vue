@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// A pane's tabs (0178), along its top: each what it shows, by its title and its type's icon; the one shown marked, a
-// preview's title in italics. Clicked, it is shown; double-clicked, kept; its × or a middle click closes it; its
-// right-click menu has the rest. Dragged, a tab moves among these, to another pane's, or to a new pane at a side of
-// one (paneDrops.ts). ← and → go between them. At the right, the button that splits the pane.
+// A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its type's icon; the one shown
+// marked. Clicked, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
+// moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). ← and → go between them. At the
+// right, while there is one pane, the button that opens one beside.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { FileIcon as Icon } from '@kuraa/kernel';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -16,7 +16,6 @@ export interface ShownTab {
   /** Where it is: a file's path, a folder's. */
   where: string;
   icon?: Icon;
-  preview?: boolean;
 }
 
 const props = defineProps<{
@@ -26,13 +25,14 @@ const props = defineProps<{
   /** The active pane's. */
   active: boolean;
   drops: PaneDrops;
+  /** Whether a pane may be opened beside (there is one pane). */
+  beside: boolean;
 }>();
 const emit = defineEmits<{
   show: [tab: string];
-  keep: [tab: string];
   close: [tab: string];
   menu: [tab: string, at: { x: number; y: number }];
-  split: [down: boolean];
+  beside: [];
 }>();
 
 const strip = useTemplateRef<HTMLElement>('strip');
@@ -73,9 +73,6 @@ function onKey(e: KeyboardEvent, i: number) {
     e.preventDefault();
     emit('show', t.id);
     strip.value?.querySelector<HTMLElement>(`[data-tab="${t.id}"]`)?.focus();
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    emit('keep', props.tabs[i]!.id);
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     emit('close', props.tabs[i]!.id);
@@ -91,19 +88,18 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
 
 <template>
   <div :class="['tab-strip', { active }]" data-testid="tab-strip">
-    <div ref="strip" class="tab-strip-tabs" role="tablist" :aria-label="S.panes.tabs" @dblclick.self="emit('split', false)">
+    <div ref="strip" class="tab-strip-tabs" role="tablist" :aria-label="S.panes.tabs" @dblclick.self="beside && emit('beside')">
       <div
         v-for="(t, i) in tabs"
         :key="t.id"
         :data-tab="t.id"
-        :class="['tab', { shown: t.id === shown, preview: t.preview }]"
+        :class="['tab', { shown: t.id === shown }]"
         role="tab"
         :aria-selected="t.id === shown"
         :tabindex="t.id === shown ? 0 : -1"
-        :title="t.preview ? `${t.where}\n${S.panes.preview}` : t.where"
+        :title="t.where"
         :data-testid="`tab:${t.where}`"
         @click="emit('show', t.id)"
-        @dblclick="emit('keep', t.id)"
         @auxclick.prevent="(e) => e.button === 1 && emit('close', t.id)"
         @mousedown="(e) => e.button === 1 && e.preventDefault()"
         @contextmenu.prevent="(e) => emit('menu', t.id, { x: e.clientX, y: e.clientY })"
@@ -123,12 +119,13 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
       </div>
     </div>
     <button
+      v-if="beside"
       type="button"
       class="tab-strip-split"
-      :title="S.panes.split"
-      :aria-label="S.panes.splitRight"
-      data-testid="pane-split"
-      @click="(e) => emit('split', e.altKey)"
+      :title="S.panes.beside"
+      :aria-label="S.panes.openBeside"
+      data-testid="pane-beside"
+      @click="emit('beside')"
     ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /></svg></button>
   </div>
 </template>

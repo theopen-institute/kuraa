@@ -8,7 +8,7 @@
 // is one thing (0149: a document set) is drawn by its mark's icon, in place of
 // a folder's, and never opened here.
 import { computed, inject, type Directive } from 'vue';
-import type { FileMark, NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
+import type { FileMark, NavigationFile as TreeFile, OpenIn } from '@kuraa/feature-kit/client';
 import { shownName, TREE, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -19,8 +19,6 @@ const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 const FOLDER_OPEN = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h5.75v2', 'M1.5 12.5l2.25-5.5h11l-2.25 5.5z'] };
 /** New file and New folder, beside a folder: a page and a folder, each with a plus. */
-const NEW_FILE = { paths: ['M8.5 14.5H3.5v-13h5.5l3 3v4', 'M9 1.5v3h3', 'M12 10.5v4', 'M10 12.5h4'] };
-const NEW_FOLDER = { paths: ['M8.5 12.5h-7v-9h4.25l1.5 1.5h7.25v3.5', 'M12 9.5v5', 'M9.5 12h5'] };
 
 const props = defineProps<{ folder: Folder; depth: number }>();
 const t = inject(TREE)!;
@@ -65,7 +63,7 @@ const dropSide = (path: string) => (beside.value?.path === path ? `drop-${beside
 /** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
 /** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline; a set's list). */
-const clickFolder = (f: Folder) => (f.text?.type && !wholeMark(f) ? t.select(f.text.path) : t.openFolder(f.path));
+const clickFolder = (f: Folder, how: OpenIn = 'here') => (f.text?.type && !wholeMark(f) ? t.select(f.text.path, how) : t.openFolder(f.path, how));
 
 /**
  * An element attached to the drag as it is drawn (0161: Pragmatic drag and drop's), let go of as it goes: where a
@@ -111,7 +109,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
         class="tree-dir-row"
         :data-testid="`folder:${c.folder.path}`"
         @contextmenu="t.contextMenu($event, c.folder.path, 'folder')"
-        @click="t.click($event, c.folder.path, true, () => clickFolder(c.folder))"
+        @click="t.click($event, c.folder.path, true, (how) => clickFolder(c.folder, how))"
       >
         <span class="tree-row tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).
@@ -123,10 +121,6 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
             <svg v-if="markOf(c.folder.path).readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(markOf(c.folder.path).readers ?? '')" :data-testid="`readers:${c.folder.path + '/'}`"><title>{{ S.readers(markOf(c.folder.path).readers ?? '') }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
             <svg v-if="markOf(c.folder.path).writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(markOf(c.folder.path).writers ?? '')" :data-testid="`writers:${c.folder.path + '/'}`"><title>{{ S.writers(markOf(c.folder.path).writers ?? '') }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
           </template>
-        </span>
-        <span class="tree-actions">
-          <button type="button" tabindex="-1" :title="S.newFileIn(c.folder.name)" :aria-label="S.newFileIn(c.folder.name)" @click.stop="t.create(c.folder.path)"><FileIcon :icon="NEW_FILE" /></button>
-          <button v-if="!wholeMark(c.folder)" type="button" tabindex="-1" :title="S.newFolderIn(c.folder.name)" :aria-label="S.newFolderIn(c.folder.name)" @click.stop="t.newFolder(c.folder.path)"><FileIcon :icon="NEW_FOLDER" /></button>
         </span>
       </div>
       <ul v-if="!collapsed.has(c.folder.path) && !wholeMark(c.folder)" v-drag="folderSpace(c.folder)" role="group"><TreeFolder :folder="c.folder" :depth="depth + 1" /></ul>
@@ -145,7 +139,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
       v-drag="fileRow(c.file)"
       @focus.self="t.focused(c.file.path)"
       @contextmenu="t.contextMenu($event, c.file.path, 'file')"
-      @click="t.click($event, c.file.path, false, () => c.file.type && t.select(c.file.path))"
+      @click="t.click($event, c.file.path, false, (how) => c.file.type && t.select(c.file.path, how))"
       @mouseenter="c.file.type && t.prefetch(c.file.path)"
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"

@@ -57,7 +57,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { withComponents } from './component-packages.js';
+import { serveComponentFile, withComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -1030,6 +1030,8 @@ export class Hub {
       }
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
+      // Components' client halves (0196, step 6), the same for every workspace.
+      if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
       serveStaticFrom(this.o.staticDir, req, res);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;

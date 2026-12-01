@@ -1040,7 +1040,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.shown-file > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */
+.shown-file > .shown-file-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.shown-file > .shown-file-layer > * { pointer-events: auto; }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */

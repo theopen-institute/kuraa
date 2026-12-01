@@ -9,12 +9,14 @@
 // file found with its values for them. A PDF's lines (0213) are said by their page; PDFs still being read are counted.
 // Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
 // use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
-// after it. ↓ from the field reaches them first.
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
+// after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
+// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name.
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { narrowBy, suggest, type Suggestion } from './suggest.js';
+import { sameName, sameQuery, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeatureSearchContext }>();
@@ -54,6 +56,62 @@ const suggestions = computed<Suggestion[]>(() => (canSet && query.value.trim() &
 function take(sg: Suggestion) {
   props.ctx.field.set?.(sg.query, sg.caret);
 }
+/** The workspace's saved searches (0220), as last asked; read again when the host says they changed. */
+const saved = shallowRef<SavedSearch[]>([]);
+async function loadSaved() {
+  try {
+    saved.value = ((await props.ctx.request('GET', 'searches')) as unknown as { searches: SavedSearch[] }).searches;
+  } catch {
+    // Without them, none offered: searching is as it was.
+  }
+}
+void loadSaved();
+const stopMessage = props.ctx.onMessage((m) => {
+  if (m && typeof m === 'object' && !Array.isArray(m) && (m as { searches?: unknown }).searches) void loadSaved();
+});
+/** While nothing is typed: the saved searches, first. */
+const savedShown = computed(() => (!query.value.trim() ? saved.value : []));
+/** What is typed, saved already: under this name. */
+const savedNow = computed(() => saved.value.find((s) => sameQuery(s.query, query.value)) ?? null);
+/** The name being typed for what is typed, while it is being saved; null while it is not. */
+const naming = ref<string | null>(null);
+const nameInput = ref<HTMLInputElement | null>(null);
+/** A saved search the name typed would replace. */
+const replacing = computed(() => (naming.value?.trim() ? (saved.value.find((s) => sameName(s.name, naming.value!.trim()))?.name ?? null) : null));
+function startSaving() {
+  naming.value = query.value.trim().slice(0, 60);
+  void nextTick(() => {
+    nameInput.value?.focus();
+    nameInput.value?.select();
+  });
+}
+async function save() {
+  const name = naming.value?.trim();
+  if (!name) return;
+  try {
+    saved.value = ((await props.ctx.request('POST', 'searches', { save: { name, query: query.value.trim() } })) as unknown as { searches: SavedSearch[] }).searches;
+    naming.value = null;
+    error.value = null;
+  } catch (e) {
+    error.value = props.ctx.explain(e);
+  }
+}
+async function removeSaved(s: SavedSearch) {
+  try {
+    saved.value = ((await props.ctx.request('POST', 'searches', { remove: s.name })) as unknown as { searches: SavedSearch[] }).searches;
+  } catch (e) {
+    error.value = props.ctx.explain(e);
+  }
+}
+/** A saved search chosen: its query in the field, searched for there, to be changed or narrowed further. */
+function runSaved(s: SavedSearch) {
+  props.ctx.field.set?.(s.query);
+}
+/** A saved search as a list, in the main area (⌘: a tab of its own). */
+function showList(s: SavedSearch, e?: MouseEvent) {
+  props.ctx.showPage('saved', { query: s.query, title: s.name }, { in: e ? openIn(e) : 'here' });
+}
+
 /** Files whose every line is shown. */
 const open = reactive(new Set<string>());
 let asked = 0;
@@ -98,7 +156,10 @@ const later = () => {
 watch(query, later);
 // The field cleared (Escape, ×): Match case with it, as when the panel went with what was typed (it stays now: 0217).
 watch(query, (q) => {
-  if (!q.trim()) caseSensitive.value = false;
+  if (!q.trim()) {
+    caseSensitive.value = false;
+    naming.value = null;
+  }
 });
 watch(caseSensitive, () => void search());
 later();
@@ -107,6 +168,7 @@ const stopDown = props.ctx.field.onDown(() => root.value?.querySelector<HTMLButt
 onBeforeUnmount(() => {
   stopQuery();
   stopDown();
+  stopMessage();
   clearTimeout(timer);
 });
 
@@ -114,6 +176,8 @@ const words = computed(() => result.value?.mode === 'words');
 const conditions = computed(() => (words.value ? (result.value?.conditions ?? []) : []));
 /** Conditions alone, none with its value yet: nothing asked for. */
 const waiting = computed(() => !!conditions.value.length && conditions.value.every((c) => !c.value) && !result.value?.files.length);
+/** What is typed may be saved: by words (Match case is not a search to keep), once it has been searched for. */
+const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && words.value && !waiting.value);
 
 /** The next page of files found by words, after those listed. */
 async function more() {
@@ -165,6 +229,16 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 
 <template>
   <div ref="root" class="search-panel" data-testid="search-panel" @keydown.down="move($event, 1)" @keydown.up="move($event, -1)">
+    <section v-if="savedShown.length" class="search-suggest search-saved" :aria-label="S.saved" data-testid="search-saved">
+      <h3 class="muted">{{ S.saved }}</h3>
+      <ul>
+        <li v-for="s in savedShown" :key="s.name" class="search-saved-item" :data-testid="`search-saved:${s.name}`">
+          <button type="button" class="search-saved-run" :title="s.query" data-testid="search-saved-run" @click="runSaved(s)"><span class="search-saved-name">{{ s.name }}</span> <span class="muted search-suggest-label search-suggest-key">{{ s.query }}</span></button>
+          <button type="button" class="search-saved-action" :title="S.showListHint" :aria-label="S.showList" data-testid="search-saved-list" @click="showList(s, $event)">▤</button>
+          <button type="button" class="search-saved-action" :title="S.removeHint(s.name)" :aria-label="S.removeHint(s.name)" data-testid="search-saved-remove" @click="removeSaved(s)">×</button>
+        </li>
+      </ul>
+    </section>
     <section v-if="narrowing.length" class="search-suggest search-narrow" :aria-label="S.narrowBy" data-testid="search-narrow">
       <h3 class="muted">{{ S.narrowBy }}</h3>
       <ul>
@@ -187,8 +261,20 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       </p>
       <p v-else class="search-summary">{{ S.searching }}</p>
       <p v-if="result?.reading" class="search-summary search-reading" data-testid="search-reading">{{ S.reading(result.reading) }}</p>
-      <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
+      <span class="search-bar-tools">
+        <template v-if="canSave">
+          <span v-if="savedNow" class="search-saved-as" data-testid="search-saved-as">{{ S.savedAs(savedNow.name) }}</span>
+          <button v-else-if="naming === null" type="button" class="search-save" :title="S.saveHint" data-testid="search-save" @click="startSaving">{{ S.save }}</button>
+        </template>
+        <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
+      </span>
     </div>
+    <form v-if="naming !== null && query.trim()" class="search-save-form" data-testid="search-save-form" @submit.prevent="save">
+      <input ref="nameInput" v-model="naming" :aria-label="S.saveName" :placeholder="S.saveName" data-testid="search-save-name" @keydown.escape.stop.prevent="naming = null" @keydown.down.stop @keydown.up.stop>
+      <button type="submit" :disabled="!naming.trim()" data-testid="search-save-ok">{{ S.saveAs }}</button>
+      <button type="button" @click="naming = null">{{ S.cancel }}</button>
+      <p v-if="replacing" class="search-save-note muted" data-testid="search-save-replaces">{{ S.replaces(replacing) }}</p>
+    </form>
     <p v-if="conditions.length && query.trim()" class="search-where" data-testid="search-where">
       <span class="muted">{{ S.where }}</span>
       <span v-for="(c, i) in conditions" :key="i" class="search-condition" data-testid="search-condition">{{ S.condition(c.key, c.op, c.value, c.to, c.not) }}</span>
@@ -242,6 +328,21 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; padding: 6px 12px 0; font-size: 12px; }
 .search-condition { padding: 0 6px; border-radius: 9px; background: var(--accent-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .search-values { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; }
+/* Saved searches (0220): while nothing is typed, first; Save… beside Match case, its name asked below the bar. */
+.search-bar-tools { display: flex; align-items: baseline; gap: 10px; margin-left: auto; }
+.search-save { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; white-space: nowrap; }
+.search-save:hover { text-decoration: underline; }
+.search-saved-as { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14em; }
+.search-save-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.search-save-form input { flex: 1; min-width: 8em; font: inherit; padding: 2px 6px; }
+.search-save-form button { font-size: 12px; padding: 2px 8px; }
+.search-save-note { flex-basis: 100%; margin: 0; }
+.search-saved-item { display: flex; align-items: center; }
+.search-suggest .search-saved-run { flex: 1; min-width: 0; }
+.search-saved-name { font-weight: 600; white-space: nowrap; }
+.search-suggest .search-saved-action { width: auto; flex: none; padding: 3px 6px; color: var(--muted); visibility: hidden; }
+.search-saved-item:hover .search-saved-action, .search-saved-action:focus-visible { visibility: visible; }
+.search-suggest .search-saved-action:hover { color: var(--text); }
 /* Suggestions (0217): above what is found; while nothing is typed, what a search can be narrowed by. */
 .search-suggest { list-style: none; margin: 0; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .search-suggest ul { list-style: none; margin: 0; padding: 0; }

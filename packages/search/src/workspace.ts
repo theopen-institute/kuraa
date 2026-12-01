@@ -24,6 +24,8 @@ import { WordIndex } from './words.js';
 /** The files a search by words lists at a time (the best first), and the most lines of each (the best: the panel shows the first few). */
 export const PAGE = 30;
 export const MAX_FILE_LINES = 20;
+/** The most files a search shown as a list has (0220). */
+export const LIST_MAX = 1000;
 
 interface Entry {
   id: number;
@@ -294,9 +296,10 @@ export class WorkspaceIndex {
 
   /**
    * The documents with every word of a query (in any of its forms), best first, each with the lines it is found on: a
-   * page of them, after the first `from`.
+   * page of them, after the first `from`. As a list (`list`, 0220: a saved search shown as one): up to LIST_MAX of
+   * them, each with its title and values but no lines, its text read only where a phrase must be found in it.
    */
-  async search(q: string, from = 0): Promise<SearchResult> {
+  async search(q: string, from = 0, o: { list?: boolean } = {}): Promise<SearchResult> {
     await this.build();
     const sets = await this.sets();
     const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
@@ -339,6 +342,17 @@ export class WorkspaceIndex {
     }
     const files: SearchFile[] = [];
     let truncated = false;
+    const page = o.list ? LIST_MAX : PAGE;
+    // A list without phrases: what the index keeps of each file is enough.
+    if (o.list && !query.phrases.length) {
+      for (const h of hits.slice(0, page)) {
+        const path = this.paths.get(h.id)!;
+        const f = fact(path);
+        const values = shownValues(f, conditions, setOf(path, f));
+        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}) });
+      }
+      return { mode: 'words', files, truncated: hits.length > page, total, ...(conditions.length ? { conditions } : {}) };
+    }
     for (let i = 0; i < hits.length && !truncated; i += READ_AT_ONCE) {
       const batch = hits.slice(i, i + READ_AT_ONCE).map((h) => ({ h, path: this.paths.get(h.id)! }));
       const read = await Promise.all(batch.map(async (b) => ({ ...b, got: await textOf(this.ctx, b.path, this.rooms.has(b.path)) })));
@@ -357,7 +371,7 @@ export class WorkspaceIndex {
           skip--;
           continue;
         }
-        if (files.length >= PAGE) {
+        if (files.length >= page) {
           truncated = true;
           break;
         }
@@ -369,7 +383,7 @@ export class WorkspaceIndex {
         const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES, got.pages);
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
-        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole, ...(values.length ? { values } : {}) });
+        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines: o.list ? [] : lines, more: !o.list && (more || !whole), ...(values.length ? { values } : {}) });
       }
     }
     const reading = this.shownToRead.size;

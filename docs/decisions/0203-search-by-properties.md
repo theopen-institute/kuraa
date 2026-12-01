@@ -1,8 +1,9 @@
 # 0203 · Search by properties
 
-**Status: steps 1 and 2 built** (conditions on header fields, words, title, tags, folder and type; a set's types and
+**Status: built, all five steps** (conditions on header fields, words, title, tags, folder and type; a set's types and
 defaults; the conditions shown as read, and each file's values; then the history, and dates as periods). Steps 3 to 5
-below are proposed.
+were built in [0217](0217-search-suggests-properties.md), [0218](0218-search-properties-from-other-components.md) and
+[0220](0220-saved-searches.md).
 
 The owner: *"I would like to extend our current search interface to be able to target specific metadata properties
 like word count, date, tags, etc."* Offered conditions typed in the search field, sharing what a set's filters mean
@@ -115,4 +116,5 @@ round, or for its place or type, which are shown already. The hint while the fie
 4. ~~**An extension point of Search's**~~, built in [0218](0218-search-properties-from-other-components.md)
    (`search.properties`, 0146), so that other components add properties: annotation codes (`code:`) and comment counts
    (`comments:`) first; links to a document and citations still to come.
-5. **Saved searches**: a set across the whole workspace, from the same conditions.
+5. ~~**Saved searches**~~, built in [0220](0220-saved-searches.md): a set across the whole workspace, from the same
+   conditions (saved under a name in the workspace's `.kuraa-searches.yml`, shown as a list in the main area).

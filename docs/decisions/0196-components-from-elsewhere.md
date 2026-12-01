@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 13 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 14 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -882,6 +882,25 @@ rest (*"wait on spacing settings"*) until every component's styles were written 
 - **The proof**: the theme tests (the factors checked and refused out of bounds; the sweep's check; the scale's tokens
   each their number times their factor), and in the browser, an element styled from the scale following the editor's
   sliders (`themes.spec.ts`).
+
+**Step 14: a shared index of the workspace** (§7).
+
+- **The core's `workspace-index` service** (feature contract 2.14: `WORKSPACE_INDEX_SERVICE`, `WorkspaceIndexService`,
+  `IndexedDocument`; `workspace-index.ts`): each document of a type with a title this device holds, its title, the id
+  it carries (`kuraa-document-id`), its header's fields, its headings (level and words) and its links, each once and
+  each resolved to where it goes (a document by its id, a workspace path, or neither: the web); `linksTo(path)` the
+  documents linking to one by its path or its id. A document is read again only where its file changed (its size and
+  time) or, open in a room, its text there did; parsed by its own type, so any format whose document has headings and
+  links is indexed. Kept in this process's memory, never in the workspace; one reading at a time, shared by whoever
+  asks.
+- **The Links feature's Linked from** asks it (`uses: ['workspace-index']`), rather than read and parse every document
+  itself; on a core from before 2.14, it still does.
+- **Not yet**: the page's own (a page's components ask through their host halves); being told as an entry changes;
+  blocks that read the workspace (§8), which build on it; Search's properties and Sets', which read documents
+  themselves still.
+- **The proof** (`workspace-index.test.ts`): documents' titles, ids, fields, headings and links, each where it goes;
+  what links to a document by its path and by its id; a document read again as it changes, one gone let go; a
+  feature having the service as it opens.
 
 ## Answered by the owner
 

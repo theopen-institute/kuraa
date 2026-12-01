@@ -617,6 +617,39 @@ export interface LinkedDocumentsService {
 }
 
 /**
+ * The core's `workspace-index` service (0196 §7, step 14): the shared index of the workspace, each document's title,
+ * id, header fields, headings and links (out, each resolved to a workspace path or a document's id; and in), kept as
+ * its text changes (its file's, or its room's where it is open), so that no component parses every document for
+ * itself. Every document of a type with a title that this device holds, parsed by its own type. @since 2.14
+ */
+export const WORKSPACE_INDEX_SERVICE = 'workspace-index';
+
+/** A document as the workspace's index has it (WorkspaceIndexService). @since 2.14 */
+export interface IndexedDocument {
+  path: string;
+  /** Its title, as its type reads it; null where it has none. */
+  title: string | null;
+  /** The id it carries (`kuraa-document-id`, 0182), a link to it naming it by that; null where it carries none. */
+  id: string | null;
+  /** Its header's fields, as its type reads them. */
+  fields: { [field: string]: Json };
+  /** Its headings, in order: each one's level (1 the largest) and words. */
+  headings: { level: number; text: string }[];
+  /** What it links to, each once: the address as written, and where it goes, a document by its id or a workspace path (null where neither: the web). */
+  links: { href: string; id: string | null; path: string | null }[];
+}
+
+/** The core's `workspace-index` service (WORKSPACE_INDEX_SERVICE). @since 2.14 */
+export interface WorkspaceIndexService {
+  /** Every document indexed, as it is now. */
+  documents(): Promise<IndexedDocument[]>;
+  /** One document as it is now; null where it is not one indexed. */
+  document(path: string): Promise<IndexedDocument | null>;
+  /** The documents that link to one: by its path, or by the id it carries. */
+  linksTo(path: string): Promise<IndexedDocument[]>;
+}
+
+/**
  * A document type for a feature's own files (its companions, a codebook: `types`), each line a node, a round trip
  * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
  */

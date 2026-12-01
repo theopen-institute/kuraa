@@ -4,7 +4,7 @@
 // from an index kept as files change, or for exact text.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -295,6 +295,50 @@ describe('search', () => {
     expect(list.added![0]!.values.map((v) => v.value)).toContain('calm');
     expect(list.added![1]!.count).toBe(0);
   }, 20_000);
+
+  it('keeps saved searches in the workspace’s file, one saved or taken away at a time, committed (0220)', async () => {
+    const post = (body: object) => fetch(`${running.url}/api/features/search/searches`, { method: 'POST', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body, by: ADA }) });
+    type Saved = { searches: { name: string; query: string }[]; problem?: string };
+    const saved = async () => (await (await api('/api/features/search/searches')).json()) as Saved;
+    expect(await saved()).toEqual({ searches: [] });
+    expect((await post({ save: { name: 'Tides', query: 'tide  -in:elsewhere' } })).status).toBe(200);
+    expect((await post({ save: { name: 'Notes', query: 'type:md' } })).status).toBe(200);
+    expect((await saved()).searches).toEqual([{ name: 'Tides', query: 'tide  -in:elsewhere' }, { name: 'Notes', query: 'type:md' }]);
+    const file = () => readFileSync(join(dir, '.kuraa-searches.yml'), 'utf8');
+    expect(file()).toContain('name: Tides');
+    await expect.poll(() => git(dir, 'status', '--porcelain', '--', '.kuraa-searches.yml'), { timeout: 5000 }).toBe('');
+    // Credited to whoever saved it.
+    expect(git(dir, 'log', '-1', '--format=%(trailers:key=Co-authored-by,valueonly)', '--', '.kuraa-searches.yml')).toContain('Ada <ada@example.org>');
+    // Saved again under its name, in any case: in its place.
+    await post({ save: { name: 'tides', query: 'tide' } });
+    expect((await saved()).searches).toEqual([{ name: 'tides', query: 'tide' }, { name: 'Notes', query: 'type:md' }]);
+    await post({ remove: 'NOTES' });
+    expect((await saved()).searches).toEqual([{ name: 'tides', query: 'tide' }]);
+    // Nothing to save, or to take away.
+    expect((await post({ save: { name: 'x' } })).status).toBe(400);
+    // Taken away, the last: no file.
+    await post({ remove: 'tides' });
+    expect(existsSync(join(dir, '.kuraa-searches.yml'))).toBe(false);
+    // A file that is not saved searches: said, left as it is.
+    writeFileSync(join(dir, '.kuraa-searches.yml'), 'searches: [unclosed\n');
+    expect((await saved()).problem).toMatch(/not saved searches as it stands/);
+    expect((await post({ save: { name: 'A', query: 'a' } })).status).toBe(409);
+    expect(file()).toBe('searches: [unclosed\n');
+  });
+
+  it('lists what a search finds, many at once, with their values and no lines (0220)', async () => {
+    for (let i = 0; i < 40; i++) writeFileSync(join(dir, `n${String(i).padStart(2, '0')}.md`), `---\ntitle: Note ${i}\nstage: ${i % 2 ? 'odd' : 'even'}\n---\n\nShells ${i}.\n`);
+    const r = (await (await api(`/api/features/search/search?q=${encodeURIComponent('shells stage:even')}&list=1`)).json()) as SearchResult;
+    expect(r.files).toHaveLength(20);
+    expect(r.truncated).toBe(false);
+    expect(r.files.every((f) => f.lines.length === 0 && /^Note \d+$/.test(f.title ?? ''))).toBe(true);
+    expect(r.files[0]!.values).toEqual([{ key: 'stage', value: 'even' }]);
+    // Not a list: a page of them, with their lines.
+    const page = await search('shells');
+    expect(page.files).toHaveLength(30);
+    expect(page.files[0]!.lines.length).toBeGreaterThan(0);
+    expect(paths((await (await api(`/api/features/search/search?q=shells&list=1`)).json()) as SearchResult)).toHaveLength(40);
+  });
 
   it('finds what is being typed in an open document before it reaches the file', async () => {
     const { room } = (await (await api('/api/rooms?path=notes.md')).json()) as { room: string };

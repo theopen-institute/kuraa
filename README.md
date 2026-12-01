@@ -341,7 +341,9 @@ typed, and the text of PDFs, read in the background and kept on this device, a r
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](docs/decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
 ([0217](docs/decisions/0217-search-suggests-properties.md)), and by what other components add: an annotation's code
-(`code:harbour`), how many comments (`comments:>2`) ([0218](docs/decisions/0218-search-properties-from-other-components.md)); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+(`code:harbour`), how many comments (`comments:>2`) ([0218](docs/decisions/0218-search-properties-from-other-components.md));
+a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
+condition ([0220](docs/decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path

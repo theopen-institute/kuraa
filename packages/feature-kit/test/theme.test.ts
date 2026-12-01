@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, THEME_COLOURS, contrast, themeProblem, themeTokens } from '../src/theme.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontNames, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles, type ThemeSize } from '../src/theme.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -14,8 +14,10 @@ describe('themes', () => {
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, light[k]]))).toEqual(DEFAULT_COLOURS.light);
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, dark[k]]))).toEqual(DEFAULT_COLOURS.dark);
     expect({ font: light.font, serif: light.serif, mono: light.mono }).toEqual(DEFAULT_FONTS);
+    // Its sizes (0212): written with their units.
+    expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
     // Every colour the page has in its :root is one a theme may give.
-    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS)).sort()).toEqual([...THEME_COLOURS].sort());
+    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS) && !(k in DEFAULT_SIZES)).sort()).toEqual([...THEME_COLOURS].sort());
   });
 
   it('take the app’s own as legible, and one that changes some colours or fonts', () => {
@@ -45,5 +47,74 @@ describe('themes', () => {
     expect(themeProblem({ label: 'X', dark: { warn: '#3b2418' } })).toMatch(/its dark "warn" .* is too close to/);
     // A background changed alone, under the app's own text, is checked as well.
     expect(themeProblem({ label: 'X', dark: { bg: '#e8e6e1' } })).toMatch(/"text" \(#e8e6e1\) is too close to "bg"/);
+  });
+});
+
+describe('sizes (0212, theme 1.1)', () => {
+  it('take a document’s text size, line spacing and width, set with their units in either scheme', () => {
+    const theme = { label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8, 'doc-width': 38 } };
+    expect(themeProblem(theme)).toBeNull();
+    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': '21px', '--doc-leading': '1.8', '--doc-width': '38rem' });
+  });
+
+  it('refuse a size out of its bounds, not a number, or one the page does not have', () => {
+    expect(themeProblem({ label: 'X', sizes: { 'doc-text': 6 } })).toMatch(/"doc-text" is a number from 13 to 28 \(px\), not 6/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-leading': 9 } })).toMatch(/from 1\.2 to 2\.2, not 9/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-width': '40rem' } })).toMatch(/not "40rem"/);
+    expect(themeProblem({ label: 'X', sizes: { 'doc-text': null } })).toMatch(/not null/);
+    expect(themeProblem({ label: 'X', sizes: { radius: 4 } })).toMatch(/"radius" is not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: { constructor: 4 } })).toMatch(/not one of the page's sizes/);
+    expect(themeProblem({ label: 'X', sizes: [] })).toMatch(/sizes are an object/);
+  });
+});
+
+describe('font files (0212, theme 1.2)', () => {
+  const literata = { label: 'Literary', fonts: { serif: "Literata, 'Iowan Old Style', serif" }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2', weight: '200 900' }, { family: 'Literata', file: 'fonts/Literata-Italic.woff2', style: 'italic' as const }] };
+
+  it('take fonts a document’s fonts name, and name them as the page loads them', () => {
+    expect(themeProblem(literata)).toBeNull();
+    expect(themeTokens(literata, 'light')['--serif']).toBe(`"Kuraa Literata", 'Iowan Old Style', serif`);
+    expect(withFontFiles('Iowan Old Style, serif', literata.fontFiles)).toBe('Iowan Old Style, serif');
+    expect(fontNames(`"Fira Code", Menlo, monospace`)).toEqual(['Fira Code', 'Menlo', 'monospace']);
+    expect(isWoff2(new TextEncoder().encode('wOF2…'))).toBe(true);
+    expect(isWoff2(new TextEncoder().encode('wOFF…'))).toBe(false);
+  });
+
+  it('refuse one for the app’s own font, one no font names, or a name of the app’s own', () => {
+    expect(themeProblem({ label: 'X', fonts: { font: 'Literata, sans-serif', serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/may be a document's \(serif, mono\) but not the app's own \(font\)/);
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Georgia, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/brings "Literata" but its fonts do not name it/);
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa Literata, serif' } })).toMatch(/names a font beginning "Kuraa"/);
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa X, serif' }, fontFiles: [{ family: 'Kuraa X', file: 'l.woff2' }] })).toMatch(/beginning "Kuraa"/);
+  });
+
+  it('refuse a file not beside the theme, not WOFF2, or more than a theme may bring', () => {
+    const one = (file: object) => themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'l.woff2', ...file }] });
+    expect(one({ file: '../../etc/l.woff2' })).toMatch(/a \.woff2 file beside the theme/);
+    expect(one({ file: '/abs/l.woff2' })).toMatch(/beside the theme/);
+    expect(one({ file: 'https://example.org/l.woff2' })).toMatch(/beside the theme/);
+    expect(one({ file: 'l.ttf' })).toMatch(/beside the theme/);
+    expect(one({ weight: 'bold' })).toMatch(/weight .* 100 to 900/);
+    expect(one({ style: 'oblique' })).toMatch(/normal or italic/);
+    expect(one({ src: 'url(x)' })).toMatch(/not "src"/);
+    const many = Array.from({ length: 13 }, (_, i) => ({ family: 'Lit', file: `l${i}.woff2` }));
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: many })).toMatch(/at most 12/);
+  });
+});
+
+describe('legibility (0212)', () => {
+  it('lists every pair it compares, the app’s own all readable', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const checks = legibility({ label: 'X' }, scheme);
+      expect(checks).toHaveLength(16);
+      expect(checks.every((x) => x.ok)).toBe(true);
+    }
+  });
+
+  it('names a pair that is not, as themeProblem refuses it', () => {
+    const theme = { label: 'X', light: { muted: '#d0d0d0' } };
+    const bad = legibility(theme, 'light').filter((x) => !x.ok);
+    expect(bad.map((x) => `${x.fore}/${x.back}`)).toEqual(['muted/bg', 'muted/panel', 'muted/surface', 'muted/selected']);
+    expect(bad[0]!.least).toBe(4.5);
+    expect(themeProblem(theme)).toMatch(/"muted" \(#d0d0d0\) is too close to "bg"/);
   });
 });

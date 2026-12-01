@@ -1,0 +1,334 @@
+<script setup lang="ts">
+// The theme editor (0212): a theme's name, its colours for light and for dark, grouped as people think of them, and
+// its fonts by name; the app shown in it as it is made (ctx.preview), in the scheme being edited; whether every pair
+// the legibility check compares is readable, as it goes. Kept as one of the person's own (ctx.save, checked again by
+// the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
+import { strToU8, zipSync } from 'fflate';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import type { ThemeEditorContext } from '@kuraa/feature-kit/client';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isWoff2, legibility, themeProblem, withFontFiles, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { GROUPS, draftOf, fileName, fontFileOf, isColour, isFont, isSize, longHex, themeOf, themeText, withFamilyFirst } from './model.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: ThemeEditorContext }>();
+
+const draft = reactive(draftOf(props.ctx.start.theme));
+/** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
+const systemDark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const scheme = ref<'light' | 'dark'>(Object.keys(draft.dark).length && !Object.keys(draft.light).length ? 'dark' : Object.keys(draft.light).length && !Object.keys(draft.dark).length ? 'light' : systemDark ? 'dark' : 'light');
+
+const theme = computed(() => themeOf(draft));
+/** The bytes of the fonts it brings, in its fontFiles' order (0212, step 3): had from where its start is kept, or added here. */
+const fontBytes = shallowRef<ArrayBuffer[]>([]);
+const fontsMissing = ref(false);
+const fontsReady = ref(!draft.fontFiles.length);
+if (draft.fontFiles.length) {
+  props.ctx.start.fonts().then((bytes) => {
+    fontBytes.value = bytes;
+  }, () => {
+    // Not to be had here (a shared computer keeps none): shown, and kept, without them.
+    draft.fontFiles = [];
+    fontsMissing.value = true;
+  }).finally(() => (fontsReady.value = true));
+}
+watch([theme, scheme, fontBytes], () => props.ctx.preview(theme.value, scheme.value, fontBytes.value), { immediate: true });
+
+// ── Colours: each a picker and its value written out, as it is typed; what is not yet a colour kept here until it is.
+const typed = reactive<Record<string, string>>({});
+const key = (c: ThemeColour) => `${scheme.value}:${c}`;
+const valueOf = (c: ThemeColour) => draft[scheme.value][c];
+const shownOf = (c: ThemeColour) => valueOf(c) ?? DEFAULT_COLOURS[scheme.value][c];
+function setColour(c: ThemeColour, v: string) {
+  if (v) draft[scheme.value][c] = v.toLowerCase();
+  else delete draft[scheme.value][c];
+}
+function typedColour(c: ThemeColour, v: string) {
+  typed[key(c)] = v;
+  const t = v.trim();
+  if (!t || isColour(t)) setColour(c, t);
+}
+/** A colour picked (or '' for Kuraa's own): what was typed for it forgotten. */
+function pickColour(c: ThemeColour, v: string) {
+  setColour(c, v);
+  delete typed[key(c)];
+}
+const badColour = (c: ThemeColour) => typed[key(c)] !== undefined && typed[key(c)]!.trim() !== '' && !isColour(typed[key(c)]!.trim());
+function leftColour(c: ThemeColour) {
+  if (!badColour(c)) delete typed[key(c)];
+}
+
+// ── Fonts: by name, each shown in itself where it is a list of names.
+const fontShown = (f: ThemeFont) => {
+  const v = draft.fonts[f]?.trim();
+  return v && isFont(v) ? v : DEFAULT_FONTS[f];
+};
+function setFont(f: ThemeFont, v: string) {
+  if (v.trim()) draft.fonts[f] = v;
+  else delete draft.fonts[f];
+}
+
+// ── Fonts it brings (0212, step 3): for a document's text or its code, never the app's own; each added first in that
+// font's list, and checked as the core checks them.
+const fontProblem = ref<string | null>(null);
+const fontInput = ref<HTMLInputElement | null>(null);
+let addingTo: 'serif' | 'mono' = 'serif';
+const brought = (f: ThemeFont) => draft.fontFiles.map((file, n) => ({ file, n })).filter(({ file }) => fontNames(draft.fonts[f] ?? '').some((name) => name.toLowerCase() === file.family.toLowerCase()));
+function askFont(f: 'serif' | 'mono') {
+  addingTo = f;
+  fontProblem.value = null;
+  fontInput.value?.click();
+}
+async function fontChosen(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const chosen = [...(input.files ?? [])];
+  input.value = '';
+  for (const f of chosen) {
+    const bytes = await f.arrayBuffer();
+    const why = !isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) ? S.notWoff2
+      : bytes.byteLength > FONT_FILE_LIMITS.bytes ? S.tooLarge(FONT_FILE_LIMITS.bytes / 1e6)
+      : fontBytes.value.reduce((n, b) => n + b.byteLength, bytes.byteLength) > FONT_FILE_LIMITS.total ? S.tooMuch(FONT_FILE_LIMITS.total / 1e6)
+      : draft.fontFiles.length >= FONT_FILE_LIMITS.files ? S.tooMany(FONT_FILE_LIMITS.files) : null;
+    if (why) {
+      fontProblem.value = S.fontNotTaken(f.name, why);
+      continue;
+    }
+    const file = fontFileOf(f.name, draft.fontFiles.map((x) => x.file));
+    draft.fontFiles.push(file);
+    fontBytes.value = [...fontBytes.value, bytes];
+    draft.fonts[addingTo] = withFamilyFirst(draft.fonts[addingTo] ?? DEFAULT_FONTS[addingTo], file.family);
+  }
+}
+function removeFont(n: number) {
+  draft.fontFiles.splice(n, 1);
+  fontBytes.value = fontBytes.value.filter((_, i) => i !== n);
+}
+
+// ── Sizes (0212, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
+const sizeOf = (z: ThemeSize) => draft.sizes[z] ?? DEFAULT_SIZES[z];
+function setSize(z: ThemeSize, n: number | null) {
+  if (n === null || !isSize(z, n)) delete draft.sizes[z];
+  else draft.sizes[z] = n;
+}
+
+// ── Readable: every pair the check compares, in the scheme being edited.
+const checks = computed(() => legibility(theme.value, scheme.value));
+const colours = computed(() => coloursOf(theme.value, scheme.value));
+const unreadable = computed(() => checks.value.filter((x) => !x.ok));
+/** Why it cannot be kept (the core's check, the same any theme passes): null where it can. */
+const problem = computed(() => themeProblem(theme.value));
+const saveProblem = ref<string | null>(null);
+
+const saving = ref(false);
+async function save() {
+  saving.value = true;
+  try {
+    const r = await props.ctx.save(theme.value, fontBytes.value);
+    if ('problem' in r) {
+      saveProblem.value = S.notSaved(r.problem);
+      return;
+    }
+    props.ctx.done();
+  } finally {
+    saving.value = false;
+  }
+}
+
+/**
+ * Hand the theme to the browser to save (the desktop app asks where): its JSON, or where it brings fonts a .zip of it
+ * with them beside it, as Add a theme from a file… and a host's package take it.
+ */
+function saveFile() {
+  const t = theme.value;
+  const blob = t.fontFiles?.length
+    ? new Blob([zipSync({ 'theme.json': strToU8(themeText(t)), ...Object.fromEntries(t.fontFiles.map((f, n) => [f.file, new Uint8Array(fontBytes.value[n]!)])) }, { level: 0 })], { type: 'application/zip' })
+    : new Blob([themeText(t)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName(t, t.fontFiles?.length ? 'zip' : 'json');
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+</script>
+
+<template>
+  <div class="theme-editor" data-testid="theme-editor">
+    <div class="te-names">
+      <label class="te-field">
+        <span>{{ S.name }}</span>
+        <input v-model="draft.label" type="text" maxlength="60" data-testid="theme-editor-name" />
+      </label>
+      <label class="te-field">
+        <span>{{ S.about }}</span>
+        <input v-model="draft.description" type="text" maxlength="200" data-testid="theme-editor-description" />
+      </label>
+    </div>
+
+    <div class="te-scheme" role="radiogroup" :aria-label="S.scheme">
+      <span class="te-scheme-label">{{ S.scheme }}</span>
+      <button
+        v-for="s in (['light', 'dark'] as const)"
+        :key="s"
+        type="button"
+        role="radio"
+        :aria-checked="scheme === s"
+        :class="{ active: scheme === s }"
+        :data-testid="`theme-editor-scheme-${s}`"
+        @click="scheme = s"
+      >{{ S[s] }}</button>
+    </div>
+    <p class="menu-facts">{{ S.schemeAbout }}</p>
+
+    <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group te-group" :data-testid="`theme-editor-group-${g.id}`">
+      <legend>{{ S.groups[g.id] }}</legend>
+      <div v-for="c in g.colours" :key="c" class="te-colour" :data-testid="`theme-editor-colour-${c}`">
+        <span class="te-colour-name">{{ S.colours[c] }}</span>
+        <input
+          type="color"
+          :value="longHex(shownOf(c))"
+          :aria-label="S.colours[c]"
+          :data-testid="`theme-editor-pick-${c}`"
+          @input="pickColour(c, ($event.target as HTMLInputElement).value)"
+        />
+        <input
+          type="text"
+          class="te-hex"
+          :class="{ bad: badColour(c), given: !!valueOf(c) }"
+          :value="typed[key(c)] ?? valueOf(c) ?? ''"
+          :placeholder="DEFAULT_COLOURS[scheme][c]"
+          :title="badColour(c) ? S.notColour : valueOf(c) ? undefined : S.kuraas(DEFAULT_COLOURS[scheme][c])"
+          :aria-label="S.colours[c]"
+          :aria-invalid="badColour(c)"
+          spellcheck="false"
+          maxlength="7"
+          :data-testid="`theme-editor-hex-${c}`"
+          @input="typedColour(c, ($event.target as HTMLInputElement).value)"
+          @blur="leftColour(c)"
+        />
+        <button
+          type="button"
+          class="te-reset"
+          :disabled="!valueOf(c)"
+          :title="S.resetAbout(S.colours[c])"
+          :data-testid="`theme-editor-reset-${c}`"
+          @click="pickColour(c, '')"
+        >{{ S.reset }}</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="pref-group te-group" data-testid="theme-editor-fonts">
+      <legend>{{ S.fontsLegend }}</legend>
+      <p class="menu-facts">{{ S.fontsAbout }}</p>
+      <div v-for="f in THEME_FONTS" :key="f" class="te-font">
+        <label :for="`te-font-${f}`" class="te-colour-name">{{ S.fonts[f] }}</label>
+        <input
+          :id="`te-font-${f}`"
+          type="text"
+          :value="draft.fonts[f] ?? ''"
+          :placeholder="DEFAULT_FONTS[f]"
+          spellcheck="false"
+          maxlength="200"
+          :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
+          :data-testid="`theme-editor-font-${f}`"
+          @input="setFont(f, ($event.target as HTMLInputElement).value)"
+        />
+        <span class="te-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
+        <!-- Fonts it brings (0212, step 3): a document's text and its code alone. -->
+        <div v-if="f !== 'font'" class="te-brought" :data-testid="`theme-editor-brought-${f}`">
+          <span v-for="b in brought(f)" :key="b.file.file" class="te-brought-font">
+            {{ S.fontBrought(b.file.family, b.file.weight ?? '400', b.file.style === 'italic') }}
+            <button type="button" class="te-reset" :title="S.removeFontAbout(b.file.family)" :data-testid="`theme-editor-remove-font-${b.n}`" @click="removeFont(b.n)">{{ S.removeFont }}</button>
+          </span>
+          <button type="button" class="te-reset" :title="S.addFontAbout" :disabled="!fontsReady" :data-testid="`theme-editor-add-font-${f}`" @click="askFont(f)">{{ S.addFont }}</button>
+        </div>
+      </div>
+      <input ref="fontInput" type="file" accept=".woff2,font/woff2" multiple hidden data-testid="theme-editor-font-file" @change="fontChosen" />
+      <p v-if="fontProblem" class="te-warn" role="alert" data-testid="theme-editor-font-problem">{{ fontProblem }}</p>
+      <p v-if="fontsMissing" class="te-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
+    </fieldset>
+
+    <fieldset class="pref-group te-group" data-testid="theme-editor-sizes">
+      <legend>{{ S.sizesLegend }}</legend>
+      <p class="menu-facts">{{ S.sizesAbout }}</p>
+      <div v-for="(bounds, z) in THEME_SIZES" :key="z" class="te-size" :data-testid="`theme-editor-size-${z}`">
+        <label :for="`te-size-${z}`" class="te-colour-name">{{ S.sizes[z] }}</label>
+        <input
+          :id="`te-size-${z}`"
+          type="range"
+          :min="bounds.least"
+          :max="bounds.most"
+          :step="bounds.step"
+          :value="sizeOf(z)"
+          :data-testid="`theme-editor-range-${z}`"
+          @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
+        />
+        <output :for="`te-size-${z}`" :class="{ given: draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
+        <button
+          type="button"
+          class="te-reset"
+          :disabled="draft.sizes[z] === undefined"
+          :title="S.resetAbout(S.sizes[z])"
+          :data-testid="`theme-editor-reset-${z}`"
+          @click="setSize(z, null)"
+        >{{ S.reset }}</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
+      <legend>{{ S.readable }}</legend>
+      <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
+      <template v-else>
+        <p class="te-warn">{{ S.readableNot(unreadable.length) }}</p>
+        <ul class="te-pairs" data-testid="theme-editor-unreadable">
+          <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
+            <span class="te-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
+            {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
+          </li>
+        </ul>
+      </template>
+    </fieldset>
+
+    <p v-if="problem || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ saveProblem ?? S.notSaved(problem!) }}</p>
+    <div class="menu-actions">
+      <button type="button" class="primary" :disabled="!!problem || !fontsReady || saving" :title="S.saveAbout" data-testid="theme-editor-save" @click="save">{{ S.save }}</button>
+      <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveFile">{{ S.saveFile }}</button>
+      <button type="button" data-testid="theme-editor-cancel" @click="ctx.done()">{{ S.cancel }}</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.theme-editor { display: grid; gap: 10px; min-width: 0; }
+.te-names { display: grid; gap: 8px; }
+.te-field { display: grid; gap: 3px; font-size: 13px; }
+.te-field input { width: 100%; }
+.te-scheme { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.te-scheme-label { font-weight: 600; margin-right: 4px; }
+.te-group { gap: 4px; }
+.te-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-colour input[type='color'] { width: 34px; height: 24px; padding: 0 2px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; }
+.te-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: 2px 5px; }
+.te-hex:not(.given) { color: var(--muted); }
+.te-hex.bad { outline: 2px solid var(--warn); outline-offset: -1px; }
+.te-reset { font-size: 12px; padding: 1px 7px; }
+.te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 8px; align-items: center; font-size: 13px; }
+.te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
+.te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
+.te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
+.te-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.te-size output.given { color: var(--text); }
+.te-brought { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.te-brought-font { display: inline-flex; gap: 6px; align-items: center; }
+.te-sample { grid-column: 2; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-warn { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: 4px; font-weight: 600; margin-right: 6px; }
+@media (max-width: 420px) {
+  .te-colour { grid-template-columns: minmax(0, 1fr) 34px 11ch; }
+  .te-reset { display: none; }
+}
+</style>

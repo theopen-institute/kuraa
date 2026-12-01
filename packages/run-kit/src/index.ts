@@ -36,9 +36,17 @@
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';
 import type { Readable, Writable } from 'node:stream';
-import type { ChunkOutput } from '@kuraa/session/model';
 
-export type { ChunkOutput };
+/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
+export type ChunkOutput =
+  | { type: 'text'; text: string }
+  | { type: 'message'; text: string }
+  | { type: 'warning'; text: string }
+  | { type: 'error'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'image'; mime: string; data: string; width: number; height: number }
+  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
+
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
 export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';

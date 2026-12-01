@@ -465,6 +465,12 @@ export interface FeatureSession {
   close?(): void | Promise<void>;
 }
 
+/**
+ * A document type for a feature's own files (its companions, a codebook: `types`), each line a node, a round trip
+ * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
+ */
+export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+
 export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
   return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };
 }

@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 4 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 5 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -235,11 +235,13 @@ Each step is useful alone; later steps assume the earlier ones.
    run time with `--component`; Settings' tabs from what components contribute.
 4. **Themes**, the first declarative kind: values for the page's tokens, light and dark, checked;
    added by the owner for everyone or by a person for themselves.
-5. **A format as one package** with both halves, in a kit, versioned.
-6. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
+5. **Contracts built and publishable** (not yet published), the kernel's needed parts re-exported,
    the example feature built apart from the app from those builds alone.
-7. **Client halves loaded at run time**: the shared modules and import map (its hash allowed by the
-   page's `script-src`), served halves, the e2e test above.
+6. **Halves loaded at run time with what they share**: the page's shared modules and import map (its
+   hash allowed by the page's `script-src`), served client halves, the e2e test above; and the host's
+   own copies of the contracts and ProseMirror given to a component's host half, as the page gives its.
+7. **A format as one package** with both halves, in a kit, versioned (its editor module is a client
+   half: it waits for step 6).
 8. **The desktop app's Components folder** and **Add from a folder…**.
 9. **Closed lists opened**: renderers declare the formats they make (label, extension).
 10. **References and devices moved into their features**: sources and devices reached as services
@@ -342,6 +344,34 @@ Each step is useful alone; later steps assume the earlier ones.
 - **Not yet**: fonts a theme brings as files (only fonts by name, as the computer has them); a theme's choice
   kept with a person's other settings rather than in each browser; a Themes tab in Settings › Components (the
   host's themes are listed where they are chosen).
+
+**Step 5: the contracts built to be published** (`pnpm build:contracts`). The steps after 4 were put in a new order:
+a format's editor module is a client half, so formats (now step 7) wait for the page to load client halves (step 6),
+which waits for the contracts to be built.
+
+- **`@kuraa/feature-kit` 2.0.0, `@kuraa/run-kit` 1.0.0 and `@kuraa/editor-kit` 0.1.0 build to `dist/`**: their
+  JavaScript with tsup, each entry its own module; their declarations with TypeScript and rollup-plugin-dts
+  (`scripts/contract-types.mjs`), each entry one file. A kit's package version follows its contract's version
+  (editor-kit's waits for formats). `pnpm pack` makes each as it would be published: `dist/` alone, its exports
+  pointing there (`publishConfig`), depending on nothing that is not published. They stay `private` until
+  published (step 11).
+- **What they took from packages that are not published is built into them.** The kernel's types a component
+  names (`DocumentType`, `ParsedDocument`, `SourceMap`, `FileIcon`, a merge's sides and result…) are re-exported
+  by `@kuraa/feature-kit`, and their declarations taken in. The general text format's `createTextType` (a
+  document type for a feature's own files) is given by `@kuraa/feature-kit/host`, so a feature needs no format of
+  its own: the example feature now takes it from there. A chunk's output (`ChunkOutput`) is the run contract's,
+  defined in `@kuraa/run-kit`, which the session takes it from; the run contract no longer depends on the session.
+- **ProseMirror is a peer**: the page's and the host's, one copy, never built into a kit; `editor-kit` is a
+  dependency of `feature-kit`, published too.
+- **The proof** (`outside-component.test.ts`): the example feature's sources copied out of the repository, with
+  the one file its author adds (its host module's default export); typechecked against the contracts as
+  `pnpm pack` makes them and ProseMirror, nothing else, the contracts' own declarations checked as well; built with
+  esbuild, the contracts and ProseMirror left out; named to a host as a package with a manifest, turned on, its
+  route asked. Its first run found the kernel's declarations still imported by relative paths that are not in
+  the package, which tsup's own declaration build left in: hence the two stages.
+- **Not yet**: the host gives a component's host half nothing of its own; the test installs the contracts beside
+  the component, as its author would until then. The host's own copies, as the page's import map gives the
+  page's, are step 6, with it. `@kuraa/feature-ui` is not built yet: it is Vue, and the page's to share (step 6).
 
 ## Answered by the owner
 

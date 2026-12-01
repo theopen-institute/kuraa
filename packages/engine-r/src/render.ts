@@ -12,7 +12,7 @@
 // finds missing are the host's to add (it reads the log through the tool).
 import { mkdir, open as openFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { linksLuaFilter, type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
+import { drawingsLuaFilter, linksLuaFilter, type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
 import { RENDER_PREFIX, RENDER_SCRIPT } from './render-script.js';
 import { imageRecipe } from './recipe.js';
 import { layout } from './packages.js';
@@ -71,8 +71,12 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   }
   await Promise.all([ctx.files, ctx.scratch, where.lib, where.cache].map((d) => mkdir(d, { recursive: true })));
   await writeIfChanged(join(ctx.files, 'render.R'), RENDER_SCRIPT);
-  // Links the host resolved (0182: documents by their ids), as a Lua filter rmarkdown's pandoc runs.
-  const links = req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null;
+  // Links the host resolved (0182: documents by their ids), and blocks drawn by block renderers (0196, step 12), as a
+  // Lua filter rmarkdown's pandoc runs. Not drawings for a PDF made with LaTeX, which takes no SVG: those blocks are
+  // their text.
+  const drawings = req.drawings?.length && !(latex && !withoutLatex) ? drawingsLuaFilter(req.drawings) : null;
+  const filters = [req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null, drawings].filter((f): f is string => !!f);
+  const links = filters.length ? filters.join('\n') : null;
   if (links) await writeFile(join(ctx.files, 'links.lua'), links);
   const log = new Capped(MAX_LOG);
   let proc: SandboxProcess;
@@ -88,7 +92,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
         argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(req.input), req.format, view.scratch, (req.resources ?? []).map((r) => view.inside(r)).join(':'), links ? `${view.files}/links.lua` : '', (req.bibliography ?? []).map((b) => view.inside(b)).join(':')],
         // In scratch: pandoc writes beside where it runs, and the workspace is read-only.
         cwd: view.scratch,
-        env: { ...env, R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib) },
+        env: { ...env, R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib), KURAA_SCRATCH: view.scratch },
       }),
       log: ctx.log,
       status: ctx.status,

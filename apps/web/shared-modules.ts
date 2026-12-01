@@ -10,11 +10,10 @@
 // - each page gets the import map, first in its head, and the hash of the map in its policy's script-src, since
 //   only the app's own scripts run (an inline map is a script).
 import { createHash } from 'node:crypto';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
-import { build, type Plugin } from 'vite';
+import { build, normalizePath, type Plugin } from 'vite';
 
 /** The modules shared, by the name a component imports each by; `default` where it has a default export. */
 export const SHARED: { name: string; default?: true }[] = [
@@ -47,9 +46,12 @@ export const fileOf = (name: string) => `${name.replace(/^@/, '').replace(/[/.]/
 /** The import map: each shared module's file, relative to the page (built with `base: './'`). */
 export const importMap = () => JSON.stringify({ imports: Object.fromEntries(SHARED.map((s) => [s.name, `./shared/${fileOf(s.name)}`])) });
 
-/** The source files that are themselves shared modules: imported from within their package, still the shared one. */
+/**
+ * The source files that are themselves shared modules: imported from within their package, still the shared one. By
+ * their paths as the build gives them (with `/`, on Windows too).
+ */
 function entryFiles(root: string): Map<string, string> {
-  const pkg = (p: string) => resolve(root, '../../packages', p);
+  const pkg = (p: string) => normalizePath(resolve(root, '../../packages', p));
   return new Map([
     [pkg('feature-kit/src/index.ts'), '@kuraa/feature-kit'],
     [pkg('feature-kit/src/client.ts'), '@kuraa/feature-kit/client'],
@@ -62,82 +64,90 @@ function entryFiles(root: string): Map<string, string> {
   ]);
 }
 
+/** A shared module's entry, by its name: a module of the build's own, no file (`\0`: no other plugin takes it). */
+const ENTRY = '\0kuraa-shared:';
+
 /**
  * The shared modules, each built as its own module, every other shared one left out. Each is an entry of its own (a
- * file that exports all of it), its one import found from a package of the app's that depends on it.
+ * module that exports all of it), its one import found from a package of the app's that depends on it. The entries are
+ * named, not files: a file's path, as the build gives it, is not as it was written on Windows (`/` for `\`, and a
+ * folder's long name for its short one: RUNNER~1), so an entry looked up by it was not found there, and each shared
+ * module was built as only its own import, which the import map gives back to itself: an empty page.
  */
 async function buildShared(root: string, outDir: string, mode: string): Promise<void> {
   const files = entryFiles(root);
-  // Its real path, as the build gives importers (a Mac's temporary folder is reached by a link).
-  const entries = realpathSync(mkdtempSync(join(tmpdir(), 'kuraa-shared-')));
   const anchors = ['client/src/index.ts', 'session/src/index.ts'].map((p) => resolve(root, '../../packages', p));
-  /** Each entry's file, and the shared module it is. */
-  const entryOf = new Map<string, string>();
-  for (const s of SHARED) {
-    const file = join(entries, fileOf(s.name));
-    writeFileSync(file, `export * from ${JSON.stringify(s.name)};${s.default ? `\nexport { default } from ${JSON.stringify(s.name)};` : ''}\n`);
-    entryOf.set(file, s.name);
-  }
-  try {
-    await build({
-      configFile: false,
-      root,
-      // What a shared module loads (pdf.js's worker) found beside it in shared/, wherever the page is: as the app's build.
-      base: './',
-      mode,
-      logLevel: 'warn',
-      define: { 'process.env.NODE_ENV': JSON.stringify(mode === 'development' ? 'development' : 'production') },
-      plugins: [
-        vue(),
-        {
-          name: 'kuraa-shared-entries',
-          enforce: 'pre',
-          async resolveId(id, importer) {
-            const own = importer ? entryOf.get(importer) : undefined;
-            // An entry's own module: found as the app's packages find it.
-            if (own === id) {
-              for (const anchor of anchors) {
-                const r = await this.resolve(id, anchor, { skipSelf: true });
-                if (r) return r;
-              }
-              throw new Error(`The shared module ${id} is not found from the app's packages`);
+  const shared = new Map(SHARED.map((s) => [s.name, s]));
+  await build({
+    configFile: false,
+    root,
+    // What a shared module loads (pdf.js's worker) found beside it in shared/, wherever the page is: as the app's build.
+    base: './',
+    mode,
+    logLevel: 'warn',
+    define: { 'process.env.NODE_ENV': JSON.stringify(mode === 'development' ? 'development' : 'production') },
+    plugins: [
+      vue(),
+      {
+        name: 'kuraa-shared-entries',
+        enforce: 'pre',
+        async resolveId(id, importer) {
+          // An entry, by its name.
+          if (id.startsWith(ENTRY)) return id;
+          const own = importer?.startsWith(ENTRY) ? importer.slice(ENTRY.length) : undefined;
+          // An entry's own module: found as the app's packages find it.
+          if (own === id) {
+            for (const anchor of anchors) {
+              const r = await this.resolve(id, anchor, { skipSelf: true });
+              if (r) return r;
             }
-            // Any other shared module, imported by its name: the shared one.
-            if (NAMES.has(id)) return { id, external: true };
-            // One of a shared package's own files that is itself shared, imported from within it: the shared one too.
-            if (importer && id.startsWith('.')) {
-              const r = await this.resolve(id, importer, { skipSelf: true });
-              const name = r && files.get(r.id.split('?')[0]!);
-              if (name) return { id: name, external: true };
-            }
-            return null;
-          },
+            throw new Error(`The shared module ${id} is not found from the app's packages`);
+          }
+          // Any other shared module, imported by its name: the shared one.
+          if (NAMES.has(id)) return { id, external: true };
+          // One of a shared package's own files that is itself shared, imported from within it: the shared one too.
+          if (importer && id.startsWith('.')) {
+            const r = await this.resolve(id, importer, { skipSelf: true });
+            const name = r && files.get(normalizePath(r.id.split('?')[0]!));
+            if (name) return { id: name, external: true };
+          }
+          return null;
         },
-      ],
-      build: {
-        outDir: join(outDir, 'shared'),
-        emptyOutDir: true,
-        copyPublicDir: false,
-        // Not a library build, which would put pdf.js's worker (feature-ui's PdfView) into its module as a data: URL,
-        // a script the page's policy does not let run: a file of its own, as in the app's build.
-        assetsInlineLimit: 0,
-        // Their styles one file, which each page links (withImportMap).
-        cssCodeSplit: false,
-        rollupOptions: {
-          input: Object.fromEntries([...entryOf].map(([file, name]) => [fileOf(name).replace(/\.js$/, ''), file])),
-          // Each entry exports all its module does.
-          preserveEntrySignatures: 'strict',
-          output: {
-            format: 'es',
-            entryFileNames: '[name].js',
-            chunkFileNames: 'chunk-[hash].js',
-            assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.css')) ? 'shared.css' : '[name]-[hash][extname]'),
-          },
+        load(id) {
+          if (!id.startsWith(ENTRY)) return null;
+          const s = shared.get(id.slice(ENTRY.length))!;
+          return `export * from ${JSON.stringify(s.name)};${s.default ? `\nexport { default } from ${JSON.stringify(s.name)};` : ''}\n`;
         },
       },
-    });
-  } finally {
-    rmSync(entries, { recursive: true, force: true });
+    ],
+    build: {
+      outDir: join(outDir, 'shared'),
+      emptyOutDir: true,
+      copyPublicDir: false,
+      // Not a library build, which would put pdf.js's worker (feature-ui's PdfView) into its module as a data: URL,
+      // a script the page's policy does not let run: a file of its own, as in the app's build.
+      assetsInlineLimit: 0,
+      // Their styles one file, which each page links (withImportMap).
+      cssCodeSplit: false,
+      rollupOptions: {
+        input: Object.fromEntries(SHARED.map((s) => [fileOf(s.name).replace(/\.js$/, ''), `${ENTRY}${s.name}`])),
+        // Each entry exports all its module does.
+        preserveEntrySignatures: 'strict',
+        output: {
+          format: 'es',
+          entryFileNames: '[name].js',
+          chunkFileNames: 'chunk-[hash].js',
+          assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.css')) ? 'shared.css' : '[name]-[hash][extname]'),
+        },
+      },
+    },
+  });
+  // Each its module, not an import of itself (which the import map gives back to it: the page would be empty).
+  for (const { name } of SHARED) {
+    const text = readFileSync(join(outDir, 'shared', fileOf(name)), 'utf8');
+    if (new RegExp(`(?:from|import)\\s*\\(?\\s*["'\`]${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}["'\`]`).test(text)) {
+      throw new Error(`shared/${fileOf(name)} was built as an import of ${name} itself, not as its module`);
+    }
   }
 }
 

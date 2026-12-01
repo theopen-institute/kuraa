@@ -3,7 +3,7 @@
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, ParsedDocument, ShownText, SourceMap } from '@kuraa/kernel';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -70,8 +70,24 @@ export interface HostFeature {
    * `ctx.contributions(point)`.
    */
   provides?: ExtensionPoint[];
-  /** What it brings to other components' host points (0146): `contribute(point, …)`. Used only while both are on. */
+  /**
+   * What it brings to other components' host points (0146): `contribute(point, …)`, or, where what it gives reads the
+   * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
+   * for (0218, @since 2.12). Used only while both are on.
+   */
   contributes?: Contribution[];
+  /**
+   * The services it uses (0196 §5, step 10), by name: the core's (`workspace.edit`: `ctx.edit`; `references` and
+   * `devices`: the person's reference libraries and devices, as the run contract types them), or one another feature
+   * provides (`services`, named under that feature's id). It has each from `ctx.service(name)`, or `ctx.edit`, only
+   * if it says so here: what it asks of the host is in its definition, and Settings can say it. @since 2.11
+   */
+  uses?: string[];
+  /**
+   * Services it provides to other features' host halves, each named under its own id (`library.cite`): an object a
+   * feature that `uses` it has from `ctx.service(name)`, while both are on. @since 2.11
+   */
+  services?: { [name: string]: object };
   /**
    * The components it is nothing without (0146), by id: it is on only while
    * every one of them is (all the way down), and Settings says so. Building on
@@ -284,7 +300,9 @@ export interface FeatureContext {
   /**
    * A workspace file's text, if this device holds it and it is text (UTF-8,
    * not through a link); null otherwise. `maxBytes`: null for a file larger
-   * than this, which is then not read.
+   * than this, which is then not read. Null for a file shown as it is (0198:
+   * a PDF, never text to the app, even where its bytes are UTF-8): its text is
+   * `shownText`'s (0213).
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
@@ -293,6 +311,15 @@ export interface FeatureContext {
    * here (read its file).
    */
   live(path: string): Promise<string | null>;
+  /**
+   * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
+   * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
+   * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
+   * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,
+   * which may take a while (one file at a time), and kept there: asked again, it is quick.
+   * @since 2.6
+   */
+  shownText(path: string): Promise<ShownText | null>;
   /**
    * Write one of its own files (this host's person's own file beside a
    * document that exists, or one it declared), whole, or remove it (null):
@@ -391,6 +418,21 @@ export interface FeatureContext {
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**
+   * A service it `uses` (0196 §5, step 10), by its name: the core's, or one a feature on provides; null where there
+   * is none here now (the feature providing it off; the person's libraries and devices on a host that is not their
+   * own). Throws for one it does not say it uses. Its type is the contract's that defines it (run-kit's
+   * `ReferencesService` for `references`). @since 2.11
+   */
+  service<T extends object = object>(name: string): T | null;
+  /**
+   * Change any file of the workspace this host's person may change (0196, step 10: the bibliography a citation is
+   * put in), where `write` changes only its own: `change` gets its text (null where there is none) and returns the
+   * new text, or the same (or null) to leave it. Through its room where it is open, as an edit from outside it;
+   * committed with `message`, credited to `by`. Whether it changed. Only with `uses: ['workspace.edit']`. Not
+   * `.git`. @since 2.11
+   */
+  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by?: Person | null }): Promise<boolean>;
+  /**
    * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.
    */
@@ -412,7 +454,27 @@ export interface FeatureRequest {
 export interface FeatureResponse {
   status?: number;
   body?: Json;
+  /**
+   * A file in place of `body` (0196, step 10: a library's attachment, a document from a device): its bytes, or a
+   * stream of them, its media type, and the name it is saved by. Sent so that, opened alone, it runs nothing (as a
+   * rendered page is), whatever its type. @since 2.11
+   */
+  file?: FeatureFile;
 }
+
+/** A file a feature's route answers with (FeatureResponse.file). @since 2.11 */
+export interface FeatureFile {
+  data: Uint8Array | AsyncIterable<Uint8Array>;
+  /** Its media type (`application/pdf`). */
+  type: string;
+  /** The name it is saved by, if it has one. */
+  name?: string;
+  /** Its size in bytes, where it is known before it is sent. */
+  size?: number;
+}
+
+/** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). @since 2.11 */
+export const SERVICE_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
 export interface FeatureRoute {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -501,6 +563,8 @@ export interface FeatureSession {
  * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
  */
 export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
   return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };

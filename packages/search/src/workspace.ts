@@ -5,6 +5,9 @@
 // outside the app, a branch switched). Before each search, files added or gone are taken in (the list of files is
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
 // With each file, what it is searched by beside its words (0203): its facts (./properties.ts), kept with it.
+// Files shown as they are (0213: PDFs) are indexed by the text their format reads, which the host reads and keeps:
+// read one at a time, in the background, never waited for by a search, which finds what has been read so far and
+// says how many are still being read. A file found to have no text at all is not read again until it changes.
 import { createHash } from 'node:crypto';
 import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
@@ -12,19 +15,25 @@ import { proseWords } from '@kuraa/kernel';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';
-import { holds, needsHistory, plainFields, shownValues, takeConditions, type Facts } from './properties.js';
+import { addedList, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Facts, type PropertyList } from './properties.js';
+import { PROPERTIES, type PropertySource } from './contract.js';
+import { ADDED_KEY, builtIn, KINDS, type Condition, type PropertyKind } from './keys.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
 /** The files a search by words lists at a time (the best first), and the most lines of each (the best: the panel shows the first few). */
 export const PAGE = 30;
 export const MAX_FILE_LINES = 20;
+/** The most files a search shown as a list has (0220). */
+export const LIST_MAX = 1000;
 
 interface Entry {
   id: number;
   hash: string;
   lang: string | null;
   facts: Facts;
+  /** A file shown as it is, indexed by the text its format reads (0213). */
+  shown?: boolean;
 }
 
 /** What is kept between starts, under this name: its format changes whenever what is indexed, or how, changes. */
@@ -37,7 +46,7 @@ interface Kept {
   format: number;
   nextId: number;
   /** Each file: its path, id, text's hash and language, and its facts (0203). */
-  files: [string, number, string, string | null, Facts][];
+  files: [string, number, string, string | null, Facts, shown?: boolean][];
   index: AsPlainObject;
 }
 
@@ -47,6 +56,26 @@ const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.last
 
 /** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
+
+/** Another component is waited for this long for its properties' values (0218): then taken as saying nothing. */
+export const ADDED_WAIT_MS = 4000;
+
+/** A property another component adds (0218), as Search takes it. */
+interface Added extends AddedKey {
+  kind: PropertyKind;
+  about: string;
+  source: PropertySource;
+}
+
+/** A value as it is kept and compared: text, a number, true or false, or a list of text and numbers; else nothing. */
+function plainValue(v: unknown): Json | undefined {
+  if (typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return v;
+  if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' || (typeof x === 'number' && Number.isFinite(x))) as Json[];
+  return undefined;
+}
+
+/** A shown file's language is told from this many of its first characters (0213: a PDF may be long). */
+const SHOWN_SAMPLE = 20_000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
 const CHUNK = 4000;
@@ -96,6 +125,17 @@ function findWords(text: string, lang: string | null, terms: Map<string, number>
   return true;
 }
 
+/** The properties other components add that conditions ask after, with a value to compare (`code:` alone asks nothing yet). */
+function askedOf(conditions: readonly Condition[], added: ReadonlyMap<string, Added>): Added[] {
+  const out = new Set<Added>();
+  for (const c of conditions) {
+    if (!c.from || (!c.value && c.to === undefined)) continue;
+    const p = added.get(c.key === 'has' ? c.value : c.key);
+    if (p) out.add(p);
+  }
+  return [...out];
+}
+
 export class WorkspaceIndex {
   private words = new WordIndex();
   private readonly entries = new Map<string, Entry>();
@@ -111,6 +151,14 @@ export class WorkspaceIndex {
   /** Files that may have changed since they were indexed; or any of them may have (`everything`). */
   private readonly stale = new Set<string>();
   private everything = false;
+  /** Files that are not text, to be asked for the text their format reads (0213: PDFs), in the background. */
+  private readonly shownToRead = new Set<string>();
+  /** Whether those are being read now; which one, and whether it changed while it was. */
+  private readingShown: Promise<void> | null = null;
+  private shownNow: string | null = null;
+  private shownChanged = false;
+  /** Files with no text at all (not text, and no shown type's either), as they were last read: not read again until they change. */
+  private readonly noText = new Set<string>();
   /** Documents opened in rooms here (asked for their text as it is now, until they have none). */
   private readonly rooms = new Set<string>();
   private built = false;
@@ -136,8 +184,16 @@ export class WorkspaceIndex {
 
   /** Files that may have changed (all of them: `everything`). */
   changed(paths: readonly string[], everything = false): void {
-    for (const p of paths) this.stale.add(p);
-    if (everything) this.everything = true;
+    for (const p of paths) {
+      this.stale.add(p);
+      this.noText.delete(p);
+      if (p === this.shownNow) this.shownChanged = true;
+    }
+    if (everything) {
+      this.everything = true;
+      this.noText.clear();
+      if (this.shownNow) this.shownChanged = true;
+    }
     // A merge, a branch switched, git run outside the app: the history may be another.
     this.log = null;
   }
@@ -147,6 +203,11 @@ export class WorkspaceIndex {
     return this.serial(() => this.update());
   }
 
+  /** Whether a file shown as it is has been read, and is indexed by its text (0213): exact search reads only those. */
+  hasShown(path: string): boolean {
+    return this.entries.get(path)?.shown === true;
+  }
+
   /** Stop, keeping the index as it is. */
   async close(): Promise<void> {
     this.closed = true;
@@ -154,21 +215,103 @@ export class WorkspaceIndex {
     await this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`));
   }
 
+  /** What the workspace can be narrowed by (0217): its header fields and sets' properties, with the values in use; its folders and types. */
+  async properties(): Promise<PropertyList> {
+    await this.build();
+    const sets = await this.sets();
+    const list = propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
+    const added = this.added();
+    if (!added.size) return list;
+    const values = await this.addedValues([...added.values()], [...this.entries.keys()]);
+    return { ...list, added: addedList([...added.values()], values) };
+  }
+
+  /**
+   * The properties the components in use add (0218), by key: each as its component says, where its key is one (small
+   * letters, digits, dashes), not a built-in's, and not one added first by a component listed before it.
+   */
+  private added(): Map<string, Added> {
+    const out = new Map<string, Added>();
+    for (const { from, value } of this.ctx.contributions?.(PROPERTIES) ?? []) {
+      if (!value || !Array.isArray(value.properties) || typeof value.values !== 'function') continue;
+      for (const p of value.properties) {
+        const key = typeof p?.key === 'string' ? p.key : '';
+        const why = !ADDED_KEY.test(key) ? 'is not one (small letters, digits and dashes, from a letter)'
+          : builtIn(key) ? 'is a built-in’s'
+          : out.has(key) ? `is ${out.get(key)!.from}’s already`
+          : !KINDS.includes(p.kind) ? `has no kind Search knows (${KINDS.join(', ')})` : null;
+        if (why) {
+          this.refused(`${from}: its property ${JSON.stringify(key)} ${why}: passed over`);
+          continue;
+        }
+        out.set(key, { key, from, kind: p.kind, about: typeof p.about === 'string' ? p.about : '', source: value });
+      }
+    }
+    return out;
+  }
+
+  /** Said once: what was passed over of another component's properties. */
+  private readonly told = new Set<string>();
+  private refused(message: string): void {
+    if (this.told.has(message)) return;
+    this.told.add(message);
+    this.ctx.log(message);
+  }
+
+  /**
+   * The values other components give for their properties (0218), for these files: each component asked once, for its
+   * keys among these, not waited for beyond ADDED_WAIT_MS; what it gives taken as plain values, for its own keys and
+   * these files alone.
+   */
+  private async addedValues(props: readonly Added[], paths: readonly string[]): Promise<Map<string, { [key: string]: Json }>> {
+    const out = new Map<string, { [key: string]: Json }>();
+    const bySource = new Map<PropertySource, Added[]>();
+    for (const p of props) bySource.set(p.source, [...(bySource.get(p.source) ?? []), p]);
+    const wanted = new Set(paths);
+    await Promise.all([...bySource].map(async ([source, ps]) => {
+      const keys = ps.map((p) => p.key);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => {
+          this.ctx.log(`${ps[0]!.from}: its properties (${keys.join(', ')}) not given within ${ADDED_WAIT_MS / 1000} s: taken as nothing`);
+          resolve(undefined);
+        }, ADDED_WAIT_MS);
+      });
+      const got = await Promise.race([Promise.resolve(source.values(paths, keys)).catch(() => undefined), late]);
+      clearTimeout(timer);
+      if (!got || typeof got !== 'object') return;
+      for (const [path, values] of Object.entries(got)) {
+        if (!wanted.has(path) || !values || typeof values !== 'object' || Array.isArray(values)) continue;
+        for (const key of keys) {
+          const v = plainValue((values as { [key: string]: unknown })[key]);
+          if (v === undefined) continue;
+          const at = out.get(path) ?? {};
+          at[key] = v;
+          out.set(path, at);
+        }
+      }
+    }));
+    return out;
+  }
+
   /**
    * The documents with every word of a query (in any of its forms), best first, each with the lines it is found on: a
-   * page of them, after the first `from`.
+   * page of them, after the first `from`. As a list (`list`, 0220: a saved search shown as one): up to LIST_MAX of
+   * them, each with its title and values but no lines, its text read only where a phrase must be found in it.
    */
-  async search(q: string, from = 0): Promise<SearchResult> {
+  async search(q: string, from = 0, o: { list?: boolean } = {}): Promise<SearchResult> {
     await this.build();
     const sets = await this.sets();
     const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
-    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()));
+    const added = this.added();
+    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()), (key) => added.get(key.toLowerCase()) ?? null);
     const query = parseQuery(rest, [...this.langs.keys()]);
     const setOf = (path: string, facts: Facts) => (facts.fields ? (sets.get(folderOf(path)) ?? null) : null);
     const today = new Date();
     // Each file's history, where a condition is on it.
     let histories = needsHistory(conditions) ? await this.histories([...this.entries.keys()]) : null;
-    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null });
+    let addedValues: Map<string, { [key: string]: Json }> | null = null;
+    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null, added: addedValues?.get(path) ?? null });
     const kept = (id: number) => {
       const path = this.paths.get(id)!;
       const f = fact(path);
@@ -177,6 +320,9 @@ export class WorkspaceIndex {
     let hits = query.clauses.length
       ? this.words.search(query.clauses)
       : [...this.paths.keys()].sort((a, b) => this.paths.get(a)!.localeCompare(this.paths.get(b)!)).map((id) => ({ id, score: 0, matched: [] as Set<string>[] }));
+    // Other components' properties (0218), where a condition is on one: asked of them for the files found so far.
+    const asked = askedOf(conditions, added);
+    if (asked.length) addedValues = await this.addedValues(asked, hits.map((h) => this.paths.get(h.id)!));
     if (conditions.length) hits = hits.filter((h) => kept(h.id));
     // Conditions alone, every one still waiting for its value: nothing is asked for yet.
     const alone = !query.clauses.length && !query.phrases.length;
@@ -196,6 +342,17 @@ export class WorkspaceIndex {
     }
     const files: SearchFile[] = [];
     let truncated = false;
+    const page = o.list ? LIST_MAX : PAGE;
+    // A list without phrases: what the index keeps of each file is enough.
+    if (o.list && !query.phrases.length) {
+      for (const h of hits.slice(0, page)) {
+        const path = this.paths.get(h.id)!;
+        const f = fact(path);
+        const values = shownValues(f, conditions, setOf(path, f));
+        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}) });
+      }
+      return { mode: 'words', files, truncated: hits.length > page, total, ...(conditions.length ? { conditions } : {}) };
+    }
     for (let i = 0; i < hits.length && !truncated; i += READ_AT_ONCE) {
       const batch = hits.slice(i, i + READ_AT_ONCE).map((h) => ({ h, path: this.paths.get(h.id)! }));
       const read = await Promise.all(batch.map(async (b) => ({ ...b, got: await textOf(this.ctx, b.path, this.rooms.has(b.path)) })));
@@ -214,7 +371,7 @@ export class WorkspaceIndex {
           skip--;
           continue;
         }
-        if (files.length >= PAGE) {
+        if (files.length >= page) {
           truncated = true;
           break;
         }
@@ -223,13 +380,14 @@ export class WorkspaceIndex {
           for (const t of set) if (!terms.has(t)) terms.set(t, k);
         });
         const whole = terms.size ? findWords(got.text, this.entries.get(path)?.lang ?? null, terms, marks) : true;
-        const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES);
+        const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES, got.pages);
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
-        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole, ...(values.length ? { values } : {}) });
+        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines: o.list ? [] : lines, more: !o.list && (more || !whole), ...(values.length ? { values } : {}) });
       }
     }
-    return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}) };
+    const reading = this.shownToRead.size;
+    return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}), ...(reading ? { reading } : {}) };
   }
 
   /**
@@ -286,28 +444,71 @@ export class WorkspaceIndex {
     const paths = await searchable(this.ctx);
     const now = new Set(paths);
     for (const p of [...this.entries.keys()]) if (!now.has(p)) this.drop(p);
-    const toRead = paths.filter((p) => !this.built || this.everything || !this.entries.has(p) || this.stale.has(p) || this.rooms.has(p));
+    for (const p of [...this.noText]) if (!now.has(p)) this.noText.delete(p);
+    for (const p of [...this.shownToRead]) if (!now.has(p)) this.shownToRead.delete(p);
+    if (!this.built || this.everything) this.noText.clear();
+    const toRead = paths.filter((p) => !this.noText.has(p) && !this.shownToRead.has(p) && (!this.built || this.everything || !this.entries.has(p) || this.stale.has(p) || this.rooms.has(p)));
     this.stale.clear();
     this.everything = false;
     for (let i = 0; i < toRead.length && !this.closed; i += READ_AT_ONCE) {
       const read = await Promise.all(toRead.slice(i, i + READ_AT_ONCE).map(async (path) => {
         const room = this.rooms.has(path);
-        const got = await textOf(this.ctx, path, room);
+        // Not a shown file's text here: that may take a while, and is read in the background.
+        const got = await textOf(this.ctx, path, room, false);
         // A room that has gone: its file is what there is now.
         if (room && !got?.live) this.rooms.delete(path);
         return { path, got };
       }));
       for (const { path, got } of read) {
         if (got) await this.put(path, got.text);
-        else this.drop(path);
+        // Not text: perhaps a file shown as it is, with text its format reads (its entry, if it has one, kept till then).
+        else this.shownToRead.add(path);
       }
     }
     this.built = true;
-    if (this.unkept && !this.closed) {
-      clearTimeout(this.keepTimer);
-      this.keepTimer = setTimeout(() => void this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`)), KEEP_AFTER_MS);
-      this.keepTimer.unref?.();
+    if (this.shownToRead.size && !this.readingShown && !this.closed) {
+      this.readingShown = this.readShown().finally(() => {
+        this.readingShown = null;
+      });
     }
+    if (this.unkept && !this.closed) this.keepSoon();
+  }
+
+  /**
+   * Files that are not text read for the text their format reads (0213: PDFs), one at a time (the host reads one at a
+   * time anyway), each indexed as it comes; those with none dropped, and not read again until they change.
+   */
+  private async readShown(): Promise<void> {
+    while (this.shownToRead.size && !this.closed) {
+      const path = this.shownToRead.values().next().value!;
+      this.shownNow = path;
+      this.shownChanged = false;
+      const got = await this.ctx.shownText(path).catch((e: unknown) => {
+        this.ctx.log(`could not read the text of ${path}: ${(e as Error).message}`);
+        return null;
+      });
+      this.shownNow = null;
+      await this.serial(async () => {
+        // Changed while it was read: read again (its turn after the others). Gone meanwhile: nothing to index.
+        if (this.shownChanged && this.shownToRead.delete(path)) {
+          this.shownToRead.add(path);
+          return;
+        }
+        if (this.closed || !this.shownToRead.has(path)) return;
+        // Still to read until it is in the index: a search meanwhile (which runs beside this once the index is built)
+        // says so, and asks again, rather than taking an answer without it as whole.
+        try {
+          if (got) await this.put(path, got.text, true);
+          else {
+            this.drop(path);
+            this.noText.add(path);
+          }
+        } finally {
+          this.shownToRead.delete(path);
+        }
+      }).catch((e: unknown) => this.ctx.log(`could not index ${path}: ${(e as Error).message}`));
+    }
+    if (this.unkept && !this.closed) this.keepSoon();
   }
 
   /** The index as it was last kept, if it was kept in this format: every file is still read, and checked against it. */
@@ -318,8 +519,8 @@ export class WorkspaceIndex {
       const words = new WordIndex(kept.index);
       for (const [, , , lang] of kept.files) await loadStemmer(lang);
       this.words = words;
-      for (const [path, id, hash, lang, facts] of kept.files) {
-        this.entries.set(path, { id, hash, lang, facts });
+      for (const [path, id, hash, lang, facts, shown] of kept.files) {
+        this.entries.set(path, { id, hash, lang, facts, ...(shown ? { shown } : {}) });
         this.paths.set(id, path);
         this.count(lang, facts, 1);
       }
@@ -329,20 +530,27 @@ export class WorkspaceIndex {
     }
   }
 
+  /** The index kept a while from now (again from now, if that was asked already). */
+  private keepSoon(): void {
+    clearTimeout(this.keepTimer);
+    this.keepTimer = setTimeout(() => void this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`)), KEEP_AFTER_MS);
+    this.keepTimer.unref?.();
+  }
+
   /** The index kept, if it changed since it was last. */
   private async keep(): Promise<void> {
     if (!this.unkept) return;
     this.unkept = false;
-    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => [path, e.id, e.hash, e.lang, e.facts]), index: this.words.save() };
+    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => (e.shown ? [path, e.id, e.hash, e.lang, e.facts, true] : [path, e.id, e.hash, e.lang, e.facts])), index: this.words.save() };
     await this.ctx.store.set(KEPT, kept as unknown as Json);
   }
 
-  /** A file indexed with this text (if it is not already). */
-  private async put(path: string, text: string): Promise<void> {
+  /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0213). */
+  private async put(path: string, text: string, shown = false): Promise<void> {
     const hash = hashOf(text);
     const had = this.entries.get(path);
-    if (had?.hash === hash) return;
-    const lang = await this.languageOf(path, text, had?.lang ?? null);
+    if (had?.hash === hash && !!had.shown === shown) return;
+    const lang = await this.languageOf(path, text, had?.lang ?? null, shown);
     await loadStemmer(lang);
     const type = this.ctx.typeOf(path);
     const title = type?.title?.read(text) ?? '';
@@ -355,7 +563,7 @@ export class WorkspaceIndex {
     if (had) this.drop(path);
     const id = this.nextId++;
     this.words.add(id, body, head);
-    this.entries.set(path, { id, hash, lang, facts });
+    this.entries.set(path, { id, hash, lang, facts, ...(shown ? { shown } : {}) });
     this.paths.set(id, path);
     this.count(lang, facts, 1);
     this.unkept = true;
@@ -385,15 +593,16 @@ export class WorkspaceIndex {
   /**
    * A file's language: its header's (`lang`), else told from its words, for a document of prose (once: `told`, what
    * it was told to be before, is kept, so a document being typed is not told again at each word). Other files (code,
-   * data) have none: their words are indexed as they are.
+   * data) have none: their words are indexed as they are. A file shown as it is (`shown`, 0213: a PDF) is prose: told
+   * from its first words.
    */
-  private async languageOf(path: string, text: string, told: string | null): Promise<string | null> {
+  private async languageOf(path: string, text: string, told: string | null, shown = false): Promise<string | null> {
     const type = this.ctx.typeOf(path);
     const declared = declaredLanguage(type?.header?.read(text)?.lang);
     if (declared) return declared;
-    if (!type?.prose) return null;
+    if (!type?.prose && !shown) return null;
     if (told) return told;
     await loadDetector();
-    return detectLanguage(type.prose(text));
+    return detectLanguage(type?.prose ? type.prose(text) : text.slice(0, SHOWN_SAMPLE));
   }
 }

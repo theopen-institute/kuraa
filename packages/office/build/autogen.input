@@ -1,0 +1,9 @@
+--host=wasm32-local-emscripten
+--disable-gui
+--with-wasm-module=calc writer impress
+--with-package-format=emscripten
+--disable-debug
+--disable-crashdump
+--disable-cve-tests
+--without-java
+--without-junit

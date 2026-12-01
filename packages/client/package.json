@@ -20,6 +20,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
+    "@kuraa/blocks-mermaid": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",

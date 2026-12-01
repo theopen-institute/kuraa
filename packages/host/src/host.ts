@@ -6,13 +6,13 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownType } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
-import { HttpError } from './errors.js';
+import { HttpError, NotAllowed } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
@@ -21,6 +21,7 @@ import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { Drawings } from './drawings.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
@@ -33,7 +34,9 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
+import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
+import { ShownTexts } from './shown-text.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -354,10 +357,16 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
+  /** Shown types' services (0219), made with the run components. */
+  formatServices!: FormatServices;
+  /** Blocks' drawings, sent by pages and kept for renders (0196, step 12: drawings.ts). */
+  drawings!: Drawings;
   private watcher: TreeWatcher | null = null;
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
+  /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
+  readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null }>();
@@ -453,6 +462,8 @@ export class Host {
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
+    // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents).
+    this.formatServices = new FormatServices(this, components.formats);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -485,9 +496,11 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
     });
+    this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
       stateDir: join(await this.git.gitDir(), 'kuraa'),
+      drawings: this.drawings,
       runner: this.runner,
       flush: (path) => this.writeForRender(path),
       madeFrom: (path) => this.madeFrom(path),
@@ -594,6 +607,8 @@ export class Host {
     this.watcher?.close();
     // The pages let go of first: they come again to the host there next, and ask for the file list then.
     this.changes?.close();
+    // Office documents and the like save what they hold first (0219), committing as anything here does.
+    await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();
@@ -716,6 +731,17 @@ export class Host {
     const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
     if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
     return rel;
+  }
+
+  /**
+   * A file shown as it is (0198), as text, where its format reads one (0213): read by the format, bounded, and kept on
+   * this device (shown-text.ts). Null where a document type claims the file, no shown type does, or it has no text.
+   */
+  async shownText(path: string): Promise<ShownText | null> {
+    if (this.typeFor(path)) return null;
+    const type = shownTypeFor(this.shown, path);
+    if (!type?.text) return null;
+    return this.shownTexts.textOf(this.resolvePath(path), relative(this.dir, this.resolvePath(path)).split(sep).join('/'), type);
   }
 
   typeFor(path: string): DocumentType | undefined {
@@ -3197,6 +3223,44 @@ export class Host {
   }
 
   /**
+   * A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit). Where it is
+   * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
+   * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
+   */
+  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null }): Promise<boolean> {
+    const rel = this.relPath(path);
+    const why = unportablePath(rel);
+    if (why) throw new HttpError(400, why);
+    if (this.peers && !(await this.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
+    const abs = this.resolvePath(rel);
+    const coAuthors = o.by && o.by.email ? [o.by] : [];
+    if (existsSync(abs)) {
+      return this.serial(async () => {
+        await this.requireWritable();
+        const changed = await this.changeText(rel, (text) => change(text) ?? text);
+        if (changed) await this.commitPaths([rel], o.message, coAuthors);
+        return changed;
+      });
+    }
+    const text = change(null);
+    if (text === null) return false;
+    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
+    const space = this.peers ? await this.peers.spaceForNew(rel) : null;
+    return this.serial(async () => {
+      await this.requireWritable();
+      if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
+      await this.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.commitIntoSpace(space, [rel], o.message, coAuthors) : this.commitPaths([rel], o.message, coAuthors)));
+      return true;
+    });
+  }
+
+  /**
+   * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here
+   * now. Filled by what the core offers (the person's references and devices).
+   */
+  readonly coreServices = new Map<string, () => object | null>();
+
+  /**
    * The document a path belongs to, if it does: a feature's companion (0082,
    * `p01.md.annotations/@…`) or one of the document's own files (0109,
    * `p01.md.files/…`). Such files are shown, counted and compiled as part of
@@ -3671,6 +3735,11 @@ export class Host {
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
+      edit: (path, change, o) => this.editFile(path, change, o),
+      coreService: (name) => {
+        const make = this.coreServices.get(name);
+        return make ? make() : undefined;
+      },
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
@@ -3695,6 +3764,8 @@ export class Host {
         const rec = this.records.get(`${await this.git.branch()}:${p}`);
         return rec ? this.roomText(rec.room) : undefined;
       },
+      shownText: (p) => this.shownText(p),
+      isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       tell: (feature, message, path) => {
         const m: RoomMessage = { type: 'feature', feature, message, path };
         if (path) this.broadcastPath(path, m);

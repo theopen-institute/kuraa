@@ -6,6 +6,8 @@
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { constants, existsSync, lstatSync, statSync } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
@@ -26,10 +28,11 @@ import { deviceRoutes } from './device-routes.js';
 import { noteEditingRoutes, referenceLinkRoutes } from './reference-links.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
+import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
-import { ownerOf } from '@kuraa/feature-kit/host';
+import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 
@@ -39,6 +42,32 @@ const MAX_BODY = 64 * 1024 * 1024;
 export function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
+}
+
+/** A media type as a response names one: type/subtype, and parameters; anything else is sent as bytes. */
+const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}(?:\s*;\s*[a-z0-9-]+=[a-z0-9._-]+)*$/i;
+
+/**
+ * A file a feature's route answers with (0196, step 10): its bytes, or streamed. Sent so that, opened alone on the
+ * host's address, it runs nothing and reaches nothing, whatever its type says (as a rendered page is sent), and is
+ * never read as another type than it says.
+ */
+export async function sendFeatureFile(res: ServerResponse, status: number, file: FeatureFile): Promise<void> {
+  const type = MEDIA_TYPE.test(file.type) ? file.type : 'application/octet-stream';
+  const name = file.name?.replace(/[\u0000-\u001f\u007f/\\]/g, '').slice(0, 200);
+  res.writeHead(status, {
+    'content-type': type,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
+    ...(file.size !== undefined ? { 'content-length': file.size } : {}),
+    ...(name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+  });
+  if (file.data instanceof Uint8Array) {
+    res.end(file.data);
+    return;
+  }
+  await pipeline(Readable.from(file.data), res);
 }
 
 /**
@@ -1120,11 +1149,34 @@ const featureRoutes: Route[] = [
     // The feature's own body, opaque here, and who asked.
     const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
     const r = await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
+    if (r.file) return sendFeatureFile(res, r.status ?? 200, r.file);
     send(res, r.status ?? 200, r.body ?? null);
   })),
 ];
 
-const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
+// Shown types' services (0219: office documents, edited by LibreOffice here): their own routes, JSON or bytes.
+const FORMAT_ROUTE = new RegExp(`^/api/formats/${FEATURE_IN_PATH}/(.+)$`);
+const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(method, FORMAT_ROUTE, async ({ host, req, res, q, params }) => {
+  const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
+  // A long poll stops waiting when the page goes away.
+  const gone = new AbortController();
+  res.on('close', () => gone.abort());
+  const by = personOf(b?.by);
+  const r = await host.formatServices.route(params[0]!, method, params[1]!, q, b?.body, by ? { name: by.name, email: by.email } : null, gone.signal);
+  if (res.writableEnded || res.destroyed) return;
+  if (r.bytes) {
+    const shown = FormatServices.shown(r.type);
+    res.writeHead(r.status ?? 200, {
+      'content-type': shown ? r.type! : 'application/octet-stream',
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+      ...(shown ? {} : { 'content-disposition': 'attachment' }),
+    });
+    res.end(Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.byteLength));
+  } else send(res, r.status ?? 200, r.json ?? null);
+}));
+
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

@@ -115,10 +115,28 @@ export interface EditorReferences {
    * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
    * had focus (ms; 0 never), so the one last written in is asked; `where`, its document and its cursor's place, kept
    * as it closes, so a citation asked for once it is open again (0179: from an item's page) goes where the cursor was
-   * (`at`; `insert` says false where the document is not yet there to put it). Returns how to stop. Absent where
+   * (`at`; `insert` says false where the document is not yet there to put it). `quote`, where the editor writes
+   * quotations (0215), puts one there as `insert` puts a citation (@since 1.2). Returns how to stop. Absent where
    * nothing will ask (a component's own editor for a note).
    */
-  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }): () => void;
+  onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }, quote?: (q: Quotation, at?: number) => Promise<boolean>): () => void;
+}
+
+/**
+ * Words quoted from a source, with what to cite them by (0215: a passage of a PDF, Quote): put where the cursor is,
+ * as an editor that cites writes a quotation (Pandoc's Markdown: a short one in quotation marks, a long one a block
+ * quote, each with its citation and locator). Cited by an item of a library (`id`, its entry put in the bibliography
+ * as citing it from the Library does) or by an entry the workspace's bibliography has (`key`). @since 1.2
+ */
+export interface Quotation {
+  /** The words, as read from the source: lines ended where the source's lines ended, paragraphs by a blank line. */
+  text: string;
+  /** Where in the source, as a citation's locator says it: 'p. 12'. */
+  locator?: string;
+  /** An item of a library, cited as `cite` cites it. */
+  id?: string;
+  /** An entry's key in the workspace's bibliography. */
+  key?: string;
 }
 
 /**
@@ -266,10 +284,25 @@ export interface FormatViewContext {
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
   /**
+   * For a shown type the host has a service for (0219: office documents, edited by LibreOffice there): a request to
+   * the service's routes, /api/formats/<type>/<path>, as the person looking (what it commits is credited to them).
+   * Resolves with the host's answer whatever its status, for the view to say what went wrong; rejects only where the
+   * host cannot be reached, or `signal` stopped it.
+   */
+  request(method: 'GET' | 'POST', path: string, o?: { query?: Record<string, string | number>; body?: unknown; signal?: AbortSignal }): Promise<Response>;
+  /**
    * The view offers the places in the file (0202), once it can name them (a PDF: once its text is read), for
    * features to mark (annotations: highlights, comments). Called at most once.
    */
   offer(places: FilePlaces): void;
+  /**
+   * Where the view was when it was last left (0214: a PDF's page and zoom), as it said with `keep`: to put it back
+   * there, in this tab, as a document's tab is put back where it was (0192). Absent the first time, or where its tab
+   * keeps none. JSON, the view's own shape: one it does not know is passed over. @since 1.2
+   */
+  place?: unknown;
+  /** Say where it is now, as JSON (as it is scrolled, zoomed), to be given back as `place`. Kept with its tab, in this browser. @since 1.2 */
+  keep?(place: unknown): void;
 }
 
 /**
@@ -298,8 +331,15 @@ export interface FilePlaces {
   mark(layer: string, marks: PassageMark[]): void;
   /** Be told when a mark is clicked: its layer and id, and where it is on the screen. Returns how to stop. */
   onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
-  /** Bring a place into view. */
-  reveal(offset: number): void;
+  /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
+  reveal(offset: number): void | Promise<void>;
+  /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. @since 1.2 */
+  markRect?(layer: string, id: string): DOMRect | null;
+  /**
+   * How the page a place is on is numbered in the file, where it says (a PDF's page labels: 'xii', '12'), for a
+   * citation's locator (0215); null where it says nothing, and the page's place in the file is all there is. @since 1.2
+   */
+  pageLabel?(offset: number): string | null;
 }
 
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
@@ -371,3 +411,6 @@ export type {
   MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
 } from '@kuraa/kernel';
 export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
+
+// Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

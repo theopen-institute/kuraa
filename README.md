@@ -197,7 +197,9 @@ a `.kuraa-compile.yml` in each folder ([0093](docs/decisions/0093-order-and-comp
 OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
 of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
 section), its comments as comments on the words they were on, its tracked changes accepted
-([0199](docs/decisions/0199-word-comments-imported.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0199](docs/decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
+comments** saves a document as Word with its comments as Word's own, each on its words
+([0216](docs/decisions/0216-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
@@ -301,7 +303,12 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 ([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
-([decision 0212](docs/decisions/0212-highlights-and-comments-on-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
+([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the 💬 at its foot opens the Comments panel,
+which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
+([decision 0214](docs/decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
+words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
+passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
+kept in `.kuraa/sources.json` ([decision 0215](docs/decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
@@ -329,9 +336,14 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
+[0213](docs/decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
-[0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+[0203](docs/decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
+([0217](docs/decisions/0217-search-suggests-properties.md)), and by what other components add: an annotation's code
+(`code:harbour`), how many comments (`comments:>2`) ([0218](docs/decisions/0218-search-properties-from-other-components.md));
+a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
+condition ([0220](docs/decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
@@ -1113,7 +1125,8 @@ apps say as they say it.
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
-| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0212](docs/decisions/0212-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/format-pandoc/test/quotation.test.ts`, `packages/host/test/library-sources.test.ts`, `tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](docs/decisions/0215-quoting-a-pdf.md)) |
 | — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `packages/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |

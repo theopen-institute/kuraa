@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, FilePlaces, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, FileSelection, HelpItem, Quotation } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -17,7 +17,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 export * from './index.js';
 export * from './storage.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
-export type { FilePlaces, FileSelection, PassageMark } from '@kuraa/editor-kit';
+export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
 export interface ClientFeature {
   /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
@@ -34,7 +34,7 @@ export interface ClientFeature {
    * feature goes out of use.
    * @since 2.1
    */
-  shown?(ctx: FeatureShownContext): (() => void) | void;
+  shown?(ctx: FeatureShownContext): FeatureShown | (() => void) | void;
   /** Panels beside the document, its own or the workspace's. */
   panels?: FeaturePanel[];
   /**
@@ -235,9 +235,10 @@ export interface LayoutContext extends FeatureClientContext {
   /**
    * The workspace's search (0156), where a feature in use has one: what its
    * field says while empty, what it finds (a tooltip), and the keys that put
-   * the cursor in it. Null: no search to offer.
+   * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
+   * 0217: @since 2.9). Null: no search to offer.
    */
-  search(): { placeholder: string; hint?: string; keys?: string } | null;
+  search(): { placeholder: string; hint?: string; keys?: string; empty?: boolean } | null;
   /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
   mountSearch(element: HTMLElement, field: SearchField): () => void;
   /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
@@ -420,8 +421,8 @@ export interface NavigationContext extends FeatureClientContext {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
-/** The kinds of component Settings › Components has a tab for (0183). */
-export type ComponentKind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
+/** The kinds of component Settings › Components has a tab for (0183). `blocks`, block renderers (0196, step 12): @since 2.10 */
+export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
@@ -1080,6 +1081,12 @@ export interface ReferenceService {
    * citing failed.
    */
   citeInDocument(id: string): Promise<boolean>;
+  /**
+   * Quote words in the open document (the one last in focus) at its cursor, with their citation (0215: a passage of a
+   * PDF): by an item of a library (`id`, its entry put in the bibliography) or a key the workspace's bibliography has.
+   * Whether there was a document to quote it in; rejects, saying why, if citing failed. @since 2.7
+   */
+  quoteInDocument(q: Quotation): Promise<boolean>;
   /** An item's notes (0177, step 3), and whether the key may read notes there. */
   notes(item: string): Promise<{ notes: ReferenceNoteView[]; read: boolean }>;
   /** A library's notes on their own (no item's). */
@@ -1160,9 +1167,10 @@ export interface RenderService {
    * why, as a failed one. A folder (its path ending in `/`, the top level `/`)
    * is joined into one document by the feature that compiles folders (0093,
    * 0126: its FeatureSession.compileFolder), as `compile` asks: what that holds
-   * is that feature's to say.
+   * is that feature's to say. A document's Word render may put in comments, as
+   * Word's own, each on the words it quotes (0216; `o.comments` @since 2.8).
    */
-  render(path: string, format: RenderFormat, compile?: Json): Promise<RenderState>;
+  render(path: string, format: RenderFormat, compile?: Json, o?: { comments?: SentComment[] }): Promise<RenderState>;
   /** A document's latest output in a format. */
   output(path: string, format: RenderFormat): Promise<Blob>;
   /** The files a document's latest output was made from, as they were, in a zip (0081). */
@@ -1320,6 +1328,16 @@ export interface FeatureShownContext extends FeatureClientContext {
   layer: HTMLElement;
 }
 
+/**
+ * What a feature does in a file shown as it is, open (0215): what it offers for the passage selected, drawn by the
+ * core in one bar above the selection with every feature's (as a document's `selectionActions`), and how to stop.
+ * @since 2.7
+ */
+export interface FeatureShown {
+  selectionActions?(selection: FileSelection): FeatureMenuItem[];
+  stop?(): void;
+}
+
 /** What a feature does in one open document. */
 export interface FeatureEditor {
   /** ProseMirror plugins: decorations, keys. After the format's, before the client's generic ones. */
@@ -1449,6 +1467,12 @@ export interface FeaturePanel {
   label: string;
   /** About the open document (closed when none is open), or the workspace. */
   about: 'document' | 'workspace';
+  /**
+   * About the open document, and beside a file shown as it is too (0198: a PDF), whose path `path()` then gives: as
+   * the Comments panel lists a PDF's comments. Without it, a document's panel is closed while such a file is shown.
+   * @since 2.7
+   */
+  shown?: boolean;
   /** Keys that open it, as key bindings write them; the client binds them while the feature is on. */
   keys?: string;
   /**
@@ -1535,6 +1559,11 @@ export interface FeatureSearch {
   help?: string;
   /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
   mount(element: HTMLElement, ctx: FeatureSearchContext): () => void;
+  /**
+   * Drawn while nothing is typed too (what it can be narrowed by, say: 0217), not only once something is; unsaid,
+   * only once something is. A layout from before it draws it only once something is. @since 2.9
+   */
+  empty?: boolean;
 }
 
 /** The layout's search field, as the search sees it. */
@@ -1547,6 +1576,13 @@ export interface SearchField {
   focus(): void;
   /** Be told when ↓ is pressed in it: the results take the focus. Returns how to stop. */
   onDown(fn: () => void): () => void;
+  /**
+   * Put this in it in place of what is typed (a suggestion taken, 0217), the cursor at `caret` (its end, unsaid),
+   * and the cursor back in it. The field is the layout's: one from before 2.9 may not give it. @since 2.9
+   */
+  set?(query: string, caret?: number): void;
+  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.9 */
+  caret?(): number;
 }
 
 export interface FeatureSearchContext extends FeatureClientContext {

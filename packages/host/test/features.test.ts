@@ -11,7 +11,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa/session/testing';
-import { contribute, defineFeature, extensionPoint, FEATURE_API_MINOR, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
+import { contribute, contributeOpened, defineFeature, extensionPoint, FEATURE_API_MINOR, type FeatureContext, type FeatureEvents, type HostFeature } from '@kuraa/feature-kit/host';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa/feature-example';
 import { MARK_NOTES } from '@kuraa/feature-example/contract';
 import { searchFeature } from '@kuraa/search';
@@ -212,6 +212,42 @@ describe('features', () => {
     expect(JSON.parse(file('.kuraa/features.json')!)).toMatchObject({ 'acme.cloud': { on: true }, 'other-co.stars': { on: true } });
     // A point under another's id is still refused, publisher or not.
     expect(() => checkFeatures([{ ...stars, provides: [SHAPES] }])).toThrow(/provides acme\.cloud\.shapes, which is not under its own id/);
+  });
+
+  it('makes a contribution from its component\'s own context, once while it is open, anew once it opens again (0218)', async () => {
+    const LISTS = extensionPoint<{ files(): Promise<number> }>('lister.counts', 1);
+    const lister = defineFeature({
+      id: 'lister',
+      label: 'Lister',
+      provides: [LISTS],
+      open: (ctx) => ({
+        routes: [{ method: 'GET', path: 'counts', handle: async () => ({ body: { counts: await Promise.all(ctx.contributions(LISTS).map(async (c) => `${c.from}:${await c.value.files()}`)) } }) }],
+      }),
+    });
+    const contexts: unknown[] = [];
+    const counter = defineFeature({
+      id: 'counter',
+      label: 'Counter',
+      contributes: [contributeOpened(LISTS, (ctx: FeatureContext) => {
+        contexts.push(ctx);
+        return { files: async () => (await ctx.list()).length };
+      })],
+    });
+    await running.close();
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, lister, counter] });
+    await turn('lister', true);
+    expect((await json('/api/features/lister/counts')).body).toEqual({ counts: [] });
+    await turn('counter', true);
+    expect(((await json('/api/features/lister/counts')).body as { counts: string[] }).counts).toEqual([expect.stringMatching(/^counter:\d+$/)]);
+    await json('/api/features/lister/counts');
+    // Made once while it is open, from its own context.
+    expect(contexts).toHaveLength(1);
+    await turn('counter', false);
+    expect((await json('/api/features/lister/counts')).body).toEqual({ counts: [] });
+    await turn('counter', true);
+    await json('/api/features/lister/counts');
+    expect(contexts).toHaveLength(2);
+    expect(contexts[1]).not.toBe(contexts[0]);
   });
 
   it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0146)', async () => {

@@ -40,7 +40,7 @@ const NOT_HERE = 'Devices are paired with your own account, only on the computer
 const devices = (host: Host) => personDevices((m) => host.log(m));
 
 /** Comments to draw into what is sent (step 4), as the annotations feature gives them: bounded, as any request is. */
-const Comments = z.array(z.object({
+export const Comments = z.array(z.object({
   quote: z.object({ exact: z.string().min(1).max(20_000), prefix: z.string().max(200).optional(), suffix: z.string().max(200).optional() }).nullable(),
   by: z.string().max(200),
   text: z.string().max(20_000),

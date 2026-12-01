@@ -1,5 +1,9 @@
 # 0146 · Components' own extension points
 
+*Since [0218](0218-search-properties-from-other-components.md): a host half's contribution may be made from its own
+context, for each workspace it is open for (`contributeOpened`, feature contract 2.12), where what it gives reads the
+workspace as its component does.*
+
 **Status: steps 1 and 2 built** (the contract and its registry on both halves, Settings, `/contract`
 entries and their lint rule, the example's point; `files.rows`, with documents in documents,
 [0147](0147-documents-in-documents.md)). Step 3, comments following a split, waits: see its section. A component may offer **extension points** of its own, which other components

@@ -24,12 +24,13 @@ test('search finds words in every file and opens the file where they are', async
   const input = page.getByTestId('search-input');
   const panel = page.getByTestId('search-panel');
   await expect(input).toBeFocused();
-  // Search's view, in the files' place, ‹ beside its field back to them (0190); nothing typed, nothing found. Something
-  // typed: what is found.
+  // Search's view, in the files' place, ‹ beside its field back to them (0190); nothing typed, nothing found, but what a
+  // search can be narrowed by (0217). Something typed: what is found.
   await expect(page.getByTestId('sidebar-back')).toBeVisible();
   await expect(page.getByTestId('sidebar-search')).toHaveCount(0);
   await expect(page.getByTestId(`file:${doc}`)).toBeHidden();
-  await expect(panel).toHaveCount(0);
+  await expect(panel.getByTestId('search-narrow')).toBeVisible();
+  await expect(panel.getByTestId('search-results')).toHaveCount(0);
   await page.keyboard.type(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
   // The document by its title, the script by its name.
@@ -65,12 +66,12 @@ test('search finds words in every file and opens the file where they are', async
   // Escape: what was typed cleared.
   await input.press('Escape');
   await expect(input).toHaveValue('');
-  await expect(panel).toHaveCount(0);
+  await expect(panel.getByTestId('search-results')).toHaveCount(0);
   // × clears it too.
   await input.fill(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
   await page.getByTestId('search-clear').click();
-  await expect(panel).toHaveCount(0);
+  await expect(panel.getByTestId('search-results')).toHaveCount(0);
   await expect(input).toBeFocused();
 
   // The files again by ‹ (0190), as they were; Search again by the magnifier above them, what was typed kept, and what
@@ -147,4 +148,99 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId('search-condition').nth(1)).toHaveText(`not ${key}: final`);
   await input.fill(`${key}:`);
   await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
+});
+
+test('search suggests keys and the values in use, taken from the keyboard or by a click (0217)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const key = `phase${id}`;
+  const a = `runs/suggest-a-${id}.md`;
+  const b = `runs/suggest-b-${id}.md`;
+  for (const [path, phase] of [[a, 'First draft'], [b, 'Final draft']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Suggest ${phase} ${id}\n${key}: ${phase}\n---\n\nOtters${id} swim.\n` }) })).status).toBe(201);
+  }
+
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${a}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+  // Nothing typed: what a search can be narrowed by, the built-ins first.
+  const narrow = panel.getByTestId('search-narrow').getByTestId('search-suggestion');
+  await expect(narrow.first()).toContainText('words:');
+  await expect(narrow.filter({ hasText: `${key}:` })).toContainText('2 files');
+
+  // A key as it is typed: ↓ to it, Enter, and the field has it with its colon, the cursor after it.
+  const suggested = panel.getByTestId('search-suggestions').getByTestId('search-suggestion');
+  await input.fill(`otters${id} ${key.slice(0, -1)}`);
+  await expect(suggested).toHaveText([`${key}: 2 files`]);
+  await input.press('ArrowDown');
+  await expect(suggested.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveValue(`otters${id} ${key}:`);
+  await expect(input).toBeFocused();
+  // Its values, then: typed on from where the cursor is, one clicked.
+  // Each in one file: in the order of the alphabet.
+  await expect(suggested).toHaveText(['Final draft 1 file', 'First draft 1 file']);
+  await page.keyboard.type('fin');
+  await expect(suggested).toHaveText(['Final draft 1 file']);
+  await suggested.click();
+  await expect(input).toHaveValue(`otters${id} ${key}:"Final draft" `);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId(`search-file:${b}`)).toBeVisible();
+  await expect(panel.getByTestId('search-suggestions')).toHaveCount(0);
+});
+
+test('search saves a search under a name, offers it while nothing is typed, and shows it as a list (0220)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const key = `mood${id}`;
+  const path = (n: string) => `runs/saved-${n}-${id}.md`;
+  for (const [n, mood] of [['a', 'calm'], ['b', 'stormy'], ['c', 'calm']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: path(n), content: `---\ntitle: Saved ${n} ${id}\n${key}: ${mood}\n---\n\nGulls${id} cry.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${path('a')}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+  const query = `gulls${id} ${key}:calm`;
+  await input.fill(query);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+
+  // Saved under a name: said so.
+  await panel.getByTestId('search-save').click();
+  const name = panel.getByTestId('search-save-name');
+  await expect(name).toBeFocused();
+  await name.fill(`Calm ${id}`);
+  await name.press('Enter');
+  await expect(panel.getByTestId('search-saved-as')).toHaveText(`Saved as “Calm ${id}”`);
+
+  // Nothing typed: offered first; chosen, its query in the field and searched for.
+  await input.fill('');
+  const item = panel.getByTestId(`search-saved:Calm ${id}`);
+  await expect(item).toBeVisible();
+  await item.getByTestId('search-saved-run').click();
+  await expect(input).toHaveValue(query);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+
+  // As a list: every file found, its value for the condition, sorted by a heading; a row opens its file.
+  await input.fill('');
+  await item.hover();
+  await item.getByTestId('search-saved-list').click();
+  const list = page.getByTestId('saved-page');
+  await expect(list.getByTestId('saved-name')).toHaveText(`Calm ${id}`);
+  const rows = list.locator('[data-testid^="saved-row:"]');
+  await expect(rows).toHaveCount(2);
+  await expect(list.getByTestId(`saved-row:${path('a')}`).getByTestId(`saved-value:${key}`)).toHaveText('calm');
+  await list.getByTestId('saved-sort:title').click();
+  await expect(rows.first()).toHaveAttribute('data-testid', `saved-row:${path('a')}`);
+  await list.getByTestId('saved-sort:title').click();
+  await expect(rows.first()).toHaveAttribute('data-testid', `saved-row:${path('c')}`);
+  await list.getByTestId(`saved-row:${path('a')}`).getByTestId('saved-open').click();
+  await expect(page.getByTestId('editor')).toContainText(`Gulls${id} cry.`);
+
+  // Taken away.
+  await expect(item).toBeVisible();
+  await item.hover();
+  await item.getByTestId('search-saved-remove').click();
+  await expect(item).toHaveCount(0);
 });

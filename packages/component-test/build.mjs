@@ -10,7 +10,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { HOST_SHARED, NODE_BANNER } from '../../scripts/host-shared.mjs';
+import { NODE_BANNER, sharedExternal } from '../../scripts/host-shared.mjs';
 
 const HERE = import.meta.dirname;
 const ROOT = resolve(HERE, '../..');
@@ -22,7 +22,8 @@ mkdirSync(join(HERE, 'dist'), { recursive: true });
 const common = { absWorkingDir: HERE, bundle: true, platform: 'node', target: 'node24', format: 'esm', banner: { js: NODE_BANNER }, logLevel: 'warning' };
 // One module, not split: the host's modules start in the order they do from source (split into chunks, the links'
 // kinds registered themselves before the list they go in was there).
-await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...HOST_SHARED, ...NATIVE] });
+// What the host shares left out by exact name (a module of a shared package that is not itself shared, built in).
+await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: NATIVE, plugins: [sharedExternal] });
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));

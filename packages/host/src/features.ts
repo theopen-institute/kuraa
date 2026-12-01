@@ -19,9 +19,9 @@ import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
+import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
@@ -52,6 +52,10 @@ export interface FeaturePort {
   typeFor(path: string): DocumentType | undefined;
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   liveText(path: string): Promise<string | undefined>;
+  /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
+  isShown(path: string): boolean;
+  /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
+  shownText(path: string): Promise<ShownText | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
   /** Documents changed in their rooms here since their last commit, and by whom (0125). */
@@ -70,6 +74,14 @@ export interface FeaturePort {
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
+  /**
+   * A workspace file changed as its person may change it (0196, step 10: FeatureContext.edit): through its room where
+   * it is open, made where it is not there (in the space of who reads its folder), committed and credited; whether it
+   * changed. Refused (NotAllowed) where they may not.
+   */
+  edit(path: string, change: (text: string | null) => string | null, o: { message: string; by: Person | null }): Promise<boolean>;
+  /** One of the core's services (0196 §5) by its name: the service, null where it has none here now, undefined where the core has none of that name. */
+  coreService(name: string): object | null | undefined;
 }
 
 /** A file's name against a name a feature writes, where `*` is any characters but `/` (0090). */
@@ -96,6 +108,8 @@ const extensionIs = { error: ': its room\'s files need an extension (".json").' 
 const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 const requiresIs = { error: ": what it requires is a list of other features' ids." };
 const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
+const usesIs = { error: ': the services it uses are a list of names (lowercase words joined by dots or dashes: references, library.cite).' };
+const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
 export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
     error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
@@ -116,7 +130,11 @@ export const FeatureShape = z.looseObject({
   }, { error: roomNeeds }).optional(),
   requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
   workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
+  uses: z.array(z.string(usesIs).regex(SERVICE_NAME, usesIs), usesIs).optional(),
+  services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
 }, notFeature).superRefine((f, ctx) => {
+  // A service it provides is named under its own id (0196 §5), as its extension points are.
+  if (Object.keys(f.services ?? {}).some((n) => !n.startsWith(`${f.id}.`))) ctx.addIssue({ code: 'custom', message: servicesAre.error });
   if (f.workspaceFormat?.some((n) => !n.startsWith(`${f.id}:`))) ctx.addIssue({ code: 'custom', message: formatIs.error });
   if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
   if (f.requires?.includes(f.id)) ctx.addIssue({ code: 'custom', message: requiresIs.error });
@@ -223,6 +241,14 @@ export function featureStore(id: string, gitDir: () => Promise<string>): Feature
   };
 }
 
+/** A feature open for the workspace: its session, the bus it listens on, its context, and contributions made from it (contributeOpened). */
+interface OpenFeature {
+  session: FeatureSession;
+  bus: HookBus;
+  ctx: FeatureContext | null;
+  made: Map<(ctx: never) => unknown, unknown>;
+}
+
 export class HostFeatures {
   /** Every feature loaded, by id, on or off. */
   readonly loaded = new Map<string, HostFeature>();
@@ -231,7 +257,7 @@ export class HostFeatures {
   /** The companion suffixes .kuraa/companions.json records. */
   private recorded: string[] = [];
   /** Features open for the workspace, by id: each one's session, and what it listens to (told after things happen). */
-  private readonly open = new Map<string, { session: FeatureSession; bus: HookBus }>();
+  private readonly open = new Map<string, OpenFeature>();
   private closed = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
@@ -726,9 +752,10 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: HostFeature): void {
-    const entry = { session: {} as FeatureSession, bus: new HookBus() };
+    const entry: OpenFeature = { session: {} as FeatureSession, bus: new HookBus(), ctx: null, made: new Map() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     const ctx = this.contextFor(f, () => entry.bus);
+    entry.ctx = ctx;
     this.open.set(f.id, entry);
     try {
       const made = f.open?.(ctx) as unknown;
@@ -747,7 +774,7 @@ export class HostFeatures {
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
-  private failedToOpen(id: string, entry: { session: FeatureSession; bus: HookBus }, e: unknown): void {
+  private failedToOpen(id: string, entry: OpenFeature, e: unknown): void {
     this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
     if (this.open.get(id) !== entry) return;
     entry.bus = new HookBus();
@@ -802,6 +829,8 @@ export class HostFeatures {
       settings: () => this.settings(f.id),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
+        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
+        if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
         } catch {
@@ -809,6 +838,14 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
+      // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
+      shownText: async (path) => {
+        try {
+          return await this.port.shownText(path);
+        } catch {
+          return null;
+        }
+      },
       write: async (path, text, o) => {
         const mine = own(path);
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
@@ -906,8 +943,14 @@ export class HostFeatures {
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
       // Its own points' contributions, from the features on (0146), each guarded.
+      // One made from its component's own context (contributeOpened): once for as long as that is open here.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
+      }, (from, make) => {
+        const o = this.open.get(from);
+        if (!o?.ctx) return undefined;
+        if (!o.made.has(make)) o.made.set(make, make(o.ctx as never));
+        return o.made.get(make);
       }),
       onContributions: (fn) => {
         const set = this.contributionListeners.get(f.id) ?? new Set();
@@ -916,6 +959,22 @@ export class HostFeatures {
         return () => set.delete(fn);
       },
       folderText: (folder, names) => this.folderText(folder, names),
+      // Services (0196 §5, step 10): only those it says it uses; the core's, else a feature's on that provides it.
+      service: <T extends object>(name: string): T | null => {
+        if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+        const core = this.port.coreService(name);
+        if (core !== undefined) return core as T | null;
+        for (const x of this.loaded.values()) {
+          const s = x.services?.[name];
+          if (s && this.isOn(x.id)) return s as T;
+        }
+        return null;
+      },
+      edit: async (path, change, o) => {
+        if (!(f.uses ?? []).includes('workspace.edit')) throw new Error(`The feature ${f.id} changes ${path} without saying it changes the workspace's files (uses: ['workspace.edit']).`);
+        if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);
+        return this.port.edit(path, change, { message: o.message, by: o.by ?? null });
+      },
     };
   }
 

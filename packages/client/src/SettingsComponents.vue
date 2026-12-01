@@ -8,7 +8,7 @@ export type ComponentsTier = 'host' | 'workspace' | 'you';
 let lastTier: ComponentsTier | null = null;
 /** The kinds each tier decides about, in order. */
 const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
-  host: ['formats', 'features', 'engines', 'environments', 'tools'],
+  host: ['formats', 'blocks', 'features', 'engines', 'environments', 'tools'],
   workspace: ['features', 'syncs'],
   you: ['formats', 'features', 'references', 'devices'],
 };
@@ -55,6 +55,7 @@ import SyncsSection from './SyncsSection.vue';
 import ReferencesSection from './ReferencesSection.vue';
 import PairedDevicesSection from './PairedDevicesSection.vue';
 import { DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -209,6 +210,13 @@ const toolStatus = (t: ToolInfo) => {
 const formatRows = computed(() => components.value?.formats
   ?? view.value?.formats.map((x) => ({ ...x, description: '', extensions: [] as string[] }))
   ?? []);
+// ── Blocks (0196, step 12): the block renderers the page has, as components' are added to it.
+const blockRows = ref(blockRenderers().map((r) => ({ id: r.id, label: r.label, languages: [...r.languages] })));
+const stopBlocks = onBlockRenderers(() => {
+  blockRows.value = blockRenderers().map((r) => ({ id: r.id, label: r.label, languages: [...r.languages] }));
+});
+onBeforeUnmount(stopBlocks);
+
 function toggleEditor(id: string, on: boolean) {
   emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
 }
@@ -261,6 +269,7 @@ const kinds = computed(() => {
   const c = components.value;
   const all: [Kind, number][] = [
     ['formats', formatRows.value.length],
+    ['blocks', blockRows.value.length],
     ['features', featureRows.value.length + missingFeatures.value.length],
     ['engines', c?.engines.length ?? 0],
     ['environments', c?.environments.length ?? 0],
@@ -361,7 +370,7 @@ const L = S.components.levels;
 // formatting as you type.
 type Level = 'host' | 'workspace' | 'you' | 'editing';
 function columnsFor(kind: Kind): Level[] {
-  if (tier.value === 'host') return kind === 'formats' || kind === 'features' ? [] : ['host'];
+  if (tier.value === 'host') return kind === 'formats' || kind === 'blocks' || kind === 'features' ? [] : ['host'];
   if (tier.value === 'workspace') return ['workspace'];
   return kind === 'formats' ? ['editing'] : ['you'];
 }
@@ -506,6 +515,16 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                       @change="toggleEditor(t.id, checked($event))"
                     >
                     <span v-else class="component-none" :title="L.notHere">–</span>
+                  </td>
+                </tr>
+              </tbody>
+
+              <!-- Blocks (0196, step 12): the block renderers this page has, Kuraa's own and components', listed. -->
+              <tbody v-else-if="kind === 'blocks'">
+                <tr v-for="r in blockRows" :key="r.id" class="component-row" :data-testid="`component:block:${r.id}`">
+                  <td class="component-text">
+                    <span class="component-name">{{ r.label }}</span>
+                    <span class="component-about">{{ S.components.blockLanguages(r.languages) }}</span>
                   </td>
                 </tr>
               </tbody>

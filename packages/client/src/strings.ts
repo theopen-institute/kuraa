@@ -365,6 +365,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
+    addImagesMenu: (where: string) => `Add images${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -410,7 +411,7 @@ export const S = {
   },
 
   addFiles: {
-    notImages: (names: string[]) => `Only images are added by dropping them here, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },
 

@@ -1,8 +1,9 @@
 // Images as files of their own (0209): one in the workspace opens from the file
 // list and is shown (whole, at its own size, zoomed), never edited; images
 // dropped on the file list from the computer are asked about (0108) and added to
-// the folder they were dropped on, the first opened; a document's own image opens
-// from its bar.
+// the folder they were dropped on, the first opened, as are those chosen by a
+// folder's Add images…; a document's own image opens from its bar; one dragged
+// from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -175,5 +176,67 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   await expect(view.locator('.image-file-title')).toHaveText('chart.png');
   // Still the document's: not listed on its own.
   await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('images chosen by a folder’s Add images… are asked about, added there and opened', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `chosen-${tag}`;
+  write(`${folder}/index.txt`, 'Pictures go here\n');
+  const errors = await open(page);
+  const folderRow = page.getByTestId(`folder:${folder}`);
+  await expect(folderRow).toBeVisible({ timeout: 15_000 });
+
+  await folderRow.click({ button: 'right' });
+  await expect(page.getByTestId('context:add-images')).toHaveText(`Add images in ${folder}…`);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('context:add-images').click();
+  const picture = png(36, 24);
+  await (await chooser).setFiles([{ name: 'Harbour wall.png', mimeType: 'image/png', buffer: picture }]);
+  const dialog = page.getByTestId('add-images');
+  await expect(dialog.getByTestId('add-image')).toHaveCount(1);
+  await expect(dialog.getByTestId('add-image-alt')).toHaveCount(0);
+  await dialog.getByTestId('add-images-ok').click();
+  await expect(dialog).toHaveCount(0);
+
+  const path = `${folder}/Harbour wall.png`;
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await expect(page.getByTestId('shown-file').getByTestId('image-file-info')).toContainText('36 × 24 · PNG');
+  expect(readFileSync(join(E2E.dir, path)).equals(picture)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('an image dragged from the file list onto a document’s text with ⌥ held is shown there, written where it is', async ({ page, browserName }) => {
+  // Firefox's drag events do not say ⌥ is held (as Playwright drives it, at least): the drop is the pane's there.
+  test.skip(browserName === 'firefox', 'Firefox gives drag events no ⌥');
+  const tag = Date.now().toString(36);
+  const doc = `shared-${tag}/chapters/one.md`;
+  const image = `shared-${tag}/figures/Bay at night.png`;
+  write(image, png(48, 32));
+  write(doc, `---\ntitle: One ${tag}\n---\n\nThe bay at night\n`);
+  const errors = await open(page);
+
+  await page.getByTestId(`file:${doc}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const row = page.getByTestId(`file:${image}`);
+  const para = page.getByTestId('editor').locator('p', { hasText: 'The bay at night' });
+  await row.scrollIntoViewIfNeeded();
+  const a = (await row.boundingBox())!;
+  const b = (await para.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+  // Past the end of the line: the image goes at its end.
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+
+  // Shown in the document, which stays open (not the image opened in its place), and written relative to it.
+  const shown = page.getByTestId('editor').getByTestId('image');
+  await expect(shown.locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(shown.locator('img')).toHaveAttribute('alt', 'Bay at night');
+  await expect(page.getByTestId('shown-file')).toHaveCount(0);
+  await expect.poll(() => readFileSync(join(E2E.dir, doc), 'utf8'), { timeout: 10_000 }).toContain('The bay at night![Bay at night](<../figures/Bay at night.png>)');
   expect(errors).toEqual([]);
 });

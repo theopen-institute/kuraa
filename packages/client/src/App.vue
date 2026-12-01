@@ -1355,7 +1355,7 @@ let treeShown = 0;
 /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
 const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
 /**
- * Files dropped on the file list from the computer (0209): the images asked about as images pasted into a document
+ * Files dropped on the file list from the computer, or chosen by a folder's Add images… (0209): the images asked about as images pasted into a document
  * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
  * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
  * not an image is said, and left: Import brings in documents.
@@ -1382,6 +1382,21 @@ async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
   if (added[0]) select(added[0]);
   if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
   return added;
+}
+
+/** Images chosen in the system's dialog, from a folder's menu (Add images…): added to it as dropped ones are. */
+const imagesPicker = useTemplateRef<HTMLInputElement>('imagesPicker');
+let imagesFolder = '';
+function pickImages(folder: string) {
+  const input = imagesPicker.value;
+  if (!input) return;
+  imagesFolder = folder;
+  input.value = '';
+  input.click();
+}
+function imagesPicked() {
+  const files = [...(imagesPicker.value?.files ?? [])];
+  if (files.length) void addFiles(imagesFolder, files);
 }
 
 /** The panes as kept from before (0178), until the file list has said whether their files are still there. */
@@ -2544,11 +2559,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
+      @add-images="pickImages"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
+    <input ref="imagesPicker" type="file" accept="image/*" multiple hidden data-testid="add-images-file" @change="imagesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
 

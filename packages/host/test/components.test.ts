@@ -191,9 +191,9 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image']);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing runs here, and nothing is allowed it.
@@ -209,7 +209,7 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image', 'office']);
   });
 
   /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */
@@ -279,7 +279,7 @@ describe('sessions', () => {
     const messages: RoomMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map() },
+      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() },
       options: { engines: ['slow'], allowInstalls: true },
       broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
@@ -343,7 +343,7 @@ describe('whether the environment is there', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map() },
+      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() },
       options: { engines: ['e'] },
       broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     });

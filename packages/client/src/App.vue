@@ -1894,6 +1894,8 @@ function shownMountOf(p: string, t: ShownType, tab: string | null) {
         path: p,
         name: nameOf(p),
         file: (o) => host.rawFile(p, o?.signal),
+        // Its type's service in the host, if it has one (0219), asked as the person looking.
+        request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: person() }),
         // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
         ...(tab ? { place: tabPlaces.get(tab)?.shown, keep: (place: unknown) => keepPlace(tab, { shown: place }) } : {}),
         // Its places, once it names them: each feature in use that acts on such a file started on it.

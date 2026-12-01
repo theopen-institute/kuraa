@@ -191,7 +191,10 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
 function idsOf(item: Record<string, unknown>): string[] {
   if (isFormat(item)) return [item.type.id];
   if (!isRun(item)) return typeof item.id === 'string' ? [item.id] : [];
-  return RUN_KINDS.flatMap((k) => (Array.isArray(item[k]) ? (item[k] as unknown[]) : []).map((x) => (isObject(x) && typeof x.id === 'string' ? x.id : '')));
+  const ids = RUN_KINDS.flatMap((k) => (Array.isArray(item[k]) ? (item[k] as unknown[]) : []).map((x) => (isObject(x) && typeof x.id === 'string' ? x.id : '')));
+  // The formats its renderers describe (0196, step 9) are its publisher's too.
+  const described = (Array.isArray(item.renderers) ? (item.renderers as unknown[]) : []).flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
+  return [...ids, ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
 }
 
 /** A file a manifest names, in its package: not a path out of it. */

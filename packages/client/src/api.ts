@@ -276,7 +276,8 @@ export interface CommitInfo {
   kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/** A format by its id: Kuraa's own, or one a renderer on the host describes (0196, step 9). */
+export type RenderFormat = string;
 /** A document's latest render in one format (the host's renders.ts). */
 export interface RenderState {
   path: string;
@@ -296,6 +297,8 @@ export interface RenderState {
 export interface RenderInfo {
   /** Formats the document can be rendered to here; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9); absent from a host of an earlier release. */
+  described?: { id: RenderFormat; label: string; extension: string; mediaType: string }[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];

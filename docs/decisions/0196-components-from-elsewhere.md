@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 8 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 9 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -649,6 +649,27 @@ which waits for the contracts to be built.
   workspace; adding, refused and done, and removing; none when started without), and the browser's
   (`components-folder.spec.ts`: one that failed listed with why; one added through the page's folder picker, in use
   once the page has loaded again, its theme offered).
+
+**Step 9: the formats a document renders to, open to renderers.**
+
+- **A format is an id** (`RenderFormat`: a string), no longer one of four. Kuraa's own are `STANDARD_FORMATS`
+  (`html`, `docx`, `pdf`, `epub`), each with its name, its output's file extension and media type. **A renderer
+  describes any other it makes** (`describes`, on a renderer and on an engine's document renderer: a label, an
+  extension with its dot, a media type), its id its publisher's (`acme.slides`), checked with the component's other
+  ids. One described wrongly, or not described at all, is left out. The run contract is 1.2, the feature contract
+  2.2 (`RenderInfo.described`, `RenderFormatInfo`).
+- **The host** lists a document's formats Kuraa's own first, each described (`RenderInfo.described`), takes any
+  format's id in a request (a malformed one refused, 400), and says where nothing here renders the document to it
+  (422, *"This document cannot be rendered to acme.slides."*). An output is named with its format's extension
+  (`talk.slides.html`) and sent with its media type; any whose type is HTML, Kuraa's or a renderer's, is sent so that,
+  opened alone, it runs nothing (as Kuraa's HTML was).
+- **Preview** names each format as the host describes it, and saves its output with its extension. A page given
+  the render info of a host of an earlier release names Kuraa's own as before.
+- **Not yet**: Compile offers its own four formats, as before; a book in a renderer's format waits for Compile to
+  offer what the host describes.
+- **The proof** (`render-formats.test.ts`): formats described, wrongly described and undescribed; a renderer's
+  own format listed, rendered to, and its output named and sent as described, HTML's protection with it; a format
+  nothing renders the document to refused, saying so, and one that is no format's id.
 
 ## Answered by the owner
 

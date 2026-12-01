@@ -22,6 +22,7 @@
     "server": "tsx packages/server/src/main.ts",
     "web:dev": "pnpm --filter @kuraa/web dev",
     "web:build": "pnpm --filter @kuraa/web build",
+    "build:contracts": "pnpm --filter @kuraa/editor-kit --filter @kuraa/feature-kit --filter @kuraa/run-kit build",
     "release": "node scripts/release.mjs",
     "render-tools": "node scripts/fetch-render-tools.mjs",
     "postinstall": "node scripts/fetch-render-tools.mjs --quiet-fail"
@@ -38,7 +39,10 @@
     "hyperdht": "^6.36.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-transform": "^1.12.5",
+    "rollup": "^4.69.0",
+    "rollup-plugin-dts": "6.5.1",
     "semver": "7.8.6",
+    "tsup": "9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2",

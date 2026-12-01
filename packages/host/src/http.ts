@@ -28,6 +28,7 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
+import { clientUrl, serveComponentFile } from './component-packages.js';
 import { ownerOf } from '@kuraa/feature-kit/host';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
@@ -1055,6 +1056,8 @@ const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status(), missing: host.features.missing() })),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
   route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
+  // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).
+  route('GET', '/api/component-clients', async ({ host, res }) => send(res, 200, { clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c) })) })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {
     const asked = query(z.object({
@@ -1161,7 +1164,7 @@ export function createRequestHandler(host: Host) {
       send(res, 404, { error: 'This is a host of one workspace, not a hub' });
       return true;
     }
-    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, req, res);
+    if (!isApi && !isGit) return (await serveComponentFile(host.options.clients, req, res)) || serveStaticFrom(host.options.staticDir, req, res);
 
     if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
       if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
@@ -1320,6 +1323,8 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
     await host.serial(() => host.checkAll());
+    // Every page reads the list again (0204): a host that does not watch its files heard of it nowhere else.
+    host.filesChanged(null);
     // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
     host.refsChanged();
   }

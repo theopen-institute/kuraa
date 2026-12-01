@@ -1,0 +1,17 @@
+{
+  // The published contracts' declarations (0196, step 6; scripts/contract-types.mjs): the repository's settings,
+  // emitting, for the kits and for the packages they take types from that are not published (written so that they
+  // can be taken in, as TypeScript writes nothing for what it finds through node_modules).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "types": ["node"]
+  },
+  "include": [
+    "packages/feature-kit/src",
+    "packages/run-kit/src",
+    "packages/editor-kit/src",
+    "packages/kernel/src",
+    "packages/format-text/src"
+  ]
+}

@@ -10,7 +10,7 @@
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
@@ -89,7 +89,7 @@ export interface FeatureHostOptions {
   newFile?(folder?: string): Promise<string | null>;
   deleteFile?(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
-  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
@@ -100,6 +100,13 @@ type OpenPanel = { feature: string; panel: string; asks: number };
 export type ShownPanel = { active: ActiveFeature; panel: FeaturePanelSpec; asks: number };
 
 const LAYOUT_KEY = 'kuraa:layout';
+/** The inspector open on this device (0210): `feature:panel`, or nothing. */
+const INSPECTOR_KEY = 'kuraa:inspector';
+function readInspector(): OpenPanel | null {
+  const v = browserStorage().local.get(INSPECTOR_KEY);
+  const at = v ? v.indexOf(':') : -1;
+  return v && at > 0 ? { feature: v.slice(0, at), panel: v.slice(at + 1), asks: 0 } : null;
+}
 
 export function useFeatureHost(o: FeatureHostOptions) {
   const { api, ready } = o;
@@ -227,6 +234,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       setHeader: async (p, fields) => {
         await api.value.setHeader(p, fields, o.person());
       },
+      history: async (p) => (await api.value.history(p)).map((c) => ({
+        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind,
+      })),
     },
     code: {
       session: () => o.codeSession?.() ?? null,
@@ -478,6 +488,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Panels (0082, 0089): one beside the document at a time, and any over it (the Outline).
   const side = shallowRef<OpenPanel | null>(null);
   const over = shallowRef<OpenPanel[]>([]);
+  // The inspector (0210): a column of its own beside the side panel, one at a time, open until closed, and
+  // remembered on this device (`feature:panel`), so it is there again after a reload or in another workspace.
+  const inspector = shallowRef<OpenPanel | null>(readInspector());
+  watch(inspector, (open) => {
+    if (open) browserStorage().local.set(INSPECTOR_KEY, `${open.feature}:${open.panel}`);
+    else browserStorage().local.remove(INSPECTOR_KEY);
+  });
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
   function shown(open: OpenPanel | null): ShownPanel | null {
     if (!open) return null;
@@ -487,6 +504,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return { active, panel, asks: open.asks };
   }
   const sidePanel = computed(() => shown(side.value));
+  const inspectorPanel = computed(() => {
+    const p = shown(inspector.value);
+    return p?.panel.place === 'inspector' ? p : null;
+  });
   const overPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place !== 'dialog' && p.panel.place !== 'foot'));
   /** At the foot of the page (0120): a count, a status. */
   const footPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'foot'));
@@ -494,7 +515,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const dialogPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'dialog'));
   function panelOpen(feature: string, panel: string): boolean {
     const same = (s: ShownPanel | null) => s?.active.feature.id === feature && s.panel.id === panel;
-    return same(sidePanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
+    return same(sidePanel.value) || same(inspectorPanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
   }
   /** Ask for a panel: open it (beside the document, in place of the one there, or over it), or ask it again if it is open. */
   function askPanel(feature: string, panel: string) {
@@ -502,7 +523,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const spec = findPanel(feature, panel);
     if (!spec) return;
     const same = (x: OpenPanel | null) => x?.feature === feature && x.panel === panel;
-    if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
+    if (spec.place === 'inspector') {
+      const was = inspector.value;
+      inspector.value = was && same(was) && inspectorPanel.value ? { ...was, asks: was.asks + 1 } : { feature, panel, asks: 1 };
+    } else if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
       const was = over.value.find(same);
       over.value = was ? over.value.map((x) => (x === was ? { ...x, asks: x.asks + 1 } : x)) : [...over.value, { feature, panel, asks: 1 }];
     } else {
@@ -512,6 +536,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   function closePanel(feature: string, panel: string) {
     if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
+    if (inspector.value?.feature === feature && inspector.value.panel === panel) inspector.value = null;
     over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
   }
   /** The workspace's search (0156): the first feature in use with one. Navigation draws its field, and shows what it finds. */
@@ -845,7 +870,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
-    sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
+    sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,

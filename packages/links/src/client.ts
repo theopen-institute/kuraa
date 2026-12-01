@@ -7,8 +7,13 @@
 //
 // Where each id is, and each such document's title, come from the host half
 // (`GET ids`), again whenever it says they changed.
-import { defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { createApp } from 'vue';
+import { contribute, defineClientFeature, type FeatureClientContext, type NavigationFile } from '@kuraa/feature-kit/client';
 import { fieldNames } from '@kuraa/kernel';
+import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
+import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
+import { BOOKMARKS_FIELD, bookmarkKind, webText } from './bookmarks.js';
+import { idFor } from './picker.js';
 import { documentLinkOf } from '@kuraa/format-pandoc';
 import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -44,6 +49,53 @@ async function load(ctx: FeatureClientContext): Promise<void> {
   }
   redraw();
 }
+
+/** What a bookmark shows (0210): a document's title as it is now (by its id, or its path), or a web page's address. */
+function shownBookmark(b: string): ShownBookmark {
+  const kind = bookmarkKind(b);
+  if (kind === 'web') return { text: webText(b), path: null, href: b, missing: false };
+  if (kind === 'doc') {
+    const s = shown(b.slice(DOC_PREFIX.length));
+    return { text: s.state === 'missing' ? S.missingBookmark(b) : s.text, path: s.path, href: null, missing: s.state === 'missing' };
+  }
+  const f = active?.files().find((x) => x.path === b);
+  return { text: f ? f.title || b.slice(b.lastIndexOf('/') + 1) : S.missingBookmark(b), path: f ? b : null, href: null, missing: !f };
+}
+const DOC_PREFIX = docHref('');
+
+/** The id to bookmark a document by: the one it carries, else one given it now; null where it may not be (by its path). */
+function bookmarkId(ctx: FeatureClientContext, file: NavigationFile): Promise<string | null> {
+  return idFor(ctx, {
+    idOf: async (path) => ((await ctx.request('GET', `id?path=${encodeURIComponent(path)}`)) as { id?: string | null }).id ?? null,
+    knownId: (path) => {
+      for (const [id, p] of Object.entries(lookup?.ids ?? {})) if (p === path) return id;
+      return null;
+    },
+    reload: () => load(ctx),
+  }, file);
+}
+
+/** A bookmarks section: a document's (where it is) or the workspace's. */
+const bookmarksMount = (forDocument: boolean) => (element: HTMLElement, here: InspectorHere) => {
+  const ctx = active;
+  if (!ctx) return () => {};
+  const app = createApp(BookmarksSection, {
+    ctx,
+    here: forDocument ? here : null,
+    resolve: shownBookmark,
+    onRedraw: (fn: () => void) => {
+      drawn.add(fn);
+      return () => drawn.delete(fn);
+    },
+    idOf: (f: NavigationFile) => bookmarkId(ctx, f),
+  });
+  app.mount(element);
+  return () => app.unmount();
+};
+const bookmarkSections: InspectorSection[] = [
+  { id: 'bookmarks', label: S.bookmarks, about: 'document', order: 70, shows: (path) => !!active?.typeOf(path)?.header, mount: bookmarksMount(true) },
+  { id: 'project-bookmarks', label: S.projectBookmarks, about: 'workspace', order: 95, shut: true, mount: bookmarksMount(false) },
+];
 
 /** What a link to a document shows, and how. */
 interface Shown {
@@ -190,10 +242,13 @@ export const linksClient = defineClientFeature({
   },
   // A document given an id when first linked to (its header set by the core, as a change of its own).
   uses: ['documents'],
+  // Bookmarks, the document's and the workspace's, in the inspector (0210).
+  contributes: bookmarkSections.map((b) => contribute(SECTIONS, b)),
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
   restoreKeeps: fieldNames(ID_FIELD),
-  // Its own, not the writer's to fill in: not listed among the document's fields in Document settings.
-  ownHeaderFields: fieldNames(ID_FIELD),
+  // Its own, not the writer's to fill in: not listed among the document's fields in Document settings (its
+  // bookmarks too, the inspector's, 0210).
+  ownHeaderFields: [...fieldNames(ID_FIELD), BOOKMARKS_FIELD],
   editor: (ctx) => {
     const deps: PickerDeps = {
       idOf: async (path) => {

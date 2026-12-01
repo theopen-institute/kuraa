@@ -298,11 +298,21 @@ export class ProgramRepository implements Repository {
     return r.code === 0 ? r.stdout.trim() || null : null;
   }
 
-  commitAt(rev: string): Promise<string | null> {
+  async commitAt(rev: string): Promise<string | null> {
+    // An id: asked of the git kept running (a commit is its own; anything else is asked as git takes it).
+    if (ID.test(rev)) {
+      const [got] = await this.reader.read([rev]).catch(() => [null]);
+      if (got?.type === 'commit') return rev;
+    }
     return this.resolve(`${rev}^{commit}`);
   }
 
-  treeAt(rev: string): Promise<string | null> {
+  async treeAt(rev: string): Promise<string | null> {
+    if (ID.test(rev)) {
+      const [got] = await this.reader.read([rev]).catch(() => [null]);
+      if (got?.type === 'tree') return rev;
+      if (got?.type === 'commit') return parseCommit(rev, got.data).tree;
+    }
     return this.resolve(`${rev}^{tree}`);
   }
 
@@ -312,6 +322,11 @@ export class ProgramRepository implements Repository {
 
   async commitsAt(revs: string[]): Promise<(string | null)[]> {
     if (!revs.length) return [];
+    // Ids that are commits are their own: asked of the git kept running, all at once.
+    if (revs.every((r) => ID.test(r))) {
+      const got = await this.reader.read(revs).catch(() => null);
+      if (got?.every((g) => g?.type === 'commit')) return revs;
+    }
     // One git for all where each names a commit; else one by one, to say which do not.
     const r = await this.git.run(['rev-parse', ...revs.map((x) => `${x}^{commit}`)], { allowFail: true });
     const lines = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -437,7 +452,7 @@ export class ProgramRepository implements Repository {
   }
 
   async commits(revs: string[]): Promise<Commit[]> {
-    const oids = (await this.commitsAt(revs)).map((o, i) => o ?? revs[i]!);
+    const oids = revs.every((r) => ID.test(r)) ? revs : (await this.commitsAt(revs)).map((o, i) => o ?? revs[i]!);
     const got = await this.reader.read(oids.filter((o) => ID.test(o)));
     const byId = new Map(oids.filter((o) => ID.test(o)).map((o, i) => [o, got[i]]));
     return oids.flatMap((o) => {

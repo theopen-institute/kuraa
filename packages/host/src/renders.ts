@@ -29,6 +29,7 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { emptiedDir, emptyDir, type Renderer, type RenderFormat, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
@@ -305,7 +306,10 @@ export class Renders {
       this.o.log(`could not resolve the links in ${path}: ${e.message}`);
       return {};
     });
-    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}) };
+    // The workspace's own bibliography (0192), read with every document: its header names none.
+    const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
+    const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
+    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography };
     let tools: ReturnType<Runner['renderTools']> | null = null;
     try {
       let result: RenderResult;

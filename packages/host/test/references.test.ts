@@ -194,15 +194,15 @@ describe('reference libraries on a host', () => {
     expect((await post('/api/references/library', { source: 'refs', library: 'lib/9', on: true })).status).toBe(400);
   }, 30_000);
 
-  it('cites into references.json: the entry committed and credited, its key kept', async () => {
+  it('cites into the workspace’s own bibliography, .kuraa/references.json (0192): the entry committed and credited, its key kept, no header named', async () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });
 
     const cite = async (id: string) => (await post('/api/references/cite', { item: `http://refs.test/items/${id}`, by: ANA })).json() as Promise<{ key: string; file: string; commit: string | null }>;
     const first = await cite('HALL');
-    expect(first).toMatchObject({ key: 'hall2017city', file: 'references.json' });
+    expect(first).toMatchObject({ key: 'hall2017city', file: '.kuraa/references.json' });
     expect(first.commit).toBeTruthy();
-    const entries = JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[];
+    const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[];
     expect(entries).toEqual([{
       id: 'hall2017city', type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'A.' }],
       issued: { 'date-parts': [[2017]] }, 'container-title': 'Urban Studies', custom: { refs: 'http://refs.test/items/HALL' },
@@ -214,9 +214,9 @@ describe('reference libraries on a host', () => {
     // Another, from the group: a key made for it, the file kept sorted.
     expect((await cite('HALE')).key).toBe('hale2019');
     expect((await cite('OKAF')).key).toBe('okafor2020');
-    expect((JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['hale2019', 'hall2017city', 'okafor2020']);
+    expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['hale2019', 'hall2017city', 'okafor2020']);
     // What the bibliography holds is not offered again from the libraries.
-    expect((await search('a', 'references.json')).items).toEqual([]);
+    expect((await search('a', '.kuraa/references.json')).items).toEqual([]);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 
@@ -260,7 +260,7 @@ describe('reference libraries on a host', () => {
     // Your own library, to you: the abstract too.
     expect(one).toMatchObject({ library: { name: 'My Library' }, csl: { abstract: 'Private reading notes.' }, collections: ['Refuge'], cited: [] });
     const okaf = await (await api(`/api/references/item?id=${encodeURIComponent('http://refs.test/items/OKAF')}`)).json() as { cited: unknown[] };
-    expect(okaf.cited).toEqual([{ file: 'references.json', key: 'okafor2020', changed: false }]);
+    expect(okaf.cited).toEqual([{ file: '.kuraa/references.json', key: 'okafor2020', changed: false }]);
   }, 30_000);
 
   it('says which cited entries differ from the library now, and updates them only when asked, keys kept', async () => {
@@ -268,7 +268,7 @@ describe('reference libraries on a host', () => {
     await post('/api/references/key', { source: 'refs', key: KEY });
     await post('/api/references/cite', { item: 'http://refs.test/items/OKAF', by: ANA });
     const cited = async () => ((await (await api('/api/references/cited')).json()) as { cited: { key: string; changed: boolean | null }[] }).cited;
-    expect(await cited()).toEqual([expect.objectContaining({ file: 'references.json', key: 'okafor2020', id: 'http://refs.test/items/OKAF', title: 'Borders', changed: false })]);
+    expect(await cited()).toEqual([expect.objectContaining({ file: '.kuraa/references.json', key: 'okafor2020', id: 'http://refs.test/items/OKAF', title: 'Borders', changed: false })]);
 
     // Changed in the library: said, not written.
     const okaf = ITEMS[1]!;
@@ -276,10 +276,10 @@ describe('reference libraries on a host', () => {
     okaf.csl = { ...was, title: 'Borders, Revised' };
     try {
       expect((await cited())[0]!.changed).toBe(true);
-      expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
+      expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).not.toContain('Revised');
       const r = await (await post('/api/references/cited/update', { by: ANA })).json() as { updated: number };
       expect(r.updated).toBe(1);
-      const entries = JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[];
+      const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[];
       expect(entries).toEqual([expect.objectContaining({ id: 'okafor2020', title: 'Borders, Revised', custom: { refs: 'http://refs.test/items/OKAF' } })]);
       expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Update an entry from Refs[\s\S]*Co-authored-by: Ana Lima/);
       expect((await cited())[0]!.changed).toBe(false);
@@ -300,13 +300,14 @@ describe('reference libraries on a host', () => {
     expect((await read()).markdown).toContain('As argued (Okafor, 2020).');
     expect((await read()).library.name).toBe('My Library');
 
-    // Copied: what it cites put in the bibliography first, its citation then the workspace's own; the title in its header.
+    // Copied: what it cites put in the bibliography first, its citation then the workspace's own; the title in its header,
+    // which names no bibliography: the workspace's own is read with every document (0192).
     const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
     expect(r).toEqual({ path: 'notes/reading-notes.md', commit: expect.any(String), lost: [] });
-    expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\nbibliography: ../references.json\n---\n\nAs argued [@okafor2020].\n');
-    expect((JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
+    expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
+    expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Copy a note from Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
-    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['notes/reading-notes.md', 'references.json']);
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['.kuraa/references.json', 'notes/reading-notes.md']);
     // Read again: now by the key the workspace has.
     expect((await read()).markdown).toContain('As argued [@okafor2020].');
     // Copied again: a document of its own beside the first.
@@ -335,7 +336,7 @@ describe('reference libraries on a host', () => {
     // Linked: the note's text the document's, what it cites cited, its address in the header.
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
-    expect(doc()).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020].\n`);
+    expect(doc()).toBe(`---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
@@ -386,7 +387,7 @@ describe('reference libraries on a host', () => {
     // Its citation given a key for the editor (the item's own, or one made), nothing written into the workspace.
     const e = await open();
     expect(e).toMatchObject({ markdown: '# Reading notes\n\nAs argued [@okafor2020].\n', why: [], draft: null });
-    expect(existsSync(join(dir, 'references.json'))).toBe(false);
+    expect(existsSync(join(dir, '.kuraa/references.json'))).toBe(false);
     expect(git(dir, 'status', '--porcelain')).toBe('');
 
     // Typed and saved: sent from the version read at.

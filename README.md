@@ -127,7 +127,9 @@ Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the k
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
-workspace's `references.json` (named in the header if it was not), so everyone renders the document
+workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
+any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
+([decision 0192](docs/decisions/0192-the-workspaces-own-bibliography.md)), so everyone renders the document
 with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in

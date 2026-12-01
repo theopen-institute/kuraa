@@ -2,8 +2,9 @@
 // source's subpanel under Settings › Components (kept on this computer, never
 // shown again), each library it reaches searched unless switched off there, and
 // typing @ offering their items below the document's own bibliography; taking
-// one copies its entry into references.json, names that file in the header, and
-// cites it. A source of the test's own stands in for Zotero, on a host of the
+// one copies its entry into the workspace's own bibliography (0192:
+// .kuraa/references.json, read with every document, named in no header, not in
+// the file list), and cites it. A source of the test's own stands in for Zotero, on a host of the
 // test's own.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -213,15 +214,18 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toContainText('Refuge group');
   await page.keyboard.press('Enter');
 
-  // Cited: a chip naming it, the entry in references.json (without its abstract), the header naming the file.
+  // Cited: a chip naming it, the entry in .kuraa/references.json (without its abstract), the header as it was.
   await expect(editor.getByTestId('citation')).toHaveText('Hall 2017');
-  await expect.poll(() => (existsSync(join(dir, 'references.json')) ? readFileSync(join(dir, 'references.json'), 'utf8') : '')).toContain('"id": "hall2017"');
-  const entries = JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as Record<string, unknown>[];
+  await expect.poll(() => (existsSync(join(dir, '.kuraa/references.json')) ? readFileSync(join(dir, '.kuraa/references.json'), 'utf8') : '')).toContain('"id": "hall2017"');
+  const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as Record<string, unknown>[];
   expect(entries[0]).toMatchObject({ id: 'hall2017', title: 'The City as a Refuge', custom: { refs: 'http://refs.test/items/HALL' } });
   expect(entries[0]).not.toHaveProperty('abstract');
-  await expect.poll(() => readFileSync(join(dir, 'paper.md'), 'utf8'), { timeout: 15_000 }).toBe('---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown. by @hall2017\n');
+  await expect.poll(() => readFileSync(join(dir, 'paper.md'), 'utf8'), { timeout: 15_000 }).toBe('---\ntitle: Paper\n---\n\nAs shown. by @hall2017\n');
   // Nothing of the libraries in the workspace's settings.
-  expect(existsSync(join(dir, '.kuraa/references.json'))).toBe(false);
+  expect(existsSync(join(dir, 'references.json'))).toBe(false);
+  // Not among the files.
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await expect(page.getByTestId('file:.kuraa/references.json')).toHaveCount(0);
 
   // Typed again: now the document's own entry, offered first; the library does not offer it again.
   await page.keyboard.type(' and @hal');
@@ -276,13 +280,13 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await expect(itemPage.getByTestId('item-fields')).toContainText('Borderlands');
   await expect(okafor.getByRole('button', { name: /Okafor/ })).toHaveAttribute('aria-current', 'page');
 
-  // Cite: back in the document last open, where its cursor was; the entry copied, the header naming the file.
+  // Cite: back in the document last open, where its cursor was; the entry copied, the header as it was.
   await itemPage.getByTestId('item-cite').click();
-  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\nbibliography: references.json\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
+  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
   await expect(editor.getByTestId('citation').last()).toHaveText('(Okafor 2020)');
   await expect(okafor.getByTestId('library-cited')).toHaveText('@okafor2020borders');
   await okafor.getByRole('button', { name: /Okafor/ }).click();
-  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in references.json');
+  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in the workspace’s bibliography');
 
   // Changed in Zotero: said at the foot, written only when asked, its key kept.
   const was = MINE[1]!.csl;
@@ -291,10 +295,10 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
     await showView(page, 'files:files');
     await showView(page, 'library:library');
     await expect(library.getByTestId('library-changed')).toContainText('A cited entry differs from Refs now.');
-    expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
+    expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).not.toContain('Revised');
     await library.getByTestId('library-update').click();
-    await expect.poll(() => readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"title": "Borders, Revised"');
-    expect(readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"id": "okafor2020borders"');
+    await expect.poll(() => readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).toContain('"title": "Borders, Revised"');
+    expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).toContain('"id": "okafor2020borders"');
     await expect(library.getByTestId('library-changed')).toHaveCount(0);
   } finally {
     MINE[1]!.csl = was;
@@ -338,7 +342,7 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   await note.getByTestId('library-note-copy').click();
   await expect(page.getByTestId('editor')).toContainText('refuge');
   await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? withoutId(readFileSync(join(dir, 'reading-notes.md'), 'utf8')) : ''))
-    .toBe('---\ntitle: "Reading notes"\nbibliography: references.json\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
+    .toBe('---\ntitle: "Reading notes"\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
 
   // The document last open made a new note on the item, from its page (it only adds): as Zotero's editor saves
   // notes, its citation by address.

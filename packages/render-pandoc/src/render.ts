@@ -5,7 +5,8 @@
 //   1. the document, copied into scratch/work, read by pandoc into its syntax
 //      tree (JSON);
 //   2. each file the tree refers to (images, in HTML too; the bibliography,
-//      CSL, styles, a Word template, a cover) asked of the host
+//      CSL, styles, a Word template, a cover), and the workspace's own
+//      bibliography the host names (0192), asked of the host
 //      (RendererContext.read: inside the workspace, no links, not .git, not
 //      hidden from the document's readers) and copied in beside it, the tree
 //      pointing at the copy; an image that cannot be had is its description;
@@ -109,6 +110,18 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     return provided.get(ref)!;
   };
 
+  /** A workspace file the host names (0192: the workspace's own bibliography), copied in as provide() copies what the document names. */
+  const provideOwn = async (path: string): Promise<string | null> => {
+    const abs = resolve(path);
+    if (!inside(workspace, abs) || abs === workspace) return null;
+    const rel = toPosix(relative(workspace, abs));
+    const bytes = await ctx.read(rel);
+    if (!bytes) return null;
+    await mkdir(dirname(join(work, 'ws', rel)), { recursive: true });
+    await writeFile(join(work, 'ws', rel), bytes);
+    return `/work/ws/${rel}`;
+  };
+
   const pandoc = async (args: string[]) => {
     await appendFile(logFile, `pandoc ${args.join(' ')}\n`);
     const r = await runPandoc(programs.wasm, args, { preopens: { '/work': work, '/out': out }, log: logFile, stdin, timeLimitMs: left(), signal: ctx.signal });
@@ -179,6 +192,11 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   };
   const stem = basename(input).replace(/\.[^.]*$/, '');
   const args = ['/out/tree.json', '-f', 'json', '--standalone', '--citeproc', `--resource-path=/work/${posix.dirname(key)}`];
+  // The workspace's own bibliography first (0192), then the header's: a key both hold is the header's file's.
+  for (const b of req.bibliography ?? []) {
+    const at = await provideOwn(b);
+    if (at) args.push(`--bibliography=${at}`);
+  }
   args.push(...await files('--bibliography', o.bibliography));
   if (o.csl) args.push(...await files('--csl', [o.csl]));
   if (o.toc) args.push('--toc');

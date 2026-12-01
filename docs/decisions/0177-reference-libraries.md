@@ -74,6 +74,11 @@ server, as the seat is. That server can read it, and Settings says so where the 
 
 ### Citing puts the entry in the workspace
 
+> **Revised by [0192](0192-the-workspaces-own-bibliography.md):** entries go into the workspace's own
+> bibliography, `.kuraa/references.json`, which every document reads (given to Pandoc before the
+> header's files) and no header names. Kuraa no longer writes into a file a header names, nor adds
+> `bibliography:` to a header. A `references.json` at the top that Kuraa wrote is moved there.
+
 Typing `@` offers the workspace's bibliography first, then the matches of your libraries below a line
 (*From Zotero*, each saying which library it is in where more than one is searched), searched in the
 copies on this computer, so it works offline and needs no request per key typed. Taking one:

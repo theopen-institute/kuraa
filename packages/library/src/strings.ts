@@ -1,4 +1,5 @@
 // The Library's words.
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/feature-kit/client';
 
 const SETTINGS_PLACE = 'Settings › Components › Reference libraries';
 
@@ -25,7 +26,7 @@ export const S = {
   allOff: `Every library your key reaches is switched off, in ${SETTINGS_PLACE}.`,
   notHere: 'Reference libraries are reached with your own key, on the computer running this host.',
   cited: (key: string) => `Cited as @${key}`,
-  citedIn: (key: string, file: string) => `Cited as @${key} in ${file}`,
+  citedIn: (key: string, file: string) => `Cited as @${key} in ${file === WORKSPACE_BIBLIOGRAPHY ? 'the workspace’s bibliography' : file}`,
   differs: 'differs from the library now',
   update: 'Update',
   updating: 'Updating…',

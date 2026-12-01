@@ -739,7 +739,7 @@ export const S = {
     keyAbout: 'Kept on this computer alone: never in a workspace, and never shown again. Others in a workspace cite with their own.',
     connectedAs: (name: string) => `Added: the key of ${name}.`,
     libraries: 'Searched when you type @',
-    librariesAbout: 'What you cite is copied into the document’s bibliography (references.json, unless its header names another), so anyone renders it, with or without your library.',
+    librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
     cannotRead: 'your key cannot read it',
     removeKey: 'Remove key',

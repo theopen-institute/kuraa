@@ -11,17 +11,21 @@
 //   on). Nothing of it is in a workspace: a library is a convenience for whoever
 //   types @, each with their own key; what a document needs is what citing
 //   copies into its bibliography.
-// - Citing puts the entry in the workspace's bibliography (CSL JSON), written
-//   sorted by key, with only what citing needs, so a document renders anywhere
-//   with Pandoc alone, and anyone in the workspace reads only what is cited.
+// - Citing puts the entry in the workspace's own bibliography (CSL JSON,
+//   .kuraa/references.json: 0192), written sorted by key, with only what citing
+//   needs, so a document renders anywhere with Pandoc alone (given that file
+//   with --bibliography, as Kuraa gives it), and anyone in the workspace reads
+//   only what is cited. No header names it: headers are for files people keep.
 import { dirname, join } from 'node:path';
-import { slugify } from '@kuraa/kernel';
+import { slugify, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { CslItem, ReferenceAccount, ReferenceItem, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
 import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 
-/** The bibliography entries cited from a library go into, where the document names none. */
-export const DEFAULT_BIBLIOGRAPHY = 'references.json';
+/** The bibliography entries cited from a library go into (0192: the workspace's own, read with every document). */
+export const DEFAULT_BIBLIOGRAPHY = WORKSPACE_BIBLIOGRAPHY;
+/** Where it was kept before 0192, at the workspace's top and named in headers: moved into .kuraa where found (bibliography.ts). */
+export const TOP_BIBLIOGRAPHY = 'references.json';
 
 // ---------------------------------------------------------------------------
 // The person's credentials and copies, one for every workspace this process serves

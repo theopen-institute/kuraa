@@ -20,6 +20,7 @@ import { inspectorClient } from '@kuraa/inspector/client';
 import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
+import { templatesClient } from '@kuraa/templates/client';
 import { oneTextClient } from '@kuraa/onetext/client';
 import { libraryClient } from '@kuraa/library/client';
 import { linksClient } from '@kuraa/links/client';
@@ -43,6 +44,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   corkboard: corkboardClient,
   sets: setsClient,
   subdocuments: subdocumentsClient,
+  templates: templatesClient,
   onetext: oneTextClient,
   annotations: annotationsClient,
   code: codeClient,

@@ -114,7 +114,7 @@ test('search lists the best files first, and more of them when asked', async ({ 
   await expect(panel.getByTestId('search-more-files')).toHaveCount(0);
 });
 
-test('search narrows by properties, showing the conditions as read and each file’s values (0201)', async ({ page }) => {
+test('search narrows by properties, showing the conditions as read and each file’s values (0203)', async ({ page }) => {
   const id = Date.now().toString(36);
   const key = `stage${id}`;
   const a = `runs/props-a-${id}.md`;

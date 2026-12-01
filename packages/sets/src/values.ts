@@ -16,7 +16,7 @@ export interface Stamp {
 export interface FileHistory {
   created: Stamp | null;
   modified: Stamp | null;
-  /** Everyone credited with any change of it, newest first: where it was asked for (Search's `by:`, 0201). */
+  /** Everyone credited with any change of it, newest first: where it was asked for (Search's `by:`, 0203). */
   people?: string[];
 }
 

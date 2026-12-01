@@ -53,7 +53,7 @@ describe('a set’s documents’ histories', () => {
     expect(h.has('elsewhere.md')).toBe(false);
   });
 
-  it('lists everyone credited with any change, newest first, when asked (Search’s by:, 0201)', () => {
+  it('lists everyone credited with any change, newest first, when asked (Search’s by:, 0203)', () => {
     const h = historiesFrom(['todo/milk.md', 'todo/report.md', 'todo/new.md'], LOG, changes, { people: true });
     expect(h.get('todo/milk.md')?.people).toEqual(['Ana', 'Bo']);
     expect(h.get('todo/report.md')?.people).toEqual(['Bo', 'Ana']);

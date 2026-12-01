@@ -12,7 +12,7 @@ import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { EditorUi } from '@kuraa/editor-kit';
+import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -127,6 +127,48 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
     known.value = true;
   }
+  /**
+   * Components' client halves the host serves (0196, step 6), loaded once each for this page: a module of this page's
+   * origin (the only scripts its policy lets run), its default export a client half or a list of them, which import
+   * what the page shares (its import map). The app's own, built into the page, come first where both have an id.
+   */
+  const loaded = shallowRef<Record<string, ClientFeature>>({});
+  const tried = new Set<string>();
+  const clients = (): Record<string, ClientFeature> => ({ ...loaded.value, ...o.clients() });
+  async function loadClients(at: HostApi): Promise<void> {
+    let list: { id: string; url: string }[];
+    try {
+      list = await at.componentClients();
+    } catch {
+      return;
+    }
+    const add: Record<string, ClientFeature> = {};
+    for (const { id, url } of list) {
+      const href = new URL(url, at.baseUrl).href;
+      if (tried.has(href)) continue;
+      tried.add(href);
+      if (new URL(href).origin !== location.origin) {
+        console.warn(`[kuraa] the component ${id}'s client half is not loaded: it is from another host than this page`);
+        continue;
+      }
+      try {
+        const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
+        const given = mod.default ?? mod;
+        for (const f of Array.isArray(given) ? given : [given]) {
+          const c = f as Partial<ClientFeature> | null;
+          if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is not a client half (defineClientFeature)`);
+        }
+      } catch (e) {
+        console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);
+      }
+    }
+    if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
+  }
+  watch([api, ready], () => {
+    if (ready.value) void loadClients(api.value);
+  }, { immediate: true });
+
   watch([api, ready], () => {
     clearTimeout(retry);
     retryMs = 0;
@@ -318,11 +360,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const contexts = new FeatureContexts(app, messages, () => status.value);
 
   /** The client halves in use: on for the workspace, and not hidden by this person. */
-  const features = computed(() => activeFeatures(o.clients(), status.value, hidden.value, contexts));
+  const features = computed(() => activeFeatures(clients(), status.value, hidden.value, contexts));
   /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
-  const forSettings = computed(() => activeFeatures(o.clients(), status.value, [], contexts));
+  const forSettings = computed(() => activeFeatures(clients(), status.value, [], contexts));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
-  const relations = computed(() => featureRelations(status.value, o.clients(), hidden.value));
+  const relations = computed(() => featureRelations(status.value, clients(), hidden.value));
   // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
   watch(() => features.value.map((f) => f.feature.id).join(' '), () => {
     const inUse = new Set(features.value.map((f) => f.feature.id));
@@ -660,6 +702,48 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 
+  /**
+   * A file shown as it is, open, with the places its view names in it (0202): each feature in use that acts there
+   * (`shown`) started on it, and again as the features in use change; each guarded, so one that fails keeps no other
+   * from it. Returns how to stop them all (the file closed).
+   */
+  function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
+    const host = api.value;
+    let started: { id: string; stop: (() => void) | void }[] = [];
+    const stopAll = () => {
+      for (const s of started) {
+        try {
+          s.stop?.();
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} did not stop on ${path}`, e);
+        }
+        places.mark(s.id, []);
+      }
+      started = [];
+      layer.replaceChildren();
+    };
+    const start = () => {
+      stopAll();
+      for (const f of features.value) {
+        if (!f.feature.shown) continue;
+        try {
+          started.push({ id: f.feature.id, stop: f.feature.shown({
+            ...f.ctx, path, type, places, layer,
+            companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
+          }) });
+        } catch (e) {
+          console.error(`[kuraa] the feature ${f.feature.id} could not act on ${path}`, e);
+        }
+      }
+    };
+    start();
+    const unwatch = watch(() => features.value.filter((f) => f.feature.shown).map((f) => f.feature.id).join(' '), start);
+    return () => {
+      unwatch();
+      stopAll();
+    };
+  }
+
   /** What features show on a past version of a document, with what was kept beside it then. */
   function pastEditors(path: string, type: DocumentType, commit: CommitInfo): ((doc: PMNode) => { plugins: Plugin[]; destroy(): void }) | undefined {
     const list = features.value.filter((f) => f.feature.editor);
@@ -707,10 +791,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (known.value && ready.value) return features.value;
-    const assumed: FeatureStatus[] = Object.values(o.clients())
+    const assumed: FeatureStatus[] = Object.values(clients())
       .filter((f) => f.layout || f.views?.length)
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
-    return activeFeatures(o.clients(), assumed, hidden.value, contexts);
+    return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
   /** The layout in use: the one this person chose (in this browser), else the first. */
   const layout = computed(() => {
@@ -738,7 +822,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
     layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }

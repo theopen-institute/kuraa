@@ -5,7 +5,7 @@
 // (the first few, and the rest when asked for), what was found marked; "quotes" for a phrase as written. Match case: the text exactly
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
-// first goes back to the field. Conditions on properties (0201: words:>2000, tag:harbour) are shown as read, and each
+// first goes back to the field. Conditions on properties (0203: words:>2000, tag:harbour) are shown as read, and each
 // file found with its values for them.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
@@ -187,7 +187,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-file-name { display: grid; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 2px 6px; background: none; }
 .search-file-title { font-weight: 600; font-size: 13px; }
 .search-file-path { font-size: 11px; }
-/* The conditions as read (0201), and a file's values for them. */
+/* The conditions as read (0203), and a file's values for them. */
 .search-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 0; padding: 6px 12px 0; font-size: 12px; }
 .search-condition { padding: 0 6px; border-radius: 9px; background: var(--accent-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .search-values { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; }

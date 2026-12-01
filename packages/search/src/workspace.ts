@@ -4,7 +4,7 @@
 // what a room writes (save), what a merge brings (merge), what changes on the disk (disk: another program, git run
 // outside the app, a branch switched). Before each search, files added or gone are taken in (the list of files is
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
-// With each file, what it is searched by beside its words (0201): its facts (./properties.ts), kept with it.
+// With each file, what it is searched by beside its words (0203): its facts (./properties.ts), kept with it.
 import { createHash } from 'node:crypto';
 import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
@@ -36,7 +36,7 @@ const KEEP_AFTER_MS = 30_000;
 interface Kept {
   format: number;
   nextId: number;
-  /** Each file: its path, id, text's hash and language, and its facts (0201). */
+  /** Each file: its path, id, text's hash and language, and its facts (0203). */
   files: [string, number, string, string | null, Facts][];
   index: AsPlainObject;
 }
@@ -45,7 +45,7 @@ const hashOf = (text: string) => createHash('sha1').update(text).digest('base64'
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
-/** The history's commits are asked for again at most this often: a search asks at each pause in typing (0201). */
+/** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
@@ -103,7 +103,7 @@ export class WorkspaceIndex {
   private nextId = 1;
   /** How many documents are in each language. */
   private readonly langs = new Map<string, number>();
-  /** How many files have each header field, by its key in lower case: the keys a condition may be on (0201). */
+  /** How many files have each header field, by its key in lower case: the keys a condition may be on (0203). */
   private readonly keys = new Map<string, number>();
   /** The history's commits, newest first, as last asked (and when), and what each changed (a commit never changes). */
   private log: { at: number; commits: HistoryCommit[] } | null = null;
@@ -254,7 +254,7 @@ export class WorkspaceIndex {
 
   /**
    * The workspace's document sets (0142), each folder's properties: a document in one is searched by them as its list
-   * shows them (0201). Read at each search, as they are few and small. A column from a document's history (0166) is
+   * shows them (0203). Read at each search, as they are few and small. A column from a document's history (0166) is
    * not one yet.
    */
   private async sets(): Promise<Map<string, Property[]>> {

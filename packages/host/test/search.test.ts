@@ -144,7 +144,7 @@ describe('search', () => {
     expect(paths(await search('lugworm'))).toEqual(['draft.txt']);
   });
 
-  it('narrows by properties (0201): header fields, words, a set’s defaults, with or without words, as files change', async () => {
+  it('narrows by properties (0203): header fields, words, a set’s defaults, with or without words, as files change', async () => {
     mkdirSync(join(dir, 'tasks'));
     writeFileSync(join(dir, 'harbour.md'), '---\ntitle: The harbour\nstatus: First draft\nkeywords: [harbour, night]\ndue: 2026-11-20\n---\n\nThe tide at night, long and slow.\n');
     writeFileSync(join(dir, 'tasks', '.kuraa-set.yml'), 'properties:\n  - key: priority\n    type: number\n    default: 2\n');
@@ -178,7 +178,7 @@ describe('search', () => {
     expect(paths(await search('status:', true))).toEqual(['harbour.md']);
   });
 
-  it('narrows by the history (0201): when made and last changed, by whom; conditions alone, the last changed first', async () => {
+  it('narrows by the history (0203): when made and last changed, by whom; conditions alone, the last changed first', async () => {
     const commitAs = (who: string, date: string, file: string, text: string) => {
       writeFileSync(join(dir, file), text);
       git(dir, 'add', file);

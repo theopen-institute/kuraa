@@ -16,7 +16,7 @@ const utc = (date: string): string => (Number.isNaN(Date.parse(date)) ? date : n
  * Each document's first and last change, from the commits newest first and what each changed. A document is
  * followed back through its renames (a move counts as a change) to the commit that added it; one whose adding is not
  * in the history has, as made, the oldest change found. With `people`, also everyone credited with any change of it
- * (Search's `by:`, 0201), newest first.
+ * (Search's `by:`, 0203), newest first.
  */
 export function historiesFrom(paths: readonly string[], log: readonly HistoryCommit[], changes: (id: string) => readonly FileChange[], o: { people?: boolean } = {}): Map<string, FileHistory> {
   const out = new Map<string, FileHistory>(paths.map((p) => [p, o.people ? { created: null, modified: null, people: [] } : { created: null, modified: null }]));

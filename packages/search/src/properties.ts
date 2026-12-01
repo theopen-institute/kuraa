@@ -1,4 +1,4 @@
-// Searching by a document's properties (0201): conditions typed in the search field beside its words, such as
+// Searching by a document's properties (0203): conditions typed in the search field beside its words, such as
 // `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `-label:red`. Each is on what Search keeps of a file as
 // it indexes it (its facts: its header's fields, its words, its title and type), and, for a document in a set, on what
 // the set takes its fields to be (a property's type, its default where the document has none: @kuraa/sets' contract).

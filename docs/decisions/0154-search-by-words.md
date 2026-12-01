@@ -1,6 +1,6 @@
 # 0154 · Search by words, in any language
 
-*Since [0201](0201-search-by-properties.md):* a search is narrowed by properties typed beside its words (`words:>2000`, `tag:harbour`, `in:chapters`, `type:md`, `-label:red`), each file's header fields and words indexed with it.
+*Since [0203](0203-search-by-properties.md):* a search is narrowed by properties typed beside its words (`words:>2000`, `tag:harbour`, `in:chapters`, `type:md`, `-label:red`), each file's header fields and words indexed with it.
 
 **Status: built.** Search ([0042](0042-search.md), [0124](0124-search-searches-for-itself.md)) finds files
 with every word searched for, in any of its forms, best first, from an index Search keeps of the

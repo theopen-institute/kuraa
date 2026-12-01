@@ -1,4 +1,4 @@
-// Searching by a document's properties (0201): conditions read from a query, and whether a file's facts hold to them.
+// Searching by a document's properties (0203): conditions read from a query, and whether a file's facts hold to them.
 import { describe, expect, it } from 'vitest';
 import type { Property } from '@kuraa/sets/contract';
 import { holds, needsHistory, period, plainFields, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
@@ -144,7 +144,7 @@ const withHistory = fact({
 });
 const when = (q: string, f: Fact = withHistory) => take(q).conditions.every((c) => holds(f, c, null, TODAY));
 
-describe('dates as periods, and the history (0201, step 2)', () => {
+describe('dates as periods, and the history (0203, step 2)', () => {
   it('takes a typed date as the days it stands for', () => {
     expect(period('2026-11-20', TODAY)).toEqual(['2026-11-20', '2026-11-20']);
     expect(period('2026-02', TODAY)).toEqual(['2026-02-01', '2026-02-28']);

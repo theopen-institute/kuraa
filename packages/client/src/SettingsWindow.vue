@@ -221,6 +221,7 @@ useDialog(root, () => {
             v-show="section === 'host'"
             ref="host"
             :hub="hub"
+            :api="api"
             :shell="shell"
             :form="hostForm"
             :can-change-settings="canChangeSettings"

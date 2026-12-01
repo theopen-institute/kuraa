@@ -1,4 +1,4 @@
-# 0201 · Search by properties
+# 0203 · Search by properties
 
 **Status: steps 1 and 2 built** (conditions on header fields, words, title, tags, folder and type; a set's types and
 defaults; the conditions shown as read, and each file's values; then the history, and dates as periods). Steps 3 to 5

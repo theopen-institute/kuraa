@@ -41,7 +41,8 @@ export function readBookmarksFile(text: string | null): string[] {
   if (!text) return [];
   try {
     const v = parse(text) as unknown;
-    return readBookmarks(v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>)[BOOKMARKS_FIELD] : v);
+    // (Its own key, not a header's field: `bookmarks`.)
+    return readBookmarks(v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>).bookmarks : v);
   } catch {
     return [];
   }

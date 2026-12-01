@@ -1,23 +1,27 @@
 // Templates (docs/decisions/0200-templates.md): documents to start new ones
-// from. A templates folder is a folder with `.kuraa-templates.yml` in it
-// (./contract); its documents, and those in folders inside it, are templates.
-// Its host half lists them, makes a folder a templates folder or an ordinary
-// one again, and makes the documents: a new one from a template (its text as it
-// is now, with the title given), and a template from a document.
+// from. A templates folder is a folder whose `.kuraa-templates.yml` says
+// `templates: true` (./contract); its documents, and those in folders inside
+// it, are templates. Its host half lists them, makes a folder a templates
+// folder or an ordinary one again, and makes the documents: a new one from a
+// template (its text as it is now, with the title given), and a template from a
+// document. The same file names the template a folder's new documents begin
+// with (`new`): a draft there begins with it (`draftText`), and the name follows
+// the template when it is renamed or moved, and is forgotten when it is deleted.
 //
-//   its routes   GET templates                          the templates folders, and their templates in order
+//   its routes   GET templates                          the templates folders, their templates in order, each folder's for new documents
 //                POST new {template, folder, title}     a new document from a template, in a folder
 //                POST folder {folder}                   a folder made a templates folder
 //                DELETE folder?folder=                  an ordinary folder again (its documents stay)
+//                POST default {folder, template|null}   the template a folder's new documents begin with ('' the top level), or none
 //                POST save {path}                       a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
-import { defineFeature, orderFileOf, parseOrder, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { defineFeature, orderFileOf, parseOrder, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
 import { inOrder } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
-import { fromTemplate, inTemplates, readTemplatesFile, TEMPLATES_FILE, templatesFileOf, templatesFolderOf, writeTemplatesFile } from './contract.js';
+import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
 import { S } from './strings.js';
 
-export { TEMPLATES_FILE, fromTemplate, inTemplates, readTemplatesFile, templatesFileOf, templatesFolderOf, writeTemplatesFile } from './contract.js';
+export { TEMPLATES_FILE, draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
 
 /** A template, as its list gives it: its path, its title, and the folder it is directly in. */
 export interface Template {
@@ -62,14 +66,19 @@ function folderParam(v: string | null, top: boolean): string {
 /** A document as it is now: its open room's text, else its file's. */
 const textNow = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
-/** The templates folders, by their files (one saying `templates: false` makes none). */
-export async function templatesFolders(ctx: FeatureContext, paths?: readonly string[]): Promise<string[]> {
-  const out: string[] = [];
+/** What each folder's file says, by folder ('' the top level). */
+export async function templatesFiles(ctx: FeatureContext, paths?: readonly string[]): Promise<Map<string, TemplatesFile>> {
+  const out = new Map<string, TemplatesFile>();
   for (const p of paths ?? (await ctx.list())) {
-    const folder = templatesFolderOf(p);
-    if (folder !== null && readTemplatesFile((await ctx.read(p)) ?? '').templates) out.push(folder);
+    const folder = settingsFolderOf(p);
+    if (folder !== null) out.set(folder, readTemplatesFile((await ctx.read(p)) ?? ''));
   }
-  return out.sort((a, b) => a.localeCompare(b));
+  return out;
+}
+
+/** The templates folders, by their files (never the top level). */
+export async function templatesFolders(ctx: FeatureContext, paths?: readonly string[]): Promise<string[]> {
+  return [...(await templatesFiles(ctx, paths))].filter(([f, t]) => f && t.templates).map(([f]) => f).sort((a, b) => a.localeCompare(b));
 }
 
 /**
@@ -106,7 +115,57 @@ export const templatesFeature = defineFeature({
   open(ctx) {
     // Its client halves know which folders are templates folders: told again when files change.
     const changed = () => ctx.tell({ changed: true });
-    const stops = (['rename', 'delete', 'merge', 'commit', 'disk'] as const).map((e) => ctx.on(e, changed));
+
+    /** Whether a path is a template here: a document with a title, in a templates folder. */
+    async function isTemplate(path: string, paths: readonly string[]): Promise<boolean> {
+      return !bad(path) && paths.includes(path) && !!ctx.typeOf(path)?.title && inTemplates(path, await templatesFolders(ctx, paths)) !== null;
+    }
+
+    /** A folder's file written as it is to say: made, written again, or taken away where it says nothing. */
+    async function saveFile(folder: string, f: TemplatesFile, message: string, by: Person | null): Promise<void> {
+      const file = templatesFileOf(folder);
+      const text = writeTemplatesFile(f);
+      const there = (await ctx.list()).includes(file);
+      if (text !== null && !there) await ctx.create([{ path: file, text }], { message, by });
+      else if (there) await ctx.write(file, text, { by });
+    }
+
+    /**
+     * What a draft begins with (0097; step 2): the template its folder names, as it is now, its title taken away; only
+     * a template of the draft's own kind (a Markdown template for a Markdown document). None where the folder names
+     * none, or what it names is not a template here now.
+     */
+    async function draftText(path: string): Promise<string | null> {
+      const named = readTemplatesFile((await ctx.read(templatesFileOf(folderOf(path)))) ?? '').new;
+      if (!named) return null;
+      const type = ctx.typeOf(path);
+      if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, await ctx.list()))) return null;
+      const text = await textNow(ctx, named);
+      return text === null ? null : draftFrom(type, text);
+    }
+
+    /**
+     * The folders' files follow a template named for new documents when it is renamed or moved here, and forget it
+     * when it is deleted here: once, by the device that did it, as Compile follows a book's Word template (0106).
+     */
+    async function follow(change: (named: string) => string | null): Promise<void> {
+      for (const [folder, f] of await templatesFiles(ctx)) {
+        if (!f.new) continue;
+        const now = change(f.new);
+        if (now === f.new) continue;
+        await saveFile(folder, { ...f, new: now }, `Follow ${f.new} in ${templatesFileOf(folder)}`, null)
+          .catch((e: unknown) => ctx.log(`could not follow ${f.new} in ${templatesFileOf(folder)}: ${(e as Error).message}`));
+      }
+    }
+    let following: Promise<void> = Promise.resolve();
+    const then = (fn: () => Promise<void>) => {
+      following = following.then(fn, fn);
+    };
+    const stops = [
+      ...(['rename', 'delete', 'merge', 'commit', 'disk'] as const).map((e) => ctx.on(e, changed)),
+      ctx.on('rename', ({ from, to }) => then(() => follow((n) => followRename(n, from, to)))),
+      ctx.on('delete', ({ path }) => then(() => follow((n) => (goneWith(n, path) ? null : n)))),
+    ];
 
     /** A new document from a template, in a folder, with a title: its path. */
     async function fromOne(req: FeatureRequest): Promise<Json> {
@@ -116,13 +175,11 @@ export const templatesFeature = defineFeature({
       if (!title) throw new Refused(400, S.needsTitle);
       const paths = await ctx.list();
       const type = ctx.typeOf(template);
-      if (bad(template) || !paths.includes(template) || !type?.title || inTemplates(template, await templatesFolders(ctx, paths)) === null) {
-        throw new Refused(400, S.notTemplate(template));
-      }
+      if (!type || !(await isTemplate(template, paths))) throw new Refused(400, S.notTemplate(template));
       const text = await textNow(ctx, template);
       if (text === null) throw new Refused(404, S.notTemplate(template));
       const path = pathForTitle(title, extensionOf(template), folder ? `${folder}/` : '', paths);
-      const { created } = await ctx.create([{ path, text: fromTemplate(type.title, text, title) }], { message: `New ${path} from template ${template}`, by: req.person });
+      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title) }], { message: `New ${path} from template ${template}`, by: req.person });
       if (!created.includes(path)) throw new Refused(409, `${path} was not made`);
       return { path };
     }
@@ -133,6 +190,7 @@ export const templatesFeature = defineFeature({
       const paths = await ctx.list();
       const type = ctx.typeOf(from);
       if (bad(from) || !paths.includes(from) || !type?.title) throw new Refused(400, 'path: a document of the workspace');
+      const files = await templatesFiles(ctx, paths);
       const folders = await templatesFolders(ctx, paths);
       if (inTemplates(from, folders) !== null) throw new Refused(409, S.notTemplate(from));
       const text = await textNow(ctx, from);
@@ -140,9 +198,13 @@ export const templatesFeature = defineFeature({
       const folder = folders[0] ?? S.defaultFolder;
       const title = type.title.read(text) ?? nameOf(from);
       const path = pathForTitle(title, extensionOf(from), `${folder}/`, paths);
-      const marker = folders.length ? [] : [{ path: templatesFileOf(folder), text: writeTemplatesFile() }];
+      // No templates folder yet: the folder it goes into made one, in the same commit (or, where that folder has a file
+      // already, naming a template for its new documents, that file written to say so too).
+      const marking: TemplatesFile | null = folders.length ? null : { new: null, ...files.get(folder), templates: true };
+      const marker = marking && !files.has(folder) ? [{ path: templatesFileOf(folder), text: writeTemplatesFile(marking)! }] : [];
       const { created } = await ctx.create([...marker, { path, text }], { message: `Save ${from} as a template, ${path}`, by: req.person });
       if (!created.includes(path)) throw new Refused(409, `${path} was not made`);
+      if (marking && !marker.length) await saveFile(folder, marking, `Use ${folder} as a templates folder`, req.person);
       return { path, folder, title };
     }
 
@@ -153,8 +215,10 @@ export const templatesFeature = defineFeature({
           path: 'templates',
           handle: () => answer(async () => {
             const paths = await ctx.list();
+            const files = await templatesFiles(ctx, paths);
             const folders = await templatesFolders(ctx, paths);
-            return { folders, templates: (await templatesIn(ctx, folders, paths)) as unknown as Json };
+            const defaults: { [folder: string]: Json } = Object.fromEntries([...files].flatMap(([f, t]) => (t.new ? [[f, t.new]] : [])));
+            return { folders, templates: (await templatesIn(ctx, folders, paths)) as unknown as Json, defaults };
           }),
         },
         { method: 'POST', path: 'new', handle: (req) => answer(() => fromOne(req)) },
@@ -164,12 +228,9 @@ export const templatesFeature = defineFeature({
           path: 'folder',
           handle: (req) => answer(async () => {
             const folder = folderParam(str(req.body, 'folder'), false);
-            const file = templatesFileOf(folder);
-            const paths = await ctx.list();
-            if ((await templatesFolders(ctx, paths)).includes(folder)) throw new Refused(409, S.alreadyFolder(folder));
-            // One saying `templates: false` is written again; else the file is new.
-            if (paths.includes(file)) await ctx.write(file, writeTemplatesFile(), { by: req.person });
-            else await ctx.create([{ path: file, text: writeTemplatesFile() }], { message: `Use ${folder} as a templates folder`, by: req.person });
+            const was = (await templatesFiles(ctx)).get(folder) ?? { templates: false, new: null };
+            if (was.templates) throw new Refused(409, S.alreadyFolder(folder));
+            await saveFile(folder, { ...was, templates: true }, `Use ${folder} as a templates folder`, req.person);
             return { folder };
           }),
         },
@@ -178,12 +239,30 @@ export const templatesFeature = defineFeature({
           path: 'folder',
           handle: (req) => answer(async () => {
             const folder = folderParam(req.query.get('folder'), false);
-            if (!(await ctx.list()).includes(templatesFileOf(folder))) throw new Refused(404, S.notFolder(folder));
-            await ctx.write(templatesFileOf(folder), null, { by: req.person });
+            const was = (await templatesFiles(ctx)).get(folder);
+            if (!was?.templates) throw new Refused(404, S.notFolder(folder));
+            await saveFile(folder, { ...was, templates: false }, `Stop using ${folder} as a templates folder`, req.person);
             return { folder };
           }),
         },
+        {
+          method: 'POST',
+          path: 'default',
+          handle: (req) => answer(async () => {
+            const folder = folderParam(str(req.body, 'folder'), true);
+            const template = str(req.body, 'template');
+            const paths = await ctx.list();
+            if (template !== null && !(await isTemplate(template, paths))) throw new Refused(400, S.notTemplate(template));
+            const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null };
+            if (was.new !== template) {
+              const where = folder || 'the top level';
+              await saveFile(folder, { ...was, new: template }, template ? `New documents in ${where} from template ${template}` : `New documents in ${where} blank`, req.person);
+            }
+            return { folder, template };
+          }),
+        },
       ],
+      draftText,
       close: () => stops.forEach((s) => s()),
     };
   },

@@ -1,8 +1,10 @@
 // Templates (docs/decisions/0200-templates.md): a folder made a templates folder
 // from its menu and marked; New from template… on another folder's menu, a
 // template chosen and a title given, the document made from it there and
-// opened; a document saved as a template; the folder an ordinary one again, its
-// documents staying.
+// opened; a document saved as a template; the folder's template for new
+// documents chosen, and ＋ with the folder shown beginning a document with it,
+// its title to type; the templates folder an ordinary one again, its documents
+// staying.
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,6 +53,26 @@ test('a templates folder: new documents from its templates, a document saved as 
   await page.getByTestId(`file:${book}/one.md`).click({ button: 'right' });
   await page.getByTestId('context:save-as-template').click();
   await expect.poll(() => readIn(`${kit}/one.md`)).toContain('It began at sea.');
+
+  // The folder's template for new documents (step 2): a new document there begins with it, its title to type.
+  await page.getByTestId(`folder:${book}`).click({ button: 'right' });
+  await page.getByTestId('context:template-for-new').click();
+  await expect(dialog.getByTestId('template:blank')).toBeChecked();
+  await dialog.getByTestId(`template:${kit}/scene.md`).check();
+  await dialog.getByTestId('template-create').click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => readIn(`${book}/.kuraa-templates.yml`)).toContain(`new: ${kit}/scene.md`);
+  await page.getByTestId(`folder:${book}`).click();
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  const title = page.getByTestId('editor').locator('h1.doc-title');
+  await expect(title).toBeFocused();
+  await expect(page.getByTestId('editor')).toContainText('Who');
+  await page.keyboard.type(`Cliffs ${id}`);
+  const made = page.locator(`[role="treeitem"][aria-current="page"]`);
+  await expect(made).toHaveAttribute('data-path', new RegExp(`^${book}/untitled-[a-z0-9]{5}\\.md$`));
+  const draftPath = (await made.getAttribute('data-path'))!;
+  await expect.poll(() => readIn(draftPath)).toContain(`title: Cliffs ${id}`);
+  expect(readIn(draftPath)).toContain('## Where');
 
   // An ordinary folder again: asked first, its documents staying.
   await page.getByTestId(`folder:${kit}`).click({ button: 'right' });

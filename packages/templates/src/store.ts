@@ -7,17 +7,21 @@ import type { FeatureClientContext } from '@kuraa/feature-kit/client';
 
 export const folders = shallowRef<readonly string[]>([]);
 export const count = ref(0);
-/** The folder New from template makes its document in ('' the top level), as its menu said. */
+/** The template each folder's new documents begin with ('' the top level), by folder. */
+export const defaults = shallowRef<Readonly<Record<string, string>>>({});
+/** The folder the dialog is for ('' the top level), as its menu said, and what it is for: a new document, or the folder's template for new ones. */
 export const into = ref('');
+export const mode = ref<'new' | 'default'>('new');
 
 let asked = 0;
 export async function load(ctx: FeatureClientContext): Promise<void> {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', 'templates')) as { folders: string[]; templates: unknown[] };
+    const r = (await ctx.request('GET', 'templates')) as { folders: string[]; templates: unknown[]; defaults?: Record<string, string> };
     if (n !== asked) return;
     const same = r.folders.length === folders.value.length && r.folders.every((f, i) => f === folders.value[i]);
     count.value = r.templates.length;
+    defaults.value = r.defaults ?? {};
     if (!same) {
       folders.value = r.folders;
       ctx.marksChanged();
@@ -31,4 +35,5 @@ export function forget(): void {
   asked++;
   folders.value = [];
   count.value = 0;
+  defaults.value = {};
 }

@@ -235,7 +235,9 @@ deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/d
 and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
 **New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
 made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
-into the templates folder, making a `Templates` folder where there is none ([0200](docs/decisions/0200-templates.md)).
+into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
+chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
+to type, and nothing is saved until you type ([0200](docs/decisions/0200-templates.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the

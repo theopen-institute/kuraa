@@ -1,18 +1,22 @@
 # 0200 · Templates
 
-**Status: going ahead; step 1 built** (a templates folder, New from template…, Save as template). A
-component, `@kuraa/templates` (on by default), built on what the core already gives components: no
-change to any contract.
+**Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
+template; a folder's template for new documents). A component, `@kuraa/templates` (on by default);
+step 2 adds one hook to the feature contract (`draftText`, version 2.2).
 
 The owner, of the gap analysis against dedicated writing apps, which listed templates among what
 Kuraa lacks (*"a templates folder, a default new-document type per folder, starter projects"*):
 
 > "start work on a templates component"
 
+and, of step 2 as proposed below: *"Continue with step 2"*.
+
 ## What is decided
 
-**A templates folder is a folder with `.kuraa-templates.yml` in it** (`templates: true`), as a
-document set's folder has its `.kuraa-set.yml` (0142). The file is the folder's own: it moves, is
+**A templates folder is a folder whose `.kuraa-templates.yml` says `templates: true`**, as a
+document set's folder has its `.kuraa-set.yml` (0142). (The file says one more thing, a folder's
+template for new documents, below: one saying only that does not make a templates folder; nor does
+one that is empty or does not parse.) The file is the folder's own: it moves, is
 renamed, is deleted and is merged with its folder, so no setting has to follow the folder, and the
 file tree does not list it (the app's `.kuraa-` files never are). A workspace may have several; the
 top level is never one. Every document in a templates folder is a template, and so is every document
@@ -48,20 +52,47 @@ with a pages icon. A folder inside one is not offered *Use as templates folder*:
 document copied into the first templates folder, as it is now, titled as it is. Where the workspace
 has none, a `Templates` folder is made a templates folder with it, in the same commit.
 
-Its host half's routes: `GET templates` (the templates folders, and their templates in order),
-`POST new`, `POST save`, `POST folder`, `DELETE folder`. It writes files named
-`.kuraa-templates.yml` (`names`) and makes new documents (`create`).
+**A folder's template for new documents** (step 2). **Template for new documents…** (a folder's
+menu, and the top level's, where there are templates) opens the same dialog, its list headed by
+*Nothing: a blank document*, the folder's choice chosen; saved, the folder's `.kuraa-templates.yml`
+says `new: <template>` (the top level's is `.kuraa-templates.yml` at the top, which says only that).
+A new document made in the folder by the core's New document (＋, with the folder shown; *New
+document inside*, 0147) then begins with that template:
+
+- **A draft still** (0097): the template's text as it is now, its title taken away, so the page shows
+  the title's place with the cursor in it, as for any new document; its other fields and its text
+  kept; an id of its own from Links. Nothing is written until something is typed; a draft left
+  untouched leaves nothing behind. Once something is, its name follows its title, as any new
+  document's does.
+- **The core asks; a feature answers** (`FeatureSession.draftText(path)`, host side, `@since 2.2`):
+  as a draft's room opens, the features in use are asked in turn what it begins with, the first to
+  give text having it. The host takes that text, sets the fields features give a new document
+  (`newDocument`, 0182) in its header, and begins the room with it, as it already began a draft with
+  those fields alone. On the host and not the client, so it is the same for every device and page
+  opening the draft, and the template is read as its room has it. An addition, so the contract's
+  minor is bumped (0196): a feature written for 2.2 is refused by an older core.
+- **Of the draft's own kind only**: New document makes a Markdown document, so a Markdown template
+  applies; an R Markdown one named for the folder leaves its new documents blank.
+- **The folder alone**, not the folders inside it: a part's chapters may want another template than
+  the part's.
+- **Followed**: the template renamed or moved here (or a folder it is in), the file names it there;
+  deleted here, the file forgets it (and goes, if it said nothing else), each in a commit of its own,
+  once, by the device that did it, as Compile follows a book's Word template (0106). A template moved
+  out of every templates folder is still named, but no longer a template: new documents are blank
+  until it is one again or another is chosen.
+- **New file…** (a kind chosen, then a title, 0116) still makes an empty document of that kind; New
+  from template… is there for another template than the folder's.
+
+Its host half's routes: `GET templates` (the templates folders, their templates in order, and each
+folder's template for new documents), `POST new`, `POST save`, `POST folder`, `DELETE folder`,
+`POST default`. It writes files named `.kuraa-templates.yml` (`names`), makes new documents
+(`create`), and answers `draftText`.
 
 ## Steps
 
 1. *Built.* The templates folder, New from template…, Save as template, the folder's mark.
-2. **A folder's own template for new documents**: what its ＋ (the core's New document, 0097) starts
-   with, chosen on the folder's menu and kept in the folder's `.kuraa-templates.yml`
-   (`new: <template>`, followed when the template is renamed or moved, as Compile follows a book's Word
-   template, 0106). This needs the core: New document opens a draft with no file and no text, made
-   when something is written in it. A feature would say what a new document in a folder starts with
-   (on the client contract, an addition: `newText(folder)`, the first to answer having it), and the
-   draft would start with that text, written once it is left changed.
+2. *Built.* A folder's template for new documents, as above. (Proposed on the client contract; built
+   on the host's, where a draft's room is begun, beside `newDocument`.)
 3. **Starter workspaces**: a new workspace begun from a template workspace (folders, templates,
    Compile settings, a bibliography), offered where a workspace is made. A matter for the host and
    the hub, which make workspaces, not for a feature in one; to be decided with them.
@@ -78,3 +109,7 @@ Its host half's routes: `GET templates` (the templates folders, and their templa
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is
   in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
+- A folder's template for new documents taken by the folders inside it, or New document making a
+  document of the template's kind (an R Markdown template for an R Markdown document).
+- *Template for new documents…* in ＋'s menu, which is for making: the top level's menu and ＋'s are
+  one list for features today.

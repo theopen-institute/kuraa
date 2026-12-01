@@ -1,12 +1,13 @@
 // Templates' client half (0200): New from template… on a folder's menu and the
-// top level's (＋'s), opening its dialog for that folder; a folder made a
+// top level's (＋'s), opening its dialog for that folder, and Template for new
+// documents… there, the same dialog choosing what a draft there begins with; a folder made a
 // templates folder, or an ordinary one again, from its menu, and marked in the
 // file tree; Save as template on a document's menu in the tree.
 import { createApp } from 'vue';
 import { defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
 import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
-import { count, folders, forget, into, load } from './store.js';
+import { count, folders, forget, into, load, mode } from './store.js';
 import { S } from './strings.js';
 
 /** Two pages, one before the other: a page to copy. */
@@ -48,14 +49,18 @@ async function saveAsTemplate(ctx: FeatureClientContext, path: string): Promise<
   }
 }
 
-const newFromTemplate = (ctx: FeatureClientContext, folder: string): FeatureMenuItem => ({
-  label: S.newFromTemplate,
-  testid: 'context:new-from-template',
+/** The dialog, for a folder: a new document from a template, or the template the folder's new documents begin with. */
+const dialog = (ctx: FeatureClientContext, folder: string, as: 'new' | 'default'): FeatureMenuItem => ({
+  label: as === 'new' ? S.newFromTemplate : S.chooseDefault,
+  testid: as === 'new' ? 'context:new-from-template' : 'context:template-for-new',
   run: () => {
     into.value = folder;
+    mode.value = as;
     ctx.openPanel('new');
   },
 });
+/** What a folder ('' the top level) is offered where there are templates. */
+const fromTemplates = (ctx: FeatureClientContext, folder: string): FeatureMenuItem[] => (count.value ? [dialog(ctx, folder, 'new'), dialog(ctx, folder, 'default')] : []);
 
 export const templatesClient = defineClientFeature({
   id: 'templates',
@@ -83,13 +88,13 @@ export const templatesClient = defineClientFeature({
   }],
   fileMenu(path, ctx): FeatureMenuItem[] {
     // The top level's (＋'s): a new document there from a template, where there are templates.
-    if (path === '/') return count.value ? [newFromTemplate(ctx, '')] : [];
+    if (path === '/') return fromTemplates(ctx, '');
     if (path.endsWith('/')) {
       const folder = path.replace(/\/+$/, '');
       if (!folder) return [];
       if (folders.value.includes(folder)) return [{ label: S.unmakeFolder, testid: 'context:unmake-templates', run: () => void unmakeFolder(ctx, folder) }];
       return [
-        ...(count.value ? [newFromTemplate(ctx, folder)] : []),
+        ...fromTemplates(ctx, folder),
         // A folder inside a templates folder is one already: its documents are templates.
         ...(inTemplates(path, folders.value) === null ? [{ label: S.makeFolder, testid: 'context:make-templates', run: () => void makeFolder(ctx, folder) }] : []),
       ];

@@ -2,11 +2,13 @@
 // New from template… (0200): the templates, by the folder they are in, one
 // chosen; the new document's title, its filename made from it as New file…
 // makes one; then made by the host half from the template as it is now, and
-// opened.
+// opened. Template for new documents… (step 2): the same list, with nothing (a
+// blank document) first, the one the folder names chosen; saved in the folder's
+// file.
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { pathForTitle } from '@kuraa/kernel';
-import { into, load } from './store.js';
+import { into, load, mode } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
@@ -20,6 +22,8 @@ const error = ref<string | null>(null);
 const busy = ref(false);
 const titleInput = ref<HTMLInputElement | null>(null);
 const folder = into.value;
+/** Choosing the folder's template for new documents, not making one: '' is none. */
+const asDefault = mode.value === 'default';
 
 const where = folder ? folder.slice(folder.lastIndexOf('/') + 1) : null;
 /** The templates by the folder they are in, as the list gives them. */
@@ -38,9 +42,10 @@ const path = computed(() => (chosen.value && title.value.trim()
 
 onMounted(async () => {
   try {
-    const r = (await ctx.request('GET', 'templates')) as unknown as { templates: Template[] };
+    const r = (await ctx.request('GET', 'templates')) as unknown as { templates: Template[]; defaults?: Record<string, string> };
     templates.value = r.templates;
-    chosen.value = r.templates[0]?.path ?? null;
+    chosen.value = asDefault ? (r.defaults?.[folder] ?? '') : (r.templates[0]?.path ?? null);
+    if (asDefault) return;
     // The title typed first: the first template is chosen already.
     await nextTick();
     titleInput.value?.focus();
@@ -49,6 +54,31 @@ onMounted(async () => {
     error.value = ctx.explain(e).text;
   }
 });
+
+/** The folder's template for new documents saved ('' none). */
+async function setDefault() {
+  busy.value = true;
+  ctx.holdOpen(true);
+  try {
+    const template = chosen.value || null;
+    await ctx.request('POST', 'default', { folder, template });
+    const title = template ? templates.value?.find((t) => t.path === template)?.title ?? template : null;
+    ctx.notify(title ? S.defaultSet(title, where) : S.defaultCleared(where));
+    void load(ctx);
+    ctx.holdOpen(false);
+    ctx.close();
+  } catch (e) {
+    error.value = ctx.explain(e).text;
+    ctx.holdOpen(false);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function submit() {
+  if (asDefault) await setDefault();
+  else await create();
+}
 
 async function create() {
   const clean = title.value.replace(/\s+/g, ' ').trim();
@@ -79,13 +109,17 @@ async function create() {
 </script>
 
 <template>
-  <form class="templates-dialog" data-testid="new-from-template" @submit.prevent="create">
-    <h3 class="templates-heading">{{ S.heading(where) }}</h3>
+  <form class="templates-dialog" data-testid="new-from-template" @submit.prevent="submit">
+    <h3 class="templates-heading">{{ asDefault ? S.defaultHeading(where) : S.heading(where) }}</h3>
     <p v-if="templates === null" class="templates-note">{{ S.loading }}</p>
     <p v-else-if="!templates.length" class="templates-note" data-testid="templates-none">{{ S.none }}</p>
     <template v-else>
       <fieldset class="templates-list">
         <legend>{{ S.chooseTemplate }}</legend>
+        <label v-if="asDefault" class="templates-choice">
+          <input v-model="chosen" type="radio" name="template" value="" data-testid="template:blank" @change="error = null">
+          <span>{{ S.blank }}</span>
+        </label>
         <div v-for="g in groups" :key="g.dir" class="templates-group">
           <p v-if="groups.length > 1" class="templates-folder">{{ g.name }}</p>
           <label v-for="t in g.list" :key="t.path" class="templates-choice">
@@ -94,16 +128,17 @@ async function create() {
           </label>
         </div>
       </fieldset>
-      <label class="templates-field">
+      <p v-if="asDefault" class="templates-note">{{ S.defaultNote }}</p>
+      <label v-else class="templates-field">
         <span>{{ S.titleLabel }}</span>
         <input ref="titleInput" v-model="title" name="title" :placeholder="S.titlePlaceholder" data-testid="template-title" @input="error = null">
       </label>
-      <p v-if="path" class="templates-note" data-testid="template-path">{{ S.savedAs }} <span class="templates-path">{{ path }}</span></p>
+      <p v-if="path && !asDefault" class="templates-note" data-testid="template-path">{{ S.savedAs }} <span class="templates-path">{{ path }}</span></p>
     </template>
     <p v-if="error" class="templates-error" role="alert">{{ error }}</p>
     <div class="templates-actions">
       <button type="button" @click="ctx.close()">{{ S.cancel }}</button>
-      <button v-if="templates?.length" type="submit" class="primary" data-testid="template-create" :disabled="busy">{{ S.create }}</button>
+      <button v-if="templates?.length" type="submit" class="primary" data-testid="template-create" :disabled="busy">{{ asDefault ? S.save : S.create }}</button>
     </div>
   </form>
 </template>

@@ -470,6 +470,16 @@ export interface FeatureSession {
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
   /**
+   * What a new document begins with before anything is typed in it (0200: its folder's template): a draft (0097,
+   * New document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens;
+   * the first to give text has it, null for none. The host begins the draft with that text, the fields features
+   * give a new document (`newDocument`) set in its header; it is still written only once something is typed in it,
+   * so a draft left untouched leaves nothing behind. Text with a title in it shows that title: give it without one
+   * for the person to type it. Never throwing (one that throws or rejects is logged and taken as giving none).
+   * @since 2.2
+   */
+  draftText?(path: string): Promise<string | null> | string | null;
+  /**
    * Links of its own in what is about to be rendered (0182: `doc:` links),
    * resolved: each by its address as written, to a section of the book
    * (`#` and its anchor) or to its words alone, and the text an autolink reads

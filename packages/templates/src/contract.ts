@@ -2,40 +2,63 @@
 // may use of @kuraa/templates. Plain data and pure functions, no framework and
 // no state.
 //
-// A templates folder is a folder with a file in it, `.kuraa-templates.yml`
-// (`templates: true`), as a set's folder has its own: it moves, is renamed and
-// is deleted with its folder, and needs no setting to follow it. Every document
-// in it (and in folders inside it) is a template. A new document from a
-// template is a copy of its text as it is now, with the title it is given.
+// A templates folder is a folder whose `.kuraa-templates.yml` says
+// `templates: true`, as a set's folder has its own: it moves, is renamed and is
+// deleted with its folder, and needs no setting to follow it. Every document in
+// it (and in folders inside it) is a template. A new document from a template
+// is a copy of its text as it is now, with the title given.
+//
+// The same file says which template a folder's new documents begin with
+// (`new: Templates/scene.md`, step 2): a draft made there (New document, ＋)
+// begins with that template's text, its title left to type. The top level's is
+// `.kuraa-templates.yml` at the top, which says only that.
 import { parse, stringify } from 'yaml';
-import type { DocumentTitle } from '@kuraa/kernel';
+import type { DocumentType } from '@kuraa/kernel';
 
-/** The file that makes its folder a templates folder. */
+/** The file that makes its folder a templates folder, and names the template its new documents begin with. */
 export const TEMPLATES_FILE = '.kuraa-templates.yml';
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/** A folder's templates file ('' the top level, which is never a templates folder). */
-export const templatesFileOf = (folder: string): string => `${folder}/${TEMPLATES_FILE}`;
+/** What a folder's file says: whether its documents are templates, and the template its new documents begin with. */
+export interface TemplatesFile {
+  templates: boolean;
+  new: string | null;
+}
 
-/** What a templates file says: whether its folder's documents are templates (absent, or not `false`: they are). */
-export function readTemplatesFile(text: string): { templates: boolean } {
+/** A folder's file ('' the top level, which may name a template for new documents but is never a templates folder). */
+export const templatesFileOf = (folder: string): string => (folder ? `${folder}/${TEMPLATES_FILE}` : TEMPLATES_FILE);
+
+/** The folder whose file a path is ('' the top level's), if it is one. */
+export function settingsFolderOf(path: string): string | null {
+  return nameOf(path) === TEMPLATES_FILE ? folderOf(path) : null;
+}
+
+/** What a folder's file says; one that does not parse says nothing. */
+export function readTemplatesFile(text: string): TemplatesFile {
   try {
     const data = parse(text) as unknown;
-    if (data && typeof data === 'object' && !Array.isArray(data) && (data as Record<string, unknown>).templates === false) return { templates: false };
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const d = data as Record<string, unknown>;
+      return { templates: d.templates === true, new: typeof d.new === 'string' && d.new.trim() ? d.new.trim() : null };
+    }
   } catch {
-    // A file that does not parse still says what its name says.
+    // Says nothing.
   }
-  return { templates: true };
+  return { templates: false, new: null };
 }
 
-/** A templates file's text. */
-export function writeTemplatesFile(): string {
-  return `# This folder's documents are templates, for New from template (Kuraa, decision 0200).\n${stringify({ templates: true })}`;
+/** A folder's file's text, or null where it says nothing (the file then taken away). */
+export function writeTemplatesFile(f: TemplatesFile): string | null {
+  if (!f.templates && !f.new) return null;
+  const data: Record<string, unknown> = {};
+  if (f.templates) data.templates = true;
+  if (f.new) data.new = f.new;
+  return `# Templates (Kuraa, decision 0200): templates, this folder's documents are templates; new, the one its new documents begin with.\n${stringify(data)}`;
 }
 
-/** The folder a templates file is in, if the path is one (never the top level's). */
+/** The templates folder a templates file is in, if the path is one (never the top level's). */
 export function templatesFolderOf(path: string): string | null {
   return nameOf(path) === TEMPLATES_FILE && path.includes('/') ? folderOf(path) : null;
 }
@@ -53,6 +76,29 @@ export function inTemplates(path: string, folders: readonly string[]): string | 
  * synopsis) are the template's: what the template is for. An id the template
  * carries (0182) is given the copy afresh by Links, as a copy's is.
  */
-export function fromTemplate(title: DocumentTitle, template: string, newTitle: string): string {
-  return title.write(template, newTitle);
+export function fromTemplate(type: Pick<DocumentType, 'title'>, template: string, newTitle: string): string {
+  return type.title ? type.title.write(template, newTitle) : template;
 }
+
+/**
+ * What a draft begins with from its folder's template: the template's text,
+ * its title taken away for the person to type (the page shows the title's
+ * place), its other fields and its text kept.
+ */
+export function draftFrom(type: Pick<DocumentType, 'header'>, template: string): string {
+  if (!type.header) return template;
+  try {
+    return type.header.write(template, { title: null });
+  } catch {
+    return template;
+  }
+}
+
+/** A template named for new documents, after a file or folder is renamed or moved: where it is now, or as it was. */
+export function followRename(named: string, from: string, to: string): string {
+  if (named === from) return to;
+  return named.startsWith(`${from}/`) ? to + named.slice(from.length) : named;
+}
+
+/** Whether a template named for new documents went with a file or folder deleted. */
+export const goneWith = (named: string, deleted: string): boolean => named === deleted || named.startsWith(`${deleted}/`);

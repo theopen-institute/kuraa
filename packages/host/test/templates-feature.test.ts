@@ -2,19 +2,34 @@
 // and their templates in order; a new document from a template, in a folder,
 // with its title and the template's other fields, and an id of its own; a
 // folder made a templates folder and an ordinary one again; a document saved as
-// a template, a templates folder made where there is none.
+// a template, a templates folder made where there is none; a folder's template
+// for new documents (step 2): a draft there begins with it, its title to type,
+// nothing on disk until something is typed; the name following the template
+// renamed, forgotten when it is deleted.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { linksFeature } from '@kuraa/links';
+import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { templatesFeature } from '@kuraa/templates';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+
+async function until<T>(get: () => Promise<T>, ok: (v: T) => boolean, what: string, ms = 10_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await get();
+    if (ok(v)) return v;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}: ${JSON.stringify(v)}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
 
 describe('Templates', () => {
   let dir: string;
@@ -49,7 +64,18 @@ describe('Templates', () => {
     running = await startHost({ dir, timings: FAST, features: [linksFeature, templatesFeature] });
   });
 
+  const clients: HeadlessClient[] = [];
+  /** A draft's room (New document, 0097), joined: what it begins with. */
+  const draft = async (path: string) => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1`)).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ANA, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    return c;
+  };
+
   afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
     await running.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -111,5 +137,56 @@ describe('Templates', () => {
     expect(r.body).toMatchObject({ path: 'Templates/one.md', folder: 'Templates' });
     expect(existsSync(join(dir, 'Templates/.kuraa-templates.yml'))).toBe(true);
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['Templates/.kuraa-templates.yml', 'Templates/one.md']);
+  });
+
+  it('begins a draft in a folder with its template: its title to type, its fields and text, an id of its own; nothing on disk until something is typed', async () => {
+    expect((await send('POST', 'default', { folder: 'novel', template: 'Templates/scene.md' })).body).toEqual({ folder: 'novel', template: 'Templates/scene.md' });
+    expect(read('novel/.kuraa-templates.yml')).toContain('new: Templates/scene.md');
+    expect((await get('templates')).body.defaults).toEqual({ novel: 'Templates/scene.md' });
+    const c = await draft('novel/untitled-ab12c.md');
+    const begun = pandocMarkdown.serialize(c.read());
+    expect(pandocMarkdown.title!.read(begun)).toBeNull();
+    expect(begun).toContain('status: To do');
+    expect(begun).toContain('## Where\n\n## Who');
+    expect(begun).toMatch(/document-id: (?!tmpl01)[a-z0-9]{8}/);
+    // Untouched: nothing on disk.
+    await new Promise((r) => setTimeout(r, 600));
+    expect(existsSync(join(dir, 'novel/untitled-ab12c.md'))).toBe(false);
+    // Its title typed: made.
+    c.write(pandocMarkdown.parse(pandocMarkdown.title!.write(begun, 'Harbour')).doc);
+    await until(async () => (existsSync(join(dir, 'novel/untitled-ab12c.md')) ? read('novel/untitled-ab12c.md') : ''), (t) => t.includes('title: Harbour'), 'the file made');
+    expect(read('novel/untitled-ab12c.md')).toContain('## Where');
+    // Another folder's draft, and the top level's, are blank, until the top level names one.
+    expect(pandocMarkdown.serialize((await draft('elsewhere/untitled-zz999.md')).read())).not.toContain('## Where');
+    expect(pandocMarkdown.serialize((await draft('untitled-top01.md')).read())).not.toContain('Opening line');
+    await send('POST', 'default', { folder: '', template: 'Templates/chapter.md' });
+    expect(read('.kuraa-templates.yml')).toContain('new: Templates/chapter.md');
+    expect(pandocMarkdown.serialize((await draft('untitled-top02.md')).read())).toContain('Opening line.');
+  });
+
+  it('names only templates, and none again; the file kept while it says something', async () => {
+    expect((await send('POST', 'default', { folder: 'novel', template: 'novel/one.md' })).status).toBe(400);
+    await send('POST', 'folder', { folder: 'novel' });
+    await send('POST', 'default', { folder: 'novel', template: 'Templates/scene.md' });
+    expect(read('novel/.kuraa-templates.yml')).toMatch(/templates: true[\s\S]*new: Templates\/scene\.md/);
+    // Blank again: the file still says it is a templates folder.
+    await send('POST', 'default', { folder: 'novel', template: null });
+    expect(read('novel/.kuraa-templates.yml')).not.toContain('new:');
+    expect((await get('templates')).body.folders).toEqual(['novel', 'Templates']);
+    // Nor a templates folder: the file goes.
+    await send('DELETE', 'folder?folder=novel');
+    expect(existsSync(join(dir, 'novel/.kuraa-templates.yml'))).toBe(false);
+  });
+
+  it('follows the template when it, or its folder, is renamed, and forgets it when it is deleted', async () => {
+    await send('POST', 'default', { folder: 'novel', template: 'Templates/scene.md' });
+    const move = (from: string, to: string) => api('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to }) });
+    expect((await move('Templates/scene.md', 'Templates/a-scene.md')).status).toBe(200);
+    await until(async () => read('novel/.kuraa-templates.yml'), (t) => t.includes('new: Templates/a-scene.md'), 'the template followed');
+    expect((await move('Templates', 'Kit')).status).toBe(200);
+    await until(async () => read('novel/.kuraa-templates.yml'), (t) => t.includes('new: Kit/a-scene.md'), 'its folder followed');
+    expect(pandocMarkdown.serialize((await draft('novel/untitled-cd34e.md')).read())).toContain('## Where');
+    expect((await api(`/api/files?path=${encodeURIComponent('Kit/a-scene.md')}`, { method: 'DELETE' })).status).toBe(200);
+    await until(async () => existsSync(join(dir, 'novel/.kuraa-templates.yml')), (there) => !there, 'the template forgotten');
   });
 });

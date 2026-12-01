@@ -12,6 +12,14 @@ export const S = {
   unmakeAsk: (name: string) => `Stop using ${q(name)} as a templates folder? Its documents stay as they are; they are no longer offered as templates.`,
   unmakeOk: 'Stop using',
   madeFolder: (name: string) => `${q(name)} is a templates folder: its documents are offered by New from template.`,
+  /** A folder's menu, and the top level's: the template its new documents begin with (step 2). */
+  chooseDefault: 'Template for new documents…',
+  defaultHeading: (where: string | null) => (where ? `New documents in ${q(where)} begin with` : 'New documents at the top level begin with'),
+  defaultNote: 'A new document here (＋, New document) begins with the template’s text, its title left for you to type. New file… still makes a blank one.',
+  blank: 'Nothing: a blank document',
+  save: 'Save',
+  defaultSet: (template: string, where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} begin with ${q(template)}.`,
+  defaultCleared: (where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} are blank.`,
   /** A document's menu. */
   saveAsTemplate: 'Save as template',
   saved: (title: string, folder: string) => `Saved ${q(title)} as a template, in ${q(folder)}.`,

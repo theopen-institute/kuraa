@@ -52,4 +52,16 @@ describe('a set’s documents’ histories', () => {
     expect(h.get('todo/new.md')).toEqual({ created: { date: '2026-11-30T12:00:00.000Z', by: ['Ana'] }, modified: { date: '2026-11-30T12:00:00.000Z', by: ['Ana'] } });
     expect(h.has('elsewhere.md')).toBe(false);
   });
+
+  it('lists everyone credited with any change, newest first, when asked (Search’s by:, 0203)', () => {
+    const h = historiesFrom(['todo/milk.md', 'todo/report.md', 'todo/new.md'], LOG, changes, { people: true });
+    expect(h.get('todo/milk.md')?.people).toEqual(['Ana', 'Bo']);
+    expect(h.get('todo/report.md')?.people).toEqual(['Bo', 'Ana']);
+    expect(h.get('todo/new.md')?.people).toEqual([]);
+    withEdited(h, [{ path: 'todo/new.md', before: null, after: 'z', people: [ana] }, { path: 'todo/milk.md', before: 'x', after: 'y', people: [bo] }], new Date('2026-11-30T12:00:00Z'));
+    expect(h.get('todo/new.md')?.people).toEqual(['Ana']);
+    expect(h.get('todo/milk.md')?.people).toEqual(['Bo', 'Ana']);
+    // Not asked: as before.
+    expect(historiesFrom(['todo/milk.md'], LOG, changes).get('todo/milk.md')).not.toHaveProperty('people');
+  });
 });

@@ -303,6 +303,16 @@ export class HostApi {
     return this.baseUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/collab';
   }
 
+  /**
+   * The workspace's change feed (0204, changes.ts): a WebSocket of its own beside the rooms', the token its
+   * first message (no page can set a WebSocket's headers).
+   */
+  changesSocket(): WebSocket {
+    const ws = new WebSocket(this.baseUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/changes');
+    ws.addEventListener('open', () => ws.send(JSON.stringify({ token: this.token })), { once: true });
+    return ws;
+  }
+
   protected async req(path: string, init: RequestInit = {}): Promise<Response> {
     let res: Response;
     try {

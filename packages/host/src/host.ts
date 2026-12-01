@@ -1,6 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
-import type { ComponentClient } from './component-packages.js';
+import type { ComponentClient, ComponentInfo } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -110,6 +110,8 @@ export interface HostOptions {
   themes?: NamedTheme[];
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
+  /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
+  components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**

@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 7 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 9 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -616,6 +616,60 @@ which waits for the contracts to be built.
   (`takenKeys` counts every editor the page has).
 - **Not yet**: how a format from a package is turned on and off follows the host's own formats, which 0201 decides.
   Markdown-like formats built on `createPandocType` (0003) wait for the pandoc format to be published.
+
+**Step 8: the Components folder, and Add from a folder…** (with what §7 adopted for it).
+
+- **What a component says it is, read without running it.** The manifest has a `label` (its name for people, up to
+  60 characters; without one, its package's name), and the host reads its package's `description`, `author`,
+  `homepage` and `funding` (web addresses only). Each component from a package is listed so (`ComponentInfo`),
+  loaded or not.
+- **The Components folder**: `components/` in the desktop app's data folder, and beside a host's settings when it is
+  started from the command line. Each package in it is loaded as the hub starts, for every workspace. **One that
+  fails is listed, not fatal**: Settings says why, and the app starts without it; a component that fails brings
+  nothing at all, never a part of itself. One named on the command line (`--component`) still stops the start where
+  it fails, as its operator named it.
+- **Started without components from elsewhere** (`--without-components`, Obsidian's restricted mode): neither the
+  folder's nor those named, only what the program starting the host gives; Settings says so, and nothing can be
+  added meanwhile.
+- **Add from a folder…** (Settings › Components, its owner's alone): the folder's manifest checked, the component
+  copied into the Components folder (not its `node_modules` or `.git`: a component brings what it needs built into
+  it), loaded, and every workspace opened again with it, **without the app restarting**; the page then loads again
+  to load its part in the page. One that is not a component, or cannot be loaded, is refused, saying why, and
+  nothing is left of it; one added already is refused too (another version is added once the first is removed and
+  the app has started again). The desktop app asks with its own folder dialog, a browser with the page's.
+- **Remove**: its folder taken out of the Components folder now; it is in use until the app starts again (a module
+  once loaded cannot be unloaded), and Settings says so.
+- **Settings › Components, From elsewhere** (`ComponentsElsewhere.vue`), its owner's: each with its label, version,
+  id, author, what it brings, its page and where to support it, whether it is in use or why not; where the folder is.
+- **Not yet**: the desktop app offering, after a start that failed, to start without components from elsewhere
+  (the shell's starting page; the flag is there, `--without-components`, as the shell would pass it). As a
+  component in the folder no longer stops the start, only one that breaks the app as it is loaded (it never answers,
+  or ends the process) would need it.
+- **The proof**: a hub's tests (`components-folder.test.ts`: one that fails listed while another is in use in every
+  workspace; adding, refused and done, and removing; none when started without), and the browser's
+  (`components-folder.spec.ts`: one that failed listed with why; one added through the page's folder picker, in use
+  once the page has loaded again, its theme offered).
+
+**Step 9: the formats a document renders to, open to renderers.**
+
+- **A format is an id** (`RenderFormat`: a string), no longer one of four. Kuraa's own are `STANDARD_FORMATS`
+  (`html`, `docx`, `pdf`, `epub`), each with its name, its output's file extension and media type. **A renderer
+  describes any other it makes** (`describes`, on a renderer and on an engine's document renderer: a label, an
+  extension with its dot, a media type), its id its publisher's (`acme.slides`), checked with the component's other
+  ids. One described wrongly, or not described at all, is left out. The run contract is 1.2, the feature contract
+  2.2 (`RenderInfo.described`, `RenderFormatInfo`).
+- **The host** lists a document's formats Kuraa's own first, each described (`RenderInfo.described`), takes any
+  format's id in a request (a malformed one refused, 400), and says where nothing here renders the document to it
+  (422, *"This document cannot be rendered to acme.slides."*). An output is named with its format's extension
+  (`talk.slides.html`) and sent with its media type; any whose type is HTML, Kuraa's or a renderer's, is sent so that,
+  opened alone, it runs nothing (as Kuraa's HTML was).
+- **Preview** names each format as the host describes it, and saves its output with its extension. A page given
+  the render info of a host of an earlier release names Kuraa's own as before.
+- **Not yet**: Compile offers its own four formats, as before; a book in a renderer's format waits for Compile to
+  offer what the host describes.
+- **The proof** (`render-formats.test.ts`): formats described, wrongly described and undescribed; a renderer's
+  own format listed, rendered to, and its output named and sent as described, HTML's protection with it; a format
+  nothing renders the document to refused, saying so, and one that is no format's id.
 
 ## Answered by the owner
 

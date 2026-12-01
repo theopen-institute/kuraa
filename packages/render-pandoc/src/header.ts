@@ -51,7 +51,7 @@ export function headerOptions(header: Obj, format: RenderFormat): HeaderOptions 
   const entries: Obj = typeof output === 'string' ? { [output]: {} }
     : Array.isArray(output) ? Object.fromEntries(output.filter((x): x is string => typeof x === 'string').map((n) => [n, {}]))
       : isObj(output) ? output : {};
-  const chosen = Object.keys(entries).find((n) => PICK[format].test(n));
+  const chosen = Object.keys(entries).find((n) => PICK[format]?.test(n));
   const opts: Obj = chosen && isObj(entries[chosen]) ? (entries[chosen] as Obj) : {};
   // Quarto-style: format: { html: { toc: true } }; and the same keys at the top level.
   const quarto: Obj = isObj(header.format) && isObj((header.format as Obj)[format]) ? ((header.format as Obj)[format] as Obj) : {};

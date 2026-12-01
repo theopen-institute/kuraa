@@ -39,7 +39,7 @@ const { values: flags } = parseArgs({
   options: {
     open: { type: 'string' }, join: { type: 'string' }, token: { type: 'string' },
     engine: { type: 'string', multiple: true }, env: { type: 'string' }, format: { type: 'string', multiple: true }, feature: { type: 'string', multiple: true },
-    component: { type: 'string', multiple: true }, 'allow-unsandboxed': { type: 'boolean' },
+    component: { type: 'string', multiple: true }, 'without-components': { type: 'boolean' }, 'allow-unsandboxed': { type: 'boolean' },
     workspaces: { type: 'string' },
     'r-image': { type: 'string', multiple: true },
     podman: { type: 'string' },
@@ -148,6 +148,10 @@ async function startOwnHub(): Promise<RunningHub> {
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
+    // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
+    // Settings › Components rather than stopping the app; none of them, nor those named, with --without-components.
+    componentsDir: join(DATA, 'components'),
+    withoutComponents: flags['without-components'] === true,
     // Your settings' workspace (0205), beside your identity.
     you: { dir: youDir(personFile()) },
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.

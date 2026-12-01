@@ -7,13 +7,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { Git } from '../src/git.js';
 import { Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
-import { digestOf, uploadPackArgs, uploadPackEnv } from '../src/peers/node.js';
+import { digestOf } from '../src/peers/node.js';
+import { uploadPackArgs, uploadPackEnv } from '../src/repositoryProgram.js';
 import { readHeads } from '../src/peers/link.js';
 import { FUTURE_MS, judge, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp } from '../src/peers/policy.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -111,7 +112,7 @@ describe('invites and pairing, under a policy', () => {
   async function workspace() {
     const dir = tmp('net');
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(new Git(dir), join(dir, '.git', 'kuraa'));
+    const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
     const ws = await id.found();
     const ada = identity();
     const adaKey = crypto.keyPair();

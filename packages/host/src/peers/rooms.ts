@@ -40,7 +40,6 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser } from '@kuraa/session/server';
 import type { Host, RoomView } from '../host.js';
-import { isAncestor } from '../merging.js';
 import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 
@@ -757,7 +756,7 @@ export class Rooms {
     let held = false;
     for (const l of kept.links) {
       const base = this.said(l.key, key)?.base;
-      if (base && (base === committed.commit || (await isAncestor(this.host.git, committed.commit, base)))) {
+      if (base && (base === committed.commit || (await this.host.git.isAncestor(committed.commit, base)))) {
         held = true;
         break;
       }

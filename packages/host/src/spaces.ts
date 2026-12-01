@@ -14,10 +14,8 @@
 // Branches span spaces by name: a space without the branch checked out is read
 // at its `main`.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
-import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Git } from './git.js';
+import type { Entry, Repository } from './repository.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
@@ -39,7 +37,7 @@ export class Spaces {
   /** Space → the ref read for the branch checked out. */
   private readFrom = new Map<string, string>();
 
-  constructor(private readonly git: Git, private readonly dir: string, private readonly tmpDir: string) {}
+  constructor(private readonly git: Repository, private readonly dir: string, private readonly tmpDir: string) {}
 
   /** The space a file is in (for the branch checked out); null: the workspace's own. */
   spaceOf(path: string): string | null {
@@ -63,21 +61,20 @@ export class Spaces {
 
   /** Read the spaces again (after their refs or the branch changed), and keep plain git off their files. */
   async refresh(branch: string | null): Promise<void> {
-    const out = await this.git.run(['for-each-ref', '--format=%(refname)', SPACES], { allowFail: true });
     const byId = new Map<string, Set<string>>();
-    for (const ref of out.stdout.split('\n').filter(Boolean)) {
+    for (const { name: ref } of await this.git.refs(SPACES)) {
       const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
       if (m) byId.set(m[1]!, (byId.get(m[1]!) ?? new Set()).add(m[2]!));
     }
     // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows).
-    const own = new Set((await this.git.run(['ls-tree', '-r', '--name-only', '-z', 'HEAD'], { allowFail: true })).stdout.split('\0').filter(Boolean));
+    const own = new Set((await this.git.list('HEAD', { recursive: true, mayFail: true })).map((e) => e.path));
     const index = new Map<string, string>();
     const readFrom = new Map<string, string>();
     for (const [id, branches] of [...byId].sort(([a], [b]) => (a < b ? -1 : 1))) {
       const b = branch && branches.has(branch) ? branch : branches.has('main') ? 'main' : [...branches].sort()[0]!;
       const ref = spaceRef(id, b);
       readFrom.set(id, ref);
-      const files = (await this.git.run(['ls-tree', '-r', '--name-only', '-z', ref], { allowFail: true })).stdout.split('\0').filter(Boolean);
+      const files = (await this.git.list(ref, { recursive: true, mayFail: true })).map((e) => e.path);
       for (const f of files) if (!own.has(f) && !index.has(f)) index.set(f, id);
     }
     this.index = index;
@@ -102,11 +99,6 @@ export class Spaces {
     await writeFile(file, next);
   }
 
-  /** The tree with nothing in it. */
-  private async emptyTree(): Promise<string> {
-    return this.git.out(['mktree'], { input: '' });
-  }
-
   /**
    * Commit changes to a space on a branch: a commit of its own history (the
    * first a root), signed by `sign`, its ref moved only if it is still where it
@@ -115,36 +107,20 @@ export class Spaces {
    */
   async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>): Promise<string | null> {
     const ref = spaceRef(id, branch);
-    const own = (await this.git.run(['rev-parse', '-q', '--verify', `${ref}^{commit}`], { allowFail: true })).stdout.trim();
+    const own = (await this.git.commitAt(ref)) ?? '';
     const from = this.readFrom.get(id);
-    const tip = own || (from ? (await this.git.run(['rev-parse', '-q', '--verify', `${from}^{commit}`], { allowFail: true })).stdout.trim() : '');
-    await mkdir(this.tmpDir, { recursive: true });
-    const env = { GIT_INDEX_FILE: join(this.tmpDir, `space-index-${process.pid}-${randomBytes(4).toString('hex')}`) };
-    let tree: string;
-    try {
-      await this.git.run(tip ? ['read-tree', tip] : ['read-tree', '--empty'], { env });
-      const entries: string[] = [];
-      for (const c of changes) {
-        let bytes = c.content;
-        if (bytes === undefined) bytes = await readFile(join(this.dir, c.path)).catch(() => null);
-        if (bytes === null) {
-          entries.push(`0 ${'0'.repeat(40)}\t${c.path}`);
-          continue;
-        }
-        const blob = await this.git.out(['hash-object', '-w', '--stdin'], { input: bytes });
-        entries.push(`100644 ${blob}\t${c.path}`);
-      }
-      if (entries.length) await this.git.run(['update-index', '-z', '--index-info'], { env, input: `${entries.join('\0')}\0` });
-      tree = await this.git.out(['write-tree'], { env });
-    } finally {
-      await rm(env.GIT_INDEX_FILE, { force: true });
+    const tip = own || (from ? ((await this.git.commitAt(from)) ?? '') : '');
+    const edits = new Map<string, Entry | null>();
+    for (const c of changes) {
+      let bytes = c.content;
+      if (bytes === undefined) bytes = await readFile(join(this.dir, c.path)).catch(() => null);
+      edits.set(c.path, bytes === null ? null : { mode: '100644', oid: await this.git.writeBlob(bytes) });
     }
-    if (tip && tree === (await this.git.out(['rev-parse', `${tip}^{tree}`]))) return null;
-    if (!tip && tree === (await this.emptyTree())) return null;
-    const unsigned = await this.git.out(['commit-tree', tree, ...(tip ? ['-p', tip] : []), '-F', '-'], { input: `${message.trimEnd()}\n` });
-    const raw = (await this.git.run(['cat-file', 'commit', unsigned])).bytes;
-    const commit = await this.git.out(['hash-object', '-t', 'commit', '-w', '--stdin'], { input: await sign(raw) });
-    await this.git.run(['update-ref', '-m', `commit: ${message.split('\n')[0]}`, ref, commit, own]);
+    const tree = await this.git.writeTree(tip || null, edits, this.tmpDir);
+    if (tip && tree === (await this.git.treeAt(tip))) return null;
+    if (!tip && tree === (await this.git.emptyTree())) return null;
+    const commit = await this.git.writeCommit({ tree, parents: tip ? [tip] : [], message: `${message.trimEnd()}\n`, sign });
+    await this.git.setRef(ref, commit, { expect: own || null, reason: `commit: ${message.split('\n')[0]}` });
     return commit;
   }
 
@@ -153,14 +129,9 @@ export class Spaces {
    * `after`: commits, or null for none): each written or taken away by `write`.
    */
   async changes(before: string | null, after: string): Promise<{ path: string; blob: string | null }[]> {
-    const from = before ? `${before}^{tree}` : await this.emptyTree();
-    const out = (await this.git.run(['diff-tree', '-r', '-z', '--no-renames', from, `${after}^{tree}`])).stdout.split('\0').filter(Boolean);
-    const list: { path: string; blob: string | null }[] = [];
-    for (let i = 0; i + 1 < out.length; i += 2) {
-      const meta = out[i]!.split(' ');
-      const status = meta[4];
-      list.push({ path: out[i + 1]!, blob: status === 'D' ? null : meta[3]! });
-    }
-    return list;
+    const from = before ? await this.git.treeAt(before) : null;
+    const to = await this.git.treeAt(after);
+    if (!to) throw new Error(`git has no commit ${after}`);
+    return (await this.git.changes(from, to)).map((c) => ({ path: c.path, blob: c.new?.oid ?? null }));
   }
 }

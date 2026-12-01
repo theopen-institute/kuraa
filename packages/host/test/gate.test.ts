@@ -7,12 +7,12 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
-import { Git } from '../src/git.js';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue } from '../src/merging.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { startHost } from '../src/index.js';
 import { evaluate, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const WS = 'ab'.repeat(16);
 const registry = new TypeRegistry();
@@ -28,7 +28,7 @@ const ada = person();
 const bo = person();
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
-function repo(): { dir: string; git: Git; base: string } {
+function repo(): { dir: string; git: ProgramRepository; base: string } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-gate-'));
   dirs.push(dir);
   run(dir, 'init', '-q', '-b', 'main');
@@ -38,11 +38,11 @@ function repo(): { dir: string; git: Git; base: string } {
   writeFileSync(join(dir, 'free.md'), 'Anyone may.\n');
   run(dir, 'add', '-A');
   run(dir, 'commit', '-q', '-m', 'Base');
-  return { dir, git: new Git(dir), base: run(dir, 'rev-parse', 'HEAD') };
+  return { dir, git: ProgramRepository.at(dir), base: run(dir, 'rev-parse', 'HEAD') };
 }
 
 /** Commit a file's text, signed with a key. */
-async function commit(r: { dir: string; git: Git }, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }): Promise<string> {
+async function commit(r: { dir: string; git: ProgramRepository }, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }): Promise<string> {
   writeFileSync(join(r.dir, path), text);
   return commitSigned(r.git, [path], `Change ${path}`, key, join(r.dir, '.git', 'tmp'));
 }

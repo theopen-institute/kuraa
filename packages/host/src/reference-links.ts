@@ -276,10 +276,8 @@ async function syncOne(host: Host, libs: Libs, path: string, uri: string, linker
   const { l, read } = found;
   const place = l.info.name;
   // Only what is committed is sent: what is being typed goes once it is.
-  let committed: string;
-  try {
-    committed = await host.git.out(['show', `HEAD:${path}`]);
-  } catch {
+  const committed = (await host.textAt('HEAD', path))?.trim();
+  if (committed === undefined) {
     return said(host, { place, path, note: uri, state: 'waiting', why: ['Not yet committed.'] });
   }
   // Each text ending in one line break, as files are written (git's answer drops it), so only what differs differs.
@@ -490,12 +488,8 @@ export const referenceLinkRoutes: Route[] = [
     const found = await readNote(host, libs, note, path, who);
     if (!found) throw new HttpError(404, 'The note is not in your libraries switched on.');
     const { read } = found;
-    let committed: string;
-    try {
-      committed = await host.git.out(['show', `HEAD:${path}`]);
-    } catch {
-      throw new HttpError(409, `${path} is not yet committed.`);
-    }
+    const committed = (await host.textAt('HEAD', path))?.trim();
+    if (committed === undefined) throw new HttpError(409, `${path} is not yet committed.`);
     const titled = docOfNote(read.markdown).titled;
     if (ending(noteOfDoc(committed, titled)) !== ending(read.markdown)) {
       throw new HttpError(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);

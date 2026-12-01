@@ -17,6 +17,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const NOTES = `---
 title: Field notes
@@ -477,8 +478,8 @@ describe('host safety', () => {
     // One staged another way (by hand, or come with someone's commit): still not looked into.
     git(dir, 'add', 'taken');
     expect(links(dir)).toHaveLength(1);
-    await running.host.git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
-    await running.host.git.run(['diff', 'HEAD', '--name-only']);
+    await (running.host.git as ProgramRepository).git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+    await (running.host.git as ProgramRepository).git.run(['diff', 'HEAD', '--name-only']);
     await running.host.git.stage(['.']);
     await running.host.git.stage(['taken']);
     expect(existsSync(ran)).toBe(false);

@@ -13,7 +13,8 @@
 // every device anew. Steps are told to `progress` as they happen.
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { Git } from '../git.js';
+import type { Repository } from '../repository.js';
+import { repositoryAt } from '../repositoryProgram.js';
 import { decodeLink, linkSigned } from './identity.js';
 import { PeerNode } from './node.js';
 import type { PeerOptions } from './peers.js';
@@ -98,10 +99,10 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const log = o.log ?? (() => undefined);
   await mkdir(dir, { recursive: true });
   if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: join into a new folder`);
-  const git = new Git(dir);
-  await git.run(['init', '-q']);
+  const git = repositoryAt(dir);
+  await git.init();
   // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
-  await git.run(['config', 'core.symlinks', 'false']);
+  await git.setSetting('core.symlinks', 'false');
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
@@ -189,7 +190,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
       if (why) throw new Error(`Could not join: the copy ${from} (a server) offered ${why}`);
     }
-    await git.run(['checkout', '-q', '-B', branch, `refs/remotes/${remote}/${branch}`]);
+    await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
     await node.identity.setJoinedLink(link);
     log(`joined: ${dir} on ${branch}, let in by ${from}`);
     kept = !!o.keep;
@@ -208,11 +209,11 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
  * refused), its files at the tip holding a change refused (one kept out since, by
  * a merge, holds nothing of it); or naming policy it did not send.
  */
-async function firstCopyRefused(git: Git, node: PeerNode, tip: string, device: string, link: ReturnType<typeof decodeLink>): Promise<string | null> {
+async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, device: string, link: ReturnType<typeof decodeLink>): Promise<string | null> {
   // What the link's maker had, signed in the link: taken as it is (what came before it is the workspace's own history,
   // signed or not); only what came after it is the server's to answer for. No such commit in the copy: not taken.
   if (!link.tip || !linkSigned(link)) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
-  if ((await git.run(['merge-base', '--is-ancestor', link.tip, tip], { allowFail: true })).code !== 0) return 'a history that does not hold what the link’s maker had';
+  if (!(await git.isAncestor(link.tip, tip))) return 'a history that does not hold what the link’s maker had';
   const id = node.identity;
   const records = await id.records();
   const policy = await id.policy(records);
@@ -221,11 +222,11 @@ async function firstCopyRefused(git: Git, node: PeerNode, tip: string, device: s
   const names = new Map(people.map((p) => [p.key, p.name]));
   const known = new Set(records.filter((r) => r.kind === 'policy').map((r) => r.subject));
   const from = await id.whoIs(device);
-  const head = (await git.run(['rev-parse', '-q', '--verify', `${tip}^{commit}`], { allowFail: true })).stdout.trim();
+  const head = await git.commitAt(tip);
   if (!head) return 'no history';
   const g = await gate(git, link.tip, head, { policy, known, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
   if (g.waitFor.length) return 'commits naming policy it did not send';
-  const blob = async (commit: string, path: string) => (await git.run(['rev-parse', '-q', '--verify', `${commit}:${path}`], { allowFail: true })).stdout.trim() || null;
+  const blob = (commit: string, path: string) => git.objectAt(commit, path);
   for (const r of g.refused) {
     // As the refused change left it, made or taken away: still so at the tip.
     if ((await blob(head, r.path)) === (await blob(r.commit, r.path))) return `${r.path} as a change no one who may made`;
@@ -280,9 +281,9 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const log = o.log ?? (() => undefined);
   await mkdir(dir, { recursive: true });
   if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
-  const git = new Git(dir);
-  await git.run(['init', '-q']);
-  await git.run(['config', 'core.symlinks', 'false']);
+  const git = repositoryAt(dir);
+  await git.init();
+  await git.setSetting('core.symlinks', 'false');
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
@@ -323,7 +324,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
       if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${o.from.name}: the copy stopped (see the log for why)`);
       await new Promise((r) => setTimeout(r, 1000));
     }
-    await git.run(['checkout', '-q', '-B', branch, `refs/remotes/${remote}/${branch}`]);
+    await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
     log(`copied: ${dir} on ${branch}, from ${o.from.name}`);
     kept = !!o.keep;
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);

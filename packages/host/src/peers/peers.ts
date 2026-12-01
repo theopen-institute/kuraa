@@ -16,7 +16,8 @@ import { gate, policyWaits, type GateResult } from './gate.js';
 import { commitSigner } from '../signing.js';
 import { digestOf } from './node.js';
 import { clashWords } from './clashes.js';
-import { isAncestor, mergeTrailerValue } from '../merging.js';
+import { mergeTrailerValue } from '../merging.js';
+import { isoTime } from '../repository.js';
 import { PEER_SPACES } from './node.js';
 import { spaceRef } from '../spaces.js';
 import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
@@ -587,7 +588,7 @@ export class Peers {
   private memberOptions() {
     return {
       git: this.host.git,
-      branch: () => this.host.git.branch(),
+      branch: () => this.host.branchName(),
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,
@@ -601,7 +602,7 @@ export class Peers {
 
   async start(): Promise<void> {
     // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
-    await this.host.git.run(['config', 'core.symlinks', 'false'], { allowFail: true });
+    await this.host.git.setSetting('core.symlinks', 'false').catch(() => undefined);
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
     this.stopRefs = this.host.onRefsChanged(() => this.announce());
@@ -670,21 +671,20 @@ export class Peers {
     for (const [branch, oid] of Object.entries(theirs)) {
       const here = mine[branch];
       if (here === oid) continue;
-      if (!here || !(await isAncestor(this.host.git, oid, here))) return false;
+      if (!here || !(await this.host.git.isAncestor(oid, here))) return false;
     }
     const remote = link.remote!;
     // Its spaces this person may read, likewise (0066): each held here as far, in this device's history of it.
     for (const [name, oid] of Object.entries(link.spaces ?? {})) {
       const m = /^([0-9a-f]{32})\/(.+)$/.exec(name);
       if (!m) continue;
-      const here = (await this.host.git.run(['rev-parse', '-q', '--verify', `${spaceRef(m[1]!, m[2]!)}^{commit}`], { allowFail: true })).stdout.trim();
-      if (here !== oid && (!here || !(await isAncestor(this.host.git, oid, here)))) return false;
+      const here = (await this.host.git.commitAt(spaceRef(m[1]!, m[2]!))) ?? '';
+      if (here !== oid && (!here || !(await this.host.git.isAncestor(oid, here)))) return false;
     }
     const tracking = new Map((await this.branchesOf(remote)).map((b) => [b.branch, b.oid]));
     // Each from what it was (0071): a fetch under way meanwhile is not moved back.
-    const zero = '0'.repeat(Object.values(theirs)[0]?.length ?? 40);
-    const moves = Object.entries(theirs).filter(([b, oid]) => tracking.get(b) !== oid).map(([b, oid]) => `update refs/remotes/${remote}/${b} ${oid} ${tracking.get(b) ?? zero}\n`);
-    if (moves.length) await this.host.git.run(['update-ref', '--stdin'], { input: moves.join(''), allowFail: true });
+    const moves = Object.entries(theirs).filter(([b, oid]) => tracking.get(b) !== oid).map(([b, oid]) => ({ name: `refs/remotes/${remote}/${b}`, oid, expect: tracking.get(b) ?? null }));
+    if (moves.length) await this.host.git.setRefs(moves, { mayFail: true });
     return true;
   }
 
@@ -716,13 +716,13 @@ export class Peers {
    */
   private async serverHoldsTheirs(link: PeerLink): Promise<boolean> {
     const n = this.node;
-    const branch = await this.host.git.branch().catch(() => null);
+    const branch = await this.host.branchName().catch(() => null);
     const theirs = branch ? link.heads?.[branch] : undefined;
     if (!branch || !theirs) return true;
     for (const l of n.links.values()) {
       if (!l.accepted || l.closed || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
       const held = l.heads?.[branch];
-      if (held && (held === theirs || (await this.host.git.run(['merge-base', '--is-ancestor', theirs, held], { allowFail: true })).code === 0)) return true;
+      if (held && (held === theirs || (await this.host.git.isAncestor(theirs, held)))) return true;
     }
     return false;
   }
@@ -739,10 +739,10 @@ export class Peers {
    */
   private async serverHolding(link: PeerLink): Promise<{ holdsMine: boolean; behindSince: number | null }> {
     const git = this.host.git;
-    const branch = await git.branch().catch(() => null);
-    const mine = branch ? (await git.run(['rev-parse', '-q', '--verify', `refs/heads/${branch}^{commit}`], { allowFail: true })).stdout.trim() : '';
+    const branch = await this.host.branchName().catch(() => null);
+    const mine = branch ? ((await git.commitAt(`refs/heads/${branch}`)) ?? '') : '';
     const theirs = branch ? link.heads?.[branch] : undefined;
-    const holds = !mine || (!!theirs && (theirs === mine || (await git.run(['merge-base', '--is-ancestor', mine, theirs], { allowFail: true })).code === 0));
+    const holds = !mine || (!!theirs && (theirs === mine || (await git.isAncestor(mine, theirs))));
     if (holds) this.behind.delete(link.key);
     else if (!this.behind.has(link.key)) this.behind.set(link.key, Date.now());
     return { holdsMine: holds, behindSince: this.behind.get(link.key) ?? null };
@@ -850,11 +850,9 @@ export class Peers {
 
   /** The branches a device has, from what was fetched. */
   private async branchesOf(remote: string): Promise<{ branch: string; oid: string }[]> {
-    const out = await this.host.git.out(['for-each-ref', '--format=%(refname)%00%(objectname)', `refs/remotes/${remote}/`]);
-    return out.split('\n').filter(Boolean).map((l) => {
-      const [ref, oid] = l.split('\0');
-      return { branch: ref!.slice(`refs/remotes/${remote}/`.length), oid: oid! };
-    }).filter((b) => b.branch !== 'HEAD');
+    return (await this.host.git.refs(`refs/remotes/${remote}/`))
+      .map(({ name, oid }) => ({ branch: name.slice(`refs/remotes/${remote}/`.length), oid }))
+      .filter((b) => b.branch !== 'HEAD');
   }
 
   /**
@@ -884,9 +882,7 @@ export class Peers {
     }
     // Its spaces this person may read (0066): node.ts serves only those; taken only if this device's person and the
     // sender's both read the space by the policy here (0071), so no one plants a made-up space in others' folders.
-    const out = await this.host.git.run(['for-each-ref', '--format=%(refname)%00%(objectname)', `${PEER_SPACES}${remote}/`], { allowFail: true });
-    for (const line of out.stdout.split('\n').filter(Boolean)) {
-      const [ref, oid] = line.split('\0') as [string, string];
+    for (const { name: ref, oid } of await this.host.git.refs(`${PEER_SPACES}${remote}/`)) {
       const m = new RegExp(`^${PEER_SPACES}${remote}/([0-9a-f]{32})/heads/(.+)$`).exec(ref);
       if (!m) continue;
       const [, id, branch] = m as unknown as [string, string, string];
@@ -916,13 +912,13 @@ export class Peers {
 
   /** Whether `mine` holds `theirs` already (nothing to bring in), or the commit is not here. */
   private async holds(mine: string, theirs: string): Promise<boolean> {
-    return !!mine && (mine === theirs || (await isAncestor(this.host.git, theirs, mine)));
+    return !!mine && (mine === theirs || (await this.host.git.isAncestor(theirs, mine)));
   }
 
   /** Bring a device's history of a space in (Host.bringSpace), as a branch is (bringBranch). Whether it waits for the policy. */
   private async bringSpace(id: string, branch: string, oid: string, link: PeerLink, forwardOnly: boolean, key: string): Promise<boolean> {
     const own = spaceRef(id, branch);
-    const mineNow = async () => (await this.host.git.run(['rev-parse', '-q', '--verify', `${own}^{commit}`], { allowFail: true })).stdout.trim();
+    const mineNow = async () => (await this.host.git.commitAt(own)) ?? '';
     if (await this.holds(await mineNow(), oid)) return false;
     return this.host.serial(async () => {
       // Closing: brought in no more (the write rules are let go of once syncs have stopped).
@@ -930,7 +926,7 @@ export class Peers {
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       // Merging differently (0071): as for branches, only the other makes the merges.
-      if (forwardOnly && mine && !(await isAncestor(this.host.git, mine, oid))) {
+      if (forwardOnly && mine && !(await this.host.git.isAncestor(mine, oid))) {
         if (!this.waiting.has(key) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${link.remote} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
         this.waiting.add(key);
         return false;
@@ -965,16 +961,16 @@ export class Peers {
    * Whether it waits for the workspace's policy (tried again).
    */
   private async bringBranch(branch: string, oid: string, link: PeerLink, forwardOnly: boolean): Promise<boolean> {
-    const mineNow = async () => (await this.host.git.run(['rev-parse', '--verify', '-q', `refs/heads/${branch}`], { allowFail: true })).stdout.trim();
+    const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
     // Held already: nothing to do, and nothing waits in the queue for it (0071).
     if (await this.holds(await mineNow(), oid)) return false;
     return this.host.serial(async () => {
       if (this.closed) return false;
-      const current = await this.host.git.branch();
+      const current = await this.host.branchName();
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       const from = link.remote ?? branch;
-      if (forwardOnly && mine && !(await isAncestor(this.host.git, mine, oid))) {
+      if (forwardOnly && mine && !(await this.host.git.isAncestor(mine, oid))) {
         if (!this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
         this.waiting.add(`${from}/${branch}`);
         return false;
@@ -1219,7 +1215,8 @@ export class Peers {
     for (const { commit } of (await this.host.notKept(path)).slice(0, 20)) {
       const key = await commitSigner(this.host.git, commit);
       if (!key || (await this.node.identity.personIdOf(key)) !== me) continue;
-      const date = (await this.host.git.run(['show', '-s', '--format=%aI', commit], { allowFail: true })).stdout.trim();
+      const c = await this.host.git.commit(commit);
+      const date = c ? isoTime(c.author) : '';
       if (date) out.push({ commit, date });
       if (out.length >= 5) break;
     }
@@ -1348,7 +1345,7 @@ export class Peers {
 
   /** Every file this device holds (the workspace's and its spaces'), and every folder they are in (`dir/`). */
   private async knownPaths(): Promise<{ files: string[]; folders: string[] }> {
-    const listed = (await this.host.git.run(['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { allowFail: true })).stdout.split('\0').filter(Boolean);
+    const listed = await this.host.git.files({ others: true });
     const files = [...new Set([...listed, ...this.host.spaces.entries().map(([p]) => p)])];
     const folders = new Set<string>();
     for (const f of files) for (const p of pathsAbove(f).slice(1)) if (p) folders.add(p);

@@ -10,7 +10,6 @@
 // the link's maker, or by a device the records it is sent show to be in, under
 // the genesis the link names. See docs/decisions/0028-peers.md and 0072.
 import { createHash } from 'node:crypto';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability, Policy } from './policy.js';
@@ -22,7 +21,8 @@ import type { KeyPair } from '../keys.js';
 import { stat, statfs } from 'node:fs/promises';
 import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
-import { gitEnv, gitPath, spawnGit, type Git } from '../git.js';
+import { gitPath } from '../git.js';
+import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
@@ -42,7 +42,7 @@ import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs
 export interface NodeOptions {
   /** The repository's working tree. */
   dir: string;
-  git: Git;
+  git: Repository;
   /** .git/kuraa */
   stateDir: string;
   /** DHT bootstrap nodes: a private network, or tests. Default: Hyperswarm's public ones. */
@@ -175,33 +175,6 @@ const LAN_FALLBACK_MS = 5_000;
 const MAX_VERSIONS = 256;
 
 /**
- * What `git upload-pack` serving a device runs with (0071): the refs it may not
- * fetch hidden, and fetching by id refused however git is configured here. It
- * runs without GIT_PROTOCOL (uploadPackEnv), so it speaks protocol v0 whatever
- * the device asks for: in v2, upload-pack takes a want for any object it holds,
- * shown or not, so a device that learned a hidden commit's id could fetch it;
- * in v0 it takes wants only for what it showed. Left as it is: git answers a
- * device's `have` for any object held here (ACK), shown or not, so a device in
- * can learn whether a commit whose id it already knows is here, though not
- * fetch it. Closing that needs serving each device from objects of its own.
- */
-export function uploadPackArgs(hidden: string[]): string[] {
-  return [
-    ...hidden.flatMap((h) => ['-c', `transfer.hideRefs=${h}`]),
-    '-c', 'uploadpack.allowAnySHA1InWant=false',
-    '-c', 'uploadpack.allowReachableSHA1InWant=false',
-    '-c', 'uploadpack.allowTipSHA1InWant=false',
-  ];
-}
-
-/** The environment `git upload-pack` serving a device runs in: never with a GIT_PROTOCOL, the device's or this process's (uploadPackArgs). */
-export function uploadPackEnv(): NodeJS.ProcessEnv {
-  const env = gitEnv({});
-  for (const k of Object.keys(env)) if (k.toUpperCase() === 'GIT_PROTOCOL') delete env[k];
-  return env;
-}
-
-/**
  * News for whoever runs this process (the desktop app updates itself on it):
  * 'newer', when a device of a workspace speaks a newer protocol than this one
  * (PROTOCOL), so this kuraa is out of date.
@@ -246,18 +219,6 @@ const MAX_HAVE = 100_000;
 /** How often a device not known to be in has the records it shows weighed, at most, and how many devices' a minute (node.ts, mayWeigh). */
 const PROOF_EACH_MS = 1_000;
 const PROOF_PER_MINUTE = 60;
-
-/**
- * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0136; off
- * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
- * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
- * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
- * workspace made of such a repository syncs as before.
- */
-const FSCK = [
-  '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
-  ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
-];
 
 /**
  * The records to give a device: all, but the workspace's secret never to a
@@ -1158,7 +1119,7 @@ export class PeerNode {
    */
   private async ensurePerson(): Promise<void> {
     if (this.o.person !== undefined || this.o.vouched || (await this.person())) return;
-    const name = (await this.o.git.run(['config', 'user.name'], { allowFail: true })).stdout.trim() || this.name;
+    const name = (await this.o.git.setting('user.name')) || this.name;
     try {
       await createPerson(name);
       this.o.log(`peers: made an identity for whoever runs this, as ${name} (${personFile()})`);
@@ -1168,8 +1129,8 @@ export class PeerNode {
 
   /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
   async branchTips(): Promise<string[]> {
-    const out = await this.o.git.run(['for-each-ref', '--format=%(objectname)', 'refs/heads', SPACES], { allowFail: true });
-    return [...new Set(out.stdout.split('\n').map((l) => l.trim()).filter((l) => /^[0-9a-f]{40,64}$/.test(l)))].sort();
+    const refs = await this.o.git.refs('refs/heads', SPACES);
+    return [...new Set(refs.map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid)))].sort();
   }
 
   /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */
@@ -1471,7 +1432,7 @@ export class PeerNode {
    * three git processes a device, a device each, on every change, made a server
    * of many members spend its time on hellos).
    */
-  private async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: string; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  private async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
     const shown = await this.linkToShow();
     const paired = link.accepted || (await this.identity.members()).some((m) => m.key === link.key);
     // Who it is, only to a device paired with or that has shown it knows the secret (0136): anyone who knows this
@@ -1542,12 +1503,8 @@ export class PeerNode {
 
   /** This device's branches: name → commit. */
   async heads(): Promise<Record<string, string>> {
-    const out = await this.o.git.out(['for-each-ref', '--format=%(refname)%00%(objectname)', 'refs/heads/']);
     const heads: Record<string, string> = {};
-    for (const line of out.split('\n').filter(Boolean)) {
-      const [ref, oid] = line.split('\0');
-      heads[ref!.slice('refs/heads/'.length)] = oid!;
-    }
+    for (const { name, oid } of await this.o.git.refs('refs/heads/')) heads[name.slice('refs/heads/'.length)] = oid;
     return heads;
   }
 
@@ -2040,7 +1997,7 @@ export class PeerNode {
     // What every device's hello says alike, read once.
     const same = {
       heads: await this.heads(),
-      spaces: (await this.o.git.run(['for-each-ref', '--format=%(refname)%00%(objectname)', SPACES], { allowFail: true })).stdout,
+      spaces: await this.o.git.refs(SPACES),
       outputs: await outputRefs(this.o.git),
       digest: digestOf(all),
     };
@@ -2068,15 +2025,14 @@ export class PeerNode {
   }
 
   /** The tips of the spaces a device's person may read, as this device has them (`<id>/<branch>` → commit), for its hello (0066). */
-  private async spaceHeads(device: string, listed?: string): Promise<Record<string, string>> {
-    const out = { stdout: listed ?? (await this.o.git.run(['for-each-ref', '--format=%(refname)%00%(objectname)', SPACES], { allowFail: true })).stdout };
+  private async spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>> {
+    const refs = listed ?? (await this.o.git.refs(SPACES));
     const a = this.access;
     const person = a?.personOf.get(device) ?? null;
     const heads: Record<string, string> = {};
-    for (const line of out.stdout.split('\n').filter(Boolean)) {
-      const [ref, oid] = line.split('\0');
-      const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref!);
-      if (m && a?.policy.mayRead(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid!;
+    for (const { name: ref, oid } of refs) {
+      const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
+      if (m && a?.policy.mayRead(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid;
     }
     return heads;
   }
@@ -2101,16 +2057,8 @@ export class PeerNode {
     if (!link.accepted || service !== 'git-upload-pack') return void stream.destroy();
     // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
     void protocol;
-    const child = spawnGit([...uploadPackArgs(this.hiddenRefs(link.key)), 'upload-pack', '--strict', '--timeout=600', join(this.o.dir, '.git')], {
-      env: uploadPackEnv(),
-      detached: false,
-    });
-    child.stderr.resume();
-    stream.pipe(child.stdin);
-    child.stdout.pipe(stream);
-    child.on('error', () => stream.destroy());
-    stream.on('error', () => child.kill());
-    stream.on('close', () => child.kill());
+    // Protocol v0, the refs it may not fetch hidden, and fetching by id refused (repositoryProgram.ts, uploadPackArgs).
+    this.o.git.serveFetch(stream, { hidden: this.hiddenRefs(link.key) });
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();
@@ -2212,20 +2160,15 @@ export class PeerNode {
       return false;
     }
     this.lowOnSpace = false;
-    const r = await this.o.git.run([
-      '-c', `core.hooksPath=${devNull}`, '-c', 'fetch.recurseSubmodules=false', '-c', 'protocol.version=2',
-      ...FSCK,
-      'fetch', '--prune', '--no-write-fetch-head', ...(progress ? ['--progress'] : []), remote, ...refspecs,
-    ], {
-      allowFail: true,
+    // Every object checked as git checks what it is handed where asked (0136; repositoryProgram.ts, CHECK_OBJECTS).
+    const r = await this.o.git.fetch(remote, refspecs, {
+      checkObjects: true,
       env: { PATH: gitPath(this.bridge.binDir) },
-      ...(progress
-        ? { idleMs: 5 * 60_000, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) progress(last); } }
-        : { timeoutMs: 10 * 60_000 }),
+      ...(progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 }),
     });
-    if (r.code !== 0 && !this.closing) this.o.log(`peers: fetching from ${remote} failed: ${(r.stderr || r.stdout).trim()}`);
-    if (r.code === 0) this.lastFetch = Date.now();
-    return r.code === 0;
+    if (!r.ok && !this.closing) this.o.log(`peers: fetching from ${remote} failed: ${r.said}`);
+    if (r.ok) this.lastFetch = Date.now();
+    return r.ok;
   }
 
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
@@ -2236,7 +2179,7 @@ export class PeerNode {
   /** Tell every connected device where this one's branches and outputs are, and the spaces each may read (0066). */
   async broadcastRefs(heads: Record<string, string>, outputs: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
-    const listed = (await this.o.git.run(['for-each-ref', '--format=%(refname)%00%(objectname)', SPACES], { allowFail: true })).stdout;
+    const listed = await this.o.git.refs(SPACES);
     for (const link of this.links.values()) if (link.accepted) link.send({ type: 'refs', heads, outputs, spaces: await this.spaceHeads(link.key, listed) });
   }
 

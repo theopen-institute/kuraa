@@ -9,10 +9,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { RunRecord } from '@kuraa/session/model';
-import { Git } from '../src/git.js';
 import { commitSigner } from '../src/signing.js';
 import { MAX_LIVE_BYTES, MAX_SHARED_BYTES, OUTPUTS, SharedOutputs, fetchedFrom, outputsRefspec, readRun, type SharedOutputsDeps } from '../src/peers/outputs.js';
 import type { OutputsFrame } from '../src/peers/link.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -64,7 +64,7 @@ function connectWith(opts: Partial<SharedOutputsDeps>, ...devices: Device[]): vo
   for (const d of devices) {
     d.members = devices.filter((o) => o !== d).map((o) => ({ key: o.key, name: o === devices[0] ? 'ada-laptop' : `device-${o.key.slice(0, 4)}` }));
     d.out = new SharedOutputs({
-      git: new Git(d.dir),
+      git: ProgramRepository.at(d.dir),
       myKey: d.key,
       stateDir: join(d.dir, '.git', 'kuraa'),
       signing: async () => d.signing,
@@ -111,7 +111,7 @@ describe('shared run outputs', () => {
     expect(git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(oid);
     // No parent, signed by this device's key, and not a branch.
     expect(git(a.dir, 'rev-list', '--count', oid!)).toBe('1');
-    expect(await commitSigner(new Git(a.dir), oid!)).toBe(a.signing.publicKey.toString('hex'));
+    expect(await commitSigner(ProgramRepository.at(a.dir), oid!)).toBe(a.signing.publicKey.toString('hex'));
     expect(git(a.dir, 'branch', '-a', '--format=%(refname)')).toBe('refs/heads/main');
     // Two runs, one plot, as its bytes.
     const sha = createHash('sha256').update(Buffer.from(PLOT, 'base64')).digest('hex');

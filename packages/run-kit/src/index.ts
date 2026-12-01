@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 3;
+export const RUN_API_MINOR = 4;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -805,12 +805,53 @@ export interface ToolParts {
 // (0115): what it brings in (`bringIn`) is judged as work from one of their own
 // devices, this one, so it is no way for other people to meet.
 
-/** The workspace's git repository, as a sync may use it. */
+/** What asking another computer said (a fetch, a push). */
+export interface SyncNetworkResult {
+  ok: boolean;
+  /** What it wrote as its answer (a push's `--porcelain` lines). */
+  out: string;
+  /** What it said, for people: its errors, else its answer. */
+  said: string;
+}
+
+/**
+ * The workspace's git repository, as a sync may use it: in Kuraa's terms
+ * (0221, step 2), so it works whatever git the device has.
+ */
 export interface SyncGit {
   /** The workspace folder. */
   readonly dir: string;
-  /** Run git there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what it started are stopped. */
+  /**
+   * Run the git program there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what
+   * it started are stopped. Only where the device has the git program (not a phone's host, where it throws): what
+   * follows says the same in Kuraa's terms, and works everywhere.
+   * @deprecated since 1.4: the methods below.
+   */
   run(args: string[], opts?: { allowFail?: boolean; env?: Record<string, string>; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; code: number }>;
+  /** A setting's value, or null. @since 1.4 */
+  setting(key: string): Promise<string | null>;
+  /** Every value a setting has. @since 1.4 */
+  settings(key: string): Promise<string[]>;
+  /** The settings whose names match (a regular expression, as git takes it), with their values. @since 1.4 */
+  settingsMatching(pattern: string): Promise<[string, string][]>;
+  /** @since 1.4 */
+  setSetting(key: string, value: string): Promise<void>;
+  /** @since 1.4 */
+  addSetting(key: string, value: string): Promise<void>;
+  /** A setting taken away: every value, or those matching `value` (a regular expression). @since 1.4 */
+  unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void>;
+  /** @since 1.4 */
+  addRemote(name: string, url: string): Promise<void>;
+  /** @since 1.4 */
+  removeRemote(name: string): Promise<void>;
+  /** The refs under these prefixes (`refs/heads/`), with the commits they point to. @since 1.4 */
+  refs(...prefixes: string[]): Promise<{ name: string; oid: string }[]>;
+  /** How many commits the local branches have that a remote's (as last fetched) lack. @since 1.4 */
+  ahead(remote: string): Promise<number>;
+  /** Fetch from a remote (hooks off, `env` for its credentials). @since 1.4 */
+  fetch(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
+  /** Push to a remote (hooks off, `--porcelain`). @since 1.4 */
+  push(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
 }
 
 /** What the host gives a sync for one workspace. */

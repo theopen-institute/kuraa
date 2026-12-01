@@ -7,10 +7,10 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { Git } from '../src/git.js';
 import { commitSigned } from '../src/signing.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { evaluate, makeOp, Policy, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const WS = 'cd'.repeat(16);
 const dirs: string[] = [];
@@ -46,13 +46,13 @@ function repo() {
   writeFileSync(join(dir, BO_FILE), '{"items": []}\n');
   run(dir, 'add', '-A');
   run(dir, 'commit', '-q', '-m', 'Base');
-  return { dir, git: new Git(dir), base: run(dir, 'rev-parse', 'HEAD') };
+  return { dir, git: ProgramRepository.at(dir), base: run(dir, 'rev-parse', 'HEAD') };
 }
 const write = (r: { dir: string }, path: string, text: string) => {
   mkdirSync(dirname(join(r.dir, path)), { recursive: true });
   writeFileSync(join(r.dir, path), text);
 };
-const commit = (r: { dir: string; git: Git }, paths: string[], key: { publicKey: Buffer; secretKey: Buffer }) => commitSigned(r.git, paths, 'Change', key, join(r.dir, '.git', 'tmp'));
+const commit = (r: { dir: string; git: ProgramRepository }, paths: string[], key: { publicKey: Buffer; secretKey: Buffer }) => commitSigned(r.git, paths, 'Change', key, join(r.dir, '.git', 'tmp'));
 
 describe('a person’s own files', () => {
   it('are theirs alone to change, wherever they read them, whatever the rules', () => {

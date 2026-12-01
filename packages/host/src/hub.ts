@@ -41,7 +41,8 @@ import { standardTypes } from '@kuraa/formats';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { Git, gitVersion } from './git.js';
+import { gitVersion } from './git.js';
+import { repositoryAt } from './repositoryProgram.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
@@ -189,8 +190,8 @@ const joinIn = (missing: string) => body({
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 async function shared(dir: string): Promise<boolean> {
-  const git = new Git(dir);
-  const has = async (key: string) => (await git.run(['config', '--get', key], { allowFail: true })).code === 0;
+  const git = repositoryAt(dir);
+  const has = async (key: string) => (await git.setting(key)) !== null;
   return (await has('kuraa.workspace')) && (await has('kuraa.secret'));
 }
 
@@ -518,7 +519,7 @@ export class Hub {
       if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
       // A server's git housekeeping (0099): in the fetch that calls for it, not in the background beside every other
       // workspace's at once; one thread, and a bounded window, so a few at once do not run a small computer out of memory.
-      if (this.o.server) for (const [k, v] of [['gc.autoDetach', 'false'], ['pack.threads', '1'], ['pack.windowMemory', '100m']]) await new Git(e.dir).run(['config', k!, v!], { allowFail: true });
+      if (this.o.server) for (const [k, v] of [['gc.autoDetach', 'false'], ['pack.threads', '1'], ['pack.windowMemory', '100m']]) await repositoryAt(e.dir).setSetting(k!, v!).catch(() => undefined);
       const peerOptions = this.peerOptions();
       const peers = joined ? { ...peerOptions, node: joined } : (await shared(e.dir)) ? peerOptions : undefined;
       const h = await startHost({
@@ -734,7 +735,7 @@ export class Hub {
     for (const e of this.entries) {
       // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
       if (!existsSync(e.dir)) continue;
-      const id = (await new Git(e.dir).run(['config', '--get', 'kuraa.workspace'], { allowFail: true }).catch(() => ({ stdout: '' }))).stdout.trim();
+      const id = ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
       if (id === workspace) return e;
     }
     return null;
@@ -779,7 +780,7 @@ export class Hub {
     const ws = node && (await node.identity.workspace());
     if (!e || !h || !node || !ws?.secret) return null;
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.host.git.branch(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.host.branchName(), records: await node.identity.records() },
       // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       name: e.name,
@@ -1392,7 +1393,7 @@ export class Hub {
       const dir = join(this.root, name);
       if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
       await this.clearLocks(dir);
-      const head = (await new Git(dir).run(['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { allowFail: true })).stdout.trim();
+      const head = ((await repositoryAt(dir).commitAt('HEAD')) ?? '');
       if (head && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await shared(dir))) {
         this.entries.push({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.log(`[${name}] a join cut short after its copy: taken up`);

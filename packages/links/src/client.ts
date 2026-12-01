@@ -8,6 +8,7 @@
 // Where each id is, and each such document's title, come from the host half
 // (`GET ids`), again whenever it says they changed.
 import { defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { fieldNames } from '@kuraa/kernel';
 import { documentLinkOf } from '@kuraa/format-pandoc';
 import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -190,9 +191,9 @@ export const linksClient = defineClientFeature({
   // A document given an id when first linked to (its header set by the core, as a change of its own).
   uses: ['documents'],
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
-  restoreKeeps: [ID_FIELD],
+  restoreKeeps: fieldNames(ID_FIELD),
   // Its own, not the writer's to fill in: not listed among the document's fields in Document settings.
-  ownHeaderFields: [ID_FIELD],
+  ownHeaderFields: fieldNames(ID_FIELD),
   editor: (ctx) => {
     const deps: PickerDeps = {
       idOf: async (path) => {

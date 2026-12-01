@@ -137,7 +137,7 @@ an item clicked shows it whole in the main area, its details, abstract, notes an
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
-entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](docs/decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under

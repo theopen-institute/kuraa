@@ -6,7 +6,7 @@
 // own files (0109), copied to each note that does; every other file where it
 // was. No conversion by pandoc is needed: a note is Markdown already.
 import { parse } from 'yaml';
-import { slugify } from '@kuraa/kernel';
+import { formerFieldName, slugify } from '@kuraa/kernel';
 import { ID_FIELD, newDocumentId } from '@kuraa/links/contract';
 import type { Planned, PlannedFolder, PlanInput, PlanResult } from '@kuraa/import/contract';
 import { convertNote, type Named } from './markdown.js';
@@ -95,7 +95,8 @@ export async function planVault(input: PlanInput, newId: () => string = newDocum
     }
     for (const p of paths.filter((x) => dirName(x) === dir).sort(byName)) {
       if (isNote(p)) {
-        const { title: _title, [ID_FIELD]: _id, ...fields } = read.get(p)!.fields;
+        // An id the note had (by the field's name now, or before 0207) is given way to the one it is given here.
+        const { title: _title, [ID_FIELD]: _id, [formerFieldName(ID_FIELD) ?? ID_FIELD]: _former, ...fields } = read.get(p)!.fields;
         const mine = media.get(p);
         out.push({
           kind: 'document',

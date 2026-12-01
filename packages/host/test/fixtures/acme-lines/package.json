@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-lines",
+  "version": "1.0.0",
+  "type": "module",
+  "kuraa": { "id": "acme.lines", "host": "./host.mjs", "client": "./client.mjs", "contracts": { "format": "1.0" } }
+}

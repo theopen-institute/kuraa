@@ -151,7 +151,7 @@ const field: SearchField = {
     downListeners.add(fn);
     return () => downListeners.delete(fn);
   },
-  // A suggestion taken (0212): what it makes typed, the cursor where it says, back in the field.
+  // A suggestion taken (0217): what it makes typed, the cursor where it says, back in the field.
   set: (q, caret) => {
     const at = Math.max(0, Math.min(caret ?? q.length, q.length));
     // Said as the cursor until the field has it (those told of the query may ask before it is drawn).
@@ -167,7 +167,7 @@ const field: SearchField = {
   },
   caret: () => settingCaret ?? input.value?.selectionStart ?? query.value.length,
 };
-// What is found, below the field: once something is typed, or, for a search that says so (0212), at once.
+// What is found, below the field: once something is typed, or, for a search that says so (0217), at once.
 const searching = computed(() => searchShown.value && (query.value.trim() !== '' || !!search.value?.empty));
 const mountResults = (el: HTMLElement) => ctx.mountSearch(el, field);
 /** Search shown, the cursor in its field, what is there chosen: by its keys (⇧⌘F), or the magnifier. */

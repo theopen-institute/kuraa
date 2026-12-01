@@ -4,7 +4,7 @@
 //
 //   its routes   GET search?q=<words, "phrases">&from=<n>   by words: a page of files, after the first n
 //                GET search?q=<text>&case=1                    the text exactly as typed (Match case)
-//                GET properties                                what it can be narrowed by: fields and values in use (0212)
+//                GET properties                                what it can be narrowed by: fields and values in use (0217)
 //   it writes    nothing
 import { defineFeature, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';

@@ -229,7 +229,7 @@ export interface LayoutContext extends FeatureClientContext {
    * The workspace's search (0156), where a feature in use has one: what its
    * field says while empty, what it finds (a tooltip), and the keys that put
    * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
-   * 0212: @since 2.7). Null: no search to offer.
+   * 0217: @since 2.9). Null: no search to offer.
    */
   search(): { placeholder: string; hint?: string; keys?: string; empty?: boolean } | null;
   /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
@@ -1530,8 +1530,8 @@ export interface FeatureSearch {
   /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
   mount(element: HTMLElement, ctx: FeatureSearchContext): () => void;
   /**
-   * Drawn while nothing is typed too (what it can be narrowed by, say: 0212), not only once something is; unsaid,
-   * only once something is. A layout from before it draws it only once something is. @since 2.7
+   * Drawn while nothing is typed too (what it can be narrowed by, say: 0217), not only once something is; unsaid,
+   * only once something is. A layout from before it draws it only once something is. @since 2.9
    */
   empty?: boolean;
 }
@@ -1547,11 +1547,11 @@ export interface SearchField {
   /** Be told when ↓ is pressed in it: the results take the focus. Returns how to stop. */
   onDown(fn: () => void): () => void;
   /**
-   * Put this in it in place of what is typed (a suggestion taken, 0212), the cursor at `caret` (its end, unsaid),
-   * and the cursor back in it. The field is the layout's: one from before 2.7 may not give it. @since 2.7
+   * Put this in it in place of what is typed (a suggestion taken, 0217), the cursor at `caret` (its end, unsaid),
+   * and the cursor back in it. The field is the layout's: one from before 2.9 may not give it. @since 2.9
    */
   set?(query: string, caret?: number): void;
-  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.7 */
+  /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. @since 2.9 */
   caret?(): number;
 }
 

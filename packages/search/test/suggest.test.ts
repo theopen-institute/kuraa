@@ -1,4 +1,4 @@
-// Suggestions in the search field (0212), and what the workspace can be narrowed by (GET properties).
+// Suggestions in the search field (0217), and what the workspace can be narrowed by (GET properties).
 import { describe, expect, it } from 'vitest';
 import type { Property } from '@kuraa/sets/contract';
 import { propertyList, type Fact, type PropertyList } from '../src/properties.js';

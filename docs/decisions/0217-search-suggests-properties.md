@@ -1,4 +1,4 @@
-# 0212 · Search suggests properties
+# 0217 · Search suggests properties
 
 **Status: built.** Step 3 of [0203](0203-search-by-properties.md): conditions are suggested in the search field as they
 are typed, and while nothing is typed, the panel lists what a search can be narrowed by.
@@ -48,9 +48,9 @@ typed does what it was for (showing what can be narrowed by, without knowing the
 condition. **No chips in the field itself** either: the field is the layout's plain input, and the conditions as read
 are already shown as chips below it (0203).
 
-## The feature contract, 2.7
+## The feature contract, 2.9
 
-Additions (0196), each marked `@since 2.7`:
+Additions (0196), each marked `@since 2.9`:
 
 - **`SearchField.set(query, caret?)`**: the field's text replaced, the cursor at `caret` (its end if unsaid) and back
   in the field. Until the field is drawn with it, `caret()` says where `set` put it, so a search told of the new query

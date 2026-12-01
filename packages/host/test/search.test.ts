@@ -168,7 +168,7 @@ describe('search', () => {
     expect((await search('colour:red')).conditions).toBeUndefined();
     // Waiting for its value: nothing asked for yet.
     expect(paths(await search('status:'))).toEqual([]);
-    // What it can be narrowed by (0212): the fields with the values in use, a set's with its kind and default; folders; types.
+    // What it can be narrowed by (0217): the fields with the values in use, a set's with its kind and default; folders; types.
     const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
     expect(list.fields.find((f) => f.key === 'status')).toEqual({ key: 'status', count: 1, kind: 'text', values: [{ value: 'First draft', count: 1 }] });
     expect(list.fields.find((f) => f.key === 'keywords')).toMatchObject({ kind: 'tags', values: [{ value: 'harbour', count: 1 }, { value: 'night', count: 1 }] });

@@ -15,7 +15,7 @@ const props = defineProps<{
   images: ImageToAdd[];
   /** How large the workspace's history is now, in bytes; null if not known. */
   storage?: () => Promise<number | null>;
-  /** Each given a description (alt text), kept by the document they go into; not for files of their own (0202). */
+  /** Each given a description (alt text), kept by the document they go into; not for files of their own (0203). */
   described?: boolean;
 }>();
 const emit = defineEmits<{ done: [images: ImageToAdd[] | null] }>();

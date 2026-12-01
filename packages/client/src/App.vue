@@ -1302,7 +1302,7 @@ let treeShown = 0;
 /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
 const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
 /**
- * Files dropped on the file list from the computer (0202): the images asked about as images pasted into a document
+ * Files dropped on the file list from the computer (0203): the images asked about as images pasted into a document
  * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
  * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
  * not an image is said, and left: Import brings in documents.
@@ -1692,7 +1692,7 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  // A document's own image too (0109, 0202), opened from the document: not in the list, but the host's.
+  // A document's own image too (0109, 0203), opened from the document: not in the list, but the host's.
   const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };
@@ -1704,7 +1704,31 @@ function shownMountOf(p: string, t: ShownType) {
   if (!m) {
     const view = props.views[t.id]!;
     const host = api.value;
-    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    m = (element) => {
+      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+      const own = document.createElement('div');
+      own.className = 'shown-file-view';
+      const layer = document.createElement('div');
+      layer.className = 'shown-file-layer';
+      layer.dataset.testid = 'shown-file-layer';
+      element.append(own, layer);
+      let stopFeatures: (() => void) | null = null;
+      let closed = false;
+      const unmount = view.mount(own, {
+        path: p,
+        name: nameOf(p),
+        file: (o) => host.rawFile(p, o?.signal),
+        // Its places, once it names them: each feature in use that acts on such a file started on it.
+        offer: (places) => {
+          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+        },
+      });
+      return () => {
+        closed = true;
+        stopFeatures?.();
+        unmount();
+      };
+    };
     shownMounts.set(key, m);
   }
   return m;

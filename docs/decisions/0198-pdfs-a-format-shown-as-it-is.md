@@ -91,7 +91,7 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
   document's room. That was already so for a page (the Library's), a folder's view and an empty pane, and it is
   now so for a PDF too. A channel for the workspace's changes, apart from rooms, would mend all of them.
 - **A PDF changed while shown** (pulled, or written by another program) is shown as it was until it is opened again.
-- **Annotations on a PDF.** Comments (0082) name places by a document's text. A PDF's would name a page and a
-  place on it, and devices' marks (0181) already have that shape. Left for a decision of its own.
+- **Annotations on a PDF.** Decided in [0202](0202-highlights-and-comments-on-pdfs.md): highlights and comments on
+  its passages, named by page, quote and place in its text.
 - **Searching a PDF's text**, which pdf.js could read, and the file's own versions in History.
-- **Other shown types**: images (since [0202](0202-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.
+- **Other shown types**: images (since [0203](0203-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.

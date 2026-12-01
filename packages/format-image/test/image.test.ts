@@ -1,4 +1,4 @@
-// Images, a shown type (0202): which files they are, and how their view zooms and says their size.
+// Images, a shown type (0203): which files they are, and how their view zooms and says their size.
 import { describe, expect, it } from 'vitest';
 import { isShownType, shownTypeFor } from '@kuraa/kernel';
 import { imageFile, imageIcon } from '../src/index.js';

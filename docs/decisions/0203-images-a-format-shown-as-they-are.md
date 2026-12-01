@@ -1,4 +1,4 @@
-# 0202 · Images: a format shown as they are, added to a folder, opened from a document
+# 0203 · Images: a format shown as they are, added to a folder, opened from a document
 
 **Status: built** (stage 1: images shown and added). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
@@ -69,8 +69,10 @@ the file where a click in the file list would.
   together, a conflict over one left to the person as for any file the app does not open. Cropping for one use belongs
   in the document that shows it, as its width and place do (0130), and adds nothing to the history. Neither is built.
 - **SVGs as pictures** (above): shown, with their code one step away, or kept as Text has them.
-- **Comments on a place in an image** or a PDF (a point or a region), the shape devices' marks have (0181); and a
-  file's own versions in History. Both left with 0198's.
+- **Comments on a place in an image.** A PDF's passages have them since [0202](0202-highlights-and-comments-on-pdfs.md),
+  through places its view names (`FilePlaces`, `FormatViewContext.offer`). An image's view names none: its places
+  would be a point or a region, the shape devices' marks have (0181). A file's own versions in History are left with
+  0198's.
 - **Adding images other than by a drop**: a folder's menu could choose files from the computer.
 - **The file list is not told of changes while no document is open** (0198): an image added by the app is listed (the
   app refreshes it), one written by another program is not until a document is open.

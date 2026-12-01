@@ -3,8 +3,8 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { isShownType, shownTypeFor } from '@kuraa/kernel';
-import { officeFile, officeFormatOf } from '../src/index.js';
-import { KEY, keyInput, rectangle, rectangles } from '../src/engine/protocol.js';
+import { officeFile, officeFormatOf, officeIcon, sheetIcon, slidesIcon } from '../src/index.js';
+import { KEY, headersOf, keyInput, rectangle, rectangles } from '../src/engine/protocol.js';
 import { encodePng } from '../src/png.js';
 import { copyPath } from '../src/service.js';
 import component from '../src/component.js';
@@ -14,12 +14,25 @@ const press = (key: string, code: string, o: Partial<{ shiftKey: boolean; ctrlKe
   ({ key, code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...o });
 
 describe('the office format', () => {
-  it('claims Word and OpenDocument text documents by name, in any case, and nothing else', () => {
-    for (const p of ['report.docx', 'drafts/Chapter 1.ODT', 'a/b.DocX']) expect(officeFile.match(p)).toBe(true);
-    for (const p of ['.docx', 'notes/.odt', 'report.docx.md', 'report.doc', 'sheet.xlsx', 'deck.pptx', 'docx']) expect(officeFile.match(p)).toBe(false);
+  it('claims Word, Excel and PowerPoint files and OpenDocument text, spreadsheets and presentations by name, in any case, and nothing else', () => {
+    for (const p of ['report.docx', 'drafts/Chapter 1.ODT', 'a/b.DocX', 'tides.xlsx', 'Tides.ODS', 'talk.pptx', 'talk.odp']) expect(officeFile.match(p)).toBe(true);
+    for (const p of ['.docx', 'notes/.odt', 'report.docx.md', 'report.doc', 'old.xls', 'old.ppt', 'data.csv', 'docx']) expect(officeFile.match(p)).toBe(false);
     expect(officeFormatOf('a/Report.DOCX')).toBe('docx');
     expect(officeFormatOf('a/b.odt')).toBe('odt');
+    expect(officeFormatOf('a/T.XLSX')).toBe('xlsx');
+    expect(officeFormatOf('a/t.ods')).toBe('ods');
+    expect(officeFormatOf('a/t.pptx')).toBe('pptx');
+    expect(officeFormatOf('a/t.odp')).toBe('odp');
     expect(officeFormatOf('a/b.md')).toBeNull();
+  });
+
+  it('shows each kind of document with an icon of its own', () => {
+    expect(officeFile.icon!('a/report.odt')).toBe(officeIcon);
+    expect(officeFile.icon!('a/tides.xlsx')).toBe(sheetIcon);
+    expect(officeFile.icon!('a/tides.ods')).toBe(sheetIcon);
+    expect(officeFile.icon!('a/talk.pptx')).toBe(slidesIcon);
+    expect(officeFile.icon!('a/talk.odp')).toBe(slidesIcon);
+    for (const icon of [officeIcon, sheetIcon, slidesIcon]) for (const d of icon.paths) expect(d).toMatch(/^M[\d\s.,MmLlHhVvCcSsQqTtAaZz-]+$/);
   });
 
   it('is a shown type (in the standard list after PDFs, as the host test checks)', () => {
@@ -110,5 +123,18 @@ describe('edits to a file changed elsewhere', () => {
     const taken = new Set(['a/report (edited 2026-12-01).docx']);
     expect(await copyPath('a/report.docx', '2026-12-01', (p) => !taken.has(p))).toBe('a/report (edited 2026-12-01 2).docx');
     expect(await copyPath('notes.odt', '2026-12-01', async () => true)).toBe('notes (edited 2026-12-01).odt');
+  });
+});
+
+describe("a spreadsheet's headers", () => {
+  it("are read from LibreOffice's JSON: each row's and column's far edge and its label", () => {
+    const h = headersOf({ rows: [{ size: '0', text: '0' }, { size: 255, text: '1' }, { size: '510', text: '2' }], columns: [{ size: 0, text: '0' }, { size: 1275, text: 'A' }], other: 1 });
+    expect(h).toEqual({ rows: [{ size: 0, text: '0' }, { size: 255, text: '1' }, { size: 510, text: '2' }], columns: [{ size: 0, text: '0' }, { size: 1275, text: 'A' }] });
+  });
+
+  it('leave out what is not a size, and are empty where there are none', () => {
+    expect(headersOf({ rows: [{ size: 'x', text: '1' }, { size: 17 }] })).toEqual({ rows: [{ size: 17, text: '' }], columns: [] });
+    expect(headersOf(null)).toEqual({ rows: [], columns: [] });
+    expect(headersOf({ rows: 'no' })).toEqual({ rows: [], columns: [] });
   });
 });

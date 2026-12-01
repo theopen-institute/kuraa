@@ -99,9 +99,10 @@ function takeOver(port) {
 
   // LibreOfficeKit's function tables (LibreOfficeKit.h): each entry's place, nSize first.
   const K = { getError: 3, documentLoadWithOptions: 4, freeError: 5, setOption: 14 };
-  const D = { destroy: 1, saveAs: 2, getDocumentType: 3, getParts: 4, getPart: 6, setPart: 7, paintTile: 10, getTileMode: 11,
-    getDocumentSize: 12, initializeForRendering: 13, registerCallback: 14, postKeyEvent: 15, postMouseEvent: 16, postUnoCommand: 17,
-    getTextSelection: 19, createView: 26, destroyView: 27, setView: 28, getView: 29, postWindowExtTextInputEvent: 41 };
+  const D = { destroy: 1, saveAs: 2, getDocumentType: 3, getParts: 4, getPart: 6, setPart: 7, getPartName: 8, paintTile: 10,
+    getTileMode: 11, getDocumentSize: 12, initializeForRendering: 13, registerCallback: 14, postKeyEvent: 15, postMouseEvent: 16,
+    postUnoCommand: 17, getTextSelection: 19, getCommandValues: 23, setClientZoom: 24, setClientVisibleArea: 25, createView: 26,
+    destroyView: 27, setView: 28, getView: 29, paintPartTile: 33, postWindowExtTextInputEvent: 41 };
 
   let kit = 0, kcls = 0;
   const kcall = (slot, ...a) => fn(kcls, slot)(kit, ...a);
@@ -142,16 +143,34 @@ function takeOver(port) {
     dcall(d, D.registerCallback, _kuraa_lok_callback_ptr(), d.id * 65536 + view);
   }
 
-  function info(d, view) {
-    on(d, view);
-    const kind = KINDS[dcall(d, D.getDocumentType)] || 'other';
-    const parts = dcall(d, D.getParts), part = dcall(d, D.getPart);
+  /** A string LibreOfficeKit hands over (to be freed), as text. */
+  function taken(p) {
+    const s = text(p);
+    if (p) _free(p);
+    return s;
+  }
+  /** The size of the part a view shows, in twips. */
+  function sizeOf(d) {
     const p = _malloc(8);
     try {
       i32()[p >> 2] = 0; i32()[(p >> 2) + 1] = 0;
       dcall(d, D.getDocumentSize, p, p + 4);
-      return { kind, parts, part, width: i32()[p >> 2], height: i32()[(p >> 2) + 1], modified: d.modified };
+      return { width: i32()[p >> 2], height: i32()[(p >> 2) + 1] };
     } finally { _free(p); }
+  }
+  function info(d, view) {
+    on(d, view);
+    const kind = KINDS[dcall(d, D.getDocumentType)] || 'other';
+    const parts = dcall(d, D.getParts), part = dcall(d, D.getPart);
+    // Each part's name: a sheet's, a slide's (a text document's one part has none worth saying).
+    const partNames = kind === 'text' ? [] : Array.from({ length: parts }, (_, i) => taken(dcall(d, D.getPartName, i)));
+    return { kind, parts, part, partNames, ...sizeOf(d), modified: d.modified };
+  }
+  /** Pixels painted from LibreOffice's buffer, RGBA. */
+  function pixels(d, buf, n) {
+    const px = u8().slice(buf, buf + n);
+    if (d.bgra) for (let i = 0; i < n; i += 4) { const b = px[i]; px[i] = px[i + 2]; px[i + 2] = b; }
+    return px;
   }
 
   const ops = {
@@ -189,18 +208,53 @@ function takeOver(port) {
       return true;
     },
     info(doc, view) { return info(docOf(doc), view); },
+    // Painted from the part asked for, whichever the view shows (paintPartTile: the view's own part left as it is).
     tile(doc, view, t) {
       const d = docOf(doc);
       on(d, view);
-      if (t.part !== dcall(d, D.getPart)) dcall(d, D.setPart, t.part);
+      // The view's zoom, as tiles ask for it: what a spreadsheet's cells are laid out at.
+      d.zooms ??= new Map();
+      if (d.zooms.get(view) !== t.tileTwips) {
+        dcall(d, D.setClientZoom, TILE, TILE, t.tileTwips, t.tileTwips);
+        d.zooms.set(view, t.tileTwips);
+      }
       const n = TILE * TILE * 4;
       const buf = _malloc(n);
       try {
-        dcall(d, D.paintTile, buf, TILE, TILE, t.col * t.tileTwips, t.row * t.tileTwips, t.tileTwips, t.tileTwips);
-        const px = u8().slice(buf, buf + n);
-        if (d.bgra) for (let i = 0; i < n; i += 4) { const b = px[i]; px[i] = px[i + 2]; px[i + 2] = b; }
-        return px;
+        dcall(d, D.paintPartTile, buf, t.part | 0, 0, TILE, TILE, t.col * t.tileTwips, t.row * t.tileTwips, t.tileTwips, t.tileTwips);
+        return pixels(d, buf, n);
       } finally { _free(buf); }
+    },
+    // A whole part, small (a slide's thumbnail): so many pixels wide, as high as the part is for it; its pixels, RGBA.
+    thumbnail(doc, view, part, width) {
+      const d = docOf(doc);
+      on(d, view);
+      const size = sizeOf(d);
+      if (!(size.width > 0 && size.height > 0)) throw new Refusal('It has no size to draw.');
+      const w = Math.max(16, Math.min(512, width | 0)), h = Math.max(1, Math.min(1024, Math.round((w * size.height) / size.width)));
+      const n = w * h * 4;
+      const buf = _malloc(n);
+      try {
+        // Drawn at its own scale (the view's zoom, as its tiles set it, would draw it at theirs): the next tile sets
+        // the view's again.
+        dcall(d, D.setClientZoom, w, h, size.width, size.height);
+        if (d.zooms) d.zooms.delete(view);
+        dcall(d, D.paintPartTile, buf, part | 0, 0, w, h, 0, 0, size.width, size.height);
+        return { width: w, height: h, rgba: pixels(d, buf, n) };
+      } finally { _free(buf); }
+    },
+    // A spreadsheet's row and column headers over an area (twips): LibreOffice's own JSON for them.
+    headers(doc, view, x, y, w, h) {
+      const d = docOf(doc);
+      on(d, view);
+      const q = '.uno:ViewRowColumnHeaders?x=' + Math.round(x) + '&y=' + Math.round(y) + '&width=' + Math.round(w) + '&height=' + Math.round(h);
+      const json = withStrings([q], (c) => taken(dcall(d, D.getCommandValues, c)));
+      let j;
+      try { j = JSON.parse(json || '{}'); } catch { return {}; }
+      // Its sizes are pixels at the view's zoom (the cells are laid out on them, and the tiles): as twips.
+      const per = ((d.zooms && d.zooms.get(view)) || TILE * 15) / TILE;
+      for (const k of ['rows', 'columns']) if (Array.isArray(j[k])) for (const e of j[k]) e.size = Math.round(Number(e.size) * per);
+      return j;
     },
     input(doc, view, list) {
       const d = docOf(doc);
@@ -211,6 +265,8 @@ function takeOver(port) {
         else if (e.kind === 'command') withStrings([e.command, e.args ? JSON.stringify(e.args) : null], (c, a) => dcall(d, D.postUnoCommand, c, a, 0));
         else if (e.kind === 'text') withStrings([e.text], (s) => { dcall(d, D.postWindowExtTextInputEvent, 0, 0, s); dcall(d, D.postWindowExtTextInputEvent, 0, 2, s); });
         else if (e.kind === 'part') dcall(d, D.setPart, e.part | 0);
+        // What the page has in sight (a spreadsheet grows as it is scrolled, and keeps its cursor in it).
+        else if (e.kind === 'area') dcall(d, D.setClientVisibleArea, Math.round(e.x), Math.round(e.y), Math.max(1, Math.round(e.w)), Math.max(1, Math.round(e.h)));
       }
       return true;
     },
@@ -253,7 +309,7 @@ function takeOver(port) {
   port.on('message', (m) => {
     try {
       const value = ops[m.op](...(m.args || []));
-      port.postMessage({ id: m.id, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : []);
+      port.postMessage({ id: m.id, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : value && value.rgba instanceof Uint8Array ? [value.rgba.buffer] : []);
     } catch (e) {
       // Where it went wrong, when it is not one of the engine's own refusals.
       if (e && e.stack && !(e instanceof Refusal)) say(m.op + ': ' + e.stack);
@@ -362,7 +418,7 @@ parentPort.on('message', (m) => {
   chain = chain.then(async () => {
     try {
       const value = await (ops[m.op] ? ops[m.op](...(m.args || [])) : ask(m.op, ...(m.args || [])));
-      parentPort.postMessage({ id: m.id, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : []);
+      parentPort.postMessage({ id: m.id, ok: true, value }, value instanceof Uint8Array ? [value.buffer] : value && value.rgba instanceof Uint8Array ? [value.rgba.buffer] : []);
     } catch (e) {
       parentPort.postMessage({ id: m.id, ok: false, error: (e && e.message) || String(e) });
     }

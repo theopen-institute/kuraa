@@ -8,7 +8,7 @@ export const S = {
   menu: 'Import…',
   heading: (into: string | null) => (into ? `Import into “${into}”` : 'Import'),
   intro: 'A Word document becomes a folder of documents, one for each chapter. A Scrivener project becomes a folder as its binder is, with each document’s synopsis, label, status, keywords and comments, and what goes in its book.',
-  /** What can be dropped, with the kinds other components bring (0191: 'a Notion export'). */
+  /** What can be dropped, with the kinds other components bring (0194: 'a Notion export'). */
   drop: (more: string[]) => `Drop ${anyOf(['a Word document', 'a Scrivener project', ...more])} here`,
   or: 'or',
   chooseFile: 'Choose a file…',

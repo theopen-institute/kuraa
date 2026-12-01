@@ -1,6 +1,6 @@
 # 0116 · Importing Word documents and Scrivener projects
 
-*Since [0191](0191-importing-from-notion.md):* other components bring kinds of their own to Import,
+*Since [0194](0194-importing-from-notion.md):* other components bring kinds of their own to Import,
 through its extension points (`import.sources` on the page, `import.plans` on the host); a Notion
 export the first.
 

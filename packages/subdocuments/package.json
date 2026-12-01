@@ -11,6 +11,7 @@
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/files": "workspace:*",
+    "@kuraa/onetext": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

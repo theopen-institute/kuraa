@@ -1,4 +1,4 @@
-# 0191 · Importing from Notion
+# 0194 · Importing from Notion
 
 **Status: built.** A Notion export (HTML) becomes a folder of the workspace through **Import…**, as a
 Word document or a Scrivener project does ([0116](0116-importing.md)):

@@ -1,6 +1,6 @@
 # 0185 · An item's PDF in a tab of its own, fetched only when asked for
 
-**Status: built.** Revises [0179](0179-an-item-whole-in-the-main-area.md). An item's page shows its bibliographic
+**Status: built** (revised by [0192](0192-one-page-tabs-and-beside.md): the PDF opens in the item's place, Back going back to it; in a tab of its own by ⌘-click). Revises [0179](0179-an-item-whole-in-the-main-area.md). An item's page shows its bibliographic
 data alone; its PDF (or an image of it) opens in a tab of its own when it is asked for, and only then is it fetched,
 how far it has come shown as it comes.
 

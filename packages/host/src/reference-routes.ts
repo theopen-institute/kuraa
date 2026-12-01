@@ -50,6 +50,7 @@ import type { Host } from './host.js';
 import { pathForTitle, relativeTarget } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
 import { bringImages, keepLink, LINK_FIELD } from './reference-links.js';
+import { linkerFields, UNLINKED } from './outside-links.js';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -186,10 +187,11 @@ export const referenceRoutes: Route[] = [
       if (!k) return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: null };
       const libraries = await Promise.all(k.account.libraries.map(async (l) => {
         const on = l.read && !k.off?.includes(l.id);
+        const edits = !!k.edits?.includes(l.id);
         const lib = on ? await refs(host).library(s, l.id) : null;
         // Looked at: brought up to date in the background, if it has never been or is stale.
         if (lib) void refs(host).refresh(s, lib, l.id, { background: true });
-        return { ...l, on, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
+        return { ...l, on, edits, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
       }));
       return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: { name: k.account.name, libraries } };
     }));
@@ -216,10 +218,11 @@ export const referenceRoutes: Route[] = [
 
   route('POST', '/api/references/library', async ({ host, req, res }) => {
     personal(host);
-    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean() }));
+    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean().optional(), edits: z.boolean().optional() }));
     const source = sourceOf(host, b.source);
     try {
-      await refs(host).setOn(source.id, b.library, b.on);
+      if (b.on !== undefined) await refs(host).setOn(source.id, b.library, b.on);
+      if (b.edits !== undefined) await refs(host).setEdits(source.id, b.library, b.edits);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -540,9 +543,10 @@ export const referenceRoutes: Route[] = [
     const by = personOf(b.by);
     const linked = !host.peers || (await host.peers.access(path)).canWrite;
     if (linked) {
+      const me = await host.personId();
       await host.serial(async () => {
         await host.requireWritable();
-        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id }))) return null;
+        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id, ...UNLINKED, ...linkerFields(me, by) }))) return null;
         return host.commitPaths([path], `Link ${path} to a new note in ${l.source.label}`, by && by.email ? [by] : []);
       });
       const keys = new Map((await citedIn(host)).map((c) => [c.id, c.key]));

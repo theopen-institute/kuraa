@@ -10,6 +10,8 @@ place**, the note only in Zotero and Kuraa its editor, or a document **linked to
 step both ways, the note's text in Zotero and in git. Either way a note is never overwritten unseen,
 and wherever Kuraa and Zotero cannot hold the same thing, Kuraa stops and says why.
 
+> Narrowed by [0191](0191-outside-data-viewed-copied-or-linked.md): a linked document's header names who linked it, and only their Kuraa keeps it in step; editing a note in place is off until switched on, library by library.
+
 The owner:
 
 > "New plugin type. I would like kuraa to have awareness of zotero libraries, accessed via api key.

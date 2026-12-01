@@ -1,5 +1,5 @@
 // A Notion export, recognised among what is dropped or chosen in Import's
-// dialog (0191): its .zip (a large one a .zip of .zips, each unpacked here), its
+// dialog (0194): its .zip (a large one a .zip of .zips, each unpacked here), its
 // folder unpacked, or one page's .html. What is sent is everything in it but
 // the workspace's list of pages and a Mac's leavings, without the folder
 // `Export-<uuid>/` it may all be in. A Markdown & CSV export is refused, saying

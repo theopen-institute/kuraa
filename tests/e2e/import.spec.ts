@@ -114,7 +114,7 @@ test('a Scrivener project’s folder imported at the top level: its binder as fo
   expect(readIn(`Tides ${id}/Draft/.kuraa-order`)).toMatch(/\nhigh-water\.md\nlow-water\.md\n$/);
 });
 
-test('a Notion export’s folder imported (0191): its pages, a page’s pages in its folder, its database a document set, links kept', async ({ page }) => {
+test('a Notion export’s folder imported (0194): its pages, a page’s pages in its folder, its database a document set, links kept', async ({ page }) => {
   const id = Date.now().toString(36);
   const hex = (n: number) => `${n}`.padStart(32, 'c');
   const [H, Q, L, M] = [hex(1), hex(2), hex(3), hex(4)];

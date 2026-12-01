@@ -1,4 +1,4 @@
-// A Notion export's shape (0191), what both halves read of it: plain functions
+// A Notion export's shape (0194), what both halves read of it: plain functions
 // over paths, no DOM and no Node.
 //
 // Notion names each page's file by its title and its id, 32 hex digits

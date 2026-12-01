@@ -10,7 +10,7 @@ import { S } from './strings.js';
 
 export const importClient = defineClientFeature({
   id: 'import',
-  // Kinds other components bring (0191): recognised among what is dropped or chosen.
+  // Kinds other components bring (0194): recognised among what is dropped or chosen.
   provides: [SOURCES],
   // What was made on a device (0181, step 5: a notebook) brought in from the same dialog.
   uses: ['devices'],

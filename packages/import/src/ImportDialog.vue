@@ -12,7 +12,7 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
 
-// The kinds other components bring (0191), as they are now: read as the dialog opens.
+// The kinds other components bring (0194), as they are now: read as the dialog opens.
 const sources: Sources = ctx.contributions?.(SOURCES) ?? [];
 const labels = sources.map((s) => s.value.label);
 const accept = ['.docx', '.odt', '.rtf', '.epub', '.html', '.htm', '.zip', ...sources.flatMap((s) => s.value.accept ?? [])];

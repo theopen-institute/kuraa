@@ -3,7 +3,7 @@
 // of one) as only what the import reads of it: its project file, its texts,
 // synopses, notes, comments, project notes and research files. Not its snapshots, search indexes,
 // backups, settings or Dropbox's conflicted copies. What is neither is offered to
-// the kinds other components bring (0191: SOURCES), in their order, each saying
+// the kinds other components bring (0194: SOURCES), in their order, each saying
 // whether it is one of its own and what of it to send.
 import { unzipSync } from 'fflate';
 import type { Contributed } from '@kuraa/feature-kit';

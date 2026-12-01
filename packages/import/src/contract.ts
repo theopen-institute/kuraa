@@ -1,4 +1,4 @@
-// Import's contract (docs/decisions/0116-importing.md, 0146, 0191): what other
+// Import's contract (docs/decisions/0116-importing.md, 0146, 0194): what other
 // components may rely on of @kuraa/import. Types, its two extension points and
 // nothing of its own state.
 //

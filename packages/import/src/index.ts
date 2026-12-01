@@ -5,7 +5,7 @@
 // converts their texts into Markdown (the host's convert: pandoc, in the host,
 // no Podman), plans the folder (word.ts, scrivener.ts, plan.ts) and adds it,
 // all at once (the host's create: new files only, nothing overwritten).
-// Other components bring kinds of their own (0191): what they contribute to
+// Other components bring kinds of their own (0194): what they contribute to
 // PLANS plans the folder from what their page half said to send.
 //
 //   its routes   POST upload, run, cancel
@@ -150,7 +150,7 @@ export const importFeature = defineFeature({
             folder = plan.folder;
             left = plan.left;
           } else if (body.kind === 'source') {
-            // Another component's kind (0191): its host half's planner, by the component's id.
+            // Another component's kind (0194): its host half's planner, by the component's id.
             const planner = (ctx.contributions?.(PLANS) ?? []).find((c) => c.from === body.source)?.value;
             if (!planner) throw new Refused(409, `${typeof body.source === 'string' ? body.source : 'That component'} is not on here, so this cannot be imported (Settings › Components).`);
             const plan = await planner.plan({ files: s.files, name, convert: (n, b) => ctx.convert(n, b) });

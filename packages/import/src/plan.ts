@@ -5,7 +5,7 @@
 // their own files folder (0109), each folder's order (.kuraa-order) and, where
 // it says something, what Compile keeps for it (.kuraa-compile.yml: 0093, 0106);
 // a folder's own text as its index.md (0147) and Kuraa's own files it is given
-// (a set's .kuraa-set.yml: 0142, 0191); and a document's comments (Scrivener's),
+// (a set's .kuraa-set.yml: 0142, 0194); and a document's comments (Scrivener's),
 // as the importing person's comments on it (0082: their own file of annotations
 // beside it). The plan's types are the contract's, for other components' sources.
 import { stringify } from 'yaml';

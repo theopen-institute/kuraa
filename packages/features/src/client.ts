@@ -16,6 +16,7 @@ import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
 import { wordsClient } from '@kuraa/words/client';
 import { detailsClient } from '@kuraa/details/client';
+import { inspectorClient } from '@kuraa/inspector/client';
 import { corkboardClient } from '@kuraa/corkboard/client';
 import { setsClient } from '@kuraa/sets/client';
 import { subdocumentsClient } from '@kuraa/subdocuments/client';
@@ -38,6 +39,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   outline: outlineClient,
   words: wordsClient,
   details: detailsClient,
+  inspector: inspectorClient,
   corkboard: corkboardClient,
   sets: setsClient,
   subdocuments: subdocumentsClient,

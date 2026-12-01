@@ -219,10 +219,18 @@ opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
 counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
-book's total, and a target for the book. **Details…** in the ⋯ menu gives each document a synopsis, a
-label, a status and keywords, kept in its header (`synopsis`, `label`, `status`, `keywords`); a label's
-colour shows by the document in the file tree, and the statuses offered are the workspace's (Settings ›
-Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
+book's total, and a target for the book ([0094](docs/decisions/0094-word-counts-and-document-details.md)).
+
+The **inspector** (**Inspector** in the ⋯ menu, or ⌥⇧⌘I) is a column beside the document that stays open as
+documents are opened, and after a reload, until it is closed. Its sections come from components: a
+**synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
+(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; the
+workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
+Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
+and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
+everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
+its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
+workspace's notes (`.kuraa-notes.md`) ([0210](docs/decisions/0210-the-inspector.md)).
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
@@ -1110,6 +1118,7 @@ apps say as they say it.
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
 | `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](docs/decisions/0197-importing-from-obsidian.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
+| `packages/inspector` | Feature: the inspector, a column beside the document of sections other components give (`inspector.sections`), and its own: notes, history, the workspace's notes ([0210](docs/decisions/0210-the-inspector.md)) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |

@@ -1,18 +1,44 @@
-// Word counts' client half (0094): at the foot of the document's ⋯ menu,
+// Word counts' client half (0094; in the inspector, 0210): at the foot of the document's ⋯ menu,
 // below when it was saved, its words and your total today (net, every
 // document), counted as the menu opens; clicking it opens the Words
 // panel, for the targets and the days before. Today's words come from the
 // history: asked as it comes into use, every minute, and as the menu opens.
 import { createApp } from 'vue';
-import { defineClientFeature } from '@kuraa/feature-kit/client';
+import { contribute, defineClientFeature, type FeatureClientContext } from '@kuraa/feature-kit/client';
+import { SECTIONS } from '@kuraa/inspector/contract';
 import WordsPanel from './WordsPanel.vue';
+import WordsSection from './WordsSection.vue';
 import { liveWords } from './count.js';
 import { day, follow, load, yours } from './session.js';
 import { S } from './strings.js';
 
+/** This component's context while it is in use, for its section of the inspector. */
+let active: FeatureClientContext | null = null;
+
 export const wordsClient = defineClientFeature({
   id: 'words',
-  activate: (ctx) => follow(ctx),
+  activate(ctx) {
+    active = ctx;
+    const stop = follow(ctx);
+    return () => {
+      stop();
+      if (active === ctx) active = null;
+    };
+  },
+  // The document's words and target, in the inspector (0210).
+  contributes: [contribute(SECTIONS, {
+    id: 'words',
+    label: S.section,
+    about: 'document',
+    order: 60,
+    shows: (path) => !!active?.typeOf(path),
+    mount(element, here) {
+      if (!active) return () => {};
+      const app = createApp(WordsSection, { ctx: active, here });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  })],
   panels: [{
     id: 'words',
     label: S.panel,

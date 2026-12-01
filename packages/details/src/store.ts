@@ -51,7 +51,7 @@ export function statusesOf(ctx: FeatureClientContext): string[] {
   return DEFAULT_STATUSES;
 }
 
-/** The colours the workspace chose for keywords (0200). */
+/** The colours the workspace chose for keywords (0204). */
 export function keywordColours(ctx: FeatureClientContext): Record<string, string> {
   try {
     return readKeywordColours(ctx.status().settings.keywordColours);
@@ -60,7 +60,7 @@ export function keywordColours(ctx: FeatureClientContext): Record<string, string
   }
 }
 
-/** The workspace's own fields (0200), every document's: kept as a set's properties are (0142), in its settings. */
+/** The workspace's own fields (0204), every document's: kept as a set's properties are (0142), in its settings. */
 export function fieldsOf(ctx: FeatureClientContext): Property[] {
   try {
     const v = ctx.status().settings.fields;

@@ -1,4 +1,4 @@
-// Which sections the inspector shows, and in what order (0200): pure, for the panel and its tests.
+// Which sections the inspector shows, and in what order (0204): pure, for the panel and its tests.
 import type { InspectorSection } from './contract.js';
 
 /** A section with whose it is: `from:id`. */

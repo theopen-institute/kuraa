@@ -14,13 +14,15 @@
 //
 // A module named without a manifest is taken as before: a run component, its ids as it gives them.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
+import { shareWithComponents } from './host-shared.js';
 
 /** What a component's package.json says of it (its `kuraa` field). */
 export interface ComponentManifest {
@@ -45,7 +47,25 @@ export interface LoadedComponents {
   features: HostFeature[];
   /** Themes, each by its component's id. */
   themes: NamedTheme[];
+  /** Client halves, for the page to load (0196, step 6). */
+  clients: ComponentClient[];
 }
+
+/**
+ * A component's client half, as the host serves it to the page: under `/components/<id>/<version>/`, the files of
+ * the folder its module is in (and nothing else of its package), the module among them.
+ */
+export interface ComponentClient {
+  id: string;
+  version: string;
+  /** The folder served. */
+  dir: string;
+  /** The module, by its path in that folder. */
+  module: string;
+}
+
+/** Where the page asks for a component's client module. */
+export const clientUrl = (c: ComponentClient) => `/components/${encodeURIComponent(c.id)}/${encodeURIComponent(c.version)}/${c.module.split('/').map(encodeURIComponent).join('/')}`;
 
 /** The contracts a manifest may name, and the version this host speaks of each. */
 const CONTRACTS: { [contract: string]: { major: number; minor: number; label: string } } = {
@@ -159,6 +179,8 @@ async function themeFile(spec: string, dir: string, path: string): Promise<Theme
 async function hostModule(spec: string, dir: string, path: string): Promise<unknown[]> {
   const file = inPackage(spec, dir, 'host', path);
   let mod: { default?: unknown };
+  // What it imports of the contracts and ProseMirror by name: the host's own (host-shared.ts).
+  shareWithComponents();
   try {
     mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
   } catch (e) {
@@ -174,7 +196,7 @@ async function hostModule(spec: string, dir: string, path: string): Promise<unkn
  * be loaded or is not what it says: the host does not start with it.
  */
 export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = []): Promise<LoadedComponents> {
-  const out: LoadedComponents = { run: [], features: [], themes: [] };
+  const out: LoadedComponents = { run: [], features: [], themes: [], clients: [] };
   const take = (item: unknown, from: string) => {
     if (isObject(item) && isRun(item)) out.run.push(item as unknown as RunComponent);
     else if (isObject(item) && typeof item.id === 'string') out.features.push(item as unknown as HostFeature);
@@ -200,6 +222,13 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       if (out.themes.some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
       out.themes.push({ id: m.id, theme: await themeFile(entry, found.dir, m.theme) });
     }
+    if (m.client) {
+      const file = inPackage(entry, found.dir, 'client', m.client);
+      if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
+      if (out.clients.some((c) => c.id === m.id)) throw new Error(`Two components are "${m.id}" (the second is ${entry}).`);
+      const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
+      out.clients.push({ id: m.id, version, dir: dirname(file), module: basename(file) });
+    }
     if (!m.host) continue;
     const items = await hostModule(entry, found.dir, m.host);
     const publisher = publisherOf(m.id);
@@ -220,9 +249,58 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
  * Options with the components they name loaded: their run components in `run.components`, their features after
  * `features`, their themes after `themes`.
  */
-export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
+export async function withComponents<T extends { features?: HostFeature[]; themes?: NamedTheme[]; clients?: ComponentClient[]; run?: { components?: (RunComponent | string)[] } }>(o: T): Promise<T> {
   const named = o.run?.components;
   if (!named?.some((c) => typeof c === 'string')) return o;
   const loaded = await loadComponents(named);
-  return { ...o, features: [...(o.features ?? []), ...loaded.features], themes: [...(o.themes ?? []), ...loaded.themes], run: { ...o.run, components: loaded.run } };
+  return {
+    ...o,
+    features: [...(o.features ?? []), ...loaded.features],
+    themes: [...(o.themes ?? []), ...loaded.themes],
+    clients: [...(o.clients ?? []), ...loaded.clients],
+    run: { ...o.run, components: loaded.run },
+  };
+}
+
+const TYPES: { [ext: string]: string } = {
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.woff2': 'font/woff2', '.woff': 'font/woff',
+};
+
+/**
+ * A file of a component's client half (`/components/<id>/<version>/<path>`): only from the folder its module is
+ * in, only a file there (not a folder, not one reached by a link out of it, not a dotfile), and only of the kinds a
+ * page loads. Kept by the browser for good: a new version is another address. Whether the path was one of these.
+ */
+export async function serveComponentFile(clients: readonly ComponentClient[] | undefined, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  const m = /^\/components\/([^/]+)\/([^/]+)\/(.+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
+  if (!m) return false;
+  const notFound = () => {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('Not found');
+    return true;
+  };
+  let id: string, version: string, parts: string[];
+  try {
+    [id, version, parts] = [decodeURIComponent(m[1]!), decodeURIComponent(m[2]!), m[3]!.split('/').map(decodeURIComponent)];
+  } catch {
+    return notFound();
+  }
+  const c = clients?.find((x) => x.id === id && x.version === version);
+  if (!c || parts.some((p) => !p || p.startsWith('.') || p.includes('\\'))) return notFound();
+  const type = TYPES[extname(parts[parts.length - 1]!).toLowerCase()];
+  if (!type || (req.method !== 'GET' && req.method !== 'HEAD')) return notFound();
+  let file: string;
+  try {
+    const root = await realpath(c.dir);
+    file = await realpath(join(root, ...parts));
+    if (!file.startsWith(root + sep) || !(await stat(file)).isFile()) return notFound();
+  } catch {
+    return notFound();
+  }
+  const body = await readFile(file);
+  res.writeHead(200, { 'content-type': type, 'content-length': body.length, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+  res.end(req.method === 'HEAD' ? undefined : body);
+  return true;
 }

@@ -1,4 +1,4 @@
-// The inspector (docs/decisions/0200-the-inspector.md): a column beside the
+// The inspector (docs/decisions/0204-the-inspector.md): a column beside the
 // document, open until closed, of sections components contribute (its point,
 // `inspector.sections`), and its own: the document's notes, the workspace's,
 // and when the document was made and last changed. Its host half makes a notes

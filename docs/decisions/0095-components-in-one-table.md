@@ -1,5 +1,7 @@
 # 0095 · Components in one table: Host, Workspace, You
 
+*Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md): no Host column for formats and features (built); to be divided first by Host, Workspace and You, a tab each, not one table (step 1b, designed).*
+
 > Changes where components are switched in Settings ([0083](0083-host-components-by-kind.md),
 > [0084](0084-components-under-host.md)): every switch of every component, at every level, in one
 > section, **Components**, a column for each level. What each switch does, who may change it and

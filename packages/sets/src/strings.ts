@@ -7,7 +7,7 @@ const n = (x: number) => x.toLocaleString();
 const items = (x: number) => `${n(x)} ${x === 1 ? 'document' : 'documents'}`;
 
 export const S = {
-  // In the inspector (0200).
+  // In the inspector (0204).
   section: 'Document set',
   inSet: (name: string) => `In the set ${name}`,
   topLevel: 'the top level',

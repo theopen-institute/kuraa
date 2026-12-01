@@ -86,8 +86,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--disk` | `2g` | The most a code session may write (its scratch folder and `/tmp`); past it, the session is stopped | Settings: Running code › Advanced |
 | `--max-sessions` | `8` | The most code sessions at once (one for each document that runs code). Past it, the one unused longest is stopped for the next; when all are busy, a run for another document is refused, saying so | Command line only, for now |
 | `--r-image` | the default | Further base images a workspace may name for R in `.kuraa/run.json` (repeatable) | Settings: Running code › Advanced |
-| `--format` | all | The document formats that are on: `--format pandoc-markdown --format text` | Settings: Kinds of documents |
-| `--feature` | all | The features that are on here ([decision 0082](docs/decisions/0082-annotations.md)); each workspace turns on those it uses, in Settings › Components (its Workspace column) | Settings: Features |
+| `--format`, `--feature` | — | Taken and passed over, saying so: every format and feature a host has is on, each workspace turning on the features it uses in Settings › Components ([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)) | — |
 | `--allow-write`, `--allow-network` | off | Let a workspace ask for write access to itself, or for the network | Settings: Running code › Advanced |
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
@@ -199,9 +198,9 @@ section), its comments as comments on the words they were on, its tracked change
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
-A Notion export (exported as HTML; its .zip or its folder) gets its pages as documents, a page with
+A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
-properties, and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md)).
+properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md), [0200](docs/decisions/0200-notion-markdown-and-csv.md)).
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown
@@ -228,7 +227,7 @@ Document details, a default shown faint until set); a set's columns, for a docum
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
 everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
 its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
-workspace's notes (`.kuraa-notes.md`) ([0200](docs/decisions/0200-the-inspector.md)).
+workspace's notes (`.kuraa-notes.md`) ([0204](docs/decisions/0204-the-inspector.md)).
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
@@ -288,7 +287,10 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
+**highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
+and drawn over its pages in everyone's colours; a comment's mark opens its thread
+([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -312,8 +314,9 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
-the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+typed, by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
+[0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
@@ -695,7 +698,7 @@ Devices running different versions of kuraa can work together. Each tells the ot
 (a version, and the document types that merge on their own); where two differ, only the one with
 the lower key makes the merges between them and the other takes them, so their histories never part.
 **Devices** in the menu marks such a device *other version*. Merges read files with every format the
-host has, whether or not `--format` turns it on, so formats turned off do not change them.
+host has.
 
 ## Running R chunks
 
@@ -744,9 +747,10 @@ takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
 browser. The Host section also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
 where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
-the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). A
-file whose format is off opens as a Text file
-([decision 0017](docs/decisions/0017-components-panel.md)); a PDF with its format off is not opened. A workspace can say what it needs in
+the data folder and used only where code runs ([decision 0045](docs/decisions/0045-tools.md)). Every
+format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
+its format is not opened
+([decision 0201](docs/decisions/0201-settings-the-hosts-the-workspaces-and-yours.md)). A workspace can say what it needs in
 `.kuraa/run.json`, but cannot loosen what the host allows:
 
 ```json
@@ -867,7 +871,7 @@ It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the progra
 Kuraa                                   # your workspaces (new ones in ~/Kuraa Workspaces)
 Kuraa --workspaces ~/research           # new workspaces in another folder
 Kuraa --open ~/research/notes
-Kuraa --open ~/research/notes --engine none --format pandoc-markdown --format text
+Kuraa --open ~/research/notes --engine none            # nothing runs code
 Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 
@@ -1072,6 +1076,7 @@ apps say as they say it.
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document of a set, in the inspector (0200; 0142's "a set's properties shown
+// A document of a set, in the inspector (0204; 0142's "a set's properties shown
 // and edited with an open document"): the set's columns, as its list has them,
 // each edited as its kind says, a default (not written) drawn faint. Set, a field
 // is written into the open document's header as one edit everyone sees and that

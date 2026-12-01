@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The workspace's own fields for a document (0200), as its header has them: each
+// The workspace's own fields for a document (0204), as its header has them: each
 // edited as its kind says, a default (not written) drawn faint until it is set.
 // Set, a field is written into the header as one edit everyone sees and that can be
 // undone; × takes it out again. The fields themselves are the workspace's, set in

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document's details in the inspector (0094, 0200): its synopsis (one section),
+// A document's details in the inspector (0094, 0204): its synopsis (one section),
 // or its label, status and keywords (another), as its header has them; each saved
 // to the header as it is left (Enter, or choosing), as one edit everyone sees and
 // that can be undone. Keywords are tags, each in its colour (the workspace's

@@ -1,4 +1,4 @@
-// Bookmarks (0200): documents and web pages kept to hand, a document's own (in
+// Bookmarks (0204): documents and web pages kept to hand, a document's own (in
 // its header, `bookmarks`: only its own header changes) and the workspace's (one
 // file at its top, `.kuraa-bookmarks.yml`, hidden as every `.kuraa-` file is). A
 // document is bookmarked by its id (`doc:k7f3q2`, 0182), so a bookmark never

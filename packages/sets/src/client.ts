@@ -38,7 +38,7 @@ export const setsClient = defineClientFeature({
   id: 'sets',
   // A document's fields set in the list: its header, open or not.
   uses: ['documents'],
-  // A document of a set, in the inspector (0200): the set's columns, edited there.
+  // A document of a set, in the inspector (0204): the set's columns, edited there.
   contributes: [contribute(SECTIONS, {
     id: 'set',
     label: S.section,

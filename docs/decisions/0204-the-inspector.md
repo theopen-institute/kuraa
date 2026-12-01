@@ -1,4 +1,4 @@
-# 0200 · The inspector
+# 0204 · The inspector
 
 **Status: built.** A column of its own beside the document, open until it is closed, made of sections
 that components give it: a new place for panels in the core (`inspector`), a new component that is the

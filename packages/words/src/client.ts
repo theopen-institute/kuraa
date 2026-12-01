@@ -1,4 +1,4 @@
-// Word counts' client half (0094; in the inspector, 0200): at the foot of the document's ⋯ menu,
+// Word counts' client half (0094; in the inspector, 0204): at the foot of the document's ⋯ menu,
 // below when it was saved, its words and your total today (net, every
 // document), counted as the menu opens; clicking it opens the Words
 // panel, for the targets and the days before. Today's words come from the
@@ -25,7 +25,7 @@ export const wordsClient = defineClientFeature({
       if (active === ctx) active = null;
     };
   },
-  // The document's words and target, in the inspector (0200).
+  // The document's words and target, in the inspector (0204).
   contributes: [contribute(SECTIONS, {
     id: 'words',
     label: S.section,

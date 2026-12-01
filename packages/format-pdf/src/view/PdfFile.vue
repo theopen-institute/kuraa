@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // A PDF of the workspace, shown: fetched from the host, then drawn. Its fetch
-// stopped if it is closed first; a failure said, with Try again.
-import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
-import type { FormatViewContext } from '@kuraa/editor-kit';
+// stopped if it is closed first; a failure said, with Try again. Once its text
+// is read, the places in it offered (0202: FilePlaces), for features to mark.
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
+import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa/editor-kit';
+import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '@kuraa/feature-ui';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
 
 /** What it says. */
@@ -12,8 +14,12 @@ const S = {
   again: 'Try again',
 };
 
+/** RFC 3778, PDF's fragment identifiers: what a W3C FragmentSelector naming a page conforms to. */
+const PDF_FRAGMENTS = 'http://tools.ietf.org/rfc/rfc3778';
+
 const props = defineProps<{ ctx: FormatViewContext }>();
 
+const view = useTemplateRef<InstanceType<typeof PdfView>>('view');
 const blob = shallowRef<Blob | null>(null);
 const failed = shallowRef<string | null>(null);
 let stop: AbortController | null = null;
@@ -31,13 +37,64 @@ async function load() {
   }
 }
 
+// What features mark, layer by layer (in the order first marked), and who listens.
+const layers = shallowRef(new Map<string, PassageMark[]>());
+/** A mark's id as drawn: its layer's, then its own (a layer, a feature's id, has no colon). */
+const drawnId = (layer: string, id: string) => `${layer}:${id}`;
+const marks = computed<PdfMark[]>(() => [...layers.value].flatMap(([layer, ms]) => ms.map((m) => ({ ...m, id: drawnId(layer, m.id) }))));
+const selectionListeners = new Set<(s: FileSelection | null) => void>();
+const clickListeners = new Set<(layer: string, id: string, rect: DOMRect) => void>();
+let selection: FileSelection | null = null;
+let offered = false;
+
+function ready(text: PdfText) {
+  if (offered || !props.ctx.offer) return;
+  offered = true;
+  const places: FilePlaces = {
+    text: text.text,
+    fragment: (offset) => ({ conformsTo: PDF_FRAGMENTS, value: `page=${pageAt(text, offset)}` }),
+    selection: () => selection,
+    onSelection(fn) {
+      selectionListeners.add(fn);
+      return () => selectionListeners.delete(fn);
+    },
+    clearSelection: () => view.value?.clearSelection(),
+    mark(layer, ms) {
+      const next = new Map(layers.value);
+      next.set(layer, ms);
+      layers.value = next;
+    },
+    onMarkClick(fn) {
+      clickListeners.add(fn);
+      return () => clickListeners.delete(fn);
+    },
+    reveal: (offset) => void view.value?.reveal(offset),
+  };
+  props.ctx.offer(places);
+}
+
+function selected(s: PdfSelection | null) {
+  selection = s;
+  for (const fn of selectionListeners) fn(s);
+}
+
+function clicked(id: string, rect: DOMRect) {
+  const at = id.indexOf(':');
+  if (at < 0) return;
+  for (const fn of clickListeners) fn(id.slice(0, at), id.slice(at + 1), rect);
+}
+
 onMounted(load);
-onBeforeUnmount(() => stop?.abort());
+onBeforeUnmount(() => {
+  stop?.abort();
+  selectionListeners.clear();
+  clickListeners.clear();
+});
 </script>
 
 <template>
   <div class="pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" :blob="blob" :title="ctx.name" />
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" @ready="ready" @selection="selected" @mark="clicked" />
     <div v-else-if="failed" class="pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>

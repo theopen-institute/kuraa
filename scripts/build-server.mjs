@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
+import { buildHostShared, HOST_SHARED, writeHostEntry } from './host-shared.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const NATIVE = ['sodium-native', 'udx-native'];
@@ -68,7 +69,9 @@ const nativeAddons = {
 
 await build({
   entryPoints: [join(ROOT, 'packages/server/src/release.ts')],
-  outfile: join(dir, 'kuraa-host.mjs'),
+  // Started by kuraa-host.mjs, which first gives it and components the modules they share (0196: host-shared.mjs).
+  outfile: join(dir, 'kuraa-host-main.mjs'),
+  external: HOST_SHARED,
   bundle: true,
   platform: 'node',
   target: 'node24',
@@ -89,6 +92,8 @@ await build({
     ].join('\n'),
   },
 });
+await buildHostShared(dir);
+writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');
 for (const pkg of NATIVE) {
   for (const p of PLATFORMS) {
     const addon = join(packageDir(pkg), 'prebuilds', p, `${pkg}.node`);

@@ -4,7 +4,9 @@
 //                                              which the shell puts in its windows (include_str!)
 //   build/pages/                               the app's own pages (pages/: the starting page, the
 //                                              launcher, the closing page, the updates window's)
-//   src-tauri/staged/host/                     the hub (src/host.ts, bundled as kuraa-desktop.mjs), the
+//   src-tauri/staged/host/                     the hub (src/host.ts, bundled as kuraa-desktop-main.mjs and
+//                                              started by kuraa-desktop.mjs, which first gives it and components
+//                                              the modules they share, shared/: scripts/host-shared.mjs), the
 //                                              web client it serves, and this platform's native addons
 //                                              (native/): the app's resources, host/ (pandoc and Typst
 //                                              are fetched when first needed: 0135)
@@ -21,6 +23,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
+import { buildHostShared, HOST_SHARED, writeHostEntry } from '../../../scripts/host-shared.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const APP = resolve(import.meta.dirname, '..');
@@ -74,7 +77,9 @@ const nativeAddons = {
 };
 await build({
   entryPoints: [join(APP, 'src/host.ts')],
-  outfile: join(host, 'kuraa-desktop.mjs'),
+  outfile: join(host, 'kuraa-desktop-main.mjs'),
+  // What it shares with components' host halves: beside it, given by name (0196).
+  external: HOST_SHARED,
   bundle: true,
   platform: 'node',
   target: 'node24',
@@ -93,6 +98,8 @@ await build({
     ].join('\n'),
   },
 });
+await buildHostShared(host);
+writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
 const native = `${NODE_OS[os]}-${cpu}`;
 for (const pkg of NATIVE) {
   const addon = join(packageDir(pkg), 'prebuilds', native, `${pkg}.node`);

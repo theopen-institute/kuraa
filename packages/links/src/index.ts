@@ -13,7 +13,7 @@
 //                GET id?path=   the id a document carries now, or null
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
-//                GET bookmarks, POST bookmarks   the workspace's bookmarks (0200: `.kuraa-bookmarks.yml`), set whole
+//                GET bookmarks, POST bookmarks   the workspace's bookmarks (0204: `.kuraa-bookmarks.yml`), set whole
 import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
 import { ID_FIELD, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -88,7 +88,7 @@ export const linksFeature = defineFeature({
   label: S.label,
   description: S.description,
   onByDefault: true,
-  // The workspace's bookmarks (0200), the one file it writes.
+  // The workspace's bookmarks (0204), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
   open(ctx) {
     const ids = new DocumentIds();
@@ -283,7 +283,7 @@ export const linksFeature = defineFeature({
           },
         },
         {
-          // The workspace's bookmarks (0200).
+          // The workspace's bookmarks (0204).
           method: 'GET',
           path: 'bookmarks',
           handle: async (): Promise<FeatureResponse> => ({ body: { bookmarks: readBookmarksFile(await ctx.read(PROJECT_BOOKMARKS)) } }),

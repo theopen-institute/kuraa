@@ -1670,7 +1670,31 @@ function shownMountOf(p: string, t: ShownType) {
   if (!m) {
     const view = props.views[t.id]!;
     const host = api.value;
-    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    m = (element) => {
+      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+      const own = document.createElement('div');
+      own.className = 'shown-file-view';
+      const layer = document.createElement('div');
+      layer.className = 'shown-file-layer';
+      layer.dataset.testid = 'shown-file-layer';
+      element.append(own, layer);
+      let stopFeatures: (() => void) | null = null;
+      let closed = false;
+      const unmount = view.mount(own, {
+        path: p,
+        name: nameOf(p),
+        file: (o) => host.rawFile(p, o?.signal),
+        // Its places, once it names them: each feature in use that acts on such a file started on it.
+        offer: (places) => {
+          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+        },
+      });
+      return () => {
+        closed = true;
+        stopFeatures?.();
+        unmount();
+      };
+    };
     shownMounts.set(key, m);
   }
   return m;
@@ -2347,7 +2371,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
         @close="fh.closePanel(sidePanel.active.feature.id, sidePanel.panel.id)"
       />
-      <!-- The inspector (0200): a column of its own at the right edge, beside any side panel, open until closed. -->
+      <!-- The inspector (0204): a column of its own at the right edge, beside any side panel, open until closed. -->
       <FeaturePanel
         v-if="inspectorPanel"
         :key="`inspector:${inspectorPanel.active.feature.id}:${inspectorPanel.panel.id}`"

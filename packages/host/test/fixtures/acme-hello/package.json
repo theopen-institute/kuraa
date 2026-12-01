@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-hello",
+  "version": "1.2.3",
+  "type": "module",
+  "kuraa": { "id": "acme.hello", "host": "./host.mjs", "client": "./dist/client.mjs", "contracts": { "feature": "2.0" } }
+}

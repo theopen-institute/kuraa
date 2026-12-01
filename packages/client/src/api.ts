@@ -23,6 +23,16 @@ export interface RunInfo {
   /** Where this workspace's code runs, and whether that is available. */
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
 }
+/** Your settings as the hub keeps them (0205): each absent where never set. */
+export interface YouSettings {
+  name?: string;
+  email?: string;
+  color?: string;
+  /** Formats whose formatting as you type you turned off, by id. */
+  editorsOff?: string[];
+  /** Features you hid, by id. */
+  featuresHidden?: string[];
+}
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
   engines: { id: string; label: string; description: string; on: boolean }[];
@@ -803,6 +813,19 @@ export class HubApi extends HostApi {
   settings() { return this.json<SettingsView>('/hub/api/settings'); }
   /** Save the settings; answers once every workspace has reopened with them. */
   saveSettings(s: HubSettings) { return this.json<SettingsView>('/hub/api/settings', { method: 'PUT', body: JSON.stringify(s) }); }
+  /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
+  async you(): Promise<YouSettings | null> {
+    try {
+      return (await this.json<{ settings: YouSettings }>('/hub/api/you')).settings;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
+  changeYou(change: YouSettings, fill = false) {
+    return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);
+  }
 
   /** Take a workspace off the list (its folder stays). */
   remove(id: string) {

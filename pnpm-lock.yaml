@@ -853,6 +853,9 @@ importers:
       '@kuraa/features':
         specifier: workspace:*
         version: link:../features
+      '@kuraa/format-text':
+        specifier: workspace:*
+        version: link:../format-text
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../formats
@@ -962,9 +965,6 @@ importers:
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import

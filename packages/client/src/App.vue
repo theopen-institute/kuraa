@@ -14,6 +14,7 @@ import { isComplete, loadSettings, saveSettings, type Settings } from './setting
 import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
+import { useYou } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
@@ -691,6 +692,8 @@ watch([historyKey, api], () => {
 const accessTimer = setInterval(() => {
   loadAllAccess();
   loadAllLinks();
+  // What another computer of yours changed in your settings (0205).
+  void you.load();
 }, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
 
@@ -945,6 +948,31 @@ const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
+  you.change({ editorsOff: ids });
+}
+
+// Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
+// here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
+const you = useYou({
+  hub: () => hubApi.value,
+  owner: () => canChangeSettings.value,
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
+  apply: (s) => {
+    const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
+    if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
+      saveSettings(next);
+      settings.value = next;
+    }
+    if (s.editorsOff && JSON.stringify(s.editorsOff) !== JSON.stringify(editorsOff.value)) {
+      editorsOff.value = s.editorsOff;
+      saveEditorsOff(s.editorsOff);
+    }
+    if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
+  },
+});
+function setHiddenFeatures(ids: string[]) {
+  fh.setHidden(ids);
+  you.change({ featuresHidden: ids });
 }
 
 function toggleHelp() {
@@ -1892,6 +1920,7 @@ async function renameWorkspace() {
 function useSettings(s: Settings) {
   saveSettings(s);
   settings.value = s;
+  you.change({ name: s.name, email: s.email, color: s.color });
 }
 
 // The features' runtime stops what it started as the page goes.
@@ -2496,7 +2525,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @invite="invite"
       @permissions="openPermissions"
-      @hidden-features="fh.setHidden"
+      @hidden-features="setHiddenFeatures"
       @close="settingsOpen = false; void checkShared(); void fh.load()"
     />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />

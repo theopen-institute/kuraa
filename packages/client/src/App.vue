@@ -610,7 +610,7 @@ async function checkShared() {
   }
 }
 
-/** Open a file at a search match: a file shown as it is (0211: a PDF), once its view offers its places. */
+/** Open a file at a search match: a file shown as it is (0212: a PDF), once its view offers its places. */
 async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
@@ -628,7 +628,7 @@ async function openMatch(p: string, target: MatchTarget) {
   editor.value?.reveal(target);
 }
 
-/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0211). */
+/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0212). */
 const shownPlaces = new Map<string, FilePlaces>();
 /** A match to bring into view in a shown file once its view offers its places (it is still loading). */
 const shownMatches = new Map<string, MatchTarget>();
@@ -1852,7 +1852,7 @@ function shownMountOf(p: string, t: ShownType) {
           if (closed) return;
           offered = places;
           shownPlaces.set(placesKey, places);
-          // A search match it was opened at (0211), now that it can be found.
+          // A search match it was opened at (0212), now that it can be found.
           const match = shownMatches.get(placesKey);
           shownMatches.delete(placesKey);
           if (match) revealInShown(places, match);

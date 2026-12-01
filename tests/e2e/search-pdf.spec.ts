@@ -1,4 +1,4 @@
-// Searching the text of the workspace's PDFs (0211): a PDF is found by its words, each line said by its page, and a
+// Searching the text of the workspace's PDFs (0212): a PDF is found by its words, each line said by its page, and a
 // result opens the PDF with what was found brought into view and marked a moment.
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';

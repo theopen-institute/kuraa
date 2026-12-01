@@ -142,7 +142,7 @@ export function matchInText(text: string, target: MatchTarget): { line: number; 
 }
 
 /**
- * Where a search match is in a file shown as it is (0211: a PDF), as offsets in its text as its view reads it
+ * Where a search match is in a file shown as it is (0212: a PDF), as offsets in its text as its view reads it
  * (FilePlaces.text, 0202): the text search found it in.
  */
 export function matchInShown(text: string, target: MatchTarget): { from: number; to: number } | null {

@@ -1,4 +1,4 @@
-# 0211 · Search finds text in PDFs
+# 0212 · Search finds text in PDFs
 
 **Status: built.** Search (0042, 0154, 0203) finds words in the workspace's PDFs, and a result opens the PDF with
 what was found brought into view. Until now a PDF (0198) was read as any file and passed over, as it is not text.

@@ -286,7 +286,7 @@ export interface FeatureContext {
    * not through a link); null otherwise. `maxBytes`: null for a file larger
    * than this, which is then not read. Null for a file shown as it is (0198:
    * a PDF, never text to the app, even where its bytes are UTF-8): its text is
-   * `shownText`'s (0211).
+   * `shownText`'s (0212).
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
@@ -296,7 +296,7 @@ export interface FeatureContext {
    */
   live(path: string): Promise<string | null>;
   /**
-   * A file shown as it is (0198: a PDF) as text, where its format reads one (0211): its text as places in it are
+   * A file shown as it is (0198: a PDF) as text, where its format reads one (0212): its text as places in it are
    * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
    * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
    * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,
@@ -487,6 +487,16 @@ export interface FeatureSession {
    * throws is logged and taken as giving none).
    */
   newDocument?(path: string, text: string): { [field: string]: Json } | null;
+  /**
+   * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097,
+   * New document, ＋), by its path, the file not made yet. Asked of the features in use in turn as its room opens;
+   * the first to give text has it, null for none. The host begins the draft with that text, the fields features
+   * give a new document (`newDocument`) set in its header; it is still written only once something is typed in it,
+   * so a draft left untouched leaves nothing behind. Text with a title in it shows that title: give it without one
+   * for the person to type it. Never throwing (one that throws or rejects is logged and taken as giving none).
+   * @since 2.6
+   */
+  draftText?(path: string): Promise<string | null> | string | null;
   /**
    * Links of its own in what is about to be rendered (0182: `doc:` links),
    * resolved: each by its address as written, to a section of the book

@@ -5,7 +5,7 @@
 // outside the app, a branch switched). Before each search, files added or gone are taken in (the list of files is
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
 // With each file, what it is searched by beside its words (0203): its facts (./properties.ts), kept with it.
-// Files shown as they are (0211: PDFs) are indexed by the text their format reads, which the host reads and keeps:
+// Files shown as they are (0212: PDFs) are indexed by the text their format reads, which the host reads and keeps:
 // read one at a time, in the background, never waited for by a search, which finds what has been read so far and
 // says how many are still being read. A file found to have no text at all is not read again until it changes.
 import { createHash } from 'node:crypto';
@@ -28,7 +28,7 @@ interface Entry {
   hash: string;
   lang: string | null;
   facts: Facts;
-  /** A file shown as it is, indexed by the text its format reads (0211). */
+  /** A file shown as it is, indexed by the text its format reads (0212). */
   shown?: boolean;
 }
 
@@ -53,7 +53,7 @@ const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.last
 /** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
 
-/** A shown file's language is told from this many of its first characters (0211: a PDF may be long). */
+/** A shown file's language is told from this many of its first characters (0212: a PDF may be long). */
 const SHOWN_SAMPLE = 20_000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
@@ -119,7 +119,7 @@ export class WorkspaceIndex {
   /** Files that may have changed since they were indexed; or any of them may have (`everything`). */
   private readonly stale = new Set<string>();
   private everything = false;
-  /** Files that are not text, to be asked for the text their format reads (0211: PDFs), in the background. */
+  /** Files that are not text, to be asked for the text their format reads (0212: PDFs), in the background. */
   private readonly shownToRead = new Set<string>();
   /** Whether those are being read now; which one, and whether it changed while it was. */
   private readingShown: Promise<void> | null = null;
@@ -171,7 +171,7 @@ export class WorkspaceIndex {
     return this.serial(() => this.update());
   }
 
-  /** Whether a file shown as it is has been read, and is indexed by its text (0211): exact search reads only those. */
+  /** Whether a file shown as it is has been read, and is indexed by its text (0212): exact search reads only those. */
   hasShown(path: string): boolean {
     return this.entries.get(path)?.shown === true;
   }
@@ -347,7 +347,7 @@ export class WorkspaceIndex {
   }
 
   /**
-   * Files that are not text read for the text their format reads (0211: PDFs), one at a time (the host reads one at a
+   * Files that are not text read for the text their format reads (0212: PDFs), one at a time (the host reads one at a
    * time anyway), each indexed as it comes; those with none dropped, and not read again until they change.
    */
   private async readShown(): Promise<void> {
@@ -411,7 +411,7 @@ export class WorkspaceIndex {
     await this.ctx.store.set(KEPT, kept as unknown as Json);
   }
 
-  /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0211). */
+  /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0212). */
   private async put(path: string, text: string, shown = false): Promise<void> {
     const hash = hashOf(text);
     const had = this.entries.get(path);
@@ -459,7 +459,7 @@ export class WorkspaceIndex {
   /**
    * A file's language: its header's (`lang`), else told from its words, for a document of prose (once: `told`, what
    * it was told to be before, is kept, so a document being typed is not told again at each word). Other files (code,
-   * data) have none: their words are indexed as they are. A file shown as it is (`shown`, 0211: a PDF) is prose: told
+   * data) have none: their words are indexed as they are. A file shown as it is (`shown`, 0212: a PDF) is prose: told
    * from its first words.
    */
   private async languageOf(path: string, text: string, told: string | null, shown = false): Promise<string | null> {

@@ -59,6 +59,7 @@
     "@kuraa/sets": "workspace:*",
     "@kuraa/subdocuments": "workspace:*",
     "@kuraa/sync-git": "workspace:*",
+    "@kuraa/templates": "workspace:*",
     "@kuraa/words": "workspace:*",
     "@types/semver": "7.8.0",
     "@types/write-file-atomic": "4.0.3",

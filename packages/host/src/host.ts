@@ -355,7 +355,7 @@ export class Host {
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
-  /** The text of files shown as they are, read by their formats and kept on this device (0211: search finds words in PDFs). */
+  /** The text of files shown as they are, read by their formats and kept on this device (0212: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -718,7 +718,7 @@ export class Host {
   }
 
   /**
-   * A file shown as it is (0198), as text, where its format reads one (0211): read by the format, bounded, and kept on
+   * A file shown as it is (0198), as text, where its format reads one (0212): read by the format, bounded, and kept on
    * this device (shown-text.ts). Null where a document type claims the file, no shown type does, or it has no text.
    */
   async shownText(path: string): Promise<ShownText | null> {
@@ -937,12 +937,13 @@ export class Host {
       const head = await this.git.head();
       const kept = await this.readUnsaved(key, type);
       const empty = type.parse('');
-      // Begun with what features give a new document (0182: its id), before anything is typed in it: in its first
-      // version, and never changed under the cursor while its title is typed. Nothing is written until something is.
-      // Its header, then what an empty document has (an empty paragraph, where the cursor goes from the title).
-      const begun = kept ? null : this.draftText(path, type);
-      const begunDoc = begun ? type.parse(begun).doc : null;
-      const start = begunDoc ? begunDoc.copy(begunDoc.content.append(empty.doc.content)) : null;
+      // Begun with what features give a new document (0182: its id; 0211: its folder's template), before anything is
+      // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
+      // written until something is. Its header (and a template's text), then, for a header alone, what an empty
+      // document has (an empty paragraph, where the cursor goes from the title).
+      const begun = kept ? null : await this.draftText(path, type);
+      const begunDoc = begun ? type.parse(begun.text).doc : null;
+      const start = begunDoc ? (begun!.body ? begunDoc : begunDoc.copy(begunDoc.content.append(empty.doc.content))) : null;
       return {
         key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
@@ -3645,17 +3646,30 @@ export class Host {
   }
 
   /**
-   * What a draft (0097) begins with: a header of the fields features give a new document (0182), or nothing. It is
-   * the start of a document being made in Kuraa, whose title goes into that header as it is typed.
+   * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
+   * fields features give a new document (0182); or nothing. It is the start of a document being made in Kuraa, whose
+   * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
-  private draftText(path: string, type: DocumentType): string | null {
-    if (!type.header) return null;
-    const fields = this.features.newDocumentFields(path, '');
-    if (!Object.keys(fields).length) return null;
+  private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
+    const given = (await this.features.draftText(path)) ?? '';
+    const body = given.trim() !== '' && this.hasBody(type, given);
+    if (!type.header) return given ? { text: given, body } : null;
+    const fields = this.features.newDocumentFields(path, given);
+    if (!Object.keys(fields).length) return given ? { text: given, body } : null;
     try {
-      return type.header.write('', fields);
+      return { text: type.header.write(given, fields), body };
     } catch {
-      return null;
+      return given ? { text: given, body } : null;
+    }
+  }
+
+  /** Whether a document's text has more than its header: what is left differs from its header alone. */
+  private hasBody(type: DocumentType, text: string): boolean {
+    if (!type.header) return true;
+    try {
+      return !type.parse(text).doc.eq(type.parse(type.header.write('', type.header.read(text) ?? {})).doc);
+    } catch {
+      return true;
     }
   }
 

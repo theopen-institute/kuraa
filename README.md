@@ -241,6 +241,14 @@ it begins with, its footnotes, label, status and keywords with it; **Merge with 
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
 deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/decisions/0192-one-page-tabs-and-beside.md)).
 
+**Templates** are documents to start new ones from. Right-click a folder for **Use as templates folder**: its documents,
+and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
+**New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
+made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
+into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
+chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
+to type, and nothing is saved until you type ([0211](docs/decisions/0211-templates.md)).
+
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
@@ -321,7 +329,7 @@ table**; **Save version…**; its code session (**Run all**, **Restart**, **Pack
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
-[0211](docs/decisions/0211-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+[0212](docs/decisions/0212-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds

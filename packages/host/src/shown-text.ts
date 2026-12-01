@@ -1,4 +1,4 @@
-// The text of files shown as they are (0211: a PDF's, which search finds words in), read by their format
+// The text of files shown as they are (0212: a PDF's, which search finds words in), read by their format
 // (ShownType.text) and kept on this device. The format reads it; the host bounds it: files no larger than
 // MAX_BYTES, each read in at most READ_MS, one at a time (a format's reading may be heavy, and on the host's own
 // thread), what it gives cut at MAX_TEXT characters. What was read is kept by the file's content (its bytes'

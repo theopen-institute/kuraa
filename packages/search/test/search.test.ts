@@ -194,7 +194,7 @@ describe('the files searched', () => {
   });
 });
 
-describe('a file’s text (0211)', () => {
+describe('a file’s text (0212)', () => {
   const ctx = (shown: (p: string) => Promise<{ text: string; pages?: number[] } | null>) => ({
     live: async () => null,
     read: async (p: string) => (p.endsWith('.md') ? 'Kelp\n' : null),
@@ -237,7 +237,7 @@ describe('lines with what was found', () => {
     expect(l!.at).toBe(501);
   });
 
-  it('says the page each line of a file with pages is on (0211: a PDF’s text)', () => {
+  it('says the page each line of a file with pages is on (0212: a PDF’s text)', () => {
     const text = 'Kelp\nshallows\n\nkelp beds';
     const marks: Mark[] = [[0, 4, 0], [15, 19, 0]];
     expect(linesOf(text, marks, false, MAX_LINES, [0, 15]).lines.map((l) => [l.line, l.page])).toEqual([[1, 1], [4, 2]]);

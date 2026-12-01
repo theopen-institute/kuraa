@@ -10,6 +10,7 @@ import { HttpError } from './errors.js';
 import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
 import { STANDARD_FORMATS } from '@kuraa/run-kit';
 import { Comments } from './device-routes.js';
+import { MAX_DRAWING } from '@kuraa/editor-kit/drawing';
 import type { Json } from '@kuraa/feature-kit';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -36,6 +37,15 @@ const compileOf = (path: string, compile: Record<string, unknown>): Json | undef
 // Kuraa's own formats, or one a renderer here describes (0196, step 9): which a document renders to, its renderers say.
 const Format = z.string({ error: 'Not a format: html, docx, pdf, epub, or one a renderer here makes' }).regex(FORMAT_ID, { error: 'Not a format: html, docx, pdf, epub, or one a renderer here makes' });
 const formatOf = (v: unknown): RenderFormat => checked(Format, v);
+
+/** A block's drawing sent to be kept (0196, step 12): what it was drawn from, by what, and the drawing. */
+const DrawingIn = body({
+  language: z.string({ error: 'A drawing says its block\'s language' }).max(40),
+  text: z.string({ error: 'A drawing says its block\'s text' }).max(1024 * 1024),
+  renderer: z.string({ error: 'A drawing says what drew it' }).max(200),
+  version: z.string({ error: 'A drawing says its renderer\'s version' }).max(100),
+  svg: z.string({ error: 'A drawing is SVG' }).max(MAX_DRAWING, { error: 'The drawing is too large to keep' }),
+});
 
 /** What a rendered page may do if opened on its own: show itself, nothing more (no scripts, no requests). */
 const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:";
@@ -65,6 +75,14 @@ export const renderRoutes: Route[] = [
       ...(/^text\/html\b/i.test(info.mediaType) ? { 'content-security-policy': RENDER_CSP } : {}),
     });
     c.res.end(bytes);
+  }),
+
+  // A block's drawing, drawn in a page, kept for renders (0196, step 12): checked again here, refused saying why.
+  route('POST', '/api/drawings', async (c) => {
+    const b = await readChecked(c.req, DrawingIn);
+    const r = await c.host.drawings.keep(b);
+    if ('problem' in r) throw new HttpError(422, r.problem);
+    send(c.res, 200, r);
   }),
 
   // The files the latest output was made from, put together as they were (0081), as a zip.

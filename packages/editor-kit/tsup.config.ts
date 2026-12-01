@@ -6,13 +6,13 @@ import { defineConfig } from 'tsup';
 const unpublished = /^@kuraa\/(kernel|format-text)(\/|$)/;
 
 export default defineConfig({
-  entry: { index: 'src/index.ts' },
+  entry: { index: 'src/index.ts', drawing: 'src/drawing.ts' },
   format: 'esm',
   target: 'es2023',
   platform: 'neutral',
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [unpublished],
-  external: [/^prosemirror-/],
+  external: [/^prosemirror-/, 'htmlparser2', 'domhandler', 'postcss'],
   // Declarations: scripts/contract-types.mjs, after.
   clean: true,
 });

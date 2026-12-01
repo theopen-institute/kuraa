@@ -1,7 +1,9 @@
 // Code-only updates (decision 0145): the shell's fingerprint (scripts/shell-fingerprint.mjs),
-// which code downloaded on its own must have been made for, changes with the shell and
-// not with the code or the version; and a release's code (scripts/code-package.mjs) is
-// the host's files without the shell's native addons, each with its size and sha256.
+// which code downloaded on its own must have been made for, changes with what the shell is
+// made from and not with the code, the code's side of its edges with the shell, or the version
+// (0223); a release's code (scripts/code-package.mjs) is the host's files without the shell's
+// native addons, each with its size and sha256; and a release says whether copies of the last
+// can take its code alone, and if not what in the shell changed (scripts/shell-changes.mjs).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { shellFingerprint } from '../scripts/shell-fingerprint.mjs';
 // @ts-expect-error: a script, not typed
 import { codeFiles, codeManifest } from '../scripts/code-package.mjs';
+// @ts-expect-error: a script, not typed
+import { compareShells, namePaths, report } from '../scripts/shell-changes.mjs';
 
 function write(root: string, files: Record<string, string>) {
   for (const [path, text] of Object.entries(files)) {
@@ -30,6 +34,8 @@ function checkout(): string {
     'apps/tauri/src-tauri/src/main.rs': 'fn main() {}\n',
     'apps/tauri/src-tauri/tauri.conf.json': '{ "version": "../package.json" }\n',
     'apps/tauri/src/host.ts': '// the host\n',
+    'apps/tauri/scripts/build.mjs': '// builds the app\n',
+    'apps/tauri/scripts/stage.mjs': '// stages the host\n',
     'apps/tauri/build/bridge.js': '// the bridge\n',
     'apps/tauri/build/pages/updates.html': '<!doctype html>\n',
     'apps/tauri/src-tauri/binaries/node-aarch64-apple-darwin': 'node 24.20.0',
@@ -52,8 +58,18 @@ describe("the shell's fingerprint", () => {
     const first = fp();
     expect(first).toMatch(/^[0-9a-f]{64}$/);
     expect(fp()).toBe(first);
-    // The code, the client, the version: not the shell.
-    write(root, { 'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code, changed\n', 'packages/client/src/App.vue': '<template><main /></template>\n', 'apps/tauri/package.json': '{ "version": "0.14.2" }\n' });
+    // The code, the client, the version: not the shell. Nor the code's side of its edges with the shell, nor how
+    // the code is staged (0223): a release's code runs only on the shell that release carries it on whole.
+    write(root, {
+      'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code, changed\n',
+      'apps/tauri/src-tauri/staged/host/shared/vue.mjs': '// a new part of the code\n',
+      'packages/client/src/App.vue': '<template><main /></template>\n',
+      'apps/tauri/package.json': '{ "version": "0.14.2" }\n',
+      'apps/tauri/src/host.ts': '// the host, with a new flag\n',
+      'packages/client/src/shell.ts': 'export interface ShellBridge { more?(): void }\n',
+      'apps/web/src/shell.ts': '// the web shell, signed in\n',
+      'apps/tauri/scripts/stage.mjs': '// stages the host, laid out anew\n',
+    });
     expect(fp()).toBe(first);
     // Each part of the shell, in turn.
     const changes: Record<string, string>[] = [
@@ -62,8 +78,9 @@ describe("the shell's fingerprint", () => {
       { 'apps/tauri/src-tauri/binaries/node-aarch64-apple-darwin': 'node 24.21.0' },
       { 'apps/tauri/src-tauri/staged/git/bin/git': 'git, newer' },
       { 'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium, newer' },
-      { 'apps/tauri/src/host.ts': '// the host, answering another message\n' },
-      { 'packages/client/src/shell.ts': 'export interface ShellBridge { more(): void }\n' },
+      { 'apps/tauri/scripts/build.mjs': '// builds the app another way\n' },
+      // Anything staged that is not the code: a new resource of the shell's.
+      { 'apps/tauri/src-tauri/staged/tools/tool': 'a tool' },
       // A file new to the shell, not yet committed.
       { 'apps/tauri/src-tauri/src/code.rs': '// new\n' },
     ];
@@ -106,5 +123,36 @@ describe("a release's code", () => {
     expect(() => codeFiles(host)).toThrow(/web\/link.html is not a file/);
     const empty = mkdtempSync(join(tmpdir(), 'kuraa-host-'));
     expect(() => codeFiles(empty)).toThrow(/No kuraa-desktop.mjs/);
+  });
+});
+
+describe("whether copies of the last release can take this one's code alone", () => {
+  const files: [string, string][] = [['apps/tauri/src-tauri/src/main.rs', 'a'], ['apps/tauri/build/bridge.js', 'b']];
+  const last = (shell: string) => ({ version: '0.19.1', code: { 'darwin-aarch64': { shell, manifest: 'https://example.org/Kuraa-0.19.1-code-mac-arm64.json' } } });
+  const now = { target: 'mac-arm64', version: '0.20.0', shell: 'f'.repeat(64), files };
+
+  it('says so when the shells are the same', () => {
+    expect(report({ ...now, last: last('f'.repeat(64)), listed: files })).toEqual({ codeOnly: true, text: expect.stringContaining("0.19.1 on mac-arm64 can take 0.20.0's code alone") });
+  });
+
+  it('names what in the shell changed, from the files the last release listed', () => {
+    const listed = [['apps/tauri/src-tauri/src/main.rs', 'old'], ['apps/tauri/src-tauri/src/gone.rs', 'c']];
+    const { codeOnly, text } = report({ ...now, last: last('e'.repeat(64)), listed });
+    expect(codeOnly).toBe(false);
+    expect(text).toContain('take the whole app: the shell changed');
+    expect(text).toContain('- changed: apps/tauri/src-tauri/src/main.rs');
+    expect(text).toContain('- new: apps/tauri/build/bridge.js');
+    expect(text).toContain('- gone: apps/tauri/src-tauri/src/gone.rs');
+  });
+
+  it('says what it cannot tell: a release from before the lists, or one with no code for this platform', () => {
+    expect(report({ ...now, last: last('e'.repeat(64)), listed: null }).text).toContain('cannot be said');
+    expect(report({ ...now, last: { version: '0.13.0' }, listed: null }).text).toContain('published no code for this platform');
+  });
+
+  it('compares files by path and hash, and counts many by folder', () => {
+    expect(compareShells([['a', '1'], ['b', '2']], [['a', '1'], ['b', '3'], ['c', '4']])).toEqual({ changed: ['b'], added: ['c'], removed: [] });
+    const many = Array.from({ length: 40 }, (_, i) => `apps/tauri/src-tauri/staged/git/libexec/cmd${i}`);
+    expect(namePaths(['x', ...many])).toEqual(['x', 'apps/tauri/src-tauri/staged/git/ (40 files)']);
   });
 });

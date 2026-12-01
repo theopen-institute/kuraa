@@ -8,6 +8,9 @@
 //                                              (shell-fingerprint.mjs), each file's path, size, sha256
 //   Kuraa-<version>-code-<target>.json.sig    its signature (`tauri signer sign`, TAURI_SIGNING_PRIVATE_KEY:
 //                                              the key full updates are signed with)
+//   Kuraa-<version>-code-<target>.shell.json  what the shell's fingerprint took in, each file with its sha256
+//                                              (0223): for the next release to say what in the shell it changed
+//                                              (shell-changes.mjs); read by nothing installed
 //   code-<target>.json                         this platform's part of latest.json's `code`, which
 //                                              updater-manifest.mjs merges
 //
@@ -20,7 +23,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync 
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, platform, stdout } from 'node:process';
-import { hereTarget, shellFingerprint } from './shell-fingerprint.mjs';
+import { hereTarget, shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const HOST = join(APP, 'src-tauri/staged/host');
@@ -85,6 +88,7 @@ export function codePackage(target = hereTarget(), out = join(APP, 'src-tauri/ta
   const base = `Kuraa-${version}-code-${target}`;
   const files = codeFiles();
   const shell = shellFingerprint(target);
+  writeFileSync(join(out, `${base}.shell.json`), `${JSON.stringify({ version, shell, files: shellFiles(target) })}\n`);
   // The files, as listed: no folders' own entries, nothing else (on a Mac, no ._ files for extended attributes).
   const archive = join(out, `${base}.tar.gz`);
   const list = join(out, 'files.txt');

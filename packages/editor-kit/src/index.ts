@@ -233,3 +233,23 @@ export interface HeaderField {
   initial?: unknown;
 }
 
+
+/**
+ * What a shown type does in the client (0198): draws a file shown as it is (a
+ * PDF), never edited. The format's view module (`@kuraa/format-pdf/view`)
+ * implements it; the shell passes view modules to the client by type id, as it
+ * passes editor modules. Framework-free: the client gives an element, the view
+ * draws into it, and what `mount` returns takes it down.
+ */
+export interface FormatView {
+  mount(element: HTMLElement, ctx: FormatViewContext): () => void;
+}
+
+export interface FormatViewContext {
+  /** The file's path in the workspace (`sources/smith-2020.pdf`). */
+  path: string;
+  /** What to call it: its file name. */
+  name: string;
+  /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
+  file(o?: { signal?: AbortSignal }): Promise<Blob>;
+}

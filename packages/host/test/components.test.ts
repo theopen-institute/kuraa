@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
-import { defineRunComponent, type Engine, type EngineSession, type Environment } from '@kuraa/run-kit';
+import { defineRunComponent, RUN_API_MINOR, type Engine, type EngineSession, type Environment } from '@kuraa/run-kit';
 import { standardRunComponents } from '@kuraa/run-components';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
@@ -137,11 +137,11 @@ describe('run components', () => {
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, OLD] } }))
-      .rejects.toThrow('was written for version 0 of the run component API; this host speaks version 1.0');
+      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 1.${RUN_API_MINOR}`);
     // A minor newer than the host's (0196): written for what this host does not have yet.
     const later = { ...defineRunComponent({ name: 'later', engines: [] }), apiMinor: 99 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, later] } }))
-      .rejects.toThrow('later was written for version 1.99 of the run component API; this host speaks version 1.0: it needs a newer Kuraa.');
+      .rejects.toThrow(`later was written for version 1.99 of the run component API; this host speaks version 1.${RUN_API_MINOR}: it needs a newer Kuraa.`);
     await expect(startHost({ dir, port: 0, run: { engines: ['python'], components: standardRunComponents } })).rejects.toThrow('Unknown engine "python". Known: r.');
     await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
     const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
@@ -191,9 +191,9 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text']);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf']);
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing runs here, and nothing is allowed it.
@@ -209,7 +209,41 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf']);
+  });
+
+  /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */
+  function withPdf(): string {
+    repo();
+    mkdirSync(join(dir, 'sources'));
+    writeFileSync(join(dir, 'sources/smith-2020.pdf'), Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A source');
+    return dir;
+  }
+  type Tree = { files: { path: string; type: string | null; cannotOpen?: string; title?: unknown }[] };
+
+  it('a PDF shown as it is (0198): listed with its type, never read as text; its bytes as they are', async () => {
+    running = await startHost({ dir: withPdf(), port: 0 });
+    const tree = (await (await api('/api/tree')).json()) as Tree;
+    // Its type, and nothing of a document's: no title, and not refused for not being UTF-8.
+    expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: 'pdf' });
+    const ws = (await (await api('/api/workspace')).json()) as { types: { id: string; label: string; version: number }[] };
+    expect(ws.types.at(-1)).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
+    const p = (await (await api('/api/components')).json()) as { formats: { id: string; extensions: string[] }[] };
+    // Listed among the formats, and no new file is made of it.
+    expect(p.formats.find((f) => f.id === 'pdf')).toMatchObject({ extensions: [] });
+    const raw = await api('/api/raw?path=sources%2Fsmith-2020.pdf');
+    expect(raw.headers.get('content-type')).toBe('application/pdf');
+    expect(Buffer.from(await raw.arrayBuffer()).subarray(10, 14)).toEqual(Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]));
+    // No room is opened for it.
+    expect((await api('/api/rooms?path=sources%2Fsmith-2020.pdf')).ok).toBe(false);
+  });
+
+  it('a PDF on a host without its format is a file the app does not open', async () => {
+    running = await startHost({ dir: withPdf(), port: 0, types: standardTypes.filter((t) => t.id !== 'pdf') });
+    const tree = (await (await api('/api/tree')).json()) as Tree;
+    expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: null });
   });
 });
 

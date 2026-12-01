@@ -113,7 +113,7 @@ describe('features in the client', () => {
   it('say of a client half written for another version of the feature API that it is not used (0189)', () => {
     const later = { ...defineClientFeature({ id: 'later' }), apiVersion: 99 };
     const r = featureRelations([{ ...status('later', true), label: 'Later' }], { later });
-    expect(r.get('later')!.otherVersion).toBe('99.0');
+    expect(r.get('later')!.otherVersion).toBe(`99.${later.apiMinor}`);
     // A newer minor (0196): written for what this page does not have yet.
     const newer = { ...defineClientFeature({ id: 'newer' }), apiMinor: 99 };
     expect(featureRelations([{ ...status('newer', true), label: 'Newer' }], { newer }).get('newer')!.otherVersion).toBe(`${newer.apiVersion}.99`);

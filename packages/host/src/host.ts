@@ -6,7 +6,7 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, mergeLines, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -85,10 +85,11 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Document types this host has, every one of them on (0201: no host turns one off). Clients must load the same
-   * ones. Default: `standardTypes` from @kuraa/formats.
+   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
+   * them on (0201: no host turns one off). Clients must load the same ones. Default: `standardTypes` from
+   * @kuraa/formats.
    */
-  types?: DocumentType[];
+  types?: FormatType[];
   /**
    * Running code chunks: the run components (engines and environments), which
    * engines are on, and where code runs (see runner.ts). Off by default.
@@ -292,14 +293,15 @@ interface Unsaved {
 }
 
 export class Host {
-  /** The document types that are on. */
+  /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
-  /** Every document type this host has, on or off. */
+  /** Every document type this host has. */
   private readonly allTypes: DocumentType[];
+  /** Every shown type this host has (0198): nothing but the file list and the formats know them. */
+  readonly shown: ShownType[];
   /**
-   * The same, to merge by: merges read files with every type the host has,
-   * whether or not it is on here, so that turning a format off (--format) does
-   * not change how this device merges.
+   * The same, to merge by: merges read files with every type the host has, its features' companions too, whether or
+   * not a feature is on.
    */
   private readonly mergeTypes = new TypeRegistry();
   /** How this device merges, for other devices to compare (merging.ts). */
@@ -370,7 +372,9 @@ export class Host {
       GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email,
       GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email,
     } : {});
-    this.allTypes = options.types ?? standardTypes;
+    const formats = options.types ?? standardTypes;
+    this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
+    this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
     this.features = new HostFeatures(this.featurePort(), options.features);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
@@ -393,7 +397,10 @@ export class Host {
     return {
       engines: run.engines,
       environments: run.environments,
-      formats: this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
+      formats: [
+        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
+        ...this.shown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [] })),
+      ],
       allows: this.runner.allows,
     };
   }
@@ -2988,8 +2995,9 @@ export class Host {
     // A link (git keeps them as they are) is listed, never opened or read.
     if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
     const type = this.typeFor(path);
-    const entry: TreeEntry = { path, type: type?.id ?? null };
-    if (!type) return entry;
+    // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
+    if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
+    const entry: TreeEntry = { path, type: type.id };
     const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
     let found: { title: string | null; conflicts: number; cannotOpen: string | null };
     const rec = this.records.get(`${branch}:${path}`);
@@ -3404,7 +3412,7 @@ export class Host {
    * by the names the Markdown gives them. A refusal, in words, where nothing
    * here converts it or it could not be read.
    */
-  async convertFile(name: string, bytes: Uint8Array): Promise<ConvertedFile> {
+  async convertFile(name: string, bytes: Uint8Array, o: { comments?: boolean } = {}): Promise<ConvertedFile> {
     const ext = extname(name).toLowerCase();
     const renderer = this.runner.converterFor(ext);
     if (!renderer?.convert) return { ok: false, message: `${basename(name)}: nothing here converts ${ext || 'files of this kind'}.` };
@@ -3416,14 +3424,14 @@ export class Host {
       const r = await renderer.convert({
         scratch, workspace: this.dir, read: async () => null, timeLimitMs: this.runner.renderTimeLimitMs, signal: new AbortController().signal,
         log: (m) => this.log(`${renderer.id} convert: ${m}`), status: () => {},
-      }, { input });
+      }, { input, ...(o.comments ? { comments: true } : {}) });
       if (!r.ok || r.markdown === undefined) return { ok: false, message: `${basename(name)}: ${r.message}` };
       const media: { name: string; bytes: Buffer }[] = [];
       for (const m of r.media ?? []) {
         const got = await readOutput(scratch, m.file);
         if (got) media.push({ name: m.name, bytes: got });
       }
-      return { ok: true, markdown: r.markdown, media };
+      return { ok: true, markdown: r.markdown, media, ...(r.comments ? { comments: r.comments } : {}) };
     } finally {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -3560,7 +3568,7 @@ export class Host {
   /** What features (features.ts) are given of the host: as little as they need. */
   private featurePort(): import('./features.js').FeaturePort {
     return {
-      convert: (name, bytes) => this.convertFile(name, bytes),
+      convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
       log: (m) => this.log(m),

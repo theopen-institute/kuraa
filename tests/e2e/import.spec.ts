@@ -74,6 +74,26 @@ test('a Word document imported into a folder: a document for each chapter, in or
   await expect(page.locator(`.tree [role="treeitem"][data-path="${folder}/Harbour Book/departure.md"]`)).toBeVisible();
 });
 
+test('a Word document’s comments imported (0199): each on the words it was on, the importing person’s, saying who wrote it in Word', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `word-comments-${id}`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/readme.md`, content: '# Comments\n' }) })).status).toBe(201);
+  const docx = await word('# Arrival\n\nWe came to [Which one?]{.comment-start id="0" author="Ed Itor"}the old harbour[]{.comment-end id="0"} at dawn.\n');
+
+  await openThenImport(page, page.getByTestId(`folder:${folder}`));
+  await page.getByTestId('import-file').setInputFiles({ name: 'tides.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-made')).toContainText('Made “tides”: 1 document, 1 comment.', { timeout: 30_000 });
+  expect(withoutId(readIn(`${folder}/tides/arrival.md`))).toBe('---\ntitle: Arrival\n---\n\nWe came to the old harbour at dawn.\n');
+  const own = readdirSync(join(E2E.dir, `${folder}/tides/arrival.md.annotations`));
+  expect(own).toHaveLength(1);
+  const page1 = readIn(`${folder}/tides/arrival.md.annotations/${own[0]}`);
+  expect(page1).toContain('"exact":"the old harbour"');
+  expect(page1).toContain('"value":"Which one?\\n\\n— Ed Itor, in Word"');
+  await page.getByTestId('import-open').click();
+  await expect(page.getByTestId('editor')).toContainText('We came to the old harbour at dawn.');
+});
+
 test('a Scrivener project’s folder imported at the top level: its binder as folders and documents, with their details', async ({ page }) => {
   const id = Date.now().toString(36);
   const project = join(mkdtempSync(join(tmpdir(), 'kuraa-scriv-')), `Tides ${id}.scriv`);

@@ -62,7 +62,7 @@ export interface FeaturePort {
   /** This host's person: their identity ID, whose own files it writes; null until there is one. */
   person(): Promise<string | null>;
   /** A file converted into Markdown by a renderer that converts its kind (0116). */
-  convert(name: string, bytes: Uint8Array): Promise<ConvertedFile>;
+  convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;
   /** New files, all or none, committed together (0116). */
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
@@ -841,7 +841,7 @@ export class HostFeatures {
       history: this.port.history,
       edited: () => this.port.edited(),
       store: featureStore(f.id, () => this.port.gitDir()),
-      convert: (name, bytes) => this.port.convert(name, bytes),
+      convert: (name, bytes, o) => this.port.convert(name, bytes, o),
       // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
       create: (files, o) => this.port.create(files, { message: o.message, by: o.by ?? null }),
       me: () => this.me,

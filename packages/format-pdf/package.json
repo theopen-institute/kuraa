@@ -1,0 +1,16 @@
+{
+  "name": "@kuraa/format-pdf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./view": "./src/view/index.ts"
+  },
+  "dependencies": {
+    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/feature-ui": "workspace:*",
+    "@kuraa/kernel": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

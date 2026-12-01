@@ -52,6 +52,9 @@ let gone = false;
 /** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
 let contents: TextContent[] = [];
 let model: PdfText | null = null;
+/** Its pages laid out the first time: a place is brought into view (`reveal`) once they are, asked before or after. */
+let laidOut!: () => void;
+const laid = new Promise<void>((resolve) => (laidOut = resolve));
 
 /** The scale a page is drawn at: the zoom chosen, else as wide as the view. */
 async function scaleOf(n: number): Promise<number> {
@@ -237,6 +240,8 @@ function selectionChanged() {
 /** Bring a place in the text into view: its page, then its line once the page is drawn. */
 async function reveal(from: number) {
   if (!model) return;
+  await laid;
+  if (gone) return;
   const n = pageAt(model, from);
   const slot = slotOf(n);
   if (!slot) return;
@@ -268,6 +273,7 @@ onMounted(async () => {
     }
     pages.value = pdf.numPages;
     await lay();
+    laidOut();
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }

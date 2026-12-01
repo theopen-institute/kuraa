@@ -872,6 +872,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1054,6 +1057,9 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown

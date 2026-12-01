@@ -6,7 +6,7 @@
 // as typed, file by file, each line in order. Choosing a line opens the file there (the core's openMatch); a file
 // found by its title or name alone opens at its start. ↓ from the field, and ↓ and ↑, go through the results; ↑ from the
 // first goes back to the field. Conditions on properties (0203: words:>2000, tag:harbour) are shown as read, and each
-// file found with its values for them.
+// file found with its values for them. A PDF's lines (0213) are said by their page; PDFs still being read are counted.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeatureSearchContext } from '@kuraa/feature-kit/client';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
@@ -137,6 +137,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>
       </p>
       <p v-else class="search-summary">{{ S.searching }}</p>
+      <p v-if="result?.reading" class="search-summary search-reading" data-testid="search-reading">{{ S.reading(result.reading) }}</p>
       <label class="search-case" :title="S.matchCaseHint"><input v-model="caseSensitive" type="checkbox" data-testid="search-case"> {{ S.matchCase }}</label>
     </div>
     <p v-if="conditions.length" class="search-where" data-testid="search-where">
@@ -162,7 +163,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
         <ol class="search-matches">
           <li v-for="l in shown(f)" :key="l.line">
             <button type="button" data-testid="search-match" @click="openLine(f.path, l)">
-              <span class="search-line">{{ l.line }}</span>
+              <span class="search-line" :title="l.page ? S.pageHint(l.page) : undefined">{{ l.page ? S.page(l.page) : l.line }}</span>
               <span class="search-text"><template v-for="(p, i) in parts(l)" :key="i"><mark v-if="p.found">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
             </button>
           </li>
@@ -181,6 +182,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 /* What was found, and Match case, above the results. */
 .search-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .search-summary { margin: 0; min-width: 0; }
+.search-reading { flex-basis: 100%; order: 3; }
 .search-case { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .search-results { list-style: none; margin: 0; padding: 0 6px 12px; overflow: auto; flex: 1; }
 .search-file { margin-top: 8px; }

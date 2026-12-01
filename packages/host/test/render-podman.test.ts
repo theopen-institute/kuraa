@@ -73,6 +73,15 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     writeFileSync(join(dir, 'paper/storm.md'), '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
     writeFileSync(join(dir, 'paper/linked.Rmd'), '---\ntitle: Linked\noutput: html_document\n---\n\nSee [doc:k7f3q2ab](doc:k7f3q2ab) and [the storm chapter](doc:k7f3q2ab), `r 6 * 7` times.\n');
     writeFileSync(join(dir, 'paper/linked.md'), '---\ntitle: Linked too\n---\n\nSee <doc:k7f3q2ab> again.\n');
+    // The workspace's own bibliography (0195), read with every document: one entry of its own, and a key the header's
+    // refs.bib holds too, which the header's file wins.
+    mkdirSync(join(dir, '.kuraa'));
+    writeFileSync(join(dir, '.kuraa/references.json'), JSON.stringify([
+      { id: 'hall2017', type: 'book', title: 'The City as a Refuge', author: [{ family: 'Hallworth' }], issued: { 'date-parts': [[2017]] } },
+      { id: 'ada2020', type: 'book', title: 'Not this one', author: [{ family: 'Workspace' }], issued: { 'date-parts': [[2001]] } },
+    ]));
+    writeFileSync(join(dir, 'paper/cites.Rmd'), '---\ntitle: Cites\nbibliography: refs.bib\noutput: html_document\n---\n\nAs @hall2017 and @ada2020 found, `r 6 * 7` times.\n');
+    writeFileSync(join(dir, 'paper/cites.md'), '---\ntitle: Cites too\n---\n\nAs @hall2017 found.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     // Markdown here too, as Settings › Host's Render Markdown where code runs has it (0107): the R image's pandoc.
@@ -94,6 +103,18 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     }
     expect((await output('paper/linked.Rmd', 'html')).toString('utf8').replace(/\s+/g, ' ')).toContain('the storm chapter, 42 times');
   }, 600_000);
+
+  it('reads the workspace’s own bibliography with the header’s, whose file wins a key both hold, in R Markdown and Markdown (0195)', async () => {
+    for (const path of ['paper/cites.Rmd', 'paper/cites.md']) {
+      const r = await render(path, 'html');
+      expect(r.state, `${r.message}\n${r.log}`).toBe('done');
+      const html = (await output(path, 'html')).toString('utf8');
+      expect(html).toContain('Hallworth');
+      expect(html).not.toContain('Not this one');
+      expect(r.log).toContain('.kuraa/references.json');
+    }
+    expect((await output('paper/cites.Rmd', 'html')).toString('utf8')).toContain('Lovelace');
+  }, 900_000);
 
   it('knits R Markdown to self-contained HTML, with code run, citations, math and images', async () => {
     const state = await render('paper/analysis.Rmd', 'html');

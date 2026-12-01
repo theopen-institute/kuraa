@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { searchFeature } from '../src/index.js';
 import { S } from '../src/strings.js';
-import { badQuery, linesOf, MAX_LINES, occurrences, type Mark } from '../src/search.js';
+import { badQuery, linesOf, MAX_LINES, occurrences, searchable, type Mark } from '../src/search.js';
+import type { FeatureContext } from '@kuraa/feature-kit/host';
 import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer, useWordBreaker } from '../src/analyze.js';
 import { parseQuery } from '../src/query.js';
 import { WordIndex } from '../src/words.js';
@@ -182,6 +183,14 @@ describe('the index of words (0154)', () => {
     const w = index();
     const [hit] = w.search([{ terms: ['kelp'] }, { terms: ['forst'], typos: 1 }]);
     expect(hit!.matched.map((m) => [...m])).toEqual([['kelp'], ['forest']]);
+  });
+});
+
+describe('the files searched', () => {
+  it('leaves out the app’s own: .kuraa (its bibliography among them, 0195), a folder’s order, tables, what is beside a document', async () => {
+    const files = ['.kuraa/references.json', '.kuraa/run.json', 'notes/.kuraa-order', 'data.csv', 'paper.md', 'paper.md.annotations/@ana.json', 'references.json', 'notes/a.md'];
+    const ctx = { list: async () => files, belongsTo: (p: string) => (p.startsWith('paper.md.') ? 'paper.md' : null) } as unknown as FeatureContext;
+    expect(await searchable(ctx)).toEqual(['notes/a.md', 'paper.md', 'references.json']);
   });
 });
 

@@ -711,6 +711,41 @@ which waits for the contracts to be built.
   them, the template's sources copied out, built, checked and tested on the kit's own host by plain Node, with no
   TypeScript and nothing of the repository's.
 
+**Step 10: references and devices moved into their features** (being built, in parts; each part merged as it is
+done, nothing changing for people; part 1 built).
+
+- **Zotero and reMarkable stay host components** (the owner's choice, of two: *"Host components, as
+  services"*). A reference source and a device are still the run contract's, added by the host's operator; their
+  contract does not change. The core offers them to features as **services**, with the person's own key or
+  pairing, and only where the host is its own person's (`managePerson`, as now). Retiring them for contributions to
+  the features' points (§5's first reading) would put a person's key under a workspace's on and off.
+- **What the feature contract gains** (part 1):
+  - **services**: a feature declares what it `uses`, on the host as in the page, and has each by its name
+    (`ctx.service(name)`), only while declared: the core's (`references`, `devices`: the person's libraries and
+    devices, typed by the run contract, which defines them) and those features provide (`services`), handed over
+    only while both are in use, as contributions are (0146). In the page, the Library provides what the editor's @
+    and the other features cite through, which the core implements now;
+  - **changing any file the person may** (`ctx.edit`: through its room where it is open, committed and credited),
+    where `write` changes only a feature's own: declared (`uses: ['workspace.edit']`), as §5 says of the host half;
+  - **answers of bytes** from a feature's routes (a library's attachment, a document from a device), streamed.
+- **Part 1, built: the feature contract 2.11, host side.** `HostFeature.uses` (names: `SERVICE_NAME`) and
+  `HostFeature.services` (each named under the feature's id, checked so); `ctx.service(name)`, throwing for a name
+  not said, the core's first (the host's `coreServices`, none yet: `references` and `devices` come with their parts),
+  else a feature's on, else null; `ctx.edit(path, change, { message, by })` with `uses: ['workspace.edit']`
+  (`Host.editFile`: the person's right to change it checked, through `changeText` where the file is there, made in
+  the space of who reads its folder where it is not, committed and credited; never `.git`); `FeatureResponse.file`,
+  bytes or a stream, sent with its type where it is one (else as bytes), `nosniff`, and the policy a rendered page
+  has (`sandbox`), whatever it says. Tests: `feature-services.test.ts`. The page's side (a feature providing what
+  others use there) comes with part 2, which first needs it.
+- **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
+  and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
+  registry of linked documents (`outside-links`) a service the Library and Devices use; (4) devices: sending,
+  marks placed on the words, comments drawn into PDFs, notebooks and the device's library into the Devices
+  feature, pairing staying the core's, and what annotations, Compile, Preview and Import ask of devices asked of
+  the Devices feature's service; (5) the note link's header source-neutral (`reference-note:`, `zotero-note:`
+  still read), the descriptions written for any library, and a second reference source (a CSL JSON file's), the
+  proof that citing, the bibliography and linked notes work with both.
+
 **Step 12: block renderers, and Mermaid's, the first** (§8).
 
 - **The contract**: `@kuraa/editor-kit`'s block contract 1.0 (`BLOCK_API_VERSION`, `BLOCK_API_MINOR`; a manifest

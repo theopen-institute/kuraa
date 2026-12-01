@@ -1,0 +1,18 @@
+--- a/vcl/headless/svpinst.cxx
++++ b/vcl/headless/svpinst.cxx
+@@ -302,7 +302,14 @@
+ 
+ static void loop(void * arg) {
+     SolarMutexGuard g;
+-    static_cast<SvpSalInstance *>(arg)->ImplYield(comphelper::LibreOfficeKit::isActive(), false);
++    // Kuraa: under LibreOfficeKit, every posted event (keys, clicks, .uno: commands) is handled
++    // in one pass, so a client knows that what it posted has landed once a pass has finished
++    const bool bLok = comphelper::LibreOfficeKit::isActive();
++    static_cast<SvpSalInstance *>(arg)->ImplYield(bLok, bLok);
++    // and back in the main loop, as Application::Execute() says after each Yield: a thread in
++    // Scheduler::IdlesLockGuard (Writer deleting a frame format while a .docx with pictures
++    // loads) waits for exactly this
++    ImplGetSVData()->m_inExecuteCondtion.set();
+ }
+ 
+ bool SvpSalInstance::DoExecute(int &) {

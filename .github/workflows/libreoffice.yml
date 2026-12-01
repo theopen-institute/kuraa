@@ -1,0 +1,154 @@
+# The LibreOffice @kuraa/office runs (packages/office/build/build-libreoffice.mjs):
+# LibreOffice's own WebAssembly build, headless, from the commit sources.json pins,
+# published as a release of its own (libreoffice-v<version>-kuraa, not a version of
+# Kuraa: release.yml looks only at v* tags), whose checksums sources.json then pins.
+#
+# A whole build takes longer than one job may run, so make is time-boxed and ccache's
+# cache (with LibreOffice's external tarballs) is saved however the run ends: run it
+# again (Re-run all jobs) and it goes on where it stopped, until it finishes and
+# publishes. Run by hand when sources.json's LibreOffice or build/ changes.
+#
+# The release is published once: the repository's releases are immutable (0136). It
+# is a pre-release, never the latest: servers and the apps ask GitHub for the latest
+# release to update from.
+name: LibreOffice
+
+on:
+  workflow_dispatch:
+  # While the office component is built on its branch (removed before it is merged).
+  push:
+    branches: [worktree-office-documents]
+    paths:
+      - packages/office/build/**
+      - packages/office/src/sources.json
+      - .github/workflows/libreoffice.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libreoffice
+  cancel-in-progress: false
+
+env:
+  CCACHE_DIR: /home/runner/.ccache
+  CCACHE_MAXSIZE: 6G
+  CCACHE_COMPRESS: '1'
+  CCACHE_COMPRESSLEVEL: '6'
+  KURAA_LO_WORK: /home/runner/lo
+  KURAA_LO_TARBALLS: /home/runner/lo-tarballs
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Room on the disk (a build takes some 25 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          df -h /
+      - name: What LibreOffice's configure asks for
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            autoconf automake bison ccache flex gettext gperf libtool pkg-config nasm cmake ninja-build \
+            libarchive-zip-perl libfont-ttf-perl libxml-parser-perl libxml2-utils xsltproc \
+            libxml2-dev libxslt1-dev libnss3-dev libssl-dev libfontconfig-dev libfreetype-dev \
+            zlib1g-dev uuid-dev libcups2-dev libkrb5-dev libxrandr-dev python3-dev zip unzip
+      - name: Versions
+        id: v
+        run: |
+          echo "emscripten=$(node -p "require('./packages/office/src/sources.json').libreoffice.emscripten")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./packages/office/src/sources.json').libreoffice.commit")" >> "$GITHUB_OUTPUT"
+      - name: Emscripten's SDK (cached)
+        id: emsdk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/emsdk
+          key: emsdk-${{ steps.v.outputs.emscripten }}
+      - name: Emscripten's SDK
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk /home/runner/emsdk
+          cd /home/runner/emsdk && ./emsdk install "${{ steps.v.outputs.emscripten }}" && ./emsdk activate "${{ steps.v.outputs.emscripten }}"
+      - if: steps.emsdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/emsdk
+          key: emsdk-${{ steps.v.outputs.emscripten }}
+      - name: ccache's cache and the tarballs, from the runs before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/.ccache
+            /home/runner/lo-tarballs
+          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-
+            libreoffice-${{ steps.v.outputs.commit }}-
+      - name: Build (for at most 280 minutes)
+        id: build
+        run: |
+          source /home/runner/emsdk/emsdk_env.sh
+          ccache -z || true
+          rc=0
+          node packages/office/build/build-libreoffice.mjs --minutes 280 || rc=$?
+          ccache -s || true
+          df -h /
+          if [ "$rc" = 0 ]; then echo "done=true" >> "$GITHUB_OUTPUT";
+          elif [ "$rc" = 3 ]; then echo "::notice::Not finished: re-run this workflow to go on where it stopped."; echo "done=false" >> "$GITHUB_OUTPUT";
+          else exit "$rc"; fi
+      - name: ccache's cache and the tarballs, for the next run
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/.ccache
+            /home/runner/lo-tarballs
+          key: libreoffice-${{ steps.v.outputs.commit }}-${{ hashFiles('packages/office/build/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: libreoffice
+          path: packages/office/build/out/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: needs.build.outputs.done == 'true'
+    concurrency: libreoffice-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: libreoffice
+          path: built
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(node -p "require('./packages/office/src/sources.json').libreoffice.release")
+          v=$(node -p "require('./packages/office/src/sources.json').libreoffice.version")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "$tag is published, and a published release does not change. Give sources.json's release a new name (…-kuraa.<n>) to publish another."
+              exit 1
+            fi
+          else
+            gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "LibreOffice $v for the office component" \
+              --notes "LibreOffice $v, its own WebAssembly build (headless; Writer, Calc and Impress), made by packages/office/build/build-libreoffice.mjs with the patches in packages/office/build/patches/. Not a release of Kuraa. LibreOffice is under the Mozilla Public License 2.0, its third parties under theirs (LICENSE, NOTICE). Pin manifest.json's checksums in packages/office/src/sources.json."
+          fi
+          gh release upload "$tag" built/* --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          cat built/SHA256SUMS

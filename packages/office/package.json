@@ -1,0 +1,9 @@
+{
+  "name": "@kuraa/office",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sources.json": "./src/sources.json"
+  }
+}

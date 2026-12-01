@@ -1,0 +1,11 @@
+{
+  "$comment": "The LibreOffice @kuraa/office fetches when it is first needed: built from LibreOffice's own source (the commit its tag names) by build/build-libreoffice.mjs and published by the LibreOffice workflow as a release of its own. files: each published file's sha256 and size, pinned once the workflow has published them.",
+  "libreoffice": {
+    "version": "26.8.3.1",
+    "tag": "libreoffice-26.8.3.1",
+    "commit": "861effc5289d539f15c4c18d1ba8579ffd78728b",
+    "emscripten": "4.0.10",
+    "release": "libreoffice-v26.8.3.1-kuraa",
+    "files": {}
+  }
+}

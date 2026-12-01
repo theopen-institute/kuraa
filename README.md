@@ -198,9 +198,9 @@ section), its comments as comments on the words they were on, its tracked change
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
-A Notion export (exported as HTML; its .zip or its folder) gets its pages as documents, a page with
+A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
-properties, and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md)).
+properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md), [0200](docs/decisions/0200-notion-markdown-and-csv.md)).
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown

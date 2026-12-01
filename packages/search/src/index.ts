@@ -5,16 +5,23 @@
 //
 //   its routes   GET search?q=<words, "phrases">&from=<n>   by words: a page of files, after the first n
 //                GET search?q=<text>&case=1                    the text exactly as typed (Match case)
+//                GET search?q=<words>&list=1                   as a list (0220): up to 1,000 files, their values, no lines
 //                GET properties                                what it can be narrowed by: fields and values in use (0217)
-//   it writes    nothing
-import { defineFeature, type Json } from '@kuraa/feature-kit/host';
+//                GET searches                                  the workspace's saved searches (0220)
+//                POST searches { save: { name, query } } | { remove: name }   one saved, or taken away
+//   it writes    .kuraa-searches.yml, the workspace's saved searches (0220)
+import { defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { WorkspaceIndex } from './workspace.js';
 import { PROPERTIES } from './contract.js';
+import { savedSearch, withoutSaved, withSaved, type SavedSearch } from './saved.js';
+import { readSaved, SEARCHES_FILE, writeSaved } from './savedFile.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
 export type { Comparison, Condition } from './keys.js';
 export type { PropertyInfo, PropertyKind, PropertyList } from './properties.js';
+export { type SavedSearch } from './saved.js';
+export { SEARCHES_FILE } from './savedFile.js';
 
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;
@@ -26,6 +33,8 @@ export const searchFeature = defineFeature({
   onByDefault: true,
   // Properties other components add (0218).
   provides: [PROPERTIES],
+  // The workspace's saved searches (0220).
+  files: () => [SEARCHES_FILE],
   open(ctx) {
     const index = new WorkspaceIndex(ctx);
     const stops = [
@@ -33,7 +42,26 @@ export const searchFeature = defineFeature({
       ctx.on('save', ({ path, text }) => index.saved(path, text)),
       ctx.on('merge', ({ paths }) => index.changed(paths)),
       ctx.on('disk', ({ paths, all }) => index.changed(paths, all)),
+      // Saved searches changed from elsewhere (a merge, the disk): pages told, to read them again.
+      ctx.on('merge', ({ paths }) => {
+        if (paths.includes(SEARCHES_FILE)) ctx.tell({ searches: true });
+      }),
+      ctx.on('disk', ({ paths, all }) => {
+        if (all || paths.includes(SEARCHES_FILE)) ctx.tell({ searches: true });
+      }),
     ];
+    // Saved searches changed one at a time: each reads what the last wrote.
+    let queue: Promise<unknown> = Promise.resolve();
+    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
+      const next = queue.then(fn, fn);
+      queue = next.catch(() => undefined);
+      return next;
+    };
+    /** The saved searches, or why they cannot be read (the file is left as it is). */
+    const saved = async (): Promise<{ searches: SavedSearch[]; problem?: string }> => {
+      const list = readSaved(await ctx.read(SEARCHES_FILE));
+      return list ? { searches: list } : { searches: [], problem: `${SEARCHES_FILE} is not saved searches as it stands: put it right, or take it away, to save searches again` };
+    };
     const timer = setTimeout(() => void index.build().catch((e: unknown) => ctx.log(`could not index the workspace: ${(e as Error).message}`)), BUILD_AFTER_MS);
     timer.unref?.();
     return {
@@ -45,13 +73,35 @@ export const searchFeature = defineFeature({
           const bad = badQuery(query);
           if (bad) return { status: 400, body: { message: bad } };
           const from = Math.max(0, Number.parseInt(req.query.get('from') ?? '0', 10) || 0);
-          const result = req.query.get('case') === '1' ? await searchExact(ctx, query, (p) => index.hasShown(p)) : await index.search(query, from);
+          const result = req.query.get('case') === '1' ? await searchExact(ctx, query, (p) => index.hasShown(p)) : await index.search(query, from, { list: req.query.get('list') === '1' });
           return { body: result as unknown as Json };
         },
       }, {
         method: 'GET',
         path: 'properties',
         handle: async () => ({ body: (await index.properties()) as unknown as Json }),
+      }, {
+        method: 'GET',
+        path: 'searches',
+        handle: async (): Promise<FeatureResponse> => ({ body: (await saved()) as unknown as Json }),
+      }, {
+        // One search saved (in place of one of its name), or taken away; the file written and committed, pages told.
+        method: 'POST',
+        path: 'searches',
+        handle: ({ body, person }): Promise<FeatureResponse> => inTurn(async () => {
+          const b = (body ?? {}) as { save?: unknown; remove?: unknown };
+          const save = b.save === undefined ? null : savedSearch(b.save);
+          const remove = typeof b.remove === 'string' ? b.remove : null;
+          if (!save && !remove) return { status: 400, body: { message: 'save: { name, query }, each something; or remove: a name' } };
+          const now = await saved();
+          if (now.problem) return { status: 409, body: { message: now.problem } };
+          const next = save ? withSaved(now.searches, save) : withoutSaved(now.searches, remove!);
+          if (JSON.stringify(next) !== JSON.stringify(now.searches)) {
+            await ctx.write(SEARCHES_FILE, writeSaved(next), { by: person });
+            ctx.tell({ searches: true });
+          }
+          return { body: { searches: next } as unknown as Json };
+        }),
       }],
       async close() {
         clearTimeout(timer);

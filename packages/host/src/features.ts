@@ -309,6 +309,20 @@ export class HostFeatures {
     return out;
   }
 
+  /** What a draft begins with (0211: its folder's template), the first feature in use to give text having it; null for none. */
+  async draftText(path: string): Promise<string | null> {
+    for (const [id, session] of this.sessionsInOrder()) {
+      if (!session.draftText) continue;
+      try {
+        const text = (await session.draftText(path)) as unknown;
+        if (typeof text === 'string') return text;
+      } catch (e) {
+        this.port.log(`${id}: the text the new document ${path} begins with: ${(e as Error).message}`);
+      }
+    }
+    return null;
+  }
+
   /**
    * The sessions of the features in use, in the order they are listed (0189): where the first to answer has it
    * (compiling a folder, a new document's fields, a render's links), the same feature on every device, however they

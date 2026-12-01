@@ -1,7 +1,8 @@
 // PDFs in the workspace (0198): a shown type, a file shown as it is and never
 // edited. The core says which files it shows and how they look in the file
 // list; the host and the client both load it. What it does in the client, its
-// pages drawn by pdf.js, is its view module (./view), which the host never loads.
+// pages drawn by pdf.js, is its view module (./view), which the host never loads;
+// its text, read on the host (0205: search), is ./text, loaded only when asked.
 import type { FileIcon, ShownType } from '@kuraa/kernel';
 
 /** A page with its corner folded, a figure and a line on it: a page laid out to be read. Strokes in a 16×16 box. */
@@ -19,4 +20,6 @@ export const pdfFile: ShownType = {
   match: (path) => /[^/]\.pdf$/i.test(path),
   mediaType: 'application/pdf',
   icon: () => pdfIcon,
+  // Its text, as its view counts places in it (0202), for search to find words in (0205): read by the host alone.
+  text: async (bytes, o) => (await import('./text.js')).pdfFileText(bytes, o),
 };

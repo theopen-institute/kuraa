@@ -7,7 +7,7 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownType } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -34,6 +34,7 @@ import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './made
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
+import { ShownTexts } from './shown-text.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -343,6 +344,8 @@ export class Host {
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
+  /** The text of files shown as they are, read by their formats and kept on this device (0205: search finds words in PDFs). */
+  readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null }>();
@@ -699,6 +702,17 @@ export class Host {
     const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
     if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
     return rel;
+  }
+
+  /**
+   * A file shown as it is (0198), as text, where its format reads one (0205): read by the format, bounded, and kept on
+   * this device (shown-text.ts). Null where a document type claims the file, no shown type does, or it has no text.
+   */
+  async shownText(path: string): Promise<ShownText | null> {
+    if (this.typeFor(path)) return null;
+    const type = shownTypeFor(this.shown, path);
+    if (!type?.text) return null;
+    return this.shownTexts.textOf(this.resolvePath(path), relative(this.dir, this.resolvePath(path)).split(sep).join('/'), type);
   }
 
   typeFor(path: string): DocumentType | undefined {
@@ -3624,6 +3638,8 @@ export class Host {
         const rec = this.records.get(`${await this.git.branch()}:${p}`);
         return rec ? this.roomText(rec.room) : undefined;
       },
+      shownText: (p) => this.shownText(p),
+      isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       tell: (feature, message, path) => {
         const m: RoomMessage = { type: 'feature', feature, message, path };
         if (path) this.broadcastPath(path, m);

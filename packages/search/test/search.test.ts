@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { searchFeature } from '../src/index.js';
 import { S } from '../src/strings.js';
-import { badQuery, linesOf, MAX_LINES, occurrences, searchable, type Mark } from '../src/search.js';
+import { badQuery, linesOf, MAX_LINES, occurrences, searchable, textOf, type Mark } from '../src/search.js';
 import type { FeatureContext } from '@kuraa/feature-kit/host';
 import { analyze, declaredLanguage, detectLanguage, fold, loadDetector, loadStemmer, useWordBreaker } from '../src/analyze.js';
 import { parseQuery } from '../src/query.js';
@@ -194,6 +194,27 @@ describe('the files searched', () => {
   });
 });
 
+describe('a file’s text (0205)', () => {
+  const ctx = (shown: (p: string) => Promise<{ text: string; pages?: number[] } | null>) => ({
+    live: async () => null,
+    read: async (p: string) => (p.endsWith('.md') ? 'Kelp\n' : null),
+    shownText: shown,
+  }) as unknown as FeatureContext;
+
+  it('is a text file’s, else the text a shown file’s format reads, with its pages', async () => {
+    const c = ctx(async (p) => (p.endsWith('.pdf') ? { text: 'Kelp in a PDF', pages: [0] } : null));
+    expect(await textOf(c, 'a.md')).toEqual({ text: 'Kelp\n', live: false });
+    expect(await textOf(c, 'a.pdf')).toEqual({ text: 'Kelp in a PDF', live: false, pages: [0] });
+    expect(await textOf(c, 'a.png')).toBeNull();
+    // Not asked for (the index reads those in the background).
+    expect(await textOf(c, 'a.pdf', true, false)).toBeNull();
+  });
+
+  it('is none where it cannot be read', async () => {
+    expect(await textOf(ctx(async () => Promise.reject(new Error('broken'))), 'a.pdf')).toBeNull();
+  });
+});
+
 describe('lines with what was found', () => {
   it('lists each line once with all it found, the lines with most of the words first', () => {
     const text = 'a tide\nno\nTide and kelp, tide\n';
@@ -214,6 +235,13 @@ describe('lines with what was found', () => {
     expect(l!.text.startsWith('…') && l!.text.endsWith('…')).toBe(true);
     expect(l!.text.slice(l!.marks[0]![0], l!.marks[0]![1])).toBe('tide');
     expect(l!.at).toBe(501);
+  });
+
+  it('says the page each line of a file with pages is on (0205: a PDF’s text)', () => {
+    const text = 'Kelp\nshallows\n\nkelp beds';
+    const marks: Mark[] = [[0, 4, 0], [15, 19, 0]];
+    expect(linesOf(text, marks, false, MAX_LINES, [0, 15]).lines.map((l) => [l.line, l.page])).toEqual([[1, 1], [4, 2]]);
+    expect(linesOf(text, marks, false).lines[0]).not.toHaveProperty('page');
   });
 
   it('lists at most a number of lines, and says there were more', () => {

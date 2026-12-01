@@ -5,6 +5,9 @@
 // outside the app, a branch switched). Before each search, files added or gone are taken in (the list of files is
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
 // With each file, what it is searched by beside its words (0203): its facts (./properties.ts), kept with it.
+// Files shown as they are (0205: PDFs) are indexed by the text their format reads, which the host reads and keeps:
+// read one at a time, in the background, never waited for by a search, which finds what has been read so far and
+// says how many are still being read. A file found to have no text at all is not read again until it changes.
 import { createHash } from 'node:crypto';
 import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
@@ -25,6 +28,8 @@ interface Entry {
   hash: string;
   lang: string | null;
   facts: Facts;
+  /** A file shown as it is, indexed by the text its format reads (0205). */
+  shown?: boolean;
 }
 
 /** What is kept between starts, under this name: its format changes whenever what is indexed, or how, changes. */
@@ -37,7 +42,7 @@ interface Kept {
   format: number;
   nextId: number;
   /** Each file: its path, id, text's hash and language, and its facts (0203). */
-  files: [string, number, string, string | null, Facts][];
+  files: [string, number, string, string | null, Facts, shown?: boolean][];
   index: AsPlainObject;
 }
 
@@ -47,6 +52,9 @@ const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.last
 
 /** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
+
+/** A shown file's language is told from this many of its first characters (0205: a PDF may be long). */
+const SHOWN_SAMPLE = 20_000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
 const CHUNK = 4000;
@@ -111,6 +119,14 @@ export class WorkspaceIndex {
   /** Files that may have changed since they were indexed; or any of them may have (`everything`). */
   private readonly stale = new Set<string>();
   private everything = false;
+  /** Files that are not text, to be asked for the text their format reads (0205: PDFs), in the background. */
+  private readonly shownToRead = new Set<string>();
+  /** Whether those are being read now; which one, and whether it changed while it was. */
+  private readingShown: Promise<void> | null = null;
+  private shownNow: string | null = null;
+  private shownChanged = false;
+  /** Files with no text at all (not text, and no shown type's either), as they were last read: not read again until they change. */
+  private readonly noText = new Set<string>();
   /** Documents opened in rooms here (asked for their text as it is now, until they have none). */
   private readonly rooms = new Set<string>();
   private built = false;
@@ -136,8 +152,16 @@ export class WorkspaceIndex {
 
   /** Files that may have changed (all of them: `everything`). */
   changed(paths: readonly string[], everything = false): void {
-    for (const p of paths) this.stale.add(p);
-    if (everything) this.everything = true;
+    for (const p of paths) {
+      this.stale.add(p);
+      this.noText.delete(p);
+      if (p === this.shownNow) this.shownChanged = true;
+    }
+    if (everything) {
+      this.everything = true;
+      this.noText.clear();
+      if (this.shownNow) this.shownChanged = true;
+    }
     // A merge, a branch switched, git run outside the app: the history may be another.
     this.log = null;
   }
@@ -145,6 +169,11 @@ export class WorkspaceIndex {
   /** Build the index if it is not built yet. */
   build(): Promise<void> {
     return this.serial(() => this.update());
+  }
+
+  /** Whether a file shown as it is has been read, and is indexed by its text (0205): exact search reads only those. */
+  hasShown(path: string): boolean {
+    return this.entries.get(path)?.shown === true;
   }
 
   /** Stop, keeping the index as it is. */
@@ -223,13 +252,14 @@ export class WorkspaceIndex {
           for (const t of set) if (!terms.has(t)) terms.set(t, k);
         });
         const whole = terms.size ? findWords(got.text, this.entries.get(path)?.lang ?? null, terms, marks) : true;
-        const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES);
+        const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES, got.pages);
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
         files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole, ...(values.length ? { values } : {}) });
       }
     }
-    return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}) };
+    const reading = this.shownToRead.size;
+    return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}), ...(reading ? { reading } : {}) };
   }
 
   /**
@@ -286,28 +316,65 @@ export class WorkspaceIndex {
     const paths = await searchable(this.ctx);
     const now = new Set(paths);
     for (const p of [...this.entries.keys()]) if (!now.has(p)) this.drop(p);
-    const toRead = paths.filter((p) => !this.built || this.everything || !this.entries.has(p) || this.stale.has(p) || this.rooms.has(p));
+    for (const p of [...this.noText]) if (!now.has(p)) this.noText.delete(p);
+    for (const p of [...this.shownToRead]) if (!now.has(p)) this.shownToRead.delete(p);
+    if (!this.built || this.everything) this.noText.clear();
+    const toRead = paths.filter((p) => !this.noText.has(p) && !this.shownToRead.has(p) && (!this.built || this.everything || !this.entries.has(p) || this.stale.has(p) || this.rooms.has(p)));
     this.stale.clear();
     this.everything = false;
     for (let i = 0; i < toRead.length && !this.closed; i += READ_AT_ONCE) {
       const read = await Promise.all(toRead.slice(i, i + READ_AT_ONCE).map(async (path) => {
         const room = this.rooms.has(path);
-        const got = await textOf(this.ctx, path, room);
+        // Not a shown file's text here: that may take a while, and is read in the background.
+        const got = await textOf(this.ctx, path, room, false);
         // A room that has gone: its file is what there is now.
         if (room && !got?.live) this.rooms.delete(path);
         return { path, got };
       }));
       for (const { path, got } of read) {
         if (got) await this.put(path, got.text);
-        else this.drop(path);
+        // Not text: perhaps a file shown as it is, with text its format reads (its entry, if it has one, kept till then).
+        else this.shownToRead.add(path);
       }
     }
     this.built = true;
-    if (this.unkept && !this.closed) {
-      clearTimeout(this.keepTimer);
-      this.keepTimer = setTimeout(() => void this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`)), KEEP_AFTER_MS);
-      this.keepTimer.unref?.();
+    if (this.shownToRead.size && !this.readingShown && !this.closed) {
+      this.readingShown = this.readShown().finally(() => {
+        this.readingShown = null;
+      });
     }
+    if (this.unkept && !this.closed) this.keepSoon();
+  }
+
+  /**
+   * Files that are not text read for the text their format reads (0205: PDFs), one at a time (the host reads one at a
+   * time anyway), each indexed as it comes; those with none dropped, and not read again until they change.
+   */
+  private async readShown(): Promise<void> {
+    while (this.shownToRead.size && !this.closed) {
+      const path = this.shownToRead.values().next().value!;
+      this.shownNow = path;
+      this.shownChanged = false;
+      const got = await this.ctx.shownText(path).catch((e: unknown) => {
+        this.ctx.log(`could not read the text of ${path}: ${(e as Error).message}`);
+        return null;
+      });
+      this.shownNow = null;
+      await this.serial(async () => {
+        // Changed while it was read: read again (its turn after the others). Gone meanwhile: nothing to index.
+        if (this.shownChanged && this.shownToRead.delete(path)) {
+          this.shownToRead.add(path);
+          return;
+        }
+        if (this.closed || !this.shownToRead.delete(path)) return;
+        if (got) await this.put(path, got.text, true);
+        else {
+          this.drop(path);
+          this.noText.add(path);
+        }
+      }).catch((e: unknown) => this.ctx.log(`could not index ${path}: ${(e as Error).message}`));
+    }
+    if (this.unkept && !this.closed) this.keepSoon();
   }
 
   /** The index as it was last kept, if it was kept in this format: every file is still read, and checked against it. */
@@ -318,8 +385,8 @@ export class WorkspaceIndex {
       const words = new WordIndex(kept.index);
       for (const [, , , lang] of kept.files) await loadStemmer(lang);
       this.words = words;
-      for (const [path, id, hash, lang, facts] of kept.files) {
-        this.entries.set(path, { id, hash, lang, facts });
+      for (const [path, id, hash, lang, facts, shown] of kept.files) {
+        this.entries.set(path, { id, hash, lang, facts, ...(shown ? { shown } : {}) });
         this.paths.set(id, path);
         this.count(lang, facts, 1);
       }
@@ -329,20 +396,27 @@ export class WorkspaceIndex {
     }
   }
 
+  /** The index kept a while from now (again from now, if that was asked already). */
+  private keepSoon(): void {
+    clearTimeout(this.keepTimer);
+    this.keepTimer = setTimeout(() => void this.serial(() => this.keep()).catch((e: unknown) => this.ctx.log(`could not keep the index: ${(e as Error).message}`)), KEEP_AFTER_MS);
+    this.keepTimer.unref?.();
+  }
+
   /** The index kept, if it changed since it was last. */
   private async keep(): Promise<void> {
     if (!this.unkept) return;
     this.unkept = false;
-    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => [path, e.id, e.hash, e.lang, e.facts]), index: this.words.save() };
+    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => (e.shown ? [path, e.id, e.hash, e.lang, e.facts, true] : [path, e.id, e.hash, e.lang, e.facts])), index: this.words.save() };
     await this.ctx.store.set(KEPT, kept as unknown as Json);
   }
 
-  /** A file indexed with this text (if it is not already). */
-  private async put(path: string, text: string): Promise<void> {
+  /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0205). */
+  private async put(path: string, text: string, shown = false): Promise<void> {
     const hash = hashOf(text);
     const had = this.entries.get(path);
-    if (had?.hash === hash) return;
-    const lang = await this.languageOf(path, text, had?.lang ?? null);
+    if (had?.hash === hash && !!had.shown === shown) return;
+    const lang = await this.languageOf(path, text, had?.lang ?? null, shown);
     await loadStemmer(lang);
     const type = this.ctx.typeOf(path);
     const title = type?.title?.read(text) ?? '';
@@ -355,7 +429,7 @@ export class WorkspaceIndex {
     if (had) this.drop(path);
     const id = this.nextId++;
     this.words.add(id, body, head);
-    this.entries.set(path, { id, hash, lang, facts });
+    this.entries.set(path, { id, hash, lang, facts, ...(shown ? { shown } : {}) });
     this.paths.set(id, path);
     this.count(lang, facts, 1);
     this.unkept = true;
@@ -385,15 +459,16 @@ export class WorkspaceIndex {
   /**
    * A file's language: its header's (`lang`), else told from its words, for a document of prose (once: `told`, what
    * it was told to be before, is kept, so a document being typed is not told again at each word). Other files (code,
-   * data) have none: their words are indexed as they are.
+   * data) have none: their words are indexed as they are. A file shown as it is (`shown`, 0205: a PDF) is prose: told
+   * from its first words.
    */
-  private async languageOf(path: string, text: string, told: string | null): Promise<string | null> {
+  private async languageOf(path: string, text: string, told: string | null, shown = false): Promise<string | null> {
     const type = this.ctx.typeOf(path);
     const declared = declaredLanguage(type?.header?.read(text)?.lang);
     if (declared) return declared;
-    if (!type?.prose) return null;
+    if (!type?.prose && !shown) return null;
     if (told) return told;
     await loadDetector();
-    return detectLanguage(type.prose(text));
+    return detectLanguage(type?.prose ? type.prose(text) : text.slice(0, SHOWN_SAMPLE));
   }
 }

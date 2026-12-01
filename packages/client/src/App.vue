@@ -45,7 +45,8 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, type MatchTarget } from './docActions.js';
+import { keepingFields, matchInShown, type MatchTarget } from './docActions.js';
+import type { FilePlaces } from '@kuraa/editor-kit';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -586,12 +587,49 @@ async function checkShared() {
   }
 }
 
-/** Open a file at a search match. */
+/** Open a file at a search match: a file shown as it is (0205: a PDF), once its view offers its places. */
 async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
+  if (shownAt(p)) {
+    const key = shownKey(p);
+    const places = shownPlaces.get(key);
+    if (places) revealInShown(places, target);
+    else {
+      shownMatches.clear();
+      shownMatches.set(key, target);
+    }
+    return;
+  }
   await nextTick();
   editor.value?.reveal(target);
+}
+
+/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0205). */
+const shownPlaces = new Map<string, FilePlaces>();
+/** A match to bring into view in a shown file once its view offers its places (it is still loading). */
+const shownMatches = new Map<string, MatchTarget>();
+const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
+/** How long a match brought into view in a shown file stays marked. */
+const MATCH_MARKED_MS = 2500;
+let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
+/**
+ * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
+ * and marked a moment (under search's layer).
+ */
+function revealInShown(places: FilePlaces, target: MatchTarget) {
+  const at = matchInShown(places.text, target);
+  if (!at) return;
+  places.reveal(at.from);
+  if (matchMarked) {
+    clearTimeout(matchMarked.timer);
+    matchMarked.places.mark('search', []);
+  }
+  places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
+  matchMarked = { places, timer: setTimeout(() => {
+    places.mark('search', []);
+    matchMarked = null;
+  }, MATCH_MARKED_MS) };
 }
 
 /**
@@ -1715,19 +1753,29 @@ function shownMountOf(p: string, t: ShownType) {
       element.append(own, layer);
       let stopFeatures: (() => void) | null = null;
       let closed = false;
+      let offered: FilePlaces | null = null;
+      const placesKey = `${host.baseUrl}|${p}`;
       const unmount = view.mount(own, {
         path: p,
         name: nameOf(p),
         file: (o) => host.rawFile(p, o?.signal),
         // Its places, once it names them: each feature in use that acts on such a file started on it.
         offer: (places) => {
-          if (!closed && !stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
+          if (closed) return;
+          offered = places;
+          shownPlaces.set(placesKey, places);
+          // A search match it was opened at (0205), now that it can be found.
+          const match = shownMatches.get(placesKey);
+          shownMatches.delete(placesKey);
+          if (match) revealInShown(places, match);
+          if (!stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
         },
       });
       return () => {
         closed = true;
         stopFeatures?.();
         unmount();
+        if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
       };
     };
     shownMounts.set(key, m);

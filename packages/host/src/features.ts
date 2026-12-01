@@ -19,7 +19,7 @@ import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
+import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
@@ -49,6 +49,10 @@ export interface FeaturePort {
   typeFor(path: string): DocumentType | undefined;
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   liveText(path: string): Promise<string | undefined>;
+  /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
+  isShown(path: string): boolean;
+  /** A file shown as it is as text, where its format reads one (0205), read on this device and kept. */
+  shownText(path: string): Promise<ShownText | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
   /** Documents changed in their rooms here since their last commit, and by whom (0125). */
@@ -767,6 +771,8 @@ export class HostFeatures {
       settings: () => this.settings(f.id),
       // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
       read: async (path, o) => {
+        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0205: its text is shownText's).
+        if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
         } catch {
@@ -774,6 +780,14 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
+      // Null for whatever is not a file shown as it is here, or has no text its format reads (0205).
+      shownText: async (path) => {
+        try {
+          return await this.port.shownText(path);
+        } catch {
+          return null;
+        }
+      },
       write: async (path, text, o) => {
         const mine = own(path);
         if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);

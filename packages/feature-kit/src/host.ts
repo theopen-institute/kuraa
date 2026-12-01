@@ -3,7 +3,7 @@
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, ParsedDocument, ShownText, SourceMap } from '@kuraa/kernel';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -277,7 +277,9 @@ export interface FeatureContext {
   /**
    * A workspace file's text, if this device holds it and it is text (UTF-8,
    * not through a link); null otherwise. `maxBytes`: null for a file larger
-   * than this, which is then not read.
+   * than this, which is then not read. Null for a file shown as it is (0198:
+   * a PDF, never text to the app, even where its bytes are UTF-8): its text is
+   * `shownText`'s (0205).
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
@@ -286,6 +288,15 @@ export interface FeatureContext {
    * here (read its file).
    */
   live(path: string): Promise<string | null>;
+  /**
+   * A file shown as it is (0198: a PDF) as text, where its format reads one (0205): its text as places in it are
+   * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
+   * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
+   * (too large, too long to read, not a file its format reads). Read on this device the first time it is asked for,
+   * which may take a while (one file at a time), and kept there: asked again, it is quick.
+   * @since 2.1
+   */
+  shownText(path: string): Promise<ShownText | null>;
   /**
    * Write one of its own files (this host's person's own file beside a
    * document that exists, or one it declared), whole, or remove it (null):

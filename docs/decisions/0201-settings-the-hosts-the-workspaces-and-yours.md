@@ -1,10 +1,13 @@
 # 0201 · Settings: the host's, the workspace's and yours, overridden on a device
 
-**Status: going ahead; step 1 built** (*"start on step 1"*): see [Steps](#steps). It revises how Settings is
-sorted ([0064](0064-four-kinds-of-settings.md), [0169](0169-settings-say-whose-and-where.md)), the
-components' Host column ([0083](0083-host-components-by-kind.md), [0084](0084-components-under-host.md),
-[0095](0095-components-in-one-table.md)), and where your own settings are kept (0169: "Kept on this
-device, not shared or synced").
+**Status: going ahead; step 1 built** (*"start on step 1"*); step 1b designed; the rest waits for the
+components' review ([0196](0196-components-from-elsewhere.md)) to reach a pause: see [Steps](#steps). It
+revises how Settings is sorted ([0064](0064-four-kinds-of-settings.md),
+[0169](0169-settings-say-whose-and-where.md)), the components' Host column
+([0083](0083-host-components-by-kind.md), [0084](0084-components-under-host.md)), the one table of
+components ([0095](0095-components-in-one-table.md)) and its tab for each kind
+([0104](0104-components-a-tab-for-each-kind.md), 0196 §0), and where your own settings are kept (0169:
+"Kept on this device, not shared or synced").
 
 The owner's question:
 
@@ -61,15 +64,17 @@ set of settings, no? Or are Workspace settings different too?"* Workspace is dif
 - **An override** replaces the same setting with a more specific value. Only *This device* over *You*
   works this way. *"Each user setting is shared by default and can be overridden on a particular
   host"* (proposed, and agreed: *"This is good"*), and then on a particular device rather than host.
-- **A limit** lets one set bound what another may choose, without the two sharing a setting. Only
-  components do this, in one chain:
+- **A precondition** is what one set's decision needs from another's, without the two being one
+  decision. Only components have them:
 
   ```text
-  Host allows  ⊇  Workspace uses  ⊇  You show (or this device shows)
+  what the host has and allows   →   what the workspace may use   →   what you may show
   ```
 
-  A workspace cannot use what its host does not allow; you cannot show what the workspace does not
-  use. Neither is overridden, only chosen within.
+  A workspace cannot use what its host does not have or allow; you cannot show what the workspace does
+  not use. Nothing is overridden, and the decisions are not one chain: the owner, *"Something being off
+  for a host may influence what a user can do, but it's not the same decision chain."* So a precondition
+  is said where it is missing, as a note, and never drawn as a column beside the decision it allows.
 - **Everything else** belongs to one set alone. A workspace setting changes what everyone sees or
   what is in the files; yours changes only what you see; the host's, what may run where it runs. None
   of these overlap, so none override another.
@@ -109,9 +114,8 @@ yours, and the one that was hard to explain. It goes:
   it starts, as now (bundled; `--component`, 0196). Adding one is its operator's consent.
 - **What the host allows stays**, as permissions on what components do: running code, writing,
   network, installs, where code runs. Those are what a host's operator has reason to refuse.
-- **The Components table keeps its three columns**, as it is the one place the chain of limits shows.
-  The Host column shows what the host has and allows (*Loaded*, *Needs Podman*, **Download**), not a
-  checkbox.
+- **Components shows what the host has and allows** in its Host tab (step 1b): *Needs Podman*,
+  **Download**, not a checkbox for each format or feature.
 
 If an operator turns out to need a component off without removing it, it can come back as *Off on this
 host*, under Advanced, not as a column.
@@ -161,6 +165,35 @@ different display layouts on phone than on a laptop."*
 - A component reads its settings for you through the feature kit, which applies the override; no
   component reads either value alone.
 
+### Components, divided by who decides (step 1b)
+
+The owner, of a first draft that kept Components as one table with a column for each tier: *"I wonder
+now if this cascade from Host -> Workspace -> User is actually semantically coherent."* It is not: the
+columns drew three decisions, made by different people for different reasons, as one. And then: *"I'd
+still like to keep the components tab, but perhaps its primary division needs to be Host / Workspace /
+User, not component type?"*
+
+So **Settings › Components keeps its place, divided first by tier**, a tab for each, and within each the
+kinds a component contributes as subheadings (shown where some component brings one, as 0196 §0 has
+it). A component can have settings at every tier; each is in its tier's tab, and only there.
+
+| Tab | What is decided there | Whose | Its components |
+| --- | --- | --- | --- |
+| **Host** | what this host has and what it lets them do | its operator's; anyone else sees it | formats and features it has (a list); languages (run code); environments (where code runs); tools (**Download**, **Remove**) |
+| **Workspace** | what the open workspace uses | whoever may change its settings | features on or off, with their settings for the workspace; syncs |
+| **You** | how it works for you | yours (each with *Only on this device*, step 2) | formatting as you type; features shown or hidden, with their settings for you; reference libraries (your key) and devices (your pairing), until 0196 step 10 moves them |
+
+- **A precondition missing is a note**, in the tab that needs it, linking to the tab that decides it
+  (0183, Settings opened at a place): in Workspace, *this host doesn't have it* or *needs running code,
+  which this host doesn't allow*; in You, *off for this workspace*.
+- **It opens at** the highest tier this person decides at (Host for its operator; Workspace for whoever
+  may change the workspace's settings; else You), and at the tab and component a link names.
+- **Superseded**: the one table with a column for each level (0095, and 0105's columns by role), and
+  the tab for each kind (0104) as Components' first division; 0196 §0's tabs by kind become
+  subheadings within each tier.
+- **Not changed**: what each switch does, who may change it and where it is kept; the other sections
+  (Host, Workspace, You) keep the settings that are not a component's.
+
 ### Settings' sections
 
 **Document**, **Workspace**, **You**, **Host**, **Components**, as now. Each section's first line
@@ -190,10 +223,19 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
 1a. **The workspace process renamed in the code** (`Host`, `startHost`, `RunningHost`). It touches
    nearly every file and test of the host, so it waits for a time when few other branches are open,
    and changes nothing anyone sees.
+1b. **Components divided by who decides** (designed, above). Built once the components' review (0196)
+   reaches a pause, or before its step 8 (*Add from a folder…* in Components) if that comes first, so
+   the two shape the tab once and not twice.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
    storage, applied for every component's settings for you.
 3. **You kept in step**, on a store of the person's: its own decision record first.
 4. **Credentials and the version timing**: where each goes, decided with the owner.
+
+**Held, so two redesigns do not compete** (the owner: *"Would it be better to hold until the components
+review […] is finished, so these two threads aren't competing for major redesigns"*). Step 1 is merged;
+1a, 1b and 2 wait for 0196 to reach a pause (2 adds to the feature kit's contract, which 0196 is
+packaging); 3 and 4 are designed first, as both feed 0196 (themes kept with a person's other settings;
+step 10's credentials).
 
 Each step is useful alone. Step 1 changes what a host does with settings it already has: a format or
 feature its operator had turned off is available again, its `formats` and `features` lists no longer

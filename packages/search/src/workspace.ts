@@ -4,11 +4,15 @@
 // what a room writes (save), what a merge brings (merge), what changes on the disk (disk: another program, git run
 // outside the app, a branch switched). Before each search, files added or gone are taken in (the list of files is
 // asked again), and open documents are indexed as their rooms have them now, so what was typed a moment ago is found.
+// With each file, what it is searched by beside its words (0203): its facts (./properties.ts), kept with it.
 import { createHash } from 'node:crypto';
-import type { FeatureContext, Json } from '@kuraa/feature-kit/host';
+import type { FeatureContext, FileChange, HistoryCommit, Json } from '@kuraa/feature-kit/host';
 import type { AsPlainObject } from 'minisearch';
+import { proseWords } from '@kuraa/kernel';
+import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery } from './query.js';
+import { holds, needsHistory, plainFields, shownValues, takeConditions, type Facts } from './properties.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
@@ -20,24 +24,29 @@ interface Entry {
   id: number;
   hash: string;
   lang: string | null;
+  facts: Facts;
 }
 
 /** What is kept between starts, under this name: its format changes whenever what is indexed, or how, changes. */
 const KEPT = 'index';
-const KEPT_FORMAT = 1;
+const KEPT_FORMAT = 2;
 /** Kept this long after the index last changed, and as the workspace closes. */
 const KEEP_AFTER_MS = 30_000;
 
 interface Kept {
   format: number;
   nextId: number;
-  /** Each file: its path, id, text's hash and language. */
-  files: [string, number, string, string | null][];
+  /** Each file: its path, id, text's hash and language, and its facts (0203). */
+  files: [string, number, string, string | null, Facts][];
   index: AsPlainObject;
 }
 
 const hashOf = (text: string) => createHash('sha1').update(text).digest('base64');
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
+const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+
+/** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
+const LOG_FOR_MS = 5000;
 
 /** A text is gone through for the words found this much at a time (cut at the end of a line). */
 const CHUNK = 4000;
@@ -94,6 +103,11 @@ export class WorkspaceIndex {
   private nextId = 1;
   /** How many documents are in each language. */
   private readonly langs = new Map<string, number>();
+  /** How many files have each header field, by its key in lower case: the keys a condition may be on (0203). */
+  private readonly keys = new Map<string, number>();
+  /** The history's commits, newest first, as last asked (and when), and what each changed (a commit never changes). */
+  private log: { at: number; commits: HistoryCommit[] } | null = null;
+  private readonly commitChanges = new Map<string, FileChange[]>();
   /** Files that may have changed since they were indexed; or any of them may have (`everything`). */
   private readonly stale = new Set<string>();
   private everything = false;
@@ -124,6 +138,8 @@ export class WorkspaceIndex {
   changed(paths: readonly string[], everything = false): void {
     for (const p of paths) this.stale.add(p);
     if (everything) this.everything = true;
+    // A merge, a branch switched, git run outside the app: the history may be another.
+    this.log = null;
   }
 
   /** Build the index if it is not built yet. */
@@ -144,10 +160,33 @@ export class WorkspaceIndex {
    */
   async search(q: string, from = 0): Promise<SearchResult> {
     await this.build();
-    const query = parseQuery(q, [...this.langs.keys()]);
+    const sets = await this.sets();
+    const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
+    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()));
+    const query = parseQuery(rest, [...this.langs.keys()]);
+    const setOf = (path: string, facts: Facts) => (facts.fields ? (sets.get(folderOf(path)) ?? null) : null);
+    const today = new Date();
+    // Each file's history, where a condition is on it.
+    let histories = needsHistory(conditions) ? await this.histories([...this.entries.keys()]) : null;
+    const fact = (path: string) => ({ path, ...this.entries.get(path)!.facts, history: histories?.get(path) ?? null });
+    const kept = (id: number) => {
+      const path = this.paths.get(id)!;
+      const f = fact(path);
+      return conditions.every((c) => holds(f, c, setOf(path, f), today));
+    };
     let hits = query.clauses.length
       ? this.words.search(query.clauses)
       : [...this.paths.keys()].sort((a, b) => this.paths.get(a)!.localeCompare(this.paths.get(b)!)).map((id) => ({ id, score: 0, matched: [] as Set<string>[] }));
+    if (conditions.length) hits = hits.filter((h) => kept(h.id));
+    // Conditions alone, every one still waiting for its value: nothing is asked for yet.
+    const alone = !query.clauses.length && !query.phrases.length;
+    if (alone && conditions.every((c) => !c.value)) hits = [];
+    // Conditions alone, nothing to rank them by: the file changed last first (those with no history last, by path).
+    if (alone && hits.length) {
+      histories ??= await this.histories(hits.map((h) => this.paths.get(h.id)!));
+      const when = (id: number) => histories?.get(this.paths.get(id)!)?.modified?.date ?? '';
+      hits = hits.map((h) => ({ h, at: when(h.id) })).sort((a, b) => (a.at === b.at ? 0 : !a.at ? 1 : !b.at ? -1 : a.at < b.at ? 1 : -1)).map((x) => x.h);
+    }
     // Without phrases, every file found is listed: those before the page need not be read.
     const total = query.phrases.length ? null : hits.length;
     let skip = from;
@@ -185,10 +224,50 @@ export class WorkspaceIndex {
         });
         const whole = terms.size ? findWords(got.text, this.entries.get(path)?.lang ?? null, terms, marks) : true;
         const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES);
-        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole });
+        const f = fact(path);
+        const values = shownValues(f, conditions, setOf(path, f));
+        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines, more: more || !whole, ...(values.length ? { values } : {}) });
       }
     }
-    return { mode: 'words', files, truncated, total };
+    return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}) };
+  }
+
+  /**
+   * Files' histories (0166, read as a set's columns from it are): when each was made and last changed, by whom, and
+   * everyone who changed it; what is open and not committed yet as changed now. None where the history cannot be read.
+   */
+  private async histories(paths: readonly string[]): Promise<Map<string, FileHistory> | null> {
+    try {
+      if (!this.log || Date.now() - this.log.at > LOG_FOR_MS) this.log = { at: Date.now(), commits: await this.ctx.history.log({ merges: false }) };
+      const commits = this.log.commits;
+      const todo = commits.map((c) => c.id).filter((id) => !this.commitChanges.has(id));
+      if (todo.length) {
+        const asked = await this.ctx.history.changes(todo);
+        for (const id of todo) this.commitChanges.set(id, asked[id] ?? []);
+      }
+      return withEdited(historiesFrom(paths, commits, (id) => this.commitChanges.get(id) ?? [], { people: true }), await this.ctx.edited());
+    } catch (e) {
+      this.ctx.log(`could not read the history: ${(e as Error).message}`);
+      return null;
+    }
+  }
+
+  /**
+   * The workspace's document sets (0142), each folder's properties: a document in one is searched by them as its list
+   * shows them (0203). Read at each search, as they are few and small. A column from a document's history (0166) is
+   * not one yet.
+   */
+  private async sets(): Promise<Map<string, Property[]>> {
+    const out = new Map<string, Property[]>();
+    const files = (await this.ctx.list()).filter((p) => setFolder(p) !== null);
+    await Promise.all(files.map(async (file) => {
+      const text = await this.ctx.read(file, { maxBytes: 256 * 1024 }).catch(() => null);
+      if (text === null) return;
+      const folder = setFolder(file)!;
+      const properties = readSet(folder, text).properties.filter((p) => !p.key.includes('.'));
+      if (properties.length) out.set(folder, properties);
+    }));
+    return out;
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -239,10 +318,10 @@ export class WorkspaceIndex {
       const words = new WordIndex(kept.index);
       for (const [, , , lang] of kept.files) await loadStemmer(lang);
       this.words = words;
-      for (const [path, id, hash, lang] of kept.files) {
-        this.entries.set(path, { id, hash, lang });
+      for (const [path, id, hash, lang, facts] of kept.files) {
+        this.entries.set(path, { id, hash, lang, facts });
         this.paths.set(id, path);
-        if (stemmed(lang)) this.langs.set(lang!, (this.langs.get(lang!) ?? 0) + 1);
+        this.count(lang, facts, 1);
       }
       this.nextId = kept.nextId;
     } catch (e) {
@@ -254,7 +333,7 @@ export class WorkspaceIndex {
   private async keep(): Promise<void> {
     if (!this.unkept) return;
     this.unkept = false;
-    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => [path, e.id, e.hash, e.lang]), index: this.words.save() };
+    const kept: Kept = { format: KEPT_FORMAT, nextId: this.nextId, files: [...this.entries].map(([path, e]) => [path, e.id, e.hash, e.lang, e.facts]), index: this.words.save() };
     await this.ctx.store.set(KEPT, kept as unknown as Json);
   }
 
@@ -267,6 +346,8 @@ export class WorkspaceIndex {
     await loadStemmer(lang);
     const type = this.ctx.typeOf(path);
     const title = type?.title?.read(text) ?? '';
+    const header = type?.header ? (type.header.read(text) ?? {}) : null;
+    const facts: Facts = { fields: header && plainFields(header), words: proseWords(type, text), title: type?.title ? title || null : null, type: type?.id ?? null, typeLabel: type?.label ?? null };
     const body: string[] = [];
     scan(text, lang, (term) => body.push(term));
     const head: string[] = [];
@@ -274,10 +355,21 @@ export class WorkspaceIndex {
     if (had) this.drop(path);
     const id = this.nextId++;
     this.words.add(id, body, head);
-    this.entries.set(path, { id, hash, lang });
+    this.entries.set(path, { id, hash, lang, facts });
     this.paths.set(id, path);
-    if (stemmed(lang)) this.langs.set(lang!, (this.langs.get(lang!) ?? 0) + 1);
+    this.count(lang, facts, 1);
     this.unkept = true;
+  }
+
+  /** A file's language and header fields counted in (1) or out (-1). */
+  private count(lang: string | null, facts: Facts, by: 1 | -1): void {
+    const add = (map: Map<string, number>, key: string) => {
+      const n = (map.get(key) ?? 0) + by;
+      if (n > 0) map.set(key, n);
+      else map.delete(key);
+    };
+    if (stemmed(lang)) add(this.langs, lang!);
+    for (const k of Object.keys(facts.fields ?? {})) add(this.keys, k.toLowerCase());
   }
 
   private drop(path: string): void {
@@ -287,11 +379,7 @@ export class WorkspaceIndex {
     this.words.remove(e.id);
     this.entries.delete(path);
     this.paths.delete(e.id);
-    if (e.lang && this.langs.has(e.lang)) {
-      const n = this.langs.get(e.lang)! - 1;
-      if (n > 0) this.langs.set(e.lang, n);
-      else this.langs.delete(e.lang);
-    }
+    this.count(e.lang, e.facts, -1);
   }
 
   /**

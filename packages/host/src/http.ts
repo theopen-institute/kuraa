@@ -1317,7 +1317,7 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
     await host.serial(() => host.checkAll());
-    // Every page reads the list again (0203): a host that does not watch its files heard of it nowhere else.
+    // Every page reads the list again (0204): a host that does not watch its files heard of it nowhere else.
     host.filesChanged(null);
     // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
     host.refsChanged();

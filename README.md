@@ -8,7 +8,7 @@ The files in git are the source of truth. A host process holds the working tree,
 between clients (Yjs over Hocuspocus), writes them back to the files, commits them with everyone
 who edited as a co-author, and merges changes made outside the app into the live session. Every
 page of a workspace is told when its files change, whatever it shows, through a change feed beside
-the rooms ([0203](docs/decisions/0203-a-change-feed-for-every-page.md)). A workspace stays an
+the rooms ([0204](docs/decisions/0204-a-change-feed-for-every-page.md)). A workspace stays an
 ordinary git repository that works with git, RStudio or any text editor.
 
 This is the phase 0–1 prototype from the design doc. Deviations from that spec are recorded in
@@ -308,8 +308,9 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, by words in any of their forms, the best files first, "quotes" for a phrase, **Match case** for
-the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
+typed, by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
+[0203](docs/decisions/0203-search-by-properties.md); **Match case** for the exact text; a result opens the file at the match, [0042](docs/decisions/0042-search.md),
 [0154](docs/decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](docs/decisions/0156-the-sidebars-header.md), [0190](docs/decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path

@@ -1,4 +1,4 @@
-// The workspace's change feed (0203): every page of a workspace is told when its files change, with no
+// The workspace's change feed (0204): every page of a workspace is told when its files change, with no
 // document open (no room): made, renamed or deleted through the API, written on disk outside the app,
 // brought by a push. Let in by the token as its first message, or as the upgrade's bearer token (a
 // server's web side), never without; through a hub as through a host of its own; let go of when the host stops.

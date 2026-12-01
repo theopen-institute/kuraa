@@ -88,9 +88,9 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
 ## Not decided
 
 - ~~**The file list is not told of changes while no document is open.**~~ Decided in
-  [0203](0203-a-change-feed-for-every-page.md): a change feed apart from rooms tells every page, whatever it shows.
+  [0204](0204-a-change-feed-for-every-page.md): a change feed apart from rooms tells every page, whatever it shows.
 - ~~**A PDF changed while shown**~~ (pulled, or written by another program) is drawn again, told by the same feed
-  ([0203](0203-a-change-feed-for-every-page.md)); at its first page, for now.
+  ([0204](0204-a-change-feed-for-every-page.md)); at its first page, for now.
 - **Annotations on a PDF.** Decided in [0202](0202-highlights-and-comments-on-pdfs.md): highlights and comments on
   its passages, named by page, quote and place in its text.
 - **Searching a PDF's text**, which pdf.js could read, and the file's own versions in History.

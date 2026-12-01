@@ -304,7 +304,7 @@ export class HostApi {
   }
 
   /**
-   * The workspace's change feed (0203, changes.ts): a WebSocket of its own beside the rooms', the token its
+   * The workspace's change feed (0204, changes.ts): a WebSocket of its own beside the rooms', the token its
    * first message (no page can set a WebSocket's headers).
    */
   changesSocket(): WebSocket {

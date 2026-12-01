@@ -43,7 +43,7 @@ export interface RelayHooks {
   /** Whether a WebSocket may be opened (its Host and Origin headers, say). False closes it. Default: any. */
   upgrade?(req: IncomingMessage): boolean;
   /**
-   * A WebSocket to another path than the rooms' (0203: the workspace's change feed, `/changes`), once `upgrade`
+   * A WebSocket to another path than the rooms' (0204: the workspace's change feed, `/changes`), once `upgrade`
    * let it: taken by the host (true), with the upgrade's socket and first bytes; else (false, or no hook) closed.
    */
   socket?(path: string, req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
@@ -107,7 +107,7 @@ export class Relay {
           throw null;
         }
         if (pathname !== this.path) {
-          // Another path, the host's own (0203), or none: either way not Hocuspocus's.
+          // Another path, the host's own (0204), or none: either way not Hocuspocus's.
           if (!this.hooks.socket?.(pathname, request, socket as Duplex, head as Buffer)) (socket as Duplex).destroy();
           throw null;
         }

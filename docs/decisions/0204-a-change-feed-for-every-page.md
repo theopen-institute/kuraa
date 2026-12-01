@@ -1,4 +1,4 @@
-# 0203 · A change feed for every page
+# 0204 · A change feed for every page
 
 **Status: built.** Every page of a workspace is told when its files change, whatever it shows: a document, a
 PDF (0198), a component's page (the Library's item), a folder's view (the corkboard, the outline), or nothing at

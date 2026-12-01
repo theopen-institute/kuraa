@@ -1,0 +1,221 @@
+// Notion import (0191): an HTML export recognised, its pages, subpages,
+// database and links planned and written as Import writes them.
+import { describe, expect, it } from 'vitest';
+import { zipSync } from 'fflate';
+import { parse } from 'yaml';
+import { writePlan } from '@kuraa/import';
+import type { PlanInput, PlannedFolder, SourceEntry } from '@kuraa/import/contract';
+import { pandocRenderer } from '../../render-pandoc/src/index.js';
+import { pandocWasm } from '../../render-pandoc/src/where.js';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { columnType, day, idInUrl, keyFor, notionId, planNotion, stripId, target } from '../src/index.js';
+import { recognizeNotion } from '../src/recognize.js';
+
+const hex = (n: number) => n.toString(16).padStart(32, 'a');
+const ROOT = 'Export-0b5c1a2e-1111-2222-3333-444455556666';
+const W = hex(1), CH = hex(2), DB = hex(3), FIRST = hex(4), SECOND = hex(5);
+const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** A page as Notion's HTML export writes one. */
+const page = (title: string, body: string, props = '') =>
+  `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>${title}</title><style>body{color:red}</style></head><body><article id="x" class="page sans"><header><h1 class="page-title">${title}</h1><p class="page-description"></p>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
+const prop = (type: string, name: string, cell: string) => `<tr class="property-row property-row-${type}"><th><span class="icon property-icon"></span>${name}</th><td>${cell}</td></tr>`;
+const row = (status: string, tags: string[], due: string, done: boolean, estimate: number) => [
+  prop('status', 'Status', `<span class="status-value select-value-color-green"><div class="status-dot"></div>${status}</span>`.replace('status-value', 'selected-value status-value')),
+  prop('multi_select', 'Tags', tags.map((t) => `<span class="selected-value select-value-color-blue">${t}</span>`).join('')),
+  prop('date', 'Due date', `<time>@${due}</time>`),
+  prop('checkbox', 'Done', `<div class="checkbox checkbox-${done ? 'on' : 'off'}"></div>`),
+  prop('number', 'Estimate', String(estimate)),
+].join('');
+
+/** A small workspace's export: a page with a subpage, an image, a database of two rows, and a file no page shows. */
+function exportFiles(): Map<string, Uint8Array> {
+  const t = new TextEncoder();
+  const w = `Writing ${W}`;
+  const files: Record<string, string | Uint8Array> = {
+    'index.html': '<html><body>the workspace’s pages</body></html>',
+    [`${w}.html`]: page('Writing', [
+      `<p id="b1" class="">Start with <a href="${enc(`${w}/Chapter One ${CH}.html`)}">the first chapter</a> and <span class="notion-text-equation-token"><span class="katex"><annotation encoding="application/x-tex">x^2</annotation></span></span>.</p>`,
+      `<figure id="b2" class="image"><a href="${enc(`${w}/map.png`)}"><img style="width:100px" src="${enc(`${w}/map.png`)}"/></a><figcaption>The map</figcaption></figure>`,
+      `<figure class="block-color-gray_background callout"><div style="font-size:1.5em"><span class="icon">💡</span></div><div style="width:100%"><p>Remember this.</p></div></figure>`,
+      `<ul class="to-do-list"><li><div class="checkbox checkbox-on"></div> <span class="to-do-children-checked">Outline</span></li></ul><ul class="to-do-list"><li><div class="checkbox checkbox-off"></div> <span class="to-do-children-unchecked">Draft</span></li></ul>`,
+      `<figure class="link-to-page"><a href="${enc(`${w}/Tasks ${DB}.html`)}">Tasks</a></figure>`,
+      `<p>Elsewhere: <a href="https://example.org/">a site</a>, and <a href="https://www.notion.so/Chapter-One-${CH}?pvs=21">a link copied in Notion</a>.</p>`,
+    ].join('')),
+    [`${w}/Chapter One ${CH}.html`]: page('Chapter One', `<h2 id="h" class="">The quay</h2><p>Boats, back to <a href="../${enc(`${w}.html`)}">the start</a>, or <a href="#h">up</a>.</p>`),
+    [`${w}/map.png`]: PNG,
+    [`${w}/stray.pdf`]: PNG,
+    [`${w}/Tasks ${DB}.html`]: page('Tasks', `<table class="collection-content"><thead><tr><th>Name</th></tr></thead><tbody><tr id="r2"><td class="cell-title"><a href="${enc(`Tasks ${DB}/Second ${SECOND}.html`)}">Second</a></td></tr><tr id="r1"><td class="cell-title"><a href="${enc(`Tasks ${DB}/First ${FIRST}.html`)}">First</a></td></tr></tbody></table>`),
+    [`${w}/Tasks ${DB}/First ${FIRST}.html`]: page('First', '<p>The first task.</p>', row('Done', ['a', 'b'], 'January 5, 2024', true, 3)),
+    [`${w}/Tasks ${DB}/Second ${SECOND}.html`]: page('Second', '', row('Not started', ['b'], 'January 8, 2024', false, 5)),
+  };
+  return new Map(Object.entries(files).map(([p, v]) => [`${ROOT}/${p}`, typeof v === 'string' ? t.encode(v) : v]));
+}
+
+/** The host's convert: the built-in pandoc where it has been fetched, else a stand-in that keeps links, images' tokens and words. */
+const convert: PlanInput['convert'] = async (name, bytes) => {
+  if (pandocWasm()) {
+    const s = mkdtempSync(join(tmpdir(), 'kuraa-notion-'));
+    writeFileSync(join(s, name), bytes);
+    const r = await pandocRenderer.convert!({ scratch: s, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} } as never, { input: join(s, name) });
+    return r.ok ? { ok: true, markdown: r.markdown!, media: [] } : { ok: false, message: r.message };
+  }
+  const html = new TextDecoder().decode(bytes);
+  const md = html
+    .replace(/<a href="([^"]*)">(.*?)<\/a>/g, '[$2]($1)')
+    .replace(/<\/(p|h\d|li|blockquote)>/g, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\n{3,}/g, '\n\n');
+  return { ok: true, markdown: md, media: [] };
+};
+
+const ids = () => {
+  let n = 0;
+  return () => `id${String(++n).padStart(5, '0')}`;
+};
+
+describe('names and values', () => {
+  it('reads ids from names and addresses, and names without them', () => {
+    expect(notionId(`Plans ${W}.html`)).toBe(W);
+    expect(notionId(`a/Plans ${W}`)).toBe(W);
+    expect(notionId('Plans.html')).toBeNull();
+    expect(stripId(`Plans and more ${W}.html`)).toBe('Plans and more');
+    expect(idInUrl(`https://www.notion.so/Plans-${W}?pvs=4`)).toBe(W);
+    expect(idInUrl('https://www.notion.so/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')).toBe('a'.repeat(32));
+  });
+  it('resolves addresses within the export', () => {
+    expect(target('Sub%20page%20x.html#h', 'A/B.html')).toEqual({ path: 'A/Sub page x.html', anchor: 'h' });
+    expect(target('../Top.html', 'A/B.html')).toEqual({ path: 'Top.html', anchor: null });
+    expect(target('mailto:a@b.c', 'A.html')).toEqual({ url: 'mailto:a@b.c' });
+  });
+  it('reads dates as Notion writes them, as days', () => {
+    expect(day('@January 5, 2024')).toBe('2024-01-05');
+    expect(day('Jan 5, 2024 3:14 PM')).toBe('2024-01-05');
+    expect(day('2024/01/05')).toBe('2024-01-05');
+    expect(day('2024-01-05T10:00:00.000Z')).toBe('2024-01-05');
+    expect(day('Next week')).toBeNull();
+  });
+  it('gives properties header fields and columns their kinds', () => {
+    const used = new Set<string>();
+    expect(keyFor('Due date', used)).toBe('due-date');
+    expect(keyFor('Due date', used)).toBe('due-date-2');
+    expect(keyFor('Title', used)).toBe('notion-title');
+    expect(keyFor('✨', used)).toBe('property');
+    expect(columnType('date', ['2024-01-05'])).toBe('date');
+    expect(columnType('date', ['2024-01-05 → 2024-01-08'])).toBe('text');
+    expect(columnType('number', [3, '12%'])).toBe('text');
+    expect(columnType('status', ['Done'])).toBe('select');
+    expect(columnType('multi_select', [['a']])).toBe('tags');
+  });
+});
+
+describe('recognising an export', () => {
+  const entries = (files: Map<string, Uint8Array>): SourceEntry[] => [...files].map(([path, b]) => ({ path, size: b.length, bytes: async () => b }));
+
+  it('takes an HTML export, without its Export- folder or the workspace’s list, named by its one page at the top', async () => {
+    const r = await recognizeNotion({ name: 'abc_Export-0b5c1a2e-1111', from: 'zip', entries: entries(exportFiles()) });
+    expect(r && 'files' in r).toBe(true);
+    if (!r || !('files' in r)) return;
+    expect(r.name).toBe('Writing');
+    expect(r.files.map((f) => f.path)).toContain(`Writing ${W}.html`);
+    expect(r.files.some((f) => f.path === 'index.html' || f.path.startsWith('Export-'))).toBe(false);
+  });
+
+  it('unpacks a large export’s parts', async () => {
+    const inner = zipSync(Object.fromEntries([...exportFiles()].map(([p, b]) => [p, b])));
+    const r = await recognizeNotion({ name: 'big', from: 'zip', entries: [{ path: `${ROOT}-Part-1.zip`, size: inner.length, bytes: async () => inner }] });
+    expect(r && 'files' in r && r.files.some((f) => f.path === `Writing ${W}/Chapter One ${CH}.html`)).toBe(true);
+  });
+
+  it('refuses a Markdown & CSV export, saying to export as HTML', async () => {
+    const md = new Map([[`Plans ${W}.md`, new TextEncoder().encode('# Plans')], [`Tasks ${DB}.csv`, new Uint8Array()]]);
+    const r = await recognizeNotion({ name: 'x', from: 'folder', entries: entries(md) });
+    expect(r && 'problem' in r && r.problem).toMatch(/as HTML/);
+  });
+
+  it('passes over what is not Notion’s', async () => {
+    expect(await recognizeNotion({ name: 'x', from: 'folder', entries: entries(new Map([['notes.html', new Uint8Array()]])) })).toBeNull();
+    expect(await recognizeNotion({ name: 'x', from: 'file', entries: entries(new Map([['report.html', new Uint8Array()]])) })).toBeNull();
+  });
+});
+
+describe('planning an export', async () => {
+  const r = await planNotion({ files: exportFiles(), name: 'Notion', convert }, ids());
+  if (!r.ok) throw new Error(r.message);
+  const written = writePlan(r.folder, 'imports', []);
+  const file = (p: string) => written.files.find((f) => f.path === p);
+  const text = (p: string) => file(p)?.text ?? '';
+  const header = (p: string) => parse(/^---\n([\s\S]*?)\n---/.exec(text(p))?.[1] ?? '{}') as Record<string, unknown>;
+
+  it('makes the page with pages in it a folder with its own text, its pages in the order it shows them', () => {
+    expect(written.root).toBe('imports/Writing');
+    expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'document-id': 'id00001' });
+    expect(text('imports/Writing/.kuraa-order')).toMatch(/chapter-one\.md\nTasks\n$/);
+    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'document-id': 'id00002' });
+  });
+
+  it('makes links between pages Kuraa’s, a link to a database its words, and keeps others', () => {
+    const start = text('imports/Writing/index.md');
+    expect(start).toContain('[the first chapter](doc:id00002)');
+    expect(start).toContain('[a link copied in Notion](doc:id00002)');
+    expect(start).toContain('[a site](https://example.org/)');
+    expect(start).not.toMatch(/\]\([^)]*Tasks/);
+    expect(start).toContain('Tasks');
+    expect(text('imports/Writing/chapter-one.md')).toContain('[the start](doc:id00001), or up.');
+  });
+
+  it('keeps images among the document’s files, and math', () => {
+    const start = text('imports/Writing/index.md');
+    const img = /!\[The map\]\(([^)]+)\)/.exec(start)?.[1];
+    expect(img).toMatch(/map\.png$/);
+    expect(file(`imports/Writing/${img}`)?.bytes).toEqual(PNG);
+    expect(start).toContain('$x^2$');
+    expect(written.images).toBe(1);
+  });
+
+  it('makes the database a document set, each row a document whose header holds its properties, in the database’s order', () => {
+    const set = parse(text('imports/Writing/Tasks/.kuraa-set.yml')) as { properties: { key: string; name: string; type: string; options?: string[] }[]; views: unknown[] };
+    expect(set.properties.map((p) => [p.key, p.name, p.type])).toEqual([
+      ['status', 'Status', 'select'], ['tags', 'Tags', 'tags'], ['due-date', 'Due date', 'date'], ['done', 'Done', 'checkbox'], ['estimate', 'Estimate', 'number'],
+    ]);
+    expect(set.properties[0]!.options).toEqual(['Not started', 'Done']);
+    expect(set.views).toEqual([{ type: 'list' }]);
+    expect(text('imports/Writing/Tasks/.kuraa-order')).toMatch(/second\.md\nfirst\.md\n$/);
+    expect(header('imports/Writing/Tasks/first.md')).toMatchObject({ title: 'First', status: 'Done', tags: ['a', 'b'], 'due-date': '2024-01-05', done: true, estimate: 3 });
+    const second = header('imports/Writing/Tasks/second.md');
+    expect(second).toMatchObject({ status: 'Not started', 'due-date': '2024-01-08', estimate: 5 });
+    expect('done' in second).toBe(false);
+    expect(text('imports/Writing/Tasks/first.md')).toContain('The first task.');
+  });
+
+  it('says what no page shows', () => {
+    expect(r.left).toEqual(['Writing/stray.pdf: no page shows or links to it']);
+  });
+
+  it.skipIf(!pandocWasm())('converts Notion’s blocks into pandoc’s Markdown', () => {
+    const start = text('imports/Writing/index.md');
+    expect(start).toContain('> 💡 Remember this.');
+    // Notion's one list per item, one list again.
+    expect(start).toMatch(/^- \[x\] Outline\n- \[ \] Draft$/m);
+    expect(start).not.toContain('<!-- -->');
+    expect(text('imports/Writing/chapter-one.md')).toMatch(/^## The quay$/m);
+    // Notion's ids and classes not carried into the text.
+    expect(start).not.toMatch(/\{#|\.block-color|:::/);
+  });
+});
+
+describe('a single page', () => {
+  it('is a folder with that document', async () => {
+    const t = new TextEncoder();
+    const r = await planNotion({ files: new Map([[`Note ${W}.html`, t.encode(page('A note', '<p>Hello.</p>'))]]), name: 'x', convert }, ids());
+    expect(r.ok && r.folder.title).toBe('A note');
+    expect(r.ok && (r.folder as PlannedFolder).items.map((i) => i.kind)).toEqual(['document']);
+  });
+  it('refuses what has no pages', async () => {
+    const r = await planNotion({ files: new Map([['a.txt', new Uint8Array()]]), name: 'x', convert });
+    expect(r.ok).toBe(false);
+  });
+});

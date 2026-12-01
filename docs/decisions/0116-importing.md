@@ -1,5 +1,9 @@
 # 0116 · Importing Word documents and Scrivener projects
 
+*Since [0191](0191-importing-from-notion.md):* other components bring kinds of their own to Import,
+through its extension points (`import.sources` on the page, `import.plans` on the host); a Notion
+export the first.
+
 **Status: built.** **Import…**, on a folder's menu and on the top level's (＋'s menu, right-clicked),
 makes a Word document or a Scrivener project a folder of the workspace:
 

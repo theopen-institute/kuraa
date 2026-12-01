@@ -4,12 +4,20 @@
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { CaptureView, FeaturePanelContext } from '@kuraa/feature-kit/client';
-import { fromDrop, fromFile, fromFolder, toBase64, type Chosen } from './choose.js';
+import { fromDrop, fromFile, fromFolder, toBase64, type Choice, type Chosen, type Sources } from './choose.js';
+import { SOURCES } from './contract.js';
 import { into } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
+
+// The kinds other components bring (0191), as they are now: read as the dialog opens.
+const sources: Sources = ctx.contributions?.(SOURCES) ?? [];
+const labels = sources.map((s) => s.value.label);
+const accept = ['.docx', '.odt', '.rtf', '.epub', '.html', '.htm', '.zip', ...sources.flatMap((s) => s.value.accept ?? [])];
+const intro = [S.intro, ...sources.map((s) => s.value.about)].join(' ');
+const kinds = [S.kinds, ...sources.map((s) => `${s.value.hint[0]!.toUpperCase()}${s.value.hint.slice(1)}.`)].join(' ');
 
 /** The most one import may send; a part of a file sent at a time. */
 const MAX = 1024 * 1024 * 1024;
@@ -31,10 +39,14 @@ let stopped = false;
 const where = computed(() => (into.value ? into.value.split('/').pop()! : null));
 const busy = computed(() => stage.value === 'sending' || stage.value === 'importing');
 
-function take(c: Chosen | null) {
+function take(c: Choice) {
   error.value = null;
   if (!c) {
-    error.value = S.notOne;
+    error.value = S.notOne(labels);
+    return;
+  }
+  if ('problem' in c) {
+    error.value = c.problem;
     return;
   }
   if (c.size > MAX) {
@@ -46,17 +58,17 @@ function take(c: Chosen | null) {
 async function dropped(e: DragEvent) {
   over.value = false;
   if (busy.value || !e.dataTransfer) return;
-  take(await fromDrop(e.dataTransfer).catch(() => null));
+  take(await fromDrop(e.dataTransfer, sources).catch(() => null));
 }
 async function pickedFile() {
   const f = fileInput.value?.files?.[0];
-  if (f) take(await fromFile(f).catch(() => null));
+  if (f) take(await fromFile(f, sources).catch(() => null));
   if (fileInput.value) fileInput.value.value = '';
 }
-function pickedFolder() {
+async function pickedFolder() {
   const fs = [...(folderInput.value?.files ?? [])];
-  if (fs.length) take(fromFolder(fs));
   if (folderInput.value) folderInput.value.value = '';
+  if (fs.length) take(await fromFolder(fs, sources).catch(() => null));
 }
 
 async function run() {
@@ -79,7 +91,7 @@ async function run() {
       sent.value = { ...sent.value, done: sent.value.done + 1 };
     }
     stage.value = 'importing';
-    const r = (await ctx.request('POST', 'run', { session, kind: c.kind, into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots })) as unknown as Result;
+    const r = (await ctx.request('POST', 'run', { session, kind: c.kind, ...(c.source ? { source: c.source } : {}), into: into.value ?? '', name: c.name, split: split.value, snapshots: c.snapshots })) as unknown as Result;
     result.value = r;
     stage.value = 'done';
   } catch (e) {
@@ -165,7 +177,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <template v-else>
-      <p class="import-note">{{ S.intro }}</p>
+      <p class="import-note">{{ intro }}</p>
       <div
         v-if="!chosen"
         :class="['import-drop', { over }]"
@@ -174,19 +186,19 @@ onBeforeUnmount(() => {
         @dragleave="over = false"
         @drop.prevent="dropped"
       >
-        <p>{{ S.drop }}</p>
+        <p>{{ S.drop(labels) }}</p>
         <p class="import-note">{{ S.or }}</p>
         <div class="import-actions">
           <button type="button" data-testid="import-choose-file" @click="fileInput?.click()">{{ S.chooseFile }}</button>
-          <button type="button" data-testid="import-choose-project" @click="folderInput?.click()">{{ S.chooseProject }}</button>
+          <button type="button" data-testid="import-choose-project" @click="folderInput?.click()">{{ sources.length ? S.chooseFolder : S.chooseProject }}</button>
         </div>
-        <p class="import-note">{{ S.kinds }}</p>
-        <input ref="fileInput" type="file" hidden accept=".docx,.odt,.rtf,.epub,.html,.htm,.zip" data-testid="import-file" @change="pickedFile" />
+        <p class="import-note">{{ kinds }}</p>
+        <input ref="fileInput" type="file" hidden :accept="[...new Set(accept)].join(',')" data-testid="import-file" @change="pickedFile" />
         <input ref="folderInput" type="file" hidden webkitdirectory data-testid="import-folder" @change="pickedFolder" />
       </div>
       <template v-else>
         <p class="import-chosen" data-testid="import-chosen">
-          {{ chosen.kind === 'word' ? S.chosenWord(chosen.name) : S.chosenProject(chosen.name, chosen.files.length) }}
+          {{ chosen.kind === 'word' ? S.chosenWord(chosen.name) : chosen.kind === 'source' ? S.chosenSource(chosen.name, chosen.label ?? '', chosen.files.length) : S.chosenProject(chosen.name, chosen.files.length) }}
           <button v-if="!busy" type="button" class="link" @click="chosen = null">{{ S.other }}</button>
         </p>
         <label v-if="chosen.kind === 'word'" class="import-field">

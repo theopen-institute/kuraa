@@ -113,3 +113,39 @@ test('a Scrivener project’s folder imported at the top level: its binder as fo
   expect(readIn(`Tides ${id}/Draft/high-water.md.annotations/${own[0]}`)).toMatch(/"exact":"came in"[\s\S]*"value":"How fast\?"|"value":"How fast\?"[\s\S]*"exact":"came in"/);
   expect(readIn(`Tides ${id}/Draft/.kuraa-order`)).toMatch(/\nhigh-water\.md\nlow-water\.md\n$/);
 });
+
+test('a Notion export’s folder imported (0191): its pages, a page’s pages in its folder, its database a document set, links kept', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const hex = (n: number) => `${n}`.padStart(32, 'c');
+  const [H, Q, L, M] = [hex(1), hex(2), hex(3), hex(4)];
+  const exported = join(mkdtempSync(join(tmpdir(), 'kuraa-notion-')), 'Export-0b5c1a2e-1111-2222-3333-444455556666');
+  const html = (title: string, body: string, props = '') =>
+    `<html><head><meta charset="utf-8"/><title>${title}</title></head><body><article class="page sans"><header><h1 class="page-title">${title}</h1>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
+  const put = (p: string, s: string) => {
+    mkdirSync(join(exported, p, '..'), { recursive: true });
+    writeFileSync(join(exported, p), s);
+  };
+  const top = `Harbour ${id} ${H}`;
+  const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
+  put(`${top}.html`, html(`Harbour ${id}`, `<p class="">We walk to <a href="${enc(`${top}/Quay ${Q}.html`)}">the quay</a>.</p><ul class="bulleted-list"><li>Nets</li></ul><ul class="bulleted-list"><li>Oars</li></ul>`));
+  put(`${top}/Quay ${Q}.html`, html('Quay', '<p>Boats.</p>'));
+  put(`${top}/Log ${L}.html`, html('Log', `<table class="collection-content"><tbody><tr><td class="cell-title"><a href="${enc(`Log ${L}/Monday ${M}.html`)}">Monday</a></td></tr></tbody></table>`));
+  put(`${top}/Log ${L}/Monday ${M}.html`, html('Monday', '<p>Calm.</p>', '<tr class="property-row property-row-status"><th>Status</th><td><span class="selected-value">Done</span></td></tr><tr class="property-row property-row-checkbox"><th>Rough</th><td><div class="checkbox checkbox-on"></div></td></tr>'));
+  put('index.html', '<html><body>the workspace</body></html>');
+
+  await openThenImport(page, page.getByTestId('new-menu'));
+  await expect(page.getByTestId('import-dialog')).toContainText('a Notion export');
+  await page.getByTestId('import-folder').setInputFiles(exported);
+  await expect(page.getByTestId('import-chosen')).toContainText(`“Harbour ${id}”, a Notion export (4 files to send)`);
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-made')).toContainText(`Made “Harbour ${id}”: 3 documents, 1 folder in it.`, { timeout: 30_000 });
+  const root = `Harbour ${id}`;
+  const quayId = /^document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
+  expect(quayId).toBeTruthy();
+  expect(readIn(`${root}/index.md`)).toContain(`We walk to [the quay](doc:${quayId}).\n\n- Nets\n- Oars\n`);
+  expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox/);
+  expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\n---\n\nCalm\.\n$/m);
+  // Opened: the page's own text, its link shown as the page's title (0182).
+  await page.getByTestId('import-open').click();
+  await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
+});

@@ -622,6 +622,9 @@ importers:
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/import-notion':
+        specifier: workspace:*
+        version: link:../import-notion
       '@kuraa/library':
         specifier: workspace:*
         version: link:../library
@@ -997,6 +1000,30 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+
+  packages/import-notion:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/import':
+        specifier: workspace:*
+        version: link:../import
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/links':
+        specifier: workspace:*
+        version: link:../links
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

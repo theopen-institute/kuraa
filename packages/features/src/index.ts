@@ -9,6 +9,7 @@
 //   @kuraa/compile       any folder compiled into one book, its documents in the file tree's order (0093)
 //   @kuraa/composition   composition mode: the page alone, full screen, typewriter scrolling (0120)
 //   @kuraa/import        a Word document or a Scrivener project made into a folder of documents (0116)
+//   @kuraa/import-notion a Notion export (HTML) made into a folder: pages, databases as sets, links kept (0191; on by default)
 //   @kuraa/annotations   comments and coding on documents, kept beside them
 //   @kuraa/preview       the document rendered beside it, and saved (0089; on by default)
 //   @kuraa/search        every file searched (0089; on by default)
@@ -31,6 +32,7 @@ import { filesFeature } from '@kuraa/files';
 import { compileFeature } from '@kuraa/compile';
 import { compositionFeature } from '@kuraa/composition';
 import { importFeature } from '@kuraa/import';
+import { notionImportFeature } from '@kuraa/import-notion';
 import { sidebarFeature } from '@kuraa/sidebar';
 import { outlineFeature } from '@kuraa/outline';
 import { previewFeature } from '@kuraa/preview';
@@ -46,4 +48,4 @@ import { libraryFeature } from '@kuraa/library';
 import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, corkboardFeature, setsFeature, subdocumentsFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature];

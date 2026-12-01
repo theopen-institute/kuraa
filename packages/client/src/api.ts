@@ -377,6 +377,24 @@ export class HostApi {
   async fileText(path: string) { return (await this.req(`/api/files?path=${encodeURIComponent(path)}`)).text(); }
   /** A workspace file as it is (an image to show), with its type. */
   async rawFile(path: string, signal?: AbortSignal) { return (await this.req(`/api/raw?path=${encodeURIComponent(path)}`, signal ? { signal } : {})).blob(); }
+  /**
+   * A shown type's service's route (0219): /api/formats/<type>/<path>, the body JSON with who asks. The host's answer
+   * whatever its status (the view says what went wrong); throws only where the host cannot be reached.
+   */
+  async formatRequest(type: string, method: 'GET' | 'POST', path: string, o: { query?: Record<string, string | number>; body?: unknown; by?: { name: string; email: string; color?: string }; signal?: AbortSignal } = {}): Promise<Response> {
+    const q = o.query ? `?${new URLSearchParams(Object.entries(o.query).map(([k, v]) => [k, String(v)]))}` : '';
+    try {
+      return await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/formats/${encodeURIComponent(type)}/${path}${q}`, {
+        method,
+        signal: o.signal,
+        headers: { authorization: `Bearer ${this.token}`, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) },
+        ...(method === 'POST' ? { body: JSON.stringify({ body: o.body ?? null, by: o.by ?? null }) } : {}),
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err;
+      throw new ApiError(0, `Cannot reach the host at ${this.baseUrl}: ${(err as Error).message}`);
+    }
+  }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
     const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });

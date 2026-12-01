@@ -483,9 +483,15 @@ export class Runner {
     return this.o.components.tools.get(id);
   }
 
-  /** What renderers that need no environment fetch when first needed (0135: pandoc, Typst), whether or not code runs here. */
+  /**
+   * What renderers that need no environment (0135: pandoc, Typst) and format services (0219: LibreOffice) fetch
+   * when first needed, whether or not code runs here.
+   */
   renderDownloads(): RendererDownload[] {
-    return [...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []);
+    return [
+      ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
+      ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
+    ];
   }
 
   renderDownload(id: string): RendererDownload | undefined {

@@ -26,6 +26,7 @@ import { deviceRoutes } from './device-routes.js';
 import { noteEditingRoutes, referenceLinkRoutes } from './reference-links.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
+import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
@@ -1122,7 +1123,29 @@ const featureRoutes: Route[] = [
   })),
 ];
 
-const ROUTES: Route[] = [...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
+// Shown types' services (0219: office documents, edited by LibreOffice here): their own routes, JSON or bytes.
+const FORMAT_ROUTE = new RegExp(`^/api/formats/${FEATURE_IN_PATH}/(.+)$`);
+const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(method, FORMAT_ROUTE, async ({ host, req, res, q, params }) => {
+  const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
+  // A long poll stops waiting when the page goes away.
+  const gone = new AbortController();
+  res.on('close', () => gone.abort());
+  const by = personOf(b?.by);
+  const r = await host.formatServices.route(params[0]!, method, params[1]!, q, b?.body, by ? { name: by.name, email: by.email } : null, gone.signal);
+  if (res.writableEnded || res.destroyed) return;
+  if (r.bytes) {
+    const shown = FormatServices.shown(r.type);
+    res.writeHead(r.status ?? 200, {
+      'content-type': shown ? r.type! : 'application/octet-stream',
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+      ...(shown ? {} : { 'content-disposition': 'attachment' }),
+    });
+    res.end(Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.byteLength));
+  } else send(res, r.status ?? 200, r.json ?? null);
+}));
+
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

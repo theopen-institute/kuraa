@@ -10,6 +10,7 @@
     "@kuraa/device-remarkable": "workspace:*",
     "@kuraa/engine-r": "workspace:*",
     "@kuraa/env-podman": "workspace:*",
+    "@kuraa/office": "workspace:*",
     "@kuraa/references-zotero": "workspace:*",
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/run-kit": "workspace:*",

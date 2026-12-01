@@ -1,0 +1,414 @@
+// The office format's service in the host (decision 0219): run-kit's FormatService for the `office` shown type.
+// Each workspace keeps its open documents here, one LibreOffice document for each file anyone has open, with a
+// LibreOfficeKit view for each page looking at it (a viewer: its own cursor and selection). The page asks for tiles
+// (PNGs), posts its input, and long-polls for what LibreOffice says to its view.
+//
+// Saving writes the file whole, in its own format, and commits it (FormatServiceContext.write). A binary file's
+// every version is kept whole in git, so it is saved a few seconds after the last change, at most every two
+// minutes, when its last viewer leaves, and at once when asked. A file changed elsewhere since it was read (pulled,
+// or written by another program) is never overwritten: what was typed is saved beside it as a copy, and said.
+import { createHash, randomBytes } from 'node:crypto';
+import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa/run-kit';
+import { libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
+import { HostOfficeEngine } from './engine/host-engine.js';
+import { KEY, LOK, TILE_PX, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from './engine/protocol.js';
+import { encodePng } from './png.js';
+import { officeFormatOf } from './index.js';
+
+/** How long after the last change a document is saved, and how often at most. */
+const SAVE_AFTER_MS = 4000;
+const SAVE_EVERY_MS = 120_000;
+/** How long a long poll waits for something to say. */
+const POLL_MS = 25_000;
+/** A viewer not heard from in this long has gone (its page closed without saying). */
+const VIEWER_GONE_MS = 90_000;
+/** How long a document no one is looking at stays open (a page reloaded comes back to it). */
+const CLOSE_AFTER_MS = 30_000;
+/** What a view keeps of what it was told, for a page that missed some. */
+const KEEP_EVENTS = 400;
+
+/** Events the service itself says to a view, beside LibreOffice's (negative, so never one of its types). */
+export const SAID = {
+  /** Saved: `{ "path": …, "copy": null | the copy's path }`. */
+  SAVED: -1,
+  /** Something went wrong, in words for people. */
+  PROBLEM: -2,
+  /** LibreOffice stopped: the document is gone, to be opened again. */
+  GONE: -3,
+} as const;
+
+interface Viewer {
+  id: string;
+  view: number;
+  events: OfficeEvent[];
+  n: number;
+  waiting: Set<() => void>;
+  seen: number;
+  /** The person looking may not change the file: only what changes nothing reaches LibreOffice (the mouse, moving about). */
+  readOnly?: boolean;
+}
+
+interface OpenDocument {
+  path: string;
+  format: string;
+  doc: number;
+  viewers: Map<string, Viewer>;
+  /** The file's bytes' sha256 when it was read, or last saved here: a file that is not these was changed elsewhere. */
+  hash: string;
+  modified: boolean;
+  lastSaved: number;
+  saveTimer: NodeJS.Timeout | null;
+  closeTimer: NodeJS.Timeout | null;
+  saving: Promise<void>;
+  /** Who changed it last, for the commit. */
+  by: { name: string; email: string } | null;
+}
+
+const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+const today = () => new Date().toISOString().slice(0, 10);
+
+let engine: HostOfficeEngine | null = null;
+/** One LibreOffice for the whole host process, every workspace's documents in it. */
+function sharedEngine(log: (m: string) => void): HostOfficeEngine {
+  engine ??= new HostOfficeEngine({ dir: libreofficeDir, log: (m) => log(m) });
+  return engine;
+}
+
+class OfficeSession implements FormatServiceSession {
+  private readonly docs = new Map<string, OpenDocument>();
+  private readonly viewers = new Map<string, OpenDocument>();
+  private readonly opening = new Map<string, Promise<OpenDocument>>();
+  private readonly engine: HostOfficeEngine;
+  private readonly unhook: (() => void)[] = [];
+  private readonly sweep: NodeJS.Timeout;
+  routes: FormatRoute[];
+
+  constructor(private readonly ctx: FormatServiceContext) {
+    this.engine = sharedEngine((m) => ctx.log(m));
+    this.unhook.push(this.engine.onEvent((doc, view, type, payload) => this.told(doc, view, type, payload)));
+    this.unhook.push(this.engine.onStopped((why) => this.gone(why)));
+    this.sweep = setInterval(() => this.sweepViewers(), 15_000);
+    this.sweep.unref();
+    this.routes = [
+      { method: 'GET', path: 'status', handle: () => this.status() },
+      { method: 'POST', path: 'download', handle: () => this.download() },
+      { method: 'POST', path: 'open', handle: (r) => this.open(r.body, r.person) },
+      { method: 'GET', path: 'tile', handle: (r) => this.tile(r.query) },
+      { method: 'POST', path: 'input', handle: (r) => this.input(r.body, r.person) },
+      { method: 'GET', path: 'events', handle: (r) => this.events(r.query, r.signal) },
+      { method: 'GET', path: 'selection', handle: (r) => this.selection(r.query) },
+      { method: 'POST', path: 'save', handle: (r) => this.saveNow(r.body, r.person) },
+      { method: 'POST', path: 'close', handle: (r) => this.closeViewer(r.body) },
+    ];
+  }
+
+  // ---- routes ---------------------------------------------------------------------------------------------------
+
+  private status(): FormatResponse {
+    return { json: { here: !!libreofficeDir(), downloading: fetchProgress(), downloadBytes: libreofficeDownload.downloadBytes, version: libreofficeDownload.version } };
+  }
+
+  private download(): FormatResponse {
+    if (!libreofficeDir()) fetchLibreoffice().catch((e: Error) => this.ctx.log(`could not download LibreOffice: ${e.message}`));
+    return this.status();
+  }
+
+  private async open(body: unknown, person: { name: string; email: string } | null): Promise<FormatResponse> {
+    const path = typeof (body as { path?: unknown })?.path === 'string' ? (body as { path: string }).path : '';
+    if (!path || !this.ctx.isOfType(path)) return { status: 400, json: { error: 'Not an office document here.' } };
+    if (!libreofficeDir()) return { status: 409, json: { needs: 'libreoffice', ...(this.status().json as object) } };
+    const format = officeFormatOf(path);
+    if (!format) return { status: 400, json: { error: 'Not an office document here.' } };
+    const d = await this.documentAt(path, format);
+    const view = d.viewers.size ? await this.engine.createView(d.doc) : await this.firstView(d);
+    const v: Viewer = { id: randomBytes(12).toString('hex'), view, events: [], n: 0, waiting: new Set(), seen: Date.now() };
+    d.viewers.set(v.id, v);
+    this.viewers.set(v.id, d);
+    if (d.closeTimer) clearTimeout(d.closeTimer);
+    d.closeTimer = null;
+    d.by ??= person;
+    const info = await this.engine.info(d.doc, view);
+    const readOnly = !(await this.ctx.canWrite(path));
+    v.readOnly = readOnly;
+    return { json: { viewer: v.id, info: { ...info, modified: d.modified }, tilePx: TILE_PX, readOnly } };
+  }
+
+  private async tile(q: URLSearchParams): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    const num = (k: string) => Number(q.get(k));
+    const t = { part: num('part') | 0, col: num('col') | 0, row: num('row') | 0, tileTwips: Math.round(num('tw')) };
+    if (t.col < 0 || t.row < 0 || !(t.tileTwips >= 60 && t.tileTwips <= 100_000)) return { status: 400, json: { error: 'Not a tile.' } };
+    const rgba = await this.engine.tile(d.doc, v.view, t);
+    return { bytes: encodePng(rgba, TILE_PX, TILE_PX), type: 'image/png' };
+  }
+
+  private async input(body: unknown, person: { name: string; email: string } | null): Promise<FormatResponse> {
+    const b = body as { viewer?: unknown; input?: unknown } | undefined;
+    const { d, v } = this.viewerOf(typeof b?.viewer === 'string' ? b.viewer : null);
+    let list = Array.isArray(b?.input) ? (b.input as OfficeInput[]).filter(validInput) : [];
+    // One who may only read it moves about and selects; LibreOffice's views are not read-only of themselves here.
+    if (v.readOnly) list = list.filter((e) => e.kind === 'mouse' || e.kind === 'part' || (e.kind === 'key' && isMovement(e.keyCode)));
+    if (person) d.by = person;
+    await this.engine.input(d.doc, v.view, list);
+    return { json: {} };
+  }
+
+  private async events(q: URLSearchParams, signal: AbortSignal): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    const after = Number(q.get('after') ?? 0) || 0;
+    const answer = (): FormatResponse => {
+      v.seen = Date.now();
+      // Missed more than is kept: the page draws everything again.
+      const reset = v.events.length > 0 && v.events[0]!.n > after + 1 && after < v.n;
+      return { json: { events: v.events.filter((e) => e.n > after), next: v.n, reset, modified: d.modified } };
+    };
+    if (v.n > after) return answer();
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        v.waiting.delete(done);
+        signal.removeEventListener('abort', done);
+        resolve();
+      };
+      const timer = setTimeout(done, POLL_MS);
+      v.waiting.add(done);
+      signal.addEventListener('abort', done);
+    });
+    return answer();
+  }
+
+  private async selection(q: URLSearchParams): Promise<FormatResponse> {
+    const { d, v } = this.viewerOf(q.get('viewer'));
+    return { json: { text: await this.engine.selection(d.doc, v.view) } };
+  }
+
+  private async saveNow(body: unknown, person: { name: string; email: string } | null): Promise<FormatResponse> {
+    const { d } = this.viewerOf(typeof (body as { viewer?: unknown })?.viewer === 'string' ? (body as { viewer: string }).viewer : null);
+    if (person) d.by = person;
+    await this.save(d, true);
+    return { json: { modified: d.modified } };
+  }
+
+  private async closeViewer(body: unknown): Promise<FormatResponse> {
+    const id = typeof (body as { viewer?: unknown })?.viewer === 'string' ? (body as { viewer: string }).viewer : null;
+    const d = id ? this.viewers.get(id) : undefined;
+    if (d && id) await this.leave(d, id);
+    return { json: {} };
+  }
+
+  // ---- documents ------------------------------------------------------------------------------------------------
+
+  private viewerOf(id: string | null): { d: OpenDocument; v: Viewer } {
+    const d = id ? this.viewers.get(id) : undefined;
+    const v = d && id ? d.viewers.get(id) : undefined;
+    if (!d || !v) throw Object.assign(new Error('That document is not open here any more: open it again.'), { status: 410 });
+    v.seen = Date.now();
+    return { d, v };
+  }
+
+  /** The document open for a file, opened (once, however many ask at once) if it is not. */
+  private async documentAt(path: string, format: string): Promise<OpenDocument> {
+    const open = this.docs.get(path);
+    if (open) return open;
+    let p = this.opening.get(path);
+    if (!p) {
+      p = (async () => {
+        const bytes = await this.ctx.read(path);
+        const { doc, view } = await this.engine.load(path.slice(path.lastIndexOf('/') + 1), bytes);
+        const d: OpenDocument = { path, format, doc, viewers: new Map(), hash: sha256(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
+        // The first view, made with the document, is kept for the first viewer.
+        this.firstViews.set(doc, view);
+        this.docs.set(path, d);
+        return d;
+      })().finally(() => this.opening.delete(path));
+      this.opening.set(path, p);
+    }
+    return p;
+  }
+
+  private readonly firstViews = new Map<number, number>();
+  private async firstView(d: OpenDocument): Promise<number> {
+    const view = this.firstViews.get(d.doc);
+    if (view === undefined) return this.engine.createView(d.doc);
+    this.firstViews.delete(d.doc);
+    return view;
+  }
+
+  /** What LibreOffice said to a view, kept for its viewer and given to its long poll. */
+  private told(doc: number, view: number, type: number, payload: string): void {
+    const d = [...this.docs.values()].find((x) => x.doc === doc);
+    if (!d) return;
+    if (type === LOK.STATE_CHANGED && payload.startsWith('.uno:ModifiedStatus=')) {
+      const now = payload.endsWith('=true');
+      if (now && !d.modified) this.changed(d);
+      d.modified = now;
+    }
+    for (const v of d.viewers.values()) if (v.view === view) this.say(v, type, payload);
+  }
+
+  private say(v: Viewer, type: number, payload: string): void {
+    v.events.push({ n: ++v.n, type, payload });
+    if (v.events.length > KEEP_EVENTS) v.events.splice(0, v.events.length - KEEP_EVENTS);
+    for (const w of [...v.waiting]) w();
+  }
+
+  private sayAll(d: OpenDocument, type: number, payload: unknown): void {
+    for (const v of d.viewers.values()) this.say(v, type, JSON.stringify(payload));
+  }
+
+  /** It has changes: saved a while after the last, at most every SAVE_EVERY_MS. */
+  private changed(d: OpenDocument): void {
+    if (d.saveTimer) clearTimeout(d.saveTimer);
+    const wait = Math.max(SAVE_AFTER_MS, d.lastSaved + SAVE_EVERY_MS - Date.now());
+    d.saveTimer = setTimeout(() => {
+      d.saveTimer = null;
+      void this.save(d, false).catch(() => undefined);
+    }, wait);
+    d.saveTimer.unref();
+  }
+
+  /** Saved, one save at a time; `always`: even with no changes LibreOffice knows of (asked for). */
+  private save(d: OpenDocument, always: boolean): Promise<void> {
+    const next = d.saving.then(async () => {
+      if (!d.modified && !always) return;
+      if (!this.docs.has(d.path)) return;
+      try {
+        const bytes = await this.engine.save(d.doc, d.format);
+        d.modified = false;
+        d.lastSaved = Date.now();
+        const now = await this.ctx.read(d.path).then(sha256, () => null);
+        const name = d.path.slice(d.path.lastIndexOf('/') + 1);
+        if (now !== null && now !== d.hash) {
+          // Changed elsewhere since it was read: what was typed goes beside it, never over it.
+          const copy = await copyPath(d.path, today(), async (p) => this.ctx.isOfType(p) && !this.docs.has(p) && !(await this.ctx.read(p).then(() => true, () => false)));
+          await this.ctx.write(copy, bytes, { message: `Keep the edits to ${name} made while it changed elsewhere`, by: d.by });
+          this.sayAll(d, SAID.SAVED, { path: d.path, copy });
+          this.ctx.log(`${d.path} changed elsewhere while open: what was typed is saved as ${copy}`);
+          return;
+        }
+        await this.ctx.write(d.path, bytes, { message: `Edit ${name}`, by: d.by });
+        d.hash = sha256(bytes);
+        this.sayAll(d, SAID.SAVED, { path: d.path, copy: null });
+      } catch (e) {
+        const why = (e as Error).message;
+        this.ctx.log(`could not save ${d.path}: ${why}`);
+        this.sayAll(d, SAID.PROBLEM, { message: `It could not be saved: ${why}` });
+        throw e;
+      }
+    });
+    d.saving = next.catch(() => undefined);
+    return next;
+  }
+
+  private async leave(d: OpenDocument, id: string): Promise<void> {
+    const v = d.viewers.get(id);
+    if (!v) return;
+    d.viewers.delete(id);
+    this.viewers.delete(id);
+    for (const w of [...v.waiting]) w();
+    if (d.viewers.size) {
+      await this.engine.destroyView(d.doc, v.view).catch(() => undefined);
+      return;
+    }
+    // The last one: saved now, closed a while later unless someone comes back.
+    await this.save(d, false).catch(() => undefined);
+    this.firstViews.set(d.doc, v.view);
+    if (d.closeTimer) clearTimeout(d.closeTimer);
+    d.closeTimer = setTimeout(() => void this.closeDocument(d), CLOSE_AFTER_MS);
+    d.closeTimer.unref();
+  }
+
+  private async closeDocument(d: OpenDocument): Promise<void> {
+    if (d.viewers.size || this.docs.get(d.path) !== d) return;
+    await this.save(d, false).catch(() => undefined);
+    if (d.viewers.size) return;
+    this.docs.delete(d.path);
+    this.firstViews.delete(d.doc);
+    if (d.saveTimer) clearTimeout(d.saveTimer);
+    await this.engine.close(d.doc);
+  }
+
+  private sweepViewers(): void {
+    const now = Date.now();
+    for (const d of this.docs.values()) {
+      for (const v of d.viewers.values()) if (!v.waiting.size && now - v.seen > VIEWER_GONE_MS) void this.leave(d, v.id);
+    }
+  }
+
+  /** LibreOffice stopped: every document open in it is gone; each viewer is told, to open it again. */
+  private gone(why: string): void {
+    for (const d of this.docs.values()) {
+      if (d.saveTimer) clearTimeout(d.saveTimer);
+      if (d.closeTimer) clearTimeout(d.closeTimer);
+      this.sayAll(d, SAID.GONE, { message: d.modified ? `${why} What was typed since it was last saved is lost.` : why });
+      for (const id of d.viewers.keys()) this.viewers.delete(id);
+    }
+    this.docs.clear();
+    this.firstViews.clear();
+  }
+
+  async close(): Promise<void> {
+    clearInterval(this.sweep);
+    for (const u of this.unhook) u();
+    for (const d of [...this.docs.values()]) {
+      if (d.saveTimer) clearTimeout(d.saveTimer);
+      if (d.closeTimer) clearTimeout(d.closeTimer);
+      await this.save(d, false).catch(() => undefined);
+      await this.engine.close(d.doc);
+    }
+    this.docs.clear();
+  }
+}
+
+/** Keys that move the cursor or select, changing nothing (arrows, Home, End, the page keys), with any modifiers. */
+function isMovement(keyCode: number): boolean {
+  const key = keyCode & 0x0fff;
+  return key >= KEY.DOWN && key <= KEY.PAGEDOWN;
+}
+
+/** Input as the page may send it: of a known kind, with the fields it needs. */
+function validInput(e: unknown): e is OfficeInput {
+  const x = e as { kind?: unknown } | null;
+  if (!x || typeof x !== 'object') return false;
+  const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const i = e as Record<string, unknown>;
+  switch (x.kind) {
+    case 'key': return (i.type === 'down' || i.type === 'up') && n(i.charCode) && n(i.keyCode);
+    case 'mouse': return ['down', 'up', 'move'].includes(i.type as string) && n(i.x) && n(i.y) && n(i.count) && n(i.buttons) && n(i.modifier);
+    // Only .uno: commands, never a macro or a URL LibreOffice would open.
+    case 'command': return typeof i.command === 'string' && /^\.uno:[A-Za-z0-9]+$/.test(i.command) && (i.args === undefined || (typeof i.args === 'object' && i.args !== null));
+    case 'text': return typeof i.text === 'string' && i.text.length <= 100_000;
+    case 'part': return n(i.part);
+    default: return false;
+  }
+}
+
+/** Where edits to a file changed elsewhere are kept: beside it, `report (edited 2026-12-01).docx`, a number added if that is taken. */
+export async function copyPath(path: string, date: string, free: (p: string) => boolean | Promise<boolean>): Promise<string> {
+  const slash = path.lastIndexOf('/') + 1;
+  const dot = path.lastIndexOf('.');
+  const stem = path.slice(0, dot > slash ? dot : path.length);
+  const ext = dot > slash ? path.slice(dot) : '';
+  for (let n = 1; n < 1000; n++) {
+    const p = `${stem} (edited ${date}${n > 1 ? ` ${n}` : ''})${ext}`;
+    if (await free(p)) return p;
+  }
+  throw new Error(`There is no free name beside ${path} to keep the edits under.`);
+}
+
+/** The office format's service: LibreOffice in the host for `office` documents. */
+export const officeService: FormatService = {
+  type: 'office',
+  label: 'LibreOffice',
+  downloads: [libreofficeDownload],
+  open: (ctx) => new OfficeSession(ctx),
+};
+
+/** Stop the shared LibreOffice (tests, and a host process stopping). */
+export async function stopOffice(): Promise<void> {
+  const e = engine;
+  engine = null;
+  await e?.shutdown();
+}
+
+export type { OfficeDocumentInfo };

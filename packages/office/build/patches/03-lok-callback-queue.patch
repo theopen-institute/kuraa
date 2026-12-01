@@ -1,0 +1,105 @@
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -8522,8 +8522,92 @@
+     delete pLib;
+     bInitialized = false;
+     SAL_INFO("lok", "LO Destroy Done");
++}
++
++} // extern "C"
++
++#ifdef __EMSCRIPTEN__
++// Kuraa: LibreOfficeKit's callbacks for a client in JavaScript. A JavaScript function put in
++// the module's function table on one thread is not in the tables of the others, and
++// LibreOffice makes its callbacks from its own thread; so the callback a client registers is
++// this one, compiled in, which every thread has. It copies each callback into a queue in the
++// module's (shared) memory and counts it at kuraa_lok_counter(), waking whoever waits there
++// (Atomics.wait/waitAsync); the client takes them, in order, with kuraa_lok_take().
++#include <atomic>
++#include <climits>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++#include <emscripten/threading.h>
++
++namespace
++{
++struct KuraaLokEvent
++{
++    int nType;
++    int nView; // the registration's pData: the client says which view it registered for
++    char* pPayload;
++    KuraaLokEvent* pNext;
++};
++std::mutex gKuraaLokMutex;
++KuraaLokEvent* gKuraaLokHead = nullptr;
++KuraaLokEvent* gKuraaLokTail = nullptr;
++std::atomic<int> gKuraaLokCount{ 0 };
++
++void kuraa_lok_callback(int nType, const char* pPayload, void* pData)
++{
++    auto* pEvent = static_cast<KuraaLokEvent*>(std::malloc(sizeof(KuraaLokEvent)));
++    if (!pEvent)
++        return;
++    pEvent->nType = nType;
++    pEvent->nView = static_cast<int>(reinterpret_cast<intptr_t>(pData));
++    pEvent->pPayload = pPayload ? strdup(pPayload) : nullptr;
++    pEvent->pNext = nullptr;
++    {
++        std::scoped_lock aGuard(gKuraaLokMutex);
++        if (gKuraaLokTail)
++            gKuraaLokTail->pNext = pEvent;
++        else
++            gKuraaLokHead = pEvent;
++        gKuraaLokTail = pEvent;
++    }
++    gKuraaLokCount.fetch_add(1);
++    emscripten_futex_wake(&gKuraaLokCount, INT_MAX);
+ }
++}
+ 
++extern "C" {
++
++/// The callback to give registerCallback (its pData: the view's number).
++SAL_JNI_EXPORT void* kuraa_lok_callback_ptr() { return reinterpret_cast<void*>(&kuraa_lok_callback); }
++
++/// Where the number of callbacks queued so far is counted: a 32-bit integer, to wait on.
++SAL_JNI_EXPORT int* kuraa_lok_counter() { return reinterpret_cast<int*>(&gKuraaLokCount); }
++
++/// The oldest callback queued, or null: { int type; int view; char* payload; next } (kuraa_lok_free it).
++SAL_JNI_EXPORT void* kuraa_lok_take()
++{
++    std::scoped_lock aGuard(gKuraaLokMutex);
++    KuraaLokEvent* pEvent = gKuraaLokHead;
++    if (pEvent)
++    {
++        gKuraaLokHead = pEvent->pNext;
++        if (!gKuraaLokHead)
++            gKuraaLokTail = nullptr;
++    }
++    return pEvent;
++}
++
++SAL_JNI_EXPORT void kuraa_lok_free(void* p)
++{
++    auto* pEvent = static_cast<KuraaLokEvent*>(p);
++    if (!pEvent)
++        return;
++    std::free(pEvent->pPayload);
++    std::free(pEvent);
++}
++
+ } // extern "C"
++#endif
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+--- a/desktop/util/Executable_soffice_bin-emscripten-exports
++++ b/desktop/util/Executable_soffice_bin-emscripten-exports
+@@ -12,3 +12,7 @@
+ _lok_preinit_2
+ _malloc
+ _free
++_kuraa_lok_callback_ptr
++_kuraa_lok_counter
++_kuraa_lok_take
++_kuraa_lok_free

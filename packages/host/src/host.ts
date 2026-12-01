@@ -34,6 +34,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
+import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
@@ -356,6 +357,8 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
+  /** Shown types' services (0219), made with the run components. */
+  formatServices!: FormatServices;
   /** Blocks' drawings, sent by pages and kept for renders (0196, step 12: drawings.ts). */
   drawings!: Drawings;
   private watcher: TreeWatcher | null = null;
@@ -459,6 +462,8 @@ export class Host {
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
+    // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents).
+    this.formatServices = new FormatServices(this, components.formats);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -602,6 +607,8 @@ export class Host {
     this.watcher?.close();
     // The pages let go of first: they come again to the host there next, and ask for the file list then.
     this.changes?.close();
+    // Office documents and the like save what they hold first (0219), committing as anything here does.
+    await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();

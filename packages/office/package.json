@@ -1,0 +1,19 @@
+{
+  "name": "@kuraa/office",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./component": "./src/component.ts",
+    "./engine": "./src/engine/protocol.ts",
+    "./view": "./src/view/index.ts",
+    "./sources.json": "./src/sources.json"
+  },
+  "dependencies": {
+    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/kernel": "workspace:*",
+    "@kuraa/run-kit": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

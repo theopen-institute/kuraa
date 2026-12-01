@@ -1734,10 +1734,42 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     }
     draw();
   }
+  /** Render the document as Word with the comments shown here as Word's own (0216), and save it. */
+  let exporting: string | null = null;
+  async function exportToWord() {
+    const s = store;
+    const view = pctx.view();
+    const path = pctx.path();
+    if (!s || !view || !path) return;
+    const name = `${path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '')}.docx`;
+    exporting = `Rendering ${name} with its comments…`;
+    draw();
+    try {
+      const comments = threadsToSend(pctx, collect(s, view.state.doc));
+      let state = await pctx.host.renders.render(path, 'docx', undefined, { comments });
+      for (let i = 0; state.state === 'rendering' && i < 600; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'docx') ?? state;
+      }
+      if (state.state !== 'done') throw new Error(state.message || 'The Word document could not be made.');
+      const url = URL.createObjectURL(await pctx.host.renders.output(path, 'docx'));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      exporting = `Saved ${name}. ${state.message.replace(/^.*?(With \d+ comments?[^.]*\.|No comments to put in\.).*$/s, '$1')}`;
+    } catch (e) {
+      exporting = pctx.explain(e).text;
+    }
+    draw();
+  }
   const sign = (s: Store, all: readonly Shown[]) => JSON.stringify([
     pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
-    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending,
+    s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending, exporting,
   ]);
   /** The document's store told of something: drawn again only if what is shown changed. */
   const told = () => draw(false);
@@ -1785,6 +1817,14 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       beginDocumentComment(s, view);
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
+
+    // The document as Word, with the comments shown here as Word's own (0216).
+    if (all.some((a) => threaded(a.kind))) {
+      const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
+      b.title = 'Render the document as a Word document with the comments shown here as Word’s own, each on its words, and save it';
+      body.append(el('div', { cls: 'kuraa-bar kuraa-send' }, b));
+      if (exporting) body.append(el('p', { cls: 'kuraa-note', text: exporting, testid: 'annotations-export-status' }));
+    }
 
     // Send the document to a device with its comments (step 4).
     if (sendable.length && state) {

@@ -228,7 +228,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const info = await api.value.renders(p);
         return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
       },
-      render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
+      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
     },

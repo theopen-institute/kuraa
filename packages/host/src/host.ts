@@ -1,5 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
+import type { ComponentClient } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -85,15 +86,11 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF). Clients must
-   * load the same ones. Default: `standardTypes` from @kuraa/formats.
+   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
+   * them on (0201: no host turns one off). Clients must load the same ones. Default: `standardTypes` from
+   * @kuraa/formats.
    */
   types?: FormatType[];
-  /**
-   * Which of those are on, by id (--format). Default: all. A file whose type is
-   * off opens as the next type that claims it (markdown files as Text files).
-   */
-  formats?: string[];
   /**
    * Running code chunks: the run components (engines and environments), which
    * engines are on, and where code runs (see runner.ts). Off by default.
@@ -109,8 +106,8 @@ export interface HostOptions {
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
   themes?: NamedTheme[];
-  /** Which of them are on here, by id (--feature, Settings › Host). Default: all. Each workspace turns them on for itself too. */
-  featuresOn?: string[];
+  /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
+  clients?: ComponentClient[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**
@@ -299,17 +296,15 @@ interface Unsaved {
 }
 
 export class Host {
-  /** The document types that are on. */
+  /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
-  /** Every document type this host has, on or off. */
+  /** Every document type this host has. */
   private readonly allTypes: DocumentType[];
-  /** Every shown type this host has (0198), on or off, and those on: nothing but the file list and the formats know them. */
-  private readonly allShown: ShownType[];
+  /** Every shown type this host has (0198): nothing but the file list and the formats know them. */
   readonly shown: ShownType[];
   /**
-   * The same, to merge by: merges read files with every type the host has,
-   * whether or not it is on here, so that turning a format off (--format) does
-   * not change how this device merges.
+   * The same, to merge by: merges read files with every type the host has, its features' companions too, whether or
+   * not a feature is on.
    */
   private readonly mergeTypes = new TypeRegistry();
   /** How this device merges, for other devices to compare (merging.ts). */
@@ -382,13 +377,9 @@ export class Host {
     } : {});
     const formats = options.types ?? standardTypes;
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
-    this.allShown = formats.filter(isShownType);
-    const known = formats.map((t) => t.id);
-    for (const id of options.formats ?? []) if (!known.includes(id)) throw new Error(`Unknown format "${id}". Known: ${known.join(', ')}.`);
-    const on = (t: FormatType) => !options.formats || options.formats.includes(t.id);
-    for (const t of this.allTypes) if (on(t)) this.registry.register(t);
-    this.shown = this.allShown.filter(on);
-    this.features = new HostFeatures(this.featurePort(), options.features, options.featuresOn);
+    this.shown = formats.filter(isShownType);
+    for (const t of this.allTypes) this.registry.register(t);
+    this.features = new HostFeatures(this.featurePort(), options.features);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
@@ -400,16 +391,20 @@ export class Host {
     this.options.log?.(msg);
   }
 
-  /** Every component, and whether it is on. Set by the host's options (flags); people using the app only see them. */
+  /**
+   * Every component, and what the host allows them (0201). Set by the host's options (flags, its operator's
+   * settings); people using the app only see them. Every format it has is on.
+   */
   async components() {
     const run = await this.runner.catalog();
     return {
       engines: run.engines,
       environments: run.environments,
       formats: [
-        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [], on: this.registry.get(t.id) === t })),
-        ...this.allShown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [], on: this.shown.includes(t) })),
+        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
+        ...this.shown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [] })),
       ],
+      allows: this.runner.allows,
     };
   }
 

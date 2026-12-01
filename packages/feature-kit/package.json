@@ -1,6 +1,7 @@
 {
   "name": "@kuraa/feature-kit",
-  "version": "0.1.0",
+  "version": "2.0.0",
+  "description": "The contract a Kuraa feature is written against: its host half, its client half, extension points, browser storage and themes.",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,8 +11,30 @@
     "./storage": "./src/storage.ts",
     "./theme": "./src/theme.ts"
   },
+  "files": ["dist"],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+      "./host": { "types": "./dist/host.d.ts", "import": "./dist/host.js" },
+      "./client": { "types": "./dist/client.d.ts", "import": "./dist/client.js" },
+      "./storage": { "types": "./dist/storage.d.ts", "import": "./dist/storage.js" },
+      "./theme": { "types": "./dist/theme.d.ts", "import": "./dist/theme.js" }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
+  },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/editor-kit": "workspace:*"
+  },
+  "peerDependencies": {
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9"
+  },
+  "devDependencies": {
+    "@kuraa/format-text": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

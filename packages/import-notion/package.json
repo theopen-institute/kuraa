@@ -14,6 +14,10 @@
     "@kuraa/links": "workspace:*",
     "fflate": "^0.8.3",
     "linkedom": "^0.18.15",
+    "papaparse": "^5.7.1",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/papaparse": "^5.5.2"
   }
 }

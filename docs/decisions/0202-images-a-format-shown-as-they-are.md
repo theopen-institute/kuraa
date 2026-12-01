@@ -1,4 +1,4 @@
-# 0200 · Images: a format shown as they are, added to a folder, opened from a document
+# 0202 · Images: a format shown as they are, added to a folder, opened from a document
 
 **Status: built** (stage 1: images shown and added). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
@@ -14,15 +14,15 @@ document type (text, rooms, merges). The owner: *"Yes, start."*
 ## What is decided
 
 **Images are a shown type**, `@kuraa/format-image` (`imageFile`, id `image`), in `standardTypes` after PDF and listed
-in Settings › Components › Document formats as **Images**, turned on and off as the others are. It claims files by
-name: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.avif`, the kinds every engine the app runs in draws (the
+in Settings › Components › Document formats as **Images**, a host having it as it has the others (0201). It claims
+files by name: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.avif`, the kinds every engine the app runs in draws (the
 desktop app's WebKit too); not HEIC or TIFF. Its `mediaType` is `image/*`: a shown type's media type may be a family
 now. The host knows it in the places 0198 says (the file list gives an image its type, unread; the formats; its bytes
 from `/api/raw`, with the type and the policy they already had). An image in the file list has its icon (a picture in a
 frame) and opens on a click, in a tab, as a PDF does.
 
 **An SVG stays Text's.** `.svg` is claimed by Text (as XML) and a document type wins a file. So an SVG still opens as
-its code, edited together and merged by lines; the image format shows one only where Text is off. Shown as a picture
+its code, edited together and merged by lines; the image format shows one only on a host that lacks Text. Shown as a picture
 it would lose both, and nothing in the app could change it. Whether an SVG should open as its picture with its code
 one step away is left open (below).
 

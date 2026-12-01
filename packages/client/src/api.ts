@@ -23,12 +23,23 @@ export interface RunInfo {
   /** Where this workspace's code runs, and whether that is available. */
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
 }
-/** Which components the host has and which are on: set by the host's flags, shown read-only. */
+/** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {
   engines: { id: string; label: string; description: string; on: boolean }[];
   /** Places code can run; the one in use is on. */
   environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string }[];
-  formats: { id: string; label: string; description: string; extensions: string[]; on: boolean }[];
+  /** Every format the host has, each on (0201). */
+  formats: { id: string; label: string; description: string; extensions: string[] }[];
+  /** What the host lets code do (0201): its operator's, shown to everyone using it. */
+  allows: HostAllows;
+}
+/** What a host lets code do (0201). */
+export interface HostAllows {
+  runCode: boolean;
+  environment: { label: string; sandboxed: boolean } | null;
+  network: boolean;
+  write: boolean;
+  installs: boolean;
 }
 export interface PackageInfo { name: string; version: string; source: 'workspace' | 'environment' }
 /** A tool (TeX, say): downloaded on request, kept once per computer (the host's tools.ts). */
@@ -345,7 +356,7 @@ export class HostApi {
     const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
     return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
-  /** Keep an image in a folder ('' the top) as a file of its own (0200); its path, and whether the same image was there already. */
+  /** Keep an image in a folder ('' the top) as a file of its own (0202); its path, and whether the same image was there already. */
   addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
     const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
     return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
@@ -587,8 +598,12 @@ export class HostApi {
   /** Search the workspace's text files, and open documents as they are now. */
   /** The themes the host's owner added (0196, step 4), for each person to choose from. */
   themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
+  /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
+  componentClients() { return this.json<{ clients: { id: string; url: string }[] }>('/api/component-clients').then((r) => r.clients); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
+  /** Features the workspace has on that this host lacks, by id (0201). */
+  missingFeatures() { return this.json<{ missing?: string[] }>('/api/features').then((r) => r.missing ?? []); }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */
   setFeature(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: { name: string; email: string; color: string }) {
     return this.json<FeatureStatus>(`/api/features/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ ...change, by }) });
@@ -676,9 +691,6 @@ export interface HubSettings {
   allowInstalls: boolean;
   renderWhereCodeRuns: boolean;
   dataDir: string | null;
-  formats: string[] | null;
-  /** Features on, by id (0082); null for all. */
-  features: string[] | null;
   saveSeconds: number | null;
   versionSeconds: number | null;
   workspaces: string | null;

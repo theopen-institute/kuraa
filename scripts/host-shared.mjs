@@ -1,0 +1,96 @@
+// What a shipped host carries beside its bundle for components' host halves (docs/decisions/0196-components-from-
+// elsewhere.md, step 6), for the desktop app's build (apps/tauri/scripts/stage.mjs) and the server's
+// (scripts/build-server.mjs):
+//
+//   shared/<module>.mjs   each module the host shares (packages/host/src/shared-modules.json), its own file, the
+//                         others left out of it, so that each is in one file only
+//   shared-hook.mjs       Node's resolve hook that gives each by its name (packages/host/src/shared-hook.mjs)
+//   <entry>.mjs           the entry: the hook registered, then the bundle, which leaves them out too (HOST_SHARED
+//                         its externals) and imports them by name, as components do: one copy of each
+import { build } from 'esbuild';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const HOST = join(ROOT, 'packages/host');
+
+/** CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect (as the hosts' bundles have). */
+export const NODE_BANNER = [
+  "import { createRequire as __kuraaRequire } from 'node:module';",
+  "import { fileURLToPath as __kuraaPath } from 'node:url';",
+  "import { dirname as __kuraaDir } from 'node:path';",
+  'const require = __kuraaRequire(import.meta.url);',
+  'const __filename = __kuraaPath(import.meta.url);',
+  'const __dirname = __kuraaDir(__filename);',
+].join('\n');
+
+/** The modules shared, by name. */
+export const HOST_SHARED = JSON.parse(readFileSync(join(HOST, 'src/shared-modules.json'), 'utf8')).modules;
+
+/** A shared module's file in shared/. */
+export const sharedFile = (name) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.mjs`;
+
+/** The source files that are themselves shared modules: imported from within their package, still the shared one. */
+const ENTRY_FILES = new Map([
+  [join(ROOT, 'packages/feature-kit/src/index.ts'), '@kuraa/feature-kit'],
+  [join(ROOT, 'packages/feature-kit/src/host.ts'), '@kuraa/feature-kit/host'],
+]);
+
+/**
+ * What a shared module re-exports of another (its source's `export * from`), said again at its top: esbuild keeps a
+ * re-export of a module it leaves out only there (deeper, it puts the names in an object at run time, out of reach of
+ * an `import { … }`).
+ */
+const REEXPORTS = { '@kuraa/feature-kit/host': ['@kuraa/feature-kit'] };
+
+/** Each shared module built as its own file in `<dir>/shared/`, every other shared one left out of it. */
+export async function buildHostShared(dir) {
+  const out = join(dir, 'shared');
+  mkdirSync(out, { recursive: true });
+  for (const name of HOST_SHARED) {
+    // Found from a package of the host's that depends on it (the host, or the contract that takes it in).
+    const pkg = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
+    const from = [HOST, join(ROOT, 'packages/feature-kit')].find((d) => existsSync(join(d, 'node_modules', pkg)));
+    if (!from) throw new Error(`The shared module ${name} is not found from the host's packages`);
+    await build({
+      stdin: { contents: [name, ...(REEXPORTS[name] ?? [])].map((n) => `export * from ${JSON.stringify(n)};\n`).join(''), resolveDir: from, sourcefile: `${name} (shared)`, loader: 'js' },
+      outfile: join(out, sharedFile(name)),
+      bundle: true,
+      platform: 'node',
+      target: 'node24',
+      format: 'esm',
+      logLevel: 'warning',
+      banner: { js: NODE_BANNER },
+      plugins: [{
+        name: 'host-shared',
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, async (args) => {
+            // Another shared module, by its name: the shared one. Its own (the entry's one import): built in.
+            if (HOST_SHARED.includes(args.path) && args.path !== name) return { path: args.path, external: true };
+            // One of a shared package's own files that is itself shared, imported from within it.
+            if (args.path.startsWith('.') && args.importer) {
+              const file = resolve(dirname(args.importer), args.path).replace(/\.js$/, '.ts');
+              const other = ENTRY_FILES.get(file);
+              if (other && other !== name) return { path: other, external: true };
+            }
+            return undefined;
+          });
+        },
+      }],
+    });
+  }
+}
+
+/** The entry that gives components the host's own shared modules, then runs the bundle (beside it, by its name). */
+export function writeHostEntry(dir, entry, bundle) {
+  copyFileSync(join(HOST, 'src/shared-hook.mjs'), join(dir, 'shared-hook.mjs'));
+  const map = Object.fromEntries(HOST_SHARED.map((n) => [n, `./shared/${sharedFile(n)}`]));
+  writeFileSync(join(dir, entry), `// The host's entry (docs/decisions/0196-components-from-elsewhere.md, step 6): the modules it shares with
+// components' host halves given by their names (shared-hook.mjs), to the bundle and to every component alike; then the bundle.
+import { register } from 'node:module';
+const shared = Object.fromEntries(Object.entries(${JSON.stringify(map)}).map(([name, file]) => [name, new URL(file, import.meta.url).href]));
+globalThis[Symbol.for('kuraa.sharedModules')] = true;
+register(new URL('./shared-hook.mjs', import.meta.url), { data: { shared } });
+await import(${JSON.stringify(`./${bundle}`)});
+`);
+}

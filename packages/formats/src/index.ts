@@ -1,5 +1,5 @@
 // The formats a standard host and client load: document types, and shown types
-// (files shown as they are: a PDF, 0198; an image, 0200). Host and client must
+// (files shown as they are: a PDF, 0198; an image, 0202). Host and client must
 // load the same implementations (a type's version is part of the room key), so
 // both take this list; a shell or host may pass its own instead.
 import type { FormatType } from '@kuraa/kernel';

@@ -1302,7 +1302,7 @@ let treeShown = 0;
 /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
 const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
 /**
- * Files dropped on the file list from the computer (0200): the images asked about as images pasted into a document
+ * Files dropped on the file list from the computer (0202): the images asked about as images pasted into a document
  * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
  * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
  * not an image is said, and left: Import brings in documents.
@@ -1692,7 +1692,7 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  // A document's own image too (0109, 0200), opened from the document: not in the list, but the host's.
+  // A document's own image too (0109, 0202), opened from the document: not in the list, but the host's.
   const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };

@@ -834,6 +834,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .settings-part > h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .pref-group { border: 0; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--border); display: grid; gap: 6px; min-width: 0; }
 .pref-group legend { font-weight: 600; padding: 0; margin-bottom: 4px; float: left; width: 100%; }
+/* What a host lets code do, to anyone but its owner (0201). */
+.host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
 .pref-check > input { margin: 3px 0 0; }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: 12.5px; }

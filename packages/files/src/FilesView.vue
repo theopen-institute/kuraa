@@ -359,7 +359,7 @@ onMounted(() => {
     // Dragged near the tree's top or bottom edge: it scrolls.
     autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
     attachRow(scroller.value!, () => ({ folder: '' })),
-    // Files from the computer (0200): into the folder they are over (a file's, the one it is in; else the top), the
+    // Files from the computer (0202): into the folder they are over (a file's, the one it is in; else the top), the
     // images among them asked about and added by the app.
     dropTargetForExternal({
       element: scroller.value!,

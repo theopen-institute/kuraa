@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An image of the workspace, shown (0200): fetched from the host, then drawn
+// An image of the workspace, shown (0202): fetched from the host, then drawn
 // whole in its pane (never made larger than its own size), or at its own size,
 // or zoomed (− +, ⌘ or Ctrl with the wheel, a pinch; the keys − + 0 1 while it
 // has the focus), on a checkerboard where it is see-through. Its size in pixels,

@@ -42,10 +42,10 @@ one). The Document Foundation publishes no binaries of it, so Kuraa builds its o
 
 ## Fetched when first needed
 
-LibreOffice is large (some 60 MB to download), and most people never open a Word document in Kuraa: it comes
+LibreOffice is large (some 50 MB to download), and most people never open a Word document in Kuraa: it comes
 as pandoc and Typst do (0135), when first needed, never with the app. It is listed with the tools (Settings ›
 Components › Tools) whether or not code runs here (it runs no one's code), downloaded and removed there, and
-offered where an office document is opened without it (*Download LibreOffice, about 60 MB*). Each file is
+offered where an office document is opened without it (*Download LibreOffice, about 50 MB*). Each file is
 checked against `sources.json` and kept once per computer in the cache, made whole under another name first.
 
 ## The engine: one interface, the host's first
@@ -62,11 +62,18 @@ long-polling. This needs nothing of the page (no cross-origin isolation), works 
 and for the web app against a server, and keeps LibreOffice where the files are. Every keystroke goes through
 the host, which costs nothing for the desktop app (the host is local) and some for a distant server.
 
-The worker runs LibreOffice's glue in its own context and calls LibreOfficeKit from its thread, as a client does on
-any platform, LibreOffice's main loop running on a thread of its own. That thread hands its file system calls to the
-worker's, the module's main thread; and Emscripten lets a main thread under Node block outright while it waits for
-a lock, which would never hand them back. So the worker's thread is said not to block (`can_block` false where the
-glue starts it): it waits in short turns, as a browser's main thread does, doing what is handed to it between them.
+The worker is the module's main thread: it holds the module's file system, which every one of LibreOffice's
+threads hands its file calls to, so it never waits for one of LibreOffice's locks. LibreOfficeKit runs on another
+thread, the one the module starts for `main` (the build runs main on a thread of its own), taken over before
+LibreOffice's main runs, as eze-paz's client does in a browser: LibreOfficeKit starts there and every call to it is
+made from there, a thread that may wait, as a client's is on any platform; LibreOffice's main loop runs on a thread
+LibreOfficeKit starts. (Started on the main thread instead, LibreOffice stops: it expects to start on a thread that
+may wait.) The worker writes what is opened into the module's files, reads what is saved, and passes the rest to
+that thread. Each thread loads the glue through a script the engine writes for its run, which readies what the glue
+looks for in Node (where it was loaded from, as a browser says it) and amends it in a few places it would not work
+there, each said where: the main thread said to wait as a browser's does, in short turns, doing what is handed to it
+between them, never blocking outright; the thread for `main` handed a port to the engine in its first message; and
+the channel for scripting LibreOffice from JavaScript, unused, not sent.
 
 **Later, in the page**, when there is a reason (typing too slow against a distant server, the web app
 offline): the same build, the same interface, the module in a worker of the page. That needs the whole app

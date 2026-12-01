@@ -15,13 +15,6 @@ name: LibreOffice
 
 on:
   workflow_dispatch:
-  # While the office component is built on its branch (removed before it is merged).
-  push:
-    branches: [worktree-office-documents]
-    paths:
-      - packages/office/build/**
-      - packages/office/src/sources.json
-      - .github/workflows/libreoffice.yml
 
 permissions:
   contents: read

@@ -2,15 +2,19 @@
 // whole host process, started when a document is first opened and stopped when the host stops. Every workspace's
 // documents are open in it, each by an id the engine gives. If LibreOffice stops (it ran out of memory, say), every
 // request waiting is refused with why, and the next open starts it again.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { TILE_PX, type OfficeDocumentInfo, type OfficeEngine, type OfficeInput, type TileRequest } from './protocol.js';
-import { WORKER } from './worker-script.js';
+import { threadScript, WORKER } from './worker-script.js';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 type Listener = (doc: number, view: number, type: number, payload: string) => void;
 
 export class HostOfficeEngine implements OfficeEngine {
   private worker: Worker | null = null;
+  private threadFile: string | null = null;
   private starting: Promise<void> | null = null;
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
@@ -25,7 +29,17 @@ export class HostOfficeEngine implements OfficeEngine {
     if (this.starting) return this.starting;
     const dir = this.o.dir();
     if (!dir) return Promise.reject(new Error('LibreOffice is not on this computer: download it first.'));
-    const worker = new Worker(WORKER, { eval: true, workerData: { dir, tilePx: TILE_PX } });
+    // What each of LibreOffice's threads loads, written for this run (it names where LibreOffice is).
+    let threadFile: string;
+    try {
+      const at = mkdtempSync(join(tmpdir(), 'kuraa-office-'));
+      threadFile = join(at, 'thread.cjs');
+      writeFileSync(threadFile, threadScript(dir, TILE_PX));
+    } catch (e) {
+      return Promise.reject(e as Error);
+    }
+    this.threadFile = threadFile;
+    const worker = new Worker(WORKER, { eval: true, workerData: { dir, threadFile } });
     this.worker = worker;
     worker.on('message', (m: { id?: number; ok?: boolean; value?: unknown; error?: string; event?: { doc: number; view: number; type: number; payload: string }; log?: string; fatal?: string }) => {
       if (m.log !== undefined) return this.o.log(m.log);
@@ -61,6 +75,7 @@ export class HostOfficeEngine implements OfficeEngine {
   private stopped(worker: Worker, why: string): void {
     if (this.worker !== worker) return;
     this.worker = null;
+    this.removeThreadFile();
     this.o.log(why);
     for (const p of this.pending.values()) p.reject(new Error(why));
     this.pending.clear();
@@ -83,7 +98,8 @@ export class HostOfficeEngine implements OfficeEngine {
   }
 
   async load(name: string, bytes: Uint8Array): Promise<{ doc: number; view: number; info: OfficeDocumentInfo }> {
-    const copy = bytes.slice();
+    // A copy of its own to hand over (a Buffer's slice is a view of a pool that cannot be).
+    const copy = new Uint8Array(bytes);
     return this.call('load', [name, copy], [copy.buffer as ArrayBuffer]);
   }
 
@@ -143,5 +159,12 @@ export class HostOfficeEngine implements OfficeEngine {
     for (const p of this.pending.values()) p.reject(new Error('LibreOffice was stopped.'));
     this.pending.clear();
     await worker.terminate();
+    this.removeThreadFile();
+  }
+
+  private removeThreadFile(): void {
+    if (!this.threadFile) return;
+    rmSync(dirname(this.threadFile), { recursive: true, force: true });
+    this.threadFile = null;
   }
 }

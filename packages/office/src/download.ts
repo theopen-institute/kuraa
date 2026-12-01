@@ -47,7 +47,7 @@ export function libreofficeDir(): string | null {
 /** Roughly how much is downloaded. */
 export function downloadBytes(): number {
   const listed = Object.values(pinned).reduce((n, f) => n + f.bytes, 0);
-  return listed || 60_000_000;
+  return listed || 50_000_000;
 }
 
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;

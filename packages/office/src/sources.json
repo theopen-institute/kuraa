@@ -6,6 +6,27 @@
     "commit": "861effc5289d539f15c4c18d1ba8579ffd78728b",
     "emscripten": "4.0.10",
     "release": "libreoffice-v26.8.3.1-kuraa",
-    "files": {}
+    "files": {
+      "soffice.js.br": {
+        "sha256": "764aae483f999c5b8ecd3dce2be4913142c392c8a83cd75070a43bf3e5bb5775",
+        "bytes": 112245,
+        "size": 755223
+      },
+      "soffice.wasm.br": {
+        "sha256": "d64b10c1a41b8a6a282036f893d41a2c379690cb1505db262dea114c0032e16e",
+        "bytes": 34424249,
+        "size": 154677013
+      },
+      "soffice.data.br": {
+        "sha256": "a62074f9706c878c171c37ffa7a49a3306245e9226684ab84204c15771dd0997",
+        "bytes": 15983997,
+        "size": 97392029
+      },
+      "soffice.data.js.metadata.br": {
+        "sha256": "91ecbc0f3db6b4df0f360b523a2800feca3921e31a093f7acde4f36d5a54b1c2",
+        "bytes": 19813,
+        "size": 213644
+      }
+    }
   }
 }

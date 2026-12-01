@@ -133,12 +133,15 @@ function openSent(path: string) {
 const bringing = ref<string | null>(null);
 const brought = ref<{ device: string; path: string } | null>(null);
 const bringFailed = ref<string | null>(null);
-async function bringIn(device: string, id: string) {
-  if (!devices?.take) return;
-  bringing.value = `${device}:${id}`;
+async function bringIn(device: string, id: string, link = false) {
+  if (!(link ? devices?.link : devices?.take)) return;
+  bringing.value = `${device}:${id}:${link ? 'link' : 'take'}`;
   bringFailed.value = null;
   try {
-    brought.value = { device, path: (await devices.take(device, id, '')).path };
+    const path = link ? (await devices!.link!(device, id, '')).path : (await devices!.take!(device, id, '')).path;
+    brought.value = { device, path };
+    // Linked: the view says so, by the notebook.
+    if (link) void look();
   } catch (e) {
     bringFailed.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -197,11 +200,14 @@ const pairNote = computed(() => {
 
         <details v-if="d.notebooks" class="devices-part" open>
           <summary>{{ S.notebooks }} <span v-if="d.notebooks.length" class="devices-count">{{ d.notebooks.length }}</span></summary>
+          <p v-if="d.notebooks.length && devices?.link" class="devices-note">{{ S.notebooksAbout(d.label) }}</p>
           <p v-if="!d.notebooks.length" class="devices-note" data-testid="devices-notebooks-none">{{ S.notebooksNone(d.label) }}</p>
           <ul v-else class="devices-list">
             <li v-for="n in d.notebooks" :key="n.id" class="devices-notebook" data-testid="devices-notebook">
               <span class="devices-row-name">{{ [...n.folder, n.name].join(' / ') }}</span>
-              <button type="button" :disabled="!!bringing" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}` ? S.bringing : S.bringIn }}</button>
+              <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}:take` ? S.bringing : S.bringIn }}</button>
+              <button v-if="n.linked" type="button" class="devices-linked" :title="S.linkedTitle(n.linked)" data-testid="devices-linked" @click="ctx.open(n.linked)">{{ S.linked }}</button>
+              <button v-else-if="devices?.link" type="button" :disabled="!!bringing" :title="S.linkTitle(d.label)" data-testid="devices-link" @click="bringIn(d.id, n.id, true)">{{ bringing === `${d.id}:${n.id}:link` ? S.linking : S.link }}</button>
             </li>
           </ul>
           <p v-if="brought?.device === d.id" class="devices-note" data-testid="devices-brought">
@@ -261,7 +267,9 @@ const pairNote = computed(() => {
 .devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .devices-row-sub { display: flex; gap: 6px; align-items: baseline; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .devices-badge { color: var(--accent); font-weight: 600; }
-.devices-notebook { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px; }
+.devices-notebook { display: flex; align-items: center; gap: 6px; padding: 2px 6px; }
+.devices-notebook .devices-row-name { flex: 1; min-width: 0; }
+.devices-linked { color: var(--accent); }
 .devices-notebook button { font-size: 12px; flex: none; }
 .devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .devices-link.inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }

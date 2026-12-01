@@ -7,7 +7,7 @@ import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { TypeRegistry, workspacePath } from '@kuraa/kernel';
-import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
+import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -33,6 +33,7 @@ import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PastVersion from './PastVersion.vue';
 import AccessBar from './AccessBar.vue';
+import LinkBar from './LinkBar.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PresentSign from './PresentSign.vue';
@@ -468,8 +469,12 @@ const navApp: NavigationApp = {
   files: () => shownFiles.value,
   folders: () => folderMarks.value,
   selected: () => path.value,
-  // A click in the file tree: in the active pane, as a preview (0178).
-  open: (p) => select(p, { preview: true }),
+  // A click in the file tree: in the active pane, as a preview (0178). A file the list does not have yet (just made
+  // by a view: a notebook brought in or linked, 0191): the list as the host has it first, so its type is known.
+  open: (p) => {
+    if (files.value.some((f) => f.path === p)) select(p, { preview: true });
+    else void refreshTree().then(() => select(p, { preview: true }));
+  },
   openConflicts: (p) => showConflicts(p),
   prefetch: (p, now) => prefetcher.prefetch(api.value, p, path.value, now),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
@@ -608,6 +613,37 @@ async function loadAccess(group: string) {
   }
 }
 const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
+/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none. */
+const outsideLinks = ref(new Map<string, OutsideLinkView | null>());
+const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
+async function loadOutsideLink(p: string) {
+  const asked = api.value;
+  try {
+    const l = await asked.outsideLink(p);
+    if (asked !== api.value) return;
+    const was = outsideLinks.value.get(linkKey(p));
+    if (JSON.stringify(was ?? null) !== JSON.stringify(l)) outsideLinks.value = new Map(outsideLinks.value).set(linkKey(p), l);
+  } catch {
+    // Not answered (offline, or a host from before 0191): what was known stands.
+  }
+}
+const loadAllLinks = () => {
+  for (const g of Object.keys(layout.value.groups)) {
+    const p = pathOf(g);
+    if (p) void loadOutsideLink(p);
+  }
+};
+const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
+/** What the banner above a linked document asks: kept in step now, here instead, or unlinked; the link asked again after. */
+async function linkAct(p: string, what: 'sync' | 'take-over' | 'unlink') {
+  try {
+    if (what === 'sync') await api.value.syncOutsideLinks();
+    else if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
+    else await api.value.unlinkOutside(p, person());
+  } finally {
+    await loadOutsideLink(p);
+  }
+}
 /**
  * Whether a pane's document is shown, not edited (0066). Until the host has said who may change
  * it, it is not to be typed in (0136: edits that would not be kept), unless nothing could say
@@ -616,6 +652,8 @@ const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void
 function readOnlyIn(group: string): boolean {
   const pane = paneOf(group);
   const p = pathOf(group);
+  // Linked to what is kept in step from there only (0191: a notebook): the source's, not typed in here.
+  if (p && linkOf(p)?.both === false) return true;
   if (pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}`) return pane.access.canWrite === false;
   if (!p || pane.accessKnown || drafts.value.has(p) || madeHere.value.has(p)) return false;
   return !(sharedKnown.value && !sharedWithDevices.value);
@@ -625,11 +663,22 @@ const readOnly = computed(() => readOnlyIn(layout.value.active));
 // Asked as each pane's file changes, and as the history moves.
 watch(() => L.groupOrder(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
   const before = new Set((was ?? '').split('\n'));
-  for (const line of now.split('\n')) if (!before.has(line)) void loadAccess(line.slice(0, line.indexOf(':')));
+  for (const line of now.split('\n')) {
+    if (before.has(line)) continue;
+    void loadAccess(line.slice(0, line.indexOf(':')));
+    const p = line.slice(line.indexOf(':') + 1);
+    if (p) void loadOutsideLink(p);
+  }
 }, { immediate: true });
-watch([historyKey, api], loadAllAccess);
+watch([historyKey, api], () => {
+  loadAllAccess();
+  loadAllLinks();
+});
 // Rules come from other devices too: asked again now and then.
-const accessTimer = setInterval(loadAllAccess, 10_000);
+const accessTimer = setInterval(() => {
+  loadAllAccess();
+  loadAllLinks();
+}, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
 
 /** Make the document read as the version shown (a past one, or an outside edit's copy), as this person's edit. */
@@ -2020,6 +2069,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 >⋯</button>
                 <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
                   <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
+                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" />
                   <Editor
                     :ref="editorRef(v.id)"
                     :key="`${api.baseUrl}|${v.path}|${v.type.id}`"

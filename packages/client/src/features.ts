@@ -394,7 +394,8 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
       host,
       onMessage: track(ctx.onMessage),
       onPageAlone: track(ctx.onPageAlone),
-      you: { ...ctx.you, onChanged: track(ctx.you.onChanged) },
+      // Its settings for you (0205, part 4): there in every context the core makes; passed over where a context has none.
+      ...(ctx.you ? { you: { ...ctx.you, onChanged: track(ctx.you.onChanged) } } : {}),
       ...(ctx.onFilesChange ? { onFilesChange: track(ctx.onFilesChange) } : {}),
       ...(ctx.onContributions ? { onContributions: track(ctx.onContributions) } : {}),
     },

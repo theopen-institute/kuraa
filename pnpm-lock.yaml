@@ -503,6 +503,18 @@ importers:
         specifier: 14.4.3
         version: 14.4.3
 
+  packages/devices:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/editor-kit:
     dependencies:
       prosemirror-model:
@@ -571,6 +583,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      pdfjs-dist:
+        specifier: ^6.5.438
+        version: 6.5.438
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -595,6 +610,9 @@ importers:
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -1000,9 +1018,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      pdfjs-dist:
-        specifier: ^6.5.438
-        version: 6.5.438
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

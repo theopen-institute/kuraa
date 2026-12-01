@@ -17,23 +17,28 @@
 // - Pages: one after another, a rule between.
 import { crdtKey } from 'rmapi-js';
 import { strokesOf, svgOf, type Stroke } from './ink.js';
+import type { NotebookBlock } from '@kuraa/run-kit';
 import type { RmScene as Scene } from './folder.js';
 
 /** The end of a text, as an anchor names it. */
 const END = '0:281474976710655';
 
+/** A paragraph's style, by the number the tablet keeps (any other: plain). */
+const STYLE: Record<number, Exclude<NotebookBlock, { kind: 'drawing' }>['style']> = {
+  1: 'plain', 2: 'heading', 3: 'bold', 4: 'bullet', 5: 'bullet2', 6: 'check', 7: 'checked', 10: 'numbered',
+};
 /** A paragraph as Markdown, by its style. */
-const STYLES: Record<number, (text: string, n: number) => string> = {
-  2: (t) => `# ${t}`,
-  3: (t) => `**${t}**`,
-  4: (t) => `- ${t}`,
-  5: (t) => `    - ${t}`,
-  6: (t) => `- [ ] ${t}`,
-  7: (t) => `- [x] ${t}`,
-  10: (t, n) => `${n}. ${t}`,
+const MARKDOWN: Record<string, (text: string, n: number) => string> = {
+  heading: (t) => `# ${t}`,
+  bold: (t) => `**${t}**`,
+  bullet: (t) => `- ${t}`,
+  bullet2: (t) => `    - ${t}`,
+  check: (t) => `- [ ] ${t}`,
+  checked: (t) => `- [x] ${t}`,
+  numbered: (t, n) => `${n}. ${t}`,
 };
 /** Styles whose paragraphs are items of a list: written one under another, with no blank line between. */
-const LISTED = new Set([4, 5, 6, 7, 10]);
+const LISTED = new Set(['bullet', 'bullet2', 'check', 'checked', 'numbered']);
 
 /** Typed text as Markdown reads it literally: its marks escaped, and a line's opening that would begin a block. */
 export function escaped(text: string): string {
@@ -47,6 +52,77 @@ export function escaped(text: string): string {
 /** One file of a notebook's drawings, its name in the document's own folder. */
 export interface NotebookFile { name: string; bytes: Uint8Array; type: string }
 
+/** A block, and a drawing's place among the page's (its name's `k`). */
+type Placed = Exclude<NotebookBlock, { kind: 'drawing' }> | (Extract<NotebookBlock, { kind: 'drawing' }> & { k: number });
+
+/** One page's blocks: its paragraphs in order, each followed by the drawings anchored in it; the rest of the ink after. */
+function pageBlocks(scene: Scene): Placed[] {
+  // Paragraphs, each with its style, and which paragraph each character is in.
+  const text = scene.text();
+  const paragraphs: { text: string; style: number; drawings: Placed[] }[] = [];
+  const paragraphOf = new Map<string, number>();
+  if (text) {
+    let current = '';
+    let startedBy = '0:0';
+    for (const item of text.items) {
+      if (typeof item.value !== 'string' || item.deletedLength) continue;
+      let k = 0;
+      for (const ch of item.value) {
+        const id = crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k });
+        paragraphOf.set(id, paragraphs.length);
+        if (ch === '\n') {
+          paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
+          current = '';
+          startedBy = id;
+        } else current += ch;
+        k += ch.length;
+      }
+    }
+    if (current) paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
+  }
+  // Drawings: each anchored group after its paragraph; the rest of the ink after the page's text.
+  const anchorOf = new Map<string, string>();
+  for (const b of scene.blocks) {
+    const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] } } };
+    if (n.type === 'treeNode' && n.nodeId && n.anchor) anchorOf.set(crdtKey(n.nodeId), crdtKey(n.anchor.id.value));
+  }
+  const groups = new Map<string, Stroke[]>();
+  for (const s of strokesOf(scene.blocks)) {
+    const key = s.anchored && s.group ? s.group : '';
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  const after: Placed[] = [];
+  // The page's width in a stroke's units, as its scene says (else a page's as most say it).
+  const pageWidth = scene.paperSize?.[0] ?? 1404;
+  let k = 0;
+  for (const [group, set] of groups) {
+    // As wide as it was on the page: its share of the page's width.
+    const xs = set.flatMap((st) => st.points.map((pt) => pt.x));
+    const share = Math.max(5, Math.min(100, Math.round(((Math.max(...xs) - Math.min(...xs)) / pageWidth) * 100)));
+    const drawing: Placed = { kind: 'drawing', svg: svgOf(set), share, k: ++k };
+    const anchor = group ? anchorOf.get(group) : undefined;
+    const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
+    if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(drawing);
+    else after.push(drawing);
+  }
+  // Numbered items counted from one in each list.
+  const out: Placed[] = [];
+  let number = 0;
+  for (const p of paragraphs) {
+    const style = STYLE[p.style] ?? 'plain';
+    const listed = LISTED.has(style) && p.text.trim() !== '';
+    number = style === 'numbered' && listed ? number + 1 : 0;
+    out.push({ kind: 'text', style, text: p.text, ...(style === 'numbered' && listed ? { number } : {}) });
+    out.push(...p.drawings);
+  }
+  return [...out, ...after];
+}
+
+/** A notebook's pages (in order; a page with no page file, none) as blocks: as the Devices view shows it. */
+export function notebookBlocks(pages: (Scene | null)[]): NotebookBlock[][] {
+  return pages.map((scene) => (scene ? pageBlocks(scene).map((b): NotebookBlock => (b.kind === 'drawing' ? { kind: b.kind, svg: b.svg, share: b.share } : b)) : []));
+}
+
 /**
  * A notebook's pages (in order, those with a page file) as Markdown and its drawings: each drawing named
  * `page-<n>-<k>.svg`, written in the Markdown as `filesDir` and its name.
@@ -56,71 +132,26 @@ export function notebookMarkdown(pages: (Scene | null)[], filesDir: string): { m
   const parts: string[] = [];
   pages.forEach((scene, i) => {
     if (!scene) return;
-    // Paragraphs, each with its style, and which paragraph each character is in.
-    const text = scene.text();
-    const paragraphs: { text: string; style: number; drawings: string[] }[] = [];
-    const paragraphOf = new Map<string, number>();
-    if (text) {
-      let current = '';
-      let startedBy = '0:0';
-      for (const item of text.items) {
-        if (typeof item.value !== 'string' || item.deletedLength) continue;
-        let k = 0;
-        for (const ch of item.value) {
-          const id = crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k });
-          paragraphOf.set(id, paragraphs.length);
-          if (ch === '\n') {
-            paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
-            current = '';
-            startedBy = id;
-          } else current += ch;
-          k += ch.length;
-        }
-      }
-      if (current) paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
-    }
-    // Drawings: each anchored group after its paragraph; the rest of the ink after the page's text.
-    const anchorOf = new Map<string, string>();
-    for (const b of scene.blocks) {
-      const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] } } };
-      if (n.type === 'treeNode' && n.nodeId && n.anchor) anchorOf.set(crdtKey(n.nodeId), crdtKey(n.anchor.id.value));
-    }
-    const strokes = strokesOf(scene.blocks);
-    const groups = new Map<string, Stroke[]>();
-    for (const s of strokes) {
-      const key = s.anchored && s.group ? s.group : '';
-      groups.set(key, [...(groups.get(key) ?? []), s]);
-    }
-    const after: string[] = [];
-    // The page's width in a stroke's units, as its scene says (else a page's as most say it).
-    const pageWidth = scene.paperSize?.[0] ?? 1404;
-    let k = 0;
-    for (const [group, set] of groups) {
-      const name = `page-${i + 1}-${++k}.svg`;
-      files.push({ name, bytes: new TextEncoder().encode(svgOf(set)), type: 'image/svg+xml' });
-      // As wide, in the document, as it was on the page (its share of the page's width), and not a figure: with no
-      // text of its own (a figure's caption), its title saying what it is.
-      const xs = set.flatMap((st) => st.points.map((pt) => pt.x));
-      const share = Math.max(5, Math.min(100, Math.round(((Math.max(...xs) - Math.min(...xs)) / pageWidth) * 100)));
-      const image = `![](<${filesDir}/${name}> "Handwriting"){width=${share}%}`;
-      const anchor = group ? anchorOf.get(group) : undefined;
-      const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
-      if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(image);
-      else after.push(image);
-    }
-    // Written out: a list's items one under another, numbered items counted from one in each list.
+    const blocks = pageBlocks(scene);
+    // Written out: a list's items one under another.
     let out = '';
-    let number = 0;
-    paragraphs.forEach((p, j) => {
-      const listed = LISTED.has(p.style) && p.text.trim() !== '';
-      number = p.style === 10 && listed ? number + 1 : 0;
-      const line = p.text.trim() === '' ? '' : (STYLES[p.style] ?? ((t: string) => t))(escaped(p.text), number);
-      const prev = paragraphs[j - 1];
-      const together = listed && prev && LISTED.has(prev.style) && prev.text.trim() !== '' && !prev.drawings.length;
+    const named: NotebookFile[] = [];
+    blocks.forEach((b, j) => {
+      if (b.kind === 'drawing') {
+        const name = `page-${i + 1}-${b.k}.svg`;
+        named.push({ name, bytes: new TextEncoder().encode(b.svg), type: 'image/svg+xml' });
+        // Not a figure: with no text of its own (a figure's caption), its title saying what it is.
+        out += `${out ? '\n\n' : ''}![](<${filesDir}/${name}> "Handwriting"){width=${b.share}%}`;
+        return;
+      }
+      const listed = LISTED.has(b.style) && b.text.trim() !== '';
+      const line = b.text.trim() === '' ? '' : (MARKDOWN[b.style] ?? ((t: string) => t))(escaped(b.text), b.number ?? 0);
+      const prev = blocks[j - 1];
+      const together = listed && prev?.kind === 'text' && LISTED.has(prev.style) && prev.text.trim() !== '';
       if (line) out += (out && !together ? '\n\n' : out ? '\n' : '') + line;
-      for (const d of p.drawings) out += `${out ? '\n\n' : ''}${d}`;
     });
-    for (const d of after) out += `${out ? '\n\n' : ''}${d}`;
+    // A page's files in the order they are named.
+    files.push(...named.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })));
     if (out) parts.push(out);
   });
   return { markdown: parts.length ? `${parts.join('\n\n---\n\n')}\n` : '', files };

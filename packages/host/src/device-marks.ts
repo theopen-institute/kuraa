@@ -20,7 +20,7 @@
 // about the page, and says what it was near. Ink the device keeps relative to
 // typed text (a page added on the tablet) is about the page it is on.
 import search from 'approx-string-match';
-import { readWorkspaceFile, type Device, type DeviceConnection, type DeviceHighlight, type DeviceInk, type SentItem } from '@kuraa/run-kit';
+import { readWorkspaceFile, type Device, type DeviceConnection, type DeviceHighlight, type DeviceInk, type MarkedPage, type SentItem } from '@kuraa/run-kit';
 import { originOf, personDevices, workspaceOrigin, type Origin } from './devices.js';
 import { pdfText, placeInk, type PdfPage } from './pdf-text.js';
 import type { Host } from './host.js';
@@ -200,7 +200,7 @@ const sentFiles = new Map<string, { origin: Promise<Origin | null>; text: () => 
 /** The most items' files kept in memory at once (the oldest let go first). */
 const SENT_FILES = 64;
 
-function sentFile(device: Device, connection: DeviceConnection, item: SentItem) {
+export function sentFile(device: Device, connection: DeviceConnection, item: SentItem) {
   const key = `${device.id}\0${item.id}`;
   let f = sentFiles.get(key);
   if (!f) {
@@ -212,6 +212,27 @@ function sentFile(device: Device, connection: DeviceConnection, item: SentItem) 
   }
   return f;
 }
+/**
+ * The marks on an item, by device, id and version: read once for each version (marking it makes another), and again
+ * once the device says it changed, or when asked afresh.
+ */
+const markedPages = new Map<string, Promise<MarkedPage[]>>();
+/** The most items' marks kept in memory at once (the oldest let go first). */
+const MARKED_PAGES = 256;
+
+/** The marks made on an item sent, read from the device once for each of its versions. */
+export function marksOfItem(device: Device, connection: DeviceConnection, item: SentItem, fresh = false): Promise<MarkedPage[]> {
+  const key = `${device.id}\0${item.id}\0${item.version}`;
+  let m = fresh ? undefined : markedPages.get(key);
+  if (!m) {
+    m = connection.marks!.marks(item);
+    markedPages.set(key, m);
+    m.catch(() => markedPages.delete(key));
+    if (markedPages.size > MARKED_PAGES) markedPages.delete(markedPages.keys().next().value!);
+  }
+  return m;
+}
+
 /** What each device has sent, listed at most this often (it lists the whole library), unless asked afresh. */
 const SENT_MS = 60_000;
 const listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
@@ -225,6 +246,7 @@ export function watchDevices(host: Host): () => void {
   const people = personDevices((m) => host.log(m));
   const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
     listed.delete(device.id);
+    for (const key of [...markedPages.keys()]) if (key.startsWith(`${device.id}\0`)) markedPages.delete(key);
     host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
   }));
   return () => {
@@ -232,7 +254,7 @@ export function watchDevices(host: Host): () => void {
   };
 }
 
-async function sentOf(device: Device, connection: DeviceConnection, fresh: boolean): Promise<SentItem[]> {
+export async function sentOf(device: Device, connection: DeviceConnection, fresh: boolean): Promise<SentItem[]> {
   const have = listed.get(device.id);
   if (have && !fresh && Date.now() - have.at < SENT_MS) return have.items;
   const items = connection.send!.sent();
@@ -242,7 +264,7 @@ async function sentOf(device: Device, connection: DeviceConnection, fresh: boole
 }
 
 /** Whether what was sent was made from this document: it, or a folder compiled that holds it. */
-const madeFrom = (origin: Origin, path: string) => origin.path === path || origin.path === '/' || (origin.path.endsWith('/') && path.startsWith(origin.path));
+export const madeFrom = (origin: Origin, path: string) => origin.path === path || origin.path === '/' || (origin.path.endsWith('/') && path.startsWith(origin.path));
 
 /**
  * The marks made on what was sent of a document from this workspace, on every device paired that gives them, each
@@ -270,7 +292,7 @@ export async function marksFor(host: Host, path: string, o: { fresh?: boolean } 
         const file = sentFile(device, connection, item);
         const from = await file.origin;
         if (!from || from.workspace !== workspace || !madeFrom(from, path)) continue;
-        for (const page of await connection.marks.marks(item)) {
+        for (const page of await marksOfItem(device, connection, item, !!o.fresh)) {
           const common = { device: { id: device.id, label: device.label }, sent: item.name, page: page.page === null ? null : page.page + 1 };
           for (const m of page.marks as (DeviceHighlight | DeviceInk)[]) {
             const id = `urn:kuraa:${device.id}:${item.id}:${m.id}`;

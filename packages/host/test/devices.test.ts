@@ -76,6 +76,24 @@ function testDevice(): Device {
             return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
           },
         },
+        // Its whole library, to browse: a folder of the person's with a PDF and a notebook in it, an EPUB at the top.
+        library: {
+          async list() {
+            return { own: 'kuraa', entries: [
+              { id: 'kuraa', name: 'Kuraa', parent: '', folder: true, modified: null },
+              { id: 'books', name: 'Books', parent: '', folder: true, modified: '2026-11-30T10:00:00.000Z' },
+              { id: 'lib-pdf', name: 'A book', parent: 'books', folder: false, modified: '2026-11-30T10:00:00.000Z' },
+              { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: null },
+              { id: 'lib-epub', name: 'A novel', parent: '', folder: false, modified: null },
+            ] };
+          },
+          async open(id) {
+            if (id === 'lib-pdf') return { name: 'A book', format: 'pdf', bytes: new TextEncoder().encode('%PDF-1.4\n%%EOF\n') };
+            if (id === 'lib-epub') return { name: 'A novel', format: 'epub', bytes: new Uint8Array([80, 75, 3, 4]) };
+            if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook', pages: [[{ kind: 'text', style: 'heading', text: 'Thursday' }, { kind: 'drawing', svg: INK, share: 40 }]] };
+            throw new Error('That document is no longer in your tablet’s library.');
+          },
+        },
         changes(fn) {
           subscriptions++;
           HEARING.add(fn);
@@ -270,6 +288,62 @@ describe('devices on a host', () => {
     // Both hosts stopped listening: the subscription let go.
     await running.close();
     expect(HEARING.size).toBe(0);
+  }, 30_000);
+
+  it('gives the Devices view an overview: what was sent from here with its marks, how many are not kept, the notebooks', async () => {
+    await start();
+    type Overview = { devices: { id: string; account: string | null; browse: boolean; sent: { id: string; name: string; path: string; highlights: number; drawings: number; notKept: number }[]; notebooks: { name: string }[] | null; problems: string[] }[] };
+    // Not paired (a test before may have left its pairing, closing its host first): the device by its name alone.
+    await api('/api/devices/pair?device=tablet', { method: 'DELETE' });
+    expect(((await (await api('/api/devices/overview')).json()) as Overview).devices).toEqual([{ id: 'tablet', label: 'Tablet', account: null, browse: false, sent: [], notebooks: null, problems: [] }]);
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
+    for (let i = 0; i < 100; i++) {
+      const info = await (await api('/api/renders?path=paper.md')).json() as { renders: { format: string; state: string }[] };
+      if (info.renders.find((x) => x.format === 'pdf')?.state === 'done') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
+    // Something sent from another workspace: not this one's to list.
+    SENT.push({ item: { id: `doc-${++serial}`, version: 'v1', name: 'Elsewhere', folder: [] }, file: await withOrigin((await PDFDocument.create().then(async (d) => (d.addPage(), d.save()))), { workspace: 'another', name: 'Another', path: 'x.md', commit: null, sent: new Date().toISOString() }) });
+    const head = git(dir, 'rev-parse', 'HEAD');
+    let got = (await (await api('/api/devices/overview?fresh=1')).json()) as Overview;
+    const tablet = got.devices[0]!;
+    expect(tablet).toMatchObject({ account: 'ana@example.org', browse: true, problems: [], notebooks: [{ name: 'Field Notebook' }] });
+    expect(tablet.sent.map((s) => [s.path, s.highlights, s.drawings, s.notKept])).toEqual([['paper.md', 2, 2, 4]]);
+    // One kept: an annotation of the document's names it.
+    const id = `urn:kuraa:tablet:${SENT[0]!.item.id}:p1:1`;
+    mkdirSync(join(dir, 'paper.md.annotations'));
+    writeFileSync(join(dir, 'paper.md.annotations', `@${'a'.repeat(64)}.jsonld`), JSON.stringify({ type: 'AnnotationPage', items: [{ id, type: 'Annotation' }] }));
+    got = (await (await api('/api/devices/overview')).json()) as Overview;
+    expect(got.devices[0]!.sent[0]!.notKept).toBe(3);
+    // Asking writes nothing to the workspace.
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+  }, 30_000);
+
+  it('lists a device’s whole library, and gives one document read now: a PDF or an EPUB as it is, a notebook as pages', async () => {
+    await start();
+    expect((await api('/api/devices/library?device=tablet')).status).toBe(422);
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    const listed = await (await api('/api/devices/library?device=tablet')).json() as { own: string; entries: { id: string; parent: string }[] };
+    expect(listed.own).toBe('kuraa');
+    expect(listed.entries.map((e) => e.id)).toEqual(['kuraa', 'books', 'lib-pdf', 'lib-nb', 'lib-epub']);
+    const pdf = await api('/api/devices/document?device=tablet&id=lib-pdf');
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(decodeURIComponent(pdf.headers.get('x-kuraa-name')!)).toBe('A book');
+    expect(new TextDecoder().decode(await pdf.arrayBuffer())).toBe('%PDF-1.4\n%%EOF\n');
+    const epub = await api('/api/devices/document?device=tablet&id=lib-epub');
+    expect(epub.headers.get('content-type')).toBe('application/epub+zip');
+    expect(epub.headers.get('content-disposition')).toMatch(/^attachment/);
+    const nb = await (await api('/api/devices/document?device=tablet&id=lib-nb')).json() as { format: string; pages: { kind: string }[][] };
+    expect(nb.format).toBe('notebook');
+    expect(nb.pages[0]!.map((b) => b.kind)).toEqual(['text', 'drawing']);
+    const gone = await api('/api/devices/document?device=tablet&id=nothing');
+    expect(gone.status).toBe(422);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in your tablet’s library/);
+    expect((await api('/api/devices/library?device=nothing')).status).toBe(404);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 
   it('brings a notebook in as a new document, its drawings in its own folder, in one commit, credited', async () => {

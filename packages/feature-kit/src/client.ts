@@ -733,6 +733,46 @@ export interface SentComment {
   replies: { by: string; text: string }[];
 }
 
+/** A device, as the Devices view shows it (0181). */
+export interface DeviceOverview {
+  id: string;
+  label: string;
+  /** Whose account the pairing reaches; null where it is not paired here. */
+  account: string | null;
+  /** Whether its whole library can be browsed. */
+  browse: boolean;
+  /** Documents sent to it from this workspace, the latest first. */
+  sent: {
+    id: string;
+    name: string;
+    folder: string[];
+    /** What it was made from: a document, or a folder compiled (ending in `/`, the top level `/`). */
+    path: string;
+    sent: string | null;
+    highlights: number;
+    drawings: number;
+    /** The marks on it not kept yet. */
+    notKept: number;
+  }[];
+  /** Notebooks in the Kuraa folder, to bring in; null where it brings in nothing. */
+  notebooks: { id: string; name: string; folder: string[] }[] | null;
+  /** What could not be read of it, in words. */
+  problems: string[];
+}
+
+/** A folder or a document of a device's library (0181, the Devices view). */
+export interface DeviceLibraryEntry { id: string; name: string; parent: string; folder: boolean; modified: string | null }
+
+/** A paragraph of a notebook in its style, or a drawing (an SVG of the component's making) and its share of the page's width. */
+export type DeviceNotebookBlock =
+  | { kind: 'text'; style: 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered'; text: string; number?: number }
+  | { kind: 'drawing'; svg: string; share: number };
+
+/** A document of a device's library, read to show. */
+export type DeviceDocument =
+  | { name: string; format: 'pdf' | 'epub'; blob: Blob }
+  | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][] };
+
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
   device: { id: string; label: string };
@@ -786,6 +826,19 @@ export interface DeviceService {
   captures?(): Promise<CaptureView[]>;
   /** One brought in as a new document in `folder` ('' for the top level): its path. Absent in a core from before it. */
   take?(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
+  /**
+   * Each device the host has, for the Devices view (0181): whose account it reaches here, the documents sent to it
+   * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now. Absent in a
+   * core from before it.
+   */
+  overview?(fresh?: boolean): Promise<DeviceOverview[]>;
+  /** Every folder and document on a device, to browse (0181, the Devices view). Absent in a core from before it. */
+  library?(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null }>;
+  /**
+   * One document of a device's library, read now to show (never into the workspace): a PDF or an EPUB as it is
+   * there, or a notebook's pages. Stopped by `signal`. Absent in a core from before it.
+   */
+  open?(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DeviceDocument>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. Absent in a core from before it. */
   onMarks?(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */

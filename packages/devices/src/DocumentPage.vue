@@ -1,0 +1,125 @@
+<script setup lang="ts">
+// A document of a device's library, in a tab of its own (0181, the Devices
+// view): read from the device as it is shown, never before and never into the
+// workspace. A PDF drawn by pdf.js (as a library item's is, 0185); a notebook's
+// pages, its typed text in its styles and its handwriting drawn; an EPUB, which
+// Kuraa does not show, saved as a copy where asked. Its tab closed while it
+// comes, the reading is stopped.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import type { DeviceDocument, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
+import PdfView from '@kuraa/feature-ui/PdfView.vue';
+import { S } from './strings.js';
+
+const props = defineProps<{ ctx: FeaturePageContext }>();
+
+/** What the view gave it: the device, the document, and what they are called. */
+interface Arg { device?: string; label?: string; id?: string; name?: string }
+const arg = (props.ctx.arg() ?? {}) as Arg;
+const label = arg.label ?? 'device';
+
+const devices: DeviceService | undefined = (() => {
+  try {
+    return props.ctx.host.devices;
+  } catch {
+    return undefined;
+  }
+})();
+
+const doc = shallowRef<DeviceDocument | null>(null);
+const failed = ref<string | null>(null);
+let stop: AbortController | null = null;
+
+async function read() {
+  if (!devices?.open || !arg.device || !arg.id) return void (failed.value = S.none);
+  failed.value = null;
+  stop = new AbortController();
+  const signal = stop.signal;
+  try {
+    const d = await devices.open(arg.device, arg.id, { signal });
+    if (!signal.aborted) doc.value = d;
+  } catch (e) {
+    if (!signal.aborted) failed.value = e instanceof Error ? e.message : String(e);
+  }
+}
+onMounted(read);
+let saved: string | null = null;
+onBeforeUnmount(() => {
+  stop?.abort();
+  if (saved) URL.revokeObjectURL(saved);
+});
+
+const pdf = computed(() => (doc.value?.format === 'pdf' ? doc.value.blob : null));
+
+function saveCopy() {
+  const d = doc.value;
+  if (!d || d.format === 'notebook') return;
+  if (saved) URL.revokeObjectURL(saved);
+  saved = URL.createObjectURL(d.blob);
+  const a = document.createElement('a');
+  a.href = saved;
+  a.download = `${d.name}.${d.format}`;
+  a.click();
+}
+
+/** A drawing, as an image of its own (an SVG of the component's making, shown as an image: nothing in it runs). */
+const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+</script>
+
+<template>
+  <div class="device-doc" data-testid="device-document">
+    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" />
+    <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
+      <p class="device-doc-title">{{ doc.name }}</p>
+      <p class="muted" data-testid="device-epub">{{ S.epub }}</p>
+      <button type="button" data-testid="device-save-copy" @click="saveCopy">{{ S.saveCopy }}</button>
+    </div>
+    <div v-else-if="doc?.format === 'notebook'" class="device-notebook" data-testid="device-notebook">
+      <header class="device-notebook-head">
+        <span class="device-doc-title">{{ doc.name }}</span>
+        <span class="muted">{{ S.notInWorkspace(label) }}</span>
+      </header>
+      <section v-for="(blocks, i) in doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
+        <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
+        <p v-if="!blocks.some((b) => b.kind === 'drawing' || b.text.trim())" class="muted">{{ S.blankPage }}</p>
+        <template v-for="(b, j) in blocks" :key="j">
+          <img v-if="b.kind === 'drawing'" class="device-notebook-drawing" :src="imageOf(b.svg)" :alt="S.handwriting" :title="S.handwriting" :style="{ width: `${b.share}%` }">
+          <h2 v-else-if="b.style === 'heading' && b.text.trim()" class="device-notebook-heading">{{ b.text }}</h2>
+          <p v-else-if="b.text.trim()" class="device-notebook-text" :class="`style-${b.style}`" :data-number="b.number">
+            <strong v-if="b.style === 'bold'">{{ b.text }}</strong>
+            <template v-else>{{ b.text }}</template>
+          </p>
+        </template>
+      </section>
+    </div>
+    <div v-else class="device-doc-coming">
+      <p class="device-doc-title">{{ arg.name }}</p>
+      <template v-if="failed">
+        <p class="device-doc-warn" role="alert">{{ S.readFailed(failed) }}</p>
+        <button type="button" data-testid="device-retry" @click="read">{{ S.tryAgain }}</button>
+      </template>
+      <p v-else class="muted" data-testid="device-reading">{{ S.reading(label) }}</p>
+    </div>
+  </div>
+</template>
+
+<style>
+.device-doc { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.device-doc > .pdf-view { flex: 1; }
+.device-doc-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
+.device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.device-doc-title { font-weight: 600; }
+.device-doc-warn { color: var(--warn, #b45309); }
+.device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--sunken, #e9e7e3); padding: 0 16px 24px; }
+.device-notebook-head { position: sticky; top: 0; display: flex; gap: 12px; align-items: baseline; margin: 0 -16px 16px; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--border); font-size: 12px; }
+.device-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: 24px 32px 32px; background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.device-notebook-n { margin: 0 0 12px; font-size: 11px; }
+.device-notebook-heading { font-size: 20px; margin: 0 0 10px; }
+.device-notebook-text { margin: 0 0 6px; line-height: 1.5; }
+.device-notebook-text.style-bullet, .device-notebook-text.style-bullet2, .device-notebook-text.style-check, .device-notebook-text.style-checked, .device-notebook-text.style-numbered { margin: 0 0 2px; padding-left: 22px; position: relative; }
+.device-notebook-text.style-bullet2 { margin-left: 22px; }
+.device-notebook-text.style-bullet::before, .device-notebook-text.style-bullet2::before { content: '•'; position: absolute; left: 6px; }
+.device-notebook-text.style-check::before { content: '☐'; position: absolute; left: 2px; }
+.device-notebook-text.style-checked::before { content: '☑'; position: absolute; left: 2px; }
+.device-notebook-text.style-numbered::before { content: attr(data-number) '.'; position: absolute; left: 0; }
+.device-notebook-drawing { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; }
+</style>

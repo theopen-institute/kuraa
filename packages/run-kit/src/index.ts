@@ -1093,11 +1093,48 @@ export interface DeviceCaptures {
   take(capture: Capture, filesDir: string): Promise<CaptureContent>;
 }
 
+/** An item of a device's whole library (0181, the Devices view): a folder or a document, never its content. */
+export interface LibraryEntry {
+  id: string;
+  name: string;
+  /** Its folder's id: '' at the top. */
+  parent: string;
+  folder: boolean;
+  /** When it last changed (ISO), where the device says. */
+  modified: string | null;
+}
+
+/**
+ * A paragraph of a notebook's typed text, in its style, or a drawing (its handwriting): as the Devices view shows a
+ * notebook, and bringing one in writes it. A numbered item has its number, counted from one in each list.
+ */
+export type NotebookBlock =
+  | { kind: 'text'; style: 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered'; text: string; number?: number }
+  /** An SVG of the component's own making (strokes' numbers alone), and its share of the page's width (percent). */
+  | { kind: 'drawing'; svg: string; share: number };
+
+/** A document of a device's library opened to read: a file as it is there, or a notebook's pages. */
+export type OpenedDocument =
+  | { name: string; format: 'pdf' | 'epub'; bytes: Uint8Array }
+  | { name: string; format: 'notebook'; pages: NotebookBlock[][] };
+
+/**
+ * The device's whole library, to browse (0181, the Devices view): listed, and a document read when it is opened,
+ * never otherwise. Nothing of it is written anywhere but the component's own place on this computer.
+ */
+export interface DeviceLibrary {
+  /** Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one. */
+  list(): Promise<{ entries: LibraryEntry[]; own: string | null }>;
+  /** A document, read now. Throws, in words, where it is gone or cannot be read. */
+  open(id: string): Promise<OpenedDocument>;
+}
+
 /** A device opened with a credential: the abilities it has. */
 export interface DeviceConnection {
   send?: DeviceSend;
   marks?: DeviceMarks;
   captures?: DeviceCaptures;
+  library?: DeviceLibrary;
   /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
   changes?(onChange: () => void): () => void;
   close(): void;

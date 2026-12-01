@@ -222,6 +222,53 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.captures!.take(ours, 'x')).rejects.toThrow(/not a notebook/);
   });
 
+  it('lists the whole library to browse, its trash left out, and opens a document anywhere only when asked, writing nothing', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const inBooks = await me.putPdf('A book', PDF, { parent: books.id });
+    const binned = await me.putPdf('Thrown away', PDF, { parent: 'trash' });
+    const old = await me.putFolder('Old', { parent: 'trash' });
+    const inOld = await me.putPdf('In a folder thrown away', PDF, { parent: old.id });
+    const c = await open();
+    const sent = await c.send!.send(PDF, 'pdf', 'Chapter 3', ['Field notes']);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books.id);
+    const written = cloud.requests.length;
+
+    const { entries, own } = await c.library!.list();
+    expect(own).toBe(top);
+    const by = (name: string) => entries.find((e) => e.name === name);
+    expect(by('Books')).toMatchObject({ folder: true, parent: '' });
+    expect(by('A book')).toMatchObject({ id: inBooks.id, folder: false, parent: books.id });
+    expect(by('Notebook 3')).toMatchObject({ folder: false, parent: books.id });
+    expect(by('Chapter 3')?.parent).toBe(by('Field notes')?.id);
+    expect(by('Field notes')?.parent).toBe(top);
+    // The trash, and what is in a folder in it, are not listed.
+    for (const gone of [binned.id, old.id, inOld.id]) expect(entries.some((e) => e.id === gone)).toBe(false);
+    // Listing reads no document's file.
+    expect(cloud.requests.slice(written).filter((r) => /\.(pdf|epub|rm)$/.test(r.file ?? ''))).toEqual([]);
+
+    // A PDF anywhere, as it is there; one Kuraa sent too.
+    const book = await c.library!.open(inBooks.id);
+    expect(book.format === 'pdf' && Buffer.from(book.bytes).equals(Buffer.from(PDF))).toBe(true);
+    expect((await c.library!.open(sent.id)).name).toBe('Chapter 3');
+    // A notebook, as blocks: its heading, its numbered items counted, its handwriting as drawings.
+    const nb = await c.library!.open(by('Notebook 3')!.id);
+    if (nb.format !== 'notebook') throw new Error('not a notebook');
+    const blocks = nb.pages[0]!;
+    expect(blocks.filter((b) => b.kind === 'text' && b.text).map((b) => (b.kind === 'text' ? [b.style, b.text, b.number ?? null] : null))).toEqual([
+      ['heading', 'One item', null], ['numbered', 'Item', 1], ['numbered', 'Another', 2], ['numbered', 'Third', 3],
+    ]);
+    const drawings = blocks.filter((b) => b.kind === 'drawing');
+    expect(drawings).toHaveLength(2);
+    for (const d of drawings) if (d.kind === 'drawing') expect(d.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    // Something in the trash, or gone, is not opened, in words.
+    await expect(c.library!.open(binned.id)).rejects.toThrow(/no longer in your reMarkable’s library/);
+    await expect(c.library!.open('nothing')).rejects.toThrow(/no longer in your reMarkable’s library/);
+    // Browsing writes nothing.
+    expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
+  });
+
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();
     cloud.stall = 1;

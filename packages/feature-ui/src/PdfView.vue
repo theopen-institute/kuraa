@@ -1,13 +1,23 @@
 <script setup lang="ts">
-// A PDF shown (decision 0178: an item's file, in its page), by pdf.js, Mozilla's
-// renderer: the same in every engine and in the desktop app, nothing of the
-// browser's own viewer. Read in pdf.js's worker (which evaluates nothing; its
+// A PDF shown, by pdf.js, Mozilla's renderer: the same in every engine and in
+// the desktop app, nothing of the browser's own viewer. Shared by components
+// (@kuraa/feature-ui/PdfView.vue): a reference library item's file (0178, 0185),
+// a document of a device's library (0181). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
 // over it, to select and copy. Zoom: out, in, and to the width.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { S } from './strings.js';
+
+/** What it says. */
+const S = {
+  pdfPages: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`,
+  loading: 'Loading…',
+  zoomOut: 'Smaller',
+  zoomIn: 'Larger',
+  fitWidth: 'Fit width',
+  pdfFailed: (why: string) => `The PDF could not be shown: ${why}`,
+};
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -114,7 +124,7 @@ const step = (by: number) => {
       <button type="button" :aria-label="S.zoomIn" @click="step(0.25)">+</button>
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
     </div>
-    <p v-if="failed" class="library-note warn" role="alert">{{ S.pdfFailed(failed) }}</p>
+    <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
     <div ref="box" class="pdf-pages" />
   </div>
 </template>
@@ -124,6 +134,7 @@ const step = (by: number) => {
 .pdf-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); font-size: 12px; }
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pdf-bar button { font-size: 12px; padding: 2px 8px; }
+.pdf-failed { margin: 0; padding: 8px 12px; color: var(--warn, #b45309); font-size: 12px; }
 .pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .pdf-page canvas { display: block; }

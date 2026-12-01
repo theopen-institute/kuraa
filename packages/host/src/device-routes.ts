@@ -15,6 +15,11 @@
 //                                each placed in its text as it is now; read from the devices, written nowhere
 //   GET    /api/devices/captures what can be brought in (step 5: notebooks in the Kuraa folder), by device
 //   POST   /api/devices/take     { device, id, folder, by }: one brought in as a new document there: its path
+//   GET    /api/devices/overview ?fresh=: each device, whose account it reaches, the documents sent to it from this
+//                                workspace with their marks (and how many are not kept), its notebooks to bring in
+//   GET    /api/devices/library  ?device=: every folder and document on it, to browse (names alone)
+//   GET    /api/devices/document ?device=&id=: one document of its library, read now to show: a PDF or an EPUB as
+//                                it is there (its type, never sniffed, nothing in it run), a notebook's pages as JSON
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { z } from 'zod';
@@ -23,6 +28,7 @@ import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { bringIn, capturesOf, personDevices, sendDocument } from './devices.js';
 import { marksFor } from './device-marks.js';
+import { libraryOf, openOn, overviewOf } from './device-library.js';
 
 const route = (method: Route['method'], path: string, handle: Route['handle']): Route => ({ method, path, handle });
 
@@ -127,6 +133,44 @@ export const deviceRoutes: Route[] = [
       if (e instanceof HttpError) throw e;
       throw new HttpError(422, (e as Error).message);
     }
+  }),
+
+  route('GET', '/api/devices/overview', async ({ host, res, q }) => {
+    personal(host);
+    send(res, 200, { devices: await overviewOf(host, { fresh: q.get('fresh') === '1' }) });
+  }),
+
+  route('GET', '/api/devices/library', async ({ host, res, q }) => {
+    personal(host);
+    const device = deviceOf(host, q.get('device'));
+    try {
+      send(res, 200, await libraryOf(host, device));
+    } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+  }),
+
+  route('GET', '/api/devices/document', async ({ host, res, q }) => {
+    personal(host);
+    const device = deviceOf(host, q.get('device'));
+    let doc;
+    try {
+      doc = await openOn(host, device, q.get('id') ?? '');
+    } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+    if (doc.format === 'notebook') return send(res, 200, doc);
+    // As the workspace's own files are given (`/api/raw`): its type, never sniffed, and nothing in it run.
+    res.writeHead(200, {
+      'content-type': doc.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+      'content-length': String(doc.bytes.length),
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      'x-kuraa-name': encodeURIComponent(doc.name),
+      ...(doc.format === 'epub' ? { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${doc.name}.epub`)}` } : {}),
+    });
+    res.end(Buffer.from(doc.bytes));
   }),
 
   route('GET', '/api/devices/marks', async ({ host, res, q }) => {

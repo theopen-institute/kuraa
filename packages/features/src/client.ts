@@ -20,6 +20,7 @@ import { subdocumentsClient } from '@kuraa/subdocuments/client';
 import { oneTextClient } from '@kuraa/onetext/client';
 import { libraryClient } from '@kuraa/library/client';
 import { linksClient } from '@kuraa/links/client';
+import { devicesClient } from '@kuraa/devices/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -41,4 +42,5 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   code: codeClient,
   library: libraryClient,
   links: linksClient,
+  devices: devicesClient,
 };

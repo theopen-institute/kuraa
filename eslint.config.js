@@ -71,7 +71,7 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/formats/src/**'],
+    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),

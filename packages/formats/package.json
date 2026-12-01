@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/format-image": "workspace:*",
     "@kuraa/format-pandoc": "workspace:*",
     "@kuraa/format-pdf": "workspace:*",
     "@kuraa/format-rmarkdown": "workspace:*",

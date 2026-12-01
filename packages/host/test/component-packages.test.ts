@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
 import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
+import { FORMAT_API_MINOR } from '@kuraa/editor-kit';
 import type { FormatType } from '@kuraa/kernel';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
@@ -41,8 +42,8 @@ describe('components named by package', () => {
     expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
     expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
     const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
-    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(/its format "acme\.other" was written for version 9\.0 of the format API; this host speaks version 1\.0\./);
-    await expect(loadComponents([{ apiVersion: 1, apiMinor: 99, type } as never])).rejects.toThrow(/version 1\.99 of the format API; this host speaks version 1\.0: it needs a newer Kuraa/);
+    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 1, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 1\\.99 of the format API; this host speaks version 1\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
     await expect(loadComponents([{ apiVersion: 1, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
     await expect(loadComponents([{ apiVersion: 1, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
     expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '1.0' } }, null)).toBeNull();

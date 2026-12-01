@@ -15,6 +15,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
+import { dropTargetForExternal } from '@atlaskit/pragmatic-drag-and-drop/adapter/drop-target-for-external';
+import { containsFiles } from '@atlaskit/pragmatic-drag-and-drop/utils/contains-files';
+import { getFiles } from '@atlaskit/pragmatic-drag-and-drop/utils/get-files';
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
@@ -356,8 +359,36 @@ onMounted(() => {
     // Dragged near the tree's top or bottom edge: it scrolls.
     autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
     attachRow(scroller.value!, () => ({ folder: '' })),
+    // Files from the computer (0209): into the folder they are over (a file's, the one it is in; else the top), the
+    // images among them asked about and added by the app.
+    dropTargetForExternal({
+      element: scroller.value!,
+      canDrop: containsFiles,
+      onDragEnter: ({ location }) => (over.value = externalFolder(location.current.input)),
+      onDrag: ({ location }) => {
+        const folder = externalFolder(location.current.input);
+        if (over.value !== folder) over.value = folder;
+      },
+      onDragLeave: () => (over.value = null),
+      onDrop: ({ source, location }) => {
+        const folder = externalFolder(location.current.input);
+        over.value = null;
+        const dropped = getFiles({ source });
+        if (!dropped.length) return;
+        if (folder) expand(folder);
+        void ctx.addFiles(folder, dropped);
+      },
+    }),
   );
 });
+
+/** The folder a drag from outside is over: a folder's row, the folder a file's row is in, or the top (''). */
+function externalFolder(input: Input): string {
+  const row = document.elementFromPoint(input.clientX, input.clientY)?.closest<HTMLElement>('li[data-path]');
+  if (!row || !scroller.value?.contains(row)) return '';
+  const p = row.dataset.path ?? '';
+  return row.classList.contains('tree-dir') ? p : folderOf(p);
+}
 onBeforeUnmount(() => stopDrag());
 
 /** A row dropped onto a document's: the first component that takes it (0146). */

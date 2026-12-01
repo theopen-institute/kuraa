@@ -62,6 +62,12 @@ long-polling. This needs nothing of the page (no cross-origin isolation), works 
 and for the web app against a server, and keeps LibreOffice where the files are. Every keystroke goes through
 the host, which costs nothing for the desktop app (the host is local) and some for a distant server.
 
+The worker runs LibreOffice's glue in its own context and calls LibreOfficeKit from its thread, as a client does on
+any platform, LibreOffice's main loop running on a thread of its own. That thread hands its file system calls to the
+worker's, the module's main thread; and Emscripten lets a main thread under Node block outright while it waits for
+a lock, which would never hand them back. So the worker's thread is said not to block (`can_block` false where the
+glue starts it): it waits in short turns, as a browser's main thread does, doing what is handed to it between them.
+
 **Later, in the page**, when there is a reason (typing too slow against a distant server, the web app
 offline): the same build, the same interface, the module in a worker of the page. That needs the whole app
 served cross-origin isolated (COOP/COEP), which changes how every cross-origin image and frame loads, so it is

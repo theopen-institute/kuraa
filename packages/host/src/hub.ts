@@ -30,7 +30,7 @@
 // one waits for it.
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -57,7 +57,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded } from './component-packages.js';
+import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -102,6 +102,12 @@ export interface HubOptions {
   componentsDir?: string;
   /** Started without components from elsewhere (0196, §7: --without-components): neither the folder's nor those named. */
   withoutComponents?: boolean;
+  /**
+   * Components an author is making (0196, step 11: --component-dev): each loaded as one named is, but one that fails
+   * listed rather than stopping the hub; and loaded again, every workspace opened again with it, when its built files
+   * change. The page loads its part again when it is loaded again itself.
+   */
+  componentsDev?: string[];
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
   /** For every workspace's host: formats, running code, timings, identity, logging. */
@@ -1537,7 +1543,58 @@ export class Hub {
   }
 
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
+  /** Components an author is making (0196, step 11), by folder: what each brought when it was last loaded. */
+  private dev = new Map<string, LoadedComponents>();
+  private devWatchers: FSWatcher[] = [];
+  private devLoads = 0;
+
+  /** Watch each component an author is making, and load it again (every workspace opened again) when its built files change. */
+  watchComponents(dev: Map<string, LoadedComponents>): void {
+    for (const [dir, loaded] of dev) {
+      this.dev.set(dir, loaded);
+      // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
+      let watched = [dir];
+      try {
+        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string } }).kuraa ?? {};
+        watched = [...new Set([m.host, m.client, m.theme].filter((f): f is string => !!f).map((f) => dirname(resolve(dir, f))))];
+      } catch { /* listed already, with why */ }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      for (const at of watched) {
+        try {
+          const w = watch(at, () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => void this.reloadComponent(dir).catch((e: Error) => this.log(`reloading ${dir} failed: ${e.message}`)), 300);
+          });
+          this.devWatchers.push(w);
+        } catch (e) {
+          this.log(`cannot watch ${at} for changes: ${(e as Error).message}`);
+        }
+      }
+      this.log(`watching the component in ${dir}: it is loaded again as its build changes`);
+    }
+  }
+
+  /** A component an author is making, loaded again: what it brought before taken out, what it brings now put in, every workspace opened again. */
+  reloadComponent(dir: string): Promise<void> {
+    return this.serial(async () => {
+      const before = this.dev.get(dir);
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads });
+      const hosts = this.o.hosts ?? {};
+      const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
+      this.o.hosts = withLoaded(
+        { ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), clients: less(hosts.clients, before?.clients), components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}) },
+        loaded,
+        [...less(hosts.run?.components, before?.run), ...loaded.run],
+      );
+      this.dev.set(dir, loaded);
+      const problem = loaded.components[0]?.problem;
+      this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
+      await this.reconfigure();
+    });
+  }
+
   async close(o: CloseOptions = {}): Promise<void> {
+    for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     const closed = new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
@@ -1579,10 +1636,18 @@ export { isLoopback };
 
 /** Start a hub on a folder of workspaces. */
 export async function startHub(options: HubOptions): Promise<RunningHub> {
-  // The components named by package (0196), loaded once for every workspace's host, so that the hub lists their features.
   // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
   const from = { folder: options.componentsDir, without: options.withoutComponents };
-  const hub = new Hub(options.hosts || options.componentsDir ? { ...options, hosts: await withComponents(options.hosts ?? {}, from) } : options);
+  let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;
+  // Those an author is making (step 11), each kept apart, so that it can be loaded again.
+  const dev = new Map<string, LoadedComponents>();
+  for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag' });
+    dev.set(resolve(dir), loaded);
+    hosts = withLoaded(hosts ?? {}, loaded, [...(hosts?.run?.components ?? []), ...loaded.run]);
+  }
+  const hub = new Hub(hosts ? { ...options, hosts } : options);
+  hub.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }
 

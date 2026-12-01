@@ -1,0 +1,44 @@
+{
+  "name": "@kuraa/component-test",
+  "version": "0.1.0",
+  "description": "Testing a Kuraa component without Kuraa's repository: a real host started with it, and a check of the package before it is added.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["dist", "assets"],
+  "bin": { "kuraa-component": "./dist/cli.js" },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs && node ../../scripts/contract-types.mjs component-test"
+  },
+  "dependencies": {
+    "sodium-native": "5.2.1",
+    "udx-native": "1.22.1"
+  },
+  "peerDependencies": {
+    "@kuraa/editor-kit": "^1.0.0",
+    "@kuraa/feature-kit": "^2.2.0",
+    "@kuraa/run-kit": "^1.2.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.5"
+  },
+  "devDependencies": {
+    "@kuraa/editor-kit": "workspace:*",
+    "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/host": "workspace:*",
+    "@kuraa/run-kit": "workspace:*",
+    "@types/semver": "7.8.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.5",
+    "semver": "7.8.6"
+  }
+}

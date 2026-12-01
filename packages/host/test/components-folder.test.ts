@@ -2,7 +2,7 @@
 // starts, one that fails listed rather than stopping it; added from a folder by the owner, for every workspace at once;
 // removed, in use until the hub starts again; none of them, nor those named, when started without components.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SettingsStore, startHub, type RunningHub } from '../src/index.js';
@@ -81,6 +81,26 @@ describe('the Components folder', () => {
     const removed = await call(h, '/hub/api/components/acme.sepia', { method: 'DELETE' });
     expect(((await removed.json()) as View).components).toEqual([expect.objectContaining({ id: 'acme.sepia', removed: true })]);
     expect(existsSync(join(folder, 'acme.sepia'))).toBe(false);
+  });
+
+  it('loads a component an author is making again as its build changes, every workspace with it (step 11)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-components-dev-'));
+    temps.push(base);
+    const making = join(base, 'cloud');
+    cpSync(fixture('acme-cloud'), making, { recursive: true });
+    const h = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(base, 'app', 'workspaces.json'), componentsDev: [making], hosts: { timings: FAST, features: [] } });
+    running.push(h);
+    const ws = (await h.hub.create('Notes')).id;
+    const by = { name: 'T', email: 't@example.org', color: '#000' };
+    expect((await call(h, `/w/${ws}/api/features/acme.cloud`, { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
+    const hello = async () => {
+      const r = await call(h, `/w/${ws}/api/features/acme.cloud/hello`);
+      return r.ok ? ((await r.json()) as { hello: string }).hello : `${r.status}`;
+    };
+    expect(await hello()).toBe('from a package');
+    // Its build changes: loaded again, the workspace opened again with it, still on.
+    writeFileSync(join(making, 'host.mjs'), readFileSync(join(making, 'host.mjs'), 'utf8').replace("'from a package'", "'from its next build'"));
+    await expect.poll(hello, { timeout: 15_000, interval: 200 }).toBe('from its next build');
   });
 
   it('loads none of them when started without components from elsewhere', async () => {

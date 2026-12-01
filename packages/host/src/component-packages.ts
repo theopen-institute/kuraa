@@ -218,13 +218,14 @@ async function themeFile(spec: string, dir: string, path: string): Promise<Theme
 }
 
 /** A package's host module, by its manifest: the module's default export (or the module), as a list. */
-async function hostModule(spec: string, dir: string, path: string): Promise<unknown[]> {
+async function hostModule(spec: string, dir: string, path: string, fresh?: number): Promise<unknown[]> {
   const file = inPackage(spec, dir, 'host', path);
   let mod: { default?: unknown };
   // What it imports of the contracts and ProseMirror by name: the host's own (host-shared.ts).
   shareWithComponents();
   try {
-    mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
+    // Fresh (an author's quick loop, 0196 step 11): imported again, as a module of its own, at an address of its own.
+    mod = (await import(`${pathToFileURL(file).href}${fresh ? `?fresh=${fresh}` : ''}`)) as { default?: unknown };
   } catch (e) {
     throw new Error(`Could not load the component ${spec}: ${(e as Error).message}`, { cause: e });
   }
@@ -260,7 +261,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
 const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], clients: [], formats: [], components: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
-async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, before: LoadedComponents, into: LoadedComponents, info: ComponentInfo): Promise<void> {
+async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, before: LoadedComponents, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
   const manifest = found.pkg.kuraa;
   const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
   const problem = manifestProblem(manifest, name);
@@ -277,11 +278,12 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
     if ([...before.clients, ...into.clients].some((c) => c.id === m.id)) throw new Error(`Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
-    into.clients.push({ id: m.id, version, dir: dirname(file), module: basename(file) });
+    // Fresh, at an address of its own, so the page does not keep the one before.
+    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file) });
     brings.add('client');
   }
   if (m.host) {
-    const items = await hostModule(entry, found.dir, m.host);
+    const items = await hostModule(entry, found.dir, m.host, fresh);
     const publisher = publisherOf(m.id);
     for (const item of items) {
       if (!isObject(item)) throw new Error(`The component ${entry} gives something that is not a component.`);
@@ -319,7 +321,7 @@ function take(item: unknown, from: string, out: LoadedComponents): ComponentInfo
  * nothing at all: named on the command line, it stops the host from starting, saying which and why; `tolerant` (the
  * Components folder, 0196 step 8), it is listed with why, and the rest go on.
  */
-export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from'] } = {}): Promise<LoadedComponents> {
+export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number } = {}): Promise<LoadedComponents> {
   const out = empty();
   for (const entry of entries) {
     if (typeof entry !== 'string') {
@@ -335,7 +337,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
     const info = infoOf(entry, found, o.from ?? 'flag');
     const one = empty();
     try {
-      await loadPackage(entry, found, out, one, info);
+      await loadPackage(entry, found, out, one, info, o.fresh);
     } catch (e) {
       if (!o.tolerant) throw e;
       info.problem = (e as Error).message;

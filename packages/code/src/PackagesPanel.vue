@@ -134,31 +134,31 @@ onMounted(() => field.value?.focus());
 <style>
 /* The Packages dialog: its own width, never taller than the window; the list scrolls. */
 .packages {
-  padding: 20px 22px; display: grid; gap: 12px;
+  padding: var(--sp-20) var(--sp-22); display: grid; gap: var(--sp-12);
   width: min(560px, 94vw); max-height: min(720px, 90vh);
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
 }
 .packages > * { min-width: 0; }
-.packages h2 { margin: 0 0 4px; font-size: 17px; }
-.packages-install { display: flex; gap: 8px; min-width: 0; }
-.packages-install input { flex: 1; min-width: 0; font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
-.packages-result { font-size: 13px; overflow-wrap: anywhere; }
+.packages h2 { margin: 0 0 4px; font-size: var(--fs-17); }
+.packages-install { display: flex; gap: var(--sp-8); min-width: 0; }
+.packages-install input { flex: 1; min-width: 0; font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
+.packages-result { font-size: var(--fs-13); overflow-wrap: anywhere; }
 .packages-result.warn { color: var(--warn); }
 .packages-result pre { font: 11px/1.4 var(--mono); max-height: 160px; overflow: auto; white-space: pre-wrap; }
 .packages-progress { font: 12px var(--mono); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.packages-list { min-height: 0; overflow: auto; border-top: 1px solid var(--border); padding-top: 8px; display: grid; gap: 10px; align-content: start; }
-.packages-list h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.packages-list p { margin: 0; font-size: 13px; }
-.packages-list table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-.packages-list td { padding: 4px 6px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.packages-list { min-height: 0; overflow: auto; border-top: 1px solid var(--border); padding-top: var(--sp-8); display: grid; gap: var(--sp-10); align-content: start; }
+.packages-list h3 { margin: 0 0 4px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.packages-list p { margin: 0; font-size: var(--fs-13); }
+.packages-list table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); table-layout: fixed; }
+.packages-list td { padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .packages-list td.pkg-version { width: 30%; }
 .packages-list td.pkg-action { width: 84px; text-align: right; }
-.packages-list summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-.packages-env-note { margin: 6px 0 !important; font-size: 12px !important; }
-.pkg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; }
+.packages-list summary { cursor: pointer; font-size: var(--fs-13); color: var(--muted); }
+.packages-env-note { margin: 6px 0 !important; font-size: var(--fs-12) !important; }
+.pkg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-12_5); }
 .pkg-name { font-family: var(--mono); }
 .pkg-version { font-family: var(--mono); color: var(--muted); }
-.packages-note { font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+.packages-note { font-size: var(--fs-12); margin: 0; overflow-wrap: anywhere; }
 
 /* The session's line in the document's menu: how it stands, coloured by its state. */
 .r-state { color: var(--muted); }

@@ -15,7 +15,7 @@
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
  */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 2;
+export const THEME_API_MINOR = 3;
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
@@ -37,16 +37,24 @@ export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px;
  * its line spacing, a multiple of the text's size; its width, in rem. Each between bounds it can be read in.
+ *
+ * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
+ * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
+ * the page's own scale of sizes (`--fs-…`, `--r-…`, `--sp-…`), within bounds where nothing is hidden or unreadable.
  */
 export const THEME_SIZES = {
   'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5 },
   'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05 },
   'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 },
+  'doc-headings': { unit: '', least: 0, most: 1.6, step: 0.05 },
+  'ui-text': { unit: '', least: 0.85, most: 1.4, step: 0.05 },
+  radius: { unit: '', least: 0, most: 2, step: 0.1 },
+  density: { unit: '', least: 0.75, most: 1.4, step: 0.05 },
 } as const;
 export type ThemeSize = keyof typeof THEME_SIZES;
 export type Sizes = Record<ThemeSize, number>;
 /** The app's own sizes (style.css). */
-export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-width': 46 };
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-width': 46, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
 
 /** A theme: its name for people, and the values it gives (the app's own for the rest). */
 export interface Theme {
@@ -56,7 +64,7 @@ export interface Theme {
   light?: Partial<Colours>;
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
-  /** @since 1.1 */
+  /** @since 1.1 (`doc-headings`, `ui-text`, `radius`, `density` @since 1.3) */
   sizes?: Partial<Sizes>;
   /** @since 1.2 */
   fontFiles?: FontFile[];

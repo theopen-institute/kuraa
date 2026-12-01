@@ -88,15 +88,15 @@ const byline = (authors: string[], year: string) => [authors.slice(0, 2).join(',
 </template>
 
 <style>
-.library-dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 16px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.2); }
+.library-dialog { border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); padding: var(--sp-16); box-shadow: 0 8px 30px rgb(0 0 0 / 0.2); }
 .library-dialog::backdrop { background: rgb(0 0 0 / 0.25); }
-.choose-reference { width: min(520px, 90vw); max-height: 70vh; display: flex; flex-direction: column; gap: 8px; }
-.choose-reference h3 { margin: 0; font-size: 15px; }
-.choose-reference h4 { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-.choose-reference p { margin: 0; font-size: 12px; }
+.choose-reference { width: min(520px, 90vw); max-height: 70vh; display: flex; flex-direction: column; gap: var(--sp-8); }
+.choose-reference h3 { margin: 0; font-size: var(--fs-15); }
+.choose-reference h4 { margin: 6px 0 0; font-size: var(--fs-12); color: var(--muted); }
+.choose-reference p { margin: 0; font-size: var(--fs-12); }
 .choose-reference input { width: 100%; box-sizing: border-box; }
 .choose-reference-list { list-style: none; margin: 0; padding: 0; overflow: auto; }
-.choose-reference-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.choose-reference-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; font-size: var(--fs-13); }
 .choose-reference-list button:hover, .choose-reference-list button:focus-visible { background: var(--accent-soft); }
 .choose-reference-title { font-weight: 600; }
 .choose-reference-actions { display: flex; justify-content: flex-end; }

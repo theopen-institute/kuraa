@@ -136,6 +136,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect.poll(() => token(page, '--doc-text')).toBe('20px');
     await expect(editor.getByTestId('theme-editor-size-doc-text')).toContainText('20 px');
 
+
     // Saved: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
     await editor.getByTestId('theme-editor-save').click();
     await expect(editor).toBeHidden();
@@ -151,8 +152,27 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect(accent).toHaveValue('#7a1f5c');
     await accent.fill('#225588');
     await expect.poll(() => token(page, '--accent')).toBe('#225588');
+    // Meanwhile, the interface's text, corners and spacing (0196, step 13): factors of the page's scale, every size following.
+    const probe = () => page.evaluate(() => {
+      const el = document.createElement('div');
+      el.style.cssText = 'font-size: var(--fs-12); border-radius: var(--r-6); padding: var(--sp-8)';
+      document.body.append(el);
+      const s = getComputedStyle(el);
+      const out = { text: s.fontSize, corner: s.borderTopLeftRadius, padding: s.paddingTop };
+      el.remove();
+      return out;
+    });
+    expect(await probe()).toEqual({ text: '12px', corner: '6px', padding: '8px' });
+    await editor.getByTestId('theme-editor-range-ui-text').fill('1.25');
+    await editor.getByTestId('theme-editor-range-radius').fill('0');
+    await editor.getByTestId('theme-editor-range-density').fill('1.25');
+    await expect.poll(probe).toEqual({ text: '15px', corner: '0px', padding: '10px' });
+    await expect(editor.getByTestId('theme-editor-size-radius')).toContainText('square');
+    await expect(editor.getByTestId('theme-editor-size-ui-text')).toContainText('125%');
     await editor.getByTestId('theme-editor-cancel').click();
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+    // Left without saving: every size as the theme chosen has it.
+    await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
 
     // Saved as a file: what Add a theme from a file… takes.
     await theme.getByTestId('theme-edit').click();

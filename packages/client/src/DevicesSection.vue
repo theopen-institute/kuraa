@@ -209,14 +209,14 @@ const noContact = (i: Info) =>
 
 <style scoped>
 .server-link .menu-facts { margin-top: 6px; }
-.member-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: 13px; }
+.member-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: var(--fs-13); }
 .member-row {
-  display: flex; align-items: center; gap: 6px; width: calc(100% + 16px); text-align: left; padding: 6px 8px; margin: 0 -8px;
-  box-sizing: border-box; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer;
+  display: flex; align-items: center; gap: var(--sp-6); width: calc(100% + 16px); text-align: left; padding: var(--sp-6) var(--sp-8); margin: 0 -8px;
+  box-sizing: border-box; border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer;
 }
 .member-row:hover, .member-row:focus-visible { background: var(--selected); }
 .member-row .device-state { white-space: nowrap; }
-.member-go { color: var(--muted); font-size: 16px; line-height: 1; }
-.removals-details summary { font-size: 13px; }
-.removals-body { display: grid; gap: 8px; margin: 8px 0 0 14px; color: var(--text); }
+.member-go { color: var(--muted); font-size: var(--fs-16); line-height: 1; }
+.removals-details summary { font-size: var(--fs-13); }
+.removals-body { display: grid; gap: var(--sp-8); margin: 8px 0 0 14px; color: var(--text); }
 </style>

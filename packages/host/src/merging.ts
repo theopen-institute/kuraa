@@ -104,7 +104,7 @@ const isFile = (mode: string) => mode === '100644' || mode === '100755';
 const isBinary = (b: Buffer) => b.subarray(0, 8000).includes(0) || !isUtf8(b);
 
 /** A name beside `path` for the other version: notes.conflict-9a41d7b.pdf. */
-function besideName(path: string, commit: string): string {
+export function besideName(path: string, commit: string): string {
   const slash = path.lastIndexOf('/');
   const dot = path.lastIndexOf('.');
   const short = commit.slice(0, 7);

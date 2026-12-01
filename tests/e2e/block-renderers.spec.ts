@@ -1,0 +1,112 @@
+// Blocks drawn by block renderers (decision 0196, step 12): a ```mermaid block drawn by Kuraa's own renderer, and a
+// ```shout one by a component's, from a package's client module; shown as their drawings, their code shown when
+// clicked; what cannot be drawn said, its code shown. What is drawn is sent to the host, which keeps it, and Preview
+// shows the drawings in place of the blocks.
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
+import { standardRunComponents } from '../../packages/run-components/src/index.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+import { openComponents } from './settings.js';
+
+const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
+const SHOUT = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-shout', import.meta.url));
+const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
+const DOC = [
+  '# Diagrams',
+  '',
+  '```mermaid',
+  'graph TD',
+  '  Start --> Finish',
+  '```',
+  '',
+  'Between the drawings.',
+  '',
+  '```shout',
+  'hello there',
+  '```',
+  '',
+  '```shout',
+  'fail',
+  '```',
+  '',
+].join('\n');
+
+test('blocks drawn by renderers: in the editor, kept by the host, and in Preview', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-blocks-'));
+  const app = join(base, 'app');
+  const hub: RunningHub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: STATIC,
+    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SHOUT] } },
+  });
+  const w = await hub.hub.create('Drawings');
+  writeFileSync(join(w.path, 'diagrams.md'), DOC);
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Drawings');
+    await page.getByTestId('file:diagrams.md').click();
+    const editor = page.getByTestId('editor');
+    const blocks = editor.locator('.code-node');
+    const mermaid = blocks.nth(0);
+    const shout = blocks.nth(1);
+    const failing = blocks.nth(2);
+
+    // Drawn, their code hidden: Mermaid's by Kuraa's own renderer, the shout by the component's.
+    await expect(mermaid.locator('.code-drawing svg')).toBeVisible({ timeout: 20_000 });
+    await expect(mermaid.locator('.code-drawing svg')).toContainText('Start');
+    await expect(mermaid.locator('.cm-editor')).toBeHidden();
+    await expect(shout.locator('.code-drawing svg')).toContainText('HELLO THERE');
+    await expect(shout.locator('.cm-editor')).toBeHidden();
+    // What cannot be drawn is said, its code shown.
+    await expect(failing.locator('.code-drawing')).toContainText('Nothing to shout.');
+    await expect(failing.locator('.cm-editor')).toBeVisible();
+
+    // Clicked, the code is shown to change; drawn again as it is.
+    await shout.locator('.code-drawing').click();
+    await expect(shout.locator('.cm-editor')).toBeVisible();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+    await page.keyboard.type(' again');
+    await expect(shout.locator('.code-drawing svg')).toContainText('HELLO THERE AGAIN');
+    // Left, the code is hidden again.
+    await editor.getByText('Between the drawings.').click();
+    await expect(shout.locator('.cm-editor')).toBeHidden();
+
+    // What was drawn is kept by the host, for renders: the Mermaid diagram and the shout as it is now.
+    const kept = join(w.path, '.git', 'kuraa', 'drawings');
+    await expect.poll(() => {
+      try {
+        return readdirSync(kept).filter((f) => f.endsWith('.svg')).length;
+      } catch {
+        return 0;
+      }
+    }, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+
+    // Preview: the drawings in place of the blocks; the one that cannot be drawn its text.
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-export').click();
+    const panel = page.getByTestId('preview-panel');
+    await expect(panel.getByTestId('render-status')).toContainText('Rendered to HTML.', { timeout: 60_000 });
+    const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
+    // Each an image, its data in the page.
+    const images = body.locator('img.kuraa-drawing');
+    await expect(images).toHaveCount(2);
+    const drawn = await images.evaluateAll((els) => els.map((e) => atob((e as HTMLImageElement).src.replace(/^data:image\/svg\+xml;base64,/, ''))));
+    expect(drawn.some((svg) => svg.includes('Start'))).toBe(true);
+    expect(drawn.some((svg) => svg.includes('HELLO THERE AGAIN'))).toBe(true);
+    await expect(body.locator('pre')).toContainText('fail');
+
+    // Settings › Components › Host lists them under Blocks: Kuraa's own and the component's.
+    await openComponents(page, 'blocks', 'host');
+    await expect(page.getByTestId('component:block:mermaid')).toContainText('```mermaid blocks');
+    await expect(page.getByTestId('component:block:acme.shout')).toContainText('Shout');
+  } finally {
+    await hub.close();
+  }
+});

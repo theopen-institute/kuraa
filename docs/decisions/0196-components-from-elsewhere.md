@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 9 and 11 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 9, 11 and 12 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -357,10 +357,10 @@ renderer, its version, the block's text and the scheme.
   block is shown and exported as its text, as now: nothing written is lost or hidden.
 - **Nothing is stored in the document**: the drawing is made from it, so nothing of it is merged.
 
-**Where it runs: settled when it is built.** A renderer that needs nothing of a page (Graphviz as
-WebAssembly, Vega making SVG) can run anywhere: in the page for the editor, on the host for exports.
-Mermaid, perhaps the most wanted, lays out its text by measuring it in a page, so it needs one. Two
-answers, not yet chosen:
+**Where it runs: the page draws, the host keeps** (the owner's choice, step 12). A renderer that needs
+nothing of a page (Graphviz as WebAssembly, Vega making SVG) could run anywhere: in the page for the
+editor, on the host for exports. Mermaid, perhaps the most wanted, lays out its text by measuring it in a
+page, so it needs one. Of the two answers, the first was chosen:
 
 - a renderer is a page's module alone. The page sends what it draws to the host, which keeps it, and a
   render uses what is kept; a block no page has drawn since it changed is exported as its text, saying
@@ -368,7 +368,8 @@ answers, not yet chosen:
 - or the host can draw without a person's page, in one of its own (the desktop app has a WebView; a
   server would need a browser). Exports then never wait for someone to have looked.
 
-Mermaid is the test: whichever is chosen must draw it.
+Mermaid is the test, and draws so. A host drawing for itself stays possible later, for renderers that
+need no page.
 
 **Trust.** A renderer that needs nothing of a page could be the first **sandboxed** kind (§0): given
 text, answering text, in a worker with no network (the page allows no workers now, `worker-src 'none'`;
@@ -380,9 +381,9 @@ field) draws from other documents, not from its text alone. It builds on the sha
 14), is drawn again as what it read changes, and a render records what it read. The first renderers
 draw from the block's text alone.
 
-**Quarto writes some of these as chunks** (` ```{mermaid} `, drawn when it renders). Whether a renderer
-claims those too, so that a Quarto document shows here as it renders there (0088), is settled with the
-first renderer.
+**Quarto writes some of these as chunks** (` ```{mermaid} `, drawn when it renders). A renderer claims
+those too, where no engine here runs the language, so that a Quarto document shows here as it renders
+there (0088). Settled with the first renderer (step 12).
 
 ## Steps
 
@@ -710,6 +711,55 @@ which waits for the contracts to be built.
   them, the template's sources copied out, built, checked and tested on the kit's own host by plain Node, with no
   TypeScript and nothing of the repository's.
 
+**Step 12: block renderers, and Mermaid's, the first** (§8).
+
+- **The contract**: `@kuraa/editor-kit`'s block contract 1.0 (`BLOCK_API_VERSION`, `BLOCK_API_MINOR`; a manifest
+  names it as `"contracts": { "block": "1.0" }`). `defineBlockRenderer({ id, label, version, languages, render })`
+  in a component's client module, beside its features and formats: `render(text, { scheme, tokens, width, id })`
+  answers `{ svg }` or `{ error }`. The theme's colours and fonts are given by their names in a theme; the drawing's
+  root takes the id given, and its styles and ids begin with it. A block's language is its fence's first word or
+  first class (`blockLanguage`); one written as a chunk (` ```{mermaid} `) is a renderer's only where no engine
+  here runs the language. Answers are SVG alone for now: HTML waits until a renderer needs it.
+- **What it draws is checked** (`@kuraa/editor-kit/drawing`, `checkDrawing`): read as XML (htmlparser2) and written
+  out again from what was read, so what is shown is what was checked. One `<svg>` of drawing's elements (no
+  script, no `foreignObject`: Typst and Word could not show its HTML either), no handlers, references only within it,
+  images only as data; its stylesheet (postcss) only rules beginning with its root's id, none reaching a sibling,
+  no at-rule but `@keyframes`, nothing fetched; its other ids renamed to begin with its root's, and what refers to
+  them. A drawing that breaks one is refused, saying which. The page checks before it shows, the host again before
+  it keeps. In the editor a drawing is clipped to its box (`contain: paint`).
+- **In the editor** (`blockDrawings.ts`, the code block's node view): a block a renderer claims is its drawing,
+  its code hidden until the block is clicked or moved into, and shown while it cannot be drawn, with what is wrong
+  where the drawing would be. Drawn again after a pause in typing, and as the theme or the system's scheme changes;
+  each drawing once for its text and theme while the page is open.
+- **Kept for renders** (`drawings.ts`): once typing pauses, the page draws the block again in Kuraa's own light
+  theme, the same for everyone, and sends it (`POST /api/drawings`); the host checks it and keeps it in
+  `.git/kuraa/drawings`, by the block's language and text alone, the latest sent kept, the 2000 used most lately.
+  Any page with the workspace's access may send one, as any may render: it is data, and its sender could have
+  written the block, or an image, as well.
+- **In renders**: the host finds the document's fenced blocks, and gives the renderer each one's drawing
+  (`RenderRequest.drawings`, run contract 1.3), copied into the render's scratch. pandoc.wasm puts each in place of
+  its block, an image whose data is in the page (so that its styles reach nothing else), in HTML, Word, PDF (Typst)
+  and EPUB; a chunk-written block (` ```{mermaid} `), which pandoc reads as no block, is read as one first. R
+  Markdown's pandoc does the same through a Lua filter (`drawingsLuaFilter`), except for a PDF made with LaTeX,
+  which takes no SVG. A block of a language drawn here with no drawing since it last changed is its text, the render
+  saying so (*"Open the document to draw it, then render it again."*).
+- **Mermaid's renderer** (`@kuraa/blocks-mermaid`, Kuraa's own, in the page): Mermaid 12 loaded the first time a
+  diagram is drawn, its labels SVG text (`htmlLabels: false`), its theme from the page's (`base`, the theme's
+  colours and font), its ids from the id given; its version Mermaid's. A component's renderer joins it from a
+  package's client module; one claiming a language another has is left out for it, said in the console.
+- **Settings › Components › Host › Blocks** lists the renderers the page has, with the blocks each draws (the
+  feature contract 2.7: `blocks` a component kind).
+- **Not yet**: turning a renderer off for a workspace, and a workspace's blocks drawn by a renderer this host lacks
+  listed as missing (0201, which divides Settings; now every renderer the page has draws); renderers drawing on the
+  host or in a worker, sandboxed (§8, *Trust*); blocks in a quote found for renders; R Markdown's ` ```{mermaid} `
+  chunks, which knitr runs before the filter sees them.
+- **The proof**: the contract and the check (`blocks.test.ts`: languages read, refusals of each kind, ids renamed,
+  escaping); the Lua filter with the computer's pandoc (`drawings-filter.test.ts`); a host keeping drawings and
+  refusing what is not one, and renders in each format with them, a chunk's too, and the note for a block not drawn
+  (`drawings.test.ts`); in the browser (`block-renderers.spec.ts`), a Mermaid diagram and a component's block drawn,
+  one that cannot be drawn said, the code shown on a click and drawn again as it is typed, the drawings kept by the
+  host, Preview showing them, Settings listing both.
+
 ## Answered by the owner
 
 - **Updates are by hand, for now.** A component in the Components folder stays at its version until
@@ -725,6 +775,9 @@ which waits for the contracts to be built.
   okay if components have more control. Some components need full access, and it's okay if users want
   to take that risk. Other components, like styles and themes, don't need that, and users can be more
   confident installing them."*
+- **Block renderers: the page draws, the host keeps** (step 12). Asked how exports and Preview get a diagram
+  that only a page can draw, the owner chose the page drawing each block and the host keeping it, a block no one
+  has drawn since it changed exported as its text, saying so: no browser on a server.
 - **The page shares Vue and `feature-ui` with components, as well as ProseMirror and Yjs.** *"Share both."*
   Components stay small and look like the app, as nearly every feature does now through `feature-ui`. The
   page's Vue major version becomes part of the client contract: a new major of Vue is a new major of the

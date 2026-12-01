@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-shout",
+  "version": "1.0.0",
+  "type": "module",
+  "kuraa": { "id": "acme.shout", "label": "Shout", "client": "./client.mjs", "contracts": { "block": "1.0" } }
+}

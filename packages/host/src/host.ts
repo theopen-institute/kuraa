@@ -22,6 +22,7 @@ import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { Drawings } from './drawings.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
@@ -350,6 +351,8 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
+  /** Blocks' drawings, sent by pages and kept for renders (0196, step 12: drawings.ts). */
+  drawings!: Drawings;
   private watcher: TreeWatcher | null = null;
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
@@ -481,9 +484,11 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
     });
+    this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
       stateDir: join(await this.git.gitDir(), 'kuraa'),
+      drawings: this.drawings,
       runner: this.runner,
       flush: (path) => this.writeForRender(path),
       madeFrom: (path) => this.madeFrom(path),

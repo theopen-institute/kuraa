@@ -413,8 +413,8 @@ export interface NavigationContext extends FeatureClientContext {
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
-/** The kinds of component Settings › Components has a tab for (0183). */
-export type ComponentKind = 'formats' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
+/** The kinds of component Settings › Components has a tab for (0183). `blocks`, block renderers (0196, step 12): @since 2.7 */
+export type ComponentKind = 'formats' | 'blocks' | 'features' | 'engines' | 'environments' | 'tools' | 'syncs' | 'references' | 'devices';
 
 /**
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of

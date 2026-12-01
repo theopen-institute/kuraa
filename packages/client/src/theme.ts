@@ -5,7 +5,7 @@
 // that runs or fetches. Shown by setting the page's tokens on the document (`--bg`, `--serif`…), for the scheme the
 // system is in now, again when it changes.
 import { browserStorage } from '@kuraa/feature-kit/storage';
-import { themeProblem, themeTokens, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { coloursOf, DEFAULT_FONTS, themeProblem, themeTokens, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
 export interface ThemeChoice {
@@ -70,17 +70,45 @@ export function chooseTheme(choice: ThemeChoice | null): void {
 let shown: Theme | null = null;
 let set: string[] = [];
 let watching = false;
+const listeners = new Set<() => void>();
+
+const isDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 
 function paint(): void {
   const root = document.documentElement;
   for (const name of set) root.style.removeProperty(name);
   set = [];
-  if (!shown) return;
-  const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
-  for (const [name, value] of Object.entries(themeTokens(shown, dark ? 'dark' : 'light'))) {
-    root.style.setProperty(name, value);
-    set.push(name);
+  if (shown) {
+    for (const [name, value] of Object.entries(themeTokens(shown, isDark() ? 'dark' : 'light'))) {
+      root.style.setProperty(name, value);
+      set.push(name);
+    }
   }
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * The scheme and the theme's colours and fonts the page shows now, by their names in a theme (for block renderers:
+ * 0196, step 12).
+ */
+export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: string]: string } } {
+  const scheme = isDark() ? 'dark' : 'light';
+  return { scheme, tokens: { ...coloursOf(shown ?? { label: '' }, scheme), ...DEFAULT_FONTS, ...(shown?.fonts ?? {}) } };
+}
+
+/** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */
+export function keptTheme(): { scheme: 'light'; tokens: { [name: string]: string } } {
+  return { scheme: 'light', tokens: { ...coloursOf({ label: '' }, 'light'), ...DEFAULT_FONTS } };
+}
+
+/** Told when the theme shown changes, or the system's scheme: returns how to stop. */
+export function onThemeShown(fn: () => void): () => void {
+  listeners.add(fn);
+  if (!watching && typeof matchMedia === 'function') {
+    watching = true;
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+  }
+  return () => listeners.delete(fn);
 }
 
 /** Show a theme (null: the app's own) on this page, following the system's light or dark as it changes. */

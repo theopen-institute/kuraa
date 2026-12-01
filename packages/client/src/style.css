@@ -290,6 +290,16 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .code-node-header { display: flex; align-items: center; gap: 2px; padding: 3px 8px; font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
 .code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
 .code-node .cm-editor { background: transparent; }
+/* A block drawn by a block renderer (0196, step 12): its drawing, its code shown only while it is being changed or cannot be drawn.
+   What is drawn is clipped to its box (contain: paint), whatever its styles say. */
+.code-node.drawn { background: transparent; border-color: transparent; }
+.code-node.drawn.editing, .code-node.drawn.draw-failed { background: var(--code-bg); border-color: var(--border); }
+.code-node.drawn:not(.editing):not(.draw-failed) > .code-node-header,
+.code-node.drawn:not(.editing):not(.draw-failed) > .cm-editor { display: none !important; }
+.code-drawing { contain: paint; overflow-x: auto; padding: 8px; cursor: pointer; text-align: center; }
+.code-node.editing .code-drawing { border-top: 1px solid var(--border); }
+.code-drawing > svg { max-width: 100%; height: auto; }
+.code-drawing > .out-error { text-align: left; margin: 0; cursor: text; }
 .code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
 .atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: 4px; padding: 0 0.3em; cursor: default; }
 

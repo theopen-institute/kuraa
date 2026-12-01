@@ -593,7 +593,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !props.readOnly,
-      nodeViews: nodeViewsFor(type, ctx, formatEditor, { runner }),
+      nodeViews: nodeViewsFor(type, ctx, formatEditor, { runner, keepDrawing: props.draft ? null : (d) => api.keepDrawing(d) }),
       attributes: layout
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
         : { class: 'prose', spellcheck: 'true', 'data-testid': 'editor' },

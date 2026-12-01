@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, NOTES } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
-const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
+const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];

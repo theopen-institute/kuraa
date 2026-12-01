@@ -26,6 +26,9 @@
 // but these.
 import type { FileIcon } from '@kuraa/kernel';
 
+/** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
+export type { FileIcon };
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** A file's icon as an element: thin strokes in the text's colour, no fill; without one, a small dot. */

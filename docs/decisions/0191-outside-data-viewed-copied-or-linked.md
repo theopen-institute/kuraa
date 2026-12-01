@@ -1,5 +1,7 @@
 # 0191 · Outside data: viewed there, copied, or linked
 
+*Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* the fields below are `kuraa-linked-by`, `kuraa-linked-by-id`, `kuraa-zotero-note` and `kuraa-<device>-notebook`; the names here are still read, and replaced whenever the link is written.
+
 > Interprets and narrows [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md)
 > (reMarkable). A link's header now names who linked it. Only that person's Kuraa keeps the link in
 > step. A notebook can be linked as well as brought in. Editing a Zotero note in place is off until the

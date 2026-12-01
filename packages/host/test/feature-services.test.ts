@@ -136,6 +136,31 @@ describe('services, edits and files, for features (0196, step 10)', () => {
   });
 });
 
+describe('the core’s services, as a feature opens', () => {
+  it('are there already: one that starts work as it opens (keeping links in step) has them then', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-open-'));
+    const seen: Record<string, boolean> = {};
+    const early = defineFeature({
+      id: 'early',
+      label: 'Early',
+      onByDefault: true,
+      uses: ['references', 'devices', 'linked-documents'],
+      open: (ctx) => {
+        for (const name of ['references', 'devices', 'linked-documents']) seen[name] = ctx.service(name) !== null;
+        return {};
+      },
+    });
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const host = await startHost({ dir, managePerson: true, features: [early], run: { engines: [], components: [] } });
+      await host.close();
+      expect(seen).toEqual({ references: true, devices: true, 'linked-documents': true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a feature’s services, as its definition says them', () => {
   it('are named under its own id, and what it uses are names', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-bad-'));

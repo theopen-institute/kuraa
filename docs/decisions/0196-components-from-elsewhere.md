@@ -1,6 +1,6 @@
 # 0196 · Components from elsewhere
 
-**Status: going ahead; steps 1 to 9, 11 and 12 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 to 12 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -712,7 +712,7 @@ which waits for the contracts to be built.
   TypeScript and nothing of the repository's.
 
 **Step 10: references and devices moved into their features** (being built, in parts; each part merged as it is
-done, nothing changing for people; part 1 built).
+done, nothing changing for people; all five built).
 
 - **Zotero and reMarkable stay host components** (the owner's choice, of two: *"Host components, as
   services"*). A reference source and a device are still the run contract's, added by the host's operator; their
@@ -737,6 +737,73 @@ done, nothing changing for people; part 1 built).
   bytes or a stream, sent with its type where it is one (else as bytes), `nosniff`, and the policy a rendered page
   has (`sandbox`), whatever it says. Tests: `feature-services.test.ts`. The page's side (a feature providing what
   others use there) comes with part 2, which first needs it.
+- **Part 2, built: citing, the bibliography, browsing and reading notes are the Library's.** The run contract 1.4:
+  `REFERENCES_SERVICE` (`references`), `ReferencesService` (the person's sources, their libraries switched on opened,
+  each brought up to date, what went wrong, why none can be searched) and `OpenedLibrary`; the core gives it
+  (`references-service.ts`) only where the host manages its person, as their key. The Library `uses` it and
+  `workspace.edit`, and has the routes the core had (`@kuraa/library`'s `references.ts`: `search`, `cite`,
+  `collections`, `items`, `item`, `file`, `cited`, `cited/update`, `notes`, `note`), citing's helpers with them
+  (`cite.ts`); the bibliography changed through `ctx.edit`, an item's file answered as a file (`download` for a
+  type the page does not show: the feature contract 2.12). The core keeps what is the person's: their key,
+  which libraries are on, bringing them up to date now (`/api/references`, `key`, `library`, `update`), and, until
+  part 3, making a note from a document and copying one in. The page's `references` service and the editor's @ ask
+  the Library's routes; a feature's host half may import run-kit,
+  for the services it defines (the lint rule says so). With the Library off for a workspace (it is on by default),
+  nothing is cited from libraries there: citing is the Library's now.
+- **Part 3, built: documents kept in step with notes are the Library's.** What the core did for them (`reference-
+  links.ts`, gone from it) is `@kuraa/library`'s `links.ts`: the links kept in step every minute and when a library
+  says it changed, a note's change merged into its document and the document's sent back, taking a link over from
+  another computer, unlinking, linking a note into the workspace or a document to a note, notes edited in place,
+  making a note from a document and copying one in. What it needed of the core, each declared:
+  - the feature contract 2.13: `FeatureSession.outsideLinks` (how a feature's linked documents stand, kept in step,
+    unlinked), which the banner's routes (`/api/outside-links`, the core's) ask of every feature in use, beside the
+    core's own kind (a device's notebooks, until part 4); `OutsideLinkView` the contract's; the core's
+    `linked-documents` service (`LINKED_DOCUMENTS_SERVICE`: the documents whose header names a link, each header read
+    again only when its file changes); `FileAt.commit` may be `HEAD` (a document as last committed);
+  - the `references` service's `editsOn` (whether the person lets Kuraa change a library's notes), `watch` (told as
+    a library changes, with their key, watched again as their keys change) and `kept` (a file beside the person's key,
+    never in a workspace: where the core kept what keeps a link in step, `references/links/`, and what was typed and
+    not yet sent, `references/drafts/`, so that both stay where they were);
+  - who linked a document (0191) the kernel's (`linked.ts`), for the Library, the device's notebooks and the banner.
+  The core keeps nothing of references but the person's: their key, which libraries are on, the service. A note's
+  images are added as any new file is, each checked to be the picture it says it is; a copied note's citations and the
+  note itself are now a commit each.
+- **Part 4, built: what is done with devices is the Devices feature's, the PDF tools staying the core's** (the
+  owner's choice, of three: *"Move it, PDF tools stay core"*). The plan had the feature take the comments drawn into
+  PDFs too; but making the PDF a document is sent as (where it came from written into it, comments drawn in with the
+  font the host carries) and reading a PDF's text (pdf.js, with its worker) are rendering, which the core does and
+  bundles, and which the Word comments of 0216 share. So:
+  - the run contract 1.4's `DEVICES_SERVICE` (`devices`) and `DevicesService`: the devices, the account each pairing
+    reaches, a device's connection and its changes, the PDF to send (`sendable`), where a PDF came from (`origin`,
+    `PdfOrigin`), the workspace as an origin names it, a PDF's text (`pdfText`, `PdfPage`) and where ink lies on it
+    (`placeInk`), and files kept beside the pairings (`kept`: where linked notebooks were kept in step, so they stay);
+    given only where the host manages its person;
+  - the Devices feature (`@kuraa/devices`: `index.ts`, `marks.ts`, `notebooks.ts`) has the routes the core had
+    (`send`, `marks`, `captures`, `take`, `link`, `overview`, `library`, `document`), places the marks made on what
+    was sent on the words (approx-string-match, the kernel's `readable`), lists each device's overview and library,
+    brings notebooks in, links them and keeps them in step (its session's `outsideLinks`); a device's changes heard
+    as it is first seen;
+  - the feature contract 2.13's `ctx.edit` takes a document's own files (`files`: a linked notebook's drawings made
+    again, those gone taken away, with its text, one commit);
+  - the core keeps the pairings (`/api/devices`, `pair`), the PDF tools (`devices.ts`, `device-comments.ts`,
+    `pdf-text.ts`, `devices-service.ts`), and telling open documents a device changed; `readable` is the kernel's
+    (the core's Word comments and the feature's marks); the banner's registry has no kind of its own left.
+  - **Found on the way**: the core made its services after its features opened, so a feature asking for one as it
+    opened (the Library keeping links in step, the Devices feature hearing a device) had none, and never started:
+    the services are made first now, and a test says so; the host has its devices only after, so the feature listens
+    to each as it is first seen.
+- **Part 5, built: the note link written for any library, and a second one.** A document's link to a note is
+  `kuraa-reference-note` (`@kuraa/library`'s `LINK_FIELD`), the note's address saying whose; `kuraa-zotero-note` (and,
+  before 0207, `zotero-note`) is read as it, indefinitely, and taken away where a link is written (linking, taking
+  over is not: nothing is renamed for its own sake, as 0207 has it). An older Kuraa does not know the new name: a
+  document linked by a newer one shows it no banner, and it does not keep it in step, which only the linker's
+  computer does anyway; nothing in the document is lost. The run contract's words for an account's name and an item's
+  citation key are any library's. **A second reference source** (`@kuraa/references-file`): a CSL JSON file on this
+  computer (what any reference manager exports), its path the "credential", one library, read only, no notes; with
+  Zotero's, both are searched, cited from into one bibliography, each entry saying where it came from, and listed as
+  cited (`references.test.ts`: two reference sources, side by side). It is built and tested, not among the sources
+  the app offers: whether people are offered it is the owner's to say. The page's words for notes still say Zotero
+  ("Link to a Zotero note…", "In Zotero"), as only Zotero's library has notes.
 - **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
   and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
   registry of linked documents (`outside-links`) a service the Library and Devices use; (4) devices: sending,

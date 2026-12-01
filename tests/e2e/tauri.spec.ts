@@ -569,7 +569,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
   const runOn = async (app: Launched) => {
     await openSettings(app);
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     const on = await app.waitFor<{ on: boolean }>(inPage(`const c = $t('pref-run'); return c ? { on: c.checked } : false;`));
     await pressEscape(app);
     return on.on;
@@ -581,7 +581,7 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     // Settings… (⌥⌘,) in the app's menu: the client's window, in the page.
     await app.menu('preferences');
     await click(app, 'settings-tab-components');
-    await click(app, 'kind:engines');
+    await click(app, 'tier:host');
     await app.waitFor(inPage(`const c = $t('pref-run'); if (!c) return false; if (c.checked) c.click(); return true;`));
     // The hub opens the workspaces again with them (writing and committing first), and the page reloads.
     await click(app, 'settings-close');

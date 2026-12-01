@@ -32,6 +32,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
+  features?: Record<string, Record<string, Json> | null>;
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

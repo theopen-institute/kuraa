@@ -967,6 +967,21 @@ export const S = {
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     kindsLabel: 'Kinds of component',
+    /** The tabs (0201, step 1b): who decides. */
+    tiersLabel: 'Who decides',
+    tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
+    tierAbout: {
+      host: 'What this host has, and what it lets code do: for everyone using it, in every workspace on it.',
+      workspace: 'What the open workspace uses: for everyone in it, wherever they open it.',
+      you: 'How it works for you alone.',
+    } as Record<'host' | 'workspace' | 'you', string>,
+    tierHostOwner: 'What this host has, and what it lets code do, for everyone using it and every workspace on it. Only you, its owner, change it.',
+    tierHostOther: 'What this host has, and what it lets code do, for everyone using it. Only whoever runs it changes it.',
+    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it. Saved in the workspace at once.`,
+    tierYou: 'How it works for you alone.',
+    tierEmpty: 'Nothing is decided here.',
+    /** A feature yours to show only once the workspace has it on. */
+    offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',

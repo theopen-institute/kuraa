@@ -1,8 +1,8 @@
 # 0201 · Settings: the host's, the workspace's and yours, overridden on a device
 
-**Status: going ahead; step 1 built** (*"start on step 1"*); step 2 built for your name, email and
-colour; step 1b designed; the rest waits for the
-components' review ([0196](0196-components-from-elsewhere.md)) to reach a pause: see [Steps](#steps). It
+**Status: going ahead; steps 1 and 1b built, and step 2 for the core's settings** (*"start on step 1"*;
+then, the components' review ([0196](0196-components-from-elsewhere.md)) paused, *"Check its status and
+continue"*); 1a waits for the branches open to land: see [Steps](#steps). It
 revises how Settings is sorted ([0064](0064-four-kinds-of-settings.md),
 [0169](0169-settings-say-whose-and-where.md)), the components' Host column
 ([0083](0083-host-components-by-kind.md), [0084](0084-components-under-host.md)), the one table of
@@ -224,9 +224,16 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
 1a. **The workspace process renamed in the code** (`Host`, `startHost`, `RunningHost`). It touches
    nearly every file and test of the host, so it waits for a time when few other branches are open,
    and changes nothing anyone sees.
-1b. **Components divided by who decides** (designed, above). Built once the components' review (0196)
-   reaches a pause, or before its step 8 (*Add from a folder…* in Components) if that comes first, so
-   the two shape the tab once and not twice.
+1b. **Components divided by who decides** (built). Three tabs, `tier:host`, `tier:workspace`,
+   `tier:you`, in place of a tab for each kind; in each, a section for each kind it decides about
+   (`components-<kind>` as before), each with at most one column: Host lists formats and features it
+   has with none, and has **Run R code**, **Where code runs** and the tools' **Download**/**Remove**;
+   Workspace turns features on (their settings for the workspace, and those it has on that this host
+   lacks) and has the syncs; You has formatting as you type, features shown or hidden (their settings for
+   you), reference libraries and devices. A feature off for the workspace says so in You, with a way to
+   Workspace. Opened at the highest tier this person decides at, or at the tier a place names (0183: a
+   feature's by its settings). *Components from elsewhere* (0196, step 8) shows beneath Host's tab alone.
+   The 0196 kinds stay subheadings shown where some component brings one.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
    storage, applied for every component's settings for you. *Built for your name, email and colour*
    (the owner: *"do what you can before that"*, the components' review about to pause), beneath each in
@@ -234,7 +241,8 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
    (`kuraa:you-here`), applied over yours, never sent, never filled into the store; off again, yours
    applies (or, where you have none yet, the value here becomes yours). Formatting as you type and the
    features you hid get theirs with Components' You column (1b); a component's own settings, with
-   `ctx.you` (0205, part 4).
+   `ctx.you` (0205, part 4). *Formatting as you type and the features you hid: built with 1b*, one
+   *Only on this device* for each, beneath its section's heading in You (each is one setting: the list).
 3. **You kept in step**, on a store of the person's: [0205](0205-your-settings-kept-in-step.md), a
    workspace of your own; its parts 1 and 2 built (the owner: *"go ahead with parts 1 and 2"*), ahead of
    the hold, as they touch no contract.

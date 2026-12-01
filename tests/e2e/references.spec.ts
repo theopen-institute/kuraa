@@ -541,7 +541,7 @@ test('the Library without a key, or with every library off, links to where that 
   await panel.getByTestId('references-on:lib/2').uncheck();
   await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('kind:references')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('tier:you')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');

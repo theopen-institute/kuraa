@@ -15,7 +15,19 @@ export interface Condition {
   to?: string;
   /** `-key:value`: the files it does not hold for. */
   not: boolean;
+  /**
+   * The component whose property it is, where another component adds it (0218: `code`, from annotations); for `has`,
+   * the component adding the property it asks after.
+   */
+  from?: string;
 }
+
+/** The kinds of value a property has, as suggestions offer them (0217) and other components say theirs are (0218). */
+export type PropertyKind = 'number' | 'date' | 'checkbox' | 'tags' | 'text';
+export const KINDS: readonly PropertyKind[] = ['number', 'date', 'checkbox', 'tags', 'text'];
+
+/** A key another component adds (0218): small letters, digits and dashes, from a letter (`code`, `comments`). */
+export const ADDED_KEY = /^[a-z][a-z0-9-]{0,40}$/;
 
 /** Properties from a file's history (0166, as a set's columns from it): when it was made and last changed, by whom, and everyone who changed it. */
 export const HISTORY = ['created', 'modified', 'created-by', 'modified-by', 'by'] as const;

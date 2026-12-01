@@ -241,6 +241,14 @@ export function featureStore(id: string, gitDir: () => Promise<string>): Feature
   };
 }
 
+/** A feature open for the workspace: its session, the bus it listens on, its context, and contributions made from it (contributeOpened). */
+interface OpenFeature {
+  session: FeatureSession;
+  bus: HookBus;
+  ctx: FeatureContext | null;
+  made: Map<(ctx: never) => unknown, unknown>;
+}
+
 export class HostFeatures {
   /** Every feature loaded, by id, on or off. */
   readonly loaded = new Map<string, HostFeature>();
@@ -249,7 +257,7 @@ export class HostFeatures {
   /** The companion suffixes .kuraa/companions.json records. */
   private recorded: string[] = [];
   /** Features open for the workspace, by id: each one's session, and what it listens to (told after things happen). */
-  private readonly open = new Map<string, { session: FeatureSession; bus: HookBus }>();
+  private readonly open = new Map<string, OpenFeature>();
   private closed = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
@@ -744,9 +752,10 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: HostFeature): void {
-    const entry = { session: {} as FeatureSession, bus: new HookBus() };
+    const entry: OpenFeature = { session: {} as FeatureSession, bus: new HookBus(), ctx: null, made: new Map() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     const ctx = this.contextFor(f, () => entry.bus);
+    entry.ctx = ctx;
     this.open.set(f.id, entry);
     try {
       const made = f.open?.(ctx) as unknown;
@@ -765,7 +774,7 @@ export class HostFeatures {
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
-  private failedToOpen(id: string, entry: { session: FeatureSession; bus: HookBus }, e: unknown): void {
+  private failedToOpen(id: string, entry: OpenFeature, e: unknown): void {
     this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
     if (this.open.get(id) !== entry) return;
     entry.bus = new HookBus();
@@ -934,8 +943,14 @@ export class HostFeatures {
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
       // Its own points' contributions, from the features on (0146), each guarded.
+      // One made from its component's own context (contributeOpened): once for as long as that is open here.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {
         this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
+      }, (from, make) => {
+        const o = this.open.get(from);
+        if (!o?.ctx) return undefined;
+        if (!o.made.has(make)) o.made.set(make, make(o.ctx as never));
+        return o.made.get(make);
       }),
       onContributions: (fn) => {
         const set = this.contributionListeners.get(f.id) ?? new Set();

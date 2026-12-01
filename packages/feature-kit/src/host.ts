@@ -70,7 +70,11 @@ export interface HostFeature {
    * `ctx.contributions(point)`.
    */
   provides?: ExtensionPoint[];
-  /** What it brings to other components' host points (0146): `contribute(point, …)`. Used only while both are on. */
+  /**
+   * What it brings to other components' host points (0146): `contribute(point, …)`, or, where what it gives reads the
+   * workspace as it does, `contributeOpened(point, (ctx) => …)`, made from its context for each workspace it is open
+   * for (0218, @since 2.12). Used only while both are on.
+   */
   contributes?: Contribution[];
   /**
    * The services it uses (0196 §5, step 10), by name: the core's (`workspace.edit`: `ctx.edit`; `references` and

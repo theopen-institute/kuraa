@@ -189,3 +189,58 @@ test('search suggests keys and the values in use, taken from the keyboard or by 
   await expect(panel.getByTestId(`search-file:${b}`)).toBeVisible();
   await expect(panel.getByTestId('search-suggestions')).toHaveCount(0);
 });
+
+test('search saves a search under a name, offers it while nothing is typed, and shows it as a list (0220)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const key = `mood${id}`;
+  const path = (n: string) => `runs/saved-${n}-${id}.md`;
+  for (const [n, mood] of [['a', 'calm'], ['b', 'stormy'], ['c', 'calm']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: path(n), content: `---\ntitle: Saved ${n} ${id}\n${key}: ${mood}\n---\n\nGulls${id} cry.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${path('a')}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+  const query = `gulls${id} ${key}:calm`;
+  await input.fill(query);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+
+  // Saved under a name: said so.
+  await panel.getByTestId('search-save').click();
+  const name = panel.getByTestId('search-save-name');
+  await expect(name).toBeFocused();
+  await name.fill(`Calm ${id}`);
+  await name.press('Enter');
+  await expect(panel.getByTestId('search-saved-as')).toHaveText(`Saved as “Calm ${id}”`);
+
+  // Nothing typed: offered first; chosen, its query in the field and searched for.
+  await input.fill('');
+  const item = panel.getByTestId(`search-saved:Calm ${id}`);
+  await expect(item).toBeVisible();
+  await item.getByTestId('search-saved-run').click();
+  await expect(input).toHaveValue(query);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 2 files, the best first.');
+
+  // As a list: every file found, its value for the condition, sorted by a heading; a row opens its file.
+  await input.fill('');
+  await item.hover();
+  await item.getByTestId('search-saved-list').click();
+  const list = page.getByTestId('saved-page');
+  await expect(list.getByTestId('saved-name')).toHaveText(`Calm ${id}`);
+  const rows = list.locator('[data-testid^="saved-row:"]');
+  await expect(rows).toHaveCount(2);
+  await expect(list.getByTestId(`saved-row:${path('a')}`).getByTestId(`saved-value:${key}`)).toHaveText('calm');
+  await list.getByTestId('saved-sort:title').click();
+  await expect(rows.first()).toHaveAttribute('data-testid', `saved-row:${path('a')}`);
+  await list.getByTestId('saved-sort:title').click();
+  await expect(rows.first()).toHaveAttribute('data-testid', `saved-row:${path('c')}`);
+  await list.getByTestId(`saved-row:${path('a')}`).getByTestId('saved-open').click();
+  await expect(page.getByTestId('editor')).toContainText(`Gulls${id} cry.`);
+
+  // Taken away.
+  await expect(item).toBeVisible();
+  await item.hover();
+  await item.getByTestId('search-saved-remove').click();
+  await expect(item).toHaveCount(0);
+});

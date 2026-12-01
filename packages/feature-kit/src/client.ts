@@ -755,7 +755,8 @@ export interface DeviceOverview {
     notKept: number;
   }[];
   /** Notebooks in the Kuraa folder, to bring in; null where it brings in nothing. */
-  notebooks: { id: string; name: string; folder: string[] }[] | null;
+  /** Each with the document linked to it in this workspace (0190), if one is. */
+  notebooks: { id: string; name: string; folder: string[]; linked?: string | null }[] | null;
   /** What could not be read of it, in words. */
   problems: string[];
 }
@@ -826,6 +827,11 @@ export interface DeviceService {
   captures?(): Promise<CaptureView[]>;
   /** One brought in as a new document in `folder` ('' for the top level): its path. Absent in a core from before it. */
   take?(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
+  /**
+   * One brought in as a document linked to it (0190), kept in step from the device and read only in Kuraa: its path
+   * (the one linked to it already, if there is one). Absent in a core from before it.
+   */
+  link?(device: string, id: string, folder: string): Promise<{ path: string; already?: boolean }>;
   /**
    * Each device the host has, for the Devices view (0181): whose account it reaches here, the documents sent to it
    * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now. Absent in a

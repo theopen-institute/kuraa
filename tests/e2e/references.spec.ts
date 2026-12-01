@@ -192,6 +192,8 @@ test('a key added and its libraries switched under Components, and @ citing from
   // Every library it reaches on, its copy made on this computer.
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
+  // Editing a library's notes from Kuraa: off until the person says (0190); only where the key may write notes.
+  await expect(panel.getByTestId('references-edits:lib/1')).not.toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items on this computer');
   await page.getByTestId('subpanel-back').click();
@@ -370,6 +372,12 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`zotero-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
+  // Said above it (0190): what it is linked to, both ways, by whom.
+  const banner = page.getByTestId('outside-link');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to a note in Refs (My Library)');
+  await expect(banner.getByTestId('outside-link-way')).toContainText('Kept in step both ways');
+  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(banner.getByTestId('outside-link-sync')).toBeVisible();
   await openNote();
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
@@ -399,6 +407,8 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
 test('a note edited in place, in a window over the page: what is typed reaches Zotero, nothing in the workspace (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  // Editing My Library's notes from Kuraa switched on (0190).
+  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
   const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('sidebar-view:library:library').click();

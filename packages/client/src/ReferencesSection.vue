@@ -129,6 +129,17 @@ function state(l: YourReferenceLibrary): string {
               <span class="device-who">{{ l.name }}</span>
             </label>
             <span class="device-state">{{ state(l) }}</span>
+            <!-- Writing to the library from Kuraa's own views: only where the person says (0190). -->
+            <label v-if="l.on && l.write && l.notes" class="pref-check references-edits">
+              <input
+                type="checkbox"
+                :checked="!!l.edits"
+                :disabled="!!busy"
+                :data-testid="`references-edits:${l.id}`"
+                @change="act(s.id, 'edits', () => api.setReferenceEdits(s.id, l.id, ($event.target as HTMLInputElement).checked))"
+              >
+              <span>{{ S.references.edits(s.label) }}</span>
+            </label>
             <ErrorBanner v-if="l.on && l.copy?.problem" :error="l.copy.problem" inline />
           </li>
         </ul>

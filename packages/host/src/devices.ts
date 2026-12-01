@@ -187,7 +187,7 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** A name a device can hold: no folder separators or control characters, not too long. */
-const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
+export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
 
 /**
  * Send a document's latest PDF to a device: into `<workspace name>/` in the device's own place, named by its title
@@ -230,9 +230,11 @@ export async function capturesOf(host: Host): Promise<(Capture & { device: { id:
 /**
  * Bring a capture in as a new document in `folder` (the top level: ''), titled by its name, its drawings in the
  * document's own folder (0109), one commit, credited: the person chose to (what a device holds stays with it
- * otherwise). Its path.
+ * otherwise). A copy, the workspace's own from then; or, with `link` (0190), linked to the capture: its header names
+ * the capture and who linked it (`link`'s fields), and it is kept in step from the device (device-links.ts). Its path,
+ * and the capture brought in.
  */
-export async function bringIn(host: Host, device: Device, id: string, folder: string, by: PresenceUser | null): Promise<{ path: string; files: number }> {
+export async function bringIn(host: Host, device: Device, id: string, folder: string, by: PresenceUser | null, link?: Record<string, string>): Promise<{ path: string; files: number; capture: Capture }> {
   const connection = await personDevices((m) => host.log(m)).connection(device);
   if (!connection) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
   if (!connection.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
@@ -244,17 +246,18 @@ export async function bringIn(host: Host, device: Device, id: string, folder: st
   const own = `${path}.files`;
   const name = path.slice(path.lastIndexOf('/') + 1);
   const content = await connection.captures.take(capture, `${name}.files`);
-  const header = `---\ntitle: ${JSON.stringify(title)}\n---\n\n`;
+  const fields = Object.entries(link ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
+  const header = `---\ntitle: ${JSON.stringify(title)}\n${fields}---\n\n`;
   const files: { path: string; abs: string; data: string | Uint8Array }[] = [
     { path, abs: host.resolvePath(path), data: header + content.markdown },
     ...content.files.map((f) => ({ path: `${own}/${f.name}`, abs: host.resolvePath(`${own}/${f.name}`), data: f.bytes })),
   ];
-  const message = `Bring in ${title} from ${device.label}`;
+  const message = `${link ? 'Link' : 'Bring in'} ${title} from ${device.label}`;
   const coAuthors = by && by.email ? [by] : [];
   const space = host.peers ? await host.peers.spaceForNew(path) : null;
   await host.serial(async () => {
     await host.requireWritable();
     return host.makeFiles(files, () => (space ? host.commitIntoSpace(space, files.map((f) => f.path), message, coAuthors) : host.commitPaths(files.map((f) => f.path), message, coAuthors)));
   });
-  return { path, files: content.files.length };
+  return { path, files: content.files.length, capture };
 }

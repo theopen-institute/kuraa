@@ -17,6 +17,7 @@ import { readWorkspaceFile, type Device, type OpenedDocument } from '@kuraa/run-
 import { companionFolder } from '@kuraa/feature-kit';
 import { personDevices, workspaceOrigin } from './devices.js';
 import { marksOfItem, sentFile, sentOf } from './device-marks.js';
+import { notebookLinks } from './device-links.js';
 import type { Host } from './host.js';
 
 /** The folder beside a document where its annotations are (the annotations feature's, 0082). */
@@ -108,7 +109,8 @@ export async function overviewOf(host: Host, o: { fresh?: boolean } = {}): Promi
     }
     if (c.captures) {
       try {
-        view.notebooks = (await c.captures.list()).map(({ id, name, folder }) => ({ id, name, folder }));
+        const linked = await notebookLinks(host);
+        view.notebooks = (await c.captures.list()).map(({ id, name, folder }) => ({ id, name, folder, linked: linked.get(`${device.id}:${id}`) ?? null }));
       } catch (e) {
         view.problems.push((e as Error).message);
       }

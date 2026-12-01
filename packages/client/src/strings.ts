@@ -607,6 +607,25 @@ export const S = {
     dismiss: 'OK',
   },
 
+  // A document linked to something outside the workspace (0190): the banner above it.
+  outsideLink: {
+    to: (what: 'note' | 'notebook', source: string, name: string | null) =>
+      what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,
+    both: (source: string) => `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`,
+    from: (source: string) => `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`,
+    byYou: 'You linked it.',
+    by: (name: string) => `${name} linked it.`,
+    inStep: (date: string) => `In step, ${date}.`,
+    waiting: 'Not kept in step yet.',
+    sync: 'Sync now',
+    syncing: 'Syncing…',
+    takeOver: 'Keep in step here',
+    unlink: 'Unlink…',
+    unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
+    unlinkYes: 'Unlink',
+    cancel: 'Cancel',
+  },
+
   permissions: {
     menu: 'Permissions…',
     title: (name: string) => `Permissions for ${name}`,
@@ -740,6 +759,7 @@ export const S = {
     connectedAs: (name: string) => `Added: the key of ${name}.`,
     libraries: 'Searched when you type @',
     librariesAbout: 'What you cite is copied into the document’s bibliography (references.json, unless its header names another), so anyone renders it, with or without your library.',
+    edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
     cannotRead: 'your key cannot read it',
     removeKey: 'Remove key',

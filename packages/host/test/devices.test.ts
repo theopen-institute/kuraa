@@ -28,6 +28,9 @@ let subscriptions = 0;
 let serial = 0;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let cacheSeen: string | null = null;
+/** The notebook in the Kuraa folder, as the tablet has it now: changed by a test to see a linked document follow it. */
+const NOTEBOOK = { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 };
+const notebookNow = () => ({ id: 'nb-1', version: NOTEBOOK.version, name: NOTEBOOK.name, folder: [] as string[] });
 
 function testDevice(): Device {
   return {
@@ -71,9 +74,13 @@ function testDevice(): Device {
         },
         // A notebook in the Kuraa folder, to bring in.
         captures: {
-          async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
+          async list() { return NOTEBOOK.listed ? [notebookNow()] : []; },
           async take(_capture, filesDir) {
-            return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
+            const pages = Array.from({ length: NOTEBOOK.drawings }, (_, i) => `page-${i + 1}-1.svg`);
+            return {
+              markdown: `# ${NOTEBOOK.heading}\n\n1. The bridge\n2. The school\n\n${pages.map((n) => `![Handwriting](<${filesDir}/${n}>)\n`).join('\n')}`,
+              files: pages.map((name) => ({ name, bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' })),
+            };
           },
         },
         // Its whole library, to browse: a folder of the person's with a PDF and a notebook in it, an EPUB at the top.
@@ -137,6 +144,7 @@ describe('devices on a host', () => {
 
   beforeEach(async () => {
     SENT.length = 0;
+    Object.assign(NOTEBOOK, { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 });
     dir = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -371,6 +379,64 @@ describe('devices on a host', () => {
     expect(gone.status).toBe(422);
     expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
+
+  it('links a notebook (0190): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
+    await start();
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    const by = { name: 'Ana Lima', email: 'ana@example.org' };
+    const doc = () => readFileSync(join(dir, 'field-notebook.md'), 'utf8');
+    type View = { path: string; field: string; source: string; what: string; name: string | null; both: boolean; by: { name: string; you: boolean } | null; keptHere: boolean; state: string; why?: string[] };
+    const link = async () => ((await (await api('/api/outside-links?path=field-notebook.md')).json()) as { link: View | null }).link;
+    const sync = () => post('/api/outside-links/sync', {});
+
+    // Linked: brought in as a copy is, its header naming the notebook and who linked it.
+    const r = await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ path: 'field-notebook.md' });
+    // Who linked it by identity too where this computer has one (another test may have made it).
+    expect(doc().replace(/linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\ntablet-notebook: "nb-1"\nlinked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link Field Notebook from Tablet');
+    expect(await link()).toMatchObject({ field: 'tablet-notebook', source: 'Tablet', what: 'notebook', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
+    // Linked again: the document linked to it, not another; and the overview says which.
+    expect(await (await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by })).json()).toEqual({ path: 'field-notebook.md', already: true });
+    const overview = await (await api('/api/devices/overview')).json() as { devices: { notebooks: { id: string; linked: string | null }[] | null }[] };
+    expect(overview.devices[0]!.notebooks).toEqual([expect.objectContaining({ id: 'nb-1', linked: 'field-notebook.md' })]);
+
+    // Not changed on the tablet: nothing read again, nothing committed.
+    const head = git(dir, 'rev-parse', 'HEAD');
+    await sync();
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+
+    // Changed on the tablet (a page written, another drawn, renamed): the body and the drawings made again, the header kept.
+    Object.assign(NOTEBOOK, { version: 'v2', heading: 'Friday', drawings: 2, name: 'Field Notebook 2' });
+    await sync();
+    expect(doc().replace(/linked-by-id: .*\n/, '')).toContain('title: "Field Notebook 2"\ntablet-notebook: "nb-1"\nlinked-by: "Ana Lima"\n');
+    expect(doc()).toContain('# Friday\n');
+    expect(doc()).toContain('![Handwriting](<field-notebook.md.files/page-2-1.svg>)');
+    expect(existsSync(join(dir, 'field-notebook.md.files/page-2-1.svg'))).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/From Tablet: Field Notebook 2[\s\S]*Ana Lima <ana@example.org>/);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // A drawing taken away there: gone here too, in the same commit as the text.
+    Object.assign(NOTEBOOK, { version: 'v3', drawings: 1 });
+    await sync();
+    expect(existsSync(join(dir, 'field-notebook.md.files/page-2-1.svg'))).toBe(false);
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['field-notebook.md', 'field-notebook.md.files/page-2-1.svg']);
+
+    // Moved out of the Kuraa folder: said, and the document left as it is.
+    NOTEBOOK.listed = false;
+    const before = doc();
+    await sync();
+    expect(await link()).toMatchObject({ state: 'gone', why: [expect.stringMatching(/no longer in the Kuraa folder/)] });
+    expect(doc()).toBe(before);
+
+    // Unlinked: the workspace's own, never changed by the notebook again.
+    expect((await post('/api/outside-links/unlink', { path: 'field-notebook.md', by })).status).toBe(200);
+    expect(doc()).not.toMatch(/tablet-notebook|linked-by/);
+    expect(await link()).toBeNull();
+    Object.assign(NOTEBOOK, { listed: true, version: 'v4', heading: 'Saturday' });
+    await sync();
+    expect(doc()).not.toContain('Saturday');
+  }, 60_000);
 
   it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {
     const doc = await PDFDocument.create();

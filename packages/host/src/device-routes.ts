@@ -15,6 +15,8 @@
 //                                each placed in its text as it is now; read from the devices, written nowhere
 //   GET    /api/devices/captures what can be brought in (step 5: notebooks in the Kuraa folder), by device
 //   POST   /api/devices/take     { device, id, folder, by }: one brought in as a new document there: its path
+//   POST   /api/devices/link     { device, id, folder, by }: one brought in as a document linked to it (0190), kept in
+//                                step from the device, read only here: its path (the one linked already, if any)
 //   GET    /api/devices/overview ?fresh=: each device, whose account it reaches, the documents sent to it from this
 //                                workspace with their marks (and how many are not kept), its notebooks to bring in
 //   GET    /api/devices/library  ?device=: every folder and document on it, to browse (names alone)
@@ -27,6 +29,7 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { bringIn, capturesOf, personDevices, sendDocument } from './devices.js';
+import { linkNotebook } from './device-links.js';
 import { marksFor } from './device-marks.js';
 import { libraryOf, openOn, overviewOf } from './device-library.js';
 
@@ -128,7 +131,21 @@ export const deviceRoutes: Route[] = [
     const device = deviceOf(host, b.device);
     const folder = b.folder.trim() ? `${host.relPath(b.folder.replace(/\/+$/, ''))}/` : '';
     try {
-      send(res, 200, await bringIn(host, device, b.id, folder, personOf(b.by)));
+      const { path, files } = await bringIn(host, device, b.id, folder, personOf(b.by));
+      send(res, 200, { path, files });
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(422, (e as Error).message);
+    }
+  }),
+
+  route('POST', '/api/devices/link', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ device: given('device'), id: given('id'), folder: z.string().max(4096).catch(''), by: opaque }));
+    const device = deviceOf(host, b.device);
+    const folder = b.folder.trim() ? `${host.relPath(b.folder.replace(/\/+$/, ''))}/` : '';
+    try {
+      send(res, 200, await linkNotebook(host, device, b.id, folder, personOf(b.by)));
     } catch (e) {
       if (e instanceof HttpError) throw e;
       throw new HttpError(422, (e as Error).message);

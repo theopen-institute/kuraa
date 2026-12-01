@@ -95,7 +95,7 @@ export const marksFeature = defineFeature({
           async handle(): Promise<FeatureResponse> {
             const out: Json[] = [];
             // What the components on add to each mark (0146): their notes, where any has one.
-            const noters = ctx.contributions?.(MARK_NOTES) ?? [];
+            const noters = ctx.contributions(MARK_NOTES);
             for (const p of await ctx.list()) {
               const doc = ctx.documentOf(p);
               if (!doc) continue;

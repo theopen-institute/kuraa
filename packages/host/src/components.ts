@@ -12,7 +12,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RUN_API_VERSION, type Engine, type Environment, type Device, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
+import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -27,7 +27,12 @@ export interface RunComponents {
 function check(component: unknown, from: string): RunComponent {
   const p = component as Partial<RunComponent> | null;
   if (!p || typeof p !== 'object' || typeof p.apiVersion !== 'number') throw new Error(`${from} is not a Kuraa run component: it should export one made with defineRunComponent().`);
-  if (p.apiVersion !== RUN_API_VERSION) throw new Error(`${from} was written for version ${p.apiVersion} of the run component API; this host speaks version ${RUN_API_VERSION}.`);
+  const speaks = `${RUN_API_VERSION}.${RUN_API_MINOR}`;
+  if (p.apiVersion !== RUN_API_VERSION) throw new Error(`${from} was written for version ${p.apiVersion} of the run component API; this host speaks version ${speaks}.`);
+  // A minor newer than this host's: written for what it does not have yet (0190).
+  const minor = p.apiMinor ?? 0;
+  if (typeof minor !== 'number' || !Number.isInteger(minor) || minor < 0) throw new Error(`${from}: its apiMinor is a whole number from 0.`);
+  if (minor > RUN_API_MINOR) throw new Error(`${from} was written for version ${RUN_API_VERSION}.${minor} of the run component API; this host speaks version ${speaks}: it needs a newer Kuraa.`);
   for (const e of p.engines ?? []) {
     if (typeof e?.id !== 'string' || !Array.isArray(e.handles) || typeof e.open !== 'function') throw new Error(`${from}: an engine needs an id, handles and open().`);
   }
@@ -37,28 +42,28 @@ function check(component: unknown, from: string): RunComponent {
   }
   for (const t of p.tools ?? []) {
     // Its id and version name folders in the data folder.
-    if (typeof t?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(t.id)) throw new Error(`${from}: a tool needs an id of lower-case letters, digits and dashes.`);
+    if (typeof t?.id !== 'string' || !RUN_ID.test(t.id)) throw new Error(`${from}: a tool needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof t.version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(t.version)) throw new Error(`${from}: the tool "${t.id}" needs a version of letters, digits, dots and dashes.`);
     if (!t.installer || typeof t.installer.install !== 'function' || typeof t.path !== 'function' || !t.inside?.startsWith('/')) throw new Error(`${from}: the tool "${t.id}" needs an installer, path() and the folder it is seen at inside.`);
     if (t.parts && !/^\.kuraa\/[A-Za-z0-9._-]+\.json$/.test(t.parts.record)) throw new Error(`${from}: the tool "${t.id}" must record its parts in a .json file in .kuraa/.`);
   }
   for (const s of p.syncs ?? []) {
     // Its id names it in the API's paths.
-    if (typeof s?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(s.id)) throw new Error(`${from}: a sync needs an id of lower-case letters, digits and dashes.`);
+    if (typeof s?.id !== 'string' || !RUN_ID.test(s.id)) throw new Error(`${from}: a sync needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof s.label !== 'string' || typeof s.open !== 'function') throw new Error(`${from}: the sync "${s.id}" needs a label and open().`);
   }
   for (const r of p.renderers ?? []) {
-    if (typeof r?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(r.id)) throw new Error(`${from}: a renderer needs an id of lower-case letters, digits and dashes.`);
+    if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a renderer needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (!Array.isArray(r.extensions) || !Array.isArray(r.formats) || typeof r.render !== 'function' || typeof r.unavailable !== 'function') throw new Error(`${from}: the renderer "${r.id}" needs extensions, formats, unavailable() and render().`);
   }
   for (const r of p.references ?? []) {
     // Its id names it in the API's paths and its credential's file.
-    if (typeof r?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(r.id)) throw new Error(`${from}: a reference source needs an id of lower-case letters, digits and dashes.`);
+    if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a reference source needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof r.label !== 'string' || typeof r.credential?.label !== 'string' || typeof r.connect !== 'function' || typeof r.open !== 'function') throw new Error(`${from}: the reference source "${r.id}" needs a label, a credential's label, connect() and open().`);
   }
   for (const d of p.devices ?? []) {
     // Its id names it in the API's paths and its pairing's file.
-    if (typeof d?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes.`);
+    if (typeof d?.id !== 'string' || !RUN_ID.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof d.label !== 'string' || typeof d.pairing?.label !== 'string' || typeof d.reach !== 'string' || typeof d.pair !== 'function' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, a pairing's label, what pairing reaches, pair() and open().`);
   }
   return p as RunComponent;

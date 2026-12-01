@@ -88,7 +88,7 @@ export function optionsOf(folder: string, request: Json): Options {
 }
 
 /** A folder's own text (0147), as the core says, where it says (a core from before it says none). */
-const folderTexts = (ctx: FeatureContext) => (folder: string, names: readonly string[]) => ctx.folderText?.(folder, names) ?? null;
+const folderTexts = (ctx: FeatureContext) => (folder: string, names: readonly string[]) => ctx.folderText(folder, names);
 
 /** A file's text as it is now: its open room's, else its file's. */
 const textOf = async (ctx: FeatureContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));

@@ -15,7 +15,7 @@ const props = defineProps<{ ctx: FolderViewContext }>();
 const ctx = props.ctx;
 const folder = ctx.folder();
 /** The files and folders chosen together in the file tree, where it shows those (0150); null for a folder. */
-const chosen = ctx.selection?.() ?? null;
+const chosen = ctx.selection();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, the folders' orders), asked again when it says they changed.
@@ -31,7 +31,7 @@ const isDocument = (p: string) => !!ctx.typeOf(p)?.prose;
 const list = computed<Section[]>(() => {
   void changes.value;
   const orders = (f: string) => ctx.order(f);
-  const texts = (f: string, names: readonly string[]) => ctx.folderText?.(f, names) ?? null;
+  const texts = (f: string, names: readonly string[]) => ctx.folderText(f, names);
   return chosen ? chosenSections(files.value, chosen, orders, texts, isDocument) : sections(files.value, folder, orders, texts, isDocument);
 });
 const documents = computed(() => list.value.filter((s) => s.kind === 'document').length);
@@ -157,7 +157,7 @@ function onKey(e: KeyboardEvent) {
           type="button"
           :aria-pressed="v.key === ctx.viewKey()"
           :data-testid="`one-text-view:${v.key}`"
-          @click="chosen ? ctx.showFiles?.(chosen, v.key) : ctx.showFolder(folder, v.key)"
+          @click="chosen ? ctx.showFiles(chosen, v.key) : ctx.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>

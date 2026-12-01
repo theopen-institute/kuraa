@@ -104,7 +104,7 @@ const captures = shallowRef<CaptureView[] | null>(null);
 const devicesWith = ref<string[]>([]);
 const bringing = ref<string | null>(null);
 const brought = ref<string | null>(null);
-let devices: FeaturePanelContext['host']['devices'];
+let devices: FeaturePanelContext['host']['devices'] | undefined;
 try {
   devices = ctx.host.devices;
 } catch {

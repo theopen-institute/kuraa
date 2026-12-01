@@ -45,9 +45,9 @@ async function nest(ctx: FeatureClientContext, path: string): Promise<string> {
   if (text === path) return folder;
   if (withText.has(folder)) throw new Error(S.folderHasText(folder));
   const dir = folderOf(path);
-  const order = ctx.order?.(dir) ?? null;
+  const order = ctx.order(dir);
   await ctx.moveFile(path, text);
-  if (order) await ctx.place?.(folder, dir, orderAfterNesting(order, nameOf(path), nameOf(folder)));
+  if (order) await ctx.place(folder, dir, orderAfterNesting(order, nameOf(path), nameOf(folder)));
   withText.add(folder);
   return folder;
 }
@@ -56,7 +56,7 @@ async function nest(ctx: FeatureClientContext, path: string): Promise<string> {
 async function newInside(ctx: FeatureClientContext, path: string): Promise<void> {
   try {
     const folder = await nest(ctx, path);
-    await ctx.newFile?.(folder);
+    await ctx.newFile(folder);
   } catch (e) {
     warn(ctx, e);
   }
@@ -67,7 +67,7 @@ async function addText(ctx: FeatureClientContext, folder: string): Promise<void>
   try {
     const r = (await ctx.request('POST', 'text', { folder })) as { path: string };
     withText.add(folder);
-    ctx.filesChanged?.();
+    ctx.filesChanged();
     ctx.openFile(r.path);
   } catch (e) {
     warn(ctx, e);
@@ -117,8 +117,8 @@ async function split(ctx: FeatureClientContext, path: string, type: DocumentType
     view.dispatch(tr.scrollIntoView());
   }
   const folder = folderOf(path);
-  await ctx.place?.(made.path, folder, made.names);
-  ctx.filesChanged?.();
+  await ctx.place(made.path, folder, made.names);
+  ctx.filesChanged();
   ctx.notify(cut ? S.splitDone(title) : S.splitChanged(title), cut ? 'info' : 'warn');
 }
 
@@ -188,7 +188,7 @@ export const subdocumentsClient = defineClientFeature({
       const folder = path.replace(/\/+$/, '');
       if (!folder) return [];
       return withText.has(folder)
-        ? [{ label: S.showFolder, testid: 'context:show-folder', run: () => void ctx.showFolder?.(folder) }]
+        ? [{ label: S.showFolder, testid: 'context:show-folder', run: () => void ctx.showFolder(folder) }]
         : [{ label: S.addText, testid: 'context:add-text', run: () => void addText(ctx, folder) }];
     }
     return isDocument(ctx, path) ? [{ label: S.newInside, testid: 'context:new-inside', run: () => void newInside(ctx, path) }] : [];

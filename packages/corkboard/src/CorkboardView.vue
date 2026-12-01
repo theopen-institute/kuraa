@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText?.(f, names) ?? null);
+  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText(f, names));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.

@@ -4,12 +4,15 @@
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
 import type { DocumentType, ParsedDocument, SourceMap } from '@kuraa/kernel';
-import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
 
 export interface HostFeature {
+  /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineFeature. */
   apiVersion: number;
+  /** The minor version of the contract it was written for (0190); stamped by defineFeature. Absent, 0. */
+  apiMinor?: number;
   /** Its id (FEATURE_ID): 'annotations'. */
   id: string;
   /** What people call it: 'Annotations'. */
@@ -285,9 +288,8 @@ export interface FeatureContext {
    * Any document this host's person may change, not only its own files; only
    * its header. Undefined, null or '' takes a field away. Rejects, in words for
    * people, what may not be changed or has no header to be read as fields.
-   * Absent in a core from before it.
    */
-  setHeader?(path: string, fields: { [field: string]: Json }, o?: { message?: string; by?: Person | null }): Promise<void>;
+  setHeader(path: string, fields: { [field: string]: Json }, o?: { message?: string; by?: Person | null }): Promise<void>;
   /**
    * Move one of the files it declared to another it declares, as it is, in one
    * commit, so that its history follows it (a file kept somewhere new). Refused
@@ -362,17 +364,16 @@ export interface FeatureContext {
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
    * rejects is logged and says nothing (undefined). Throws if it does not
-   * offer the point (`provides`). Absent in a host from before them.
+   * offer the point (`provides`).
    */
-  contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
-  onContributions?(fn: () => void): () => void;
+  onContributions(fn: () => void): () => void;
   /**
    * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.
-   * Absent in a core from before it.
    */
-  folderText?(folder: string, names: readonly string[]): string | null;
+  folderText(folder: string, names: readonly string[]): string | null;
 }
 
 /** A request to one of its routes: /api/features/<id>/<path>. */
@@ -464,6 +465,6 @@ export interface FeatureSession {
   close?(): void | Promise<void>;
 }
 
-export function defineFeature(feature: Omit<HostFeature, 'apiVersion'>): HostFeature {
-  return { apiVersion: FEATURE_API_VERSION, ...feature };
+export function defineFeature(feature: Omit<HostFeature, 'apiVersion' | 'apiMinor'>): HostFeature {
+  return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };
 }

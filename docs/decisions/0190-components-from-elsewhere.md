@@ -1,6 +1,6 @@
 # 0190 · Components from elsewhere
 
-**Status: proposed; the owner agreed to go ahead** (*"Yes, let's move forward with this"*). Nothing built yet. A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
+**Status: going ahead; steps 1 and 2 built** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)
 left open ("Features come from this repository, for now") and the end of
 [0189](0189-what-a-review-of-the-components-found.md) listed: how someone outside this repository
 writes a component, of any kind, and how a host's owner adds it. Its steps are ordered so that each is
@@ -248,6 +248,50 @@ Each step is useful alone; later steps assume the earlier ones.
 11. **Published**, with the test kit, the template and a reference made from the contracts' comments.
 12. Later, each when its occasion comes: sandboxed code, `uses` on the host half, people's own keys,
     templates, citation styles and keymaps as declarative kinds.
+
+## Built
+
+**Step 1: versions as `major.minor`.**
+
+- **Each contract has a minor version** beside its major one: `FEATURE_API_MINOR` and `RUN_API_MINOR`, both 0
+  for now. `defineFeature`, `defineClientFeature` and `defineRunComponent` stamp the kit's minor version into
+  what they make (`apiMinor`); one made without it counts as `.0`.
+- **The host and the page serve a component when the major versions are the same and its minor is no newer
+  than theirs.** A newer minor is refused, saying it "was written for version 2.3 of the feature API; this
+  host speaks version 2.0: it needs a newer Kuraa". The page passes over such a client half, says so once in
+  the console, and Settings › Components says so in its row (0189), now with versions like `2.3` and "until
+  one of the two is updated".
+- **What the core gives is no longer optional because an older core might lack it.** There were 31 such
+  members (the contexts' `openSettings`, `people`, `files`, `showFolder`, `showPage`, `filesChanged`,
+  `contributions`, `folderText`, `order`, `place`, `newFile`, `deleteFile`, the editors; `CoreHost.references`
+  and `devices`; the Devices service's later methods; the host context's `setHeader`, `contributions` and
+  `folderText`). They are now required, and the components that tested for them before using them (about 50
+  places) use them directly. From now on, a member the core gives is added at a minor version, marked
+  `@since`, and required.
+- **What a component gives stays optional where it was added later**: a reference source's browsing and
+  notes ("absent in a source written before it"), since the core must still serve components written for an
+  older minor of the same major. `EditorReferences.onInsert` stays optional too, as a component gives its
+  own for its note editor.
+- Formats get their version in step 5, when a format becomes one package with a kit of its own.
+- The `features.json` status a host sends a page (`FeatureStatus`) is the protocol between them, not a
+  contract, and keeps its optional fields: a page may join a host of another release.
+
+**Step 2: ids with a publisher.**
+
+- **A feature's id may be its publisher's word, a dot, and its own** (`FEATURE_ID`: `acme.wordcloud`), and
+  `publisherOf` says whose it is (null for Kuraa's own, which have no dot). So may the id of a tool, a sync, a
+  renderer, a reference source or a device (run-kit's `RUN_ID`: `acme.mendeley`). One dot at most: an id is
+  one publisher's, not a path.
+- **An extension point's id is its component's id, a dot, and a name**, so its component is everything before
+  the **last** dot (`pointOwner`: `acme.wordcloud` of `acme.wordcloud.shapes`; `files` of `files.rows`, as
+  before). A component offers points only under its own id: not under its publisher's, nor another
+  component's of the same publisher.
+- **Everywhere an id goes takes it**: the host's checks and its messages, the API's paths
+  (`/api/features/acme.wordcloud/…`, `/api/syncs/acme.backup`), `.kuraa/features.json` (read and merged),
+  each person's map of a feature in a room (`feature:acme.wordcloud:<person>`), and what is kept on this device
+  under a feature's id. Nothing splits an id at a dot but `pointOwner`, and no selector is built from one.
+- **Kuraa's own ids are not yet kept from others.** That needs to know where a component came from, which the
+  manifest gives (step 3): then an id with no dot is refused from any package not published as `@kuraa/…`.
 
 ## Answered by the owner
 

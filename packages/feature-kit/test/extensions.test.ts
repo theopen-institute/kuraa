@@ -1,7 +1,7 @@
 // Components' own extension points (docs/decisions/0146-components-own-extension-points.md):
 // the tokens, the checks, and how contributions are found and guarded.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, requiresLoop, type Extending } from '../src/index.js';
+import { FEATURE_ID, contribute, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, pointOwner, publisherOf, requiresLoop, type Extending } from '../src/index.js';
 
 describe('extension points', () => {
   it('are named under their component, with a version from 1', () => {
@@ -12,6 +12,21 @@ describe('extension points', () => {
     expect(() => extensionPoint('Files.rows', 1)).toThrow(/not an extension point's id/);
     expect(() => extensionPoint('files.rows', 0)).toThrow(/a whole number from 1/);
     expect(() => extensionPoint('files.rows', 1.5)).toThrow(/a whole number from 1/);
+  });
+
+  it('are named under a component from elsewhere too, its id with a publisher (0190)', () => {
+    expect(FEATURE_ID.test('acme.wordcloud')).toBe(true);
+    for (const id of ['acme.word.cloud', 'Acme.cloud', '.cloud', 'acme.', 'acme..cloud', 'acme.1cloud']) expect(FEATURE_ID.test(id), id).toBe(false);
+    expect(publisherOf('acme.wordcloud')).toBe('acme');
+    expect(publisherOf('annotations')).toBeNull();
+    const shapes = extensionPoint('acme.wordcloud.shapes', 1);
+    expect(pointOwner(shapes.id)).toBe('acme.wordcloud');
+    expect(pointOwner('files.rows')).toBe('files');
+    expect(extendingProblem({ id: 'acme.wordcloud', provides: [shapes] })).toBeNull();
+    // Under another component of the same publisher, or the publisher alone: not its own.
+    expect(extendingProblem({ id: 'acme.other', provides: [shapes] })).toMatch(/not under its own id/);
+    expect(extendingProblem({ id: 'acme', provides: [shapes] })).toMatch(/not under its own id/);
+    expect(() => extensionPoint('acme.word.cloud.shapes', 1)).toThrow(/not an extension point's id/);
   });
 
   it('are offered by a component only under its own id, once each', () => {

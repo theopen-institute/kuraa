@@ -11,12 +11,12 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 
 const query = ref('');
-const files = shallowRef<NavigationFile[]>(props.ctx.files?.() ?? []);
+const files = shallowRef<NavigationFile[]>(props.ctx.files());
 const chosen = ref(0);
 const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
-const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files?.() ?? []));
+const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files()));
 const stopAsk = props.ctx.onAsk(() => {
   field.value?.focus();
   field.value?.select();

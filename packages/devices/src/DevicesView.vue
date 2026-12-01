@@ -68,7 +68,7 @@ async function loadLibrary(device: string) {
 }
 
 void look();
-const stops = [devices?.onMarks?.(() => void look()), devices?.onChange(() => void look())];
+const stops = [devices?.onMarks(() => void look()), devices?.onChange(() => void look())];
 // A comment kept in a document changes how many are not kept: looked at again a moment after files change.
 let soon: ReturnType<typeof setTimeout> | null = null;
 stops.push(props.ctx.onChange(() => {
@@ -119,7 +119,7 @@ function toggle(device: string, id: string) {
 }
 
 function openDocument(d: DeviceOverview, e: DeviceLibraryEntry) {
-  props.ctx.showPage?.('document', { device: d.id, label: d.label, id: e.id, name: e.name });
+  props.ctx.showPage('document', { device: d.id, label: d.label, id: e.id, name: e.name });
 }
 
 /** A document sent, opened: the document it was made from, or the folder compiled. */
@@ -147,7 +147,7 @@ async function bringIn(device: string, id: string) {
 }
 
 function goPair() {
-  props.ctx.openSettings?.({ section: 'components', kind: 'devices' });
+  props.ctx.openSettings({ section: 'components', kind: 'devices' });
 }
 const pairNote = computed(() => {
   const text = S.notPaired(unpaired.value.map((d) => d.label).join(' or '));
@@ -165,7 +165,7 @@ const pairNote = computed(() => {
     <template v-else>
       <!-- None paired: where to pair one, a link to there (0183). -->
       <p v-if="!paired.length" class="devices-note" data-testid="devices-not-paired">
-        <template v-if="pairNote.before !== undefined && ctx.openSettings">{{ pairNote.before }}<button type="button" class="devices-link inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
+        <template v-if="pairNote.before !== undefined">{{ pairNote.before }}<button type="button" class="devices-link inline" :title="S.settingsPlaceTitle" data-testid="devices-open-settings" @click="goPair">{{ S.settingsPlace }}</button>{{ pairNote.after }}</template>
         <template v-else>{{ pairNote.text }}</template>
       </p>
       <section v-for="d in paired" :key="d.id" class="devices-device" :data-testid="`device:${d.id}`">

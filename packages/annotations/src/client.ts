@@ -1005,7 +1005,7 @@ function editor(ctx: FeatureEditorContext) {
   const codes = codesOf(ctx);
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
-  let devices: FeatureEditorContext['host']['devices'];
+  let devices: FeatureEditorContext['host']['devices'] | undefined;
   try {
     devices = ctx.state ? ctx.host.devices : undefined;
   } catch {
@@ -1026,7 +1026,7 @@ function editor(ctx: FeatureEditorContext) {
   store.loadMarks();
   const stopDevices = devices?.onChange(() => store.loadMarks(true));
   // A device synced (the host tells each open document): its marks asked for again, what it has sent listed afresh.
-  const stopMarks = devices?.onMarks?.(() => store.loadMarks());
+  const stopMarks = devices?.onMarks(() => store.loadMarks());
   const names = namesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
@@ -1419,7 +1419,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   let sendable: DeviceView[] = [];
   let sending: string | null = null;
   const loadSendable = () => {
-    let devices: FeaturePanelContext['host']['devices'];
+    let devices: FeaturePanelContext['host']['devices'] | undefined;
     try {
       devices = pctx.host.devices;
     } catch {

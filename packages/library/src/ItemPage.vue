@@ -60,7 +60,7 @@ function open(f: File) {
     item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,
     itemTitle: item.value?.title || S.untitled, from: item.value?.source.label ?? '',
   };
-  props.ctx.showPage?.('file', arg, { keep: true });
+  props.ctx.showPage('file', arg, { keep: true });
 }
 
 /** Any file kept at the library: saved, by its name, how far it has come shown as it comes. */

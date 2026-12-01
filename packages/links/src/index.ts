@@ -152,7 +152,7 @@ export const linksFeature = defineFeature({
           const of = (l.twice[id] ?? (l.ids[id] ? [l.ids[id]] : [])).find((p) => p !== path);
           if (!of) continue;
           try {
-            await ctx.setHeader?.(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }
@@ -182,7 +182,7 @@ export const linksFeature = defineFeature({
       }).then(async () => {
         for (const { path, of } of copies) {
           try {
-            await ctx.setHeader?.(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+            await ctx.setHeader(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
           } catch (e) {
             ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
           }

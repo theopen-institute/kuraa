@@ -278,7 +278,7 @@ async function addItem() {
   try {
     await ctx.request('POST', 'item', { folder, title: t });
     newTitle.value = '';
-    ctx.filesChanged?.();
+    ctx.filesChanged();
     await load();
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');

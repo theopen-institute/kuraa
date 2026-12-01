@@ -76,7 +76,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
 
   await row.click();
   const view = page.getByTestId('shown-file').getByTestId('image-file');
-  await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${bytes.length} bytes`);
+  await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${(bytes.length / 1024).toFixed(1)} KB`);
   await expect(view.locator('.image-file-title')).toHaveText('Wide coast.png');
   const img = view.getByTestId('image-file-img');
   await expect(img).toHaveAttribute('src', /^blob:/);

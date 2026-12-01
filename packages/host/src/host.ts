@@ -5,7 +5,7 @@ import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, r
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, mergeLines, movedBy, rewriteReferences, TypeRegistry, type DocumentType, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
+import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -81,8 +81,11 @@ export interface HostOptions {
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   identity?: { name: string; email: string };
-  /** Document types this host has. Clients must load the same ones. Default: `standardTypes` from @kuraa/formats. */
-  types?: DocumentType[];
+  /**
+   * Formats this host has: document types, and shown types (0191: files shown as they are, a PDF). Clients must
+   * load the same ones. Default: `standardTypes` from @kuraa/formats.
+   */
+  types?: FormatType[];
   /**
    * Which of those are on, by id (--format). Default: all. A file whose type is
    * off opens as the next type that claims it (markdown files as Text files).
@@ -292,6 +295,9 @@ export class Host {
   readonly registry = new TypeRegistry();
   /** Every document type this host has, on or off. */
   private readonly allTypes: DocumentType[];
+  /** Every shown type this host has (0191), on or off, and those on: nothing but the file list and the formats know them. */
+  private readonly allShown: ShownType[];
+  readonly shown: ShownType[];
   /**
    * The same, to merge by: merges read files with every type the host has,
    * whether or not it is on here, so that turning a format off (--format) does
@@ -365,10 +371,14 @@ export class Host {
       GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email,
       GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email,
     } : {});
-    this.allTypes = options.types ?? standardTypes;
-    const known = this.allTypes.map((t) => t.id);
+    const formats = options.types ?? standardTypes;
+    this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
+    this.allShown = formats.filter(isShownType);
+    const known = formats.map((t) => t.id);
     for (const id of options.formats ?? []) if (!known.includes(id)) throw new Error(`Unknown format "${id}". Known: ${known.join(', ')}.`);
-    for (const t of this.allTypes) if (!options.formats || options.formats.includes(t.id)) this.registry.register(t);
+    const on = (t: FormatType) => !options.formats || options.formats.includes(t.id);
+    for (const t of this.allTypes) if (on(t)) this.registry.register(t);
+    this.shown = this.allShown.filter(on);
     this.features = new HostFeatures(this.featurePort(), options.features, options.featuresOn);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
@@ -387,7 +397,10 @@ export class Host {
     return {
       engines: run.engines,
       environments: run.environments,
-      formats: this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [], on: this.registry.get(t.id) === t })),
+      formats: [
+        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [], on: this.registry.get(t.id) === t })),
+        ...this.allShown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [], on: this.shown.includes(t) })),
+      ],
     };
   }
 
@@ -2973,8 +2986,9 @@ export class Host {
     // A link (git keeps them as they are) is listed, never opened or read.
     if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
     const type = this.typeFor(path);
-    const entry: TreeEntry = { path, type: type?.id ?? null };
-    if (!type) return entry;
+    // A file shown as it is (0191: a PDF), where no document type claims it: never read here.
+    if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
+    const entry: TreeEntry = { path, type: type.id };
     const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
     let found: { title: string | null; conflicts: number; cannotOpen: string | null };
     const rec = this.records.get(`${branch}:${path}`);

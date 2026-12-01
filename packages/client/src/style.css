@@ -1016,6 +1016,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-embedded .editor-mount { padding: 0 32px; }
 .editor-embedded .editor-mount-lines { padding: 0; }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
+/* A file shown as it is (0191: a PDF), by its format's view: the whole pane, the view scrolling itself. */
+.shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */

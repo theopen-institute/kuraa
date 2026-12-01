@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TypeRegistry } from '@kuraa/kernel';
+import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git, gitProblem } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature } from '../src/merging.js';
@@ -14,7 +14,7 @@ import syncGit from '@kuraa/sync-git';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const registry = new TypeRegistry();
-for (const t of standardTypes) registry.register(t);
+for (const t of standardTypes) if (!isShownType(t)) registry.register(t);
 const dirs: string[] = [];
 let running: RunningHost | null = null;
 

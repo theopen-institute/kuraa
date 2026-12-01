@@ -762,6 +762,21 @@ importers:
         specifier: ^1.12.5
         version: 1.12.5
 
+  packages/format-pdf:
+    dependencies:
+      '@kuraa/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@kuraa/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/format-rmarkdown:
     dependencies:
       '@kuraa/editor-kit':
@@ -801,6 +816,9 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown

@@ -71,11 +71,11 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/formats/src/**'],
+    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/formats/src/**'],
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
-      restrict(['./editor', './editor/*', '../editor/*', '@kuraa/*/editor', '@kuraa/editor-kit'], "A format's core must not load its editor module: the host loads the core."),
+      restrict(['./editor', './editor/*', '../editor/*', '@kuraa/*/editor', './view', './view/*', '../view/*', '@kuraa/*/view', '@kuraa/editor-kit'], "A format's core must not load its editor or view module: the host loads the core."),
       noYjs,
     ),
   },
@@ -87,6 +87,16 @@ export default tseslint.config(
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Editor modules reach the client only through @kuraa/editor-kit.'),
       restrict(['@codemirror/*', 'vue', 'node:*'], 'Editor modules use ProseMirror only.'),
+      noYjs,
+    ),
+  },
+  {
+    // A shown type's view module (0191): how its files are drawn in the browser. It may draw
+    // with Vue and @kuraa/feature-ui; it reaches the client only through editor-kit's FormatView.
+    files: ['packages/format-*/src/view/**'],
+    rules: merge(
+      restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*', '@kuraa/feature-kit*'], 'View modules reach the client only through @kuraa/editor-kit.'),
+      restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one.'),
       noYjs,
     ),
   },

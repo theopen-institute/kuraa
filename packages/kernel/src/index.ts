@@ -162,6 +162,52 @@ export interface FileIcon {
   paths: string[];
 }
 
+/**
+ * A kind of file shown as it is, never edited (0191): a PDF. A format, as a
+ * document type is: listed among them, turned on and off with them, its files
+ * given its id in the file list and opened in a tab. But nothing in it is text
+ * to the app: no schema, no room, no merging (git keeps its bytes as they
+ * are), no words, no title. The client shows it with the format's view module
+ * (editor-kit's `FormatView`), given the file's bytes.
+ *
+ * A document type that claims a file wins over a shown type.
+ */
+export interface ShownType {
+  /** What tells it from a document type. */
+  shown: true;
+  /** 'pdf' */
+  id: string;
+  /** Bump when what its view needs of the host changes. */
+  version: number;
+  label: string;
+  /** What files it shows, in a phrase for people turning it on or off (the Components panel). */
+  description?: string;
+  /** Higher wins when several shown types match the same file. */
+  priority?: number;
+  /** By the file's name alone: its bytes are not read to decide. */
+  match(path: string): boolean;
+  /** The media type its files are: 'application/pdf'. */
+  mediaType: string;
+  /** The small icon a file of this type is shown with (in the sidebar). */
+  icon?(path: string): FileIcon | undefined;
+}
+
+/** A format: a document type (edited as text) or a shown type (shown as it is). */
+export type FormatType = DocumentType | ShownType;
+
+/** Whether a format is a shown type. */
+export const isShownType = (t: FormatType): t is ShownType => (t as ShownType).shown === true;
+
+/** The best shown type for a file among these, or undefined if none claims it. */
+export function shownTypeFor(types: readonly ShownType[], path: string): ShownType | undefined {
+  let best: ShownType | undefined;
+  for (const t of types) {
+    if (!t.match(path)) continue;
+    if (!best || (t.priority ?? 0) > (best.priority ?? 0)) best = t;
+  }
+  return best;
+}
+
 export interface DocumentTitle {
   /** The title in a file's text, or null if it has none. Never throws. */
   read(text: string): string | null;

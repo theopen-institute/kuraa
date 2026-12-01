@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { TypeRegistry } from '@kuraa/kernel';
+import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git } from '../src/git.js';
 import { commitSigned } from '../src/signing.js';
@@ -16,7 +16,7 @@ import { evaluate, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/
 
 const WS = 'ab'.repeat(16);
 const registry = new TypeRegistry();
-for (const t of standardTypes) registry.register(t);
+for (const t of standardTypes) if (!isShownType(t)) registry.register(t);
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });

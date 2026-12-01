@@ -182,13 +182,47 @@ describe('formats', () => {
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
     expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'text']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string; on: boolean }[]; environments: unknown[] };
-    expect(p.formats.map((f) => [f.id, f.on])).toEqual([['pandoc-markdown', true], ['rmarkdown', false], ['text', true]]);
+    expect(p.formats.map((f) => [f.id, f.on])).toEqual([['pandoc-markdown', true], ['rmarkdown', false], ['text', true], ['pdf', false]]);
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing about the host changes from the app.
     for (const method of ['PUT', 'POST', 'PATCH']) {
       expect((await api('/api/components', { method, body: JSON.stringify({ formats: { rmarkdown: true } }) })).status).toBe(404);
     }
-    await expect(startHost({ dir, port: 0, formats: ['asciidoc'] })).rejects.toThrow('Unknown format "asciidoc". Known: pandoc-markdown, rmarkdown, text.');
+    await expect(startHost({ dir, port: 0, formats: ['asciidoc'] })).rejects.toThrow('Unknown format "asciidoc". Known: pandoc-markdown, rmarkdown, text, pdf.');
+  });
+
+  /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */
+  function withPdf(): string {
+    repo();
+    mkdirSync(join(dir, 'sources'));
+    writeFileSync(join(dir, 'sources/smith-2020.pdf'), Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A source');
+    return dir;
+  }
+  type Tree = { files: { path: string; type: string | null; cannotOpen?: string; title?: unknown }[] };
+
+  it('a PDF shown as it is (0191): listed with its type, never read as text; its bytes as they are', async () => {
+    running = await startHost({ dir: withPdf(), port: 0 });
+    const tree = (await (await api('/api/tree')).json()) as Tree;
+    // Its type, and nothing of a document's: no title, and not refused for not being UTF-8.
+    expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: 'pdf' });
+    const ws = (await (await api('/api/workspace')).json()) as { types: { id: string; label: string; version: number }[] };
+    expect(ws.types.at(-1)).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
+    const p = (await (await api('/api/components')).json()) as { formats: { id: string; on: boolean; extensions: string[] }[] };
+    // Listed among the formats, and no new file is made of it.
+    expect(p.formats.find((f) => f.id === 'pdf')).toMatchObject({ on: true, extensions: [] });
+    const raw = await api('/api/raw?path=sources%2Fsmith-2020.pdf');
+    expect(raw.headers.get('content-type')).toBe('application/pdf');
+    expect(Buffer.from(await raw.arrayBuffer()).subarray(10, 14)).toEqual(Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]));
+    // No room is opened for it.
+    expect((await api('/api/rooms?path=sources%2Fsmith-2020.pdf')).ok).toBe(false);
+  });
+
+  it('a PDF with its format off is a file the app does not open', async () => {
+    running = await startHost({ dir: withPdf(), port: 0, formats: ['pandoc-markdown', 'text'] });
+    const tree = (await (await api('/api/tree')).json()) as Tree;
+    expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: null });
   });
 });
 

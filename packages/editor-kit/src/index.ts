@@ -9,6 +9,7 @@
 //
 // The client keeps only what is generic: the editor shell, code blocks and
 // running chunks, plain chips, the source-file layout, where clicks go.
+import type { FormatType } from '@kuraa/kernel';
 import type { Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
@@ -29,6 +30,11 @@ export interface EditorUi {
    * Absent: each is added as it is.
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
+  /**
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0209: an image the
+   * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it. @since 1.1
+   */
+  openFile?(path: string): void;
   /**
    * The spell checker, where the page can ask it (the desktop app's): for a
    * menu of the format's own, which takes the place of the one with spelling
@@ -253,10 +259,115 @@ export interface FormatViewContext {
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
   /**
-   * For a shown type the host has a service for (0200: office documents, edited by LibreOffice there): a request to
+   * For a shown type the host has a service for (0212: office documents, edited by LibreOffice there): a request to
    * the service's routes, /api/formats/<type>/<path>, as the person looking (what it commits is credited to them).
    * Resolves with the host's answer whatever its status, for the view to say what went wrong; rejects only where the
    * host cannot be reached, or `signal` stopped it.
    */
   request(method: 'GET' | 'POST', path: string, o?: { query?: Record<string, string | number>; body?: unknown; signal?: AbortSignal }): Promise<Response>;
+  /**
+   * The view offers the places in the file (0202), once it can name them (a PDF: once its text is read), for
+   * features to mark (annotations: highlights, comments). Called at most once.
+   */
+  offer(places: FilePlaces): void;
 }
+
+/**
+ * Places in a file shown as it is (0202), as its view names them: offsets in its text (a PDF's: its pages' text,
+ * one after another), so that what marks a passage of it names that passage as W3C selectors do (a quote with what
+ * is around it, and a position), as it would in a document's text. What it draws, and when, is the view's.
+ */
+export interface FilePlaces {
+  /** The file's text as the view reads it: what places are offsets in. */
+  text: string;
+  /**
+   * A W3C FragmentSelector's say of where a place is in the file, where its kind of file has one: a PDF's page,
+   * `{ conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=3' }`. Null where it has none.
+   */
+  fragment(offset: number): { conformsTo: string; value: string } | null;
+  /** The passage selected now, and where it is on the screen; null for none. */
+  selection(): FileSelection | null;
+  /** Be told when the passage selected changes (null: none now). Returns how to stop. */
+  onSelection(fn: (selection: FileSelection | null) => void): () => void;
+  /** No passage selected. */
+  clearSelection(): void;
+  /**
+   * Mark passages over the file: all of one layer's at once (a feature's id), in place of what it marked before.
+   * Each layer's marks are drawn together, the layers in the order they were first marked.
+   */
+  mark(layer: string, marks: PassageMark[]): void;
+  /** Be told when a mark is clicked: its layer and id, and where it is on the screen. Returns how to stop. */
+  onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
+  /** Bring a place into view. */
+  reveal(offset: number): void;
+}
+
+/** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
+export interface FileSelection {
+  from: number;
+  to: number;
+  rect: DOMRect;
+}
+
+/** A passage marked over a file shown as it is: its id (its layer's to give), offsets, and how it looks. */
+export interface PassageMark {
+  id: string;
+  from: number;
+  to: number;
+  /** #rrggbb. */
+  color: string;
+  /** A highlight, or a comment's passage (underlined too, something to open). */
+  kind?: 'highlight' | 'comment';
+  /** Said when the pointer rests on it. */
+  title?: string;
+}
+
+// ── A format as one component (0196, step 7) ─────────────────────────────────────────────────────────────────────
+//
+// A format from a package is its type and, for the page, what it does there (an editor module for a document type, a
+// view module for a shown type), made with defineFormat. Its package's host module gives the host its formats, and
+// its client module the page its own (each `defineFormat(...)`, or a list of them): the same type on both sides,
+// with the editor or view only where the page loads it. Its id is its publisher's (`acme.asciidoc`), as any
+// component's (0196, step 2).
+
+/**
+ * The format contract's version (0196): major and minor, as the feature contract's. A format written for 1.n
+ * (`defineFormat` stamps the kit's) is refused where the minor is older.
+ */
+export const FORMAT_API_VERSION = 1;
+/** The format contract's minor version (FORMAT_API_VERSION is its major). */
+export const FORMAT_API_MINOR = 1;
+
+/** A format, as a component gives it. */
+export interface Format {
+  /** The major version of the contract it was written for; stamped by defineFormat. */
+  apiVersion: number;
+  /** The minor version of the contract it was written for; stamped by defineFormat. Absent, 0. */
+  apiMinor?: number;
+  /** Its type: a document type (parsed, edited, merged) or a shown type (shown as it is). */
+  type: FormatType;
+  /** What it does in the editor, for a document type: given in the page's half. */
+  editor?: FormatEditor;
+  /** How it is shown, for a shown type: given in the page's half. */
+  view?: FormatView;
+}
+
+export function defineFormat(format: Omit<Format, 'apiVersion' | 'apiMinor'>): Format {
+  return { apiVersion: FORMAT_API_VERSION, apiMinor: FORMAT_API_MINOR, ...format };
+}
+
+/** Whether something a component gives is a format (made with defineFormat): a type with an id, and the contract's version. */
+export function isFormat(v: unknown): v is Format {
+  const f = v as Partial<Format> | null;
+  return !!f && typeof f === 'object' && typeof f.apiVersion === 'number' && !!f.type && typeof f.type === 'object' && typeof (f.type as { id?: unknown }).id === 'string';
+}
+
+/**
+ * What a format is made of, as the contract names it: the kernel's, given here so that a format needs only this
+ * kit. And the general text format's `createTextType`, a document type of lines whose round trip is exact.
+ */
+export type {
+  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
+  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
+} from '@kuraa/kernel';
+export { createTextType, type TextTypeOptions } from '@kuraa/format-text';

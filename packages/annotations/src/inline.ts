@@ -50,6 +50,12 @@ export interface ThreadOptions {
   remove(id: string): void;
   /** One being begun, given up. */
   cancel?(): void;
+  /** Whether it is one being begun (no message yet): so for the id 'new', unless said. */
+  begun?: boolean;
+  /** What its head says while it is begun: 'New inline comment', unless said. */
+  newTitle?: string;
+  /** Its test ids: the thread's, and one begun's ('inline'). */
+  testid?: string;
   /** Pointed at, or written in, and then not: to show its passage in the text. */
   hover(on: boolean): void;
   /** Back to the text (Esc). */
@@ -147,7 +153,9 @@ const link = (label: string, run: () => void, testid: string, cls = 'kuraa-card-
 
 /** A thread, in the text. */
 export function threadView(o: ThreadOptions): ThreadView {
-  const root = make('aside', 'kuraa-inline', undefined, o.id === 'new' ? 'inline-new' : 'inline-thread');
+  const begun = o.begun ?? o.id === 'new';
+  const tid = o.testid ?? 'inline';
+  const root = make('aside', 'kuraa-inline', undefined, begun ? `${tid}-new` : `${tid}-thread`);
   root.contentEditable = 'false';
   root.dataset.annotation = o.id;
   root.setAttribute('role', 'group');
@@ -164,7 +172,7 @@ export function threadView(o: ThreadOptions): ThreadView {
       o.drafts.delete(draft(`edit:${editing}`));
       editing = null;
       draw();
-    } else if (o.id === 'new') o.cancel?.();
+    } else if (begun) o.cancel?.();
     else o.leave();
   });
   root.addEventListener('mouseenter', () => o.hover(true));
@@ -186,7 +194,7 @@ export function threadView(o: ThreadOptions): ThreadView {
     const had = active instanceof HTMLTextAreaElement && root.contains(active) ? { testid: active.dataset.testid, at: active.selectionStart, to: active.selectionEnd } : null;
     root.replaceChildren();
     if (!t) return;
-    const folded = o.id !== 'new' && loadFolded().has(o.id);
+    const folded = !begun && loadFolded().has(o.id);
     const people = [...new Map(t.messages.map((m) => [m.person, m])).values()];
     const own = ownColours(t.messages);
     const hues = huesFor(t.messages.map((m) => m.person).filter((p) => !own.has(p)));
@@ -196,12 +204,12 @@ export function threadView(o: ThreadOptions): ThreadView {
       e.style.setProperty('--who-ink', inkOn(own.get(person)));
     };
     root.classList.toggle('kuraa-inline-folded', folded);
-    root.setAttribute('aria-label', o.id === 'new' ? 'A new inline comment' : `A discussion of ${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`);
+    root.setAttribute('aria-label', begun ? (o.newTitle ?? 'A new inline comment') : `A discussion of ${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`);
 
     // Its head: what it is, who is in it, and folding it away.
     const head = make('div', 'kuraa-inline-head');
     head.append(make('span', 'kuraa-inline-icon', '💬'));
-    if (o.id === 'new') head.append(make('span', 'kuraa-inline-title', 'New inline comment'));
+    if (begun) head.append(make('span', 'kuraa-inline-title', o.newTitle ?? 'New inline comment'));
     else {
       head.append(make('span', 'kuraa-inline-title', `${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`));
       const faces = make('span', 'kuraa-inline-faces');
@@ -280,17 +288,17 @@ export function threadView(o: ThreadOptions): ThreadView {
     if (t.canWrite && editing === null) {
       const k = draft('send');
       root.append(composer({
-        testid: o.id === 'new' ? 'inline-new-text' : 'inline-reply-text',
-        placeholder: o.id === 'new' ? 'Start the discussion' : 'Reply',
-        action: o.id === 'new' ? 'Comment' : 'Reply',
-        autofocus: o.id === 'new',
+        testid: begun ? `${tid}-new-text` : `${tid}-reply-text`,
+        placeholder: begun ? 'Start the discussion' : 'Reply',
+        action: begun ? 'Comment' : 'Reply',
+        autofocus: begun,
         initial: o.drafts.get(k) ?? '',
         input: (v) => o.drafts.set(k, v),
         save: (text) => {
           o.drafts.delete(k);
           o.send(text);
         },
-        ...(o.id === 'new' ? { cancel: () => o.cancel?.() } : {}),
+        ...(begun ? { cancel: () => o.cancel?.() } : {}),
       }));
     }
 
@@ -316,7 +324,7 @@ export function threadView(o: ThreadOptions): ThreadView {
         saveFolded(ids);
         draw();
       }
-      const box = root.querySelector<HTMLTextAreaElement>('textarea[data-testid="inline-reply-text"], textarea[data-testid="inline-new-text"]');
+      const box = root.querySelector<HTMLTextAreaElement>(`textarea[data-testid="${tid}-reply-text"], textarea[data-testid="${tid}-new-text"]`);
       box?.focus();
     },
   };

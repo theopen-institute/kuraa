@@ -1,4 +1,4 @@
-// Shown types' services (0200): a run component's FormatService answers routes of its own under
+// Shown types' services (0212): a run component's FormatService answers routes of its own under
 // /api/formats/<type>/, JSON or bytes, reads only files of its type, and writes them whole, committed in the host's
 // way; its downloads are listed with the tools; it is closed with the host.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -48,7 +48,7 @@ const boxes = defineRunComponent({
   }],
 });
 
-describe('format services (0200)', () => {
+describe('format services (0212)', () => {
   let dir: string;
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>

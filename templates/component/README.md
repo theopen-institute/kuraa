@@ -1,0 +1,71 @@
+# A Kuraa component
+
+The start of a component of your own: a feature that says hello, with a command and a line in a document's ⋯ menu
+(its page half, `src/client.ts`), and a route on the host (its host half, `src/host.ts`). How components work, and
+why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
+
+## Making it yours
+
+1. Copy this folder out of Kuraa's repository.
+2. In `package.json`, give it your own name, and an id with **your publisher's name** first: `"id": "acme.wordcount"`
+   in its `kuraa` manifest, and the same id in `src/host.ts` and `src/client.ts`. Kuraa's own ids are single words;
+   a component from elsewhere may not take one.
+3. Replace `workspace:*` with the versions published: `"@kuraa/feature-kit": "^2.2.0"`, and the same for
+   `@kuraa/component-test` (not yet published: until it is, build and test inside Kuraa's repository).
+4. `npm install`, then `npm run build` and `npm test`.
+
+A component's manifest says what it is before anything of it runs:
+
+```json
+"kuraa": {
+  "id": "acme.wordcount",
+  "label": "Word count",
+  "host": "./dist/host.js",
+  "client": "./dist/client.js",
+  "contracts": { "feature": "2.2" }
+}
+```
+
+`contracts` names each contract it is written for, `major.minor`; its `peerDependencies` name the same packages at
+the same versions (`"@kuraa/feature-kit": "^2.2.0"`), so that npm installs it only against a Kuraa that serves it.
+
+## Building
+
+`build.mjs` makes each half one module in `dist/`. It leaves out what Kuraa shares (`@kuraa/*`, ProseMirror, Yjs,
+Vue): the host and the page give their own copies, one of each, so that what your component makes (a ProseMirror
+plugin, a document's nodes) is the app's own kind. Anything else you use is built in.
+
+## Testing
+
+`@kuraa/component-test` gives:
+
+- `checkComponent(dir)`: what is wrong with the built package, before anyone adds it: its manifest, its contracts
+  against its `peerDependencies`, its files, and whether a host can load it.
+- `startTestHost({ components: [dir], files })`: a real Kuraa host on a workspace of its own, with your component
+  and nothing else of Kuraa's but its formats. Ask its API as the app does (`host.json('/api/features')`, your
+  routes at `/api/features/<id>/…`), turn your feature on (`host.turnOn(id)`), write files into its workspace.
+
+## Adding it to Kuraa
+
+In the desktop app, Settings › Components › From elsewhere › **Add from a folder…**, choosing this folder (built).
+A host from the command line takes `--component <folder>`, or loads what is in its Components folder as it starts.
+A component can read every document and act as whoever uses the app: only its owner adds one.
+
+## Guidelines
+
+What a component should do, so that people can trust it and it keeps working as Kuraa changes:
+
+- **Reach Kuraa only through the contracts** (`@kuraa/feature-kit`, `@kuraa/run-kit`, `@kuraa/editor-kit`,
+  `@kuraa/feature-ui`): never Kuraa's own modules, nor the page's or the host's insides. What a contract lacks is
+  asked for as an extension point or a service, not reached around.
+- **Say what you use.** A client half lists the host's services it uses (`uses`); it is given only those.
+- **Take keys only where they are free.** The app's own, the browser's and other components' come first; one taken
+  is given to no one, and said in the console.
+- **Say when you go on the network**, in your description and where it happens. A component that sends a
+  document anywhere says so before it does.
+- **Keep what you make in your own files** (your companions, the names you declare), never in someone's document.
+- **Answer at once.** A host half's `open()` returns its session, not a promise; a page half's `activate` returns
+  how to undo it.
+- **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told.
+- **Version honestly.** A change a component built for your last version could break on is a new major version of
+  your package, as Kuraa's contracts are versioned.

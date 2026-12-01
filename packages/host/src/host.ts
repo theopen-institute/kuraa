@@ -1,5 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
+import type { ComponentClient, ComponentInfo } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -25,6 +26,7 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { conflictsIn, isAncestor, mergeCommits, mergeSignature, type MergeOutcome } from './merging.js';
+import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
@@ -33,6 +35,7 @@ import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './made
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
+import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -86,15 +89,11 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF). Clients must
-   * load the same ones. Default: `standardTypes` from @kuraa/formats.
+   * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
+   * them on (0201: no host turns one off). Clients must load the same ones. Default: `standardTypes` from
+   * @kuraa/formats.
    */
   types?: FormatType[];
-  /**
-   * Which of those are on, by id (--format). Default: all. A file whose type is
-   * off opens as the next type that claims it (markdown files as Text files).
-   */
-  formats?: string[];
   /**
    * Running code chunks: the run components (engines and environments), which
    * engines are on, and where code runs (see runner.ts). Off by default.
@@ -110,8 +109,10 @@ export interface HostOptions {
    * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
    */
   themes?: NamedTheme[];
-  /** Which of them are on here, by id (--feature, Settings › Host). Default: all. Each workspace turns them on for itself too. */
-  featuresOn?: string[];
+  /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
+  clients?: ComponentClient[];
+  /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
+  components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
   /**
@@ -148,6 +149,12 @@ export interface HostOptions {
   watchFiles?: boolean;
   /** Your identity changed through this host's API: tell every workspace that syncs (the hub's), not just this one. */
   personChanged?: () => Promise<void>;
+  /**
+   * Your settings' workspace (0205), kept by the hub: as a device of it here knows it, for the identity's line to
+   * carry; and taking it from another computer of yours, where an identity line imported here carries it.
+   */
+  youSource?: () => Promise<unknown>;
+  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string } }) => Promise<void>;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;
@@ -262,6 +269,8 @@ interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 't
 export interface GitState {
   branch: string | null;
   operation: string | null;
+  /** Why the workspace may not be changed by this Kuraa (0208: `.kuraa/format.json` requires what it does not know), or null. */
+  format?: string | null;
 }
 
 /** Files git keeps while an operation is under way (in the repository's git folder). */
@@ -271,7 +280,7 @@ const OPERATIONS = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_H
 export function pausedBecause(st: GitState): string | null {
   if (st.operation) return 'Saving is paused while git is in the middle of an operation in this folder, outside the app. Your edits are kept, and saved when it is done.';
   if (!st.branch) return 'Saving is paused: this folder is showing an earlier version, not a branch. Your edits are kept, and saved when it is back on a branch.';
-  return null;
+  return st.format ?? null;
 }
 
 /** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
@@ -300,17 +309,15 @@ interface Unsaved {
 }
 
 export class Host {
-  /** The document types that are on. */
+  /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
-  /** Every document type this host has, on or off. */
+  /** Every document type this host has. */
   private readonly allTypes: DocumentType[];
-  /** Every shown type this host has (0198), on or off, and those on: nothing but the file list and the formats know them. */
-  private readonly allShown: ShownType[];
+  /** Every shown type this host has (0198): nothing but the file list and the formats know them. */
   readonly shown: ShownType[];
   /**
-   * The same, to merge by: merges read files with every type the host has,
-   * whether or not it is on here, so that turning a format off (--format) does
-   * not change how this device merges.
+   * The same, to merge by: merges read files with every type the host has, its features' companions too, whether or
+   * not a feature is on.
    */
   private readonly mergeTypes = new TypeRegistry();
   /** How this device merges, for other devices to compare (merging.ts). */
@@ -344,9 +351,11 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
-  /** Shown types' services (0200), made with the run components. */
+  /** Shown types' services (0212), made with the run components. */
   formatServices!: FormatServices;
   private watcher: TreeWatcher | null = null;
+  /** Every page of the workspace told when its files change, a document open or not (0204). */
+  changes: ChangeFeed | null = null;
   private cacheDir = '';
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -385,13 +394,9 @@ export class Host {
     } : {});
     const formats = options.types ?? standardTypes;
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
-    this.allShown = formats.filter(isShownType);
-    const known = formats.map((t) => t.id);
-    for (const id of options.formats ?? []) if (!known.includes(id)) throw new Error(`Unknown format "${id}". Known: ${known.join(', ')}.`);
-    const on = (t: FormatType) => !options.formats || options.formats.includes(t.id);
-    for (const t of this.allTypes) if (on(t)) this.registry.register(t);
-    this.shown = this.allShown.filter(on);
-    this.features = new HostFeatures(this.featurePort(), options.features, options.featuresOn);
+    this.shown = formats.filter(isShownType);
+    for (const t of this.allTypes) this.registry.register(t);
+    this.features = new HostFeatures(this.featurePort(), options.features);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
@@ -403,16 +408,20 @@ export class Host {
     this.options.log?.(msg);
   }
 
-  /** Every component, and whether it is on. Set by the host's options (flags); people using the app only see them. */
+  /**
+   * Every component, and what the host allows them (0201). Set by the host's options (flags, its operator's
+   * settings); people using the app only see them. Every format it has is on.
+   */
   async components() {
     const run = await this.runner.catalog();
     return {
       engines: run.engines,
       environments: run.environments,
       formats: [
-        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [], on: this.registry.get(t.id) === t })),
-        ...this.allShown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [], on: this.shown.includes(t) })),
+        ...this.allTypes.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: t.extensions ?? [] })),
+        ...this.shown.map((t) => ({ id: t.id, label: t.label, description: t.description ?? '', extensions: [] })),
       ],
+      allows: this.runner.allows,
     };
   }
 
@@ -443,7 +452,7 @@ export class Host {
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
-    // What the host does for shown types beyond serving their bytes (0200: LibreOffice for office documents).
+    // What the host does for shown types beyond serving their bytes (0212: LibreOffice for office documents).
     this.formatServices = new FormatServices(this, components.formats);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
@@ -494,6 +503,8 @@ export class Host {
     }
     await mkdir(this.cacheDir, { recursive: true });
     await this.ensureIdentity();
+    // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
+    await this.serial(() => this.ensureFormat());
     // Pushes from other clones update the working tree, so open rooms see them.
     await this.git.run(['config', 'receive.denyCurrentBranch', 'updateInstead']);
     // A link that comes in a commit (from a push, a device or the online copy) is
@@ -501,6 +512,7 @@ export class Host {
     await this.git.run(['config', 'core.symlinks', 'false']);
 
     const handler = createRequestHandler(this);
+    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token) });
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
         // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
@@ -526,6 +538,8 @@ export class Host {
       unloaded: (room, state) => this.onRoomUnloaded(room, state),
       request: handler,
       upgrade: (req) => upgradeAllowed(req, this.requests),
+      // The workspace's change feed (0204), a WebSocket of its own beside the rooms'.
+      socket: (path, req, socket, head) => path === CHANGES_PATH && !!this.changes?.take(req, socket, head),
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     this.address = await this.relay.listen();
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
@@ -579,7 +593,9 @@ export class Host {
     const began = Date.now();
     this.renders?.close();
     this.watcher?.close();
-    // Office documents and the like save what they hold first (0200), committing as anything here does.
+    // The pages let go of first: they come again to the host there next, and ask for the file list then.
+    this.changes?.close();
+    // Office documents and the like save what they hold first (0212), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
@@ -914,12 +930,13 @@ export class Host {
       const head = await this.git.head();
       const kept = await this.readUnsaved(key, type);
       const empty = type.parse('');
-      // Begun with what features give a new document (0182: its id), before anything is typed in it: in its first
-      // version, and never changed under the cursor while its title is typed. Nothing is written until something is.
-      // Its header, then what an empty document has (an empty paragraph, where the cursor goes from the title).
-      const begun = kept ? null : this.draftText(path, type);
-      const begunDoc = begun ? type.parse(begun).doc : null;
-      const start = begunDoc ? begunDoc.copy(begunDoc.content.append(empty.doc.content)) : null;
+      // Begun with what features give a new document (0182: its id; 0211: its folder's template), before anything is
+      // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
+      // written until something is. Its header (and a template's text), then, for a header alone, what an empty
+      // document has (an empty paragraph, where the cursor goes from the title).
+      const begun = kept ? null : await this.draftText(path, type);
+      const begunDoc = begun ? type.parse(begun.text).doc : null;
+      const start = begunDoc ? (begun!.body ? begunDoc : begunDoc.copy(begunDoc.content.append(empty.doc.content))) : null;
       return {
         key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
@@ -1343,7 +1360,7 @@ export class Host {
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
       if (!rec.session) await this.saveUnsaved(rec);
-      if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation) void this.checkGit();
+      if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation || st.format !== this.gitState.format) void this.checkGit();
       return;
     }
     let abs: string;
@@ -1380,8 +1397,7 @@ export class Host {
         await this.writeAtomic(abs, text);
         if (making) {
           rec.draft = false;
-          const at = new Date().toISOString();
-          for (const r of this.records.values()) this.broadcast(r, { type: 'files-changed', at });
+          this.filesChanged([rec.path], { rooms: true });
         }
       } catch (e) {
         // Not written (on Windows another program may hold the file): the edits wait, and it is tried again.
@@ -1719,6 +1735,7 @@ export class Host {
     if (spaced.commit) {
       this.refsChanged();
       void this.features.emit('commit', { commit: spaced.commit, paths: all.filter((p) => !spaced.rest.includes(p)) });
+      this.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
     }
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
@@ -1747,6 +1764,8 @@ export class Host {
     this.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
     if (head) void this.features.emit('commit', { commit: head, paths });
+    // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
+    this.filesChanged(paths);
     return head;
   }
 
@@ -1844,7 +1863,7 @@ export class Host {
   // -------------------------------------------------------------------------
   // Git, as others use it in this folder: branches switched, operations under way
 
-  /** Where git is, from its files (cheap enough to read before every write). */
+  /** Where git is, from its files, and what the workspace requires of a Kuraa (cheap enough to read before every write). */
   async readGitState(): Promise<GitState> {
     let head = '';
     try {
@@ -1854,13 +1873,45 @@ export class Host {
     }
     const m = /^ref: refs\/heads\/(.+)$/.exec(head);
     const operation = OPERATIONS.find((f) => existsSync(join(this.gitDirPath, f))) ?? null;
-    return { branch: m ? m[1]! : null, operation };
+    // What a Kuraa must know to change it (0208), as the checkout has it.
+    const format = formatPause(await readFormat((p) => this.resolvePath(p)), (n) => this.features.knowsFormat(n));
+    return { branch: m ? m[1]! : null, operation, format };
   }
 
   /** Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out. */
   async requireWritable(): Promise<void> {
     const paused = pausedBecause(await this.readGitState());
     if (paused) throw new HttpError(409, paused);
+  }
+
+  /**
+   * `.kuraa/format.json` made to require what this host may write (0208), where it does not yet: before it writes
+   * anything an older Kuraa would misread, so that one pauses saving rather than misread it. As the host opens a
+   * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
+   * where this host's person may not change the file. One commit of its own, the same bytes from any device. Call
+   * inside serial().
+   */
+  private async ensureFormat(): Promise<void> {
+    if (pausedBecause(this.gitState)) return;
+    const want = this.features.formatWritten();
+    if (!want.length) return;
+    let was = '';
+    try {
+      was = await readFile(this.resolvePath(FORMAT_FILE), 'utf8');
+    } catch {
+      // None yet.
+    }
+    const has = requiredBy(was);
+    // One that cannot be read pauses saving (readGitState): never written over.
+    if (has === null || want.every((n) => has.includes(n))) return;
+    if (this.peers && !(await this.peers.access(FORMAT_FILE)).canWrite) return;
+    try {
+      await mkdir(dirname(this.resolvePath(FORMAT_FILE)), { recursive: true });
+      await this.writeAtomic(this.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
+      await this.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
+    } catch (e) {
+      this.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
+    }
   }
 
   /** Look at where git is, and follow it (followGit). One look at a time; asked again meanwhile, the queued one serves. */
@@ -1890,7 +1941,7 @@ export class Host {
     const at = new Date().toISOString();
     if (paused) {
       if (paused !== pausedBecause(was)) {
-        this.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : 'no branch checked out: saving paused');
+        this.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : !st.branch ? 'no branch checked out: saving paused' : `saving paused: ${paused}`);
         for (const rec of this.records.values()) this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: paused });
       }
       return;
@@ -1910,6 +1961,7 @@ export class Host {
       // What is on may differ too (0189): a host that does not watch its files (a server) heard of it nowhere else.
       void this.features.refresh();
     }
+    if ((from && from !== st.branch) || resumed) await this.ensureFormat();
     if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
     else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.
@@ -1925,7 +1977,7 @@ export class Host {
           this.log(`could not bring ${rec.path} up to date: ${e}`);
         }
       }
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+      this.filesChanged(null, { rooms: true });
     }
   }
 
@@ -1955,7 +2007,7 @@ export class Host {
       if (next) this.relay.broadcast(rec.room, { type: 'reseeded', at, room: next.room, why: `This folder was switched to the branch ${to}: showing its version of the file. Edits made on ${from} are saved there.` });
       else this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: `This folder was switched to the branch ${to}, which does not have this file. Your edits are saved on ${from}.` });
     }
-    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+    this.filesChanged(null, { rooms: true });
   }
 
   // -------------------------------------------------------------------------
@@ -1973,6 +2025,9 @@ export class Host {
           this.watchTimers.delete(rel);
           // Features are told of a file's change on the disk (0154: Search keeps its index by it).
           if (!gitFile) void this.features.emit('disk', { paths: [rel], all: false });
+          // And the pages (0204): a file made, changed, renamed or deleted outside the app. Not a room's file, which
+          // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
+          if (!gitFile && ![...this.records.values()].some((r) => r.path === rel)) this.filesChanged([rel]);
           (gitFile ? this.checkGit() : this.checkPath(rel)).catch((e) => this.log(`checking ${rel} failed: ${e}`));
         }, 50));
       }, (err) => {
@@ -1991,6 +2046,8 @@ export class Host {
   }
 
   async checkPath(path: string): Promise<void> {
+    // What a Kuraa must know to change the workspace (0208), changed outside the app: saving may pause, or start again.
+    if (path === FORMAT_FILE) await this.checkGit();
     // Which features are on, changed outside the app (0082).
     if (path === FEATURES_FILE || path === COMPANIONS_FILE) {
       await this.features.refresh();
@@ -2184,6 +2241,18 @@ export class Host {
     this.relay.broadcast(rec.room, message);
   }
 
+  /**
+   * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,
+   * through the change feed (0204), a document open or not. `rooms`: the open rooms too, as they were told
+   * before the feed (a page of an older version listens there alone): where the list's shape may have changed.
+   */
+  filesChanged(paths: readonly string[] | null, o: { rooms?: boolean } = {}): void {
+    this.changes?.changed(paths);
+    if (!o.rooms) return;
+    const at = new Date().toISOString();
+    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+  }
+
   // -------------------------------------------------------------------------
   // Edits not yet written, while the host is stopped (Unsaved)
 
@@ -2294,8 +2363,8 @@ export class Host {
       await writeWorkspaceName(this.dir, name);
       await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, by && by.email ? [by] : []);
       await this.refreshName();
-      // Whoever has a file open here sees the new name (as they do a rename from another device).
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      // Whoever has the workspace open sees the new name (as they do a rename from another device).
+      this.filesChanged([NAME_FILE], { rooms: true });
       return name;
     });
   }
@@ -2533,17 +2602,21 @@ export class Host {
       // The workspace may have been renamed on another device.
       await this.refreshName();
       // Features (0082): their choices may have changed, and companions follow documents renamed elsewhere.
-      const changed = head && this.features.inUse() ? (await this.git.run(['diff', '--name-only', '-z', head, outcome.commit], { allowFail: true })).stdout.split('\0').filter(Boolean) : [];
+      // Which files the merge changed: for the features, and for the pages (0204: a PDF shown is drawn again).
+      const diff = head ? (await this.git.run(['diff', '--name-only', '-z', head, outcome.commit], { allowFail: true })).stdout.split('\0').filter(Boolean) : null;
+      const changed = diff && this.features.inUse() ? diff : [];
       if (changed.includes(FEATURES_FILE) || changed.includes(COMPANIONS_FILE)) {
         await this.features.refresh();
         await this.seedOpenRooms();
       }
+      // What a Kuraa must know to change it (0208), as it came: saving may pause.
+      if (diff?.includes(FORMAT_FILE)) void this.checkGit();
       await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
       // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
       if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
-      // The files may have changed: everyone with something open reloads the list (and the workspace's name).
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
+      this.filesChanged(diff?.length ? diff : null, { rooms: true });
     }
     return outcome;
   }
@@ -2844,7 +2917,7 @@ export class Host {
       }
       await this.spaces.refresh(branch);
       await this.checkAll();
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      this.filesChanged(null, { rooms: true });
     }
     this.refsChanged();
     return outcome;
@@ -2881,7 +2954,7 @@ export class Host {
       await this.spaces.refresh(branch);
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
+      this.filesChanged([path], { rooms: true });
     });
   }
 
@@ -2914,6 +2987,7 @@ export class Host {
     const commit = await this.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, await this.policyTrailer()), (raw) => this.signRaw(raw));
     await this.spaces.refresh(branch);
     this.refsChanged();
+    if (commit) this.filesChanged(paths);
     if (commit) this.log(`committed ${commit.slice(0, 7)} ${message} (in a space)`);
     return commit;
   }
@@ -3501,8 +3575,7 @@ export class Host {
         }
       });
     });
-    const at = new Date().toISOString();
-    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+    this.filesChanged(ready.map((f) => f.path), { rooms: true });
     return { created: ready.map((f) => f.path), skipped };
   }
 
@@ -3566,17 +3639,30 @@ export class Host {
   }
 
   /**
-   * What a draft (0097) begins with: a header of the fields features give a new document (0182), or nothing. It is
-   * the start of a document being made in Kuraa, whose title goes into that header as it is typed.
+   * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
+   * fields features give a new document (0182); or nothing. It is the start of a document being made in Kuraa, whose
+   * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
-  private draftText(path: string, type: DocumentType): string | null {
-    if (!type.header) return null;
-    const fields = this.features.newDocumentFields(path, '');
-    if (!Object.keys(fields).length) return null;
+  private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
+    const given = (await this.features.draftText(path)) ?? '';
+    const body = given.trim() !== '' && this.hasBody(type, given);
+    if (!type.header) return given ? { text: given, body } : null;
+    const fields = this.features.newDocumentFields(path, given);
+    if (!Object.keys(fields).length) return given ? { text: given, body } : null;
     try {
-      return type.header.write('', fields);
+      return { text: type.header.write(given, fields), body };
     } catch {
-      return null;
+      return given ? { text: given, body } : null;
+    }
+  }
+
+  /** Whether a document's text has more than its header: what is left differs from its header alone. */
+  private hasBody(type: DocumentType, text: string): boolean {
+    if (!type.header) return true;
+    try {
+      return !type.parse(text).doc.eq(type.parse(type.header.write('', type.header.read(text) ?? {})).doc);
+    } catch {
+      return true;
     }
   }
 
@@ -3589,6 +3675,7 @@ export class Host {
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
+      ensureFormat: () => this.ensureFormat(),
       resolvePath: (p) => this.resolvePath(p),
       writeAtomic: async (abs, text) => {
         await mkdir(dirname(abs), { recursive: true });

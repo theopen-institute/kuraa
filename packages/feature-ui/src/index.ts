@@ -1,7 +1,9 @@
 // What components draw with, so that every one looks as the app does (0091):
 // a file's icon, drawn as the core draws it (0023), framework-free here and as a
 // Vue component (`@kuraa/feature-ui/FileIcon.vue`), used by the client and by
-// components alike; and the page's look a component may rely on, said here, as
+// components alike; a header field's value edited as its kind says
+// (`@kuraa/feature-ui/FieldInput.vue`, 0210: a checkbox, text, number, date,
+// choice or tags); and the page's look a component may rely on, said here, as
 // it is part of the contract.
 //
 // The look a component may rely on (the client's style.css defines it):
@@ -25,6 +27,9 @@
 // sidebar's header, the file tree's rows): the client keeps no component's look
 // but these.
 import type { FileIcon } from '@kuraa/kernel';
+
+/** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
+export type { FileIcon };
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -51,3 +56,6 @@ export function fileIconElement(icon?: FileIcon, doc: Document = document): SVGS
   }
   return svg;
 }
+
+// A PDF's text, as places in it are counted (0202), and what PdfView.vue marks and says of a selection.
+export { PAGE_BREAK, pageAt, pdfTextOf, trimmed, type PdfMark, type PdfPageText, type PdfSelection, type PdfText, type PdfTextItem } from './pdfText.js';

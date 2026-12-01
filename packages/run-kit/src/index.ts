@@ -36,9 +36,17 @@
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';
 import type { Readable, Writable } from 'node:stream';
-import type { ChunkOutput } from '@kuraa/session/model';
 
-export type { ChunkOutput };
+/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
+export type ChunkOutput =
+  | { type: 'text'; text: string }
+  | { type: 'message'; text: string }
+  | { type: 'warning'; text: string }
+  | { type: 'error'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'image'; mime: string; data: string; width: number; height: number }
+  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
+
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
 export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';
@@ -312,7 +320,30 @@ export interface Engine {
 // Like a run, a render's processes start through the environment, with the
 // workspace read-only and no network, whatever the workspace asks for.
 
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own (`STANDARD_FORMATS`: 'html', 'docx', 'pdf',
+ * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`).
+ */
+export type RenderFormat = string;
+
+/** A format as people see it and as its output is named and sent (0196, step 9). @since 1.2 */
+export interface RenderFormatInfo {
+  id: RenderFormat;
+  /** What people call it: 'Word', 'Slides'. */
+  label: string;
+  /** Its output's file extension, with the dot: '.docx'. */
+  extension: string;
+  /** Its output's media type: 'application/pdf'. One that is HTML is shown, opened alone, with nothing it may run. */
+  mediaType: string;
+}
+
+/** Kuraa's own formats: their names and their outputs'. @since 1.2 */
+export const STANDARD_FORMATS: readonly RenderFormatInfo[] = [
+  { id: 'html', label: 'HTML', extension: '.html', mediaType: 'text/html; charset=utf-8' },
+  { id: 'docx', label: 'Word', extension: '.docx', mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+  { id: 'pdf', label: 'PDF', extension: '.pdf', mediaType: 'application/pdf' },
+  { id: 'epub', label: 'EPUB', extension: '.epub', mediaType: 'application/epub+zip' },
+];
 
 export interface RenderContext extends ComponentContext {
   /**
@@ -488,7 +519,10 @@ export interface Renderer {
   label: string;
   /** File extensions it renders, lower case, with the dot: ['.md']. */
   extensions: string[];
+  /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  describes?: RenderFormatInfo[];
   /** Why it cannot render to a format here (a program it needs is not on this computer), or null. */
   unavailable(format: RenderFormat): Promise<string | null>;
   /** Why this render is better made where code runs (a PDF asking for LaTeX), or null. */
@@ -598,7 +632,10 @@ export interface RendererContext {
 export interface DocumentRenderer {
   /** File extensions it renders, lower case, with the dot: ['.rmd', '.md']. */
   extensions: string[];
+  /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
+  /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
+  describes?: RenderFormatInfo[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 
@@ -1203,11 +1240,11 @@ export interface Device {
 }
 
 // ---------------------------------------------------------------------------
-// Format services (decision 0200)
+// Format services (decision 0212)
 
 /**
  * What the host does for a shown type (0198), beyond serving its file's bytes: routes of its own, under
- * `/api/formats/<type>/<path>`, for that type's view in the page to ask (0200: office documents, edited by
+ * `/api/formats/<type>/<path>`, for that type's view in the page to ask (0212: office documents, edited by
  * LibreOffice in the host), and what it fetches when first needed. @since 1.2
  */
 export interface FormatService {
@@ -1217,7 +1254,7 @@ export interface FormatService {
   label: string;
   /** What it fetches when first needed, listed with the tools whether or not code runs here (as a renderer's, 0135). */
   downloads?: RendererDownload[];
-  /** Opened for a workspace the first time its routes are asked there, while the type is on; closed when the host stops. */
+  /** Opened for a workspace the first time its routes are asked there, where the host has the type; closed when the host stops. */
   open(ctx: FormatServiceContext): FormatServiceSession;
 }
 
@@ -1300,7 +1337,7 @@ export interface RunComponent {
   references?: ReferenceSource[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /** What the host does for shown types beyond serving their bytes (decision 0200: office documents). @since 1.2 */
+  /** What the host does for shown types beyond serving their bytes (decision 0212: office documents). @since 1.2 */
   formats?: FormatService[];
 }
 

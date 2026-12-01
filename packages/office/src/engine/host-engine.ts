@@ -1,4 +1,4 @@
-// The office engine in the host (decision 0200): LibreOffice in a worker thread (worker-script.ts), one for the
+// The office engine in the host (decision 0212): LibreOffice in a worker thread (worker-script.ts), one for the
 // whole host process, started when a document is first opened and stopped when the host stops. Every workspace's
 // documents are open in it, each by an id the engine gives. If LibreOffice stops (it ran out of memory, say), every
 // request waiting is refused with why, and the next open starts it again.

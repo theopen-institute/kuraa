@@ -1,4 +1,4 @@
-# 0200 · Office documents, opened and edited by LibreOffice
+# 0212 · Office documents, opened and edited by LibreOffice
 
 **Status: in progress.** A Word or OpenDocument text document in the workspace (`.docx`, `.odt`) opens in Kuraa
 and is edited there as it is, by LibreOffice: its pages drawn as LibreOffice draws them, typed in, and saved back
@@ -89,7 +89,7 @@ never reads them as text.
 
 **A shown type's service** is a new kind of run component (**run contract 1.2**): `RunComponent.formats`, each a
 `FormatService` for a shown type by its id, with its `downloads` (listed with the tools, as a renderer's are) and
-`open(ctx)`, made for a workspace the first time its routes are asked there while the type is on, and closed
+`open(ctx)`, made for a workspace the first time its routes are asked there where the host has the type, and closed
 when the host stops (before the rooms are saved, so what it holds is committed first). Its routes are under
 `/api/formats/<type>/<path>`: JSON, or bytes, served as themselves only when they are an image (PNG, JPEG,
 WebP), else as a download. What the host gives it (`FormatServiceContext`): `isOfType`, `read` (a plain file of

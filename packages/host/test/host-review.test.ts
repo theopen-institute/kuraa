@@ -156,7 +156,7 @@ describe('what the review of the host found', () => {
     expect(remembered.has('passing.md')).toBe(true);
     rmSync(join(dir, 'passing.md'));
     await api('/api/tree');
-    expect([...remembered.keys()].sort()).toEqual(['notes.md', 'other.md']);
+    expect([...remembered.keys()].sort()).toEqual(['.kuraa/format.json', 'notes.md', 'other.md']);
   });
 
   it('lists the files whatever the size of one of them: a very large one is listed, not read for its title', async () => {
@@ -169,7 +169,7 @@ describe('what the review of the host found', () => {
     const res = await api('/api/tree');
     expect(res.status).toBe(200);
     const { files } = (await res.json()) as { files: { path: string; type: string | null; title?: string | null }[] };
-    expect(files.map((f) => f.path)).toEqual(['huge.md', 'large.md', 'notes.md', 'other.md']);
+    expect(files.map((f) => f.path)).toEqual(['.kuraa/format.json', 'huge.md', 'large.md', 'notes.md', 'other.md']);
     expect(files.find((f) => f.path === 'huge.md')).toEqual({ path: 'huge.md', type: 'pandoc-markdown', title: null });
     expect(files.find((f) => f.path === 'large.md')).toEqual({ path: 'large.md', type: 'pandoc-markdown', title: null });
     expect(files.find((f) => f.path === 'notes.md')).toMatchObject({ title: 'Field notes' });
@@ -185,14 +185,14 @@ describe('what the review of the host found', () => {
     await expect(running.host.createFiles([{ path: 'in/one.md', text: '# One\n' }, { path: 'in/two.md', text: '# Two\n' }], { message: 'Import two' })).rejects.toThrow(/index\.lock/);
     rmSync(join(dir, '.git', 'index.lock'));
     // Nothing of them is there: no file nobody committed, no folder made for it, nothing staged.
-    expect(readdirSync(dir).sort()).toEqual(['.git', 'notes.md', 'other.md']);
+    expect(readdirSync(dir).sort()).toEqual(['.git', '.kuraa', 'notes.md', 'other.md']);
     expect(git(dir, 'status', '--porcelain')).toBe('');
     // And each can be made now.
     expect((await post('/api/files', { path: 'drafts/new.md', content: '# New\n' })).status).toBe(201);
     expect((await post('/api/folders', { path: 'figures/maps' })).status).toBe(201);
     await running.host.createFiles([{ path: 'in/one.md', text: '# One\n' }, { path: 'in/two.md', text: '# Two\n' }], { message: 'Import two' });
     expect(git(dir, 'status', '--porcelain')).toBe('');
-    expect(git(dir, 'ls-files').split('\n')).toEqual(['drafts/new.md', 'figures/maps/.gitkeep', 'in/one.md', 'in/two.md', 'notes.md', 'other.md']);
+    expect(git(dir, 'ls-files').split('\n')).toEqual(['.kuraa/format.json', 'drafts/new.md', 'figures/maps/.gitkeep', 'in/one.md', 'in/two.md', 'notes.md', 'other.md']);
     expect(file('drafts/new.md')).toBe('# New\n');
     // A file made twice at once is made once.
     const both = await Promise.all([post('/api/files', { path: 'twice.md', content: 'a\n' }), post('/api/files', { path: 'twice.md', content: 'b\n' })]);

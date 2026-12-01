@@ -1,0 +1,142 @@
+// Your settings (decision 0205): what is yours wherever you are, kept in a workspace of your own beside your
+// identity and kept in step among your computers as any workspace is. This module is its file: one JSON object,
+// `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
+// apart are merged to the later change, the same on every device (0025), from the files alone.
+import { FEATURE_ID } from '@kuraa/feature-kit/host';
+import type { MergeResult } from '@kuraa/kernel';
+import { stable } from './featureFiles.js';
+
+/** The store's one file. */
+export const YOU_FILE = 'settings.json';
+
+/** Your settings, as the page uses them. Each absent where never set. */
+export interface YouSettings {
+  name?: string;
+  email?: string;
+  color?: string;
+  /** Formats whose formatting as you type you turned off, by id. */
+  editorsOff?: string[];
+  /** Features you hid, by id. */
+  featuresHidden?: string[];
+  /**
+   * Each feature's settings for you (0205, part 4: `ctx.you`), by its id: each feature's one setting, merged as any
+   * other (the later change winning), apart from every other feature's. Given as null in a change: taken away.
+   */
+  features?: Record<string, Record<string, unknown>>;
+}
+
+/** A feature's settings for you are kept as a setting of their own: `feature:<id>`. */
+const FEATURE_PREFIX = 'feature:';
+/** The most a feature's settings for you may take, as JSON. */
+const MOST_FEATURE_BYTES = 64 * 1024;
+const featureSettings = (v: unknown): Record<string, unknown> | undefined => (isObjectValue(v) && JSON.stringify(v).length <= MOST_FEATURE_BYTES ? v : undefined);
+function isObjectValue(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it). */
+interface Kept {
+  value: unknown;
+  at: number;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : undefined);
+const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined);
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Each setting's check: its value as kept, or undefined where it is not one. */
+const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
+  name: (v) => text(v, 200),
+  email: (v) => text(v, 320),
+  color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
+  editorsOff: strings,
+  featuresHidden: strings,
+};
+const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
+
+/** A setting kept, or undefined where the file's entry is not one. */
+function kept(v: unknown): Kept | undefined {
+  return isObject(v) && typeof v.at === 'number' && Number.isFinite(v.at) && 'value' in v ? { value: v.value, at: v.at } : undefined;
+}
+
+/** The file's text as its entries; what is not JSON, or not an object, is none. */
+function entries(textOf: string): Record<string, Kept> {
+  let v: unknown;
+  try {
+    v = textOf.trim() ? JSON.parse(textOf) : {};
+  } catch {
+    return {};
+  }
+  if (!isObject(v)) return {};
+  const out: Record<string, Kept> = {};
+  for (const [k, e] of Object.entries(v)) {
+    const x = kept(e);
+    if (x) out[k] = x;
+  }
+  return out;
+}
+
+/** Your settings from the file's text: each one kept and of its kind; the rest passed over. */
+export function readYou(textOf: string): YouSettings {
+  const e = entries(textOf);
+  const out: YouSettings = {};
+  for (const k of KEYS) {
+    const v = e[k] ? CHECKS[k](e[k].value) : undefined;
+    if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  }
+  for (const [k, x] of Object.entries(e)) {
+    const id = k.startsWith(FEATURE_PREFIX) ? k.slice(FEATURE_PREFIX.length) : null;
+    const v = id && FEATURE_ID.test(id) ? featureSettings(x.value) : undefined;
+    if (id && v) (out.features ??= {})[id] = v;
+  }
+  return out;
+}
+
+/**
+ * The file with `change` made at `at`: each setting given, checked, and dated. With `fill`, only those the file does
+ * not have yet (what a browser kept before the store, sent once: a computer joining takes your settings, rather
+ * than overwriting them). Settings of other kinds the file holds (a newer Kuraa's) are kept as they are.
+ */
+export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean } = {}): string {
+  const e = entries(textOf);
+  for (const k of KEYS) {
+    if (!(k in change)) continue;
+    const v = CHECKS[k](change[k]);
+    if (v === undefined) continue;
+    if (o.fill && e[k]) continue;
+    // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
+    e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
+  // Each feature's settings for you, apart: a feature's given, or null (taken away, kept as such so that the later
+  // of a change and a taking away wins, whichever computer made it).
+  if (isObjectValue(change.features)) {
+    for (const [id, given] of Object.entries(change.features)) {
+      if (!FEATURE_ID.test(id)) continue;
+      const v = given === null ? null : featureSettings(given);
+      if (v === undefined) continue;
+      const k = `${FEATURE_PREFIX}${id}`;
+      if (o.fill && e[k]) continue;
+      e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+    }
+  }
+  return stable(e);
+}
+
+/**
+ * Two versions of the file merged by setting: each the later one (by when it was set, then by its value, so every
+ * device takes the same), whichever side it is on. Settings of other kinds are merged the same way. Never a conflict.
+ */
+export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
+  const [x, y] = [entries(a), entries(b)];
+  const out: Record<string, Kept> = {};
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    const [p, q] = [x[k], y[k]];
+    if (!p || !q) {
+      out[k] = (p ?? q)!;
+      continue;
+    }
+    out[k] = p.at !== q.at ? (p.at > q.at ? p : q) : stable(p.value) >= stable(q.value) ? p : q;
+  }
+  return { text: stable(out), conflicts: 0 };
+}

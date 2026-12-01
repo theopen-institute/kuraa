@@ -26,7 +26,7 @@ const props = defineProps<{
   path: string;
   /** Goes up whenever the document changes, so the form can tell the header was changed meanwhile. */
   version: number;
-  /** Fields components keep for themselves (0182: `document-id`): not listed here, and left as they are. */
+  /** Fields components keep for themselves (0182: `kuraa-document-id`): not listed here, and left as they are. */
   hidden?: string[];
 }>();
 const hiddenFields = computed(() => new Set(props.hidden ?? []));

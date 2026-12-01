@@ -145,14 +145,15 @@ describe('host safety', () => {
     git(clone, 'config', 'user.name', 'Pusher');
     git(clone, 'config', 'user.email', 'pusher@example.org');
     // The review's proof: .kuraa/workspace.json a link out of the workspace, for the host to write through.
-    mkdirSync(join(clone, '.kuraa'));
+    mkdirSync(join(clone, '.kuraa'), { recursive: true });
     symlinkSync(join(outside, 'secret.md'), join(clone, '.kuraa', 'workspace.json'));
     rmSync(join(clone, 'notes.md'));
     symlinkSync(join(outside, 'secret.md'), join(clone, 'notes.md'));
     git(clone, 'add', '-A');
     git(clone, 'commit', '-q', '-m', 'Links');
+    const before = git(dir, 'rev-parse', 'HEAD');
     await expect(gitAsync(clone, 'push', '-q', 'origin', 'HEAD:main')).rejects.toThrow(/symbolic link/);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Initial');
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before);
     expect(existsSync(join(dir, '.kuraa', 'workspace.json'))).toBe(false);
     // Pushes without one still go in.
     git(clone, 'reset', '-q', '--hard', 'origin/main');
@@ -464,7 +465,7 @@ describe('host safety', () => {
     writeFileSync(join(fresh, 'top.md'), '# Top\n');
     nested(fresh);
     await initWorkspace(fresh);
-    expect(git(fresh, 'ls-files')).toBe('top.md');
+    expect(git(fresh, 'ls-files')).toBe('.kuraa/format.json\ntop.md');
 
     // In a workspace: moved by the app (which stages the folder), read through the API, and looked at before a run.
     nested(dir);

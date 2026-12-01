@@ -30,7 +30,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { format, parseArgs } from 'node:util';
-import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, setKuraaVersion, SettingsStore, startHub, useGitFolder, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 
@@ -39,7 +39,7 @@ const { values: flags } = parseArgs({
   options: {
     open: { type: 'string' }, join: { type: 'string' }, token: { type: 'string' },
     engine: { type: 'string', multiple: true }, env: { type: 'string' }, format: { type: 'string', multiple: true }, feature: { type: 'string', multiple: true },
-    component: { type: 'string', multiple: true }, 'allow-unsandboxed': { type: 'boolean' },
+    component: { type: 'string', multiple: true }, 'without-components': { type: 'boolean' }, 'allow-unsandboxed': { type: 'boolean' },
     workspaces: { type: 'string' },
     'r-image': { type: 'string', multiple: true },
     podman: { type: 'string' },
@@ -105,14 +105,15 @@ keepLog();
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
 
+// --format and --feature are taken and do nothing (0201): every format and feature the host has is on.
+for (const flag of ['format', 'feature'] as const) if (list(flags[flag])) console.log(`[desktop] --${flag} no longer turns anything off: every one the host has is on`);
+
 /** The settings flags set, which win over the preferences, and which the Preferences dialog shows as such. */
 function flagSettings(): Partial<Settings> {
   const engines = list(flags.engine);
   return {
     ...(engines ? { runCode: engines.some((e) => e !== 'none') } : {}),
     ...(list(flags['r-image']) ? { rImages: list(flags['r-image']) } : {}),
-    ...(list(flags.format) ? { formats: list(flags.format) } : {}),
-    ...(list(flags.feature) ? { features: list(flags.feature) } : {}),
     ...(text(flags.env) ? { environment: text(flags.env) } : {}),
     ...(text(flags.workspaces) ? { workspaces: resolve(text(flags.workspaces)!) } : {}),
   };
@@ -147,6 +148,12 @@ async function startOwnHub(): Promise<RunningHub> {
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
+    // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
+    // Settings › Components rather than stopping the app; none of them, nor those named, with --without-components.
+    componentsDir: join(DATA, 'components'),
+    withoutComponents: flags['without-components'] === true,
+    // Your settings' workspace (0205), beside your identity.
+    you: { dir: youDir(personFile()) },
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {
       features: standardFeatures,

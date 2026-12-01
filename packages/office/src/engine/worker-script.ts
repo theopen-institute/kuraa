@@ -1,4 +1,4 @@
-// LibreOffice in a worker thread of the host (decision 0200): its WebAssembly build (build/build-libreoffice.mjs)
+// LibreOffice in a worker thread of the host (decision 0212): its WebAssembly build (build/build-libreoffice.mjs)
 // loaded from the folder it was fetched to, LibreOfficeKit started, and documents opened, painted, given input and
 // saved as the host asks, one request at a time. Scripts of their own (no file to find in a bundle), CommonJS.
 //

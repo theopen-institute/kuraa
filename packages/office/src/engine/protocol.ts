@@ -1,4 +1,4 @@
-// What a view needs of LibreOffice (decision 0200), whatever runs it: the host first (HostOfficeEngine, LibreOffice in
+// What a view needs of LibreOffice (decision 0212), whatever runs it: the host first (HostOfficeEngine, LibreOffice in
 // a worker of the host), the page later. Plain data both ways, so the same shapes cross a worker's messages, the
 // host's routes and, one day, a worker of the page. Places and sizes are in twips (1/1440 inch), as LibreOfficeKit
 // has them; at 100% a CSS pixel is 15 twips.

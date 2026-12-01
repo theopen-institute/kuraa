@@ -7,12 +7,13 @@
 // Each feature has one context for as long as the page is open (FeatureContexts):
 // how features stand changing is read through it, never by making it anew, so a
 // panel, layout or view drawn stays drawn and a feature started stays started.
+import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
-import type { Json } from '@kuraa/feature-kit';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { EditorUi } from '@kuraa/editor-kit';
+import type { EditorUi, FilePlaces } from '@kuraa/editor-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -31,9 +32,20 @@ export interface OpenDocument {
   header(): DocumentHeader | null;
 }
 
+/** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
+const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
+
 export interface FeatureHostOptions {
   /** The client halves the shell passed, by id. */
   clients: () => Record<string, ClientFeature>;
+  /** Each feature's settings for you (0205, part 4: ctx.you): yours, kept where your settings are; else none kept. */
+  you?: {
+    get(feature: string): FeatureSettings;
+    set(feature: string, settings: FeatureSettings | null): void;
+    on(fn: (feature: string) => void): () => void;
+  };
+  /** Formats from components' client modules (0196, step 7), added as they are loaded: the app's types follow them. */
+  formats?: Ref<Format[]>;
   /** The open workspace's host, and whether it is ready to be asked. */
   api: Ref<HostApi>;
   ready: Ref<boolean>;
@@ -77,7 +89,7 @@ export interface FeatureHostOptions {
   newFile?(folder?: string): Promise<string | null>;
   deleteFile?(path: string): Promise<void>;
   /** A document's editor drawn by a component (0148). */
-  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
@@ -88,6 +100,13 @@ type OpenPanel = { feature: string; panel: string; asks: number };
 export type ShownPanel = { active: ActiveFeature; panel: FeaturePanelSpec; asks: number };
 
 const LAYOUT_KEY = 'kuraa:layout';
+/** The inspector open on this device (0210): `feature:panel`, or nothing. */
+const INSPECTOR_KEY = 'kuraa:inspector';
+function readInspector(): OpenPanel | null {
+  const v = browserStorage().local.get(INSPECTOR_KEY);
+  const at = v ? v.indexOf(':') : -1;
+  return v && at > 0 ? { feature: v.slice(0, at), panel: v.slice(at + 1), asks: 0 } : null;
+}
 
 export function useFeatureHost(o: FeatureHostOptions) {
   const { api, ready } = o;
@@ -127,6 +146,55 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
     known.value = true;
   }
+  /**
+   * Components' client halves the host serves (0196, step 6), loaded once each for this page: a module of this page's
+   * origin (the only scripts its policy lets run), its default export a client half or a list of them, which import
+   * what the page shares (its import map). The app's own, built into the page, come first where both have an id.
+   */
+  const loaded = shallowRef<Record<string, ClientFeature>>({});
+  const tried = new Set<string>();
+  const clients = (): Record<string, ClientFeature> => ({ ...loaded.value, ...o.clients() });
+  async function loadClients(at: HostApi): Promise<void> {
+    let list: { id: string; url: string }[];
+    try {
+      list = await at.componentClients();
+    } catch {
+      return;
+    }
+    const add: Record<string, ClientFeature> = {};
+    const formats: Format[] = [];
+    for (const { id, url } of list) {
+      const href = new URL(url, at.baseUrl).href;
+      if (tried.has(href)) continue;
+      tried.add(href);
+      if (new URL(href).origin !== location.origin) {
+        console.warn(`[kuraa] the component ${id}'s client half is not loaded: it is from another host than this page`);
+        continue;
+      }
+      try {
+        const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
+        const given = mod.default ?? mod;
+        for (const f of Array.isArray(given) ? given : [given]) {
+          const c = f as Partial<ClientFeature> | null;
+          if (isFormat(f)) {
+            // A format's page half (its type, and its editor or view), where its version is one this page serves.
+            const minor = f.apiMinor ?? 0;
+            if (f.apiVersion === FORMAT_API_VERSION && minor <= FORMAT_API_MINOR) formats.push(f);
+            else console.warn(`[kuraa] the component ${id}'s format ${f.type.id} was written for version ${f.apiVersion}.${minor} of the format API; this page speaks ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}: not used`);
+          } else if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature) nor a format (defineFormat)`);
+        }
+      } catch (e) {
+        console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);
+      }
+    }
+    if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
+    if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
+  }
+  watch([api, ready], () => {
+    if (ready.value) void loadClients(api.value);
+  }, { immediate: true });
+
   watch([api, ready], () => {
     clearTimeout(retry);
     retryMs = 0;
@@ -153,7 +221,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
   const coreHost: CoreHost = {
     renders: {
-      info: (p) => api.value.renders(p),
+      // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
+      info: async (p) => {
+        const info = await api.value.renders(p);
+        return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
+      },
       render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
@@ -162,6 +234,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       setHeader: async (p, fields) => {
         await api.value.setHeader(p, fields, o.person());
       },
+      history: async (p) => (await api.value.history(p)).map((c) => ({
+        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind,
+      })),
     },
     code: {
       session: () => o.codeSession?.() ?? null,
@@ -297,6 +372,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
       return null;
     },
+    youSettings: (feature) => o.you?.get(feature) ?? {},
+    setYouSettings: (feature, settings) => o.you?.set(feature, settings),
+    onYouSettings: (fn) => o.you?.on(fn) ?? (() => undefined),
     order: (folder) => o.order?.(folder) ?? null,
     place: async (path, folder, names) => (await o.place?.(path, folder, names)) ?? false,
     newFile: async (folder) => (await o.newFile?.(folder)) ?? null,
@@ -318,11 +396,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const contexts = new FeatureContexts(app, messages, () => status.value);
 
   /** The client halves in use: on for the workspace, and not hidden by this person. */
-  const features = computed(() => activeFeatures(o.clients(), status.value, hidden.value, contexts));
+  const features = computed(() => activeFeatures(clients(), status.value, hidden.value, contexts));
   /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
-  const forSettings = computed(() => activeFeatures(o.clients(), status.value, [], contexts));
+  const forSettings = computed(() => activeFeatures(clients(), status.value, [], contexts));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
-  const relations = computed(() => featureRelations(status.value, o.clients(), hidden.value));
+  const relations = computed(() => featureRelations(status.value, clients(), hidden.value));
   // The client halves in use changed: those that listen are told, as what is contributed to their points may have.
   watch(() => features.value.map((f) => f.feature.id).join(' '), () => {
     const inUse = new Set(features.value.map((f) => f.feature.id));
@@ -410,6 +488,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Panels (0082, 0089): one beside the document at a time, and any over it (the Outline).
   const side = shallowRef<OpenPanel | null>(null);
   const over = shallowRef<OpenPanel[]>([]);
+  // The inspector (0210): a column of its own beside the side panel, one at a time, open until closed, and
+  // remembered on this device (`feature:panel`), so it is there again after a reload or in another workspace.
+  const inspector = shallowRef<OpenPanel | null>(readInspector());
+  watch(inspector, (open) => {
+    if (open) browserStorage().local.set(INSPECTOR_KEY, `${open.feature}:${open.panel}`);
+    else browserStorage().local.remove(INSPECTOR_KEY);
+  });
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
   function shown(open: OpenPanel | null): ShownPanel | null {
     if (!open) return null;
@@ -419,6 +504,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return { active, panel, asks: open.asks };
   }
   const sidePanel = computed(() => shown(side.value));
+  const inspectorPanel = computed(() => {
+    const p = shown(inspector.value);
+    return p?.panel.place === 'inspector' ? p : null;
+  });
   const overPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place !== 'dialog' && p.panel.place !== 'foot'));
   /** At the foot of the page (0120): a count, a status. */
   const footPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'foot'));
@@ -426,7 +515,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const dialogPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'dialog'));
   function panelOpen(feature: string, panel: string): boolean {
     const same = (s: ShownPanel | null) => s?.active.feature.id === feature && s.panel.id === panel;
-    return same(sidePanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
+    return same(sidePanel.value) || same(inspectorPanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
   }
   /** Ask for a panel: open it (beside the document, in place of the one there, or over it), or ask it again if it is open. */
   function askPanel(feature: string, panel: string) {
@@ -434,7 +523,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const spec = findPanel(feature, panel);
     if (!spec) return;
     const same = (x: OpenPanel | null) => x?.feature === feature && x.panel === panel;
-    if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
+    if (spec.place === 'inspector') {
+      const was = inspector.value;
+      inspector.value = was && same(was) && inspectorPanel.value ? { ...was, asks: was.asks + 1 } : { feature, panel, asks: 1 };
+    } else if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
       const was = over.value.find(same);
       over.value = was ? over.value.map((x) => (x === was ? { ...x, asks: x.asks + 1 } : x)) : [...over.value, { feature, panel, asks: 1 }];
     } else {
@@ -444,6 +536,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   function closePanel(feature: string, panel: string) {
     if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
+    if (inspector.value?.feature === feature && inspector.value.panel === panel) inspector.value = null;
     over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
   }
   /** The workspace's search (0156): the first feature in use with one. Navigation draws its field, and shows what it finds. */
@@ -660,6 +753,48 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 
+  /**
+   * A file shown as it is, open, with the places its view names in it (0202): each feature in use that acts there
+   * (`shown`) started on it, and again as the features in use change; each guarded, so one that fails keeps no other
+   * from it. Returns how to stop them all (the file closed).
+   */
+  function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
+    const host = api.value;
+    let started: { id: string; stop: (() => void) | void }[] = [];
+    const stopAll = () => {
+      for (const s of started) {
+        try {
+          s.stop?.();
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} did not stop on ${path}`, e);
+        }
+        places.mark(s.id, []);
+      }
+      started = [];
+      layer.replaceChildren();
+    };
+    const start = () => {
+      stopAll();
+      for (const f of features.value) {
+        if (!f.feature.shown) continue;
+        try {
+          started.push({ id: f.feature.id, stop: f.feature.shown({
+            ...f.ctx, path, type, places, layer,
+            companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
+          }) });
+        } catch (e) {
+          console.error(`[kuraa] the feature ${f.feature.id} could not act on ${path}`, e);
+        }
+      }
+    };
+    start();
+    const unwatch = watch(() => features.value.filter((f) => f.feature.shown).map((f) => f.feature.id).join(' '), start);
+    return () => {
+      unwatch();
+      stopAll();
+    };
+  }
+
   /** What features show on a past version of a document, with what was kept beside it then. */
   function pastEditors(path: string, type: DocumentType, commit: CommitInfo): ((doc: PMNode) => { plugins: Plugin[]; destroy(): void }) | undefined {
     const list = features.value.filter((f) => f.feature.editor);
@@ -707,10 +842,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const storedLayout = browserStorage().local.get(LAYOUT_KEY);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (known.value && ready.value) return features.value;
-    const assumed: FeatureStatus[] = Object.values(o.clients())
+    const assumed: FeatureStatus[] = Object.values(clients())
       .filter((f) => f.layout || f.views?.length)
       .map((f) => ({ id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null }));
-    return activeFeatures(o.clients(), assumed, hidden.value, contexts);
+    return activeFeatures(clients(), assumed, hidden.value, contexts);
   });
   /** The layout in use: the one this person chose (in this browser), else the first. */
   const layout = computed(() => {
@@ -735,10 +870,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
   return {
     status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
     features, forSettings, relations, dispose,
-    sidePanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
+    sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
     layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }

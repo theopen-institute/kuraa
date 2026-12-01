@@ -1,4 +1,4 @@
-// LibreOffice, fetched when first needed (decision 0200), as pandoc and Typst are (0135): the files the LibreOffice
+// LibreOffice, fetched when first needed (decision 0212), as pandoc and Typst are (0135): the files the LibreOffice
 // workflow published (build/build-libreoffice.mjs), each checked against sources.json and unpacked (Brotli), kept
 // once per computer in the cache, in a folder made whole under another name before it takes its own.
 //

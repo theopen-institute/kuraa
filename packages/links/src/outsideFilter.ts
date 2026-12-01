@@ -41,13 +41,15 @@ local function header(file)
   f:close()
   local yaml = text:match('^%-%-%-[ \\t]*\\r?\\n(.-)\\r?\\n[%-%.][%-%.][%-%.]')
   if not yaml then return nil end
-  local id, title
+  -- The id by its field's name now (kuraa-document-id), else by its name before decision 0207 (document-id).
+  local id, former, title
   for line in (yaml .. '\\n'):gmatch('([^\\r\\n]*)\\r?\\n') do
-    id = id or line:match('^document%-id:%s*["\\']?([%w_%-]+)["\\']?%s*$')
+    id = id or line:match('^kuraa%-document%-id:%s*["\\']?([%w_%-]+)["\\']?%s*$')
+    former = former or line:match('^document%-id:%s*["\\']?([%w_%-]+)["\\']?%s*$')
     local t = line:match('^title:%s*(.-)%s*$')
     if t and not title then title = t:gsub('^"(.*)"$', '%1'):gsub("^'(.*)'$", '%1') end
   end
-  return id, title
+  return id or former, title
 end
 
 -- Every document of the workspace, by the id it carries: its file and title.

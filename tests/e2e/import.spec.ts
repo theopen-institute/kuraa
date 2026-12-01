@@ -9,7 +9,7 @@ import { pandocRenderer } from '../../packages/render-pandoc/src/index.js';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
 import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
-const withoutId = (text: string) => text.replace(/^document-id: [a-z0-9]{8}\n/m, '');
+const withoutId = (text: string) => text.replace(/^kuraa-document-id: [a-z0-9]{8}\n/m, '');
 
 test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
 
@@ -160,12 +160,43 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   await page.getByTestId('import-run').click();
   await expect(page.getByTestId('import-made')).toContainText(`Made “Harbour ${id}”: 3 documents, 1 folder in it.`, { timeout: 30_000 });
   const root = `Harbour ${id}`;
-  const quayId = /^document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
+  const quayId = /^kuraa-document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
   expect(quayId).toBeTruthy();
   expect(readIn(`${root}/index.md`)).toContain(`We walk to [the quay](doc:${quayId}).\n\n- Nets\n- Oars\n`);
   expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox/);
   expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\n---\n\nCalm\.\n$/m);
   // Opened: the page's own text, its link shown as the page's title (0182).
+  await page.getByTestId('import-open').click();
+  await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
+});
+
+test('a Notion export as Markdown & CSV imported (0200): its pages, its database a set from its CSV, its columns’ kinds guessed, links kept', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const hex = (n: number) => `${n}`.padStart(32, 'd');
+  const [H, Q, L, M] = [hex(1), hex(2), hex(3), hex(4)];
+  const exported = join(mkdtempSync(join(tmpdir(), 'kuraa-notion-md-')), 'Export-0b5c1a2e-1111-2222-3333-444455556666');
+  const put = (p: string, s: string) => {
+    mkdirSync(join(exported, p, '..'), { recursive: true });
+    writeFileSync(join(exported, p), s);
+  };
+  const top = `Harbour ${id} ${H}`;
+  const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
+  put(`${top}.md`, `# Harbour ${id}\n\nWe walk to [the quay](${enc(`${top}/Quay ${Q}.md`)}).\n\n[Log](${enc(`${top}/Log ${L}.csv`)})\n`);
+  put(`${top}/Quay ${Q}.md`, '# Quay\n\nBoats.\n');
+  put(`${top}/Log ${L}.csv`, 'Name,Status,Rough\nMonday,Done,Yes\nTuesday,Done,No\n');
+  put(`${top}/Log ${L}/Monday ${M}.md`, '# Monday\n\nStatus: Done\nRough: Yes\n\nCalm.\n');
+
+  await openThenImport(page, page.getByTestId('new-menu'));
+  await page.getByTestId('import-folder').setInputFiles(exported);
+  await expect(page.getByTestId('import-chosen')).toContainText(`“Harbour ${id}”, a Notion export (4 files to send)`);
+  await page.getByTestId('import-run').click();
+  await expect(page.getByTestId('import-made')).toContainText(`Made “Harbour ${id}”: 4 documents, 1 folder in it.`, { timeout: 30_000 });
+  const root = `Harbour ${id}`;
+  const quayId = /^kuraa-document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
+  expect(readIn(`${root}/index.md`)).toContain(`We walk to [the quay](doc:${quayId}).\n\nLog\n`);
+  expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox/);
+  expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\n---\n\nCalm\.\n$/m);
+  expect(readIn(`${root}/Log/tuesday.md`)).toMatch(/^title: Tuesday\n[\s\S]*^status: Done\n---\n$/m);
   await page.getByTestId('import-open').click();
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });
@@ -190,7 +221,7 @@ test('an Obsidian vault’s folder imported (0197): its folders and notes as the
   await expect(page.getByTestId('import-made')).toContainText(`Made “Garden ${id}”: 2 documents, 1 folder in it, 1 image.`, { timeout: 30_000 });
   const root = `Garden ${id}`;
   const beans = readIn(`${root}/Beds/beans.md`);
-  const beansId = /^document-id: (\S+)$/m.exec(beans)?.[1];
+  const beansId = /^kuraa-document-id: (\S+)$/m.exec(beans)?.[1];
   expect(beans).toMatch(/^title: Beans\n[\s\S]*^tags:\n {2}- veg\n---\n\nThey climb\.\n$/m);
   expect(readIn(`${root}/seeds.md`)).toContain(`Plant [the beans](doc:${beansId}) early. ![](seeds.md.files/sprout.png){width=200px}\n\n::: {.callout-tip title="Water"}\nDaily.\n:::\n`);
   expect(readdirSync(join(E2E.dir, `${root}/seeds.md.files`))).toEqual(['sprout.png']);

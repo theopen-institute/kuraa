@@ -137,6 +137,9 @@ export class FeatureContexts {
   }
 }
 
+/** Client halves passed over for their version, said once each in the console (0189). */
+const saidOtherVersion = new Set<string>();
+
 /**
  * The client halves to use: written for this contract, with their host half
  * loaded and on for the workspace, and not hidden by this person, nor any
@@ -149,6 +152,10 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];
+    if (feature && feature.apiVersion !== FEATURE_API_VERSION && !saidOtherVersion.has(s.id)) {
+      saidOtherVersion.add(s.id);
+      console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${String(feature.apiVersion)} of the feature API; this client speaks ${FEATURE_API_VERSION}: not used`);
+    }
     if (!feature || feature.apiVersion !== FEATURE_API_VERSION || !inUse(s.id)) continue;
     out.push(contexts.of(feature, s));
   }
@@ -167,6 +174,8 @@ export interface FeatureRelations {
   builtOnBy: string[];
   /** Its contributions no feature here can use, and why. */
   passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
+  /** The version of the feature API its client half was written for, where it is not this client's (0189): it is not used. */
+  otherVersion: number | null;
 }
 
 /** `files.rows@1` as a point. */
@@ -209,7 +218,9 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
     const passed = [...passedOver(hostHalves), ...passedOver(clientHalves)]
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed });
+    const client = clients[s.id];
+    const otherVersion = client && client.apiVersion !== FEATURE_API_VERSION ? client.apiVersion : null;
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion });
   }
   return out;
 }

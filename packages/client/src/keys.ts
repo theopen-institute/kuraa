@@ -35,6 +35,28 @@ export const APP_KEYS = {
 /** A new document in the desktop app: its File menu's New Document, which the shell tells the page of (Shell.onNewDocument). */
 export const DESKTOP_NEW_DOCUMENT = 'Mod-n';
 
+/**
+ * Keys never given to a component (0189), though the page does not handle them itself: the desktop app's menu's
+ * (in a browser, mostly the browser's own: a window, a tab, the address), and editing's everywhere. A component that
+ * claims one is refused it, as for the app's own, where before it took it and the key did one thing or the other.
+ */
+export const RESERVED_KEYS = {
+  newDocument: DESKTOP_NEW_DOCUMENT,
+  openFolder: 'Mod-o',
+  reload: 'Mod-r',
+  actualSize: 'Mod-0',
+  zoomIn: 'Mod-=',
+  zoomOut: 'Mod--',
+  closeWindow: 'Mod-w',
+  quit: 'Mod-q',
+  newTab: 'Mod-t',
+  address: 'Mod-l',
+  selectAll: 'Mod-a',
+  copy: 'Mod-c',
+  cut: 'Mod-x',
+  paste: 'Mod-v',
+} as const;
+
 interface Parsed { mod: boolean; ctrl: boolean; alt: boolean; shift: boolean; key: string }
 
 function parse(spec: string): Parsed {

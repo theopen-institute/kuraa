@@ -5,14 +5,16 @@
 > older kuraa leave merges they share to one of them (as any change to merging does). Changes what the
 > client does with a feature's plugins, with no answer from the host, and with an answer that comes
 > once another workspace is open ([0082](0082-annotations.md),
-> [0091](0091-the-feature-runtime-commands-and-places.md)); and what a feature's host half may move
-> or write ([0082](0082-annotations.md)).
+> [0091](0091-the-feature-runtime-commands-and-places.md)); what a feature's host half may move
+> or write ([0082](0082-annotations.md)); which feature answers first where several could
+> ([0126](0126-compile-joins-its-own-books.md), [0182](0182-links-between-documents.md)); and which keys
+> a component may have ([0091](0091-the-feature-runtime-commands-and-places.md)).
 
-**Status: built, in part.** The owner asked for a review of the component architecture: whether it is
+**Status: built.** The owner asked for a review of the component architecture: whether it is
 robust, what bugs there are, and what would make it easier for others to extend Kuraa. Three reviews
 (the host's side of features, the client's, and the bundled components against their contracts)
-found what follows. The eight worst are fixed here, each with a test; the rest are listed, to be taken
-up.
+found what follows. The eight worst were fixed first; then the rest of the bugs, each with a test.
+What would make components easier for others to write is at the end, to be designed.
 
 ## Fixed
 
@@ -74,22 +76,49 @@ up.
   and come back. A context of its own for each workspace was not made: the layout, drawn once, holds
   the context it was drawn with, and would have to be drawn again at every change of workspace.
 
-## Found, not yet changed
+## Then the rest
 
-Bugs, worst first:
+- **Where the first feature to answer has it, it is the first listed.** Compiling a folder, a new
+  document's header fields and a render's links asked the features in the order they were opened,
+  which changes as one is turned off and on again (to the end); a folder's text and contributions
+  asked them in the order they are listed. All now ask in the order listed, the same on every device.
+- **A host half's `open()` that answers later, or fails.** `open()` gives a feature's session at once.
+  One written `async` gave a promise, taken as a session with nothing in it: no routes, never closed,
+  nothing said. Its session is now taken once it comes (closed at once if the feature was turned off
+  meanwhile), and the log says `open()` should answer at once. One that threw kept being told every
+  event it had listened to before it failed; it is now told nothing. A `newDocument` that answers
+  later gives no fields, saying so, rather than nothing said.
+- **A feature's names never reach another's files, or the core's.** A name a feature writes wherever
+  it is (`_quarto.yml`, 0088) may have `*`: `*.json` matched `.kuraa/features.json` and another
+  feature's companions. `.kuraa/features.json`, `.kuraa/companions.json`, a folder's `.kuraa-order`
+  and whatever is kept beside a document by any feature are now never a feature's own, whatever it
+  declares.
+- **Features are read again one refresh at a time.** Two at once (one after a change, one from
+  watching the file) could each tell a feature of its settings, or an older reading land after a
+  newer one. A feature turned off and on at once was opened again while its old session was still
+  closing, two sessions of it at once; it is now opened once it has closed. Nothing is opened again
+  once the host has closed its features. A host that does not watch its files (a server) now reads
+  them again when the branch checked out changes, or a git operation ends.
+- **Each feature its own copy of what it is told.** An event's payload was one object, given to each
+  feature in turn: one that sorted `paths` changed them for those after it.
+- **The host's closing never waits on one feature.** Each is waited for ten seconds at most, saying so.
+- **A client half written for another version is said to be.** One whose `apiVersion` is not the
+  client's was passed over without a word, its switch in Settings disabled as if it were off. Settings
+  › Components now says, in its row, which version it was written for and that it is not used, and the
+  console says so once.
+- **Keys a component is never given.** Commands' keys go to the first component listed to claim them;
+  only the app's own and those editor modules list were kept from them. Now too the desktop app's
+  menu's (⌘N, ⌘O, ⌘R, ⌘0, ⌘=, ⌘−, ⌘W, ⌘Q) and the browser's and editing's (⌘T, ⌘L, ⌘A, ⌘C, ⌘X, ⌘V),
+  said in the console as the app's or the browser's. The desktop app's developer tools (⌥⌘J) are not
+  kept: the menu has them first, and the example feature's Marks panel has them in a browser. Keys a
+  format binds without listing them are still not known.
+- **Links checks a new document's id once it knows them all.** A document made with an id of its own
+  (a copy, an import) keeps it unless another document has it; as the host started, before Links had
+  read every document, it could not know, and a copy kept its original's id. One made then is now
+  looked at once every document has been read, and given an id of its own if another has its id.
 
-- A host half's `open()` (and `newDocument`) is taken to be synchronous: one written `async` has no
-  routes and is never closed, saying nothing; one that throws keeps receiving events.
-- `compileFolder` and `newDocument` ask features in the order they were opened (which changes as one
-  is turned off and on), `folderText` and contributions in the order they are listed.
-- A `names` pattern (`*.json`) lets a feature write other features' files and `features.json`.
-- Two refreshes at once can tell a feature of its settings twice, or keep an older reading; a server
-  without watching never reads a `features.json` changed by switching branch.
-- Events' payloads are one object, given to every feature in turn, which any can change.
-- A client half written for another `FEATURE_API_VERSION` is passed over without a word; Settings
-  shows its switch disabled, as "shown when on".
-- Commands' keys go to the first feature listed to claim them; only keys the app and formats list
-  are kept from features (not the desktop app's ⌘N, nor keymaps a format does not list).
+Not changed: Sets reads the whole history for each request that shows a column made from it, and
+Words each day's: a cache of what it has worked out (their store) would serve, where it is slow.
 
 What would make components easier for others to write (0091's open questions, and more): features
 loaded at run time, as run components are (`--component`), their client halves served by the host

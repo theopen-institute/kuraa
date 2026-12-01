@@ -1,0 +1,162 @@
+// How the host runs features (0189), on a port of its own with no host behind it:
+// in the order they are listed, an `open()` that answers later or fails, a name
+// that would reach another's files, what each is told, closing, and refreshing.
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineFeature, type FeatureContext, type HostFeature } from '@kuraa/feature-kit/host';
+import { HostFeatures, type FeaturePort } from '../src/features.js';
+
+const ME = 'a'.repeat(64);
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  HostFeatures.closeMs = 10_000;
+});
+
+function setUp(features: HostFeature[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-host-features-'));
+  dirs.push(dir);
+  mkdirSync(join(dir, '.kuraa'));
+  const logs: string[] = [];
+  const port = {
+    log: (m: string) => void logs.push(m),
+    serial: <T>(fn: () => Promise<T>) => fn(),
+    requireWritable: async () => undefined,
+    resolvePath: (p: string) => join(dir, p),
+    writeAtomic: async (abs: string, text: string) => writeFileSync(abs, text),
+    commitPaths: async () => null,
+    commitIntoSpace: async () => null,
+    spaceOf: () => null,
+    canWrite: async () => true,
+    list: async () => [],
+    typeFor: () => undefined,
+    liveText: async () => undefined,
+    history: {} as FeaturePort['history'],
+    edited: async () => [],
+    gitDir: async () => join(dir, '.git'),
+    tell: () => undefined,
+    roomOpen: () => false,
+    person: async () => ME,
+    convert: async () => ({ ok: false as const, message: 'no' }),
+    create: async () => ({ created: [], skipped: [] }),
+    setHeader: async () => undefined,
+  } as unknown as FeaturePort;
+  const host = new HostFeatures(port, features);
+  /** What .kuraa/features.json says, then read again. */
+  const say = async (entries: object) => {
+    writeFileSync(join(dir, '.kuraa/features.json'), JSON.stringify(entries));
+    await host.refresh();
+  };
+  return { dir, host, logs, say };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the host’s features', () => {
+  it('ask the features in use in the order they are listed, however they were turned off and on', async () => {
+    const giving = (id: string) => defineFeature({ id, label: id, onByDefault: true, open: () => ({ newDocument: () => ({ 'document-id': id }), compileFolder: async () => id }) });
+    const { host, say } = setUp([giving('first'), giving('second')]);
+    await say({});
+    // Off and on again: opened after the other, and still asked first.
+    await say({ first: { on: false } });
+    await say({});
+    expect(host.newDocumentFields('new.md', '')).toEqual({ 'document-id': 'first' });
+    expect(await host.compileFolder('', null, 'html')).toBe('first');
+  });
+
+  it('take the session an open() written async gives, once it comes, and close it', async () => {
+    let closed = 0;
+    const later = defineFeature({
+      id: 'later', label: 'Later', onByDefault: true,
+      open: (async () => ({ routes: [{ method: 'GET', path: 'ping', handle: () => ({ body: 'pong' }) }], close: () => void closed++ })) as unknown as HostFeature['open'],
+    });
+    const { host, logs, say } = setUp([later]);
+    await say({});
+    await tick();
+    expect(await host.route('later', 'GET', 'ping', new URLSearchParams(), undefined, null)).toEqual({ body: 'pong' });
+    expect(logs.join('\n')).toMatch(/open\(\) answered later/);
+    await host.close();
+    expect(closed).toBe(1);
+  });
+
+  it('tell a feature that could not open nothing it listened to before it failed', async () => {
+    const heard: string[] = [];
+    const broken = defineFeature({
+      id: 'broken', label: 'Broken', onByDefault: true,
+      open: (ctx) => {
+        ctx.on('commit', () => void heard.push('commit'));
+        throw new Error('cannot');
+      },
+    });
+    const { host, logs, say } = setUp([broken]);
+    await say({});
+    await host.emit('commit', { commit: 'c', paths: [] });
+    expect(heard).toEqual([]);
+    expect(logs.join('\n')).toMatch(/broken: could not open \(cannot\)/);
+  });
+
+  it('let no name of a feature’s reach the core’s files or what another keeps beside a document', async () => {
+    let ctx: FeatureContext | null = null;
+    const greedy = defineFeature({ id: 'greedy', label: 'Greedy', onByDefault: true, names: ['*.json', '*'], open: (c) => ((ctx = c), {}) });
+    const other = defineFeature({ id: 'other', label: 'Other', companions: ['.other'] });
+    const { dir, host, say } = setUp([greedy, other]);
+    await say({});
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    for (const path of ['.kuraa/features.json', '.kuraa/companions.json', 'chapter/.kuraa-order', `notes.md.other/@${'b'.repeat(64)}.json`, `notes.md.other/@${ME}.json`]) {
+      await expect(ctx!.write(path, '{}'), path).rejects.toThrow(/writes only your own files/);
+    }
+    // Its own names still its own.
+    await ctx!.write('greedy.json', '{}');
+    expect(host.loaded.has('greedy')).toBe(true);
+  });
+
+  it('give each feature its own copy of what it is told', async () => {
+    const seen: string[][] = [];
+    const mine = (id: string, change: boolean) => defineFeature({
+      id, label: id, onByDefault: true,
+      open: (ctx) => {
+        ctx.on('commit', ({ paths }) => {
+          seen.push([...paths]);
+          if (change) paths.splice(0, paths.length, 'changed.md');
+        });
+        return {};
+      },
+    });
+    const { host, say } = setUp([mine('a', true), mine('b', false)]);
+    await say({});
+    const payload = { commit: 'c', paths: ['b.md', 'a.md'] };
+    await host.emit('commit', payload);
+    expect(seen).toEqual([['b.md', 'a.md'], ['b.md', 'a.md']]);
+    expect(payload.paths).toEqual(['b.md', 'a.md']);
+  });
+
+  it('never wait on a feature that does not finish closing, and never open one again while it is still closing', async () => {
+    HostFeatures.closeMs = 50;
+    let live = 0;
+    let most = 0;
+    const slow = defineFeature({
+      id: 'slow', label: 'Slow', onByDefault: true,
+      open: () => {
+        most = Math.max(most, ++live);
+        return { close: () => new Promise<void>((r) => setTimeout(() => { live--; r(); }, 30)) };
+      },
+    });
+    const stuck = defineFeature({ id: 'stuck', label: 'Stuck', onByDefault: true, open: () => ({ close: () => new Promise<void>(() => undefined) }) });
+    const { host, logs, say } = setUp([slow, stuck]);
+    await say({});
+    // Off and on at once: opened again only once it has closed.
+    await say({ slow: { on: false } });
+    await say({});
+    await new Promise((r) => setTimeout(r, 80));
+    expect(most).toBe(1);
+    expect(live).toBe(1);
+    // The host closes, though one never finishes closing.
+    await host.close();
+    expect(logs.join('\n')).toMatch(/stuck: did not close cleanly \(still closing after/);
+    // Nothing opened again after.
+    await host.refresh();
+    expect(live).toBe(0);
+  });
+});

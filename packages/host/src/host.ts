@@ -1870,7 +1870,11 @@ export class Host {
     // Spaces follow the branch by name.
     if (from !== st.branch) await this.spaces.refresh(st.branch);
     // Another branch, or a git operation over: any file may differ (0154).
-    if ((from && from !== st.branch) || resumed) void this.features.emit('disk', { paths: [], all: true });
+    if ((from && from !== st.branch) || resumed) {
+      void this.features.emit('disk', { paths: [], all: true });
+      // What is on may differ too (0189): a host that does not watch its files (a server) heard of it nowhere else.
+      void this.features.refresh();
+    }
     if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
     else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.

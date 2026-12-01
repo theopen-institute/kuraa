@@ -117,6 +117,15 @@ describe('Links: ids', () => {
     expect(id).not.toBe('k7f3q2ab');
   });
 
+  it('gives a copy its own id though it is made as the host starts, before every document has been read (0189)', async () => {
+    // At once: no lookup asked first, so which ids are taken may not be known yet.
+    await make('copy.md', '---\ntitle: The Storm\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
+    const copy = await until(async () => read('copy.md'), (t) => ID_LINE.test(t) && !t.includes('k7f3q2ab'), 'the copy given an id of its own');
+    expect(copy).toMatch(/^---\ntitle: The Storm\ndocument-id: [a-z0-9]{8}\n---\n\nRain\.\n$/);
+    expect(read('storm.md')).toContain('document-id: k7f3q2ab');
+    expect((await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup')).twice).toEqual({});
+  });
+
   it('leaves what is not a document as it is, and gives nothing while it is off', async () => {
     await make('notes.txt', 'plain\n');
     expect(read('notes.txt')).toBe('plain\n');

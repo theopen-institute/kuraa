@@ -137,7 +137,28 @@ export const linksFeature = defineFeature({
         for (const path of paths) note(path, await readDoc(ctx, path));
       });
     };
-    const ready = readAll();
+    /** Whether every document has been read once: until then, which ids are taken is not known (0189). */
+    let allRead = false;
+    /** Documents made, while it was not known, with an id of their own: looked at once it is. */
+    const unsure: { path: string; id: string }[] = [];
+    const ready = readAll().then(() => {
+      allRead = true;
+      // One made meanwhile with the id another document here carries (a copy): given one of its own, as a copy is.
+      void then(async () => {
+        for (const { path, id } of unsure.splice(0)) {
+          // As its file says now (it may not have been read yet), and whoever else carries the id.
+          if ((await carriedBy(ctx, path))?.id !== id) continue;
+          const l = ids.lookup();
+          const of = (l.twice[id] ?? (l.ids[id] ? [l.ids[id]] : [])).find((p) => p !== path);
+          if (!of) continue;
+          try {
+            await ctx.setHeader?.(path, { [ID_FIELD]: newDocumentId() }, { message: S.copyGiven(path, of) });
+          } catch (e) {
+            ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
+          }
+        }
+      });
+    });
     /** Each document's links, kept while its text is the same: Linked from parses only what changed. */
     const outgoing = new LinksCache((text) => createHash('sha1').update(text).digest('hex'));
 
@@ -194,6 +215,11 @@ export const linksFeature = defineFeature({
         const type = ctx.typeOf(path);
         if (!type?.header || ctx.belongsTo(path) !== null) return null;
         const own = idInHeader(type.header.read(text));
+        // Its own kept, unless a document here has it already; not known yet as the host starts: looked at once it is.
+        if (own && !allRead) {
+          unsure.push({ path, id: own });
+          return null;
+        }
         if (own && !(own in ids.lookup().ids)) return null;
         return { [ID_FIELD]: newDocumentId() };
       },

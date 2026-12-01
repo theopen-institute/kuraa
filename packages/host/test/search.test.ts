@@ -11,7 +11,7 @@ import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
-import { searchFeature, type SearchResult } from '@kuraa/search';
+import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/search';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
@@ -168,6 +168,13 @@ describe('search', () => {
     expect((await search('colour:red')).conditions).toBeUndefined();
     // Waiting for its value: nothing asked for yet.
     expect(paths(await search('status:'))).toEqual([]);
+    // What it can be narrowed by (0217): the fields with the values in use, a set's with its kind and default; folders; types.
+    const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
+    expect(list.fields.find((f) => f.key === 'status')).toEqual({ key: 'status', count: 1, kind: 'text', values: [{ value: 'First draft', count: 1 }] });
+    expect(list.fields.find((f) => f.key === 'keywords')).toMatchObject({ kind: 'tags', values: [{ value: 'harbour', count: 1 }, { value: 'night', count: 1 }] });
+    expect(list.fields.find((f) => f.key === 'priority')).toMatchObject({ kind: 'number', count: 2 });
+    expect(list.folders).toEqual(['tasks']);
+    expect(list.types.map((t) => t.id)).toContain('pandoc-markdown');
     // A field changed outside the app, and kept between starts.
     writeFileSync(join(dir, 'harbour.md'), '---\ntitle: The harbour\nstatus: Final draft\n---\n\nThe tide.\n');
     await expect.poll(async () => paths(await search('status:final')), { timeout: 5000 }).toEqual(['harbour.md']);

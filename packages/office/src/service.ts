@@ -1,4 +1,4 @@
-// The office format's service in the host (decision 0212): run-kit's FormatService for the `office` shown type.
+// The office format's service in the host (decision 0219): run-kit's FormatService for the `office` shown type.
 // Each workspace keeps its open documents here, one LibreOffice document for each file anyone has open, with a
 // LibreOfficeKit view for each page looking at it (a viewer: its own cursor and selection). The page asks for tiles
 // (PNGs), posts its input, and long-polls for what LibreOffice says to its view.

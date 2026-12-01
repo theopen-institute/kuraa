@@ -1,4 +1,4 @@
-// Office documents (0212): listed with their icon, opened from the file list in the main area by LibreOffice in the
+// Office documents (0219): listed with their icon, opened from the file list in the main area by LibreOffice in the
 // host. Where LibreOffice is not on this computer, the document offers to download it; where it is (a download
 // made, or KURAA_LIBREOFFICE naming a build), its pages are drawn, typed in, and saved back to the same file, in
 // Word's format, committed.

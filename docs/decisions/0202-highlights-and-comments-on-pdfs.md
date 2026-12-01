@@ -77,8 +77,8 @@ everyone's files; what you do is written to yours.
 - ~~**Others' annotations as they are made.**~~ They come by git, and are read again when the file list is told
   the workspace's files changed (`onFilesChange`), which the change feed ([0204](0204-a-change-feed-for-every-page.md))
   now does whatever the page shows.
-- **A PDF's comments in the Comments panel**, which lists the open document's. Recent comments in every document
-  lists them already (with their quotes).
+- ~~**A PDF's comments in the Comments panel**~~: listed there beside it, each opened at its passage
+  ([0214](0214-reading-pdfs.md)).
 - **Comments' Markdown**: shown as typed, as the inline thread shows it.
 - **PDFs with no text** (scans): nothing to select. Boxes on a page (a W3C `SvgSelector` or `FragmentSelector` with
   `viewrect=`) would name places there.

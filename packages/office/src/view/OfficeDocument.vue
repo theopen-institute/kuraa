@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An office document, open in LibreOffice in the host (decision 0212): its pages painted there in tiles and drawn
+// An office document, open in LibreOffice in the host (decision 0219): its pages painted there in tiles and drawn
 // here at the zoom it is shown at, painted again where LibreOffice says; the cursor and the selection drawn over
 // them; keys (an input method's too) and the mouse sent to LibreOffice; what LibreOffice says long-polled. Where
 // LibreOffice is not on the host's computer yet, it offers to download it.

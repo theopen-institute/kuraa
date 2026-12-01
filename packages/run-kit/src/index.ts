@@ -1240,11 +1240,11 @@ export interface Device {
 }
 
 // ---------------------------------------------------------------------------
-// Format services (decision 0212)
+// Format services (decision 0219)
 
 /**
  * What the host does for a shown type (0198), beyond serving its file's bytes: routes of its own, under
- * `/api/formats/<type>/<path>`, for that type's view in the page to ask (0212: office documents, edited by
+ * `/api/formats/<type>/<path>`, for that type's view in the page to ask (0219: office documents, edited by
  * LibreOffice in the host), and what it fetches when first needed. @since 1.2
  */
 export interface FormatService {
@@ -1337,7 +1337,7 @@ export interface RunComponent {
   references?: ReferenceSource[];
   /** Devices people send documents to, by their own pairing (decision 0181). */
   devices?: Device[];
-  /** What the host does for shown types beyond serving their bytes (decision 0212: office documents). @since 1.2 */
+  /** What the host does for shown types beyond serving their bytes (decision 0219: office documents). @since 1.2 */
   formats?: FormatService[];
 }
 

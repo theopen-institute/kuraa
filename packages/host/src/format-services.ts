@@ -1,4 +1,4 @@
-// What the host does for shown types beyond serving their bytes (decision 0212): each run component's format
+// What the host does for shown types beyond serving their bytes (decision 0219): each run component's format
 // service (run-kit's FormatService: LibreOffice, for office documents), opened for this workspace the first time
 // its routes are asked here, where the host has its type, and closed when the host stops. Its routes are under
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never

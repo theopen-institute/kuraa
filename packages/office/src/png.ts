@@ -1,4 +1,4 @@
-// A tile's pixels as a PNG (decision 0212), with nothing but Node's zlib: 8-bit RGBA, each row filtered by the
+// A tile's pixels as a PNG (decision 0219), with nothing but Node's zlib: 8-bit RGBA, each row filtered by the
 // difference from the row above (filter 2), which suits a page of text, then deflated.
 import { crc32, deflateSync } from 'node:zlib';
 

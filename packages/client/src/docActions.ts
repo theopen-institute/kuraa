@@ -123,15 +123,10 @@ function nthIn(node: PMNode, offset: number, query: string, caseSensitive: boole
 }
 
 /**
- * Where a search match is in the live document. The match was found in the
- * document's text (by line); the text is serialized again here and the line
- * found (the nearest that has the phrase), then the block that holds it, then
- * the phrase inside that block (the same occurrence, counting from the block's
- * start). If the phrase is not in the block as the editor shows it (it was in
- * markup), the start of the block.
+ * Where a search match is in a text (found in it, by line): on its line, or the nearest line that has the phrase,
+ * the occurrence nearest where it was. Null where no line has it.
  */
-export function locateMatch(type: DocumentType, doc: PMNode, target: MatchTarget): { from: number; to: number } | null {
-  const text = type.serialize(doc);
+export function matchInText(text: string, target: MatchTarget): { line: number; column: number; inLine: number[]; offset: number } | null {
   const lines = text.split('\n');
   const has = (l: number) => l >= 0 && l < lines.length && occurrences(lines[l]!, target.query, target.caseSensitive).length > 0;
   let line = -1;
@@ -143,7 +138,31 @@ export function locateMatch(type: DocumentType, doc: PMNode, target: MatchTarget
   const inLine = occurrences(lines[line]!, target.query, target.caseSensitive);
   const column = inLine.reduce((best, c) => (Math.abs(c - target.at) < Math.abs(best - target.at) ? c : best), inLine[0]!);
   const lineStart = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
-  const offset = lineStart + column;
+  return { line, column, inLine, offset: lineStart + column };
+}
+
+/**
+ * Where a search match is in a file shown as it is (0213: a PDF), as offsets in its text as its view reads it
+ * (FilePlaces.text, 0202): the text search found it in.
+ */
+export function matchInShown(text: string, target: MatchTarget): { from: number; to: number } | null {
+  const found = matchInText(text, target);
+  return found ? { from: found.offset, to: found.offset + target.query.length } : null;
+}
+
+/**
+ * Where a search match is in the live document. The match was found in the
+ * document's text (by line); the text is serialized again here and the line
+ * found (the nearest that has the phrase), then the block that holds it, then
+ * the phrase inside that block (the same occurrence, counting from the block's
+ * start). If the phrase is not in the block as the editor shows it (it was in
+ * markup), the start of the block.
+ */
+export function locateMatch(type: DocumentType, doc: PMNode, target: MatchTarget): { from: number; to: number } | null {
+  const text = type.serialize(doc);
+  const found = matchInText(text, target);
+  if (!found) return null;
+  const { line, column, inLine, offset } = found;
 
   // A source file: one node per line.
   if (type.editor?.layout?.kind === 'lines') {

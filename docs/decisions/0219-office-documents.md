@@ -1,4 +1,4 @@
-# 0212 · Office documents, opened and edited by LibreOffice
+# 0219 · Office documents, opened and edited by LibreOffice
 
 **Status: in progress.** A Word or OpenDocument text document in the workspace (`.docx`, `.odt`) opens in Kuraa
 and is edited there as it is, by LibreOffice: its pages drawn as LibreOffice draws them, typed in, and saved back

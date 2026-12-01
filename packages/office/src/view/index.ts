@@ -1,4 +1,4 @@
-// What an office document does in the client (decision 0212): LibreOffice's pages, painted in the host and drawn
+// What an office document does in the client (decision 0219): LibreOffice's pages, painted in the host and drawn
 // here as tiles, typed in and clicked, through the office format's service (ctx.request). Browser only; the host
 // never loads this.
 import { createApp, h } from 'vue';

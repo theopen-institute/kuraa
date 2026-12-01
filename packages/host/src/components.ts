@@ -4,7 +4,7 @@
 // renderers (documents rendered with no environment: decision 0107) and
 // reference sources (libraries people cite from: decision 0177) and
 // devices (what people send documents to, by their own pairing: decision 0181) and
-// format services (what the host does for a shown type beyond serving its bytes: 0212),
+// format services (what the host does for a shown type beyond serving its bytes: 0219),
 // separate components that meet only through @kuraa/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component

@@ -179,15 +179,24 @@ Each step is useful alone; later steps assume the earlier ones.
 8. Later, each when its occasion comes: services from components (§5), `uses` on the host half,
    people's own keys.
 
+## Answered by the owner
+
+- **Updates are by hand, for now.** A component in the Components folder stays at its version until
+  the owner replaces it. *"I want to be able to handle auto-updating at some point, but for now manual
+  is fine."* Nothing here should rule out the app looking for newer versions later, as it does for
+  itself.
+- **A library of components is possible, not planned.** *"I don't know if we'll set up a library at
+  some point, but that's a possibility."* A package added from a folder, or named with `--component`,
+  is enough for now. A library would be a separate decision, since listing a component says Kuraa
+  vouches for it.
+- **Safe kinds come later; full access is acceptable now.** *"I also want to set up 'safe' component
+  types at some point, which enforce sandboxing and can be installed with less trust, but for now it's
+  okay if components have more control. Some components need full access, and it's okay if users want
+  to take that risk. Other components, like styles and themes, don't need that, and users can be more
+  confident installing them."*
+
 ## Open, for the owner
 
-- **Distribution.** Is a package on npm, added from a folder by the owner, enough? Or should the app
-  find components somewhere (a list Kuraa keeps) and install and update them itself? The second is much
-  more work, and a list we keep says we vouch for what is on it.
-- **Updates.** A component in the Components folder stays at its version until replaced. Should the
-  app look for newer ones, as it looks for its own?
 - **The shared modules.** Sharing Vue and `feature-ui` makes components small and look like the app,
   but ties the page's Vue major version to the contract. Sharing only ProseMirror and Yjs leaves each
   component to bring its own UI.
-- **Low-risk kinds** (0091, "Later, perhaps"), sandboxed in a worker or an iframe and safe to share
-  freely: before full-access components are published, or after?

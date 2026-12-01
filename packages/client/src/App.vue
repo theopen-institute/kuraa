@@ -1668,7 +1668,13 @@ function shownMountOf(p: string, t: ShownType) {
   if (!m) {
     const view = props.views[t.id]!;
     const host = api.value;
-    m = (element) => view.mount(element, { path: p, name: nameOf(p), file: (o) => host.rawFile(p, o?.signal) });
+    m = (element) => view.mount(element, {
+      path: p,
+      name: nameOf(p),
+      file: (o) => host.rawFile(p, o?.signal),
+      // Its type's service in the host, if it has one (0200), asked as the person looking.
+      request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: person() }),
+    });
     shownMounts.set(key, m);
   }
   return m;

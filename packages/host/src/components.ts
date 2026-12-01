@@ -3,7 +3,8 @@
 // syncs (places the workspace keeps a copy: the online copy, decision 0059) and
 // renderers (documents rendered with no environment: decision 0107) and
 // reference sources (libraries people cite from: decision 0177) and
-// devices (what people send documents to, by their own pairing: decision 0181),
+// devices (what people send documents to, by their own pairing: decision 0181) and
+// format services (what the host does for a shown type beyond serving its bytes: 0200),
 // separate components that meet only through @kuraa/run-kit. The host imports
 // none: whoever starts it passes them (the command line, the desktop app and
 // `pnpm dev` pass @kuraa/run-components, plus any named with --component). A component
@@ -12,7 +13,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
+import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool } from '@kuraa/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -22,6 +23,8 @@ export interface RunComponents {
   renderers: Map<string, Renderer>;
   references: Map<string, ReferenceSource>;
   devices: Map<string, Device>;
+  /** By the shown type each serves. */
+  formats: Map<string, FormatService>;
 }
 
 function check(component: unknown, from: string): RunComponent {
@@ -66,6 +69,11 @@ function check(component: unknown, from: string): RunComponent {
     if (typeof d?.id !== 'string' || !RUN_ID.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof d.label !== 'string' || typeof d.pairing?.label !== 'string' || typeof d.reach !== 'string' || typeof d.pair !== 'function' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, a pairing's label, what pairing reaches, pair() and open().`);
   }
+  for (const f of p.formats ?? []) {
+    // Its type names it in the API's paths.
+    if (typeof f?.type !== 'string' || !RUN_ID.test(f.type)) throw new Error(`${from}: a format service needs the id of the shown type it serves, of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
+    if (typeof f.label !== 'string' || typeof f.open !== 'function') throw new Error(`${from}: the format service for "${f.type}" needs a label and open().`);
+  }
   return p as RunComponent;
 }
 
@@ -91,7 +99,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map() };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -122,6 +130,10 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
     for (const d of component.devices ?? []) {
       if (out.devices.has(d.id)) throw new Error(`Two run components define the device "${d.id}" (the second is ${from}).`);
       out.devices.set(d.id, d);
+    }
+    for (const f of component.formats ?? []) {
+      if (out.formats.has(f.type)) throw new Error(`Two run components serve the format "${f.type}" (the second is ${from}).`);
+      out.formats.set(f.type, f);
     }
   }
   return out;

@@ -101,6 +101,32 @@ export default tseslint.config(
     ),
   },
   {
+    // Office documents (0200): a shown type (its core and its engine's shapes, loaded by the host and the client:
+    // headless), its view module (the browser), and its format service in the host (a run component, Node).
+    files: ['packages/office/src/index.ts', 'packages/office/src/engine/protocol.ts'],
+    rules: merge(
+      restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*', '@kuraa/run-kit', '@kuraa/editor-kit'], "The office format's core and its engine's shapes import kernel only."),
+      restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], "The office format's core runs on the host and in the page."),
+      restrict(['./view', './view/*', '../view/*', './service', './service.js', './download', './download.js'], "The office format's core loads neither its view nor its service."),
+      noYjs,
+    ),
+  },
+  {
+    files: ['packages/office/src/view/**'],
+    rules: merge(
+      restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*', '@kuraa/feature-kit*', '@kuraa/run-kit'], 'View modules reach the client only through @kuraa/editor-kit.'),
+      restrict(['@codemirror/*', 'prosemirror-*', 'node:*'], 'View modules draw a file; they do not edit one as text.'),
+      noYjs,
+    ),
+  },
+  {
+    files: ['packages/office/src/service.ts', 'packages/office/src/download.ts', 'packages/office/src/png.ts', 'packages/office/src/component.ts', 'packages/office/src/engine/host-engine.ts', 'packages/office/src/engine/worker-script.ts'],
+    rules: merge(
+      restrict(['@kuraa/client*', '@kuraa/host*', '@kuraa/editor-kit', '@kuraa/format-*', 'vue', '@codemirror/*', 'prosemirror-*'], 'A format service depends on @kuraa/run-kit only.'),
+      noYjs,
+    ),
+  },
+  {
     // Run components and their contract: host side (Node), never the client or editor.
     // Engines (languages), environments (places to run), tools (toolchains) and syncs
     // (the online copy) are separate components that meet only through @kuraa/run-kit:

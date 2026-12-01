@@ -32,6 +32,7 @@ import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
+import { FormatServices } from './format-services.js';
 import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -343,6 +344,8 @@ export class Host {
   runner!: Runner;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
+  /** Shown types' services (0200), made with the run components. */
+  formatServices!: FormatServices;
   private watcher: TreeWatcher | null = null;
   private cacheDir = '';
   private watchTimers = new Map<string, NodeJS.Timeout>();
@@ -440,6 +443,8 @@ export class Host {
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
+    // What the host does for shown types beyond serving their bytes (0200: LibreOffice for office documents).
+    this.formatServices = new FormatServices(this, components.formats);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
@@ -574,6 +579,8 @@ export class Host {
     const began = Date.now();
     this.renders?.close();
     this.watcher?.close();
+    // Office documents and the like save what they hold first (0200), committing as anything here does.
+    await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();

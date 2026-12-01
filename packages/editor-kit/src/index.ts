@@ -252,4 +252,11 @@ export interface FormatViewContext {
   name: string;
   /** The file's bytes, from the host. Rejects, with words to show, where they cannot be had. Stopped by `signal`. */
   file(o?: { signal?: AbortSignal }): Promise<Blob>;
+  /**
+   * For a shown type the host has a service for (0200: office documents, edited by LibreOffice there): a request to
+   * the service's routes, /api/formats/<type>/<path>, as the person looking (what it commits is credited to them).
+   * Resolves with the host's answer whatever its status, for the view to say what went wrong; rejects only where the
+   * host cannot be reached, or `signal` stopped it.
+   */
+  request(method: 'GET' | 'POST', path: string, o?: { query?: Record<string, string | number>; body?: unknown; signal?: AbortSignal }): Promise<Response>;
 }

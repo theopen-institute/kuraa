@@ -5,6 +5,7 @@ import type { FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { pandocEditor } from '@kuraa/format-pandoc/editor';
 import { rmarkdownEditor } from '@kuraa/format-rmarkdown/editor';
 import { pdfView } from '@kuraa/format-pdf/view';
+import { officeView } from '@kuraa/office/view';
 
 export const standardEditors: Record<string, FormatEditor> = {
   'pandoc-markdown': pandocEditor,
@@ -13,4 +14,5 @@ export const standardEditors: Record<string, FormatEditor> = {
 
 export const standardViews: Record<string, FormatView> = {
   pdf: pdfView,
+  office: officeView,
 };

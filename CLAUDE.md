@@ -22,7 +22,7 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 ## Tests for the change; the whole suite is CI's
 
 Most of the suite's time is the host's network tests and the browser specs, and few changes reach
-either. So ([0192](docs/decisions/0192-tests-for-the-change.md)), each run through the machine's
+either. So ([0193](docs/decisions/0193-tests-for-the-change.md)), each run through the machine's
 test gate where it has one (`~/.claude/CLAUDE.md`):
 
 - **While working, the unit tests the change reaches**: `pnpm exec vitest related <changed files>

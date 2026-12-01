@@ -8,7 +8,7 @@ import vue from '@vitejs/plugin-vue';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const TESTS = ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts'];
 
-// Two projects (0192): integration, the tests that start a host or a server or open real network
+// Two projects (0193): integration, the tests that start a host or a server or open real network
 // connections (the slow ones: most of the suite's time), and unit, the rest. Told apart by what a
 // file does, so a new test lands in the right one by itself. `pnpm test` runs both.
 const NETWORKED = /\b(startHost|startServer|startHub|startRelay|createServer|listenTcp)\s*\(|\.listen\s*\(|hyperdht\/testnet|from 'node:net'/;

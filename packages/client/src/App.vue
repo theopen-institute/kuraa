@@ -5,7 +5,7 @@
 import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
 import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
@@ -60,6 +60,7 @@ import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
+import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { followChanges } from './changes.js';
 
@@ -282,6 +283,11 @@ const fh = useFeatureHost({
   },
 });
 watch(() => status.value?.runner, () => fh.codeChanged());
+// Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
+// it, with a workspace open or none; one written for a newer feature contract is not offered.
+const themeEditors = computed(() => Object.values(props.features)
+  .filter((f) => f.themeEditor && otherVersion(f) === null && !fh.hidden.value.includes(f.id))
+  .map((f) => ({ id: f.id, panel: f.themeEditor! })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -1738,7 +1744,10 @@ const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
 /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
 let layoutOf: string | null = null;
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
-watch(api, (a) => void startTheme(() => a.themes()), { immediate: true });
+// A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
+watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
+// A host's style (0212, step 4), where this person chose one.
+watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));
@@ -2597,6 +2606,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :theme-editors="themeEditors"
       :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"

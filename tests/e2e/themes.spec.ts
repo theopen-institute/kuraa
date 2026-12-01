@@ -12,6 +12,8 @@ import { openSettings } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const SEPIA = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-sepia', import.meta.url));
+const FRAKTUR = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-fraktur', import.meta.url));
+const COMPACT = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-compact', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test.use({ colorScheme: 'light' });
@@ -25,7 +27,7 @@ async function withTheme(): Promise<RunningHub> {
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA] } },
+    hosts: { features: standardFeatures, timings: TIMINGS, run: { components: [...standardRunComponents, SEPIA, FRAKTUR, COMPACT] } },
   });
   await hub.hub.create('Notes');
   return hub;
@@ -34,6 +36,8 @@ async function withTheme(): Promise<RunningHub> {
 /** A token of the page as it is now: what a theme sets, else the app's own. */
 // A token as the page has it, its quotes as single ones: WebKit on Linux gives a font's name back in double quotes.
 const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name).then((v) => v.replace(/"/g, "'"));
+/** A list of fonts without its quotes, which each engine writes back its own way (WebKit's double, Chromium's as given). */
+const unquoted = (fonts: string) => fonts.replace(/["']/g, '');
 
 test('a theme chosen in Settings › You: the host’s, one’s own from a file, light and dark, kept in this browser', async ({ page }) => {
   const hub = await withTheme();
@@ -50,12 +54,12 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     // The host's: shown at once, with what it is like.
     await choice.selectOption({ label: 'Sepia' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
-    expect(await token(page, '--serif')).toBe("Literata, 'Iowan Old Style', serif");
+    expect(unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
     await expect(theme.getByTestId('theme-description')).toHaveText('Warm paper, dark brown ink.');
     // It gives light colours only: in dark, the app's own colours, its fonts still.
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
-    expect(await token(page, '--serif')).toBe("Literata, 'Iowan Old Style', serif");
+    expect(unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
 
@@ -82,6 +86,242 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await expect(choice).toHaveValue('');
     await expect.poll(() => token(page, '--accent')).toBe('#2f6f5e');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a theme made in the theme editor (0212): the app shown in it as it goes, kept only once readable, changed, saved as a file', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+
+    // New theme…: the editor in the chooser's place, under a way back.
+    await theme.getByTestId('theme-new').click();
+    const editor = page.getByTestId('theme-editor');
+    await expect(editor).toBeVisible();
+    await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
+    await expect(page.getByTestId('settings-theme')).toBeHidden();
+    await editor.getByTestId('theme-editor-name').fill('Plum');
+
+    // A colour typed: the app shown in it at once; half a colour is not taken.
+    const accent = editor.getByTestId('theme-editor-hex-accent');
+    await accent.fill('#7a1');
+    await accent.fill('#7a1f');
+    await expect(accent).toHaveAttribute('aria-invalid', 'true');
+    await accent.fill('#7a1f5c');
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+
+    // Dark, edited while the system is light: the app shown in dark meanwhile.
+    await editor.getByTestId('theme-editor-scheme-dark').click();
+    await expect.poll(() => token(page, '--bg')).toBe('#171716');
+    expect(await token(page, '--accent')).toBe('#7cc4ad');
+    const muted = editor.getByTestId('theme-editor-hex-muted');
+    await muted.fill('#333333');
+    // Too hard to read: said, pair by pair, and not kept until it is not.
+    await expect(editor.getByTestId('theme-editor-unreadable')).toContainText('Quieter text on Background');
+    await expect(editor.getByTestId('theme-editor-save')).toBeDisabled();
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('its dark "muted" (#333333) is too close to "bg"');
+    await editor.getByTestId('theme-editor-reset-muted').click();
+    await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
+    await expect(muted).toHaveValue('');
+
+    // A document's text (0212, step 2): its size, the same in either scheme, shown as it is moved.
+    const range = editor.getByTestId('theme-editor-range-doc-text');
+    await range.fill('20');
+    await expect.poll(() => token(page, '--doc-text')).toBe('20px');
+    await expect(editor.getByTestId('theme-editor-size-doc-text')).toContainText('20 px');
+
+    // Saved: one of yours, chosen, shown in the system's scheme; light alone, as dark gives nothing.
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(editor).toBeHidden();
+    const choice = theme.getByTestId('theme-choice');
+    await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+    expect(await token(page, '--bg')).toBe('#fbfaf8');
+    expect(await token(page, '--doc-text')).toBe('20px');
+
+    // Edit…: its own values to start from; left without saving, the page back in the theme chosen.
+    await theme.getByTestId('theme-edit').click();
+    await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Plum');
+    await expect(accent).toHaveValue('#7a1f5c');
+    await accent.fill('#225588');
+    await expect.poll(() => token(page, '--accent')).toBe('#225588');
+    await editor.getByTestId('theme-editor-cancel').click();
+    await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
+
+    // Saved as a file: what Add a theme from a file… takes.
+    await theme.getByTestId('theme-edit').click();
+    const download = page.waitForEvent('download');
+    await editor.getByTestId('theme-editor-save-file').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('plum.json');
+    const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'))) as unknown;
+    expect(saved).toEqual({ label: 'Plum', light: { accent: '#7a1f5c' }, sizes: { 'doc-text': 20 } });
+
+    // Changed and saved: the same theme of yours, not a second.
+    await accent.fill('#225588');
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
+    await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(1);
+    await expect.poll(() => token(page, '--accent')).toBe('#225588');
+
+    // A host's theme is not yours to change: Edit a copy… keeps a copy of your own.
+    await choice.selectOption({ label: 'Sepia' });
+    await theme.getByTestId('theme-edit-copy').click();
+    await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
+    await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
+  } finally {
+    await hub.close();
+  }
+});
+
+/** Whether the page has the font a theme brought, by the app's own name for it, loaded. */
+const fraktur = (page: Page) => page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Kuraa Fraktur' && f.status === 'loaded').length);
+
+test('a host’s theme that brings a font (0212, step 3): loaded from the host, a document drawn in it, the app’s own font not', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('theme-choice').selectOption({ label: 'Fraktur' });
+    // A document's fonts name it by the app's own name for it; the interface's are the app's own.
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Kuraa Fraktur, Iowan Old Style, serif');
+    expect(unquoted(await token(page, '--font'))).toBe('system-ui, -apple-system, Segoe UI, sans-serif');
+    // Loaded from its bytes, which the host served.
+    await expect.poll(() => fraktur(page)).toBe(1);
+    // Again as the page opens, and gone with the theme.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await expect.poll(() => fraktur(page)).toBe(1);
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('theme-choice').selectOption({ label: 'Kuraa’s own' });
+    await expect.poll(() => fraktur(page)).toBe(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+/** How many fonts by a family the page has loaded, by the app's own name for the fonts a theme brings. */
+const loadedAs = (page: Page, family: string) => page.evaluate((f) => [...document.fonts].filter((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded').length, family);
+
+test('one’s own theme with a font (0212, step 3b): added in the editor, kept in this browser, saved and added again as a .zip', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+    const choice = theme.getByTestId('theme-choice');
+    await theme.getByTestId('theme-new').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Blackletter');
+
+    // Not a font, though named like one: refused, saying why.
+    await editor.getByTestId('theme-editor-font-file').setInputFiles({ name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
+    await expect(editor.getByTestId('theme-editor-font-problem')).toHaveText('Fake-Regular.woff2 was not added: it is not a WOFF2 font.');
+    // A font: first in a document's fonts, and the page drawn in it at once.
+    await editor.getByTestId('theme-editor-font-file').setInputFiles(join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
+    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+    // Not for the app's own words.
+    await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('may be a document\'s (serif, mono) but not the app\'s own (font)');
+    await editor.getByTestId('theme-editor-font-font').fill('');
+
+    // Kept, with its font, in this browser: there again as the page opens.
+    await editor.getByTestId('theme-editor-save').click();
+    await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+
+    // Saved as a file: a .zip of it with its font beside it.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await theme.getByTestId('theme-edit').click();
+    await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
+    const download = page.waitForEvent('download');
+    await editor.getByTestId('theme-editor-save-file').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('blackletter.zip');
+    const zipPath = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-zip-')), 'blackletter.zip');
+    await file.saveAs(zipPath);
+    await editor.getByTestId('theme-editor-cancel').click();
+
+    // Removed, its font with it; added again from the .zip.
+    await theme.getByTestId('theme-remove').click();
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
+    await theme.getByTestId('theme-file').setInputFiles(zipPath);
+    await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
+    // Its JSON alone, without the font it names: refused, saying how to add it.
+    const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
+    await theme.getByTestId('theme-file').setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
+  } finally {
+    await hub.close();
+  }
+});
+
+/** A plain button's corners on the page, as drawn now: one put there to ask, then taken away. */
+const corners = (page: Page) => page.evaluate(() => {
+  const b = document.body.appendChild(document.createElement('button'));
+  const r = getComputedStyle(b).borderTopLeftRadius;
+  b.remove();
+  return r;
+});
+
+test('a host’s style (0212, step 4): shown only once chosen, said plainly to be full access, kept, and let go', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    // Not shown unasked.
+    expect(await corners(page)).toBe('6px');
+    expect(await token(page, '--doc-leading')).toBe('1.65');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-host').click();
+    await expect(page.getByTestId('host-styles')).toContainText('can change anything on the page');
+    await expect(page.getByTestId('host-style-acme.compact')).toHaveText('Compact');
+
+    await page.getByTestId('settings-tab-you').click();
+    const style = page.getByTestId('settings-style');
+    await expect(style.getByTestId('style-warning')).toBeHidden();
+    await style.getByTestId('style-choice').selectOption({ label: 'Compact' });
+    await expect(style.getByTestId('style-description')).toHaveText('Tighter lines and square corners.');
+    await expect(style.getByTestId('style-warning')).toContainText('can change anything on the page');
+    await expect.poll(() => corners(page)).toBe('0px');
+    expect(await token(page, '--doc-leading')).toBe('1.35');
+    // A theme's values win over a style's.
+    await page.getByTestId('theme-new').click();
+    await page.getByTestId('theme-editor-range-doc-leading').fill('2');
+    await expect.poll(() => token(page, '--doc-leading')).toBe('2');
+    await page.getByTestId('theme-editor-cancel').click();
+    await expect.poll(() => token(page, '--doc-leading')).toBe('1.35');
+
+    // Kept in this browser: there at once as the page opens.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    expect(await corners(page)).toBe('0px');
+
+    // None: gone.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await style.getByTestId('style-choice').selectOption({ label: 'None' });
+    await expect.poll(() => corners(page)).toBe('6px');
+    expect(await page.evaluate(() => document.getElementById('kuraa-host-style'))).toBeNull();
   } finally {
     await hub.close();
   }

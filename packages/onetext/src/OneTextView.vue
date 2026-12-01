@@ -217,17 +217,17 @@ function onKey(e: KeyboardEvent) {
 /* Between one document and the next: a quiet rule, the width of the page. */
 .onetext-document + .onetext-document { margin-top: 18px; padding-top: 22px; }
 .onetext-document + .onetext-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
-.onetext-folder { box-sizing: content-box; max-width: 46rem; margin: 28px auto 6px; padding: 0 32px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.onetext-folder { box-sizing: content-box; max-width: var(--doc-width, 46rem); margin: 28px auto 6px; padding: 0 32px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 /* The seam's actions (0192): on the rule between two documents, at its middle, as it is pointed at. */
 .onetext-seam { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
 .onetext-section:hover > .onetext-seam, .onetext-seam:focus-within { opacity: 1; }
 .onetext-seam button { padding: 1px 10px; font-size: 12px; border-radius: 10px; background: var(--surface); color: var(--muted); }
 .onetext-seam button:hover, .onetext-seam button:focus-visible { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .onetext-seam { transition: none; } }
-.onetext-open { position: absolute; right: max(8px, calc((100% - 46rem) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; opacity: 0; }
+.onetext-open { position: absolute; right: max(8px, calc((100% - var(--doc-width, 46rem)) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; opacity: 0; }
 .onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
 .onetext-open:hover { background: var(--accent-soft); color: var(--text); }
-.onetext-waiting { box-sizing: content-box; max-width: 46rem; margin: 0 auto; padding: 0 32px; min-height: 9rem; display: flex; flex-direction: column; gap: 6px; }
+.onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, 46rem); margin: 0 auto; padding: 0 32px; min-height: 9rem; display: flex; flex-direction: column; gap: 6px; }
 .onetext-waiting-title { font-size: 2em; font-weight: 700; }
 .onetext-waiting-note { color: var(--muted); font-size: 13px; }
 </style>

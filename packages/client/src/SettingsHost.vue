@@ -13,6 +13,7 @@
 // saying what (0063).
 import { shallowRef, watch } from 'vue';
 import type { HostAllows, HostApi, HubApi } from './api.js';
+import type { NamedStyle } from '@kuraa/feature-kit/theme';
 import type { FolderPurpose, Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
@@ -40,6 +41,15 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
   allows.value = null;
   if (!owner) api.components().then((c) => {
     if (api === props.api) allows.value = c.allows ?? null;
+  }, () => undefined);
+}, { immediate: true });
+
+/** The styles its owner added (0212, step 4), to say what they may do. */
+const styles = shallowRef<NamedStyle[]>([]);
+watch(() => props.api, (api) => {
+  styles.value = [];
+  api.styles().then((s) => {
+    if (api === props.api) styles.value = s;
   }, () => undefined);
 }, { immediate: true });
 
@@ -78,6 +88,14 @@ defineExpose({ picking });
               <li data-testid="host-allows-write">{{ allows.write ? S.preferences.allowsWrite : S.preferences.allowsNoWrite }}</li>
             </template>
             <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
+          </ul>
+        </fieldset>
+        <!-- Styles its owner added (0212, step 4): full access, said plainly, to its owner and everyone else. -->
+        <fieldset v-if="styles.length" class="pref-group" data-testid="host-styles">
+          <legend>{{ S.style.hostLegend }}</legend>
+          <p class="pref-note">{{ canChangeSettings ? S.style.hostOwner : S.style.hostOthers }}</p>
+          <ul class="host-allows">
+            <li v-for="s in styles" :key="s.id" :data-testid="`host-style-${s.id}`">{{ s.label }}</li>
           </ul>
         </fieldset>
         <template v-if="canChangeSettings">

@@ -301,7 +301,7 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 ([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
-([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
+([decision 0212](docs/decisions/0212-highlights-and-comments-on-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there, through the same dialog as for a document's images, and open a document's own image from
 the bar above it (**Open**, or ⌘-click it) ([decision 0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
@@ -811,12 +811,26 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
-colours (light and dark, `#rgb` or `#rrggbb`) and fonts (by name). It is checked to be only that, and legible,
-before it is offered; everyone using the host chooses their own in Settings › You › Theme, where anyone can also
-add a theme of their own from a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
+colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name), a document's sizes (`doc-text`, `doc-leading`,
+`doc-width`) and WOFF2 fonts it brings beside it for a document's text and code (`fontFiles`). It is checked to be
+only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
+where anyone can also add a theme of their own from a file (its JSON, or a .zip with its fonts), or make one there
+(**New theme…**, the theme editor, 0212) and save it as such a file. Examples:
+[Sepia](packages/host/test/fixtures/acme-sepia/theme.json), and
+[Fraktur](packages/host/test/fixtures/acme-fraktur/theme.json), which brings a font.
 
 ```json
 { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
+A style is CSS of the host's owner's: a package whose manifest names a `style` (a CSS file) and a `label`. It is
+not checked, as nothing in CSS can be made safe: it can change anything on the page, hide the app's warnings and
+send what is shown elsewhere. So only the owner adds one, Settings says so plainly, and it is shown only to those
+who choose it in Settings › You. It may rely on the page's tokens (`var(--accent)`), not its class names. An
+example: [Compact](packages/host/test/fixtures/acme-compact).
+
+```json
+"kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
 ```
 
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
@@ -1098,7 +1112,7 @@ apps say as they say it.
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
-| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0212](docs/decisions/0212-highlights-and-comments-on-pdfs.md)) |
 | — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder added there through the dialog, cleaned and named as they came; a document's image opened from its bar ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |

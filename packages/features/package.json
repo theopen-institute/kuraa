@@ -21,6 +21,7 @@
     "@kuraa/import-notion": "workspace:*",
     "@kuraa/import-obsidian": "workspace:*",
     "@kuraa/inspector": "workspace:*",
+    "@kuraa/theme-editor": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
     "@kuraa/onetext": "workspace:*",

@@ -322,7 +322,8 @@ describe('a hub’s settings', () => {
     git(repo, '-c', 'user.name=A', '-c', 'user.email=a@example.org', 'commit', '-q', '--allow-empty', '-m', 'Mine');
     const r = await open({ path: join(repo) });
     expect(r.status).toBe(201);
-    expect(git(repo, 'log', '--format=%s')).toBe('Mine');
+    // As it is: not made again, only what a Kuraa must know to change it said (0208).
+    expect(git(repo, 'log', '--format=%s').split('\n')).toEqual(['Say what a Kuraa must know to change this workspace: kuraa-fields', 'Mine']);
     expect((await open({ path: join(repo, 'nowhere') })).status).toBe(400);
     expect((await open({ path: 'relative' })).status).toBe(400);
   });

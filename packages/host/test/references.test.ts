@@ -6,7 +6,7 @@
 // tests' own stands in for Zotero.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
@@ -187,7 +187,7 @@ describe('reference libraries on a host', () => {
     // Kept with the key: still off once a key is added again; nothing of it in the workspace.
     await post('/api/references/key', { source: 'refs', key: KEY });
     expect((await search('hal')).items).toHaveLength(1);
-    expect(existsSync(join(dir, '.kuraa'))).toBe(false);
+    expect(readdirSync(join(dir, '.kuraa'))).toEqual(['format.json']);
 
     await post('/api/references/library', { source: 'refs', library: 'lib/1', on: false });
     expect((await search('hal')).reason).toMatch(/switched off/);

@@ -15,6 +15,8 @@
 //                { type: 'files', at, paths }   files changed: their paths from the top (folders too), or
 //                                              null when any may have (a branch switched, too many to say)
 //                { type: 'alive' }              every half minute, so a page can tell a host gone quiet
+//                { type: 'you' }                your settings changed (0205: here, or on another computer
+//                                              of yours), for the page to ask for them again
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
@@ -120,6 +122,13 @@ export class ChangeFeed {
     this.gathered = new Set();
     if (!this.pages.size) return;
     const text = JSON.stringify({ type: 'files', at: new Date().toISOString(), paths } satisfies FilesChanged);
+    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
+  }
+
+  /** Your settings changed (0205): said to every page at once, for it to ask the hub for them again. */
+  youChanged(): void {
+    if (this.closed || !this.pages.size) return;
+    const text = JSON.stringify({ type: 'you' });
     for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 

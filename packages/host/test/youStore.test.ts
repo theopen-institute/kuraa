@@ -47,13 +47,14 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what =
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-/** One of Ada's computers: its own signing key and store, her identity. */
-function computer(person: Person, name: string): YouKeeper {
+/** One of Ada's computers: its own signing key and store, her identity; `changed` told when her settings change there. */
+function computer(person: Person, name: string, changed?: () => void): YouKeeper {
   const k = new YouKeeper({
     dir: join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
     types: standardTypes, timings: FAST,
     log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+    ...(changed ? { changed } : {}),
   });
   keepers.push(k);
   return k;
@@ -95,7 +96,8 @@ describe('your settings’ workspace (0205)', () => {
 
   it('is taken by your other computer from the identity’s line, and kept in step both ways', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
-    const laptop = computer(ada, 'laptop');
+    let laptopTold = 0;
+    const laptop = computer(ada, 'laptop', () => laptopTold++);
     await laptop.start();
     await laptop.change({ color: '#30a46c', name: 'Ada' });
     // The line Ada copies to her desktop carries the store, as the laptop's device of it knows it.
@@ -111,9 +113,11 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktop.read())?.name === 'Ada', 30_000, 'the desktop to take the laptop’s settings');
     expect(await desktop.read()).toMatchObject({ name: 'Ada', color: '#30a46c', editorsOff: ['text'] });
 
-    // Changed on the desktop: the laptop takes it.
+    // Changed on the desktop: the laptop takes it, and says so (for the hub to tell its pages, 0204's feed).
+    const toldBefore = laptopTold;
     await desktop.change({ color: '#8e4ec6' });
     await until(async () => (await laptop.read())?.color === '#8e4ec6', 30_000, 'the laptop to take the desktop’s change');
+    await until(() => laptopTold > toldBefore, 10_000, 'the laptop to say your settings changed');
     expect((await laptop.read())?.editorsOff).toEqual(['text']);
   });
 

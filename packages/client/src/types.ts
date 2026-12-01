@@ -10,7 +10,7 @@ import type { Shell } from './shell.js';
 
 export interface AppProps {
   /**
-   * Formats this client has: document types it can edit, and shown types (0191: files shown as they are, a PDF).
+   * Formats this client has: document types it can edit, and shown types (0197: files shown as they are, a PDF).
    * Must be the same implementations the host loads.
    */
   types: FormatType[];
@@ -22,7 +22,7 @@ export interface AppProps {
   shell?: Shell;
   /** Each type's editor module, by type id: what the type does in the editor. */
   editors?: Record<string, FormatEditor>;
-  /** Each shown type's view module, by type id (0191): how its files are drawn. A shown type without one is not opened. */
+  /** Each shown type's view module, by type id (0197): how its files are drawn. A shown type without one is not opened. */
   views?: Record<string, FormatView>;
   /** Features' client halves, by id (0082): used where the host has the feature on for the workspace. */
   features?: Record<string, ClientFeature>;

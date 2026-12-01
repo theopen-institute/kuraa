@@ -1,4 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
+import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
@@ -13,6 +14,8 @@ import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
+import { moveBibliography } from './bibliography.js';
+import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -82,7 +85,7 @@ export interface HostOptions {
   staticDir?: string;
   identity?: { name: string; email: string };
   /**
-   * Formats this host has: document types, and shown types (0191: files shown as they are, a PDF). Clients must
+   * Formats this host has: document types, and shown types (0197: files shown as they are, a PDF). Clients must
    * load the same ones. Default: `standardTypes` from @kuraa/formats.
    */
   types?: FormatType[];
@@ -101,6 +104,11 @@ export interface HostOptions {
    * standard list is @kuraa/features). None by default: the host imports none.
    */
   features?: HostFeature[];
+  /**
+   * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
+   * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
+   */
+  themes?: NamedTheme[];
   /** Which of them are on here, by id (--feature, Settings › Host). Default: all. Each workspace turns them on for itself too. */
   featuresOn?: string[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
@@ -295,7 +303,7 @@ export class Host {
   readonly registry = new TypeRegistry();
   /** Every document type this host has, on or off. */
   private readonly allTypes: DocumentType[];
-  /** Every shown type this host has (0191), on or off, and those on: nothing but the file list and the formats know them. */
+  /** Every shown type this host has (0197), on or off, and those on: nothing but the file list and the formats know them. */
   private readonly allShown: ShownType[];
   readonly shown: ShownType[];
   /**
@@ -359,6 +367,7 @@ export class Host {
   private linkSync: (() => void) | undefined;
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
+  private notebookSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -541,10 +550,15 @@ export class Host {
       // Loaded here, as the links are: it reaches the routes, which reach the host.
       const { watchDevices } = await import('./device-marks.js');
       this.deviceWatch = watchDevices(this);
+      // Notebooks linked into the workspace (0191), kept in step from the device.
+      const { startNotebookLinks } = await import('./device-links.js');
+      this.notebookSync = startNotebookLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    // The workspace's bibliography, where it is still at the top, moved into .kuraa (0195): after the peers start, so the commit is signed.
+    void moveBibliography(this);
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
   }
@@ -563,6 +577,7 @@ export class Host {
     clearInterval(this.gitPoll);
     this.linkSync?.();
     this.deviceWatch?.();
+    this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -2518,6 +2533,8 @@ export class Host {
       }
       await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
+      // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
+      if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
       // The files may have changed: everyone with something open reloads the list (and the workspace's name).
       for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at: new Date().toISOString() });
     }
@@ -2986,7 +3003,7 @@ export class Host {
     // A link (git keeps them as they are) is listed, never opened or read.
     if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
     const type = this.typeFor(path);
-    // A file shown as it is (0191: a PDF), where no document type claims it: never read here.
+    // A file shown as it is (0197: a PDF), where no document type claims it: never read here.
     if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
     const entry: TreeEntry = { path, type: type.id };
     const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
@@ -3107,6 +3124,37 @@ export class Host {
    */
   belongsTo(path: string): string | null {
     return this.features.documentOf(path) ?? documentOfFiles(path);
+  }
+
+  /**
+   * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
+   * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
+   * committed here. Call inside serial().
+   */
+  async replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+    const folder = filesFolderOf(doc);
+    const changed: string[] = [];
+    const keep = new Set(files.map((f) => `${folder}/${f.name}`));
+    for (const f of files) {
+      const path = `${folder}/${f.name}`;
+      const abs = this.resolvePath(path);
+      const now = await readFile(abs).catch(() => null);
+      if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
+      await mkdir(dirname(abs), { recursive: true });
+      await this.writeAtomic(abs, Buffer.from(f.data));
+      changed.push(path);
+    }
+    for (const path of await this.filesOfDocument(doc)) {
+      if (keep.has(path)) continue;
+      await rm(this.resolvePath(path, { link: 'self' }), { force: true });
+      changed.push(path);
+    }
+    return changed;
+  }
+
+  /** This host's person: their identity's ID, read now; null where there is none. */
+  async personId(): Promise<string | null> {
+    return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
   }
 
   /** A document's own files (0109): those in its `.files` folder this device holds. */
@@ -3560,7 +3608,7 @@ export class Host {
         else for (const rec of this.records.values()) this.broadcast(rec, m);
       },
       roomOpen: (p) => [...this.records.values()].some((r) => r.path === p && !!this.relay && this.relay.isOpen(r.room)),
-      person: async () => (this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null),
+      person: () => this.personId(),
     };
   }
 

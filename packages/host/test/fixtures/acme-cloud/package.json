@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-cloud",
+  "version": "1.0.0",
+  "type": "module",
+  "kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "2.0" } }
+}

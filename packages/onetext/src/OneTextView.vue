@@ -5,9 +5,12 @@
 // (a book of a hundred documents opens a hundred rooms only as it is read
 // through); the arrow keys go on from one into the next: ↓ at the end of one to
 // the next one's title, ↑ from a title to the end of the one before. Or the
-// files and folders chosen together in the file tree (0150), in its order.
+// files and folders chosen together in the file tree (0150), in its order. At the
+// seam between one document and the next, what components offer to do there
+// (`onetext.seams`, 0192: Join), shown as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { EmbeddedEditor, FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type EmbeddedEditor, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { SEAMS, type SeamAction } from './contract.js';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';
 
@@ -15,7 +18,7 @@ const props = defineProps<{ ctx: FolderViewContext }>();
 const ctx = props.ctx;
 const folder = ctx.folder();
 /** The files and folders chosen together in the file tree, where it shows those (0150); null for a folder. */
-const chosen = ctx.selection?.() ?? null;
+const chosen = ctx.selection();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 // What navigation says (the files, the folders' orders), asked again when it says they changed.
@@ -31,10 +34,23 @@ const isDocument = (p: string) => !!ctx.typeOf(p)?.prose;
 const list = computed<Section[]>(() => {
   void changes.value;
   const orders = (f: string) => ctx.order(f);
-  const texts = (f: string, names: readonly string[]) => ctx.folderText?.(f, names) ?? null;
+  const texts = (f: string, names: readonly string[]) => ctx.folderText(f, names);
   return chosen ? chosenSections(files.value, chosen, orders, texts, isDocument) : sections(files.value, folder, orders, texts, isDocument);
 });
 const documents = computed(() => list.value.filter((s) => s.kind === 'document').length);
+/** What may be done at the seam above a document, where a document is right before it (0192). */
+function seamActions(i: number): SeamAction[] {
+  const s = list.value[i];
+  const before = list.value[i - 1];
+  if (s?.kind !== 'document' || before?.kind !== 'document') return [];
+  return ctx.contributions(SEAMS).flatMap((c) => {
+    try {
+      return c.value.actions(before.path, s.path);
+    } catch {
+      return [];
+    }
+  });
+}
 const title = computed(() => (chosen ? S.chosen(chosen.length) : folder ? nameOf(folder) : ctx.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead. */
 const above = computed(() => {
@@ -157,17 +173,21 @@ function onKey(e: KeyboardEvent) {
           type="button"
           :aria-pressed="v.key === ctx.viewKey()"
           :data-testid="`one-text-view:${v.key}`"
-          @click="chosen ? ctx.showFiles?.(chosen, v.key) : ctx.showFolder(folder, v.key)"
+          @click="chosen ? ctx.showFiles(chosen, v.key) : ctx.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
     <p v-if="cannot" class="onetext-empty">{{ S.cannot }}</p>
     <p v-else-if="!documents" class="onetext-empty" data-testid="one-text-empty">{{ S.empty }}</p>
     <ol v-else class="onetext-list">
-      <li v-for="s in list" :key="`${s.kind}:${s.path}`" :class="['onetext-section', `onetext-${s.kind}`]" :data-testid="`one-text:${s.path}`">
+      <li v-for="(s, i) in list" :key="`${s.kind}:${s.path}`" :class="['onetext-section', `onetext-${s.kind}`]" :data-testid="`one-text:${s.path}`">
         <h3 v-if="s.kind === 'folder'" class="onetext-folder" :style="{ '--depth': s.depth }">{{ s.name }}</h3>
         <template v-else>
-          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="ctx.open(s.path)">↗</button>
+          <!-- The seam above it, from the document before (0192): what may be done there, as it is pointed at. -->
+          <div v-if="seamActions(i).length" class="onetext-seam" :data-testid="`one-text-seam:${s.path}`">
+            <button v-for="a in seamActions(i)" :key="a.label" type="button" :title="a.title" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
+          </div>
+          <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="ctx.open(s.path, { in: openIn($event) })">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
           <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span class="onetext-waiting-note">{{ S.opening }}</span></div>
           <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />
@@ -198,6 +218,12 @@ function onKey(e: KeyboardEvent) {
 .onetext-document + .onetext-document { margin-top: 18px; padding-top: 22px; }
 .onetext-document + .onetext-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
 .onetext-folder { box-sizing: content-box; max-width: 46rem; margin: 28px auto 6px; padding: 0 32px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+/* The seam's actions (0192): on the rule between two documents, at its middle, as it is pointed at. */
+.onetext-seam { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+.onetext-section:hover > .onetext-seam, .onetext-seam:focus-within { opacity: 1; }
+.onetext-seam button { padding: 1px 10px; font-size: 12px; border-radius: 10px; background: var(--surface); color: var(--muted); }
+.onetext-seam button:hover, .onetext-seam button:focus-visible { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .onetext-seam { transition: none; } }
 .onetext-open { position: absolute; right: max(8px, calc((100% - 46rem) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; opacity: 0; }
 .onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
 .onetext-open:hover { background: var(--accent-soft); color: var(--text); }

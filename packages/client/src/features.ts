@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_VERSION, browserStorage, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
@@ -37,7 +37,9 @@ export interface FeatureApp {
   setPageAlone(on: boolean): void;
   pageAlone(): boolean;
   onPageAlone(fn: (on: boolean) => void): () => void;
-  openFile(path: string, at?: { from: number; to: number }): void;
+  openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
+  /** What can be done now, by name (0192). */
+  commandList(): PaletteCommand[];
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
@@ -48,9 +50,9 @@ export interface FeatureApp {
   keyLabel(keys: string): string;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142). */
-  showFolder(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /** One of a feature's pages in the main area (0179), and the one shown. */
-  showPage(feature: string, page: string, arg: Json, o?: { keep?: boolean }): boolean;
+  showPage(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage(feature: string): { page: string; arg: Json } | null;
   /** Settings, opened at a place (0183). */
   openSettings(place: SettingsPlace): void;
@@ -152,11 +154,12 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
   const out: ActiveFeature[] = [];
   for (const s of status) {
     const feature = clients[s.id];
-    if (feature && feature.apiVersion !== FEATURE_API_VERSION && !saidOtherVersion.has(s.id)) {
+    const other = feature ? otherVersion(feature) : null;
+    if (other !== null && !saidOtherVersion.has(s.id)) {
       saidOtherVersion.add(s.id);
-      console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${String(feature.apiVersion)} of the feature API; this client speaks ${FEATURE_API_VERSION}: not used`);
+      console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${other} of the feature API; this client speaks ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: not used`);
     }
-    if (!feature || feature.apiVersion !== FEATURE_API_VERSION || !inUse(s.id)) continue;
+    if (!feature || other !== null || !inUse(s.id)) continue;
     out.push(contexts.of(feature, s));
   }
   return out;
@@ -175,7 +178,7 @@ export interface FeatureRelations {
   /** Its contributions no feature here can use, and why. */
   passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
   /** The version of the feature API its client half was written for, where it is not this client's (0189): it is not used. */
-  otherVersion: number | null;
+  otherVersion: string | null;
 }
 
 /** `files.rows@1` as a point. */
@@ -219,8 +222,7 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
-    const otherVersion = client && client.apiVersion !== FEATURE_API_VERSION ? client.apiVersion : null;
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion });
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null });
   }
   return out;
 }
@@ -249,7 +251,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     setPageAlone: (on) => app.setPageAlone(on),
     pageAlone: () => app.pageAlone(),
     onPageAlone: (fn) => app.onPageAlone(fn),
-    openFile: (path, at) => app.openFile(path, at),
+    openFile: (path, at, o) => app.openFile(path, at, o),
+    commandList: () => app.commandList(),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
     onMessage: (fn) => messages.on(feature.id, fn),
@@ -258,7 +261,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     explain: (error) => app.explain(error),
     keyLabel: (keys) => app.keyLabel(keys),
     moveFile: (from, to) => app.moveFile(from, to),
-    showFolder: (folder, view) => app.showFolder(folder, view),
+    showFolder: (folder, view, o) => app.showFolder(folder, view, o),
     showPage: (page, arg, o) => app.showPage(feature.id, page, arg, o),
     shownPage: () => app.shownPage(feature.id),
     openSettings: (place) => app.openSettings(place),

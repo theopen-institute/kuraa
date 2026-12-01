@@ -12,8 +12,8 @@
 //   POST   /api/references/library   { source, library, on }: a library switched on or off
 //   POST   /api/references/update    { source? }: the libraries switched on brought up to date now
 //   GET    /api/references/search    ?q=&file=&limit=: items of the libraries switched on, less those `file` cites
-//   POST   /api/references/cite      { item, file, by }: the item put in the bibliography `file` (or
-//                                    references.json): its key there
+//   POST   /api/references/cite      { item, file, by }: the item put in the bibliography `file` (or the
+//                                    workspace's own, .kuraa/references.json: 0195): its key there
 //
 // Browsing (step 2):
 //
@@ -47,9 +47,10 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { unportablePath } from './files.js';
 import type { Host } from './host.js';
-import { pathForTitle, relativeTarget } from '@kuraa/kernel';
+import { pathForTitle } from '@kuraa/kernel';
 import { pandocTitle } from '@kuraa/format-pandoc';
 import { bringImages, keepLink, LINK_FIELD } from './reference-links.js';
+import { linkerFields, UNLINKED } from './outside-links.js';
 import { citedEntry, citedFrom, DEFAULT_BIBLIOGRAPHY, entriesText, personReferences, readEntries, summary, withItem } from './references.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -68,9 +69,10 @@ function sourceOf(host: Host, id: unknown) {
   return s;
 }
 
-/** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings. */
+/** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings but its own bibliography (0195). */
 export function bibliographyPath(host: Host, file: string): string {
   const path = host.relPath(file);
+  if (path === DEFAULT_BIBLIOGRAPHY) return path;
   if (!/\.json$/i.test(path)) throw new HttpError(400, 'Entries are added to a CSL JSON bibliography (a .json file)');
   if (/^(\.kuraa|\.git)(\/|$)/.test(path)) throw new HttpError(400, `${path} is not a bibliography`);
   const why = unportablePath(path);
@@ -122,7 +124,7 @@ export async function citedIn(host: Host): Promise<Cited[]> {
   const sources = [...host.referenceSources.keys()];
   const out: Cited[] = [];
   for (const path of await host.listFiles()) {
-    if (!/\.json$/i.test(path) || /^(\.kuraa|\.git|node_modules)\//.test(path) || path.includes('/node_modules/')) continue;
+    if (!/\.json$/i.test(path) || (path !== DEFAULT_BIBLIOGRAPHY && /^(\.kuraa|\.git|node_modules)\//.test(path)) || path.includes('/node_modules/')) continue;
     let st;
     try {
       st = await stat(host.resolvePath(path));
@@ -186,10 +188,11 @@ export const referenceRoutes: Route[] = [
       if (!k) return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: null };
       const libraries = await Promise.all(k.account.libraries.map(async (l) => {
         const on = l.read && !k.off?.includes(l.id);
+        const edits = !!k.edits?.includes(l.id);
         const lib = on ? await refs(host).library(s, l.id) : null;
         // Looked at: brought up to date in the background, if it has never been or is stale.
         if (lib) void refs(host).refresh(s, lib, l.id, { background: true });
-        return { ...l, on, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
+        return { ...l, on, edits, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
       }));
       return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: { name: k.account.name, libraries } };
     }));
@@ -216,10 +219,11 @@ export const referenceRoutes: Route[] = [
 
   route('POST', '/api/references/library', async ({ host, req, res }) => {
     personal(host);
-    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean() }));
+    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean().optional(), edits: z.boolean().optional() }));
     const source = sourceOf(host, b.source);
     try {
-      await refs(host).setOn(source.id, b.library, b.on);
+      if (b.on !== undefined) await refs(host).setOn(source.id, b.library, b.on);
+      if (b.edits !== undefined) await refs(host).setEdits(source.id, b.library, b.edits);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -540,9 +544,10 @@ export const referenceRoutes: Route[] = [
     const by = personOf(b.by);
     const linked = !host.peers || (await host.peers.access(path)).canWrite;
     if (linked) {
+      const me = await host.personId();
       await host.serial(async () => {
         await host.requireWritable();
-        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id }))) return null;
+        if (!(await host.setHeader(path, { [LINK_FIELD]: r.note.id, ...UNLINKED, ...linkerFields(me, by) }))) return null;
         return host.commitPaths([path], `Link ${path} to a new note in ${l.source.label}`, by && by.email ? [by] : []);
       });
       const keys = new Map((await citedIn(host)).map((c) => [c.id, c.key]));
@@ -615,7 +620,8 @@ export const referenceRoutes: Route[] = [
       const read = (await l.lib.note!(b.id, (uri) => keys.get(uri) ?? null, imageSrc ? { imageSrc } : {}))!;
       // The note's first line is the document's title, in its header, as a document's is: not twice.
       const body = read.markdown.replace(new RegExp(`^#{1,6} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n+`), '');
-      const header = `---\ntitle: ${JSON.stringify(title)}\n${keys.size ? `bibliography: ${relativeTarget(path, bib)}\n` : ''}---\n\n`;
+      // The workspace's own bibliography is read with every document (0195): the header need not name it.
+      const header = `---\ntitle: ${JSON.stringify(title)}\n---\n\n`;
       files.push({ path, abs: host.resolvePath(path), data: header + body });
       const space = host.peers ? await host.peers.spaceForNew(path) : null;
       const message = `Copy a note from ${l.source.label}: ${title}`;

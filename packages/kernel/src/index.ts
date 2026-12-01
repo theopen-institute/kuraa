@@ -7,7 +7,7 @@ import type { MergeResult, MergeSide } from './merge.js';
 export { countMarkers, diff3, matches, mergeLines, mergeWords, wordTokens, type MergeChunk, type MergeResult, type MergeSide } from './merge.js';
 export { alignedSourceMap, sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
-export { documentOfFiles, filesFolderOf, FILES_SUFFIX, movedBy, relativeTarget, rewriteReferences, workspacePath, type Reference } from './references.js';
+export { documentOfFiles, filesFolderOf, FILES_SUFFIX, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { folderName, pathForTitle, slugify } from './filenames.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
@@ -163,7 +163,7 @@ export interface FileIcon {
 }
 
 /**
- * A kind of file shown as it is, never edited (0191): a PDF. A format, as a
+ * A kind of file shown as it is, never edited (0197): a PDF. A format, as a
  * document type is: listed among them, turned on and off with them, its files
  * given its id in the file list and opened in a tab. But nothing in it is text
  * to the app: no schema, no room, no merging (git keeps its bytes as they

@@ -92,7 +92,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
-| `--component` | none | Load a run component (engine, environment or tool) by path or package name | Command line only: code run with your rights |
+| `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
@@ -128,7 +128,9 @@ Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the k
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
 marked. With your Zotero API key added under Settings › Components › Reference libraries, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from): taking an item copies its entry into the
-workspace's `references.json` (named in the header if it was not), so everyone renders the document
+workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
+any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
+([decision 0195](docs/decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
 with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the workspace's menu) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
@@ -196,6 +198,10 @@ section); a Scrivener project its binder's folders and documents in order, with 
 label, status and keywords, what goes in its book and its title, author and target for Compile, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](docs/decisions/0116-importing.md)).
+A Notion export (exported as HTML; its .zip or its folder) gets its pages as documents, a page with
+pages in it as a folder with its own text, each database as a document set whose columns are its
+properties, and the links between its pages kept ([0194](docs/decisions/0194-importing-from-notion.md)).
+Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
 
 **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
@@ -214,25 +220,29 @@ Workspace, under Document details) ([0094](docs/decisions/0094-word-counts-and-d
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
-heads the folder by that title, its text first. **New document inside** (a document's menu) and dropping a document onto
-another's row put documents in it; **Add text to this folder** gives a folder its text. **Split at cursor** (⌥⇧⌘K, or the
-⋯ menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading it begins
-with, its footnotes, label, status and keywords with it; **Merge with next document** adds the next one's text at the end
-and deletes it ([0147](docs/decisions/0147-documents-in-documents.md)).
+heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
+dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
+at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
+it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
+file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
+deletes it ([0147](docs/decisions/0147-documents-in-documents.md), [0192](docs/decisions/0192-one-page-tabs-and-beside.md)).
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](docs/decisions/0148-a-folder-as-one-text.md)).
-Choose files in the file tree as in any file list (⌘-click, Ctrl-click elsewhere, for one more; Shift-click or Shift+↑/↓
-for a range) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
+Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
+or one less) and two or more show together as one text, a folder chosen with all in it ([0150](docs/decisions/0150-files-chosen-together.md)).
 
-The main area is **panes with tabs**, split as you like. A click in the file tree opens a document in the pane you are
-working in, as a preview (its tab's title in italics) that the next click takes the place of, until you write in it or
-double-click its tab. ⌘' (Ctrl+') splits the pane to the right, ⇧⌘' below, as does the button at the right of its tabs;
-**Open to the side** on a document's menu opens it in the next pane. Drag tabs, or documents from the file tree, into a
-pane or near its side for a new pane there; drag the dividers between panes. The pane you are in is the open
-document's: its ⋯ menu, the panels, the word count and composition mode follow it. Your panes, and where you were in each tab, are kept in this browser,
-for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md)).
+The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
+place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
+**⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
+or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
+closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
+panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
+where you were in each are kept in this browser, for each workspace ([0178](docs/decisions/0178-panes-and-tabs.md),
+[0192](docs/decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
+name, with its keys.
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
@@ -266,7 +276,7 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](docs/decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0191](docs/decisions/0191-pdfs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+([decision 0197](docs/decisions/0197-pdfs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -751,6 +761,26 @@ environments, tools })` from `@kuraa/run-kit`: examples of [an engine](packages/
 [environments](packages/host/test/fixtures/environments.mjs) and [a tool](packages/host/test/fixtures/tools.mjs),
 loaded with `--component <path>`.
 
+A component of any kind can also be a package (or a folder laid out as one) whose `package.json` says what it is
+in a `kuraa` field: its id, its module for the host, and the contracts it was written for
+([decision 0196](docs/decisions/0196-components-from-elsewhere.md)). The host module's default export is a run
+component, a feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), or a list of them. A component
+from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are single words. An example:
+[a feature in a package](packages/host/test/fixtures/acme-cloud/).
+
+```json
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "2.0" } }
+```
+
+A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
+colours (light and dark, `#rgb` or `#rrggbb`) and fonts (by name). It is checked to be only that, and legible,
+before it is offered; everyone using the host chooses their own in Settings › You › Theme, where anyone can also
+add a theme of their own from a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
+
+```json
+{ "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
 the password (the host prints the command):
 
@@ -991,7 +1021,17 @@ put in place.
 pnpm check       # lint (including the package dependency rules), typecheck, unit and host tests
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
+
+pnpm test:unit                    # the unit tests without the host's network ones (about 20 s)
+pnpm test:integration             # those: hosts, servers, real network connections
+pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
+pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
+
+While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
+names; every spec in every engine is left to GitHub ([0193](docs/decisions/0193-tests-for-the-change.md)).
+`pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
+start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](docs/decisions/0122-every-browser-engine.md)).
@@ -1019,7 +1059,7 @@ apps say as they say it.
 | — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
 | — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
-| — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0191](docs/decisions/0191-pdfs-a-format-shown-as-it-is.md)) |
+| — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0197](docs/decisions/0197-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
@@ -1043,13 +1083,14 @@ apps say as they say it.
 | `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
+| `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
 | `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
-| `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0191](docs/decisions/0191-pdfs-a-format-shown-as-it-is.md)) |
+| `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0197](docs/decisions/0197-pdfs-a-format-shown-as-it-is.md)) |
 | `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |

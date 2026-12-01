@@ -5,7 +5,7 @@ export const S = {
   label: 'Documents in documents',
   description: 'A document can have documents in it, and a folder text of its own (its index.md, shown as the folder). Split a document at the cursor, or merge one with the next.',
   helpGroup: 'Documents in documents',
-  /** A document's menu, and a file's. */
+  /** A document's menu in the file tree, and a folder's (0192). */
   newInside: 'New document inside',
   addText: 'Add text to this folder',
   showFolder: 'Show what is in it',
@@ -24,6 +24,11 @@ export const S = {
   mergeAsk: (next: string) => `Merge ${q(next)} into this document? Its text is added at the end, under its title, and ${q(next)} is deleted (its history stays).`,
   mergeOk: 'Merge',
   mergeDone: (next: string) => `Merged ${q(next)} into this document.`,
+  mergeNotOpen: 'The document could not be opened to merge into it. Try again once it is open.',
+  /** At a seam between two documents in the Text view (0192). */
+  join: 'Join',
+  joinTitle: 'Join this document to the one above: one document, the one above',
+  joinNotNext: 'These two are not next to each other in their folder: merge from the file tree instead.',
   folderHasText: (folder: string) => `${folder} has a text of its own already.`,
   nested: (title: string) => `${q(title)} has documents in it now.`,
 };

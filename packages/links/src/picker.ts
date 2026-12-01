@@ -272,7 +272,7 @@ class PickerView {
   }
 
   private fill(open: Open): void {
-    const options = optionsFor(this.ctx.files?.() ?? [], open.query, this.ctx.path, this.deps);
+    const options = optionsFor(this.ctx.files(), open.query, this.ctx.path, this.deps);
     const asking = ++this.asking;
     if (options instanceof Promise) {
       this.show([], S.looking);

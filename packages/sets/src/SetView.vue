@@ -13,7 +13,7 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
@@ -278,7 +278,7 @@ async function addItem() {
   try {
     await ctx.request('POST', 'item', { folder, title: t });
     newTitle.value = '';
-    ctx.filesChanged?.();
+    ctx.filesChanged();
     await load();
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
@@ -499,7 +499,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
             </span>
           </template>
           <span role="cell" class="set-cell">
-            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="ctx.open(i.path)">↗</button>
+            <button type="button" class="set-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="ctx.open(i.path, { in: openIn($event) })">↗</button>
           </span>
           <button
             v-if="set.list.body"
@@ -508,7 +508,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
             :style="{ gridColumn: `${titleColumn} / -1` }"
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
-            @click="ctx.open(i.path)"
+            @click="ctx.open(i.path, { in: openIn($event) })"
           ><span v-if="i.body">{{ i.body }}</span><span v-else class="set-muted">{{ S.noBody }}</span></button>
         </div>
 

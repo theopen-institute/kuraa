@@ -19,6 +19,7 @@ import { parse as parseYaml } from 'yaml';
 import { CITATION_KEY, citeKey, readCitation } from '../citations.js';
 import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, type BibEntry } from '../bibliography.js';
 import { relativeTarget, workspacePath } from './paths.js';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 
 const CITE = 'citation';
 
@@ -62,18 +63,19 @@ export class Bibliography {
     try {
       meta = header ? parseYaml(header) : null;
     } catch { /* a header being typed: nothing to read yet */ }
-    const entries: BibEntry[] = [...headerReferences(meta)];
-    let loaded = entries.length > 0;
+    const inline = headerReferences(meta);
+    let loaded = inline.length > 0;
     const files = this.ctx.files;
     const named = this.ctx.path ? bibliographyPaths(meta).map((p) => workspacePath(this.ctx.path!, p)).filter((p): p is string => !!p) : [];
-    if (files && this.ctx.path) {
-      const texts = await Promise.all(named.map(async (path) => ({ path, text: await files.text(path).catch(() => null) })));
-      for (const t of texts) {
-        if (!t || t.text === null) continue;
-        loaded = true;
-        entries.push(...readBibliography(t.text, t.path));
-      }
-    }
+    // The workspace's own (0195) first, as Pandoc is given it: a key the header's files hold too is theirs.
+    const read = async (path: string) => {
+      const text = files ? await files.text(path).catch(() => null) : null;
+      if (text === null) return [];
+      loaded = true;
+      return readBibliography(text, path);
+    };
+    const [own = [], ...theirs] = files && this.ctx.path ? await Promise.all([WORKSPACE_BIBLIOGRAPHY, ...named].map(read)) : [];
+    const entries: BibEntry[] = [...own, ...inline, ...theirs.flat()];
     if (header !== this.source) return; // read again meanwhile
     this.entries = new Map(entries.map((e) => [e.key, e]));
     this.loaded = loaded;
@@ -81,9 +83,9 @@ export class Bibliography {
     for (const fn of this.listeners) fn();
   }
 
-  /** The bibliography an entry cited from a reference library goes into (0177): the first CSL JSON one the header names, else the workspace's (null). */
-  citeFile(): string | null {
-    return this.files.find((f) => /\.json$/i.test(f)) ?? null;
+  /** Whether the document reads a bibliography file: the workspace's own (0195), or one its header names. */
+  reads(file: string): boolean {
+    return file === WORKSPACE_BIBLIOGRAPHY || this.files.includes(file);
   }
 
   /** Entries matching what was typed after the @: by key, then by author, title or year. */
@@ -271,8 +273,8 @@ export function citationRules(schema: Schema): InputRule[] {
 // The document's own bibliography first; then, below a line, the matches of the
 // reference libraries of whoever types (0177: Zotero, through the host, with
 // their key, searched in this computer's copies). Taking one puts its entry in the
-// bibliography (the host's, as the workspace's file), then the citation in the
-// text, with `bibliography:` added to the header if it did not name that file.
+// workspace's own bibliography (0195: .kuraa/references.json, read with every
+// document and named in no header), then the citation in the text.
 
 interface PickerState {
   /** Where the typed `@` (or `-@`) starts, and the cursor. */
@@ -421,7 +423,7 @@ class PickerView {
     const asking = ++this.asking;
     this.timer = setTimeout(() => {
       this.timer = null;
-      void refs.search(p.query, this.bib.citeFile()).then((r) => {
+      void refs.search(p.query, WORKSPACE_BIBLIOGRAPHY).then((r) => {
         if (asking !== this.asking || this.view.isDestroyed) return;
         this.library = { query: p.query, label: r.label, items: r.items.filter((m) => !(m.key && this.bib.entries.has(m.key))) };
         const now = this.shown;
@@ -548,7 +550,7 @@ class PickerView {
     this.view.dispatch(this.view.state.tr.setMeta(pickerKey, { pending, dismiss: p.from } satisfies PickerMeta));
     this.hide();
     const settle = (tr: Transaction) => tr.setMeta(pickerKey, { settled: pending.id } satisfies PickerMeta);
-    void refs.cite(match.id, this.bib.citeFile()).then(({ key, file }) => {
+    void refs.cite(match.id, null).then(({ key, file }) => {
       if (this.view.isDestroyed) return;
       const now = pickerKey.getState(this.view.state)?.pending.find((x) => x.id === pending.id);
       const { state } = this.view;
@@ -558,7 +560,7 @@ class PickerView {
       }
       const tr = state.tr;
       // The header first, if it does not name the file the entry went into: positions after it are mapped.
-      if (!this.bib.files.includes(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
+      if (!this.bib.reads(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
         this.ctx.ui.notify?.(`${match.title || key} is in ${file}: add it to the header’s bibliography to cite it.`, 'warn');
       }
       this.cite(tr, { from: tr.mapping.map(now.from, 1), to: tr.mapping.map(now.to, -1), bracketed: now.bracketed }, key);
@@ -596,7 +598,7 @@ class PickerView {
     const settle = (tr: Transaction) => tr.setMeta(pickerKey, { settled: pending.id } satisfies PickerMeta);
     let got: { key: string; file: string };
     try {
-      got = await refs.cite(id, this.bib.citeFile());
+      got = await refs.cite(id, null);
     } catch (e) {
       if (!view.isDestroyed) view.dispatch(settle(view.state.tr));
       throw e;
@@ -609,7 +611,7 @@ class PickerView {
       throw new Error(`@${key} is in ${file}, but the text where it was to go changed meanwhile.`);
     }
     const tr = view.state.tr;
-    if (!this.bib.files.includes(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
+    if (!this.bib.reads(file) && this.ctx.path && !addToHeader(tr, relativeTarget(this.ctx.path, file))) {
       this.ctx.ui.notify?.(`${key} is in ${file}: add it to the header’s bibliography to cite it.`, 'warn');
     }
     const a = tr.mapping.map(now.from, -1);

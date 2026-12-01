@@ -96,6 +96,25 @@ export const S = {
     changeCode: 'Change the access code…',
   },
 
+  /** The core's commands as Go to file lists them after `>` (0192). */
+  commands: {
+    documentGroup: 'The open document',
+    newDocument: 'New document',
+    openBeside: 'Open a pane beside',
+    closeBeside: 'Close the pane beside',
+    closeTab: 'Close this tab',
+    showSidebar: 'Show the sidebar',
+    hideSidebar: 'Hide the sidebar',
+    source: 'Show the source',
+    text: 'Show the text, not its source',
+    history: 'Show the history',
+    historyClose: 'Hide the history',
+    find: 'Find and replace',
+    insertTable: 'Insert a table',
+    nextConflict: 'Next conflict',
+    settings: 'Settings',
+  },
+
   /** The main area's panes and their tabs (0178). */
   panes: {
     divider: 'Share between the panes',
@@ -104,12 +123,19 @@ export const S = {
     close: (name: string) => `Close ${name}`,
     closeTab: 'Close',
     closeOthers: 'Close the others',
-    keep: 'Keep open',
-    preview: 'A preview: the next file opened takes its place, until it is written in or double-clicked',
-    splitRight: 'Split right',
-    splitDown: 'Split down',
-    split: 'Split the pane: what it shows, again to the right (⌥: below)',
-    openToSide: 'Open to the side',
+    /** A tab's menu (0192): what it shows, again in a pane beside; or, where there are two, moved to the other. */
+    openBeside: 'Open beside',
+    /** A pane's ×, while there are two (0192). */
+    closePane: 'Close this pane',
+    moveBeside: 'Move to the other side',
+    /** The button at the right of the tabs (0192). */
+    beside: 'Open beside: what this pane shows, again to its right',
+    /** A file's menu, and ⌥-click (0192). */
+    openToSide: 'Open beside',
+    /** A new tab: ⌘-click (0192), said where it is not plain. */
+    back: 'Back',
+    forward: 'Forward',
+    history: 'Back and forward in this tab',
     empty: 'Nothing open here. Open a file from the file tree, or drag one here.',
     chosen: (n: number) => `${n.toLocaleString()} chosen`,
     /** A new document's tab, before it has a title or a file (0097). */
@@ -194,9 +220,12 @@ export const S = {
     documentSettings: 'Document settings…',
     history: 'History',
     saveVersion: 'Save version…',
-    find: 'Find and replace…',
-    insertTable: 'Insert table',
-    nextConflict: 'Next conflict',
+    /** Over the panels a document's menu shows (0192). */
+    show: 'Show',
+    /** The bar over a document while it keeps conflicts (0192: their Next was in the ⋯ menu). */
+    conflicts: (n: number) => `${count(n, 'conflict', 'conflicts')} kept in the text, each side’s words`,
+    nextConflict: 'Next',
+    nextConflictTitle: 'Go to the next conflict',
     /** The menu's foot: what was typed here has reached the host (it keeps it, and writes it to the file). */
     allSaved: 'All changes saved',
     saving: 'Saving…',
@@ -253,8 +282,9 @@ export const S = {
     findNext: 'Next match',
     newDocument: 'New document',
     navigation: 'Hide or show the sidebar',
-    splitRight: 'Split the pane: what it shows, again to the right',
-    splitDown: 'Split the pane: what it shows, again below',
+    beside: 'A pane beside, opened or closed',
+    back: 'Back, to what this tab showed before',
+    forward: 'Forward again',
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
@@ -607,6 +637,25 @@ export const S = {
     dismiss: 'OK',
   },
 
+  // A document linked to something outside the workspace (0191): the banner above it.
+  outsideLink: {
+    to: (what: 'note' | 'notebook', source: string, name: string | null) =>
+      what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,
+    both: (source: string) => `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`,
+    from: (source: string) => `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`,
+    byYou: 'You linked it.',
+    by: (name: string) => `${name} linked it.`,
+    inStep: (date: string) => `In step, ${date}.`,
+    waiting: 'Not kept in step yet.',
+    sync: 'Sync now',
+    syncing: 'Syncing…',
+    takeOver: 'Keep in step here',
+    unlink: 'Unlink…',
+    unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
+    unlinkYes: 'Unlink',
+    cancel: 'Cancel',
+  },
+
   permissions: {
     menu: 'Permissions…',
     title: (name: string) => `Permissions for ${name}`,
@@ -739,7 +788,8 @@ export const S = {
     keyAbout: 'Kept on this computer alone: never in a workspace, and never shown again. Others in a workspace cite with their own.',
     connectedAs: (name: string) => `Added: the key of ${name}.`,
     libraries: 'Searched when you type @',
-    librariesAbout: 'What you cite is copied into the document’s bibliography (references.json, unless its header names another), so anyone renders it, with or without your library.',
+    librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
+    edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
     cannotRead: 'your key cannot read it',
     removeKey: 'Remove key',
@@ -876,7 +926,7 @@ export const S = {
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
-    otherVersion: (written: number, speaks: number) => `Its part for this page was written for version ${written} of Kuraa’s components, and this Kuraa speaks version ${speaks}: it is not used here until it is updated.`,
+    otherVersion: (written: string, speaks: string) => `Its part for this page was written for version ${written} of Kuraa’s components, and this Kuraa speaks version ${speaks}: it is not used here until one of the two is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
@@ -1112,6 +1162,18 @@ export const S = {
   },
 
   /** The Settings window (decision 0060): you, then this computer's host. */
+  theme: {
+    legend: 'Theme',
+    about: 'The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.',
+    label: 'Theme',
+    own: 'Kuraa’s own',
+    yours: (label: string) => `${label} (yours)`,
+    hostGroup: 'Added to this host',
+    yoursGroup: 'Yours, in this browser',
+    add: 'Add a theme from a file…',
+    remove: 'Remove this theme',
+    notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+  },
   preferences: {
     title: 'Settings',
     you: 'You',

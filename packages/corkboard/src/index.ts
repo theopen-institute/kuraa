@@ -37,7 +37,7 @@ export async function cards(ctx: FeatureContext, folder: string): Promise<{ docu
   const textOf = (sub: string): string | null => {
     if (!texts.has(sub)) {
       const names = [...new Set(all.filter((p) => p.startsWith(`${sub}/`)).map((p) => p.slice(sub.length + 1).split('/')[0]!))];
-      const name = ctx.folderText?.(sub, names) ?? null;
+      const name = ctx.folderText(sub, names);
       texts.set(sub, name === null ? null : `${sub}/${name}`);
     }
     return texts.get(sub)!;

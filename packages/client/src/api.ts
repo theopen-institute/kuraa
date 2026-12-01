@@ -3,6 +3,7 @@ import type { ChunkRef, MadeFrom, RunRecord, RunSessionInfo } from '@kuraa/sessi
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
+import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 
 export interface WorkspaceInfo {
@@ -167,7 +168,27 @@ export interface ReferenceLibraryInfo { id: string; name: string; read: boolean;
 /** A library your key reaches, whether @ searches it, and this computer's copy of it (while it is on). */
 export interface YourReferenceLibrary extends ReferenceLibraryInfo {
   on: boolean;
+  /** Its notes may be edited in place from Kuraa (0191): only where the person said so. */
+  edits?: boolean;
   copy: { updated: string | null; size: number; problem: string | null } | null;
+}
+/** A document linked to something outside the workspace (0191), and how it stands: as the host's outside-links.ts. */
+export interface OutsideLinkView {
+  path: string;
+  field: string;
+  /** Its source, as people know it: Zotero, reMarkable. */
+  source: string;
+  what: 'note' | 'notebook';
+  /** The library it is in, or the notebook's name, where known. */
+  name: string | null;
+  /** Kept in step both ways; else from there only, and read only here. */
+  both: boolean;
+  by: { name: string; you: boolean } | null;
+  /** Whether this computer keeps it in step. */
+  keptHere: boolean;
+  state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
+  why?: string[];
+  at?: string;
 }
 /** Whose a reference key is, and what it reaches: never the key itself. */
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
@@ -394,6 +415,10 @@ export class HostApi {
   takeCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; files: number }>('/api/devices/take', { method: 'POST', body: JSON.stringify({ device, id, folder, by }) });
   }
+  /** One brought in as a document linked to it (0191), kept in step from the device: its path. */
+  linkCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
+    return this.json<{ path: string; already?: boolean }>('/api/devices/link', { method: 'POST', body: JSON.stringify({ device, id, folder, by }) });
+  }
   /** The Devices view (0181): each device, what was sent to it from here with its marks, its notebooks. */
   deviceOverview(fresh = false) { return this.json<{ devices: DeviceOverview[] }>(`/api/devices/overview${fresh ? '?fresh=1' : ''}`); }
   /** Every folder and document on a device, to browse. */
@@ -417,6 +442,8 @@ export class HostApi {
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
   /** A library your key reaches switched on (searched when you type @) or off. */
   setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
+  /** Whether a library's notes may be edited in place from Kuraa (0191). */
+  setReferenceEdits(source: string, library: string, edits: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, edits }) }); }
   updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
   searchReferences(q: string, file: string | null, limit = 8) {
     return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`/api/references/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
@@ -486,6 +513,18 @@ export class HostApi {
   async takeOverReferenceLink(path: string, by: { name: string; email: string }) {
     return (await this.json<{ links: ReferenceLinkView[] }>('/api/references/links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) })).links;
   }
+  /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
+  async outsideLink(path: string) {
+    return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
+  }
+  /** Every link this computer keeps, kept in step now: how each stands after. */
+  async syncOutsideLinks() {
+    return (await this.json<{ links: OutsideLinkView[] }>('/api/outside-links/sync', { method: 'POST', body: '{}' })).links;
+  }
+  /** A document unlinked: what it is linked to taken out of its header; the document stays, the workspace's own. */
+  async unlinkOutside(path: string, by: { name: string; email: string }) {
+    await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
+  }
   /** A note edited in place (0177, step 3): read to edit, what was typed sent, a key for an item cited in it. */
   editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`/api/references/note/edit?id=${encodeURIComponent(id)}`); }
   saveReferenceNote(id: string, text: string, base: string, version: number) {
@@ -541,6 +580,8 @@ export class HostApi {
     return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
   }
   /** Search the workspace's text files, and open documents as they are now. */
+  /** The themes the host's owner added (0196, step 4), for each person to choose from. */
+  themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */

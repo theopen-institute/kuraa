@@ -95,8 +95,9 @@ export interface ReferenceMatch {
 
 /**
  * The reference libraries of the person typing (0177: Zotero), through the host, with their own key: every
- * library it reaches that they have not switched off. `file` is the bibliography a document cites from (a
- * CSL JSON file, from the workspace's top); null for `references.json` at the workspace's top.
+ * library it reaches that they have not switched off. `file` is a CSL JSON bibliography, from the workspace's
+ * top; null for the workspace's own (0195: `.kuraa/references.json`, read with every document, named in no header),
+ * where the core's editor cites into.
  */
 export interface EditorReferences {
   /** Items matching what was typed, less those `file` already holds; the source's name; why none, if none can be. */
@@ -108,8 +109,8 @@ export interface EditorReferences {
    * saying whether it did (rejecting with words to show if citing failed); `lastFocused` is when the editor last
    * had focus (ms; 0 never), so the one last written in is asked; `where`, its document and its cursor's place, kept
    * as it closes, so a citation asked for once it is open again (0179: from an item's page) goes where the cursor was
-   * (`at`; `insert` says false where the document is not yet there to put it). Returns how to stop. Absent in a core from
-   * before it.
+   * (`at`; `insert` says false where the document is not yet there to put it). Returns how to stop. Absent where
+   * nothing will ask (a component's own editor for a note).
    */
   onInsert?(insert: (id: string, at?: number) => Promise<boolean>, lastFocused: () => number, where?: { path: string | undefined; position(): number }): () => void;
 }
@@ -234,7 +235,7 @@ export interface HeaderField {
 
 
 /**
- * What a shown type does in the client (0191): draws a file shown as it is (a
+ * What a shown type does in the client (0197): draws a file shown as it is (a
  * PDF), never edited. The format's view module (`@kuraa/format-pdf/view`)
  * implements it; the shell passes view modules to the client by type id, as it
  * passes editor modules. Framework-free: the client gives an element, the view

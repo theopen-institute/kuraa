@@ -11,13 +11,16 @@ import type { EditorReferences, EditorUi, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 export * from './storage.js';
 
 export interface ClientFeature {
+  /** The major version of the contract it was written for (FEATURE_API_VERSION); stamped by defineClientFeature. */
   apiVersion: number;
+  /** The minor version of the contract it was written for (0196); stamped by defineClientFeature. Absent, 0. */
+  apiMinor?: number;
   /** The id of its host half. */
   id: string;
   /** For each open document: the live one, and past versions (read only). */
@@ -250,6 +253,33 @@ export interface LayoutContext extends FeatureClientContext {
 }
 
 /** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */
+/**
+ * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
+ * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`.
+ */
+export type OpenIn = 'here' | 'tab' | 'beside';
+
+/** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
+export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }): OpenIn {
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+  if (e.altKey) return 'beside';
+  return (mac ? e.metaKey : e.ctrlKey) ? 'tab' : 'here';
+}
+
+/**
+ * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
+ * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
+ */
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  /** Its keys, as key bindings write them, where it has some. */
+  keys?: string;
+  /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
+  group?: string;
+  run(): void;
+}
+
 export interface NavigationFile {
   path: string;
   /** Its type's id; null for a file the app does not open. */
@@ -308,7 +338,8 @@ export interface NavigationContext extends FeatureClientContext {
    * Returns how to stop.
    */
   onReveal(fn: (path: string, from?: string) => void): () => void;
-  open(path: string): void;
+  /** Open a file: in place of what the pane worked in shows, unless `in` says otherwise (0192). */
+  open(path: string, o?: { in?: OpenIn }): void;
   /** Open a file at its first conflict. */
   openConflicts(path: string): void;
   /** The pointer rests on a file (null: it left): it is got ready ahead, to open sooner. */
@@ -350,17 +381,16 @@ export interface NavigationContext extends FeatureClientContext {
    * shown, else the first there is). Whether it was: false where no
    * component gives a folder view.
    */
-  showFolder(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /**
    * Show several files and folders chosen (0150: a folder's ending in `/`) in
    * the main area, together, in a folder view that offers selections
    * (`FolderView.selection`; `view` as `feature:view`, else the one last shown
    * for a selection, else the first). Whether it was: false where none does.
-   * Absent in a core from before it.
    */
-  showFiles?(paths: string[], view?: string): boolean;
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** The files and folders shown together in the main area, if they are (0150), for navigation to mark them. */
-  shownFiles?(): string[] | null;
+  shownFiles(): string[] | null;
   /** The folder shown in the main area, if one is (0096), for navigation to mark it. */
   shownFolder(): string | null;
   /** A file's icon, as its type defines it (0023). */
@@ -383,9 +413,9 @@ export type SettingsPlace =
 export interface FeatureClientContext {
   /**
    * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
-   * Not given by a core from before it.
+   *
    */
-  openSettings?(place: SettingsPlace): void;
+  openSettings(place: SettingsPlace): void;
   /** The feature as the host says it stands for the open workspace (its settings among it). */
   status(): FeatureStatus;
   /** You, as the app knows you. */
@@ -393,9 +423,9 @@ export interface FeatureClientContext {
   /**
    * The workspace's people, by identity ID, each by the name the workspace knows them by (0136): as its policy and
    * their identities say, for one synced with devices; none for one that is not (you are `status().me`, named as
-   * `person()` says). Asked of the host each time: keep what it says a while. Not given by a core from before it.
+   * `person()` says). Asked of the host each time: keep what it says a while.
    */
-  people?(): Promise<{ [id: string]: string }>;
+  people(): Promise<{ [id: string]: string }>;
   /** Its own routes on the host (/api/features/<id>/<path>). Rejects with the host's message. */
   request(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: Json): Promise<Json>;
   /** Change its settings for the workspace (committed, for everyone in it). Rejects, saying why, where this person may not. */
@@ -420,13 +450,17 @@ export interface FeatureClientContext {
   pageAlone(): boolean;
   /** Be told when the page is alone, and when it is not any more. Returns how to stop. */
   onPageAlone(fn: (on: boolean) => void): () => void;
-  /** Open a file, at a range of its text (offsets in the file's text), if given. */
-  openFile(path: string, at?: { from: number; to: number }): void;
   /**
-   * The workspace's files, as the file tree has them (0157): documents with their titles. Absent in a core from
-   * before it.
+   * What can be done now, by name (0192): the core's own commands and every component's that may be used where the
+   * person is, for a list of them to choose from (Go to file's, after `>`).
    */
-  files?(): NavigationFile[];
+  commandList(): PaletteCommand[];
+  /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */
+  openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
+  /**
+   * The workspace's files, as the file tree has them (0157): documents with their titles.
+   */
+  files(): NavigationFile[];
   /** Be told when the files may have changed (0157). Returns how to stop. */
   onFilesChange?(fn: () => void): () => void;
   /** Be told what its host half tells (FeatureContext.tell): with the path it was about, if any. Returns how to stop. */
@@ -452,24 +486,22 @@ export interface FeatureClientContext {
   /**
    * Show a folder ('' the top level) in the main area, in a folder view, as
    * navigation's `showFolder` does (0142: a to-do list just made, from a
-   * folder's menu). Whether it was. Not given by a core from before it.
+   * folder's menu). Whether it was.
    */
-  showFolder?(folder: string, view?: string): boolean;
+  showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
   /**
    * Show one of its pages (`pages`) in the main area, in a document's place, with what it is to show (0179): whether
-   * it was. Not given by a core from before it. A preview tab, as a file clicked in the file tree is, unless `keep`
-   * (0185: a PDF opened from an item's page): a tab of its own, kept, beside the one shown (a core from before it
-   * shows it as a preview).
+   * it was. In place of what the pane worked in shows, as a file opened is (0192), unless `in` says otherwise; `keep`
+   * (0185, before 0192) is a tab of its own, as `in: 'tab'`.
    */
-  showPage?(page: string, arg: Json, o?: { keep?: boolean }): boolean;
+  showPage(page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179): for navigation to mark it. */
-  shownPage?(): { page: string; arg: Json } | null;
+  shownPage(): { page: string; arg: Json } | null;
   /**
    * Files its host half made or changed (0142: a document added to a set, a
-   * set's folder made): the file list, and navigation, asked for again. Not
-   * given by a core from before it.
+   * set's folder made): the file list, and navigation, asked for again.
    */
-  filesChanged?(): void;
+  filesChanged(): void;
   /** Its marks on files changed (0093): navigation asks for them again. */
   marksChanged(): void;
   /**
@@ -483,50 +515,48 @@ export interface FeatureClientContext {
    * What the components in use contribute to one of its own points (0146), in
    * the order components are listed: each function guarded, so one that throws
    * or rejects is logged and says nothing (undefined). Throws if it does not
-   * offer the point (`provides`). Absent in a core from before them.
+   * offer the point (`provides`).
    */
-  contributions?<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on, off, hidden or shown). Returns how to stop. */
-  onContributions?(fn: () => void): () => void;
+  onContributions(fn: () => void): () => void;
   /**
    * The name of the file that is a folder's own text (0147), among `names`
    * (what is directly in it), as the features in use say; null for none.
-   * Absent in a core from before it.
+   *
    */
-  folderText?(folder: string, names: readonly string[]): string | null;
-  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. Absent in a core from before it (0147). */
-  order?(folder: string): string[] | null;
+  folderText(folder: string, names: readonly string[]): string | null;
+  /** A folder's order, as people arranged it (0093): the names in it; null where it has none. (0147) */
+  order(folder: string): string[] | null;
   /**
    * Put a file or folder in a folder ('' the top) at a place, as navigation
    * does (0093): moved there if it is elsewhere, the folder's order made
-   * `names`. Whether it was done. Absent in a core from before it (0147).
+   * `names`. Whether it was done. (0147)
    */
-  place?(path: string, folder: string, names: string[]): Promise<boolean>;
-  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. Absent in a core from before it (0147). */
-  newFile?(folder?: string): Promise<string | null>;
+  place(path: string, folder: string, names: string[]): Promise<boolean>;
+  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. (0147) */
+  newFile(folder?: string): Promise<string | null>;
   /**
    * Delete a file (or a folder, all in it), as navigation's Delete… does once
    * the person says so, without asking: the feature has asked (0147: merging).
    * Committed; anyone with it open is told. Rejects, saying why, where it
-   * cannot be. Absent in a core from before it.
+   * cannot be.
    */
-  deleteFile?(path: string): Promise<void>;
+  deleteFile(path: string): Promise<void>;
   /**
    * A document's live editor, drawn in `element` (0148: several documents
    * edited as one): the core's own, as the open document has it (its room, its
    * format's editor, the features' parts, who may change it), as tall as its
    * text, scrolled with whatever holds it. The document is one the workspace
-   * has, of a type that opens; it throws otherwise. Absent in a core from
-   * before it.
+   * has, of a type that opens; it throws otherwise.
    */
-  mountEditor?(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
+  mountEditor(element: HTMLElement, path: string, o?: { onGone?(to: string | null): void }): EmbeddedEditor;
   /**
    * An editor of the core's for text that is not a workspace file (0177: a note in a reference library, edited in
    * place): the type's own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own
-   * and no room, so one person's, never co-edited live; the text is the component's to load and keep. Absent in a
-   * core from before it.
+   * and no room, so one person's, never co-edited live; the text is the component's to load and keep.
    */
-  mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+  mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
 }
 
 /** What an editor of text that is not a file is given (`mountTextEditor`, 0177). */
@@ -617,7 +647,7 @@ export interface FolderView {
    * Whether it is the only view offered for a folder (0164: a document set in
    * its list alone, not the corkboard, the outline or the text too): where a
    * view says so, the views that do not are not offered for that folder.
-   * Absent, false; a core from before it offers every view, as before.
+   * Absent, false.
    */
   only?(folder: string): boolean;
 }
@@ -648,10 +678,9 @@ export interface FolderViewContext extends NavigationContext {
   /**
    * The files and folders it shows, where it shows those chosen in navigation
    * rather than a folder (0150): their paths, a folder's ending in `/`, in the
-   * order the file tree shows them; null where it shows a folder. Absent in a
-   * core from before it.
+   * order the file tree shows them; null where it shows a folder.
    */
-  selection?(): string[] | null;
+  selection(): string[] | null;
   /** The folder views there are, to switch between (`feature:view`, and what each is called). */
   folderViews(): { key: string; label: string }[];
   /** This view's own key (`feature:view`). */
@@ -718,10 +747,10 @@ export interface CoreHost {
   tools: ToolService;
   code: CodeService;
   documents: DocumentService;
-  /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. Absent in a core from before it. */
-  references?: ReferenceService;
-  /** The person's paired devices (0181: a reMarkable), to send documents to. Absent in a core from before it. */
-  devices?: DeviceService;
+  /** The person's reference libraries (0177, step 2: Zotero), to browse and cite from. */
+  references: ReferenceService;
+  /** The person's paired devices (0181: a reMarkable), to send documents to. */
+  devices: DeviceService;
 }
 
 /** A device paired here that documents can be sent to (0181). */
@@ -767,7 +796,8 @@ export interface DeviceOverview {
     notKept: number;
   }[];
   /** Notebooks in the Kuraa folder, to bring in; null where it brings in nothing. */
-  notebooks: { id: string; name: string; folder: string[] }[] | null;
+  /** Each with the document linked to it in this workspace (0191), if one is. */
+  notebooks: { id: string; name: string; folder: string[]; linked?: string | null }[] | null;
   /** What could not be read of it, in words. */
   problems: string[];
 }
@@ -834,25 +864,29 @@ export interface DeviceService {
    * that could not be read, in words.
    */
   marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
-  /** What can be brought in from the devices paired here (0181, step 5: notebooks in the Kuraa folder). Absent in a core from before it. */
-  captures?(): Promise<CaptureView[]>;
-  /** One brought in as a new document in `folder` ('' for the top level): its path. Absent in a core from before it. */
-  take?(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
+  /** What can be brought in from the devices paired here (0181, step 5: notebooks in the Kuraa folder). */
+  captures(): Promise<CaptureView[]>;
+  /** One brought in as a new document in `folder` ('' for the top level): its path. */
+  take(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
+  /**
+   * One brought in as a document linked to it (0191), kept in step from the device and read only in Kuraa: its path
+   * (the one linked to it already, if there is one).
+   */
+  link(device: string, id: string, folder: string): Promise<{ path: string; already?: boolean }>;
   /**
    * Each device the host has, for the Devices view (0181): whose account it reaches here, the documents sent to it
-   * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now. Absent in a
-   * core from before it.
+   * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now.
    */
-  overview?(fresh?: boolean): Promise<DeviceOverview[]>;
-  /** Every folder and document on a device, to browse (0181, the Devices view). Absent in a core from before it. */
-  library?(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null }>;
+  overview(fresh?: boolean): Promise<DeviceOverview[]>;
+  /** Every folder and document on a device, to browse (0181, the Devices view). */
+  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null }>;
   /**
    * One document of a device's library, read now to show (never into the workspace): a PDF or an EPUB as it is
-   * there, or a notebook's pages. Stopped by `signal`. Absent in a core from before it.
+   * there, or a notebook's pages. Stopped by `signal`.
    */
-  open?(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DeviceDocument>;
-  /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. Absent in a core from before it. */
-  onMarks?(fn: () => void): () => void;
+  open(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DeviceDocument>;
+  /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. */
+  onMarks(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */
   onChange(fn: () => void): () => void;
 }
@@ -949,6 +983,9 @@ export interface ReferenceLinkView {
   at?: string;
 }
 
+/** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
+export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+
 /** An entry of the workspace's bibliography cited from a library. */
 export interface CitedEntryView {
   file: string;
@@ -989,8 +1026,7 @@ export interface ReferenceService {
   libraryNotes(source: string, library: string): Promise<ReferenceNoteView[]>;
   /**
    * One of an item's files kept at its library (0179: a PDF shown), fetched once and kept on this computer. `progress`
-   * is told as it comes (bytes so far, and of how many where known; 0185), `signal` stops it. A core from before 0185
-   * tells nothing of its progress.
+   * is told as it comes (bytes so far, and of how many where known; 0185), `signal` stops it.
    */
   file(item: string, key: string, o?: { progress?(got: number, total: number | null): void; signal?: AbortSignal }): Promise<Blob>;
   /** A note read: as Markdown, as safe HTML to show (drawn from the Markdown's schema, nothing of Zotero's), what a document cannot hold the same. */
@@ -1426,6 +1462,6 @@ export interface FeatureSettingsPanel {
  */
 export const FILE_DRAG = 'kuraa-path';
 
-export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion'>): ClientFeature {
-  return { apiVersion: FEATURE_API_VERSION, ...feature };
+export function defineClientFeature(feature: Omit<ClientFeature, 'apiVersion' | 'apiMinor'>): ClientFeature {
+  return { apiVersion: FEATURE_API_VERSION, apiMinor: FEATURE_API_MINOR, ...feature };
 }

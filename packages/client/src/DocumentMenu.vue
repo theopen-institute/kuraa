@@ -1,11 +1,14 @@
 <script setup lang="ts">
-// The document's ⋯ menu (decision 0065), from the top-right corner of the open
-// document: what to do with it, as a menu like any other (0072). Its views
-// (Source, History, Export…), writing in it (Find and replace, Outline, Insert
-// table, Next conflict), Save version, what features add (each in a group of its
-// own: Preview's, the comments', the code session's: 0082, 0092), and the way to
-// its permissions, its settings (Settings › Document) and the Markdown
-// and shortcuts sheet; below them, when it was last saved. Each item says its
+// The document's ⋯ menu (decision 0065, 0192), from the top-right corner of the
+// open document: the document as a whole, and how it is seen, as a menu like any
+// other (0072). Its views (Source, History); under Show, the panels components
+// give it (the Outline, the comments, Details), each ticked while open; what
+// components add to do with it (each in a group of its own: composition mode,
+// Export…, the code session's: 0082, 0092); Save version; and the way to its
+// settings (Settings › Document), its permissions and the Markdown and shortcuts
+// sheet; below them, its words and when it was last saved. What is done at a
+// place in its text (Find, a table, the next conflict, a split) is not here but
+// at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
 // keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
 // keys, Home and End move between the items, as does typing their first
 // letters; Escape, Tab, a press outside, or choosing one closes it, and focus
@@ -18,6 +21,7 @@ import { time } from './labels.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { focusBack, focusPlace, holdKeys } from './focus.js';
+import type { FeatureMenuItem } from '@kuraa/feature-kit/client';
 import type { MenuLine } from './commands.js';
 
 const props = defineProps<{
@@ -27,16 +31,14 @@ const props = defineProps<{
   status: EditorStatus | null;
   showSource: boolean;
   historyOpen: boolean;
-  /** How many conflicts the open document keeps. */
-  conflicts?: number;
   /** What it opens under (the ⋯ button), its right edge with the button's. */
   anchor: HTMLElement;
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
   shared?: boolean;
   /** This person may not change the document (0066): what would change it is not offered (0136). */
   readOnly?: boolean;
-  /** What features add (0082, 0092): groups of their own, after the versions; an item or a line of words each. */
-  featureGroups?: MenuLine[][];
+  /** What features add (0082, 0092, 0192): their panels, under Show; the rest in groups of their own. */
+  featureMenu?: { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] };
   /** Lines features add to the foot, above whether it is saved (0094: its word count). */
   featureFooter?: { text: string; testid?: string; title?: string; run?(): void }[];
 }>();
@@ -44,9 +46,6 @@ const emit = defineEmits<{
   toggleSource: [];
   toggleHistory: [];
   saveVersion: [];
-  find: [];
-  insertTable: [];
-  nextConflict: [];
   /** Settings, at the document's section. */
   settings: [];
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
@@ -99,26 +98,30 @@ interface Item {
   /** A line of words, not to be chosen (a feature's: 0092), with its classes. */
   note?: string;
   className?: string;
+  /** A heading over the group it begins (0192: Show). */
+  heading?: string;
 }
 
 const layout = computed(() => !!props.type.editor?.layout);
 
-/** The items, in groups with a line between them: the core's, then each feature's; then the document's own (below). */
+/**
+ * The items, in groups with a line between them (0192): how it is seen (Source, History); its panels, under Show;
+ * what each feature adds to do with it; Save version; then the document's own (below).
+ */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
   if (!layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
   view.push({ label: S.menu.history, checked: props.historyOpen, testid: 'menu-history', run: () => then(() => emit('toggleHistory')) });
-  const writing: Item[] = [];
-  if (!layout.value && !props.showSource) {
-    writing.push({ label: S.menu.find, keys: APP_KEYS.find, testid: 'menu-find', run: () => then(() => emit('find')) });
-    if (!props.readOnly) writing.push({ label: S.menu.insertTable, keys: 'Mod-Alt-t', testid: 'menu-insert-table', run: () => then(() => emit('insertTable')) });
-    if (props.conflicts) writing.push({ label: S.menu.nextConflict, keys: 'F8', testid: 'menu-next-conflict', run: () => then(() => emit('nextConflict')) });
-  }
-  const versions: Item[] = [{ label: S.menu.saveVersion, testid: 'menu-save-version', run: () => then(() => emit('saveVersion')) }];
-  const features: Item[][] = (props.featureGroups ?? []).map((g) => g.map((i) => ('note' in i
+  const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
+  const features: Item[][] = (props.featureMenu?.groups ?? []).map((g) => g.map((i) => ('note' in i
     ? { label: i.note, note: i.note, title: i.title, testid: i.testid, className: i.className, run: () => undefined }
     : { label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, run: () => then(() => i.run()) })));
-  return [view, writing, versions, ...features].filter((g) => g.length);
+  const versions: Item[] = [{ label: S.menu.saveVersion, testid: 'menu-save-version', run: () => then(() => emit('saveVersion')) }];
+  // What is only things to do, together, with Save version; a group that says how something stands (the code
+  // session's: its state, then what to do with it) a group of its own.
+  const actions = [...features.filter((g) => !g.some((i) => i.note !== undefined)).flat(), ...versions];
+  const told = features.filter((g) => g.some((i) => i.note !== undefined));
+  return [view, panels, actions, ...told].filter((g) => g.length);
 });
 
 const own = computed<Item[]>(() => [
@@ -150,6 +153,7 @@ const own = computed<Item[]>(() => [
       <template v-for="(group, g) in groups" :key="g">
         <DropdownMenuSeparator v-if="g" class="menu-divider" />
         <template v-for="item in group" :key="item.label">
+          <p v-if="item.heading" class="menu-heading" role="none">{{ item.heading }}</p>
           <p v-if="item.note !== undefined" class="menu-note" role="none"><span :class="item.className" :title="item.title" :data-testid="item.testid">{{ item.note }}</span></p>
           <DropdownMenuCheckboxItem
             v-else-if="item.checked !== undefined"

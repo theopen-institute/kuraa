@@ -11,17 +11,25 @@
 //   on). Nothing of it is in a workspace: a library is a convenience for whoever
 //   types @, each with their own key; what a document needs is what citing
 //   copies into its bibliography.
-// - Citing puts the entry in the workspace's bibliography (CSL JSON), written
-//   sorted by key, with only what citing needs, so a document renders anywhere
-//   with Pandoc alone, and anyone in the workspace reads only what is cited.
+// - Kuraa changes what is in a library from its own views (a note edited in
+//   place) only where the person has said it may, library by library (0191:
+//   `edits`, kept with the key, off to begin with). A document linked to a note
+//   is its own choice, and is kept in step either way.
+// - Citing puts the entry in the workspace's own bibliography (CSL JSON,
+//   .kuraa/references.json: 0195), written sorted by key, with only what citing
+//   needs, so a document renders anywhere with Pandoc alone (given that file
+//   with --bibliography, as Kuraa gives it), and anyone in the workspace reads
+//   only what is cited. No header names it: headers are for files people keep.
 import { dirname, join } from 'node:path';
-import { slugify } from '@kuraa/kernel';
+import { slugify, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { CslItem, ReferenceAccount, ReferenceItem, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
 import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 
-/** The bibliography entries cited from a library go into, where the document names none. */
-export const DEFAULT_BIBLIOGRAPHY = 'references.json';
+/** The bibliography entries cited from a library go into (0195: the workspace's own, read with every document). */
+export const DEFAULT_BIBLIOGRAPHY = WORKSPACE_BIBLIOGRAPHY;
+/** Where it was kept before 0195, at the workspace's top and named in headers: moved into .kuraa where found (bibliography.ts). */
+export const TOP_BIBLIOGRAPHY = 'references.json';
 
 // ---------------------------------------------------------------------------
 // The person's credentials and copies, one for every workspace this process serves
@@ -31,6 +39,8 @@ interface Kept {
   account: ReferenceAccount;
   /** The libraries switched off: not searched, and not brought up to date. */
   off?: string[];
+  /** The libraries whose notes may be edited in place from Kuraa (0191): none until the person says. */
+  edits?: string[];
 }
 
 /** How long a copy is used before it is brought up to date again, on its own, when searched. */
@@ -55,9 +65,11 @@ export class PersonReferences {
   async connect(source: ReferenceSource, credential: string): Promise<ReferenceAccount> {
     const account = await source.connect(credential.trim(), { cacheDir: await this.store.cacheDir(source.id), log: this.log });
     // A key replaced keeps what was switched off, of the libraries it still reaches.
-    const off = ((await this.credential(source.id))?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
+    const was = await this.credential(source.id);
+    const off = (was?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
+    const edits = (was?.edits ?? []).filter((id) => account.libraries.some((l) => l.id === id));
     await this.forget(source.id);
-    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}) });
+    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}) });
     return account;
   }
 
@@ -78,12 +90,27 @@ export class PersonReferences {
     const off = new Set(k.off ?? []);
     if (on) off.delete(library);
     else off.add(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(off.size ? { off: [...off] } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
     if (!on) {
       this.open.get(`${source}:${library}`)?.close();
       this.open.delete(`${source}:${library}`);
       this.failed.delete(`${source}:${library}`);
     }
+  }
+
+  /** Whether notes in a library may be edited in place from Kuraa (0191): only where the person said so. */
+  async editsOn(source: string, library: string): Promise<boolean> {
+    return !!(await this.credential(source))?.edits?.includes(library);
+  }
+
+  /** Editing a library's notes in place from Kuraa allowed, or not (0191). */
+  async setEdits(source: string, library: string, on: boolean): Promise<void> {
+    const k = await this.credential(source);
+    if (!k || !k.account.libraries.some((l) => l.id === library)) throw new Error('Your key does not reach that library.');
+    const edits = new Set(k.edits ?? []);
+    if (on) edits.add(library);
+    else edits.delete(library);
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
   }
 
   /** The credential removed from this computer, with the copies kept with it. */

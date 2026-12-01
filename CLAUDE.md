@@ -16,8 +16,44 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 - **Browser tests on a port of their own**: `KURAA_E2E_PORT=<free port> TMPDIR=/private/tmp/<short>
   pnpm test:e2e` (the default 4400 may be another checkout's; the TMPDIR must be short, as tsx makes
   a socket in it).
-- **Commit on the worktree's branch**; merge into `main` only when the user asks. At the end of the
-  task, say whether the worktree is kept, where, and on which branch.
+- **Commit on the worktree's branch**; merge into `main` only when the user asks (below). At the end
+  of the task, say whether the worktree is kept, where, and on which branch.
+
+## Merging into main: from the worktree, by merge-to-main
+
+Several chats may merge at once, so `main` moves only through `~/.claude/bin/merge-to-main`, run in
+the branch's worktree (a hook refuses `git merge` in the main checkout on `main`). Its conflicts are
+resolved in the worktree, and the main checkout, the user's, only ever moves forward to a commit
+that is merged and tested. Once the user has asked for the merge:
+
+1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree. It merges
+   `main` into the branch there, then makes the merge commit and fast-forwards `main` to it.
+2. **Exit 2: a conflict.** Resolve it in the worktree, commit, run the tests the change reaches, and
+   run it again.
+3. **Exit 3: `main` had commits the branch lacked**, now merged into it there, and listed. Run the
+   tests those changes reach together with the branch's (`vitest related`, `pnpm e2e-for` on the
+   files listed and the branch's), then run it again. Another chat may merge meanwhile: then once more.
+4. **Exit 4: two decision records with one number.** Renumber the branch's (its file, its row in the
+   README, its mentions), commit, run it again.
+5. **Exit 5: the main checkout has uncommitted changes or a merge of its own.** Leave them: ask the user.
+6. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`).
+
+## Tests for the change; the whole suite is CI's
+
+Most of the suite's time is the host's network tests and the browser specs, and few changes reach
+either. So ([0193](docs/decisions/0193-tests-for-the-change.md)), each run through the machine's
+test gate where it has one (`~/.claude/CLAUDE.md`):
+
+- **While working, the unit tests the change reaches**: `pnpm exec vitest related <changed files>
+  --run`. `pnpm test:unit` (about 20 seconds) for a wider look; `pnpm test:integration` (hosts, servers, real
+  network connections: slow) when the change is in the host, the server or the peers.
+- **The browser specs the change reaches, in one engine**: `pnpm e2e-for` names them (from this
+  branch's change, or the files given) and says why; then `pnpm test:e2e <those specs> --project web`.
+  A change to layout or style: `--project webkit` too, as the desktop app on macOS is WebKit. If it
+  names nothing, no browser test is needed.
+- **Before a merge, `pnpm test`** (unit and integration), and the specs `pnpm e2e-for` names for the
+  whole branch. Not every spec in every engine: CI runs those on each pull request and on `main`.
+  Run them all here only for a change to the specs' shared setup, or one whose reach can't be told.
 
 ## Where things are said
 

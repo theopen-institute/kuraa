@@ -1,0 +1,5 @@
+{
+  "name": "@acme/kuraa-unreadable",
+  "version": "1.0.0",
+  "kuraa": { "id": "acme.unreadable", "theme": "./theme.json" }
+}

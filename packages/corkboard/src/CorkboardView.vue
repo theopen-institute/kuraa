@@ -12,7 +12,7 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import type { FolderViewContext, NavigationFile } from '@kuraa/feature-kit/client';
+import { openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa/files/contract';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/contract';
@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
 /** What is in the folder, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
-  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText?.(f, names) ?? null);
+  let dir: Folder | undefined = buildTree(files.value, (f) => ctx.order(f), (f, names) => ctx.folderText(f, names));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
@@ -101,10 +101,11 @@ const above = computed(() => {
 });
 const views = computed(() => ctx.folderViews());
 
-/** Opening: a document in the editor, a folder here. */
-function openItem(i: Item) {
-  if (i.kind === 'folder') ctx.showFolder(i.path, ctx.viewKey());
-  else if (i.type) ctx.open(i.path);
+/** Opening: a document in the editor, a folder here; with ⌘ in a tab of its own, with ⌥ beside (0192). */
+function openItem(i: Item, e?: MouseEvent) {
+  const how = e ? openIn(e) : 'here';
+  if (i.kind === 'folder') ctx.showFolder(i.path, ctx.viewKey(), { in: how });
+  else if (i.type) ctx.open(i.path, { in: how });
 }
 
 // Editing in place: into the document's header, open or not.
@@ -307,7 +308,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :data-path="i.path"
         @keydown="nudge($event, i)"
       >
-        <button type="button" class="cork-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i)"><FileIcon class="cork-icon" :icon="i.icon" />{{ i.title }}</button>
+        <button type="button" class="cork-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="cork-icon" :icon="i.icon" />{{ i.title }}</button>
         <template v-if="i.kind === 'document'">
           <textarea
             v-if="editing?.path === i.path && editing.field === 'synopsis'"
@@ -357,7 +358,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
       >
         <span class="cork-row-title" role="cell">
           <span v-if="docCard(i)?.label" class="cork-dot" :style="{ background: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
-          <button type="button" :data-testid="`row-open:${i.path}`" @click="openItem(i)"><FileIcon class="cork-icon" :icon="i.icon" />{{ i.title }}</button>
+          <button type="button" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="cork-icon" :icon="i.icon" />{{ i.title }}</button>
         </span>
         <template v-if="i.kind === 'document'">
           <span role="cell"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="S.columns.label" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>

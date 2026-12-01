@@ -11,7 +11,7 @@ import { idFor, keep, kept, titleOf, type PickerDeps } from './picker.js';
 /** The document a drag carries, where it is one of the workspace's documents and not this one; else null. */
 function documentDragged(data: Record<string | symbol, unknown>, ctx: FeatureEditorContext): string | null {
   if (data.kind !== FILE_DRAG || typeof data.path !== 'string' || data.path === ctx.path) return null;
-  const file = ctx.files?.().find((f) => f.path === data.path);
+  const file = ctx.files().find((f) => f.path === data.path);
   return file && file.title !== undefined && !file.cannotOpen ? file.path : null;
 }
 
@@ -25,7 +25,7 @@ export function dropPlugin(ctx: FeatureEditorContext, deps: PickerDeps): Plugin 
         getDropEffect: () => 'link',
         onDrop: ({ source, location }) => {
           const path = documentDragged(source.data, ctx);
-          const file = path ? ctx.files?.().find((f) => f.path === path) : undefined;
+          const file = path ? ctx.files().find((f) => f.path === path) : undefined;
           const at = view.posAtCoords({ left: location.current.input.clientX, top: location.current.input.clientY });
           if (!file || !at || view.isDestroyed) return;
           const tokens = keep(view, [at.pos]);

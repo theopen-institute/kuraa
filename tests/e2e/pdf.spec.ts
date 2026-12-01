@@ -1,4 +1,4 @@
-// PDFs in the workspace (0191): listed with their icon, opened from the file
+// PDFs in the workspace (0197): listed with their icon, opened from the file
 // list in the main area, drawn by pdf.js with their text there to select; never
 // edited, so no editor, no ⋯ menu, and the file on disk untouched.
 import { expect, test } from '@playwright/test';
@@ -13,7 +13,7 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
   writeFileSync(join(E2E.dir, path), bytes);
   // A document beside it, to open in its place. Made before the page is: with no document open, the file
-  // list is not told of new files (0191, not decided).
+  // list is not told of new files (0197, not decided).
   const note = `sources/note-${Date.now().toString(36)}.txt`;
   writeFileSync(join(E2E.dir, note), 'A note\n');
   const errors: string[] = [];

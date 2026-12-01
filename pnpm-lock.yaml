@@ -622,6 +622,9 @@ importers:
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
+      '@kuraa/import-notion':
+        specifier: workspace:*
+        version: link:../import-notion
       '@kuraa/library':
         specifier: workspace:*
         version: link:../library
@@ -1019,6 +1022,30 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  packages/import-notion:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/import':
+        specifier: workspace:*
+        version: link:../import
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/links':
+        specifier: workspace:*
+        version: link:../links
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+
   packages/kernel:
     dependencies:
       any-ascii:
@@ -1330,6 +1357,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/onetext':
+        specifier: workspace:*
+        version: link:../onetext
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

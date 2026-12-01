@@ -2,8 +2,9 @@
 // source's subpanel under Settings › Components (kept on this computer, never
 // shown again), each library it reaches searched unless switched off there, and
 // typing @ offering their items below the document's own bibliography; taking
-// one copies its entry into references.json, names that file in the header, and
-// cites it. A source of the test's own stands in for Zotero, on a host of the
+// one copies its entry into the workspace's own bibliography (0195:
+// .kuraa/references.json, read with every document, named in no header, not in
+// the file list), and cites it. A source of the test's own stands in for Zotero, on a host of the
 // test's own.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -172,6 +173,8 @@ test('a key added and its libraries switched under Components, and @ citing from
   // Every library it reaches on, its copy made on this computer.
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
+  // Editing a library's notes from Kuraa: off until the person says (0191); only where the key may write notes.
+  await expect(panel.getByTestId('references-edits:lib/1')).not.toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items on this computer');
   await page.getByTestId('subpanel-back').click();
@@ -192,15 +195,18 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toContainText('Refuge group');
   await page.keyboard.press('Enter');
 
-  // Cited: a chip naming it, the entry in references.json (without its abstract), the header naming the file.
+  // Cited: a chip naming it, the entry in .kuraa/references.json (without its abstract), the header as it was.
   await expect(editor.getByTestId('citation')).toHaveText('Hall 2017');
-  await expect.poll(() => (existsSync(join(dir, 'references.json')) ? readFileSync(join(dir, 'references.json'), 'utf8') : '')).toContain('"id": "hall2017"');
-  const entries = JSON.parse(readFileSync(join(dir, 'references.json'), 'utf8')) as Record<string, unknown>[];
+  await expect.poll(() => (existsSync(join(dir, '.kuraa/references.json')) ? readFileSync(join(dir, '.kuraa/references.json'), 'utf8') : '')).toContain('"id": "hall2017"');
+  const entries = JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as Record<string, unknown>[];
   expect(entries[0]).toMatchObject({ id: 'hall2017', title: 'The City as a Refuge', custom: { refs: 'http://refs.test/items/HALL' } });
   expect(entries[0]).not.toHaveProperty('abstract');
-  await expect.poll(() => readFileSync(join(dir, 'paper.md'), 'utf8'), { timeout: 15_000 }).toBe('---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown. by @hall2017\n');
+  await expect.poll(() => readFileSync(join(dir, 'paper.md'), 'utf8'), { timeout: 15_000 }).toBe('---\ntitle: Paper\n---\n\nAs shown. by @hall2017\n');
   // Nothing of the libraries in the workspace's settings.
-  expect(existsSync(join(dir, '.kuraa/references.json'))).toBe(false);
+  expect(existsSync(join(dir, 'references.json'))).toBe(false);
+  // Not among the files.
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await expect(page.getByTestId('file:.kuraa/references.json')).toHaveCount(0);
 
   // Typed again: now the document's own entry, offered first; the library does not offer it again.
   await page.keyboard.type(' and @hal');
@@ -255,13 +261,13 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await expect(itemPage.getByTestId('item-fields')).toContainText('Borderlands');
   await expect(okafor.getByRole('button', { name: /Okafor/ })).toHaveAttribute('aria-current', 'page');
 
-  // Cite: back in the document last open, where its cursor was; the entry copied, the header naming the file.
+  // Cite: back in the document last open, where its cursor was; the entry copied, the header as it was.
   await itemPage.getByTestId('item-cite').click();
-  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\nbibliography: references.json\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
+  await expect.poll(() => readFileSync(join(dir, 'notes.md'), 'utf8'), { timeout: 15_000 }).toMatch(/^---\ntitle: Notes\n---\n\nOn borders\. See \[@okafor2020borders\] ?\n$/);
   await expect(editor.getByTestId('citation').last()).toHaveText('(Okafor 2020)');
   await expect(okafor.getByTestId('library-cited')).toHaveText('@okafor2020borders');
   await okafor.getByRole('button', { name: /Okafor/ }).click();
-  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in references.json');
+  await expect(itemPage.getByTestId('item-cited-in')).toContainText('Cited as @okafor2020borders in the workspace’s bibliography');
 
   // Changed in Zotero: said at the foot, written only when asked, its key kept.
   const was = MINE[1]!.csl;
@@ -270,10 +276,10 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
     await showView(page, 'files:files');
     await showView(page, 'library:library');
     await expect(library.getByTestId('library-changed')).toContainText('A cited entry differs from Refs now.');
-    expect(readFileSync(join(dir, 'references.json'), 'utf8')).not.toContain('Revised');
+    expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).not.toContain('Revised');
     await library.getByTestId('library-update').click();
-    await expect.poll(() => readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"title": "Borders, Revised"');
-    expect(readFileSync(join(dir, 'references.json'), 'utf8')).toContain('"id": "okafor2020borders"');
+    await expect.poll(() => readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).toContain('"title": "Borders, Revised"');
+    expect(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')).toContain('"id": "okafor2020borders"');
     await expect(library.getByTestId('library-changed')).toHaveCount(0);
   } finally {
     MINE[1]!.csl = was;
@@ -317,7 +323,7 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   await note.getByTestId('library-note-copy').click();
   await expect(page.getByTestId('editor')).toContainText('refuge');
   await expect.poll(() => (existsSync(join(dir, 'reading-notes.md')) ? withoutId(readFileSync(join(dir, 'reading-notes.md'), 'utf8')) : ''))
-    .toBe('---\ntitle: "Reading notes"\nbibliography: references.json\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
+    .toBe('---\ntitle: "Reading notes"\n---\n\nOn **refuge**, as [@okafor2020borders, p. 12] says.\n');
 
   // The document last open made a new note on the item, from its page (it only adds): as Zotero's editor saves
   // notes, its citation by address.
@@ -350,6 +356,12 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`zotero-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
+  // Said above it (0191): what it is linked to, both ways, by whom.
+  const banner = page.getByTestId('outside-link');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to a note in Refs (My Library)');
+  await expect(banner.getByTestId('outside-link-way')).toContainText('Kept in step both ways');
+  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(banner.getByTestId('outside-link-sync')).toBeVisible();
   await openNote();
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
@@ -360,8 +372,8 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   await note.getByTestId('library-sync').click();
   await expect.poll(() => readFileSync(file, 'utf8')).toContain('Added in Zotero.');
 
-  // Typed here, back in the document: sent to Zotero once committed.
-  await itemPage.getByTestId('item-back').click();
+  // Typed here, back in the document (Back, 0192: the item's page was opened in its place): sent to Zotero once committed.
+  await page.getByTestId('pane-back').click();
   await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
   const added = page.getByTestId('editor').locator('p', { hasText: 'Added in Zotero.' });
   await added.click();
@@ -379,6 +391,8 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
 test('a note edited in place, in a window over the page: what is typed reaches Zotero, nothing in the workspace (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  // Editing My Library's notes from Kuraa switched on (0191).
+  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
   const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
@@ -429,7 +443,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('zotero-note: http://refs.test/items/NEW1');
 });
 
-test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in a tab of its own, how far it has come shown as it comes (0179, 0185)', async ({ page }) => {
+test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -451,7 +465,7 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(page.getByTestId('pdf-view')).toHaveCount(0);
   const asked = PDF_COMING.asked;
 
-  // Asked for: in a tab of its own beside the item's, how far it has come shown as it comes, then drawn by pdf.js.
+  // Asked for: in the item's place (0192), how far it has come shown as it comes, then drawn by pdf.js.
   await item.getByTestId('item-open-pdf').click();
   const file = page.getByTestId('file-page');
   await expect(file.getByTestId('file-progress-text')).toContainText('Fetching from Refs…');
@@ -462,14 +476,20 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Hello from the PDF');
-  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+  await expect(page.getByTestId('tab-strip')).toBeHidden();
 
-  // The item's tab still there: back to it, and the PDF's tab again.
-  await page.getByTestId('tab:The City as a Refuge · An item of your library').click();
+  // Back: the item again.
+  await page.getByTestId('pane-back').click();
   await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
   await expect(file).toHaveCount(0);
 
-  // A document opened: in the item's place, a preview's; the PDF's tab, kept, stays.
+  // ⌘-click (Ctrl elsewhere): the PDF in a tab of its own; the item's tab still there.
+  await item.getByTestId('item-open-pdf').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+  await page.getByTestId('tab:The City as a Refuge · An item of your library').click();
+  await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
+
+  // A document opened: in the item's place; the PDF's tab stays.
   await showView(page, 'files:files');
   await page.getByTestId('file:memo.md').click();
   await expect(item).toHaveCount(0);

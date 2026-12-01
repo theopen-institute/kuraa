@@ -268,7 +268,7 @@ test('comments: shown as by whose own file they are in, not by the name they giv
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
 
-test('comments exported to Word (0202): the document as Word, each comment Word’s own on its words, saved', async ({ page }) => {
+test('comments exported to Word (0216): the document as Word, each comment Word’s own on its words, saved', async ({ page }) => {
   test.skip(!pandocWasm(), 'pandoc has not been fetched (node scripts/fetch-render-tools.mjs)');
   const path = `word-out-${Date.now().toString(36)}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n' }) })).status).toBe(201);

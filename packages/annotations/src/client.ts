@@ -1458,7 +1458,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     }
     draw();
   }
-  /** Render the document as Word with the comments shown here as Word's own (0202), and save it. */
+  /** Render the document as Word with the comments shown here as Word's own (0216), and save it. */
   let exporting: string | null = null;
   async function exportToWord() {
     const s = store;
@@ -1544,7 +1544,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'kuraa-note', text: 'Your comments are not kept here: this computer has no identity of yours yet, or the document is opened where comments are not kept.' }));
 
-    // The document as Word, with the comments shown here as Word's own (0202).
+    // The document as Word, with the comments shown here as Word's own (0216).
     if (all.some((a) => threaded(a.kind))) {
       const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
       b.title = 'Render the document as a Word document with the comments shown here as Word’s own, each on its words, and save it';

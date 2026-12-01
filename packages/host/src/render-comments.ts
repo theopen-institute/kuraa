@@ -1,4 +1,4 @@
-// A document's comments put into what is rendered as Word (0202), as Word's own
+// A document's comments put into what is rendered as Word (0216), as Word's own
 // comments: each on the words it is on, in the Markdown pandoc reads, as pandoc's
 // Word writer takes them:
 //

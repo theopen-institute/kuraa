@@ -42,7 +42,7 @@ describe('keeping comments in pandoc’s document', () => {
     });
   });
 
-  it('keeps both ends of two comments ending together, the second inside the first as pandoc gives it (0202)', () => {
+  it('keeps both ends of two comments ending together, the second inside the first as pandoc gives it (0216)', () => {
     const doc = {
       blocks: [para(
         span(['comment-start'], [['comment-id', '0']], [str('A')]), span(['comment-start'], [['comment-id', '1']], [str('B')]), str('words'),

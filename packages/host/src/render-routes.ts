@@ -25,7 +25,7 @@ const pathOf = (c: Context, asked: unknown) => {
 
 /**
  * A render asked for: what of, as what, by whom, how a folder is compiled (0093, 0106; an object, else as Compile does
- * by default), and the comments a document's Word render puts in (0202), as a device is sent them (0181).
+ * by default), and the comments a document's Word render puts in (0216), as a device is sent them (0181).
  */
 const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}), comments: Comments });
 

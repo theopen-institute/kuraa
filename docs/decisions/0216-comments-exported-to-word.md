@@ -1,4 +1,4 @@
-# 0202 · Comments exported to Word
+# 0216 · Comments exported to Word
 
 **Status: built.** The Comments panel has **Export to Word with comments**. It renders the document
 as Word with the comments shown in the panel as Word's own comments, each on the words it is on, and

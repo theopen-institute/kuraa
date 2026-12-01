@@ -1081,7 +1081,7 @@ export interface RenderService {
    * is joined into one document by the feature that compiles folders (0093,
    * 0126: its FeatureSession.compileFolder), as `compile` asks: what that holds
    * is that feature's to say. A document's Word render may put in comments, as
-   * Word's own, each on the words it quotes (0202; `o.comments` @since 2.2).
+   * Word's own, each on the words it quotes (0216; `o.comments` @since 2.2).
    */
   render(path: string, format: RenderFormat, compile?: Json, o?: { comments?: SentComment[] }): Promise<RenderState>;
   /** A document's latest output in a format. */

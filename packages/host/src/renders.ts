@@ -130,7 +130,7 @@ export class Renders {
 
   /** What a render of a folder (a path ending in `/`, the top level `/`: 0093) compiles, as it was asked. */
   private readonly compiling = new Map<string, Json>();
-  /** The comments a document's Word render puts in, as Word's (0202), as it was asked. */
+  /** The comments a document's Word render puts in, as Word's (0216), as it was asked. */
   private readonly commenting = new Map<string, readonly SentComment[]>();
 
   private dir(path: string): string {
@@ -224,7 +224,7 @@ export class Renders {
 
   /**
    * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
-   * finished. A document's Word render may put in its comments, as Word's (0202).
+   * finished. A document's Word render may put in its comments, as Word's (0216).
    */
   async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[]): Promise<{ state: RenderState; done: Promise<RenderState> }> {
     const by = person?.name ?? null;
@@ -300,7 +300,7 @@ export class Renders {
     // Another folder if what a render left there cannot be removed (0136): it never stops the next one.
     const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'render', createHash('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
-    // A document's comments, as Word's (0202): put into a copy of its text in scratch, never into the workspace.
+    // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
     const comments = joined ? undefined : this.commenting.get(`${path}\0${format}`);
     let commented: Commented | null = null;
     if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
@@ -396,7 +396,7 @@ export class Renders {
     }
   }
 
-  /** What a Word render with comments says of them (0202): how many there are, and how many are at the start. */
+  /** What a Word render with comments says of them (0216): how many there are, and how many are at the start. */
   private static said(c: Commented): string {
     const n = (k: number) => `${k} ${k === 1 ? 'comment' : 'comments'}`;
     if (!c.placed && !c.atStart) return 'No comments to put in.';

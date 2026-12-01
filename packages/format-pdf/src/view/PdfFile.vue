@@ -48,7 +48,7 @@ let selection: FileSelection | null = null;
 let offered = false;
 
 function ready(text: PdfText) {
-  if (offered || !props.ctx.offer) return;
+  if (offered) return;
   offered = true;
   const places: FilePlaces = {
     text: text.text,

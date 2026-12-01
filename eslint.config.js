@@ -147,8 +147,13 @@ export default tseslint.config(
     rules: merge(restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/feature-kit*', '@kuraa/run-kit', 'node:*', '@codemirror/*', 'prosemirror-*'], 'feature-ui is what components draw with: it knows no feature and no part of the core.'), noYjs),
   },
   {
+    // The format contract (0196, step 7): its types, and the kernel's and the text format's it gives (built into it).
     files: ['packages/editor-kit/src/**'],
-    rules: merge(restrict(['@kuraa/*', 'vue', 'node:*', '@codemirror/*'], 'editor-kit is types for the format editor contract only.'), noYjs),
+    rules: merge(
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!(kernel|format-text)$)', message: 'editor-kit is the format contract: it takes from the kernel and the text format alone.' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'editor-kit is the format contract: it takes from the kernel and the text format alone.'),
+      noYjs,
+    ),
   },
   {
     // The host core knows no language, no place to run code and no online copy: run components are

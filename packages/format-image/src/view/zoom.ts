@@ -1,4 +1,4 @@
-// How an image is drawn in its pane (0205): whole (fitted, never made larger
+// How an image is drawn in its pane (0209): whole (fitted, never made larger
 // than its own size), or at a zoom of its own; and how large it is, in words.
 
 /** The least and the most an image is zoomed: a twentieth, and sixteen times its own size. */

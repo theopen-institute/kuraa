@@ -388,7 +388,8 @@ describe('a hub', () => {
       expect(workspace.cloud).toBeUndefined();
       expect(workspace.error).toBeUndefined();
       expect(existsSync(kept)).toBe(false);
-      expect(git(join(root, 'Notes'), 'log', '--format=%s')).toBe('Initial');
+      // Its own history, and what a Kuraa must know to change it (0208) said as it was first opened.
+      expect(git(join(root, 'Notes'), 'log', '--format=%s').split('\n')).toEqual(['Say what a Kuraa must know to change this workspace: kuraa-fields', 'Initial']);
       // Served from where it is now, and kept so on the list.
       expect((await call(h, `/w/${id}/api/workspace`)).status).toBe(200);
       expect(JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')).find((e: { id: string }) => e.id === id).dir).toBe(join(root, 'Notes'));

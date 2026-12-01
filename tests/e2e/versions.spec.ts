@@ -110,7 +110,7 @@ test('a version restored from before the document had its id keeps the id it has
   const id = `v${stamp}`.slice(0, 8);
   // Made without a header (so with no id), then given one, as a link to it would: its first version has none.
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `# Breakwater ${stamp}\n\nCold at dawn.\n` }) })).status).toBe(201);
-  const given = await api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields: { 'document-id': id }, by: { name: 'Ada', email: 'ada@example.org', color: '#d33' } }) });
+  const given = await api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields: { 'kuraa-document-id': id }, by: { name: 'Ada', email: 'ada@example.org', color: '#d33' } }) });
   expect(given.status).toBe(200);
   const ada = await open(browser, 'Ada', path);
   await ada.getByTestId('document-menu-button').click();
@@ -124,5 +124,5 @@ test('a version restored from before the document had its id keeps the id it has
   await ada.getByTestId('ask').getByRole('button', { name: 'Restore' }).click();
   await expect(past).toHaveCount(0);
   // The version as it was, the id kept.
-  await expect.poll(async () => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text(), { timeout: 10_000 }).toBe(`---\ndocument-id: ${id}\n---\n\n# Breakwater ${stamp}\n\nCold at dawn.\n`);
+  await expect.poll(async () => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text(), { timeout: 10_000 }).toBe(`---\nkuraa-document-id: ${id}\n---\n\n# Breakwater ${stamp}\n\nCold at dawn.\n`);
 });

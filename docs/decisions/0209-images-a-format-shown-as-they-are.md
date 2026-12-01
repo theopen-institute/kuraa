@@ -1,9 +1,9 @@
-# 0205 · Images: a format shown as they are, added to a folder, opened from a document
+# 0209 · Images: a format shown as they are, added to a folder, opened from a document
 
 **Status: built** (stage 1: images shown and added). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
-dialog) and [0109](0109-a-documents-own-files.md) (a document's own files). The feature contract is **2.2**
-(`NavigationContext.addFiles`).
+dialog) and [0109](0109-a-documents-own-files.md) (a document's own files). The feature contract is **2.3**
+(`NavigationContext.addFiles`) and the format contract **1.1** (`EditorUi.openFile`).
 
 The owner asked whether an image should be a format of its own: *"Down the line, this could include some editing
 functions? Now, images can be embedded in docs, but it could also be possible to treat them as docs in their own
@@ -55,7 +55,7 @@ a file's row, the folder it is in; else the top), as files of their own:
   images keep 0108's safe names: they are written into its text.
 - The first added is opened. What is not an image is left, and said (*Import… brings in documents*).
 - The file list asks the app through the feature contract, `NavigationContext.addFiles(folder, files)` (`@since
-  2.2`), as it asks for a new file or folder: the dialog and the host are the app's.
+  2.3`), as it asks for a new file or folder: the dialog and the host are the app's.
 
 **A document's image opens from it** (0109's own files are hidden from the file list, so it had no way there): its bar
 has **Open** where it is one of the workspace's files, and ⌘-click (Ctrl-click) opens it, as a link is opened. The

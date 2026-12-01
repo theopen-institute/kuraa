@@ -94,6 +94,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
 | `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
+| `--without-components` | off | Start without components from elsewhere: neither those named with `--component` nor those in the Components folder (`components/` beside the settings, or in the desktop app's data), whose components are otherwise loaded as it starts, one that fails listed in Settings › Components rather than stopping it | Command line only |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
@@ -137,7 +138,7 @@ an item clicked shows it whole in the main area, its details, abstract, notes an
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
-entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](docs/decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under
@@ -287,7 +288,7 @@ and drawn over its pages in everyone's colours; a comment's mark opens its threa
 ([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there, through the same dialog as for a document's images, and open a document's own image from
-the bar above it (**Open**, or ⌘-click it) ([decision 0205](docs/decisions/0205-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+the bar above it (**Open**, or ⌘-click it) ([decision 0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -691,6 +692,14 @@ with it **Account recovery** recovers your identity on any computer if its key i
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
+**Your settings follow you** ([0205](docs/decisions/0205-your-settings-kept-in-step.md)): your name,
+email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
+host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
+`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
+browser, as before.
+
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with
 the lower key makes the merges between them and the other takes them, so their histories never part.
@@ -1074,7 +1083,7 @@ apps say as they say it.
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)) |
-| — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder added there through the dialog, cleaned and named as they came; a document's image opened from its bar ([0205](docs/decisions/0205-images-a-format-shown-as-they-are.md)) |
+| — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder added there through the dialog, cleaned and named as they came; a document's image opened from its bar ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
@@ -1107,7 +1116,7 @@ apps say as they say it.
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
 | `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
-| `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0205](docs/decisions/0205-images-a-format-shown-as-they-are.md)) |
+| `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](docs/decisions/0209-images-a-format-shown-as-they-are.md)) |
 | `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |

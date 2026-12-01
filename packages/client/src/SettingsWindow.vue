@@ -34,6 +34,7 @@ import { useDialog } from './vue.js';
 import HelpTip from './HelpTip.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
+import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
@@ -45,6 +46,8 @@ const props = defineProps<{
   api: HostApi;
   shell: Shell;
   settings: Settings;
+  /** Only on this device, for your name, email and colour, where your settings are kept in step (0205). */
+  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -205,6 +208,7 @@ useDialog(root, () => {
             :api="api"
             :shell="shell"
             :settings="settings"
+            :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" />
@@ -246,6 +250,8 @@ useDialog(root, () => {
             @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
           />
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove. -->
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>
 

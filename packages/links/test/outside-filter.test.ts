@@ -23,8 +23,10 @@ describe.skipIf(!pandoc)('the filter for rendering outside Kuraa', () => {
       writeFileSync(join(ws, '.git', 'HEAD'), 'ref: refs/heads/main\n');
       mkdirSync(join(ws, 'novel'), { recursive: true });
       mkdirSync(join(ws, 'notes'), { recursive: true });
-      writeFileSync(join(ws, 'novel', 'storm.md'), '---\ntitle: "The Storm"\ndocument-id: k7f3q2ab\n---\n\nRain.\n');
-      writeFileSync(join(ws, 'notes', 'day.md'), '---\ntitle: A day\n---\n\nSee [doc:k7f3q2ab](doc:k7f3q2ab), [the chapter](doc:k7f3q2ab), <doc:k7f3q2ab>, [rain](doc:k7f3q2ab#rain), and [doc:zz](doc:zz).\n');
+      writeFileSync(join(ws, 'novel', 'storm.md'), '---\ntitle: "The Storm"\nkuraa-document-id: k7f3q2ab\n---\n\nRain.\n');
+      // A document from before 0207: its id by the field's name then.
+      writeFileSync(join(ws, 'novel', 'calm.md'), '---\ntitle: Calm\ndocument-id: old0calm\n---\n\nStill.\n');
+      writeFileSync(join(ws, 'notes', 'day.md'), '---\ntitle: A day\n---\n\nSee [doc:k7f3q2ab](doc:k7f3q2ab), [the chapter](doc:k7f3q2ab), <doc:k7f3q2ab>, [rain](doc:k7f3q2ab#rain), and [doc:zz](doc:zz). Then <doc:old0calm>.\n');
       const filter = join(ws, 'kuraa-links.lua');
       writeFileSync(filter, OUTSIDE_FILTER);
       const html = execFileSync('pandoc', [join(ws, 'notes', 'day.md'), '-t', 'html', `--lua-filter=${filter}`], { encoding: 'utf8' }).replace(/\s+/g, ' ');
@@ -33,6 +35,7 @@ describe.skipIf(!pandoc)('the filter for rendering outside Kuraa', () => {
       expect(html.match(/<a href="\.\.\/novel\/storm\.md"/g)).toHaveLength(3);
       expect(html).toContain('<a href="../novel/storm.md#rain">rain</a>');
       expect(html).toContain('and doc:zz.');
+      expect(html).toContain('<a href="../novel/calm.md">Calm</a>');
     } finally {
       rmSync(ws, { recursive: true, force: true });
     }

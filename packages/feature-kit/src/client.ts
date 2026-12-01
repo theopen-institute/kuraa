@@ -72,13 +72,13 @@ export interface ClientFeature {
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /**
    * Header fields a past version restored keeps as the document has them now
-   * (0182: `document-id`, which links name the document by: a version from
+   * (0182: `kuraa-document-id`, which links name the document by: a version from
    * before it had one would take it away). A field the document does not have
    * now is restored as the version had it.
    */
   restoreKeeps?: string[];
   /**
-   * Header fields it keeps for itself (0182: `document-id`), not the writer's
+   * Header fields it keeps for itself (0182: `kuraa-document-id`), not the writer's
    * to fill in: not listed among a document's fields in Document settings
    * (its YAML shows them, as it shows all). Changing a field there leaves them
    * as they are.
@@ -361,9 +361,9 @@ export interface NavigationContext extends FeatureClientContext {
   newFolder(parent?: string): void;
   /**
    * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
-   * their own (0205): the images among them asked about as images pasted into a document are (their size, what is
+   * their own (0209): the images among them asked about as images pasted into a document are (their size, what is
    * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
-   * Their paths once added (none: cancelled, or none could be). @since 2.2
+   * Their paths once added (none: cancelled, or none could be). @since 2.3
    */
   addFiles(folder: string, files: File[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
@@ -713,8 +713,22 @@ export interface MatchTarget {
   caseSensitive: boolean;
 }
 
-/** A format a document renders to (the host's renders, 0041). */
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/**
+ * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
+ * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
+ */
+export type RenderFormat = string;
+
+/** A format as people see it and as its output is named (0196, step 9). @since 2.2 */
+export interface RenderFormatInfo {
+  id: RenderFormat;
+  /** What people call it: 'Word', 'Slides'. */
+  label: string;
+  /** Its output's file extension, with the dot: '.docx'. */
+  extension: string;
+  /** Its output's media type. */
+  mediaType: string;
+}
 
 /** A document's latest render in one format. */
 export interface RenderState {
@@ -734,8 +748,10 @@ export interface RenderState {
 }
 
 export interface RenderInfo {
-  /** Formats the document can be rendered to here; none if it cannot be. */
+  /** Formats the document can be rendered to here, Kuraa's own first; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9). @since 2.2 */
+  described: RenderFormatInfo[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];

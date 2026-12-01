@@ -7,6 +7,7 @@
 // Each feature has one context for as long as the page is open (FeatureContexts):
 // how features stand changing is read through it, never by making it anew, so a
 // panel, layout or view drawn stays drawn and a feature started stays started.
+import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
@@ -31,9 +32,14 @@ export interface OpenDocument {
   header(): DocumentHeader | null;
 }
 
+/** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
+const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
+
 export interface FeatureHostOptions {
   /** The client halves the shell passed, by id. */
   clients: () => Record<string, ClientFeature>;
+  /** Formats from components' client modules (0196, step 7), added as they are loaded: the app's types follow them. */
+  formats?: Ref<Format[]>;
   /** The open workspace's host, and whether it is ready to be asked. */
   api: Ref<HostApi>;
   ready: Ref<boolean>;
@@ -143,6 +149,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return;
     }
     const add: Record<string, ClientFeature> = {};
+    const formats: Format[] = [];
     for (const { id, url } of list) {
       const href = new URL(url, at.baseUrl).href;
       if (tried.has(href)) continue;
@@ -156,14 +163,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const given = mod.default ?? mod;
         for (const f of Array.isArray(given) ? given : [given]) {
           const c = f as Partial<ClientFeature> | null;
-          if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
-          else console.warn(`[kuraa] the component ${id}'s client module gives something that is not a client half (defineClientFeature)`);
+          if (isFormat(f)) {
+            // A format's page half (its type, and its editor or view), where its version is one this page serves.
+            const minor = f.apiMinor ?? 0;
+            if (f.apiVersion === FORMAT_API_VERSION && minor <= FORMAT_API_MINOR) formats.push(f);
+            else console.warn(`[kuraa] the component ${id}'s format ${f.type.id} was written for version ${f.apiVersion}.${minor} of the format API; this page speaks ${FORMAT_API_VERSION}.${FORMAT_API_MINOR}: not used`);
+          } else if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.apiVersion === 'number') add[c.id] = c as ClientFeature;
+          else console.warn(`[kuraa] the component ${id}'s client module gives something that is neither a client half (defineClientFeature) nor a format (defineFormat)`);
         }
       } catch (e) {
         console.warn(`[kuraa] the component ${id}'s client half could not be loaded`, e);
       }
     }
     if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
+    if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
   }
   watch([api, ready], () => {
     if (ready.value) void loadClients(api.value);
@@ -195,7 +208,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
   const coreHost: CoreHost = {
     renders: {
-      info: (p) => api.value.renders(p),
+      // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
+      info: async (p) => {
+        const info = await api.value.renders(p);
+        return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
+      },
       render: (p, format, compile) => api.value.render(p, format, o.person(), compile),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),

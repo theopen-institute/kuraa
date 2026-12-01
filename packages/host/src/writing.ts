@@ -162,7 +162,7 @@ export interface AddedFile {
 }
 
 /**
- * The name an image added to a folder is kept under (0205), its extension its kind's: the name it came with where it
+ * The name an image added to a folder is kept under (0209), its extension its kind's: the name it came with where it
  * is a name every computer the workspace goes to can keep (`Bay at dusk.jpg`), else a safe one (`bay-at-dusk.jpg`).
  */
 export function folderImageName(name: string, ext: string): string {
@@ -172,7 +172,7 @@ export function folderImageName(name: string, ext: string): string {
 }
 
 /**
- * Keep an image in a folder of the workspace ('' for the top) as a file of its own (0205: an image shown as it
+ * Keep an image in a folder of the workspace ('' for the top) as a file of its own (0209: an image shown as it
  * is): cleaned as one added to a document is (0108), under a name not yet taken in the folder; the same image there
  * already under that name, it is kept once. Made as any new file is (`createFiles`): only where this person may
  * add files, into the space a file made there goes to, the other pages told.
@@ -223,7 +223,7 @@ export async function historySize(host: Host): Promise<number> {
 
 /** An image added: the document it is for, its name, and who added it (a name, an email), if said. */
 const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
-/** An image added to a folder (0205): the folder ('' for the top), its name, and who added it, if said. */
+/** An image added to a folder (0209): the folder ('' for the top), its name, and who added it, if said. */
 const FolderImageQuery = z.object({ folder: z.string().catch(''), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
 
 export const writingRoutes: Route[] = [
@@ -256,7 +256,7 @@ export const writingRoutes: Route[] = [
     },
   },
   {
-    // An image added to a folder as a file of its own (0205): dropped on the file list.
+    // An image added to a folder as a file of its own (0209): dropped on the file list.
     method: 'POST',
     path: '/api/folder-images',
     handle: async (c) => {

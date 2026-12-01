@@ -128,9 +128,43 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
   return p;
 }
 
-/** The identity as one line, to take to another computer: anyone who has it can act as this person (until they recover it). */
-export function exportPerson(p: Person): string {
-  return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: p.secretKey.toString('hex'), events: p.events })).toString('base64url')}`;
+/**
+ * The identity as one line, to take to another computer: anyone who has it can act as this person (until they
+ * recover it). With `you`, your settings' workspace too (0205), as a device of it here knows it, for the other
+ * computer to take it from this one; an older Kuraa reading the line passes it over.
+ */
+export function exportPerson(p: Person, you?: unknown): string {
+  return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: p.secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) })).toString('base64url')}`;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 512;
+
+/**
+ * Your settings' workspace as an identity line carries it (exportPerson's `you`), checked to be of its shape; null
+ * where the line carries none, or one that is not (an older Kuraa's line, or a damaged one).
+ */
+export function youOfLine(code: string): {
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  from: { key: string; name: string; tcp?: string };
+} | null {
+  const m = /^kuraa-id:([A-Za-z0-9_-]+)$/.exec(code.trim());
+  if (!m) return null;
+  let v: unknown;
+  try {
+    v = (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as { you?: unknown }).you;
+  } catch {
+    return null;
+  }
+  if (!isObject(v) || !isObject(v.workspace) || !isObject(v.from)) return null;
+  const w = v.workspace;
+  const f = v.from;
+  if (!isText(w.id) || !isText(w.secret) || !isText(w.branch) || !Array.isArray(w.records) || !isText(f.key) || typeof f.name !== 'string') return null;
+  const orNull = (x: unknown) => (isText(x) ? x : null);
+  return {
+    workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
+    from: { key: f.key, name: f.name, ...(isText(f.tcp) ? { tcp: f.tcp } : {}) },
+  };
 }
 
 function decodeLine(code: string, prefix: string, what: string): { name: string; key: KeyPair; events: unknown } {

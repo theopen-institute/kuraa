@@ -30,7 +30,7 @@ export interface PlannedDocument {
   name?: string;
   details?: Details;
   /**
-   * Other fields of its header (a set's properties, `document-id`), after its title and details: plain
+   * Other fields of its header (a set's properties, `kuraa-document-id`), after its title and details: plain
    * values (text, numbers, booleans, lists of them). `title` and the details' own are not taken from here.
    */
   header?: Record<string, unknown>;

@@ -105,7 +105,7 @@ describe('writing: images and files', () => {
     expect(await cut.text()).toContain('damaged');
   });
 
-  it('keeps an image in a folder as a file of its own (0205): cleaned, named as it came, listed as an image', async () => {
+  it('keeps an image in a folder as a file of its own (0209): cleaned, named as it came, listed as an image', async () => {
     const add = (folder: string, name: string, body: Buffer) => call(`/api/folder-images?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(body) });
     const signed = withChunk('tEXt', 'Author\0Ada Lovelace');
     const first = await add('chapters', 'Bay at dusk.PNG', signed);
@@ -126,7 +126,7 @@ describe('writing: images and files', () => {
     expect(await (await add('', 'logo.svg', SVG)).json()).toMatchObject({ path: 'logo.svg' });
     expect(await (await add('figures/new', 'con.png', PNG)).json()).toMatchObject({ path: 'figures/new/image-con.png' });
 
-    // Listed as images, shown as they are (0198, 0205): never read as text, with no title.
+    // Listed as images, shown as they are (0198, 0209): never read as text, with no title.
     const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null; of?: string }[] };
     expect(tree.files.find((f) => f.path === 'chapters/Bay at dusk.png')).toEqual({ path: 'chapters/Bay at dusk.png', type: 'image' });
     // An SVG is text too: Text, a document type, opens it as its code, and a document type wins.
@@ -138,7 +138,7 @@ describe('writing: images and files', () => {
     expect((await add('.git', 'x.png', PNG)).status).toBe(400);
   });
 
-  it('lists a document\'s own image as an image of that document (0109, 0205)', async () => {
+  it('lists a document\'s own image as an image of that document (0109, 0209)', async () => {
     await call('/api/images?doc=chapters/one.md&name=plot.png', { method: 'POST', body: new Uint8Array(PNG) });
     const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null; of?: string }[] };
     expect(tree.files.find((f) => f.path === 'chapters/one.md.files/plot.png')).toMatchObject({ type: 'image', of: 'chapters/one.md' });
@@ -176,7 +176,7 @@ describe('image names and types', () => {
     expect(safeImageName('Café Plot #2.jpeg', 'jpg')).toBe('cafe-plot-2.jpg');
     expect(safeImageName('…', 'png')).toBe('image.png');
     expect(safeImageName('con.png', 'png')).toBe('image-con.png');
-    // In a folder (0205): the name it came with, where every computer can keep it.
+    // In a folder (0209): the name it came with, where every computer can keep it.
     expect(folderImageName('Bay at dusk.JPEG', 'jpg')).toBe('Bay at dusk.jpg');
     expect(folderImageName('  Bay   at dusk .png', 'png')).toBe('Bay at dusk.png');
     expect(folderImageName('a:b?.png', 'png')).toBe('a-b.png');

@@ -1,4 +1,4 @@
-// Images as files of their own (0205): one in the workspace opens from the file
+// Images as files of their own (0209): one in the workspace opens from the file
 // list and is shown (whole, at its own size, zoomed), never edited; images
 // dropped on the file list from the computer are asked about (0108) and added to
 // the folder they were dropped on, the first opened; a document's own image opens

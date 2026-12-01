@@ -1,6 +1,7 @@
 # 0201 · Settings: the host's, the workspace's and yours, overridden on a device
 
-**Status: going ahead; step 1 built** (*"start on step 1"*); step 1b designed; the rest waits for the
+**Status: going ahead; step 1 built** (*"start on step 1"*); step 2 built for your name, email and
+colour; step 1b designed; the rest waits for the
 components' review ([0196](0196-components-from-elsewhere.md)) to reach a pause: see [Steps](#steps). It
 revises how Settings is sorted ([0064](0064-four-kinds-of-settings.md),
 [0169](0169-settings-say-whose-and-where.md)), the components' Host column
@@ -227,9 +228,19 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
    reaches a pause, or before its step 8 (*Add from a folder…* in Components) if that comes first, so
    the two shape the tab once and not twice.
 2. **This device.** *Only on this device* beside each setting of yours, kept through the feature kit's
-   storage, applied for every component's settings for you.
-3. **You kept in step**, on a store of the person's: its own decision record first.
-4. **Credentials and the version timing**: where each goes, decided with the owner.
+   storage, applied for every component's settings for you. *Built for your name, email and colour*
+   (the owner: *"do what you can before that"*, the components' review about to pause), beneath each in
+   Settings › You, shown where your settings are kept in step (0205): kept in this browser
+   (`kuraa:you-here`), applied over yours, never sent, never filled into the store; off again, yours
+   applies (or, where you have none yet, the value here becomes yours). Formatting as you type and the
+   features you hid get theirs with Components' You column (1b); a component's own settings, with
+   `ctx.you` (0205, part 4).
+3. **You kept in step**, on a store of the person's: [0205](0205-your-settings-kept-in-step.md), a
+   workspace of your own; its parts 1 and 2 built (the owner: *"go ahead with parts 1 and 2"*), ahead of
+   the hold, as they touch no contract.
+4. **Credentials and the version timing**: decided in [0206](0206-credentials-and-the-version-timing.md):
+   credentials sealed in your store for your own computers (a reMarkable pairing on one, unless its own
+   setting allows it), built with 0196's step 10; the version timing left the host's.
 
 **Held, so two redesigns do not compete** (the owner: *"Would it be better to hold until the components
 review […] is finished, so these two threads aren't competing for major redesigns"*). Step 1 is merged;

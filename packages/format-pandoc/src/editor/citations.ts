@@ -35,6 +35,8 @@ export class Bibliography {
   files: string[] = [];
   private listeners = new Set<() => void>();
   private source = '';
+  /** What of the header bears on the bibliography (the files it names, the references in it), as last read. */
+  private bears = '';
   private readAt = 0;
   private loading: Promise<void> | null = null;
 
@@ -45,24 +47,35 @@ export class Bibliography {
     return () => this.listeners.delete(fn);
   }
 
-  /** Read the header's bibliography again if it changed, or (with `stale`) if it was read longer ago than that. */
+  /**
+   * Read the header's bibliography again if what of it bears on the bibliography changed, or (with `stale`) if it was
+   * read longer ago than that. Only that: the title is in the header too, and typing it read every file again at
+   * each key (`.kuraa/references.json` asked of the host each time).
+   */
   refresh(doc: PMNode, staleMs = Infinity): Promise<void> {
     const header = doc.firstChild?.type.name === 'front_matter' ? doc.firstChild.textContent : '';
-    if (header === this.source && Date.now() - this.readAt < staleMs) return this.loading ?? Promise.resolve();
+    const fresh = Date.now() - this.readAt < staleMs;
+    if (header === this.source && fresh) return this.loading ?? Promise.resolve();
+    let meta: unknown = null;
+    try {
+      meta = header ? parseYaml(header) : null;
+    } catch {
+      // A header being typed: as it was until it reads again.
+      if (fresh) return this.loading ?? Promise.resolve();
+    }
     this.source = header;
+    const bears = JSON.stringify([bibliographyPaths(meta), headerReferences(meta)]);
+    if (bears === this.bears && fresh && this.readAt) return this.loading ?? Promise.resolve();
+    this.bears = bears;
     this.readAt = Date.now();
-    const load = this.load(header);
+    const load = this.load(meta, bears);
     this.loading = load.finally(() => {
       if (this.loading === load) this.loading = null;
     });
     return this.loading;
   }
 
-  private async load(header: string): Promise<void> {
-    let meta: unknown = null;
-    try {
-      meta = header ? parseYaml(header) : null;
-    } catch { /* a header being typed: nothing to read yet */ }
+  private async load(meta: unknown, bears: string): Promise<void> {
     const inline = headerReferences(meta);
     let loaded = inline.length > 0;
     const files = this.ctx.files;
@@ -76,7 +89,7 @@ export class Bibliography {
     };
     const [own = [], ...theirs] = files && this.ctx.path ? await Promise.all([WORKSPACE_BIBLIOGRAPHY, ...named].map(read)) : [];
     const entries: BibEntry[] = [...own, ...inline, ...theirs.flat()];
-    if (header !== this.source) return; // read again meanwhile
+    if (bears !== this.bears) return; // read again meanwhile
     this.entries = new Map(entries.map((e) => [e.key, e]));
     this.loaded = loaded;
     this.files = named;

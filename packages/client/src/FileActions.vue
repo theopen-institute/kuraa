@@ -97,6 +97,13 @@ const named = (p: string) => madeName.test(p.slice(p.lastIndexOf('/') + 1));
 let open: { path: string; title: string | null; api: HostApi } | null = null;
 /** Documents given their name by hand (Rename…), in this window: kept as named, even a name New file would give. */
 const byHand = new Set<string>();
+/**
+ * New documents left before the file list had them with their title (left at once after typing it, the host not yet
+ * having said so): named after it once the list has it, as if left then. A draft never written is never listed: let
+ * go of after a while.
+ */
+const waiting = new Map<string, { api: HostApi; at: number }>();
+const WAIT_MS = 2 * 60_000;
 
 /** Five letters or digits, by chance (getRandomValues: there in pages served over plain http too). */
 const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
@@ -121,15 +128,30 @@ async function create(folder = ''): Promise<string | null> {
   return path;
 }
 
-// A new document's title, while it is open; once it is left, its filename is made from that title.
+// A new document's title, while it is open; once it is left, its filename is made from that title. Followed from
+// when it is opened, before the file list has it: left before the list has its title, it is named once it does.
 watch(() => [props.selected, props.files] as const, ([selected, files]) => {
   const left = open && open.path !== selected ? open : null;
   const file = selected ? files.find((f) => f.path === selected) : undefined;
-  if (selected && file && 'title' in file && named(selected) && !byHand.has(selected)) {
+  if (selected && (!file || 'title' in file) && named(selected) && !byHand.has(selected)) {
     open = open?.path === selected && open.api === props.api ? open : { path: selected, title: null, api: props.api };
-    open.title = file.title ?? null;
+    if (file) open.title = file.title ?? null;
   } else if (left || selected !== open?.path) open = null;
-  if (left) void nameAfterTitle(left);
+  if (left) {
+    if (left.title && paths.value.includes(left.path)) void nameAfterTitle(left);
+    else waiting.set(left.path, { api: left.api, at: Date.now() });
+  }
+  // Those left before the list had them with their title: named once it has, unless opened again (then followed as
+  // open), renamed by hand, or of another workspace (named when left there).
+  for (const [path, w] of waiting) {
+    const listed = files.find((f) => f.path === path);
+    const title = listed && 'title' in listed ? listed.title : null;
+    if (path === selected || byHand.has(path) || w.api !== props.api || Date.now() - w.at > WAIT_MS) waiting.delete(path);
+    else if (title) {
+      waiting.delete(path);
+      void nameAfterTitle({ path, title, api: w.api });
+    }
+  }
 });
 
 async function nameAfterTitle(made: { path: string; title: string | null; api: HostApi }) {

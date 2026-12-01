@@ -1525,10 +1525,12 @@ export class Host {
           })));
           text = describeEdit(rec.type, rec.path, before.code === 0 ? before.stdout : null, rec.previous.text, people.map((u) => u.name), beside);
         }
-        // Made just now in a folder fewer read: committed into its space (0069), never onto the workspace's own branch.
+        // Made just now in a folder fewer read: committed into its space (0069), never onto the workspace's own branch, with
+        // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
+        // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
+        committed = space ? await this.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra)) : await this.commitPaths([rec.path, ...companions], text, people, extra);
         rec.madeInSpace = null;
-        committed = space ? await this.commitIntoSpace(space, [rec.path], withTrailers(text, people, extra)) : await this.commitPaths([rec.path, ...companions], text, people, extra);
         for (const c of companions) rec.companions.delete(c);
       } else {
         const now = rec.type.serialize(this.current(rec), rec.previous);
@@ -2979,9 +2981,11 @@ export class Host {
       if (!(await lstat(this.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
       const policy = await this.policyTrailer();
       const message = (what: string) => withTrailers(what, [], policy);
+      // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
+      // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
+      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
       if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.signRaw(raw));
       else await this.commitRemoval(path, message(`Move ${path} to a narrower audience`));
-      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
       await this.spaces.refresh(branch);
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();

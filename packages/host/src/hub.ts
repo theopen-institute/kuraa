@@ -135,7 +135,7 @@ export interface HubOptions {
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
   deviceName?: string;
   /**
-   * Your settings' workspace (0203): its folder, beside your identity (youDir). Kept by the hub of the computer you
+   * Your settings' workspace (0205): its folder, beside your identity (youDir). Kept by the hub of the computer you
    * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047) and not a server's; off without.
    */
   you?: { dir: string };
@@ -254,7 +254,7 @@ export function slugOf(name: string): string {
 export class Hub {
   private entries: Entry[] = [];
   private readonly hosts = new Map<string, RunningHost>();
-  /** Your settings' workspace (0203), where this hub keeps it; on no list, at no address. */
+  /** Your settings' workspace (0205), where this hub keeps it; on no list, at no address. */
   private you: YouKeeper | null = null;
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
@@ -360,7 +360,7 @@ export class Hub {
         this.sweepTimer.unref();
       }
     }
-    // Your settings' workspace (0203): opened beside the others, on its own, where this hub keeps it.
+    // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes,
@@ -1370,7 +1370,7 @@ export class Hub {
     }
     if (route === 'GET /hub/api/folders') return send(res, 200, await this.folders(url.searchParams.get('path'), url.searchParams.get('hidden') === '1'));
     if (route === 'GET /hub/api/you' || route === 'PATCH /hub/api/you') {
-      // Your settings (0203): the owner's, where this hub keeps them; elsewhere the page keeps them, as before.
+      // Your settings (0205): the owner's, where this hub keeps them; elsewhere the page keeps them, as before.
       this.mayOwn();
       if (route === 'GET /hub/api/you') {
         const settings = await this.you?.read();

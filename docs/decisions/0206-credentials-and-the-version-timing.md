@@ -1,4 +1,4 @@
-# 0204 · Credentials, and how soon a version is saved
+# 0206 · Credentials, and how soon a version is saved
 
 **Status: proposed.** Step 4 of [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), which
 left two things to decide with the owner: *"Credentials and the version timing: where each goes."*
@@ -16,7 +16,7 @@ credentials should not be stored in the workspace. They're configuration details
 each seat on a server, is given its own: the Zotero key typed again; the reMarkable paired again.
 
 0201 called them neither a settings tier nor kept in step: personal data a host keeps, because the host
-is what uses them. [0203](0203-your-settings-kept-in-step.md) gives your settings a store kept in step
+is what uses them. [0205](0205-your-settings-kept-in-step.md) gives your settings a store kept in step
 among your computers; whether credentials may go there is this question.
 
 ### The choices
@@ -36,7 +36,7 @@ among your computers; whether credentials may go there is this question.
   anywhere. A reMarkable pairing may not, unless its component says so: reMarkable counts each pairing as
   a device of the account, and one pairing on several computers may be refused or confuse its list of
   devices. So the contract gains a word for it (`travels`), absent meaning *no*.
-- **Seats and servers never get the sealing key.** A seat is given the store (0203) but cannot open what
+- **Seats and servers never get the sealing key.** A seat is given the store (0205) but cannot open what
   is sealed; for someone who only uses a browser, credentials are the seat's own, as now.
 - **It waits for 0196's step 10**, which moves reference libraries and devices into their features and
   keeps credentials in the core, offered to them through the context: the `travels` word, and where the

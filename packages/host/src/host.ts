@@ -142,7 +142,7 @@ export interface HostOptions {
   /** Your identity changed through this host's API: tell every workspace that syncs (the hub's), not just this one. */
   personChanged?: () => Promise<void>;
   /**
-   * Your settings' workspace (0203), kept by the hub: as a device of it here knows it, for the identity's line to
+   * Your settings' workspace (0205), kept by the hub: as a device of it here knows it, for the identity's line to
    * carry; and taking it from another computer of yours, where an identity line imported here carries it.
    */
   youSource?: () => Promise<unknown>;

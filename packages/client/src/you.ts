@@ -1,4 +1,4 @@
-// Your settings, kept by the hub where it keeps them (decision 0203): in a workspace of your own, kept in step among
+// Your settings, kept by the hub where it keeps them (decision 0205): in a workspace of your own, kept in step among
 // your computers. The page asks for them as the hub becomes known, filling in the store with what this browser kept
 // before (only where the store has nothing yet: a computer joining takes your settings), applies what another
 // computer of yours changed as it next asks, and sends each change made here. Where the hub does not keep them (a

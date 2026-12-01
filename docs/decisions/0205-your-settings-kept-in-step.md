@@ -1,4 +1,4 @@
-# 0203 · Your settings kept in step: a workspace of your own
+# 0205 · Your settings kept in step: a workspace of your own
 
 **Status: going ahead; parts 1 and 2 built** (see *Parts 1 and 2, as built*). Step 3 of
 [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), which left it for a decision of its own:
@@ -109,7 +109,7 @@ Kuraa does not know (a newer one's) are kept and merged the same way.
   the app remembers (0201); and, once step 2 is built, settings **Only on this device**, which stay on
   the device and apply over yours.
 - **Credentials** (a reference library's key, a device's pairing): kept by each host for its person, as
-  now. Whether they ever go in the store is step 4 ([0204](0204-credentials-and-the-version-timing.md)).
+  now. Whether they ever go in the store is step 4 ([0206](0206-credentials-and-the-version-timing.md)).
 
 ### The page reads and writes You through its host
 

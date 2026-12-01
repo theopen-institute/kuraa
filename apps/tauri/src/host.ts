@@ -148,7 +148,7 @@ async function startOwnHub(): Promise<RunningHub> {
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
-    // Your settings' workspace (0203), beside your identity.
+    // Your settings' workspace (0205), beside your identity.
     you: { dir: youDir(personFile()) },
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {

@@ -1,4 +1,4 @@
-// Your settings' workspace (decision 0203): a workspace of your own, one member, you, beside your identity
+// Your settings' workspace (decision 0205): a workspace of your own, one member, you, beside your identity
 // (~/.kuraa/you/), opened by the hub of the computer you run Kuraa on and shown on no list. It is a workspace like
 // any other to the peer layer: founded with you as its owner, so your other computers are let in by your vouch, and
 // kept in step among them as any workspace is. Its one file is you.ts's.
@@ -37,7 +37,7 @@ export interface YouSource {
   from: { key: string; name: string; tcp?: string };
 }
 
-/** Said where your settings are not kept by this host: the page keeps them, as before 0203. */
+/** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
 /** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
 const OWNER_KEY = 'kuraa.youperson';

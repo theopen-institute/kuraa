@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { changeYou, mergeYouFile, readYou } from '../src/you.js';
 
-describe('your settings’ file (0203)', () => {
+describe('your settings’ file (0205)', () => {
   it('keeps each setting with when it was set, checked to be of its kind', () => {
     const t = changeYou('', { name: 'Ada', color: '#E5484D', editorsOff: ['rmarkdown', 'rmarkdown', 3], email: 7 }, 1000);
     expect(readYou(t)).toEqual({ name: 'Ada', color: '#e5484d', editorsOff: ['rmarkdown'] });

@@ -1,4 +1,4 @@
-// Your settings' workspace (0203): kept by a hub, on no list; and kept in step between two computers of one person,
+// Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
 // the second taking it from the first by what the identity's line carries, with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ function computer(person: Person, name: string): YouKeeper {
   return k;
 }
 
-describe('your settings’ workspace (0203)', () => {
+describe('your settings’ workspace (0205)', () => {
   it('is founded with you as its owner, its settings changed and committed, on no list', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     const k = computer(ada, 'one');

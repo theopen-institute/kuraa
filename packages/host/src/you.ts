@@ -1,4 +1,4 @@
-// Your settings (decision 0203): what is yours wherever you are, kept in a workspace of your own beside your
+// Your settings (decision 0205): what is yours wherever you are, kept in a workspace of your own beside your
 // identity and kept in step among your computers as any workspace is. This module is its file: one JSON object,
 // `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
 // apart are merged to the later change, the same on every device (0025), from the files alone.

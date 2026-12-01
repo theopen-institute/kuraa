@@ -638,7 +638,7 @@ const personChanged = async (host: Host) => {
   if (host.options.personChanged) await host.options.personChanged();
   else await host.peers?.node.signingKey();
 };
-/** Your settings' workspace as a device of it here knows it (0203), for the identity's line; none where not kept here. */
+/** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
 const keysDo = async (fn: () => Promise<unknown>) => {
   try {
@@ -693,7 +693,7 @@ const personRoutes: Route[] = [
     // The line, or a pairing code's words (0171): the line fetched from the computer showing them.
     const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
     await keysDo(async () => (await personKeys()).importPerson(line));
-    // Your settings' workspace, where the line carries it (0203): taken from the other computer, in the background,
+    // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.
     const you = (await personKeys()).youOfLine(line);
     if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));

@@ -691,7 +691,7 @@ watch([historyKey, api], () => {
 const accessTimer = setInterval(() => {
   loadAllAccess();
   loadAllLinks();
-  // What another computer of yours changed in your settings (0203).
+  // What another computer of yours changed in your settings (0205).
   void you.load();
 }, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
@@ -950,7 +950,7 @@ function setEditorsOff(ids: string[]) {
   you.change({ editorsOff: ids });
 }
 
-// Your settings, kept by the hub in a workspace of your own where it keeps them (0203): what is set elsewhere applied
+// Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   hub: () => hubApi.value,

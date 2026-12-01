@@ -130,7 +130,7 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
 
 /**
  * The identity as one line, to take to another computer: anyone who has it can act as this person (until they
- * recover it). With `you`, your settings' workspace too (0203), as a device of it here knows it, for the other
+ * recover it). With `you`, your settings' workspace too (0205), as a device of it here knows it, for the other
  * computer to take it from this one; an older Kuraa reading the line passes it over.
  */
 export function exportPerson(p: Person, you?: unknown): string {

@@ -23,7 +23,7 @@ export interface RunInfo {
   /** Where this workspace's code runs, and whether that is available. */
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
 }
-/** Your settings as the hub keeps them (0203): each absent where never set. */
+/** Your settings as the hub keeps them (0205): each absent where never set. */
 export interface YouSettings {
   name?: string;
   email?: string;
@@ -801,7 +801,7 @@ export class HubApi extends HostApi {
   settings() { return this.json<SettingsView>('/hub/api/settings'); }
   /** Save the settings; answers once every workspace has reopened with them. */
   saveSettings(s: HubSettings) { return this.json<SettingsView>('/hub/api/settings', { method: 'PUT', body: JSON.stringify(s) }); }
-  /** Your settings, where the hub keeps them (0203); null where it does not (the page keeps them, as before). */
+  /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
   async you(): Promise<YouSettings | null> {
     try {
       return (await this.json<{ settings: YouSettings }>('/hub/api/you')).settings;

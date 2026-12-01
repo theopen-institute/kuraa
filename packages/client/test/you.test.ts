@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue';
 import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
 import { fillable, useYou } from '../src/you.js';
 
-/** A hub keeping your settings as the host does (0203): `fill` only where none is set. */
+/** A hub keeping your settings as the host does (0205): `fill` only where none is set. */
 function fakeHub(kept: YouSettings | null) {
   const calls: { change: YouSettings; fill: boolean }[] = [];
   const state = { kept };
@@ -24,7 +24,7 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-describe('your settings in the page (0203)', () => {
+describe('your settings in the page (0205)', () => {
   it('fills the store with only what was set here', () => {
     expect(fillable({ name: '', email: 'a@b', color: '#30a46c', editorsOff: [] })).toEqual({ email: 'a@b', color: '#30a46c', editorsOff: [] });
   });

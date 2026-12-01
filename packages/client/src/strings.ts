@@ -258,6 +258,9 @@ export const S = {
     name: 'Your name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
+    /** A setting of yours kept on this device alone (0201, step 2), where your settings follow you (0205). */
+    onlyHere: 'Only on this device',
+    onlyHereAbout: 'Kept on this device alone: your other computers keep their own. Off, the one you set everywhere applies.',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',

@@ -2520,6 +2520,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: 'name' | 'email' | 'color', on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="useSettings"
       @saved="hostSettingsSaved"

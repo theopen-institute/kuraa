@@ -837,6 +837,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* What a host lets code do, to anyone but its owner (0201). */
 .host-allows { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
+/* Only on this device, beneath one of your settings (0201, step 2): quiet, and close to the field it is about. */
+.settings-form .only-here { margin-top: -4px; font-size: 0.85em; color: var(--muted); }
 .pref-check > input { margin: 3px 0 0; }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: 12.5px; }
 .pref-hint.flag, .pref-hint.warn, .pref-status.no { color: var(--warn); }

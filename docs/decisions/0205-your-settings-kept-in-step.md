@@ -117,8 +117,11 @@ Where the page's person is its host's (the desktop app; a host listening only on
 access code makes you its owner, 0047; a seat on a server), **You** comes from the host:
 
 - `GET /hub/api/you` answers your settings; `PATCH /hub/api/you` changes some, committed at once.
-  What another computer of yours changed reaches an open page when it next asks: as built, on the ten
-  seconds it already asks the hub for people and links (a hub has no channel to its pages of its own).
+  What another computer of yours changed reaches an open page at once: the store's keeper tells the hub
+  when `settings.json` changes (a change here, or a merge of another computer's), and the hub says
+  `{ type: 'you' }` on every workspace's change feed ([0204](0204-a-change-feed-for-every-page.md)); the
+  page asks again then, and whenever it comes back to the feed. (First built on the page's ten-second
+  asking, before 0204's feed was on `main`.)
 - **The first time** a host has a store and a page brings settings of its own (kept in the browser
   before this), the page sends them once and they fill in **only what the store does not have yet**: a
   computer joining you takes your settings, rather than overwriting them with its own.
@@ -143,6 +146,11 @@ settle.
 2. **Kept in step**: the store synced as a workspace, among your computers; let in by your vouch; out
    when a key is revoked, the secret made anew.
 3. **Seats**: a seat given the store with its vouch; a browser on a server sees your settings.
+   *Not built: a question first.* For someone with the app, the approval that vouches for their seat
+   can carry the store, and the seat copy it as a second computer does. For someone who only uses a
+   browser there is no store of theirs to copy: the seat would found one, and what a key a server holds
+   signs changes no policy (0174), the founding included. Whether the browser signs the founding with its
+   present key, as it signs other changes to a workspace (0174), is for the owner.
 4. **Components**: `ctx.you` in the feature kit, Words' target moved to it (a contract change, after
    0196's packaging).
 

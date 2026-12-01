@@ -94,6 +94,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
 | `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
+| `--without-components` | off | Start without components from elsewhere: neither those named with `--component` nor those in the Components folder (`components/` beside the settings, or in the desktop app's data), whose components are otherwise loaded as it starts, one that fails listed in Settings › Components rather than stopping it | Command line only |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
@@ -137,7 +138,7 @@ an item clicked shows it whole in the main area, its details, abstract, notes an
 ([decision 0179](docs/decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
 a note, a new note made from the document open) and offers to update cited
-entries that have changed in Zotero. A document linked to a note (`zotero-note:` in its header) is kept in
+entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](docs/decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](docs/decisions/0177-reference-libraries.md)). With your reMarkable paired under

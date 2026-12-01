@@ -276,7 +276,8 @@ export interface CommitInfo {
   kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 
-export type RenderFormat = 'html' | 'docx' | 'pdf' | 'epub';
+/** A format by its id: Kuraa's own, or one a renderer on the host describes (0196, step 9). */
+export type RenderFormat = string;
 /** A document's latest render in one format (the host's renders.ts). */
 export interface RenderState {
   path: string;
@@ -296,6 +297,8 @@ export interface RenderState {
 export interface RenderInfo {
   /** Formats the document can be rendered to here; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of them as people see it and as its output is named (0196, step 9); absent from a host of an earlier release. */
+  described?: { id: RenderFormat; label: string; extension: string; mediaType: string }[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
@@ -725,6 +728,28 @@ export interface SettingsView {
   features: { id: string; label: string; description: string }[];
   /** New workspaces can be added (where they go is a setting). */
   canAdd: boolean;
+  /** Components from packages (0196, step 8), loaded or not, as each says it is. */
+  components: ComponentInfo[];
+  /** The Components folder, which Add from a folder… adds to; null where the host has none. */
+  componentsFolder: string | null;
+  /** Started without components from elsewhere (0196, §7). */
+  withoutComponents: boolean;
+}
+
+/** A component from a package, as Settings shows it (the host's component-packages.ts). */
+export interface ComponentInfo {
+  id: string | null;
+  label: string;
+  version: string | null;
+  description: string | null;
+  author: string | null;
+  homepage: string | null;
+  funding: string | null;
+  from: 'flag' | 'folder';
+  path: string;
+  brings: ('feature' | 'format' | 'theme' | 'run' | 'client')[];
+  problem: string | null;
+  removed?: boolean;
 }
 
 /** The folders in one of the host's computer's folders, to choose one. */
@@ -813,6 +838,10 @@ export class HubApi extends HostApi {
   settings() { return this.json<SettingsView>('/hub/api/settings'); }
   /** Save the settings; answers once every workspace has reopened with them. */
   saveSettings(s: HubSettings) { return this.json<SettingsView>('/hub/api/settings', { method: 'PUT', body: JSON.stringify(s) }); }
+  /** Add a component from a folder of the host's computer (0196, step 8): answers once every workspace has reopened with it. */
+  addComponent(path: string) { return this.json<SettingsView>('/hub/api/components', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Take a component out of the Components folder: in use until the app starts again. */
+  removeComponent(id: string) { return this.json<SettingsView>(`/hub/api/components/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
   async you(): Promise<YouSettings | null> {
     try {

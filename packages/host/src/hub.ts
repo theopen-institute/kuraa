@@ -57,7 +57,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { serveComponentFile, withComponents } from './component-packages.js';
+import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -95,6 +95,13 @@ export interface HubOptions {
   port?: number;
   /** The built web client, served at `/`. */
   staticDir?: string;
+  /**
+   * The Components folder (0196, step 8): each package in it loaded as the hub starts, for every workspace, one
+   * that fails listed with why rather than stopping it; Add from a folder… copies a component into it.
+   */
+  componentsDir?: string;
+  /** Started without components from elsewhere (0196, §7: --without-components): neither the folder's nor those named. */
+  withoutComponents?: boolean;
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
   /** For every workspace's host: formats, running code, timings, identity, logging. */
@@ -931,7 +938,69 @@ export class Hub {
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
       features: (this.o.hosts?.features ?? []).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '' })),
       canAdd: this.canAdd,
+      components: this.o.hosts?.components ?? [],
+      componentsFolder: this.o.componentsDir ?? null,
+      withoutComponents: !!this.o.withoutComponents,
     };
+  }
+
+  /**
+   * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
+   * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
+   * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
+   */
+  addComponent(from: unknown): Promise<SettingsView> {
+    return this.serial(async () => {
+      this.mayOwn();
+      const dir = this.o.componentsDir;
+      if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
+      if (this.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
+      if (typeof from !== 'string' || !isAbsolute(from)) throw new HttpError(400, 'Which folder? Its full path');
+      let pkg: Record<string, unknown>;
+      try {
+        pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
+      } catch {
+        throw new HttpError(400, `${from} is not a component: it has no package.json`);
+      }
+      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+      if (problem) throw new HttpError(400, `${from} is not a component this host can add: ${problem}`);
+      const id = (pkg.kuraa as { id: string }).id;
+      const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
+      if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
+      const to = join(dir, id);
+      if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
+      await mkdir(dir, { recursive: true });
+      await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
+      const loaded = await loadComponents([to], { tolerant: true, from: 'folder' });
+      const info = loaded.components[0];
+      if (!info || info.problem) {
+        await rm(to, { recursive: true, force: true });
+        throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
+      }
+      const hosts = this.o.hosts ?? {};
+      this.o.hosts = withLoaded(hosts, loaded, [...(hosts.run?.components ?? []), ...loaded.run]);
+      this.log(`added the component ${info.label} (${id}) from ${from}`);
+      await this.reconfigure();
+      return this.settingsView();
+    });
+  }
+
+  /**
+   * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
+   * starts again (a module once loaded cannot be unloaded), and Settings says so.
+   */
+  removeComponent(id: string): Promise<SettingsView> {
+    return this.serial(async () => {
+      this.mayOwn();
+      const c = (this.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
+      if (!c || !this.o.componentsDir) throw new HttpError(404, `No component ${id} in the Components folder`);
+      const at = resolve(c.path);
+      if (dirname(at) !== resolve(this.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
+      await rm(at, { recursive: true, force: true });
+      c.removed = true;
+      this.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
+      return this.settingsView();
+    });
   }
 
   /**
@@ -1388,6 +1457,9 @@ export class Hub {
     }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
+    // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
+    if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
+    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) return send(res, 200, await this.removeComponent(decodeURIComponent(url.pathname.slice('/hub/api/components/'.length))));
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
         body({ kind: z.literal('new'), name: opaque }),
@@ -1508,7 +1580,9 @@ export { isLoopback };
 /** Start a hub on a folder of workspaces. */
 export async function startHub(options: HubOptions): Promise<RunningHub> {
   // The components named by package (0196), loaded once for every workspace's host, so that the hub lists their features.
-  const hub = new Hub(options.hosts ? { ...options, hosts: await withComponents(options.hosts) } : options);
+  // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
+  const from = { folder: options.componentsDir, without: options.withoutComponents };
+  const hub = new Hub(options.hosts || options.componentsDir ? { ...options, hosts: await withComponents(options.hosts ?? {}, from) } : options);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }
 

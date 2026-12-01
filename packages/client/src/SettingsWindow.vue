@@ -34,6 +34,7 @@ import { useDialog } from './vue.js';
 import HelpTip from './HelpTip.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
+import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
@@ -249,6 +250,8 @@ useDialog(root, () => {
             @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
           />
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove. -->
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>
 

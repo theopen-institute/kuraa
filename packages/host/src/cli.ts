@@ -34,6 +34,9 @@
 // Flags only, because they choose what code runs with your rights (0046, 0047):
 //   --component <path or package>...   more components, of any kind: a package with a manifest (0196),
 //                                      or a run component's module; @kuraa/run-components always loads
+//   --without-components               none from elsewhere: neither those named nor the Components folder's (0196)
+// The Components folder, beside the settings (components/), is loaded as the hub starts: one there that fails is
+// listed in Settings › Components, saying why, and the hub starts without it (0196, step 8).
 //   --allow-unsandboxed                an environment that is not sandboxed
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
 // A flag only, for now (0136: not yet a setting):
@@ -85,6 +88,7 @@ const { values } = parseArgs({
     engine: { type: 'string', multiple: true },
     env: { type: 'string' },
     component: { type: 'string', multiple: true },
+    'without-components': { type: 'boolean' },
     'allow-unsandboxed': { type: 'boolean', default: false },
     'max-sessions': { type: 'string' },
     'allow-write': { type: 'boolean' },
@@ -178,6 +182,9 @@ const hub = await startHub({
   host: values.host!,
   token: values.token ?? process.env.KURAA_TOKEN,
   staticDir: values.static,
+  // The Components folder (0196, step 8), beside the settings.
+  componentsDir: join(dirname(settingsFile), 'components'),
+  withoutComponents: values['without-components'],
   allowOrigins: values['allow-origin'],
   // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off (pnpm dev, by default).
   ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()) } }),

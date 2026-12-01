@@ -26,7 +26,7 @@ import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, posix, resolve } from 'node:path';
-import { emptiedDir, emptyDir, type Renderer, type RenderFormat, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
+import { emptiedDir, emptyDir, STANDARD_FORMATS, type Renderer, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
@@ -34,8 +34,7 @@ import type { Runner } from './runner.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
 
-export type { RenderFormat };
-export const RENDER_FORMATS: RenderFormat[] = ['html', 'docx', 'pdf', 'epub'];
+export type { RenderFormat, RenderFormatInfo };
 /** The most times a render runs again after adding parts its tools lacked. */
 const MAX_REPAIRS = 4;
 /** The largest output kept. */
@@ -67,19 +66,44 @@ export interface RenderState {
 
 /** What the app is told about rendering a document. */
 export interface RenderInfo {
-  /** Formats it can be rendered to here; none if it cannot be. */
+  /** Formats it can be rendered to here, Kuraa's own first; none if it cannot be. */
   formats: RenderFormat[];
+  /** Each of those formats as people see it and as its output is named (0196, step 9). */
+  described: RenderFormatInfo[];
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
 }
 
-export const MIME: Record<RenderFormat, string> = {
-  html: 'text/html; charset=utf-8',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  pdf: 'application/pdf',
-  epub: 'application/epub+zip',
-};
+/** A format's id, as a request may name one: Kuraa's own, or a renderer's (`acme.slides`). */
+export const FORMAT_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
+
+/** A described format checked: a label, an extension with its dot, a media type; else null (0196, step 9). */
+function describedFormat(f: unknown): RenderFormatInfo | null {
+  const d = f as Partial<RenderFormatInfo> | null;
+  if (!d || typeof d.id !== 'string' || !FORMAT_ID.test(d.id) || STANDARD_FORMATS.some((s) => s.id === d.id)) return null;
+  if (typeof d.label !== 'string' || !d.label.trim() || d.label.length > 40) return null;
+  if (typeof d.extension !== 'string' || !/^\.[A-Za-z0-9][A-Za-z0-9.-]{0,20}$/.test(d.extension)) return null;
+  if (typeof d.mediaType !== 'string' || !/^[a-z]+\/[a-z0-9.+-]+(;.*)?$/i.test(d.mediaType)) return null;
+  return { id: d.id, label: d.label.trim(), extension: d.extension, mediaType: d.mediaType };
+}
+
+/**
+ * The formats a document renders to, in order (Kuraa's own first, as they are listed), each described: what its
+ * renderers say they make, Kuraa's own as Kuraa names them, another as its renderer describes it, one it does not
+ * describe left out.
+ */
+export function formatsOf(renderers: readonly ({ formats: RenderFormat[]; describes?: RenderFormatInfo[] } | null | undefined)[]): RenderFormatInfo[] {
+  const out: RenderFormatInfo[] = STANDARD_FORMATS.filter((s) => renderers.some((r) => r?.formats.includes(s.id)));
+  for (const r of renderers) {
+    for (const id of r?.formats ?? []) {
+      if (out.some((f) => f.id === id)) continue;
+      const d = describedFormat(r?.describes?.find((x) => x.id === id));
+      if (d) out.push(d);
+    }
+  }
+  return out;
+}
 
 /** A folder's documents joined, to render: the folders where what they refer to is found, and files to put beside it (a Word template, a cover: 0106). */
 export interface CompiledBook {
@@ -169,6 +193,10 @@ export class Renders {
       const e = await engine();
       return e ? { engine: e } : { why: cannot };
     }
+    // A format not Kuraa's own that nothing here renders it to (one a renderer elsewhere describes, 0196 step 9): said
+    // as that, not as why code cannot run; Kuraa's own are said as before.
+    const own = STANDARD_FORMATS.some((f) => f.id === format);
+    if (!own && !found?.renderer.formats.includes(format)) return { why: `This document cannot be rendered to ${format}.` };
     const why = await this.engineUnavailable(path);
     if (why) return { why };
     return found?.renderer.formats.includes(format) ? { engine: found } : { why: `This document cannot be rendered to ${format}.` };
@@ -177,7 +205,8 @@ export class Renders {
   async info(path: string): Promise<RenderInfo> {
     const alone = this.o.runner.standaloneFor(asRendered(path));
     const found = this.o.runner.rendererFor(asRendered(path));
-    const formats = RENDER_FORMATS.filter((f) => alone?.formats.includes(f) || found?.renderer.formats.includes(f));
+    const described = formatsOf([alone, found?.renderer]);
+    const formats = described.map((f) => f.id);
     const renders: RenderState[] = [];
     for (const format of formats) {
       const live = this.current.get(`${path}\0${format}`);
@@ -186,7 +215,14 @@ export class Renders {
     }
     // Whether it can be rendered at all: to HTML, as for the page.
     const page = formats.length ? await this.route(path, 'html') : { why: 'Nothing on this host renders this kind of file.' };
-    return { formats, unavailable: 'why' in page ? page.why : null, renders };
+    return { formats, described, unavailable: 'why' in page ? page.why : null, renders };
+  }
+
+  /** A format of a document, as people see it and its output is named and sent; null where nothing renders it to that. */
+  formatInfo(path: string, format: RenderFormat): RenderFormatInfo | null {
+    const alone = this.o.runner.standaloneFor(asRendered(path));
+    const found = this.o.runner.rendererFor(asRendered(path));
+    return formatsOf([alone, found?.renderer]).find((f) => f.id === format) ?? null;
   }
 
   private async saved(path: string, format: RenderFormat): Promise<RenderState | null> {

@@ -13,7 +13,7 @@ const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 const make = async (path: string, content: string) => expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
 const text = async (path: string) => (await api(`/api/files?path=${encodeURIComponent(path)}`)).text();
-const idOf = async (path: string) => /^document-id: ([a-z0-9]{8})$/m.exec(await text(path))?.[1] ?? null;
+const idOf = async (path: string) => /^kuraa-document-id: ([a-z0-9]{8})$/m.exec(await text(path))?.[1] ?? null;
 
 async function open(page: Page, path: string) {
   await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
@@ -90,7 +90,7 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await page.getByTestId('context:document-settings').click();
   const header = page.getByTestId('header');
   await expect(header.getByTestId('header-field:title')).toBeVisible();
-  await expect(header.getByTestId('header-field:document-id')).toBeHidden();
+  await expect(header.getByTestId('header-field:kuraa-document-id')).toBeHidden();
 });
 
 test('a document dragged from the sidebar onto the text with ⌥ held is linked there; the document open stays open', async ({ page, browserName }) => {

@@ -223,7 +223,7 @@ function atom(className: string, attr: string): NodeSpec {
  * (javascript:, file:, data: for links) is drawn without an address, so a
  * document can never run code or reach local files by being viewed or clicked.
  */
-/** A link to a document by its id (0182): `doc:` and the id the document's header gives (`document-id`). */
+/** A link to a document by its id (0182): `doc:` and the id the document's header gives (`kuraa-document-id`). */
 export const DOC_SCHEME = 'doc:';
 /** A document's id, as a link may name it. */
 export const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;

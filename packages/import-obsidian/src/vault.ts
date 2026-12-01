@@ -1,5 +1,5 @@
 // A vault's files, and what a link in a note names, as Obsidian finds it
-// (0196): a path from the vault's top, else from the note's folder, else a file
+// (0197): a path from the vault's top, else from the note's folder, else a file
 // of that name anywhere in the vault (a note by its name without `.md`), the
 // nearest to the note first, then the shortest path. Plain functions over
 // paths, for both halves.

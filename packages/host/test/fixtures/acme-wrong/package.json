@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-wrong",
+  "version": "1.0.0",
+  "type": "module",
+  "kuraa": { "id": "acme.wrong", "host": "./host.mjs" }
+}

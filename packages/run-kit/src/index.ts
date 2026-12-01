@@ -45,6 +45,19 @@ export { APT_UPDATE } from './apt.js';
 
 /** Bumped whenever this contract changes incompatibly. */
 export const RUN_API_VERSION = 1;
+/**
+ * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
+ * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
+ * minor is older.
+ */
+export const RUN_API_MINOR = 0;
+
+/**
+ * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
+ * One of Kuraa's own is lower-case letters, digits and dashes ('zotero'); one from elsewhere is its publisher's, a
+ * dot, and its own (0196: 'acme.mendeley'), so that components nobody coordinated do not take each other's ids.
+ */
+export const RUN_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;
 
 // ---------------------------------------------------------------------------
 // Policy: what a process may touch. Sandboxed environments enforce it.
@@ -1169,7 +1182,10 @@ export interface Device {
 // Components
 
 export interface RunComponent {
+  /** The major version of the contract it was written for (RUN_API_VERSION); stamped by defineRunComponent. */
   apiVersion: number;
+  /** The minor version of the contract it was written for (0196); stamped by defineRunComponent. Absent, 0. */
+  apiMinor?: number;
   name: string;
   /** Languages. */
   engines?: Engine[];
@@ -1187,8 +1203,8 @@ export interface RunComponent {
   devices?: Device[];
 }
 
-export function defineRunComponent(component: Omit<RunComponent, 'apiVersion'>): RunComponent {
-  return { apiVersion: RUN_API_VERSION, ...component };
+export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor'>): RunComponent {
+  return { apiVersion: RUN_API_VERSION, apiMinor: RUN_API_MINOR, ...component };
 }
 
 // ---------------------------------------------------------------------------

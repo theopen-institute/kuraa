@@ -790,7 +790,7 @@ const syncInfo = async (host: Host, id: string) => {
 };
 const syncRoutes: Route[] = [
   route('GET', '/api/syncs', async ({ host, res }) => send(res, 200, { canManage: !!host.options.manageOnline, syncs: await Promise.all([...host.syncs.keys()].map((id) => syncInfo(host, id))) })),
-  route('POST', /^\/api\/syncs\/([a-z0-9-]+)$/, async ({ host, req, res, params }) => {
+  route('POST', /^\/api\/syncs\/([a-z0-9][a-z0-9.-]*)$/, async ({ host, req, res, params }) => {
     const { session } = syncOf(host, params[0]!);
     mayManageOnline(host);
     const { target } = await readChecked(req, body({ target: given('target') }));
@@ -801,7 +801,7 @@ const syncRoutes: Route[] = [
     }
     send(res, 201, await syncInfo(host, params[0]!));
   }),
-  route('DELETE', /^\/api\/syncs\/([a-z0-9-]+)\/([A-Za-z0-9._-]+)$/, async ({ host, res, params }) => {
+  route('DELETE', /^\/api\/syncs\/([a-z0-9][a-z0-9.-]*)\/([A-Za-z0-9._-]+)$/, async ({ host, res, params }) => {
     const { session } = syncOf(host, params[0]!);
     mayManageOnline(host);
     try {
@@ -1041,9 +1041,13 @@ const peerRoutes: Route[] = [
 ];
 
 // Features (0082): how each stands for the workspace, turning one on or off for it (and its settings), and its own routes.
-const FEATURE_ROUTE = /^\/api\/features\/([a-z][a-z0-9-]{0,40})\/(.+)$/;
+/** A feature's id (FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196) in a path. */
+const FEATURE_IN_PATH = '([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)';
+const FEATURE_ROUTE = new RegExp(`^/api/features/${FEATURE_IN_PATH}/(.+)$`);
 const featureRoutes: Route[] = [
   route('GET', '/api/features', async ({ host, res }) => send(res, 200, { features: await host.features.status() })),
+  // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
+  route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: host.options.themes ?? [] })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   route('GET', '/api/companions', async ({ host, res, q }) => {
     const asked = query(z.object({
@@ -1074,7 +1078,7 @@ const featureRoutes: Route[] = [
     }
     send(res, 200, { companions: out });
   }),
-  route('PATCH', /^\/api\/features\/([a-z][a-z0-9-]{0,40})$/, async ({ host, req, res, params }) => {
+  route('PATCH', new RegExp(`^/api/features/${FEATURE_IN_PATH}$`), async ({ host, req, res, params }) => {
     const b = await readChecked(req, body({
       on: z.boolean({ error: '“on” is true or false' }).optional(),
       settings: z.record(z.string(), z.unknown(), { error: 'Settings are an object' }).optional(),

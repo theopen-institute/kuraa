@@ -50,7 +50,7 @@ const stopChange = ctx.onChange(() => {
     revealFolderOf(selected.value);
   }
   // No longer shown together (a document opened, a folder shown): none chosen.
-  if (chosen.value.size && !ctx.shownFiles?.()) chosen.value = new Set();
+  if (chosen.value.size && !ctx.shownFiles()) chosen.value = new Set();
 });
 
 // Rows chosen together (0150), by key (a folder's ending in `/`); where a range begins.
@@ -71,7 +71,7 @@ function folderWithText(path: string): string | null {
 function showChosen(open?: () => void) {
   const list = [...chosen.value];
   if (list.length >= 2) {
-    if (!ctx.showFiles?.(list)) chosen.value = new Set();
+    if (!ctx.showFiles(list)) chosen.value = new Set();
     return;
   }
   chosen.value = new Set();
@@ -109,7 +109,7 @@ function click(e: MouseEvent, path: string, folder: boolean, open: (how: OpenIn)
 
 const tree = computed(() => {
   void changes.value;
-  return buildTree(files.value, (folder) => ctx.order(folder), (folder, names) => ctx.folderText?.(folder, names) ?? null);
+  return buildTree(files.value, (folder) => ctx.order(folder), (folder, names) => ctx.folderText(folder, names));
 });
 /** A folder of the tree, by its path ('' the top). */
 function folderAt(path: string): Folder | null {
@@ -205,7 +205,7 @@ const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
 /** A document's row it would be dropped onto, for a component to take (0146). */
 const onto = ref<string | null>(null);
 /** What components do with a drop onto a document (`files.rows`): those in use, as they are now. */
-const rowExtensions = () => (ctx.contributions?.(ROWS) ?? []).map((c) => c.value);
+const rowExtensions = () => ctx.contributions(ROWS).map((c) => c.value);
 let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = null;
 /** Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in. */
 const canDrop = (from: string | null, folder: string, here = false) =>

@@ -1,4 +1,4 @@
-# 0196 · Importing from Obsidian
+# 0197 · Importing from Obsidian
 
 **Status: built.** An Obsidian vault, or any folder of Markdown notes, becomes a folder of the
 workspace through **Import…**, as it is:

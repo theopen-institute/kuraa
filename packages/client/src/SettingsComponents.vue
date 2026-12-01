@@ -30,7 +30,7 @@ let lastKind: Kind | null = null;
 // on for the host; to anyone else, those on for them.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa/editor-kit';
-import { FEATURE_API_VERSION, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, versionText, type FeatureStatus } from '@kuraa/feature-kit/client';
 import type { ComponentsInfo, HostApi, PairedDevicesInfo, ReferencesInfo, SyncInfo, ToolInfo, ToolsInfo } from './api.js';
 import type { ActiveFeature, FeatureRelations } from './features.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
@@ -487,7 +487,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                     <!-- What keeps it from working, in the row (0146). -->
                     <template v-if="featureRelations.get(x.id)">
                       <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
-                      <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, FEATURE_API_VERSION) }}</span>
+                      <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)) }}</span>
                       <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                     </template>
                     <!-- Hidden in this browser before its owner's view had no You column: still said, and undone here. -->

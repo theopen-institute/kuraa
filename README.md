@@ -91,7 +91,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--allow-installs` | on | Let people install packages and download tools such as TeX (`--no-allow-installs` to refuse) | Settings: Running code |
 | `--data-dir` | your app data folder | Where package versions and tools are stored, shared by workspaces (an empty folder, or one already used for them) | Settings: Running code › Advanced |
 | `--podman` | found on the `PATH` or where the installers put it | The Podman program to run containers with; or set `KURAA_PODMAN` | Command line only: it names a program run with your rights |
-| `--component` | none | Load a run component (engine, environment or tool) by path or package name | Command line only: code run with your rights |
+| `--component` | none | Load a component by path or package name: a package whose `package.json` has a `kuraa` manifest (a feature, run components, or both), or a run component's module | Command line only: code run with your rights |
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
@@ -203,7 +203,7 @@ properties, and the links between its pages kept ([0194](docs/decisions/0194-imp
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
 note keeping its properties, its `[[links]]` made links that follow the note, its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown
-([0196](docs/decisions/0196-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
+([0197](docs/decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa/import/contract`).
 
 **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full screen, until Escape:
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
@@ -761,6 +761,26 @@ environments, tools })` from `@kuraa/run-kit`: examples of [an engine](packages/
 [environments](packages/host/test/fixtures/environments.mjs) and [a tool](packages/host/test/fixtures/tools.mjs),
 loaded with `--component <path>`.
 
+A component of any kind can also be a package (or a folder laid out as one) whose `package.json` says what it is
+in a `kuraa` field: its id, its module for the host, and the contracts it was written for
+([decision 0196](docs/decisions/0196-components-from-elsewhere.md)). The host module's default export is a run
+component, a feature's host half (`defineFeature` from `@kuraa/feature-kit/host`), or a list of them. A component
+from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are single words. An example:
+[a feature in a package](packages/host/test/fixtures/acme-cloud/).
+
+```json
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "2.0" } }
+```
+
+A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
+colours (light and dark, `#rgb` or `#rrggbb`) and fonts (by name). It is checked to be only that, and legible,
+before it is offered; everyone using the host chooses their own in Settings › You › Theme, where anyone can also
+add a theme of their own from a file. An example: [Sepia](packages/host/test/fixtures/acme-sepia/theme.json).
+
+```json
+{ "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
 the password (the host prints the command):
 
@@ -1063,7 +1083,7 @@ apps say as they say it.
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
-| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0196](docs/decisions/0196-importing-from-obsidian.md)) |
+| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](docs/decisions/0197-importing-from-obsidian.md)) |
 | `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](docs/decisions/0177-reference-libraries.md), step 2) |
 | `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
 | `packages/editor-kit` | The contract for a format's editor module (types only) |

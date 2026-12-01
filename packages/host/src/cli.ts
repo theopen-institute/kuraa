@@ -34,7 +34,8 @@
 //                 [--auto-update-all]  and such a release at once
 //
 // Flags only, because they choose what code runs with your rights (0046, 0047):
-//   --component <path or package>...   more run components; @kuraa/run-components always loads
+//   --component <path or package>...   more components, of any kind: a package with a manifest (0196),
+//                                      or a run component's module; @kuraa/run-components always loads
 //   --allow-unsandboxed                an environment that is not sandboxed
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
 // A flag only, for now (0136: not yet a setting):

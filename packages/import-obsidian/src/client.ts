@@ -1,4 +1,4 @@
-// Obsidian import's page half (0196): a vault recognised among what is dropped
+// Obsidian import's page half (0197): a vault recognised among what is dropped
 // or chosen in Import's dialog, and what of it to send.
 import { contribute, defineClientFeature } from '@kuraa/feature-kit/client';
 import { SOURCES } from '@kuraa/import/contract';

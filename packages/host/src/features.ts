@@ -21,7 +21,7 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument } from '@kuraa/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
@@ -85,16 +85,21 @@ const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typ
  * taken, what requires what) is checked by checkFeatures.
  */
 const notFeature = { error: ' is not a Kuraa feature: it should be made with defineFeature().' };
-const idIs = { error: ' needs an id of lower-case letters, digits and dashes, starting with a letter.' };
+const idIs = { error: " needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud)." };
 const namesAre = { error: ': the names of files it writes are plain file names (no folders, not @ files).' };
 const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
 const roomNeeds = ': its room needs seed() and write().';
 const extensionIs = { error: ': its room\'s files need an extension (".json").' };
+const minorIs = { error: ': its apiMinor is a whole number from 0.' };
 const requiresIs = { error: ": what it requires is a list of other features' ids." };
 export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
-    error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${FEATURE_API_VERSION}.`,
+    error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
   }),
+  // A minor newer than this host's: written for what this host does not have yet (0196).
+  apiMinor: z.number(minorIs).int(minorIs).min(0, minorIs).refine((v) => v <= FEATURE_API_MINOR, {
+    error: (iss) => ` was written for version ${versionText(FEATURE_API_VERSION, Number(iss.input))} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: it needs a newer Kuraa.`,
+  }).optional(),
   id: z.string(idIs).regex(FEATURE_ID, idIs),
   names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
   label: z.string({ error: ' needs a label.' }).min(1, { error: ' needs a label.' }),

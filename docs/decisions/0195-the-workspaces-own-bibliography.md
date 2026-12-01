@@ -57,6 +57,11 @@ file when a request names one (`POST /api/references/cite { file }`), but the co
 **Where it is said.** The Library says *Cited as @key in the workspace's bibliography* (another file
 by its path); Settings › Components › Reference libraries says where what is cited goes.
 
+**Not shown as a file.** The sidebar leaves out `.kuraa/`, and so does Go to file, which lists what the
+sidebar does. Search leaves it out too (`searchable`): the bibliography, the codebook and the
+workspace's settings are the app's, as a folder's `.kuraa-order` is, and Search finds what is written
+in the documents, not in them.
+
 ### Workspaces that cited before this
 
 A `references.json` at the top **that is Kuraa's** (it has entries, and each says the library it came

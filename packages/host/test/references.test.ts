@@ -9,8 +9,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { Transform } from 'prosemirror-transform';
+import type { Node as PMNode } from 'prosemirror-model';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { defineRunComponent, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa/run-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa/library';
 import { fileSource } from '@kuraa/references-file';
 import { createPerson, personFile } from '../src/peers/person.js';
@@ -43,6 +47,27 @@ const LIBRARIES = [
   { id: 'lib/1', name: 'My Library', read: true, notes: true, write: true },
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
 ];
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean, what: string, ms = 15_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (cond()) return;
+    await sleep(25);
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+/** The document with `text` typed before `anchor`, as a client types it. */
+function insertAt(doc: PMNode, anchor: string, text: string): PMNode {
+  let pos = -1;
+  doc.descendants((node, p) => {
+    if (pos < 0 && node.isTextblock && node.textContent.includes(anchor)) pos = p + 1 + node.textContent.indexOf(anchor);
+    return pos < 0;
+  });
+  if (pos < 0) throw new Error(`anchor not found: ${anchor}`);
+  return new Transform(doc).insert(pos, pandocMarkdown.schema.text(text)).doc;
+}
 
 /** A reference source of the tests' own: one key, two libraries. */
 function testSource(): ReferenceSource {
@@ -136,8 +161,17 @@ describe('reference libraries on a host', () => {
     const { by, ...rest } = b as { by?: unknown };
     return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
   };
-  const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+  const start = async (o: { managePerson?: boolean; timings?: Partial<HostTimings> } = { managePerson: true }) => {
+    running = await startHost({ dir, timings: o.timings ?? FAST, managePerson: o.managePerson, features: [libraryFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-refs', references: [testSource()] })] } });
+  };
+  const clients: HeadlessClient[] = [];
+  /** A document opened in a room, as the app opens it: a client typing in it. */
+  const connect = async (path: string) => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent(path)}`)).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ANA, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    return c;
   };
   type Found = { label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[]; reason?: string };
   const search = async (q: string, file = '') => (await api(`/api/references/search?q=${q}${file ? `&file=${file}` : ''}`)).json() as Promise<Found>;
@@ -154,6 +188,7 @@ describe('reference libraries on a host', () => {
   });
 
   afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
     await api('/api/references/key?source=refs', { method: 'DELETE' }).catch(() => undefined);
     await running?.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
@@ -394,6 +429,73 @@ describe('reference libraries on a host', () => {
     expect(doc()).not.toMatch(/reference-note|zotero-note/);
     expect(doc()).not.toContain('linked-by');
     expect(await links()).toEqual([]);
+  }, 60_000);
+
+  it('merges a change in the note into what is being typed in the document’s open room, not into its last commit: nothing typed is lost', async () => {
+    // The room commits only when told: what is typed stays uncommitted for the test.
+    await start({ managePerson: true, timings: { ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 } });
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string }[] }).links;
+    const doc = () => readFileSync(join(dir, 'reading-notes.md'), 'utf8');
+    await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
+
+    // Typed in its room, not yet committed.
+    const room = await connect('reading-notes.md');
+    room.write(insertAt(room.read(), 'As argued', 'Typed first. '));
+    await until(() => doc().includes('Typed first. As argued'), 'what is typed on disk');
+    expect(git(dir, 'show', 'HEAD:reading-notes.md')).not.toContain('Typed first.');
+
+    // Changed in Zotero meanwhile: merged into the room's text, what is typed kept, and committed with it.
+    Object.assign(NOTE_NOW, { text: '# Reading notes\n\nAs argued [@okafor2020].\n\nAdded in Zotero.\n', version: 10 });
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    await until(() => room.read().textContent.includes('Added in Zotero.'), 'the note’s change in the room');
+    expect(room.read().textContent).toContain('Typed first. As argued');
+    expect(doc()).toContain('Typed first. As argued [@okafor2020].\n\nAdded in Zotero.\n');
+    expect(git(dir, 'show', 'HEAD:reading-notes.md')).toContain('Typed first. As argued [@okafor2020].\n\nAdded in Zotero.');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('From Refs: Reading notes');
+    // Nothing sent from the text last committed before it: it held nothing the note had not.
+    expect(NOTE_NOW.sent).toEqual([]);
+
+    // The next round: what was typed, committed now, sent; the note's change not merged in again.
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nTyped first. As argued [@okafor2020].\n\nAdded in Zotero.\n']);
+    expect(await links()).toEqual([expect.objectContaining({ state: 'in-step' })]);
+    expect(NOTE_NOW.sent).toHaveLength(1);
+    expect(doc().split('Added in Zotero.')).toHaveLength(2);
+  }, 60_000);
+
+  it('keeps one document in step with a note where a copy of it names the note too, and says so of the copy', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as { links: { path: string; state: string; why?: string[] }[] }).links;
+    await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
+    // Copied (in Finder, say), and changed there.
+    writeFileSync(join(dir, 'a-copy.md'), readFileSync(join(dir, 'reading-notes.md'), 'utf8').replace('As argued', 'In the copy, as argued'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A copy');
+    const both = await links();
+    expect(both).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' }),
+      expect.objectContaining({ path: 'a-copy.md', state: 'problem', why: [expect.stringMatching(/^reading-notes\.md is linked to the same note/)] }),
+    ]));
+    // Neither sent in turn into the note.
+    await links();
+    expect(NOTE_NOW.sent).toEqual([]);
+    // The copy unlinked: the document it is a copy of still kept in step.
+    expect((await post('/api/references/links/unlink', { path: 'a-copy.md', by: ANA })).status).toBe(200);
+    expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);
+  }, 60_000);
+
+  it('links a document being typed in to a note: what was typed committed first, in its history, before the note’s text is written over it', async () => {
+    await start({ managePerson: true, timings: { ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 } });
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const room = await connect('paper.md');
+    room.write(insertAt(room.read(), 'As shown', 'Typed first. '));
+    await until(() => readFileSync(join(dir, 'paper.md'), 'utf8').includes('Typed first.'), 'what is typed on disk');
+    expect((await post('/api/references/note/link-document', { id: NOTE, path: 'paper.md', by: ANA })).status).toBe(200);
+    expect(readFileSync(join(dir, 'paper.md'), 'utf8')).toContain('As argued [@okafor2020].');
+    expect(git(dir, 'show', 'HEAD~1:paper.md')).toContain('Typed first. As shown.');
+    expect(git(dir, 'log', '-2', '--format=%s')).toBe('Link paper.md to a note in Refs\nLink paper.md to a note in Refs');
   }, 60_000);
 
   it('edits a note in place: citations keyed without touching the workspace, sent from the version read at, merged, a conflict never sent, what is typed kept until taken', async () => {

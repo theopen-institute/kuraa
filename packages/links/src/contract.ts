@@ -1,11 +1,16 @@
 // Links between documents (docs/decisions/0182-links-between-documents.md): what
 // other components may rely on. A document's permanent id is a field of its
-// header (`document-id`); a link names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`),
-// and where the document is and what it is called are looked up, never written
-// into the link.
+// header (`kuraa-document-id`; `document-id` before 0203, still read); a link
+// names it (`<doc:k7f3q2>`, `[words](doc:k7f3q2)`), and where the document is
+// and what it is called are looked up, never written into the link.
 
-/** The header field a document's id is kept in. */
-export const ID_FIELD = 'document-id';
+import { fieldIn, writingFields } from '@kuraa/kernel';
+
+/** The header field a document's id is kept in (0203: one of Kuraa's own; `document-id` before, still read). */
+export const ID_FIELD = 'kuraa-document-id';
+
+/** The header fields giving a document this id: by the field's name now, its name before 0203 taken away. */
+export const idFields = (id: string): Record<string, string | null> => writingFields({ [ID_FIELD]: id });
 
 /** What a link's address begins with: a document by its id. */
 export const DOC_SCHEME = 'doc:';
@@ -29,7 +34,7 @@ export function newDocumentId(): string {
 
 /** The id a header's fields give a document, or null (none, or not one a link could name). */
 export function idInHeader(fields: Record<string, unknown> | null | undefined): string | null {
-  const v = fields?.[ID_FIELD];
+  const v = fieldIn(fields, ID_FIELD);
   const id = typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? String(v) : '';
   return DOCUMENT_ID.test(id) ? id : null;
 }

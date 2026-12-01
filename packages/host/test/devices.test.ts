@@ -394,9 +394,9 @@ describe('devices on a host', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ path: 'field-notebook.md' });
     // Who linked it by identity too where this computer has one (another test may have made it).
-    expect(doc().replace(/linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\ntablet-notebook: "nb-1"\nlinked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
+    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\nkuraa-tablet-notebook: "nb-1"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link Field Notebook from Tablet');
-    expect(await link()).toMatchObject({ field: 'tablet-notebook', source: 'Tablet', what: 'notebook', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
+    expect(await link()).toMatchObject({ field: 'kuraa-tablet-notebook', source: 'Tablet', what: 'notebook', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
     // Linked again: the document linked to it, not another; and the overview says which.
     expect(await (await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by })).json()).toEqual({ path: 'field-notebook.md', already: true });
     const overview = await (await api('/api/devices/overview')).json() as { devices: { notebooks: { id: string; linked: string | null }[] | null }[] };
@@ -410,7 +410,7 @@ describe('devices on a host', () => {
     // Changed on the tablet (a page written, another drawn, renamed): the body and the drawings made again, the header kept.
     Object.assign(NOTEBOOK, { version: 'v2', heading: 'Friday', drawings: 2, name: 'Field Notebook 2' });
     await sync();
-    expect(doc().replace(/linked-by-id: .*\n/, '')).toContain('title: "Field Notebook 2"\ntablet-notebook: "nb-1"\nlinked-by: "Ana Lima"\n');
+    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toContain('title: "Field Notebook 2"\nkuraa-tablet-notebook: "nb-1"\nkuraa-linked-by: "Ana Lima"\n');
     expect(doc()).toContain('# Friday\n');
     expect(doc()).toContain('![Handwriting](<field-notebook.md.files/page-2-1.svg>)');
     expect(existsSync(join(dir, 'field-notebook.md.files/page-2-1.svg'))).toBe(true);

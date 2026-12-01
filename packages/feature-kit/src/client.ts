@@ -72,13 +72,13 @@ export interface ClientFeature {
   openLink?(href: string, from: string | null, ctx: FeatureClientContext): boolean;
   /**
    * Header fields a past version restored keeps as the document has them now
-   * (0182: `document-id`, which links name the document by: a version from
+   * (0182: `kuraa-document-id`, which links name the document by: a version from
    * before it had one would take it away). A field the document does not have
    * now is restored as the version had it.
    */
   restoreKeeps?: string[];
   /**
-   * Header fields it keeps for itself (0182: `document-id`), not the writer's
+   * Header fields it keeps for itself (0182: `kuraa-document-id`), not the writer's
    * to fill in: not listed among a document's fields in Document settings
    * (its YAML shows them, as it shows all). Changing a field there leaves them
    * as they are.

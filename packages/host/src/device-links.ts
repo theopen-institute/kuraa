@@ -1,6 +1,7 @@
 // Documents linked to what was made on a device (decision 0191): a notebook in
 // the Kuraa folder of a reMarkable, brought in as a document whose header names
-// it (`<device>-notebook: <id>`, `remarkable-notebook`) and who linked it, and
+// it (`kuraa-<device>-notebook: <id>`, `kuraa-remarkable-notebook`; without
+// `kuraa-` before 0203) and who linked it, and
 // kept in step from the device, one way. A device takes no changes back to a
 // notebook (0181: a notebook's text written so the tablet accepts it is not
 // built), so the document is the notebook's: read only in Kuraa, its body and
@@ -8,7 +9,7 @@
 // device. The header is the document's alone, and stays. Unlinked, the document
 // is the workspace's own, as one brought in is.
 //
-// - Kept in step by the person who linked it (`linked-by`), on any of their
+// - Kept in step by the person who linked it (`kuraa-linked-by`), on any of their
 //   computers paired with the device: the document is made from the notebook
 //   whole, so nothing is merged, and no computer has to take it over. This
 //   computer keeps only the version last brought in (`devices/links/`, beside
@@ -20,6 +21,7 @@ import { basename, dirname, join } from 'node:path';
 import { mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { withHeaderFields } from '@kuraa/format-pandoc';
+import { fieldNames, kuraaField, writingFields } from '@kuraa/kernel';
 import type { Capture, Device } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { NotAllowed } from './errors.js';
@@ -29,8 +31,8 @@ import { bringIn, nameable, personDevices } from './devices.js';
 import type { PresenceUser } from '@kuraa/session/server';
 import { addLinkKind, byView, linkedBy, linkerFields, linkerOf, UNLINKED, whose, type Linker, type OutsideLinkView } from './outside-links.js';
 
-/** The header field naming a device's notebook a document is linked to. */
-export const notebookField = (device: string) => `${device}-notebook`;
+/** The header field naming a device's notebook a document is linked to (0203: Kuraa's own). */
+export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
 /** How often linked notebooks are looked at while the host runs (and a moment after the device says it changed). */
 export const NOTEBOOK_SYNC_MS = 120_000;
 
@@ -65,6 +67,8 @@ async function writeStore(host: Host, links: Record<string, Kept>): Promise<void
 
 interface Linked {
   path: string;
+  /** The header field naming the notebook, as the document has it (by its name now, or before 0203). */
+  field: string;
   device: Device;
   id: string;
   by: Linker | null;
@@ -72,9 +76,9 @@ interface Linked {
 
 /** The workspace's documents linked to a notebook of a device the host has. */
 export async function linkedNotebooks(host: Host): Promise<Linked[]> {
-  const byField = new Map([...host.devices.values()].map((d) => [notebookField(d.id), d]));
+  const byField = new Map([...host.devices.values()].flatMap((d) => fieldNames(notebookField(d.id)).map((f) => [f, d] as const)));
   if (!byField.size) return [];
-  return (await linkedBy(host, (f) => byField.has(f))).map((d) => ({ path: d.path, device: byField.get(d.field)!, id: d.value, by: linkerOf(d.fields) }));
+  return (await linkedBy(host, (f) => byField.has(f))).map((d) => ({ path: d.path, field: d.field, device: byField.get(d.field)!, id: d.value, by: linkerOf(d.fields) }));
 }
 
 type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
@@ -97,7 +101,7 @@ async function views(host: Host): Promise<OutsideLinkView[]> {
     const kept = !!store[`${d.device.id}:${d.id}`];
     const state: Status = other ? { state: 'elsewhere', why: othersNotebook(d.by!, d.device.label) } : s ?? { state: 'waiting' };
     return {
-      path: d.path, field: notebookField(d.device.id), source: d.device.label, what: 'notebook' as const, name: s?.name ?? null, both: false,
+      path: d.path, field: d.field, source: d.device.label, what: 'notebook' as const, name: s?.name ?? null, both: false,
       by: byView(me, d.by, kept), keptHere: !other && kept,
       state: state.state, ...(state.why ? { why: state.why } : {}), ...(s?.at ? { at: s.at } : {}),
     };
@@ -206,7 +210,7 @@ async function unlink(host: Host, path: string, by: PresenceUser | null): Promis
   if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
   await host.serial(async () => {
     await host.requireWritable();
-    if (!(await host.setHeader(path, { [notebookField(d.device.id)]: null, ...UNLINKED }))) return null;
+    if (!(await host.setHeader(path, { ...writingFields({ [notebookField(d.device.id)]: null }), ...UNLINKED }))) return null;
     return host.commitPaths([path], `Unlink ${path} from its notebook`, by && by.email ? [by] : []);
   });
   const store = await readStore(host);

@@ -1,13 +1,13 @@
 // What other panels do to the live document: put a past version in its place
 // (as an edit, so everyone sees it and it can be undone), and find a search
 // match in it. Free of Vue; the editor calls them on its ProseMirror view.
-import type { DocumentType } from '@kuraa/kernel';
+import { fieldIn, formerFieldName, writingFields, type DocumentType } from '@kuraa/kernel';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, TextSelection, type Transaction, type EditorState } from 'prosemirror-state';
 
 /**
  * A past version's text with some header fields as the document has them now
- * (0182: its `document-id`, which links to it name it by): what restoring it
+ * (0182: its `kuraa-document-id`, which links to it name it by): what restoring it
  * puts in place. Only a field the document has now, and the version had
  * otherwise or not at all; the version's text as it is where either header
  * cannot be read as fields, or the field cannot be written into it.
@@ -19,13 +19,18 @@ export function keepingFields(type: DocumentType, past: string, now: string, fie
   const had = header.read(past);
   if (!has || !had) return past;
   const kept: Record<string, unknown> = {};
+  // A field of Kuraa's is read by its name now or its name before 0203 (`fieldIn`), so the two are one field here.
+  const former = new Set(fields.map(formerFieldName));
   for (const f of fields) {
-    if (!(f in has) || has[f] === null || has[f] === undefined) continue;
-    if (JSON.stringify(has[f]) !== JSON.stringify(had[f])) kept[f] = has[f];
+    if (former.has(f) && fields.some((g) => formerFieldName(g) === f)) continue;
+    const value = fieldIn(has, f);
+    if (value === null || value === undefined) continue;
+    if (JSON.stringify(value) !== JSON.stringify(fieldIn(had, f))) kept[f] = value;
   }
   if (!Object.keys(kept).length) return past;
   try {
-    return header.write(past, kept);
+    // A field of Kuraa's kept by its name now, where the version had it by its name before 0203: by the name now alone.
+    return header.write(past, writingFields(kept));
   } catch {
     return past;
   }

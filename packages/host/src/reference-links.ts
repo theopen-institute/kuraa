@@ -1,5 +1,5 @@
 // Documents linked to notes in a reference library (decision 0177, step 3):
-// a Markdown document whose header names a note (`zotero-note: <address>`),
+// a Markdown document whose header names a note (`kuraa-zotero-note: <address>`),
 // kept in step with it both ways. The note's text is the document's: its first
 // heading the document's title (where it begins with one), the rest its body;
 // the header is the document's alone.
@@ -8,7 +8,7 @@
 //   note goes to a document and back unchanged (the source says why not); or a
 //   document linked to the note made from it (New note from this document).
 // - Kept in step by the person who linked it (0191: its header names them,
-//   `linked-by`), on the computer that keeps for the link the note's version and
+//   `kuraa-linked-by`), on the computer that keeps for the link the note's version and
 //   text last in step (`references/links/`, beside the person's key): every
 //   minute while the host runs, and when asked. Another person's Kuraa shows the
 //   link and leaves it alone; what they change in the document goes to the note
@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { z } from 'zod';
 import { countConflicts, pandocMarkdown, pandocTitle, withHeaderFields } from '@kuraa/format-pandoc';
-import { pathForTitle, relativeTarget } from '@kuraa/kernel';
+import { fieldNames, pathForTitle, relativeTarget, writingFields } from '@kuraa/kernel';
 import type { CslItem } from '@kuraa/run-kit';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
@@ -42,7 +42,7 @@ import { bibliographyPath, citedIn, findItem, personal, refs, textOf } from './r
 import { addLinkKind, byView, linkedBy, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker, type OutsideLinkView } from './outside-links.js';
 
 /** The header field naming the note a document is linked to. */
-export const LINK_FIELD = 'zotero-note';
+export const LINK_FIELD = 'kuraa-zotero-note';
 /** How often links are kept in step while the host runs. */
 export const LINK_SYNC_MS = 60_000;
 
@@ -82,7 +82,13 @@ function withBody(text: string, body: string, title: string | null): string {
 /** The note a document's header names, if it names one. */
 function linkOf(text: string): string | null {
   const m = HEADER.exec(text);
-  return m ? new RegExp(`^${LINK_FIELD}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1] ?? null : null;
+  if (!m) return null;
+  // By its name now, else by its name before 0203.
+  for (const name of fieldNames(LINK_FIELD)) {
+    const note = new RegExp(`^${name}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1];
+    if (note) return note;
+  }
+  return null;
 }
 
 /** Who the document's header says linked it, if it says. */
@@ -153,7 +159,7 @@ function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
 
 /** The workspace's documents linked to notes: each one's path, the note it names, and who linked it. */
 async function linkedDocs(host: Host): Promise<{ path: string; note: string; by: Linker | null }[]> {
-  return (await linkedBy(host, (f) => f === LINK_FIELD)).map((d) => ({ path: d.path, note: d.value, by: linkerOf(d.fields) }));
+  return (await linkedBy(host, (f) => fieldNames(LINK_FIELD).includes(f))).map((d) => ({ path: d.path, note: d.value, by: linkerOf(d.fields) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -431,7 +437,7 @@ async function unlinkNote(host: Host, path: string, by: ReturnType<typeof person
   if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
   await host.serial(async () => {
     await host.requireWritable();
-    if (!(await host.setHeader(path, { [LINK_FIELD]: null, ...UNLINKED }))) return null;
+    if (!(await host.setHeader(path, { ...writingFields({ [LINK_FIELD]: null }), ...UNLINKED }))) return null;
     return host.commitPaths([path], `Unlink ${path} from its note`, by && by.email ? [by] : []);
   });
   const store = await readStore(host);
@@ -723,7 +729,7 @@ export const noteEditingRoutes: Route[] = [
     const me = await host.personId();
     await host.serial(async () => {
       await host.requireWritable();
-      await host.changeText(path, (t) => withHeaderFields(withBody(t, text, title), { [LINK_FIELD]: b.id, ...UNLINKED, ...linkerFields(me, by) }));
+      await host.changeText(path, (t) => withHeaderFields(withBody(t, text, title), { ...writingFields({ [LINK_FIELD]: b.id }), ...UNLINKED, ...linkerFields(me, by) }));
       return host.commitPaths([path], `Link ${path} to a note in ${l.source.label}`, who ? [{ ...who, color: '' }] : []);
     });
     await keepLink(host, b.id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}) });

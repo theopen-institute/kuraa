@@ -1,5 +1,7 @@
 # 0182 · Links between documents
 
+*Since [0203](0203-metadata-across-formats-and-kuraas-own-fields.md):* the id is `kuraa-document-id`, one of Kuraa's own fields; `document-id`, as below, is still read where a header has no `kuraa-document-id`, and is replaced whenever the id is written.
+
 **Status: built** (the format; the component's lookup, drawing and following; ids given as documents
 are made, when linked to where they have none, and to a copy; `[[`, Link to document… and a document
 dropped with ⌥; links to a heading, a reworded one followed; Linked from; Compile, Preview and R

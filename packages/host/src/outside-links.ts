@@ -3,15 +3,17 @@
 // and it reaches the workspace's git in two ways only, each a person's choice. A
 // copy (a citation's entry, a note opened in the workspace, a notebook brought
 // in, a mark kept) is the workspace's own from then on. A link is a document
-// whose header names what it is linked to (`zotero-note`, `remarkable-notebook`)
-// and who linked it (`linked-by`, `linked-by-id`), kept in step with its source
-// by that person's Kuraa alone: both ways where the source takes changes (a
+// whose header names what it is linked to (`kuraa-zotero-note`,
+// `kuraa-remarkable-notebook`) and who linked it (`kuraa-linked-by`,
+// `kuraa-linked-by-id`; each without `kuraa-` before 0203), kept in step with
+// its source by that person's Kuraa alone: both ways where the source takes changes (a
 // Zotero note), from there only where it cannot (a notebook, read only here).
 //
 // Each kind of link is kept by its own code (reference-links.ts, device-links.ts).
 // This is what they share: who linked a document, and one list of every link,
 // for the banner above a linked document.
 import { stat } from 'node:fs/promises';
+import { fieldIn, KURAA_FIELD_PREFIX, writingFields } from '@kuraa/kernel';
 import { readWorkspaceFile } from '@kuraa/run-kit';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
@@ -19,9 +21,9 @@ import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 
-/** The header fields naming who linked a document: their name, and their identity's ID where they have one. */
-export const LINKED_BY = 'linked-by';
-export const LINKED_BY_ID = 'linked-by-id';
+/** The header fields naming who linked a document: their name, and their identity's ID where they have one (0203: Kuraa's own). */
+export const LINKED_BY = 'kuraa-linked-by';
+export const LINKED_BY_ID = 'kuraa-linked-by-id';
 
 /** Who linked a document, as its header says. */
 export interface Linker {
@@ -67,9 +69,9 @@ export interface LinkKind {
 
 /** Who a header says linked its document, if it says. */
 export function linkerOf(fields: Record<string, unknown> | null): Linker | null {
-  const name = fields?.[LINKED_BY];
+  const name = fieldIn(fields, LINKED_BY);
   if (typeof name !== 'string' || !name.trim()) return null;
-  const id = fields?.[LINKED_BY_ID];
+  const id = fieldIn(fields, LINKED_BY_ID);
   return { name: name.trim(), id: typeof id === 'string' && id.trim() ? id.trim() : null };
 }
 
@@ -80,8 +82,8 @@ export function linkerFields(me: string | null, by: { name: string } | null | un
   return { ...(name ? { [LINKED_BY]: name } : {}), ...(id ? { [LINKED_BY_ID]: id } : {}) };
 }
 
-/** The fields taken away with a link. */
-export const UNLINKED = { [LINKED_BY]: null, [LINKED_BY_ID]: null };
+/** The fields taken away with a link (by their names now and before 0203). */
+export const UNLINKED = writingFields({ [LINKED_BY]: null, [LINKED_BY_ID]: null });
 
 /**
  * Whose a link is, to this host: `you` where its header names this host's person (`me`), `other` where it names someone else
@@ -125,7 +127,9 @@ export async function linkedBy(host: Host, fields: (name: string) => boolean): P
       headers.set(key, (have = { stamp, fields: fieldsRead }));
     }
     if (!have.fields) continue;
-    for (const [field, value] of Object.entries(have.fields)) {
+    // A field by its name now before one by its name before 0203.
+    const entries = Object.entries(have.fields).sort(([a], [b]) => Number(b.startsWith(KURAA_FIELD_PREFIX)) - Number(a.startsWith(KURAA_FIELD_PREFIX)));
+    for (const [field, value] of entries) {
       if (!fields(field) || typeof value !== 'string' || !value.trim()) continue;
       out.push({ path, field, value: value.trim(), fields: have.fields });
       break;

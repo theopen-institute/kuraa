@@ -11,7 +11,7 @@
 // is known before any text is made. Texts are converted by the host's pandoc
 // a batch of pages at a time, each page apart where a batch cannot be.
 import { stringify } from 'yaml';
-import { slugify } from '@kuraa/kernel';
+import { fieldNames, KURAA_FIELD_PREFIX, kuraaField, slugify } from '@kuraa/kernel';
 import { ID_FIELD, docHref, newDocumentId } from '@kuraa/links/contract';
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
@@ -25,15 +25,18 @@ const BATCH_PAGES = 250;
 /** The kinds of a set's columns (0142). */
 export type ColumnType = 'checkbox' | 'number' | 'date' | 'select' | 'tags' | 'text';
 
-/** Header fields a property may not be written as: the document's own, and fields other parts of Kuraa read. */
-const RESERVED = new Set(['title', 'body', ID_FIELD, 'bibliography', 'references', 'lang', 'zotero-note', 'synopsis', 'label', 'keywords']);
+/**
+ * Header fields a property may not be written as: the document's own, and fields other parts of Kuraa read (its own,
+ * 0203, by their names before too; and any beginning `kuraa-`).
+ */
+const RESERVED = new Set(['title', 'body', 'bibliography', 'references', 'lang', 'synopsis', 'label', 'keywords', ...['document-id', 'zotero-note', 'linked-by', 'linked-by-id'].flatMap((f) => fieldNames(kuraaField(f)))]);
 
 /** A header field for a property's name (`Due date` → `due-date`), unique among `used`. */
 export function keyFor(name: string, used: Set<string>): string {
   // (slugify calls a name with no letters `untitled`: here, a property.)
   const slug = slugify(name);
   let base = (slug === 'untitled' && !/untitled/i.test(name) ? '' : slug).replace(/[^a-z0-9_-]/g, '').replace(/^-+/, '').slice(0, 50) || 'property';
-  if (RESERVED.has(base)) base = `notion-${base}`;
+  if (RESERVED.has(base) || base.startsWith(KURAA_FIELD_PREFIX)) base = `notion-${base}`;
   let key = base;
   for (let n = 2; used.has(key); n++) key = `${base}-${n}`;
   used.add(key);

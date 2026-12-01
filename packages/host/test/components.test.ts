@@ -186,13 +186,13 @@ describe('formats', () => {
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
     expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'text']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string; on: boolean }[]; environments: unknown[] };
-    expect(p.formats.map((f) => [f.id, f.on])).toEqual([['pandoc-markdown', true], ['rmarkdown', false], ['text', true], ['pdf', false]]);
+    expect(p.formats.map((f) => [f.id, f.on])).toEqual([['pandoc-markdown', true], ['rmarkdown', false], ['text', true], ['pdf', false], ['image', false]]);
     expect(p.environments).toEqual([]); // no run components loaded
     // Nothing about the host changes from the app.
     for (const method of ['PUT', 'POST', 'PATCH']) {
       expect((await api('/api/components', { method, body: JSON.stringify({ formats: { rmarkdown: true } }) })).status).toBe(404);
     }
-    await expect(startHost({ dir, port: 0, formats: ['asciidoc'] })).rejects.toThrow('Unknown format "asciidoc". Known: pandoc-markdown, rmarkdown, text, pdf.');
+    await expect(startHost({ dir, port: 0, formats: ['asciidoc'] })).rejects.toThrow('Unknown format "asciidoc". Known: pandoc-markdown, rmarkdown, text, pdf, image.');
   });
 
   /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */
@@ -212,7 +212,7 @@ describe('formats', () => {
     // Its type, and nothing of a document's: no title, and not refused for not being UTF-8.
     expect(tree.files.find((f) => f.path === 'sources/smith-2020.pdf')).toEqual({ path: 'sources/smith-2020.pdf', type: 'pdf' });
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string; label: string; version: number }[] };
-    expect(ws.types.at(-1)).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
+    expect(ws.types.find((t) => t.id === 'pdf')).toEqual({ id: 'pdf', label: 'PDF', version: 1 });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string; on: boolean; extensions: string[] }[] };
     // Listed among the formats, and no new file is made of it.
     expect(p.formats.find((f) => f.id === 'pdf')).toMatchObject({ on: true, extensions: [] });

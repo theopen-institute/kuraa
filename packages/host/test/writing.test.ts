@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { startHost, type RunningHost } from '../src/index.js';
-import { safeImageName, sniffImage } from '../src/writing.js';
+import { folderImageName, safeImageName, sniffImage } from '../src/writing.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
 /** The PNG with a chunk added after its header. */
@@ -105,6 +105,45 @@ describe('writing: images and files', () => {
     expect(await cut.text()).toContain('damaged');
   });
 
+  it('keeps an image in a folder as a file of its own (0200): cleaned, named as it came, listed as an image', async () => {
+    const add = (folder: string, name: string, body: Buffer) => call(`/api/folder-images?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(body) });
+    const signed = withChunk('tEXt', 'Author\0Ada Lovelace');
+    const first = await add('chapters', 'Bay at dusk.PNG', signed);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toEqual({ path: 'chapters/Bay at dusk.png', size: PNG.length, removed: ['author'], existed: false });
+    expect(readFileSync(join(dir, 'chapters/Bay at dusk.png')).equals(PNG)).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toContain('Add image chapters/Bay at dusk.png');
+    expect(git(dir, 'log', '-1', '--format=%b')).toContain('Co-authored-by: Ada <ada@example.org>');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+
+    // The same picture again is kept once; another under that name is numbered as it is named.
+    const again = await add('chapters', 'Bay at dusk.png', PNG);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ path: 'chapters/Bay at dusk.png', existed: true });
+    const png2 = withChunk('pHYs', '\0\0\x0b\x13\0\0\x0b\x13\x01');
+    expect(await (await add('chapters', 'Bay at dusk.png', png2)).json()).toMatchObject({ path: 'chapters/Bay at dusk 2.png' });
+    // At the top, and into a folder not there yet; a name no computer can keep made safe.
+    expect(await (await add('', 'logo.svg', SVG)).json()).toMatchObject({ path: 'logo.svg' });
+    expect(await (await add('figures/new', 'con.png', PNG)).json()).toMatchObject({ path: 'figures/new/image-con.png' });
+
+    // Listed as images, shown as they are (0198, 0200): never read as text, with no title.
+    const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null; of?: string }[] };
+    expect(tree.files.find((f) => f.path === 'chapters/Bay at dusk.png')).toEqual({ path: 'chapters/Bay at dusk.png', type: 'image' });
+    // An SVG is text too: Text, a document type, opens it as its code, and a document type wins.
+    expect(tree.files.find((f) => f.path === 'logo.svg')).toEqual({ path: 'logo.svg', type: 'text' });
+
+    // Not an image, or outside the workspace: refused, nothing made.
+    expect((await add('chapters', 'x.png', Buffer.from('<html><script>alert(1)</script>'))).status).toBe(415);
+    expect((await add('../elsewhere', 'x.png', PNG)).status).toBe(400);
+    expect((await add('.git', 'x.png', PNG)).status).toBe(400);
+  });
+
+  it('lists a document\'s own image as an image of that document (0109, 0200)', async () => {
+    await call('/api/images?doc=chapters/one.md&name=plot.png', { method: 'POST', body: new Uint8Array(PNG) });
+    const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null; of?: string }[] };
+    expect(tree.files.find((f) => f.path === 'chapters/one.md.files/plot.png')).toMatchObject({ type: 'image', of: 'chapters/one.md' });
+  });
+
   it('says how much the workspace\'s history takes', async () => {
     const res = await call('/api/storage');
     expect(res.status).toBe(200);
@@ -137,6 +176,12 @@ describe('image names and types', () => {
     expect(safeImageName('Café Plot #2.jpeg', 'jpg')).toBe('cafe-plot-2.jpg');
     expect(safeImageName('…', 'png')).toBe('image.png');
     expect(safeImageName('con.png', 'png')).toBe('image-con.png');
+    // In a folder (0200): the name it came with, where every computer can keep it.
+    expect(folderImageName('Bay at dusk.JPEG', 'jpg')).toBe('Bay at dusk.jpg');
+    expect(folderImageName('  Bay   at dusk .png', 'png')).toBe('Bay at dusk.png');
+    expect(folderImageName('a:b?.png', 'png')).toBe('a-b.png');
+    expect(folderImageName('.hidden.png', 'png')).toBe('hidden.png');
+    expect(folderImageName('.png', 'png')).toBe('image.png');
     expect(sniffImage(PNG)).toBe('png');
     expect(sniffImage(SVG)).toBe('svg');
     expect(sniffImage(Buffer.from('GIF89a....'))).toBe('gif');

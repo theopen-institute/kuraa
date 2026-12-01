@@ -297,7 +297,8 @@ function menuItems(path: string, plus = false): ContextItem[] {
         { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
-        ...(file?.type ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
+        // A document's settings (its header); a file shown as it is (a PDF, an image: 0198, 0200) has none.
+        ...(file?.type && props.registry.get(file.type) ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
         ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
       ],
     ];

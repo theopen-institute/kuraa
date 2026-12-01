@@ -30,6 +30,11 @@ export interface EditorUi {
    */
   chooseImages?(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
   /**
+   * Open a file of the workspace, by its path, where the app opens a file clicked in its list (0200: an image the
+   * document shows, opened to be seen whole and zoomed). Absent where there is nowhere to open it.
+   */
+  openFile?(path: string): void;
+  /**
    * The spell checker, where the page can ask it (the desktop app's): for a
    * menu of the format's own, which takes the place of the one with spelling
    * suggestions (a table's). Absent in a browser, which does not say.

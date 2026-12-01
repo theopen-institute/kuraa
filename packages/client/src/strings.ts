@@ -406,6 +406,11 @@ export const S = {
     exists: (p: string) => `${p} already exists.`,
   },
 
+  addFiles: {
+    notImages: (names: string[]) => `Only images are added by dropping them here, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    failed: (name: string, why: string) => `${name} was not added: ${why}`,
+  },
+
   images: {
     title: (n: number) => (n === 1 ? 'Add an image' : `Add ${n} images`),
     add: (n: number) => (n === 1 ? 'Add image' : `Add ${n} images`),
@@ -438,6 +443,8 @@ export const S = {
     history: (bytes: string) => `Its history is ${bytes} on this computer now.`,
     forGood: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is taken out of the document later.',
     large: 'That is large for a document: a smaller size is usually plenty.',
+    largeFile: 'That is large: unless it is to be seen at its full size, a smaller size is usually plenty.',
+    forGoodFiles: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is deleted later.',
     sizes: (before: string, after: string) => `${before} → ${after}`,
     /** A number of bytes, as people read them. */
     bytes: (n: number): string => {

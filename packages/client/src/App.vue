@@ -9,6 +9,7 @@ import { browserStorage, type EmbeddedEditor as EmbeddedEditorHandle, type OpenI
 import { isShownType, TypeRegistry, workspacePath, type ShownType } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
+import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
@@ -491,6 +492,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
+  addFiles: (folder, dropped) => addFiles(folder, dropped),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
@@ -1296,6 +1298,39 @@ function openDocumentSettings(next: string) {
 // moved row then working from that), and the move's own refresh follows it.
 let treeAsked = 0;
 let treeShown = 0;
+
+/** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
+const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
+/**
+ * Files dropped on the file list from the computer (0200): the images asked about as images pasted into a document
+ * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
+ * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
+ * not an image is said, and left: Import brings in documents.
+ */
+async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
+  const images = dropped.filter(isImageFile);
+  const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
+  if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
+  if (!images.length) return [];
+  const asked = api.value;
+  const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
+  if (!chosen?.length || asked !== api.value) return [];
+  const added: string[] = [];
+  const failed: string[] = [];
+  for (const im of chosen) {
+    try {
+      added.push((await asked.addFolderImage(folder, im.name, im.file, person())).path);
+    } catch (e) {
+      failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
+    }
+  }
+  if (asked !== api.value) return added;
+  if (added.length) await refreshTree();
+  if (added[0]) select(added[0]);
+  if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
+  return added;
+}
+
 /** The panes as kept from before (0178), until the file list has said whether their files are still there. */
 let restored = false;
 async function refreshTree(selectPath?: string | null) {
@@ -1657,7 +1692,8 @@ const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path ==
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
 /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
 const shownAt = (p: string | null): ShownType | undefined => {
-  const id = fileAt(p)?.type;
+  // A document's own image too (0109, 0200), opened from the document: not in the list, but the host's.
+  const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
   return id ? shownTypes.value.find((t) => t.id === id) : undefined;
 };
 /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
@@ -2248,6 +2284,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                     @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
                     @carry-taken="carriedEdits = null"
                     @open-link="(href) => openLink(href, v.path)"
+                    @open-file="(p) => navApp.open(p)"
                     @tools-changed="toolsKey++"
                     @committed="historyKey++"
                     @outside-conflict="(s) => outsideConflict(s, v.id)"

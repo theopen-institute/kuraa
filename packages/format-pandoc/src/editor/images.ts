@@ -119,6 +119,13 @@ class ImageView implements NodeView {
     this.img.draggable = false;
     this.dom.append(this.img);
     this.img.addEventListener('error', () => this.missing());
+    // ⌘-click (Ctrl-click elsewhere), as a link is opened: its file, in a tab (0200).
+    this.img.addEventListener('click', (e) => {
+      if (e.button !== 0 || !(e.metaKey || e.ctrlKey) || !this.workspaceFile()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.openFile();
+    });
     this.dom.addEventListener('dblclick', (e) => {
       if (this.controls.some((c) => c.contains(e.target as Node))) return;
       e.preventDefault();
@@ -216,6 +223,20 @@ class ImageView implements NodeView {
       button('Own size', 'Show it at its own size again', 'image-own-size', () => this.setAttrs(withAttr(withAttr(raw, 'width', null), 'height', null)));
     }
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
+    // Its file, seen whole and zoomed (0200), where it is one of the workspace's.
+    if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());
+  }
+
+  /** Its file's path in the workspace, where the app can open it there. */
+  private workspaceFile(): string | null {
+    if (!this.ctx.ui.openFile) return null;
+    const source = imageSource(this.ctx.path, String(this.node.attrs.src));
+    return source.kind === 'workspace' ? source.path : null;
+  }
+
+  private openFile() {
+    const p = this.workspaceFile();
+    if (p) this.ctx.ui.openFile!(p);
   }
 
   /** A handle dragged: wider or narrower, both sides moving when it is centred; written when let go. */
@@ -287,7 +308,7 @@ class ImageView implements NodeView {
   private render() {
     const { src, alt, title } = this.node.attrs as { src: string; alt: string; title: string | null };
     this.img.alt = alt;
-    this.dom.title = [title, src, 'Double-click to describe it'].filter(Boolean).join('\n');
+    this.dom.title = [title, src, 'Double-click to describe it', this.workspaceFile() ? '⌘-click to open it' : null].filter(Boolean).join('\n');
     if (!this.badge) this.layout();
     if (src === this.shown) return;
     this.shown = src;

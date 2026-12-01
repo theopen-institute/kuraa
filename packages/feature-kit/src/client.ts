@@ -350,6 +350,13 @@ export interface NavigationContext extends FeatureClientContext {
   newFile(folder?: string): Promise<string | null>;
   /** A new folder, its name asked for, in a folder (none: the top level). */
   newFolder(parent?: string): void;
+  /**
+   * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
+   * their own (0200): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
+   * Their paths once added (none: cancelled, or none could be). @since 2.2
+   */
+  addFiles(folder: string, files: File[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */

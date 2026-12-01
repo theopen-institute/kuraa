@@ -186,7 +186,7 @@ export interface ShownType {
   priority?: number;
   /** By the file's name alone: its bytes are not read to decide. */
   match(path: string): boolean;
-  /** The media type its files are: 'application/pdf'. */
+  /** The media type its files are: 'application/pdf'; or a family of them, where its files are of several kinds: 'image/*'. */
   mediaType: string;
   /** The small icon a file of this type is shown with (in the sidebar). */
   icon?(path: string): FileIcon | undefined;

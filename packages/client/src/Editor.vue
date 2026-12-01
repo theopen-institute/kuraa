@@ -100,6 +100,8 @@ const emit = defineEmits<{
   carryTaken: [];
   /** A link ⌘-clicked: its address as written (a web address, or a path relative to this file). */
   openLink: [href: string];
+  /** A file of the workspace to open, by its path (0200: an image the document shows). */
+  openFile: [path: string];
   /** A tool (TeX) is being downloaded, changed or removed: whoever shows tools asks again. */
   toolsChanged: [];
   /** It went to the first conflict, as asked. */
@@ -511,7 +513,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
     const references = workspaceReferences(api, () => user.value);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage) });
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // Features (0082): each given the room's state for it, where the room was started with it (else nothing it does here would be kept).
     const stops: (() => void)[] = [];

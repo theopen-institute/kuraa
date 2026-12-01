@@ -94,4 +94,4 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
 - **Annotations on a PDF.** Comments (0082) name places by a document's text. A PDF's would name a page and a
   place on it, and devices' marks (0181) already have that shape. Left for a decision of its own.
 - **Searching a PDF's text**, which pdf.js could read, and the file's own versions in History.
-- **Other shown types**: images, and EPUBs, would fit the same contract.
+- **Other shown types**: images (since [0200](0200-images-a-format-shown-as-they-are.md)), and EPUBs, would fit the same contract.

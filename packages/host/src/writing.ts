@@ -12,7 +12,7 @@
 // symbolic link, and never in .git (host.resolvePath).
 import type { IncomingMessage } from 'node:http';
 import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { Host } from './host.js';
@@ -103,13 +103,7 @@ export interface AddedImage {
  * and they are read by whoever reads it: in its space, where it is in one.
  */
 export async function addImage(host: Host, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
-  if (!given.length) throw new HttpError(400, 'The image is empty.');
-  if (!sniffImage(given)) throw new HttpError(415, 'Only PNG, JPEG, GIF, WebP and SVG images can be added.');
-  const clean = cleanImage(given);
-  if (!clean) throw new HttpError(415, 'The image could not be read: its file may be damaged.');
-  const ext = clean.type;
-  const bytes = Buffer.from(clean.bytes.buffer, clean.bytes.byteOffset, clean.bytes.byteLength);
-  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+  const { bytes, ext, removed } = cleaned(given);
   const docPath = host.relPath(doc);
   if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You may not change ${docPath}, so you cannot add to its files.`);
   const folder = filesFolderOf(docPath);
@@ -143,8 +137,77 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
     }
     // As the document writes it: relative to its folder (spaces and the like made safe).
     const src = encodeURI(relativeTarget(docPath, path));
-    return { path, src, size: bytes.length, removed: clean.removed };
+    return { path, src, size: bytes.length, removed };
   });
+}
+
+/** An image checked and cleaned (0108): its bytes as kept and their kind, and what was removed; or refused, with why. */
+function cleaned(given: Buffer): { bytes: Buffer; ext: string; removed: ImageDetail[] } {
+  if (!given.length) throw new HttpError(400, 'The image is empty.');
+  if (!sniffImage(given)) throw new HttpError(415, 'Only PNG, JPEG, GIF, WebP and SVG images can be added.');
+  const clean = cleanImage(given);
+  if (!clean) throw new HttpError(415, 'The image could not be read: its file may be damaged.');
+  const bytes = Buffer.from(clean.bytes.buffer, clean.bytes.byteOffset, clean.bytes.byteLength);
+  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+  return { bytes, ext: clean.type, removed: clean.removed };
+}
+
+/** An image added to a folder as a file of its own: where it is, how large it is as kept, what was removed, and whether it was there already. */
+export interface AddedFile {
+  path: string;
+  size: number;
+  removed: ImageDetail[];
+  /** The same image was in the folder already under this name: nothing was added. */
+  existed: boolean;
+}
+
+/**
+ * The name an image added to a folder is kept under (0200), its extension its kind's: the name it came with where it
+ * is a name every computer the workspace goes to can keep (`Bay at dusk.jpg`), else a safe one (`bay-at-dusk.jpg`).
+ */
+export function folderImageName(name: string, ext: string): string {
+  const stem = name.replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+  const kept = `${stem}.${ext}`;
+  return stem && !stem.startsWith('.') && !unportablePath(kept) ? kept : safeImageName(name, ext);
+}
+
+/**
+ * Keep an image in a folder of the workspace ('' for the top) as a file of its own (0200: an image shown as it
+ * is): cleaned as one added to a document is (0108), under a name not yet taken in the folder; the same image there
+ * already under that name, it is kept once. Made as any new file is (`createFiles`): only where this person may
+ * add files, into the space a file made there goes to, the other pages told.
+ */
+export async function addImageToFolder(host: Host, folder: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedFile> {
+  const { bytes, ext, removed } = cleaned(given);
+  const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
+  const base = folderImageName(name, ext);
+  const stem = base.slice(0, -(ext.length + 1));
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  // `Bay at dusk 2.jpg`, `bay-at-dusk-2.jpg`: numbered as it is named.
+  const join = stem.includes(' ') ? ' ' : '-';
+  for (let n = 1; n < 1000; n++) {
+    const path = `${dir ? `${dir}/` : ''}${n === 1 ? stem : `${stem}${join}${n}`}.${ext}`;
+    // resolvePath refuses the folder or file if it is (or goes through) a link.
+    const abs = host.resolvePath(path);
+    let existing: Buffer | null = null;
+    try {
+      existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
+    } catch { /* free */ }
+    if (existing !== null) {
+      // The same image already there: kept once.
+      if (createHash('sha256').update(existing).digest('hex') === hash) return { path, size: bytes.length, removed, existed: true };
+      continue;
+    }
+    try {
+      await host.createFiles([{ path, bytes }], { message: `Add image ${path}`, by: by ?? null });
+    } catch (e) {
+      // Taken meanwhile (another page added one there): the next name.
+      if (e instanceof HttpError && e.status === 409 && existsSync(abs)) continue;
+      throw e;
+    }
+    return { path, size: bytes.length, removed, existed: false };
+  }
+  throw new HttpError(409, `Too many images named ${base} in ${dir || 'the top of the workspace'}.`);
 }
 
 /**
@@ -160,6 +223,8 @@ export async function historySize(host: Host): Promise<number> {
 
 /** An image added: the document it is for, its name, and who added it (a name, an email), if said. */
 const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
+/** An image added to a folder (0200): the folder ('' for the top), its name, and who added it, if said. */
+const FolderImageQuery = z.object({ folder: z.string().catch(''), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
 
 export const writingRoutes: Route[] = [
   {
@@ -188,6 +253,17 @@ export const writingRoutes: Route[] = [
       const { doc, name, by, email } = query(ImageQuery, c.q);
       const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
       send(c, 201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
+    },
+  },
+  {
+    // An image added to a folder as a file of its own (0200): dropped on the file list.
+    method: 'POST',
+    path: '/api/folder-images',
+    handle: async (c) => {
+      const { folder, name, by, email } = query(FolderImageQuery, c.q);
+      const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
+      const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
+      send(c, added.existed ? 200 : 201, added);
     },
   },
   {

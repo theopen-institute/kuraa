@@ -15,6 +15,8 @@ const props = defineProps<{
   images: ImageToAdd[];
   /** How large the workspace's history is now, in bytes; null if not known. */
   storage?: () => Promise<number | null>;
+  /** Each given a description (alt text), kept by the document they go into; not for files of their own (0200). */
+  described?: boolean;
 }>();
 const emit = defineEmits<{ done: [images: ImageToAdd[] | null] }>();
 
@@ -95,7 +97,7 @@ onMounted(() => firstAlt.value?.[0]?.focus());
                 </select>
               </label>
               <p v-else-if="c.asIs" class="add-image-note">{{ S.images.keptAsIs }}</p>
-              <label class="field">
+              <label v-if="described !== false" class="field">
                 <span>{{ S.images.alt }}</span>
                 <input ref="alt" v-model="c.alt" name="alt" spellcheck="true" data-testid="add-image-alt">
               </label>
@@ -117,8 +119,8 @@ onMounted(() => firstAlt.value?.[0]?.focus());
           <span class="add-images-bar-now" :style="{ width: `${bar.now}%` }" />
           <span class="add-images-bar-added" :style="{ width: `${bar.added}%` }" />
         </div>
-        <p v-if="large" class="add-images-large" data-testid="add-images-large">{{ S.images.large }}</p>
-        <p class="add-image-note">{{ S.images.forGood }}</p>
+        <p v-if="large" class="add-images-large" data-testid="add-images-large">{{ described === false ? S.images.largeFile : S.images.large }}</p>
+        <p class="add-image-note">{{ described === false ? S.images.forGoodFiles : S.images.forGood }}</p>
       </div>
       <div class="modal-actions">
         <button type="button" @click="emit('done', null)">{{ S.common.cancel }}</button>

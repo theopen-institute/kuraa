@@ -2,7 +2,7 @@
 import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -13,7 +13,7 @@ import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, type Converte
 import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { renameOver, unportablePath } from './files.js';
+import { keepMode, readNoFollow, renameOver, unportablePath } from './files.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -1340,12 +1340,17 @@ export class Host {
   // -------------------------------------------------------------------------
   // Flush and commit
 
-  /** Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. */
-  private async writeAtomic(abs: string, text: string | Buffer): Promise<void> {
+  /**
+   * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
+   * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
+   * as a commit has it (`executable`: a space's file brought in).
+   */
+  private async writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
     const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
     try {
       const fh = await open(tmp, 'wx');
       try {
+        await keepMode(fh, abs, o.executable);
         await fh.writeFile(text);
         await fh.sync();
       } finally {
@@ -2936,7 +2941,7 @@ export class Host {
         const abs = this.resolvePath(c.path);
         if (c.blob) {
           await mkdir(dirname(abs), { recursive: true });
-          await this.writeAtomic(abs, (await this.git.run(['cat-file', 'blob', c.blob])).bytes);
+          await this.writeAtomic(abs, (await this.git.run(['cat-file', 'blob', c.blob])).bytes, { executable: c.executable });
         } else {
           await rm(abs, { force: true });
         }
@@ -2970,13 +2975,13 @@ export class Host {
       if (!branch) throw new Error('No branch is checked out');
       const from = this.spaces.spaceOf(path);
       if (from === target) return;
-      const abs = this.resolvePath(path);
-      const bytes = await readFile(abs);
+      // A plain file: into the space as the working tree has it (its mode too), never through a link (spaces.ts).
+      if (!(await lstat(this.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
       const policy = await this.policyTrailer();
       const message = (what: string) => withTrailers(what, [], policy);
       if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.signRaw(raw));
       else await this.commitRemoval(path, message(`Move ${path} to a narrower audience`));
-      if (target) await this.spaces.commit(target, branch, [{ path, content: bytes }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
+      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
       await this.spaces.refresh(branch);
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();
@@ -3809,16 +3814,6 @@ export function describeOutcome(outcome: MergeOutcome): string {
   if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
   if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
   return kept;
-}
-
-/** A file's bytes, refusing a symbolic link as its last part (where the system can tell). */
-async function readNoFollow(abs: string): Promise<Buffer> {
-  const fh = await open(abs, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
-  try {
-    return await fh.readFile();
-  } finally {
-    await fh.close();
-  }
 }
 
 /** A commit message with its trailers: co-authors (those with an email), then any others, each once. */

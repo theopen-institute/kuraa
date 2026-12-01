@@ -13,11 +13,12 @@
 // workspace's own files alone and never commits a space's file to a branch.
 // Branches span spaces by name: a space without the branch checked out is read
 // at its `main`.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Git } from './git.js';
+import { LITERAL_PATHS, type Git } from './git.js';
+import { readNoFollow } from './files.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
@@ -126,13 +127,27 @@ export class Spaces {
       const entries: string[] = [];
       for (const c of changes) {
         let bytes = c.content;
-        if (bytes === undefined) bytes = await readFile(join(this.dir, c.path)).catch(() => null);
+        // A script stays one (as git keeps a file's mode on the workspace's own branch): as the working tree has it,
+        // where the system keeps the bit, else as the space had it.
+        let executable: boolean | null = null;
+        if (bytes === undefined) {
+          const abs = join(this.dir, c.path);
+          const st = await lstat(abs).catch((e: NodeJS.ErrnoException) => {
+            if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+            throw e;
+          });
+          // A link is never followed (0037): what it points to, anywhere on this computer, would go to the space's readers.
+          if (st && !st.isFile()) throw new Error(`${c.path} is not a plain file: not committed into its space`);
+          bytes = st ? await readNoFollow(abs) : null;
+          if (st && process.platform !== 'win32') executable = (st.mode & 0o100) !== 0;
+        }
         if (bytes === null) {
           entries.push(`0 ${'0'.repeat(40)}\t${c.path}`);
           continue;
         }
+        executable ??= !!tip && (await this.git.run(['ls-tree', '-z', tip, '--', c.path], { allowFail: true, env: LITERAL_PATHS })).stdout.startsWith('100755 ');
         const blob = await this.git.out(['hash-object', '-w', '--stdin'], { input: bytes });
-        entries.push(`100644 ${blob}\t${c.path}`);
+        entries.push(`${executable ? '100755' : '100644'} ${blob}\t${c.path}`);
       }
       if (entries.length) await this.git.run(['update-index', '-z', '--index-info'], { env, input: `${entries.join('\0')}\0` });
       tree = await this.git.out(['write-tree'], { env });
@@ -152,14 +167,14 @@ export class Spaces {
    * The files a space's change brings to the working tree (from `before` to
    * `after`: commits, or null for none): each written or taken away by `write`.
    */
-  async changes(before: string | null, after: string): Promise<{ path: string; blob: string | null }[]> {
+  async changes(before: string | null, after: string): Promise<{ path: string; blob: string | null; executable: boolean }[]> {
     const from = before ? `${before}^{tree}` : await this.emptyTree();
     const out = (await this.git.run(['diff-tree', '-r', '-z', '--no-renames', from, `${after}^{tree}`])).stdout.split('\0').filter(Boolean);
-    const list: { path: string; blob: string | null }[] = [];
+    const list: { path: string; blob: string | null; executable: boolean }[] = [];
     for (let i = 0; i + 1 < out.length; i += 2) {
       const meta = out[i]!.split(' ');
       const status = meta[4];
-      list.push({ path: out[i + 1]!, blob: status === 'D' ? null : meta[3]! });
+      list.push({ path: out[i + 1]!, blob: status === 'D' ? null : meta[3]!, executable: meta[1] === '100755' });
     }
     return list;
   }

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isShownType, TypeRegistry } from '@kuraa/kernel';
+import { isShownType, TypeRegistry, type DocumentType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git, gitProblem } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
@@ -329,6 +329,31 @@ describe('merges whatever this computer’s git settings (0025)', () => {
 
   it('says nothing of which git merges, which stores the objects only (0222)', () => {
     expect(mergeSignature([])).toBe(`merge@${MERGE_VERSION}`);
+  });
+
+  it('merges alike whatever order the types came in, and says every type a file may be read by (0222)', async () => {
+    const dir = repo();
+    const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe tide was far out.\n\nWe counted crabs.\n\nIt rained.\n' });
+    const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was out, at noon.\n\nWe counted crabs.\n\nIt rained.\n' });
+    // A format of someone else's for .md, as Pandoc Markdown's priority, that merges by lines.
+    const md = standardTypes.find((t) => t.id === 'pandoc-markdown') as DocumentType;
+    const { merge: _merge, ...rest } = md;
+    const byLines: DocumentType = { ...rest, id: 'other-markdown', version: 1 };
+    // Two devices with both, registered in either order: the same type takes notes.md, so the same merge.
+    const made = await Promise.all([[md, byLines], [byLines, md]].map(async (types) => {
+      const reg = new TypeRegistry();
+      for (const t of types) reg.register(t);
+      return (await mergeCommits(ProgramRepository.at(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') })).commit;
+    }));
+    expect(made[1]).toBe(made[0]);
+    // By lines: the two changes to one line are a conflict, which by words they are not.
+    expect(show(dir, `${made[0]}:notes.md`)).toContain('<<<<<<<');
+    // A device without it merges notes.md by words, and its signature says so; the order types came in is no part of it.
+    const types = standardTypes.filter((t): t is DocumentType => !isShownType(t));
+    expect(mergeSignature([...types, byLines])).not.toBe(mergeSignature(types));
+    expect(mergeSignature([byLines, ...types])).toBe(mergeSignature([...types, byLines]));
+    expect(mergeSignature([...types, { ...byLines, priority: 1 }])).not.toBe(mergeSignature([...types, byLines]));
+    expect(mergeSignature([...types, { ...byLines, merge: md.merge }])).not.toBe(mergeSignature([...types, byLines]));
   });
 });
 

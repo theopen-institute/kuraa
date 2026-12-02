@@ -13,6 +13,15 @@ describe('TypeRegistry', () => {
     expect(reg.resolve('data.csv')).toBeUndefined();
     expect(() => reg.register(rmarkdown)).toThrow();
   });
+
+  it('gives a file to the first type by id of those with the same priority, whatever order they came in', () => {
+    const other = { ...pandocMarkdown, id: 'other-markdown' };
+    for (const order of [[pandocMarkdown, other], [other, pandocMarkdown]]) {
+      const reg = new TypeRegistry();
+      for (const t of order) reg.register(t);
+      expect(reg.resolve('notes/a.md')?.id).toBe('other-markdown');
+    }
+  });
 });
 
 describe('HookBus', () => {

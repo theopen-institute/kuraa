@@ -82,8 +82,13 @@ export interface DocumentType {
   label: string;
   /** What files it opens, in a phrase for people turning it on or off (the Components panel). */
   description?: string;
-  /** Higher wins when several types match the same file. */
+  /** Higher wins when several types match the same file; of the same, the first by id. */
   priority?: number;
+  /**
+   * Which files it opens. Which type a file has decides how it is merged (by the type's `merge`, or by lines), so a
+   * change to what it matches must bump `version`, as a change to `merge` does: devices tell each other their types'
+   * versions to know whether they merge alike (the host's merging.ts, mergeSignature).
+   */
   match(path: string, head: string): boolean;
   /** Extensions for new files of this type, the usual one first: ['.md'], ['.R']. */
   extensions?: string[];
@@ -272,12 +277,17 @@ export class TypeRegistry {
     return [...this.types.values()];
   }
 
-  /** The best type for a file, or undefined if none claims it. */
+  /**
+   * The best type for a file, or undefined if none claims it: the highest priority, and of types with the same, the
+   * first by id (by code unit), never by the order they were registered in, which may differ between devices, and
+   * which type a file has decides how it is merged (the host's merging.ts).
+   */
   resolve(path: string, head = ''): DocumentType | undefined {
     let best: DocumentType | undefined;
     for (const t of this.types.values()) {
       if (!t.match(path, head)) continue;
-      if (!best || (t.priority ?? 0) > (best.priority ?? 0)) best = t;
+      const [p, q] = [t.priority ?? 0, best?.priority ?? 0];
+      if (!best || p > q || (p === q && t.id < best.id)) best = t;
     }
     return best;
   }

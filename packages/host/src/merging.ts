@@ -33,18 +33,25 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 7: .kuraa/format.json merged as the union of the names either side requires (workspaceFormat.ts, 0208).
 // 8: Kuraa merges the trees itself (0222): every file both sides changed by its type or the kernel's lines, not git's
 //    lines first; renames by the same content under a new name, not git's guess by likeness; which git, no matter.
-//    A change kept out (0066) is not carried to where the other side moved the file (followRenames).
+//    A change kept out (0066) is not carried to where the other side moved the file (followRenames). Of types of the
+//    same priority for a file, the first by id merges it, not the first registered; the signature names every type.
 export const MERGE_VERSION = 8;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
- * and the types that merge files their own way, at their versions. Devices
- * whose signatures differ could merge the same commits differently, so between
- * them only one makes merges (see peers.ts, 0038). Which git a device runs is
- * no part of it (0222): git only stores the objects.
+ * and every type it reads files by when merging (`typeFor`), at its version and
+ * priority, and whether it merges its own way. Not only those that do: a type
+ * that claims a file merges it by lines where a type of lower priority would
+ * merge it by its own (one device with a format for .md that another lacks).
+ * Of types of the same priority the first by id takes a file (TypeRegistry),
+ * whatever order they came in. Devices whose signatures differ could merge the
+ * same commits differently, so between them only one makes merges (see
+ * peers.ts, 0038). Which git a device runs is no part of it (0222): git only
+ * stores the objects.
  */
 export function mergeSignature(types: DocumentType[]): string {
-  return [`merge@${MERGE_VERSION}`, ...types.filter((t) => t.merge).map((t) => `${t.id}@${t.version}`).sort()].join(' ');
+  const said = (t: DocumentType) => `${t.id}@${t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
+  return [`merge@${MERGE_VERSION}`, ...types.map(said).sort(byCodeUnit)].join(' ');
 }
 
 /**

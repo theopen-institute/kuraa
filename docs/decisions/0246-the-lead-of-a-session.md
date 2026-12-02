@@ -273,7 +273,12 @@ base, handing on without a commit, `stallMs`), `hello` one field. Each step merg
    (`KURAA_SESSION_SEEDS`). And no test gains a flake from passing over: a holder is given at least a minute
    (`stallMs`), so a busy computer under the tests' short timings is not taken for one that writes nothing; only the
    case of a holder that writes nothing sets it short. The cases that look at who leads take whichever device does
-   where opening at once may decide it.
+   once the document is open on all three (opening at once on a busy computer decides it), and cut links around it.
+   Widened, seed 77 first showed a typed token three times: a link cut while the third device had the document closed
+   split the session, with edits on both sides not yet committed, which git kept as a conflict block (0077's *Not
+   done*, not this rule). A link is now cut only with the document open on the third, the rooms committed first, as the
+   split always waited for; and nothing is typed, nor a replaced room followed, on a device whose git is busy (a
+   document does not open there: no branch to save to).
 
 ## The random test's missing commit
 

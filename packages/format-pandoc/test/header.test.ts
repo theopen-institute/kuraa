@@ -41,3 +41,21 @@ describe('header fields set in a document’s text', () => {
     expect(pandocHeader.write).toBe(withHeaderFields);
   });
 });
+
+describe('a document’s body apart from its header (header.body, header.withBody: format contract 1.3)', () => {
+  it('gives the text after the header, the blank lines after it taken away; the whole text where there is none', () => {
+    expect(pandocHeader.body!('---\ntitle: The harbour\n---\n\nBoats.\n')).toBe('Boats.\n');
+    expect(pandocHeader.body!('﻿---  \r\ntitle: x\r\n...\r\n\r\nBoats.\r\n')).toBe('Boats.\r\n');
+    expect(pandocHeader.body!('Just text.\n')).toBe('Just text.\n');
+    expect(pandocHeader.body!('---\ntitle: x\n---')).toBe('');
+  });
+
+  it('puts a body after the header as written, a blank line between; the body alone where there is none', () => {
+    const doc = '---\ntitle: The harbour # kept\nkuraa-reference-note: zotero://n/1\n---\n\nBoats.\n';
+    expect(pandocHeader.withBody!(doc, 'Ships.\n')).toBe('---\ntitle: The harbour # kept\nkuraa-reference-note: zotero://n/1\n---\n\nShips.\n');
+    expect(pandocHeader.withBody!('---\r\ntitle: x\r\n---\r\nOld.\r\n', 'New.\r\n')).toBe('---\r\ntitle: x\r\n---\r\n\r\nNew.\r\n');
+    expect(pandocHeader.withBody!('---\ntitle: x\n---', 'New.\n')).toBe('---\ntitle: x\n---\n\nNew.\n');
+    expect(pandocHeader.withBody!('Old.\n', 'New.\n')).toBe('New.\n');
+    expect(pandocHeader.body!(pandocHeader.withBody!(doc, 'Ships.\n'))).toBe('Ships.\n');
+  });
+});

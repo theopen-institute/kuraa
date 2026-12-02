@@ -7,8 +7,7 @@
 import { createHash } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
-import { fieldIn, workspacePath } from '@kuraa/kernel';
-import { documentIdOf } from '@kuraa/format-pandoc';
+import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath } from '@kuraa/kernel';
 import { readWorkspaceFile } from '@kuraa/run-kit';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import type { Host } from './host.js';
@@ -17,7 +16,6 @@ import type { Host } from './host.js';
 const MOST = 4 * 1024 * 1024;
 /** The header field naming a document's id (0182; 0207: Kuraa's own), as a link to it names it. */
 const ID_FIELD = 'kuraa-document-id';
-const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** What a parsed document says of itself: its headings, and what it links to. */
 function read(doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'links'> {

@@ -9,12 +9,11 @@
 // (`GET ids`), again whenever it says they changed.
 import { createApp } from 'vue';
 import { contribute, defineClientFeature, type FeatureClientContext, type NavigationFile } from '@kuraa/feature-kit/client';
-import { fieldNames } from '@kuraa/kernel';
+import { documentLinkOf, fieldNames } from '@kuraa/kernel';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { BOOKMARKS_FIELD, bookmarkKind, webText } from './bookmarks.js';
 import { idFor } from './picker.js';
-import { documentLinkOf } from '@kuraa/format-pandoc';
 import { anchorNow } from './headings.js';
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';

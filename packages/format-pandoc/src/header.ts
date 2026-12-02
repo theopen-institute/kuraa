@@ -65,7 +65,23 @@ export function withHeaderFields(text: string, fields: Record<string, unknown>):
   return `${m?.[1] ?? ''}---${eol}${head}${eol}${m?.[4] ?? '---'}${m?.[5] ?? ''}${eol}${m ? body : `${eol}${body}`}`;
 }
 
+/** A document's text after its header, the blank lines after it taken away; the whole text where there is none. */
+export function headerBody(text: string): string {
+  const m = HEADER.exec(text);
+  return (m ? text.slice(m[0].length) : text).replace(/^\s*\n/, '');
+}
+
+/** A document's text with this body after its header (kept as written), a blank line between; the body alone where there is none. */
+export function withHeaderBody(text: string, body: string): string {
+  const m = HEADER.exec(text);
+  if (!m) return body;
+  const head = m[0].endsWith('\n') ? m[0] : `${m[0]}${m[3]}`;
+  return `${head}${m[3]}${body}`;
+}
+
 export const pandocHeader: DocumentHeaderFields = {
   read: readFields,
   write: withHeaderFields,
+  body: headerBody,
+  withBody: withHeaderBody,
 };

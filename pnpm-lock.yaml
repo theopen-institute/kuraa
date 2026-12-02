@@ -587,9 +587,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -988,9 +985,6 @@ importers:
       '@kuraa/features':
         specifier: workspace:*
         version: link:../features
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../formats
@@ -1106,6 +1100,9 @@ importers:
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
+      '@kuraa/format-text':
+        specifier: workspace:*
+        version: link:../format-text
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
@@ -1263,9 +1260,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1287,9 +1281,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/inspector':
         specifier: workspace:*
         version: link:../inspector
@@ -1311,6 +1302,10 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
 
   packages/office:
     dependencies:

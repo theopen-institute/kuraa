@@ -191,6 +191,7 @@ export default tseslint.config(
     rules: merge(
       restrict(['@kuraa/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
       restrict(['@kuraa/engine-*', '@kuraa/env-*', '@kuraa/tool-*', '@kuraa/sync-*', '@kuraa/run-components'], 'The host imports no run component; the program that starts it passes them.'),
+      restrict(['@kuraa/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa/formats.'),
       noFeatures,
       noYjs,
     ),

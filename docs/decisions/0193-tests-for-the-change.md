@@ -1,6 +1,6 @@
 # 0193 · Tests for the change, the whole suite on CI
 
-**Status: built**, and interpreted by [0231](0231-the-whole-suite-is-ci-s.md): before a merge too, the
+**Status: built**, loosened by [0238](0238-tests-for-real-questions.md) (tests for real questions), and interpreted by [0231](0231-the-whole-suite-is-ci-s.md): before a merge too, the
 tests the change reaches, the whole suite on CI alone. While working, the tests a change reaches;
 before a merge, the unit and integration suites; every browser in every spec on CI alone. The unit tests in two projects, *unit*
 and *integration*; `pnpm e2e-for` names the browser specs a change reaches.

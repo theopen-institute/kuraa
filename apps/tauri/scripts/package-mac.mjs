@@ -109,7 +109,7 @@ for (let attempt = 1; ; attempt++) {
     break;
   } catch (e) {
     const said = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || `exit ${e.status}, nothing said`;
-    if (attempt === 4) throw new Error(`hdiutil could not make ${dmg}: ${said}`);
+    if (attempt === 4) throw new Error(`hdiutil could not make ${dmg}: ${said}`, { cause: e });
     stdout.write(`package: hdiutil failed (${said}); trying again (${attempt + 1} of 4)…\n`);
     rmSync(dmg, { force: true });
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000 * attempt);

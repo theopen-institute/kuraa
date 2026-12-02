@@ -1,0 +1,204 @@
+// Reading aloud (docs/decisions/0254-read-aloud-and-voices.md), with the browser's voices: from the ⋯ menu or ⌥⌘R,
+// from the cursor; the sentence and the word being said marked as they are said; a click on a word moving the
+// reading there; paused and gone on with; stopped. The browser's speech is a stand-in here (speechSynthesis
+// replaced before the page loads), telling each word at a steady pace, so what is tested is the reading, not a voice.
+import { expect, test, type Page } from '@playwright/test';
+import { E2E } from './env.js';
+
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+/** A stand-in for the browser's speech: one voice; each word of an utterance told every `pace` ms, then its end. */
+async function fakeSpeech(page: Page, pace = 120) {
+  await page.addInitScript((pace: number) => {
+    const said: string[] = [];
+    let timer = 0;
+    let paused = false;
+    let queue: (() => void)[] = [];
+    const voice = { voiceURI: 'stand-in', name: 'Stand-in', lang: 'en-US', localService: true, default: true };
+    const step = () => {
+      if (paused) return;
+      const next = queue.shift();
+      if (next) {
+        next();
+        timer = window.setTimeout(step, pace);
+      }
+    };
+    const synth = {
+      getVoices: () => [voice],
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      speak(u: SpeechSynthesisUtterance) {
+        said.push(u.text);
+        queue = [];
+        for (const m of u.text.matchAll(/\S+/g)) {
+          queue.push(() => u.onboundary?.({ name: 'word', charIndex: m.index, charLength: m[0].length } as unknown as SpeechSynthesisEvent));
+        }
+        queue.push(() => u.onend?.({} as SpeechSynthesisEvent));
+        clearTimeout(timer);
+        timer = window.setTimeout(step, pace);
+      },
+      cancel() {
+        queue = [];
+        clearTimeout(timer);
+      },
+      pause() {
+        paused = true;
+        clearTimeout(timer);
+      },
+      resume() {
+        paused = false;
+        timer = window.setTimeout(step, pace);
+      },
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    // Each word marked in the editor, in turn, as the reading marks it.
+    const marked: string[] = [];
+    new MutationObserver(() => {
+      const t = document.querySelector('.read-aloud-word')?.textContent;
+      if (t && t !== marked.at(-1)) marked.push(t);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    Object.assign(window, { __said: said, __marked: marked });
+  }, pace);
+}
+
+const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+const marked = (page: Page) => page.evaluate(() => (window as unknown as { __marked: string[] }).__marked.slice());
+
+test('a document read aloud: each word marked as it is said, a click moving the reading, paused, stopped', async ({ page }) => {
+  const path = `runs/read-aloud-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: '# The harbour\n\nThe tide came in over the wall. The boats rose with it, one by one.\n\n```\nnot = said\n```\n\nBy evening the quay was quiet again and the gulls had gone.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeSpeech(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+
+  // From the ⋯ menu, with the cursor in the first paragraph: from there, a sentence at a time.
+  await editor.locator('p', { hasText: 'The tide came in' }).click({ position: { x: 2, y: 4 } });
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toBeVisible();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect(editor.locator('.read-aloud-sentence').first()).toContainText('The tide came in');
+  await expect.poll(() => marked(page)).toContain('wall.');
+  expect((await said(page))[0]).toBe('The tide came in over the wall.');
+  // The next passage: the rest of the paragraph, its words marked in turn.
+  await expect.poll(() => marked(page)).toContain('rose');
+  expect((await marked(page)).slice(0, 8)).toEqual(['The', 'tide', 'came', 'in', 'over', 'the', 'wall.', 'The']);
+  expect((await said(page))[1]).toBe('The boats rose with it, one by one.');
+
+  // A click on a word moves the reading there; the code block is never said.
+  const before = (await marked(page)).length;
+  await editor.locator('p', { hasText: 'By evening' }).click({ position: { x: 2, y: 4 } });
+  await expect.poll(async () => (await marked(page)).slice(before)).toContain('By');
+  await expect.poll(async () => (await marked(page)).slice(before)).toContain('quay');
+  const last = (await said(page)).at(-1)!;
+  expect(last).toBe('By evening the quay was quiet again and the gulls had gone.');
+  expect((await said(page)).join(' ')).not.toContain('not = said');
+
+  // Paused, and gone on with.
+  await page.getByTestId('read-aloud-toggle').click();
+  await expect(player).toHaveAttribute('data-state', 'paused');
+  const now = (await marked(page)).length;
+  await page.waitForTimeout(500);
+  expect((await marked(page)).length).toBe(now);
+  await page.getByTestId('read-aloud-toggle').click();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+
+  // Stopped: the player gone, nothing marked.
+  await page.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+  await expect(editor.locator('.read-aloud-word, .read-aloud-sentence')).toHaveCount(0);
+
+  // ⌥⌘R starts it again from the cursor, and pauses it.
+  await editor.locator('h1', { hasText: 'The harbour' }).click({ position: { x: 3, y: 8 } });
+  await page.keyboard.press(`${MOD}+Alt+KeyR`);
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('The harbour');
+  await expect.poll(async () => (await marked(page)).slice(-3)).toContain('harbour');
+  await page.keyboard.press(`${MOD}+Alt+KeyR`);
+  await expect(player).toHaveAttribute('data-state', 'paused');
+});
+
+/**
+ * A stand-in for the desktop app's shell with system voices (window.kuraa: systemVoices, systemSpeak): each passage
+ * rendered as a quiet tone, `per` seconds a word, with a mark at each word, as the shell renders a system voice.
+ */
+async function fakeShell(page: Page, per = 0.2) {
+  await page.addInitScript(({ per, hostUrl, token }: { per: number; hostUrl: string; token: string }) => {
+    const spoken: string[] = [];
+    const rate = 16000;
+    const bridge = {
+      // The test's host, as the desktop app's shell gives its own.
+      config: () => ({ hostUrl, token, name: 'Reader', email: 'r@example.org', managesHost: false }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+      systemVoices: async () => [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }],
+      systemSpeak: async (_voice: string, text: string) => {
+        spoken.push(text);
+        const words = [...text.matchAll(/\S+/g)];
+        const samples = Math.round((words.length * per + 0.1) * rate);
+        let bin = '';
+        for (let i = 0; i < samples; i++) {
+          const v = Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300);
+          bin += String.fromCharCode(v & 0xff, (v >> 8) & 0xff);
+        }
+        return { sampleRate: rate, audio: btoa(bin), marks: words.map((m, i) => ({ from: m.index, to: m.index + m[0].length, at: i * per, kind: 'word' as const })) };
+      },
+    };
+    Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
+    const marked: string[] = [];
+    new MutationObserver(() => {
+      const t = document.querySelector('.read-aloud-word')?.textContent;
+      if (t && t !== marked.at(-1)) marked.push(t);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    Object.assign(window, { __said: spoken, __marked: marked });
+  }, { per, hostUrl: E2E.url, token: E2E.token });
+}
+
+test('with the system’s voices (the desktop app’s): passages rendered ahead and played, each word marked at its time, a click jumping within', async ({ page }) => {
+  const path = `runs/read-aloud-system-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'First there was one sentence. Then another came after it and stayed a while longer than the first.\n\nA last paragraph.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeShell(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+
+  await editor.locator('p', { hasText: 'First there was' }).click({ position: { x: 2, y: 4 } });
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect(player.getByTestId('read-aloud-voice')).toContainText('Stand-in · Premium');
+  // The first passage, a sentence, and the next made ahead while it plays.
+  await expect.poll(async () => (await said(page)).slice(0, 2)).toEqual(['First there was one sentence.', 'Then another came after it and stayed a while longer than the first.']);
+  await expect.poll(() => marked(page)).toContain('sentence.');
+  await expect.poll(() => marked(page)).toContain('another');
+  expect((await marked(page)).slice(0, 6)).toEqual(['First', 'there', 'was', 'one', 'sentence.', 'Then']);
+
+  // A click in the passage playing jumps within its audio: nothing rendered again.
+  const before = (await said(page)).length;
+  const at = (await marked(page)).length;
+  await editor.locator('p', { hasText: 'First there was' }).getByText('First there was', { exact: false }).click({ position: { x: 2, y: 4 } });
+  await expect.poll(async () => (await marked(page)).slice(at)).toContain('First');
+  expect((await said(page)).slice(before)).toEqual([]);
+
+  // Faster: the same audio, played faster.
+  await player.getByTestId('read-aloud-speed').selectOption('2');
+  await expect.poll(() => said(page), { timeout: 15_000 }).toContain('A last paragraph.');
+  await expect(player).toBeHidden({ timeout: 15_000 });
+});

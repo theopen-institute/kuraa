@@ -774,6 +774,9 @@ importers:
       '@kuraa/quickopen':
         specifier: workspace:*
         version: link:../quickopen
+      '@kuraa/read-aloud':
+        specifier: workspace:*
+        version: link:../read-aloud
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
@@ -1402,6 +1405,27 @@ importers:
       fuzzysort:
         specifier: ^4.0.2
         version: 4.0.2
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
+  packages/read-aloud:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

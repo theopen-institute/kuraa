@@ -1,7 +1,7 @@
 # 0254 · Read aloud, and voices as a kind of component
 
-**Status: proposed; the spike run** (*The spike, as run*; its scripts and findings in
-[spikes/read-aloud/](../../spikes/read-aloud/)). Nothing is built yet.
+**Status: going ahead; step 1 built** (the reader in the editor, with the system's voices: *Step 1, as built*); the
+spike run (*The spike, as run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
 
@@ -11,7 +11,7 @@ The owner:
 > highlights as the speach goes, touching/clicking a location moves the speaking cursor, etc."
 
 Offered a kind of component for the voices and one reading feature over them, begun with a spike,
-the owner: *"go ahead with the spike, PDFs too"*.
+the owner: *"go ahead with the spike, PDFs too"*. Having read this record: *"merge it, then start step 1"*.
 
 ## Why a kind, and one reader
 
@@ -185,3 +185,51 @@ repository.
     own dictionary, so in any language.
   - Only 2 of 8 were tagged; tags help where present, and are not depended on.
   - The OCR'd newspaper's order is broken beyond what a pass can mend.
+
+## Step 1, as built
+
+The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a feature on by default.
+
+- **Starting.** **Read Aloud** in a document's ⋯ menu, or ⌥⌘R in the editor, reads from the cursor (from the start
+  where the cursor is at the end). Again pauses, and again goes on. The cursor is read as the page shows it, so a key
+  pressed at once after a click starts where the click put it.
+- **What is said** (`text.ts`): the walk of the word count, as proposed. Inline code is said: it is part of its
+  sentence. Maths, citations, footnote marks, notes, raw text and links to documents are left out for now, since
+  saying their source would be worse than nothing. Each block ends a sentence, and a passage.
+- **Passages**: the first from where the reading starts is one sentence, so the voice starts soon. After it, sentences
+  are grouped up to about 400 characters, never across a block. The next passage is made while one is said.
+- **Marks**: the sentence being said is shaded and the word in it marked (`.read-aloud-sentence`,
+  `.read-aloud-word`, in the accent's colour), as editor decorations. They are moved with every edit. A passage that
+  ends after the document changed is followed by the passages found again from where it ended, in the document as it
+  is then.
+- **A click** on a word while reading moves the reading there and puts the cursor there too, as the record
+  proposed; it was not asked again. Within the passage being said, a system voice's audio jumps there at once;
+  elsewhere the reading begins anew from the word.
+- **The player**, at the page's foot while reading: a sentence back (to this one's start, once past its first word)
+  and forward, pause and go on, speed (0.75× to 3×), the voice, and stop. **Back to the reading** shows once the page
+  is scrolled away from it (by the wheel, a touch, or Page Up and Down); until then the page keeps the word being said
+  in sight.
+- **The voice and speed** are kept in this browser, the voice by a language's first part. The document's language is
+  its header's `lang`, else the browser's. Without one chosen, the best voice of that language is taken: premium, then
+  enhanced.
+- **The system's voices, through the desktop app's shell** (`apps/tauri/src-tauri/src/speech.rs`): `system_voices`
+  and `system_speak`, offered to the page as `window.kuraa`'s `systemVoices` and `systemSpeak`, and to components as
+  the context's `systemSpeech()` (the feature contract's 3.1). `system_speak` renders a passage with
+  `AVSpeechSynthesizer`'s `writeUtterance:toBufferCallback:toMarkerCallback:` to 16-bit PCM with its word and
+  sentence marks. Novelty voices and Personal Voice are left out (171 voices on the Mac it was built on), as is any
+  Mac before macOS 14, whose synthesizer cannot render with marks.
+  - The synthesizer calls back on the main thread only, and only while the main thread's run loop runs, whichever
+    thread asked. A render therefore waits on a thread of its own, and the main thread only takes its buffers (about
+    300 small ones for 3.6 s of audio). The window stays responsive while a cold voice loads.
+  - A render of "Dr. Smith paid 3.5 dollars. Then he left." took 0.1–0.7 s warm and 0.3–3.4 s cold, by voice. Its test
+    (`tests/speech.rs`) runs the main run loop itself, so it runs only when asked: `cargo test --test speech --
+    --ignored`.
+  - The page plays each passage as a WAV file it makes, its speed the audio's own (`playbackRate`, pitch kept), each
+    word marked as the audio's clock reaches it. The page's policy now lets in audio it makes itself
+    (`media-src 'self' blob:`); without it, no passage could be played.
+- **In a browser**, Web Speech, spoken live: a word marked as the browser says it, its speed set as an utterance
+  starts. A move within a passage is said anew from the word.
+- **Tests**: the speech text and its map through edits, sentences, passages and the choice of voice (`text.test.ts`).
+  `read-aloud.spec.ts` (web, webkit) has the browser's speech and the shell's system voices both stood in for: words
+  marked in turn, the code block never said, a click moving the reading, pause, stop, ⌥⌘R; and, with the system's,
+  the next passage made ahead and a click within the passage jumping in its audio without making it again.

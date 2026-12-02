@@ -26,6 +26,7 @@ import { libraryClient } from '@kuraa/library/client';
 import { linksClient } from '@kuraa/links/client';
 import { devicesClient } from '@kuraa/devices/client';
 import { themeEditorClient } from '@kuraa/theme-editor/client';
+import { readAloudClient } from '@kuraa/read-aloud/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
@@ -53,4 +54,5 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   links: linksClient,
   devices: devicesClient,
   'theme-editor': themeEditorClient,
+  'read-aloud': readAloudClient,
 };

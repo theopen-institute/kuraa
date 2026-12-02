@@ -43,6 +43,18 @@ libloading = "0.7"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker"] }
+# The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
+block2 = "0.6"
+
+# The voices' test runs the main thread's run loop itself (tests/speech.rs).
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-foundation = { version = "0.3", features = ["NSRunLoop", "NSDate"] }
+
+# Its own harness, for the main thread (tests/speech.rs); it runs only with --ignored.
+[[test]]
+name = "speech"
+harness = false
 
 [profile.release]
 codegen-units = 1

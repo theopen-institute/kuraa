@@ -287,7 +287,7 @@ export class Web {
   private page(req: IncomingMessage, res: ServerResponse, file: string): void {
     // The page's own import map (0196, step 6) is an inline script its policy lets in by its hash: this policy, sent
     // as well, must let it in too (a browser holds a page to both), or the page's modules never load and it is empty.
-    res.setHeader('content-security-policy', `default-src 'self'; script-src 'self'${this.scriptsOf(file)}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+    res.setHeader('content-security-policy', `default-src 'self'; script-src 'self'${this.scriptsOf(file)}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
     res.setHeader('cache-control', 'no-store');
     req.url = file;
     serveStaticFrom(this.o.staticDir, req, res);

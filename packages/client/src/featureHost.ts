@@ -11,7 +11,7 @@ import { FORMAT_API_MINOR, FORMAT_API_VERSION, isBlockRenderer, isFormat, type F
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type SystemSpeech, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -95,6 +95,8 @@ export interface FeatureHostOptions {
   mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+  /** The system's voices, where the shell offers them (0254). */
+  systemSpeech?(): SystemSpeech | null;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -410,6 +412,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
       return o.mountTextEditor(element, opts);
     },
+    systemSpeech: () => o.systemSpeech?.() ?? null,
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();

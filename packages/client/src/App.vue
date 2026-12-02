@@ -2697,7 +2697,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :theme-editors="themeEditors"
       :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
-      @save-settings="useSettings"
+      @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"
       @editors-off="setEditorsOff"
       @rename-workspace="renameWorkspace"

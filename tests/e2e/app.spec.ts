@@ -67,6 +67,20 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await page.reload();
   await openFile(page, path);
   await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');
+
+  // The access code changed, the name changed beside it while Settings was open: the code is taken as the window
+  // closes, and the name stays as changed, not put back to what it was as Settings opened (0205).
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByTestId('settings-tab-you').click();
+  await settings.getByLabel('Your name').fill('Named Last');
+  await settings.getByLabel('Your name').press('Enter');
+  await expect(page.getByTestId('peers')).toHaveText('Named Last (you)');
+  await settings.getByTestId('settings-connection').getByLabel('Access code').fill('another-code');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; tokens?: Record<string, string> });
+  expect(kept.name).toBe('Named Last');
+  expect(kept.tokens?.[new URL(E2E.url).origin]).toBe('another-code');
 });
 
 test('a named version is committed; a past version reads as rendered or source', async ({ page }) => {

@@ -82,7 +82,8 @@ const emit = defineEmits<{
   close: [];
   /** The host's settings were applied: the page starts again with them. */
   saved: [];
-  saveSettings: [settings: Settings];
+  /** Your settings changed: those given, the rest as they are now. */
+  saveSettings: [settings: Partial<Settings>];
   editorsOff: [ids: string[]];
   renameWorkspace: [];
   removeWorkspace: [];

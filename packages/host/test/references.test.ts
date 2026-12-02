@@ -152,7 +152,7 @@ describe('reference libraries on a host', () => {
   // What the Library does with the person's libraries is its own routes' now (0196, step 10): those paths go there, a
   // body as a feature's route takes one (its own, and who asks).
   const moved = (path: string) => {
-    const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
+    const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/start|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/library/${m[1]}${m[2]}` : null;
   };
   const api = (path: string, init: RequestInit = {}) =>
@@ -687,7 +687,34 @@ describe('reference libraries on a host', () => {
     const cannot = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
     expect(cannot.status).toBe(422);
     expect(((await cannot.json()) as { error: string }).error).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
+    // A document of nothing: nothing sent (an empty note is started from the item, 0239).
+    writeFileSync(join(dir, 'paper.md'), '---\nbibliography: references.json\n---\n\n');
+    const empty = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
+    expect(empty.status).toBe(422);
+    expect(((await empty.json()) as { error: string }).error).toBe('Not sent to Refs: the document has no text.');
     expect(ADDED).toHaveLength(1);
+  }, 30_000);
+
+  it('starts an empty note on an item (0239), only where what is typed in it may go to the library', async () => {
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    ADDED.length = 0;
+    // Editing My Library's notes from Kuraa off: refused, saying how to switch it on.
+    const off = await post('/api/references/note/start', { item: ITEMS[0]!.id });
+    expect(off.status).toBe(409);
+    expect(((await off.json()) as { error: string }).error).toMatch(/Editing My Library’s notes from Kuraa is off/);
+    // A group the key may not write in.
+    const group = await post('/api/references/note/start', { item: GROUP[0]!.id });
+    expect(group.status).toBe(403);
+    expect(ADDED).toEqual([]);
+
+    expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', edits: true })).status).toBe(200);
+    const r = await post('/api/references/note/start', { item: ITEMS[0]!.id });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { note: { id: string } }).note.id).toBe('http://refs.test/items/NEW1');
+    expect(ADDED).toEqual([expect.objectContaining({ library: 'lib/1', parent: ITEMS[0]!.id, markdown: '' })]);
+    // Nothing in the workspace.
+    expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 
   it('adds to the bibliography a document names, and refuses one that is not a CSL JSON list', async () => {

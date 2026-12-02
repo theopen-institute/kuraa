@@ -127,7 +127,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     await ctx.create([
       { path, text: header + content.markdown },
       ...content.files.map((f) => ({ path: `${path}.files/${f.name}`, bytes: f.bytes })),
-    ], { message: `${link ? 'Link' : 'Bring in'} ${title} from ${device.label}`, by });
+    ], { message: `${link ? 'Link' : 'Copy'} ${title} from ${device.label}`, by });
     return { path, files: content.files.length, capture };
   };
 

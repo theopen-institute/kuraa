@@ -1,18 +1,19 @@
 <script setup lang="ts">
 // An item of a reference library, whole, in the main area (decision 0178): a
 // page of the Library's own, shown when its row is clicked. Its bibliographic
-// details; where the workspace cites it; its abstract; its notes (read, linked,
-// copied, edited in place, as in the sidebar); its files: a PDF or an image
+// details; where the workspace cites it; its abstract; its notes (a row each:
+// edited in place, linked, copied, as in the sidebar; a new one started here,
+// empty, and opened to be written: 0239); its files: a PDF or an image
 // opened in a tab of its own (0185: fetched only then, never as the page is
 // shown), any file kept at the library saved, how far it has come shown as it
 // comes, a link to open, and one on someone's own disk named. Cite goes back to the
 // document last open and cites it at its cursor; New note from this document
 // adds it to the library, linked.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FeaturePageContext, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
-import { lastDocument } from './store.js';
+import { editing, lastDocument } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
@@ -35,6 +36,7 @@ type File = ReferenceItemView['files'][number];
 const saving = ref<{ key: string; got: number; total: number | null } | null>(null);
 const busy = ref(false);
 const updating = ref(false);
+const starting = ref(false);
 
 async function load() {
   if (!refs || !id) return void (failed.value = S.noItem);
@@ -127,6 +129,32 @@ async function newNote() {
   }
 }
 
+/** A new note on the item, empty (0239): added to the library, then opened in place to be written. */
+async function startNote() {
+  if (!refs) return;
+  starting.value = true;
+  try {
+    const n = await refs.startNote(id);
+    notes.value = [...notes.value, n];
+    editing.value = n.id;
+    props.ctx.openPanel('note');
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    starting.value = false;
+  }
+}
+
+// A note's window closed: its title, as written there, in the list again.
+watch(editing, async (now, was) => {
+  if (now !== null || was === null || !refs || !notes.value.some((n) => n.id === was)) return;
+  try {
+    notes.value = (await refs.notes(id)).notes;
+  } catch {
+    // Kept as it was: the list is only a little behind.
+  }
+});
+
 async function update(file: string, key: string) {
   updating.value = true;
   try {
@@ -218,8 +246,11 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
         </section>
 
         <section class="item-section">
-          <h2>{{ S.notesHeading(notes.length) }}</h2>
-          <NoteList v-if="notes.length && refs" :ctx="ctx" :refs="refs" :notes="notes" :links="links" :open-document="lastDocument" @links="(l) => (links = l)" />
+          <div class="item-section-head">
+            <h2>{{ S.notesHeading(notes.length) }}</h2>
+            <button v-if="refs" type="button" class="library-link" :disabled="starting" :title="S.startNoteTitle(item.source.label)" data-testid="item-start-note" @click="startNote">{{ starting ? S.starting : S.startNote }}</button>
+          </div>
+          <NoteList v-if="notes.length && refs" :ctx="ctx" :refs="refs" :notes="notes" :links="links" @links="(l) => (links = l)" />
           <p v-else class="muted">{{ S.noNotes }}</p>
         </section>
 
@@ -255,6 +286,8 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 .item-authors { margin: 0 0 14px; font-size: var(--fs-15); }
 .item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin: 0 0 12px; }
 .item-section { margin-top: 22px; }
+.item-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-10); margin: 0 0 8px; }
+.item-section-head h2 { margin: 0; }
 .item-section h2 { margin: 0 0 8px; font-size: var(--fs-13); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .item-fields { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-14); margin: 0; font-size: var(--fs-13); }
 .item-fields dt { color: var(--muted); }

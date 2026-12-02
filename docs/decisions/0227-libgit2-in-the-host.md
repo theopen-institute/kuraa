@@ -140,7 +140,8 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
   loading it in bare-kit. Android's targets es-git builds already.
 - **Upstream.** Not offered yet; until it is, and taken, Kuraa builds its own.
 - **The default.** The git program stays the host's git on computers; libgit2 becomes it where it
-  answers everything the host asks, as the steps above say. Likewise packs: a computer fetches by them
+  answers everything the host asks, as the steps above say: everywhere, servers too, with the git program beside
+  it only for serving `/git` and housekeeping ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md)). Likewise packs: a computer fetches by them
   where told to, until they have run beside git's fetch for a while; then by default, git's kept for
   older devices and the command line.
 - **A serving device's pack is made whole in memory** (libgit2's `writeBuffer`; the git program's

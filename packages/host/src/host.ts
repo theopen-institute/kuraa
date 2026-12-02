@@ -32,7 +32,6 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
-import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
@@ -52,6 +51,7 @@ import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
+import { FollowGit } from './follow-git.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
@@ -276,6 +276,15 @@ export class Host {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Git followed as others move it (follow-git.ts): given the host, and these of its own. */
+  private readonly following: FollowGit = new FollowGit(this, {
+    closed: () => this.closed,
+    rooms: () => this.records,
+    relay: () => this.relay,
+    broadcast: (rec, message) => this.broadcast(rec, message),
+    checkOutside: (rec) => this.outside.checkOutside(rec),
+    ensureRecord: (path) => this.ensureRecord(path),
+  });
   /** Rooms closed for good, their file gone (room-closing.ts): given the host, and these of its own. */
   private readonly closing: RoomClosing = new RoomClosing(this, {
     rooms: () => this.records,
@@ -320,11 +329,6 @@ export class Host {
   /** Where workspace paths are on the disk: inside it, never .git, never through a link (workspace-paths.ts). */
   private readonly paths: WorkspacePaths;
   private gitDirPath = '';
-  /** Where git was when last looked at. */
-  private gitState: GitState = { branch: null, operation: null };
-  /** The branch rooms are written to: the one checked out when saving last could. */
-  private onBranch: string | null = null;
-  private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
@@ -391,10 +395,10 @@ export class Host {
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
     // temporary file of the same kind, which this would take away half-way.
     await this.removeLeftovers();
-    this.gitState = await this.readGitState();
-    this.onBranch = this.gitState.branch;
+    this.following.gitState = await this.readGitState();
+    this.following.onBranch = this.following.gitState.branch;
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
-    await this.spaces.refresh(this.onBranch);
+    await this.spaces.refresh(this.following.onBranch);
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
     // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
@@ -465,7 +469,7 @@ export class Host {
     await mkdir(this.cacheDir, { recursive: true });
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
-    await this.serial(() => this.ensureFormat());
+    await this.serial(() => this.following.ensureFormat());
     // Pushes from other clones update the working tree, so open rooms see them.
     await this.git.setSetting('receive.denyCurrentBranch', 'updateInstead');
     // A link that comes in a commit (from a push, a device or the online copy) is
@@ -830,7 +834,7 @@ export class Host {
   /** A prepared room, taken as the file's room. */
   private installRecord(p: PreparedRecord): RoomRecord {
     // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
-    const openedIn = p.branch === this.onBranch ? this.spaces?.spaceOf(p.path) ?? null : null;
+    const openedIn = p.branch === this.following.onBranch ? this.spaces?.spaceOf(p.path) ?? null : null;
     const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state }, this.workspace, openedIn);
     rec.dirty = p.dirty;
     rec.needsOutsideCheck = p.needsOutsideCheck;
@@ -1161,7 +1165,7 @@ export class Host {
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
       if (!rec.session) await this.saveUnsaved(rec);
-      if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation || st.format !== this.gitState.format) void this.checkGit();
+      if (st.branch !== this.following.gitState.branch || st.operation !== this.following.gitState.operation || st.format !== this.following.gitState.format) void this.checkGit();
       return;
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
@@ -1431,130 +1435,9 @@ export class Host {
     if (paused) throw new HttpError(409, paused);
   }
 
-  /**
-   * `.kuraa/format.json` made to require what this host may write (0208), where it does not yet: before it writes
-   * anything an older Kuraa would misread, so that one pauses saving rather than misread it. As the host opens a
-   * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
-   * where this host's person may not change the file. One commit of its own, the same bytes from any device. Call
-   * inside serial().
-   */
-  private async ensureFormat(): Promise<void> {
-    if (pausedBecause(this.gitState)) return;
-    const want = this.features.formatWritten();
-    if (!want.length) return;
-    let was = '';
-    try {
-      was = await readFile(this.resolvePath(FORMAT_FILE), 'utf8');
-    } catch {
-      // None yet.
-    }
-    const has = requiredBy(was);
-    // One that cannot be read pauses saving (readGitState): never written over.
-    if (has === null || want.every((n) => has.includes(n))) return;
-    if (this.peers && !(await this.peers.access(FORMAT_FILE)).canWrite) return;
-    try {
-      await mkdir(dirname(this.resolvePath(FORMAT_FILE)), { recursive: true });
-      await writeAtomic(this.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
-      await this.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
-    } catch (e) {
-      this.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
-    }
-  }
-
-  /** Look at where git is, and follow it (followGit). One look at a time; asked again meanwhile, the queued one serves. */
+  /** Look at where git is, and follow it (follow-git.ts). One look at a time; asked again meanwhile, the queued one serves. */
   checkGit(): Promise<void> {
-    this.gitCheck ??= this.serial(() => this.followGit())
-      .catch((e) => this.log(`following git failed: ${e}`))
-      .finally(() => {
-        this.gitCheck = null;
-      });
-    return this.gitCheck;
-  }
-
-  /**
-   * Follow git as someone else moved it. In the middle of an operation, or with
-   * no branch checked out, pause: edits wait in their rooms, and people are told.
-   * When it is done, resume: bring in what it changed, and write what waited.
-   * When the branch changed, the old branch's rooms are committed onto it by its
-   * ref, and people move to the new branch's version of their file.
-   * Call inside serial().
-   */
-  private async followGit(): Promise<void> {
-    if (this.closed) return;
-    const was = this.gitState;
-    const st = await this.readGitState();
-    this.gitState = st;
-    const paused = pausedBecause(st);
-    const at = new Date().toISOString();
-    if (paused) {
-      if (paused !== pausedBecause(was)) {
-        this.log(st.operation ? `git is in the middle of an operation (${st.operation}): saving paused` : !st.branch ? 'no branch checked out: saving paused' : `saving paused: ${paused}`);
-        for (const rec of this.records.values()) this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: paused });
-      }
-      return;
-    }
-    const resumed = !!pausedBecause(was);
-    if (resumed) {
-      this.log('saving again');
-      for (const rec of this.records.values()) this.broadcast(rec, { type: 'save-status', at, state: 'ok', message: 'Saving again.' });
-    }
-    const from = this.onBranch;
-    this.onBranch = st.branch;
-    // Spaces follow the branch by name.
-    if (from !== st.branch) await this.spaces.refresh(st.branch);
-    // Another branch, or a git operation over: any file may differ (0154).
-    if ((from && from !== st.branch) || resumed) {
-      void this.features.emit('disk', { paths: [], all: true });
-      // What is on may differ too (0189): a host that does not watch its files (a server) heard of it nowhere else.
-      void this.features.refresh();
-    }
-    if ((from && from !== st.branch) || resumed) await this.ensureFormat();
-    if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
-    else if (resumed) {
-      // The operation may have changed files: bring that into the rooms, then write and commit what waited.
-      const head = await this.git.head();
-      for (const rec of [...this.records.values()]) {
-        if (rec.branch !== st.branch) continue;
-        rec.baseCommit = head;
-        try {
-          await this.outside.checkOutside(rec);
-          await this.flushNow(rec);
-          if (rec.uncommitted) this.commitSoon(rec.room);
-        } catch (e) {
-          this.log(`could not bring ${rec.path} up to date: ${e}`);
-        }
-      }
-      this.filesChanged(null, { rooms: true });
-    }
-  }
-
-  /**
-   * The branch checked out changed, outside the app. Rooms are per branch: the
-   * old branch's edits are committed onto it (by its ref: the working tree now
-   * holds the other branch), and whoever has a file open moves to the new
-   * branch's room for it. Call inside serial().
-   */
-  private async branchMoved(from: string, to: string): Promise<void> {
-    this.log(`the branch checked out changed from ${from} to ${to}`);
-    const at = new Date().toISOString();
-    for (const rec of [...this.records.values()]) {
-      if (rec.branch === to) {
-        // Back on a branch whose rooms are still here: the files may have moved on meanwhile.
-        await this.outside.checkOutside(rec).catch((e) => this.log(`could not bring ${rec.path} up to date: ${e}`));
-        continue;
-      }
-      if (rec.dirty || rec.uncommitted) await this.commitNow(rec).catch(() => undefined); // failures are retried, and said
-      if (!this.relay.isOpen(rec.room)) continue;
-      let next: RoomRecord | null = null;
-      try {
-        next = await this.ensureRecord(rec.path);
-      } catch {
-        // Not on the new branch (or not openable there): the room stays, its edits on its own branch.
-      }
-      if (next) this.relay.broadcast(rec.room, { type: 'reseeded', at, room: next.room, why: `This folder was switched to the branch ${to}: showing its version of the file. Edits made on ${from} are saved there.` });
-      else this.broadcast(rec, { type: 'save-status', at, state: 'paused', message: `This folder was switched to the branch ${to}, which does not have this file. Your edits are saved on ${from}.` });
-    }
-    this.filesChanged(null, { rooms: true });
+    return this.following.checkGit();
   }
 
   /** Look again at a file changed outside the app, or a folder renamed or deleted (outside.ts). */
@@ -2295,7 +2178,7 @@ export class Host {
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
-      ensureFormat: () => this.ensureFormat(),
+      ensureFormat: () => this.following.ensureFormat(),
       resolvePath: (p) => this.resolvePath(p),
       writeAtomic: async (abs, text) => {
         await mkdir(dirname(abs), { recursive: true });

@@ -140,3 +140,50 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
   }
   return { text: stable(out), conflicts: 0 };
 }
+
+// ---------------------------------------------------------------------------
+// Credentials sealed for your own computers (0206, choice B)
+
+/**
+ * A credential's name in the store: its kind and its component's id (`references/zotero`, `devices/remarkable`).
+ * Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a feature's
+ * settings taken away are, so that the later of sealing and taking out wins, whichever computer did it). Never given
+ * to a page: read apart from your settings (`readSealed`).
+ */
+export const CREDENTIAL_NAME = /^(references|devices)\/[a-z0-9][a-z0-9.-]{0,63}$/;
+const CREDENTIAL_PREFIX = 'credential:';
+/** Whether a credential may travel where its component lets it only where you allow it (0206: reMarkable's pairing): `travel:<name>`. */
+const TRAVEL_PREFIX = 'travel:';
+/** The most a sealed credential may take. */
+const MOST_SEALED = 64 * 1024;
+
+/** The credentials sealed in the store, by name (none taken out), and those you allow to travel. */
+export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean> } {
+  const sealed: Record<string, string> = {};
+  const travel: Record<string, boolean> = {};
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    if (k.startsWith(CREDENTIAL_PREFIX)) {
+      const name = k.slice(CREDENTIAL_PREFIX.length);
+      if (CREDENTIAL_NAME.test(name) && typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
+    } else if (k.startsWith(TRAVEL_PREFIX)) {
+      const name = k.slice(TRAVEL_PREFIX.length);
+      if (CREDENTIAL_NAME.test(name) && typeof x.value === 'boolean') travel[name] = x.value;
+    }
+  }
+  return { sealed, travel };
+}
+
+/** The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`. */
+export function changeSealed(textOf: string, change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }, at: number): string {
+  const e = entries(textOf);
+  const set = (k: string, value: unknown) => {
+    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  };
+  for (const [name, v] of Object.entries(change.sealed ?? {})) {
+    if (!CREDENTIAL_NAME.test(name) || (v !== null && (typeof v !== 'string' || v.length > MOST_SEALED))) continue;
+    if (v === null && !e[`${CREDENTIAL_PREFIX}${name}`]) continue;
+    set(`${CREDENTIAL_PREFIX}${name}`, v);
+  }
+  for (const [name, v] of Object.entries(change.travel ?? {})) if (CREDENTIAL_NAME.test(name) && typeof v === 'boolean') set(`${TRAVEL_PREFIX}${name}`, v);
+  return stable(e);
+}

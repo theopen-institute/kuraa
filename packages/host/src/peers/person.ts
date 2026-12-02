@@ -147,6 +147,7 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 export function youOfLine(code: string): {
   workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
   from: { key: string; name: string; tcp?: string };
+  seal?: string;
 } | null {
   const m = /^kuraa-id:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) return null;
@@ -164,6 +165,8 @@ export function youOfLine(code: string): {
   return {
     workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
     from: { key: f.key, name: f.name, ...(isText(f.tcp) ? { tcp: f.tcp } : {}) },
+    // The key what you share among your computers is sealed with (0206), where the line carries one.
+    ...(typeof v.seal === 'string' && /^[0-9a-f]{64}$/.test(v.seal) ? { seal: v.seal } : {}),
   };
 }
 

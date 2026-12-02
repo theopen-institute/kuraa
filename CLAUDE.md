@@ -24,19 +24,29 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 Several chats may merge at once, so `main` moves only through `~/.claude/bin/merge-to-main`, run in
 the branch's worktree (a hook refuses `git merge` in the main checkout on `main`). Its conflicts are
 resolved in the worktree, and the main checkout, the user's, only ever moves forward to a commit
-that is merged and tested. Once the user has asked for the merge:
+that is merged and tested. Merges take turns ([0228](docs/decisions/0228-against-a-main-that-moves.md)):
+the first run claims `main` for the branch until it is merged, and other branches wait in line. Once
+the user has asked for the merge:
 
-1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree. It merges
+1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree, **with
+   `run_in_background: true`**: it may wait its turn ("waiting for main" lines say for whom). It merges
    `main` into the branch there, then makes the merge commit and fast-forwards `main` to it.
 2. **Exit 2: a conflict.** Resolve it in the worktree, commit, run the tests the change reaches, and
-   run it again.
-3. **Exit 3: `main` had commits the branch lacked**, now merged into it there, and listed. Run the
-   tests those changes reach together with the branch's (`vitest related`, `pnpm e2e-for` on the
-   files listed and the branch's), then run it again. Another chat may merge meanwhile: then once more.
+   run it again. `main` stays claimed for the branch meanwhile.
+3. **Exit 3: `main` had commits the branch lacked** that reach tests the branch's change reaches too
+   (`scripts/merge-independent.mjs` says which); now merged into it there, and listed. Run the tests
+   those changes reach together with the branch's (`vitest related`, `pnpm e2e-for` on the files
+   listed and the branch's), through the test gate, then run it again. `main` stays claimed for the
+   branch, so it will not have moved again. If the two reach no test in common, it merges without
+   stopping.
 4. **Exit 4: two decision records with one number.** Renumber the branch's (its file, its row in the
    README, its mentions), commit, run it again.
 5. **Exit 5: the main checkout has uncommitted changes or a merge of its own.** Leave them: ask the user.
-6. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`).
+6. **Exit 6: waited an hour for its turn.** `merge-to-main --status` shows who holds `main`; run it
+   again.
+7. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`). A merge given
+   up: `merge-to-main --release`, so others need not wait for the claim to lapse (20 minutes without
+   a run of it or of the test gate in the worktree).
 
 ## Tests for the change; the whole suite is CI's
 
@@ -51,9 +61,18 @@ test gate where it has one (`~/.claude/CLAUDE.md`):
   branch's change, or the files given) and says why; then `pnpm test:e2e <those specs> --project web`.
   A change to layout or style: `--project webkit` too, as the desktop app on macOS is WebKit. If it
   names nothing, no browser test is needed.
-- **Before a merge, `pnpm test`** (unit and integration), and the specs `pnpm e2e-for` names for the
-  whole branch. Not every spec in every engine: CI runs those on each pull request and on `main`.
-  Run them all here only for a change to the specs' shared setup, or one whose reach can't be told.
+- **Before a merge, the same, for the whole branch**: `vitest related` on every file the branch
+  changed (`git diff --name-only main...`), `pnpm test:integration` too if it changed the host, the
+  server or the peers, and the specs `pnpm e2e-for` names for the branch. Not `pnpm test`, nor every
+  spec in every engine ([0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)).
+- **The whole suite is CI's, and it is obligatory there**: Check, Tauri and Browsers run every test
+  on each push to `main` (and each pull request), and `pnpm release` releases only a commit on which
+  all three passed. Run `pnpm test` here only for a change whose reach can't be told: the lockfile, a
+  `package.json`'s dependencies, a tsconfig, the test configs, the specs' shared setup.
+- **A failure on CI is fixed first, once known** (the user says so, Actions on GitHub shows it, or
+  `pnpm release` refuses for it): before more is merged. Worktrees start from local `main`, and
+  every branch merges it in, so an unfixed break reaches every chat. `gh run list --branch main`
+  shows how the last pushes went.
 
 ## Where things are said
 

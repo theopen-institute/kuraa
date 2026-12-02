@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 5;
+export const RUN_API_MINOR = 6;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -1323,11 +1323,21 @@ export interface CaptureContent {
   files: { name: string; bytes: Uint8Array; type: string }[];
 }
 
-/** Giving what was made on the device (step 5): only what is in the component's own place there. */
+/**
+ * Giving what was made on the device (step 5): what is in the component's own place there, listed; and, where it
+ * can (0233), one anywhere on the device, found by its id as the library names it: browsed there, then copied or
+ * linked.
+ */
 export interface DeviceCaptures {
-  /** What there is to bring in. */
+  /** What there is to bring in from the component's own place. */
   list(): Promise<Capture[]>;
-  /** One as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
+  /**
+   * One anywhere on the device, by its id (a library entry's): null where there is none, it is gone, or it is not
+   * something to bring in. Its `folder`: the folders it is in from the library's top. Reads no document's content
+   * where the device can say what it is without. @since 1.6
+   */
+  find?(id: string): Promise<Capture | null>;
+  /** One `list` or `find` gave, as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
   take(capture: Capture, filesDir: string): Promise<CaptureContent>;
 }
 

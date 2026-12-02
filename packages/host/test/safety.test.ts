@@ -362,6 +362,10 @@ describe('host safety', () => {
     expect(file('draft.from-feature.md')).toContain('Late: Edited: On feature.');
     expect(feature()).toBeUndefined();
     await until(() => a.messages.some((m) => m.type === 'gone' && m.to === 'draft.from-feature.md'), 15_000, 'its people sent to it');
+    // Nothing of it kept for the next start, where it would come back were a branch of that name made again.
+    await sleep(300);
+    const cache = (running.host as unknown as { cacheDir: string }).cacheDir;
+    expect(readdirSync(cache).filter((f) => f.endsWith('.json'))).toEqual([]);
     expect(git(dir, 'branch', '--list', 'feature')).toBe('');
   });
 

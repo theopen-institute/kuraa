@@ -1639,6 +1639,8 @@ export class Host {
       else await this.features.removeOwn(c);
     }
     rec.companions.clear();
+    // Nothing of it left to keep for the next start (a room let go of keeps what it holds dirty: drop).
+    rec.dirty = rec.uncommitted = false;
     await this.unmarkWritten(rec);
     await this.removeUnsaved(rec.key);
     this.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);

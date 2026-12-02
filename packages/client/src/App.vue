@@ -29,6 +29,7 @@ import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
 import { useFolderViews } from './folderViews.js';
+import { useNavigationLayout } from './navigationLayout.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -54,7 +55,7 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, layoutContext, navigationContext, navigationEvents, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, navigationContext, navigationEvents, Prefetcher, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
@@ -264,7 +265,6 @@ watch(toolsKey, () => fh.toolsChanged());
 // Navigation (0087): a layout places it, views show the files; the core draws
 // none, only its own menu at the upper left while no layout gives navigation.
 // Which layout and views are in use is the features' runtime's (featureHost.ts).
-const navLayout = fh.layout;
 const fallback = fh.fallback;
 const views = fh.views;
 const navEvents = navigationEvents();
@@ -342,34 +342,8 @@ const navApp: NavigationApp = {
   showFiles: (paths, key, how) => showFiles(paths, key, how?.in),
   shownFiles: () => shownFolderView.value?.paths ?? null,
 };
-/** What the views add to ＋. */
-const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
-/** The layout's column's width while navigation is put away (0180), where it has a narrow form; else none, the column gone. */
-const navNarrow = computed(() => navLayout.value?.feature.layout?.narrow ?? null);
-const navLayoutKey = computed(() => (navLayout.value ? `${navLayout.value.feature.id}:${navLayout.value.feature.layout!.id}` : ''));
-/** The layout drawn: anew only for another layout, never because how features stand changed. */
-let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null = null;
-const layoutMount = computed(() => {
-  const key = navLayoutKey.value;
-  const l = navLayout.value;
-  // One that could not draw itself is none (0189): the core's own menu, not an empty column.
-  if (!key || !l || fh.layoutFailed.value === key) return null;
-  if (drawnLayout?.key !== key) {
-    const feature = l.feature;
-    drawnLayout = {
-      key,
-      mount: (el: HTMLElement) => {
-        try {
-          return feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents));
-        } catch (e) {
-          fh.layoutCouldNotDraw(key);
-          throw e;
-        }
-      },
-    };
-  }
-  return drawnLayout.mount;
-});
+// Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
+const { viewItems, navNarrow, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {

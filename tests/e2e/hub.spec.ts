@@ -104,6 +104,16 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     // A reload stays in it.
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Field notes');
+
+    // Sync now, from the menu, on the other workspace (0101): Bo's work brought into it without switching to it.
+    const made = await fetch(`${other.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${other.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shore.md', content: '# Shore\n' }) });
+    expect(made.status).toBe(201);
+    await page.getByTestId('workspace-switcher').click();
+    await page.getByTestId('workspace-sync:shared-workspace').click();
+    await expect(page.getByTestId('notice')).toContainText('Dune and shore survey', { timeout: 30_000 });
+    await expect.poll(() => existsSync(join(root, 'shared-workspace', 'shore.md')), { timeout: 30_000 }).toBe(true);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Field notes');
+    await expect(page.getByTestId('file:shore.md')).toHaveCount(0);
   } finally {
     await hub.close();
     await other.close();
@@ -278,5 +288,46 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
     expect(JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')).map((w: { id: string }) => w.id)).toEqual(['kept']);
   } finally {
     await hub.close();
+  }
+});
+
+test('a workspace in a folder a cloud service keeps is said to be, and moved out of it into the workspaces’ folder (0103)', async ({ page }) => {
+  // A home of the test's own, with a Dropbox folder in it: found as Dropbox's by its name (cloud.ts).
+  const home = mkdtempSync(join(tmpdir(), 'kuraa-e2e-home-'));
+  const inCloud = join(home, 'Dropbox', 'notes');
+  mkdirSync(inCloud, { recursive: true });
+  const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  git(inCloud, 'init', '-q', '-b', 'main');
+  git(inCloud, 'config', 'user.name', 'Ada');
+  git(inCloud, 'config', 'user.email', 'ada@example.org');
+  writeFileSync(join(inCloud, 'plan.md'), '---\ntitle: The plan\n---\n\nKept in the cloud.\n');
+  git(inCloud, 'add', '-A');
+  git(inCloud, 'commit', '-q', '-m', 'Initial');
+  const was = process.env.HOME;
+  process.env.HOME = home;
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
+  try {
+    const w = await hub.hub.openFolder(inCloud, false);
+    expect(w.cloud).toBe('Dropbox');
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('notes');
+    const notice = page.getByTestId('notice');
+    await expect(notice).toContainText('in a folder Dropbox keeps in sync');
+    await notice.getByTestId('move-out-of-cloud').click();
+    await expect(page.getByTestId('ask')).toContainText(`into ${root}`);
+    await page.getByTestId('ask').getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(notice).toContainText('Moved “notes” to', { timeout: 60_000 });
+    // Where the workspaces are now, its history with it; nothing left in the cloud's folder; open again, as it was.
+    expect(existsSync(inCloud)).toBe(false);
+    const moved = readdirSync(root).find((d) => existsSync(join(root, d, 'plan.md')))!;
+    expect(git(join(root, moved), 'log', '--format=%s')).toContain('Initial');
+    await expect(page.getByTestId('workspace-name')).toHaveText('notes');
+    await page.getByTestId('file:plan.md').click();
+    await expect(page.getByTestId('editor')).toContainText('Kept in the cloud.');
+  } finally {
+    process.env.HOME = was;
+    await hub.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });

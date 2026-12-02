@@ -370,6 +370,7 @@ export class PeerNode {
       isOut: (key) => this.removedKeys.has(key),
       direct: (key) => this.o.direct?.(key),
       connected: (conn) => this.connected(conn),
+      log: (m) => this.o.log(m),
     });
     // Tunnels through and to the devices here, and what they reach of this node.
     this.tunnels = new Tunnels({
@@ -527,7 +528,7 @@ export class PeerNode {
       // Kept too: once joined, this device goes on reaching that server the same way.
       this.hints.tcp[key] = [...new Set([address, ...(this.hints.tcp[key] ?? [])])].slice(0, 4);
       this.hintsStore.save();
-      this.connections.dialTcpTo(key, address);
+      this.connections.dialHint(key, address);
     }
     this.swarm.dht.on('network-change', () => {
       this.lan?.say(true);

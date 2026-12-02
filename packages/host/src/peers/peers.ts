@@ -713,19 +713,22 @@ export class Peers {
 
   /**
    * Whether a server this device relies on to pass a member's work on holds it
-   * (0121): its branch, as it said it, holds the member's latest, as the member
-   * said it. Else (a server showing each member only that member's work) the
-   * member's work is fetched from it directly after all.
+   * (0121): its branch, as fetched from it here, holds the member's latest, as the
+   * member said it. Not as the server says its branch (0243): a server's word alone
+   * changes nothing, and a member whose work no server's fetched branch has is
+   * fetched from directly (a server showing each member only that member's work,
+   * or saying it holds what it does not).
    */
   private async serverHoldsTheirs(link: PeerLink): Promise<boolean> {
     const n = this.node;
+    const git = this.host.git;
     const branch = await this.host.branchName().catch(() => null);
     const theirs = branch ? link.heads?.[branch] : undefined;
     if (!branch || !theirs) return true;
     for (const l of n.links.values()) {
-      if (!l.accepted || l.closed || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
-      const held = l.heads?.[branch];
-      if (held && (held === theirs || (await this.host.git.isAncestor(theirs, held)))) return true;
+      if (!l.accepted || l.closed || !l.remote || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
+      const fetched = await git.commitAt(`refs/remotes/${l.remote}/${branch}`);
+      if (fetched && (fetched === theirs || (await git.isAncestor(theirs, fetched)))) return true;
     }
     return false;
   }

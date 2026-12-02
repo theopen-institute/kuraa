@@ -12,7 +12,7 @@ import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, 
 import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
-import type { Entry, Repository } from './repository.js';
+import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError, NotAllowed } from './errors.js';
@@ -21,7 +21,6 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
-import { commitSigned, signCommitObject } from './signing.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
@@ -37,9 +36,9 @@ import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { besideName, conflictsIn, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
-import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
+import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
-import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
+import { REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
 import { Spaces, spaceRef } from './spaces.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
@@ -47,6 +46,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
+import { Committer, needed, withTrailers } from './committer.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -232,6 +232,8 @@ export class Host {
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
+  /** Committing (committer.ts): given the host itself, as little of it as CommitterHost names. */
+  private readonly commits = new Committer(this);
   /** The rooms open, or kept warm, here (room-records.ts). */
   private readonly records = new RoomTable();
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
@@ -255,8 +257,6 @@ export class Host {
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null }>();
-  /** Told when a branch moves (a commit, a merge): the peer layer tells other devices. */
-  private readonly refsListeners = new Set<() => void>();
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
   private closed = false;
@@ -1278,7 +1278,7 @@ export class Host {
           const before = await this.textAt(`refs/heads/${rec.branch}`, rec.path);
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
         }
-        committed = await this.commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.policyTrailer())]));
+        committed = await this.commits.commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.commits.policyTrailer())]));
         fileSeen(rec, now);
         rec.dirty = false;
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
@@ -1286,7 +1286,7 @@ export class Host {
         for (const c of companions) {
           const abs = this.resolvePath(c);
           const own = existsSync(abs) ? await readFile(abs, 'utf8') : null;
-          if (own !== null) committed = (await this.commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.policyTrailer())]))) ?? committed;
+          if (own !== null) committed = (await this.commits.commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.commits.policyTrailer())]))) ?? committed;
           if (await this.git.has(`HEAD:${c}`)) await this.git.checkoutFiles('HEAD', [c]);
           else await this.features.removeOwn(c);
           rec.companions.delete(c);
@@ -1436,13 +1436,6 @@ export class Host {
     this.broadcast(rec, { type: 'save-status', at: new Date().toISOString(), state: 'ok', message: 'Saving again: everything is saved.' });
   }
 
-  /** The policy a commit made here is made under (0066: peers/gate.ts), as a trailer: none where there is no policy. */
-  private async policyTrailer(): Promise<string[]> {
-    if (!this.peers) return [];
-    const policy = await this.peers.node.identity.policy();
-    return policy.founded && policy.heads.length ? [`${POLICY_TRAILER}: ${policy.heads.join(' ')}`] : [];
-  }
-
   /** The ref a file is committed on and read from: its space's (spaces.ts), or HEAD for the workspace's own. */
   refFor(path: string): string {
     const space = this.spaces?.spaceOf(path);
@@ -1550,156 +1543,6 @@ export class Host {
   /** The space a file is in (null: the workspace's own). */
   spaceOf(path: string): string | null {
     return this.spaces?.spaceOf(path) ?? null;
-  }
-
-  /** Sign a commit object with this device's signing key (spaces' commits; there are spaces only where devices sync). */
-  private async signRaw(raw: Buffer): Promise<Buffer> {
-    if (!this.peers) throw new Error('Spaces are for a workspace shared with other devices');
-    return signCommitObject(raw, await this.peers.node.signingKey());
-  }
-
-  /**
-   * Commit files of spaces (0066), each in its own space's history: those of
-   * `paths` in a space, and those in a space under a folder of them. Returns
-   * the paths left for the workspace's own commit, and the last commit made.
-   */
-  private async commitSpaces(paths: string[], message: string): Promise<{ rest: string[]; commit: string | null }> {
-    if (!this.spaces?.entries().length) return { rest: paths, commit: null };
-    const branch = await this.branchName();
-    if (!branch) return { rest: paths, commit: null };
-    const bySpace = new Map<string, string[]>();
-    const rest: string[] = [];
-    for (const p of paths) {
-      const own = this.spaces.spaceOf(p);
-      if (own) {
-        bySpace.set(own, [...(bySpace.get(own) ?? []), p]);
-        continue;
-      }
-      for (const [f, id] of this.spaces.entries()) if (f.startsWith(`${p}/`)) bySpace.set(id, [...(bySpace.get(id) ?? []), f]);
-      rest.push(p);
-    }
-    let commit: string | null = null;
-    for (const [id, files] of bySpace) commit = (await this.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw))) ?? commit;
-    if (bySpace.size) {
-      await this.spaces.refresh(branch);
-      if (commit) this.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]} (in a space)`);
-    }
-    return { rest, commit };
-  }
-
-  /** Stage and commit the given paths. Returns the commit, or null if nothing changed. */
-  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
-    // Never in the middle of a git operation, or with no branch checked out.
-    await this.requireWritable();
-    // A space's files, in its own history (0066); the rest, the workspace's own.
-    const all = paths;
-    const spaced = await this.commitSpaces(paths, withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]));
-    if (spaced.commit) {
-      this.refsChanged();
-      void this.features.emit('commit', { commit: spaced.commit, paths: all.filter((p) => !spaced.rest.includes(p)) });
-      this.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
-    }
-    paths = spaced.rest;
-    if (!paths.length) return spaced.commit;
-    // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
-    // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
-    const here = (p: string) => existsSync(this.resolvePath(p, { link: 'self' }));
-    const gone = paths.filter((p) => !here(p));
-    // A folder (a folder moved) is known by the files in it.
-    const known = (p: string, set: Set<string>) => set.has(p) || [...set].some((x) => x.startsWith(`${p}/`));
-    const inHead = new Set(gone.length ? (await this.git.list('HEAD', { recursive: true, paths: gone, mayFail: true })).map((e) => e.path) : []);
-    const inIndex = new Set(gone.length ? await this.git.files({ paths: gone }) : []);
-    paths = paths.filter((p) => here(p) || known(p, inIndex) || known(p, inHead));
-    if (!paths.length) return spaced.commit;
-    await this.git.stage(paths);
-    if (!(await this.git.staged(paths))) return spaced.commit;
-    const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
-    // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
-    // Signed with this host's person's key if it keeps one, else its device's (0034).
-    if (this.peers) await commitSigned(this.git, paths, full, await this.peers.node.signingKey(), this.tmpDir);
-    // Else from the index, as a tree (0136): `git commit` would run this computer's hooks and sign with
-    // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
-    else await this.commitFromIndex(paths, full);
-    const head = await this.git.head();
-    this.log(`committed ${head?.slice(0, 7)} ${message}`);
-    this.refsChanged();
-    if (head) void this.features.emit('commit', { commit: head, paths });
-    // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
-    this.filesChanged(paths);
-    return head;
-  }
-
-  /**
-   * Commit these paths as they are in the working tree, from an index of their
-   * own (as commitSigned, unsigned): no hook of this computer's runs, nothing
-   * is signed with its key, and a rename in case alone, which
-   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0136).
-   */
-  private async commitFromIndex(paths: string[], message: string): Promise<void> {
-    const head = await this.git.head();
-    const tree = await this.git.treeWithFiles(head, paths, this.tmpDir);
-    const text = `${message.trimEnd()}\n`;
-    const commit = await this.git.writeCommit({ tree, parents: head ? [head] : [], message: text });
-    await this.git.setRef('HEAD', commit, { expect: head, reason: `commit: ${text.split('\n')[0]}` });
-    await this.git.stage(paths);
-  }
-
-  /**
-   * Commit a file's text onto a branch that is not checked out, by its ref alone:
-   * the branch's tree with this file changed, a commit on top (signed, when
-   * syncing with devices), and the ref moved only if it is still where it was.
-   * The working tree and the checked-out branch are not touched.
-   */
-  private async commitToBranch(branch: string, path: string, text: string, message: string): Promise<string | null> {
-    // A space's file, in its space's history on that branch (0066).
-    const space = this.spaces?.spaceOf(path);
-    if (space) {
-      const commit = await this.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw));
-      if (commit) {
-        await this.spaces.refresh(await this.branchName());
-        this.refsChanged();
-      }
-      return commit;
-    }
-    const ref = `refs/heads/${branch}`;
-    const tip = await this.git.commitAt(ref);
-    if (!tip) throw new Error(`The branch ${branch} is gone: the edits to ${path} are kept in its room`);
-    const before = (await this.git.list(tip, { paths: [path], mayFail: true })).find((e) => e.type === 'blob');
-    const blob = await this.git.writeBlob(text);
-    if (before?.oid === blob) return null;
-    const tree = await this.git.writeTree(tip, new Map<string, Entry | null>([[path, { mode: before?.mode ?? '100644', oid: blob }]]), this.tmpDir);
-    const key = this.peers ? await this.peers.node.signingKey() : null;
-    const commit = await this.git.writeCommit({ tree, parents: [tip], message: `${message.trimEnd()}\n`, ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}) });
-    await this.git.setRef(ref, commit, { expect: tip, reason: `commit: ${message.split('\n')[0]}` });
-    this.log(`committed ${commit.slice(0, 7)} onto ${branch} (not checked out): ${message.split('\n')[0]}`);
-    this.refsChanged();
-    return commit;
-  }
-
-  /** What git found (a commit a ref names, say), or an error saying what it did not find. */
-  private needed<T>(found: T | null, what: string): T {
-    if (found === null) throw new Error(`git has no ${what}`);
-    return found;
-  }
-
-  /** The branch checked out, or HEAD where none is (its commit checked out alone). */
-  async branchName(): Promise<string> {
-    return (await this.git.branch()) ?? 'HEAD';
-  }
-
-  /** A file's text as committed at `rev`, or null where it is not there. */
-  async textAt(rev: string, path: string): Promise<string | null> {
-    const bytes = await this.git.fileAt(rev, path);
-    return bytes ? bytes.toString('utf8') : null;
-  }
-
-  onRefsChanged(fn: () => void): () => void {
-    this.refsListeners.add(fn);
-    return () => this.refsListeners.delete(fn);
-  }
-
-  refsChanged(): void {
-    for (const fn of this.refsListeners) fn();
   }
 
   /**
@@ -2244,6 +2087,35 @@ export class Host {
     return peers;
   }
 
+  /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
+  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
+    return this.commits.commitPaths(paths, message, coAuthors, extra);
+  }
+
+  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
+  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = []): Promise<string | null> {
+    return this.commits.commitIntoSpace(id, paths, message, coAuthors);
+  }
+
+  /** The branch checked out, or HEAD where none is (its commit checked out alone). */
+  branchName(): Promise<string> {
+    return this.commits.branchName();
+  }
+
+  /** A file's text as committed at `rev`, or null where it is not there. */
+  textAt(rev: string, path: string): Promise<string | null> {
+    return this.commits.textAt(rev, path);
+  }
+
+  /** Told when a branch moves (a commit, a merge): the peer layer tells other devices. */
+  onRefsChanged(fn: () => void): () => void {
+    return this.commits.onRefsChanged(fn);
+  }
+
+  refsChanged(): void {
+    this.commits.refsChanged();
+  }
+
   /** Where merges keep their temporary index. */
   get tmpDir(): string {
     return join(this.cacheDir, '..', 'tmp');
@@ -2284,7 +2156,7 @@ export class Host {
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
   async remakeMergeTree(a: string, b: string): Promise<string> {
     const outcome = await mergeCommits(this.git, a, b, { typeFor: (path, head) => this.mergeTypes.resolve(path, head), tmpDir: this.tmpDir });
-    return this.needed(await this.git.treeAt(outcome.commit), outcome.commit);
+    return needed(await this.git.treeAt(outcome.commit), outcome.commit);
   }
 
   /** Judges the commits that `y` brings to `x` by the workspace's write rules (peers/gate.ts), where it syncs with other devices. */
@@ -2360,7 +2232,7 @@ export class Host {
     // Not into the middle of someone's rebase or merge: it comes in once that is done.
     await this.requireWritable();
     await this.commitAll();
-    const theirs = this.needed(await this.git.commitAt(ref), ref);
+    const theirs = needed(await this.git.commitAt(ref), ref);
     let head = await this.git.head();
     // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
     // merged with it as anyone's work is (0136). Git moves no branch over them, and every merge stopped there.
@@ -2631,7 +2503,7 @@ export class Host {
    */
   async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
     if (branch === (await this.branchName())) return this.integrate(ref);
-    const oid = this.needed(await this.git.commitAt(ref), ref);
+    const oid = needed(await this.git.commitAt(ref), ref);
     const mine = await this.git.resolve(`refs/heads/${branch}`);
     if (!mine) {
       await this.git.setRef(`refs/heads/${branch}`, oid, { expect: null });
@@ -2653,7 +2525,7 @@ export class Host {
    * the branch checked out. Call inside serial().
    */
   async bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome> {
-    const theirs = this.needed(await this.git.commitAt(ref), ref);
+    const theirs = needed(await this.git.commitAt(ref), ref);
     const own = spaceRef(id, branch);
     const current = (await this.branchName()) === branch;
     if (current) {
@@ -2763,13 +2635,13 @@ export class Host {
       if (from === target) return;
       // A plain file: into the space as the working tree has it (its mode too), never through a link (spaces.ts).
       if (!(await lstat(this.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
-      const policy = await this.policyTrailer();
+      const policy = await this.commits.policyTrailer();
       const message = (what: string) => withTrailers(what, [], policy);
       // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
       // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
-      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
-      if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.signRaw(raw));
-      else await this.commitRemoval(path, message(`Move ${path} to a narrower audience`));
+      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.commits.signRaw(raw));
+      if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.commits.signRaw(raw));
+      else await this.commits.commitRemoval(path, message(`Move ${path} to a narrower audience`));
       await this.spaces.refresh(branch);
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.records.at(branch, path);
@@ -2871,8 +2743,8 @@ export class Host {
     await mkdir(dirname(abs), { recursive: true });
     await writeAtomic(abs, bytes, { executable: o.executable });
     try {
-      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.policyTrailer());
-      await this.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.signRaw(raw));
+      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.commits.policyTrailer());
+      await this.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.commits.signRaw(raw));
     } catch (e) {
       await rm(abs, { force: true });
       throw e;
@@ -2898,35 +2770,10 @@ export class Host {
       const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;
       bySpace.set(id, [...(bySpace.get(id) ?? []), { path: p, content: null }, { path: next }]);
     }
-    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.policyTrailer()), movedTrailer(from, to)]);
-    for (const [id, changes] of bySpace) await this.spaces.commit(id, branch, changes, message, (raw) => this.signRaw(raw));
+    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.commits.policyTrailer()), movedTrailer(from, to)]);
+    for (const [id, changes] of bySpace) await this.spaces.commit(id, branch, changes, message, (raw) => this.commits.signRaw(raw));
     await this.spaces.refresh(branch);
     this.refsChanged();
-  }
-
-  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = []): Promise<string | null> {
-    await this.requireWritable();
-    const branch = await this.branchName();
-    if (!branch) throw new Error('No branch is checked out');
-    const commit = await this.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, await this.policyTrailer()), (raw) => this.signRaw(raw));
-    await this.spaces.refresh(branch);
-    this.refsChanged();
-    if (commit) this.filesChanged(paths);
-    if (commit) this.log(`committed ${commit.slice(0, 7)} ${message} (in a space)`);
-    return commit;
-  }
-
-  /** Take a file out of the workspace's own branch, as a signed commit, leaving it in the working tree (for a space to take). */
-  private async commitRemoval(path: string, message: string): Promise<void> {
-    const head = await this.git.head();
-    if (!head) return;
-    const tree = await this.git.writeTree(head, new Map([[path, null]]), this.tmpDir);
-    if (tree === (await this.git.treeAt(head))) return;
-    const commit = await this.git.writeCommit({ tree, parents: [head], message: `${message.trimEnd()}\n`, sign: (raw) => this.signRaw(raw) });
-    await this.git.setRef('HEAD', commit, { expect: head, reason: `commit: ${message.split('\n')[0]}` });
-    await this.git.unstage([path]);
-    this.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]}`);
   }
 
   /**
@@ -3720,7 +3567,6 @@ export function describeOutcome(outcome: MergeOutcome): string {
   return kept;
 }
 
-/** A commit message with its trailers: co-authors (those with an email), then any others, each once. */
 /** Work names a policy this device does not hold yet (peers/gate.ts): it is brought in once the policy has come. */
 export class WaitingForPolicy extends Error {
   constructor(readonly heads: string[]) {
@@ -3730,17 +3576,6 @@ export class WaitingForPolicy extends Error {
 
 /** Work another device has that is not brought in as it is, nor tried again until it changes (0071): a space's history whose first commits are refused. */
 export class NotBrought extends Error {}
-
-function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[]): string {
-  // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
-  // words (a named version's, a file's name) reads as one.
-  const trailers = coAuthors
-    .filter((u) => u.email)
-    .map((u) => `Co-authored-by: ${oneLine(u.name.replace(/[<>]/g, ''))} <${u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '')}>`);
-  const unique = [...new Set([...trailers, ...extra])];
-  const words = ownWords(message);
-  return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
-}
 
 export { blobId, isHiddenPath, pausedBecause, type GitState };
 

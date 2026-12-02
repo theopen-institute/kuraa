@@ -974,6 +974,8 @@ importers:
         specifier: workspace:*
         version: link:../office
 
+  packages/git-native: {}
+
   packages/host:
     dependencies:
       '@hyperswarm/secret-stream':
@@ -994,6 +996,9 @@ importers:
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../formats
+      '@kuraa/git-native':
+        specifier: workspace:*
+        version: link:../git-native
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

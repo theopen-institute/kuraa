@@ -1,0 +1,12 @@
+{
+  "name": "@kuraa/git-native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build:native": "node build/build-es-git.mjs"
+  }
+}

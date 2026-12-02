@@ -1,0 +1,1110 @@
+diff --git a/src/commit.rs b/src/commit.rs
+index 86f3b8b..45e2d63 100644
+--- a/src/commit.rs
++++ b/src/commit.rs
+@@ -264,6 +264,42 @@ impl Commit {
+     self.inner.tree_id().to_string()
+   }
+ 
++  #[napi]
++  /// Get the ids of this commit's parents, in order.
++  ///
++  /// No attempts are made to fetch an object from the ODB.
++  ///
++  /// @category Commit/Methods
++  ///
++  /// @signature
++  /// ```ts
++  /// class Commit {
++  ///   parentIds(): string[];
++  /// }
++  /// ```
++  ///
++  /// @returns IDs of the parents: none for a root commit, two or more for a merge.
++  pub fn parent_ids(&self) -> Vec<String> {
++    self.inner.parent_ids().map(|id| id.to_string()).collect()
++  }
++
++  #[napi]
++  /// Get the number of parents of this commit.
++  ///
++  /// @category Commit/Methods
++  ///
++  /// @signature
++  /// ```ts
++  /// class Commit {
++  ///   parentCount(): number;
++  /// }
++  /// ```
++  ///
++  /// @returns Number of parents.
++  pub fn parent_count(&self) -> u32 {
++    self.inner.parent_count() as u32
++  }
++
+   #[napi]
+   /// Get the tree pointed to by a commit.
+   ///
+diff --git a/src/error.rs b/src/error.rs
+index fb8f42e..76dbe16 100644
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -10,6 +10,12 @@ pub enum Error {
+   InvalidTime,
+   #[error("signature not found")]
+   SignatureNotFound,
++  #[error("io error: {0}")]
++  Io(String),
++  #[error("the pack was committed already")]
++  PackwriterDone,
++  #[error("the transaction was committed already")]
++  TransactionDone,
+ }
+ 
+ impl From<Error> for napi::Error {
+@@ -20,6 +26,9 @@ impl From<Error> for napi::Error {
+       Error::Utf8Error(e) => napi::Error::new(napi::Status::GenericFailure, format!("utf8 error: {e}")),
+       Error::InvalidTime => napi::Error::new(napi::Status::GenericFailure, format!("{value}")),
+       Error::SignatureNotFound => napi::Error::new(napi::Status::GenericFailure, format!("{value}")),
++      Error::Io(_) | Error::PackwriterDone | Error::TransactionDone => {
++        napi::Error::new(napi::Status::GenericFailure, format!("{value}"))
++      }
+     }
+   }
+ }
+diff --git a/src/graph.rs b/src/graph.rs
+new file mode 100644
+index 0000000..792e134
+--- /dev/null
++++ b/src/graph.rs
+@@ -0,0 +1,117 @@
++use crate::reference::Reference;
++use crate::repository::Repository;
++use napi::bindgen_prelude::*;
++use napi_derive::napi;
++
++#[napi(object)]
++/// How many commits each of two commits has that the other does not.
++pub struct AheadBehind {
++  /// Commits `local` has that `upstream` does not.
++  pub ahead: u32,
++  /// Commits `upstream` has that `local` does not.
++  pub behind: u32,
++}
++
++#[napi(object)]
++/// Options to create a reference.
++pub struct CreateReferenceOptions {
++  /// Overwrite a reference of that name that is there already.
++  ///
++  /// Defaults to `false`.
++  pub force: Option<bool>,
++  /// Only where the reference points to this commit now (compare and swap):
++  /// an error otherwise. Implies `force`.
++  pub current_id: Option<String>,
++  /// Message for the reflog.
++  pub log_message: Option<String>,
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// Whether a commit is a descendant of another (not the commit itself).
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   graphDescendantOf(commit: string, ancestor: string): boolean;
++  /// }
++  /// ```
++  ///
++  /// @param {string} commit - ID(SHA1) of the commit.
++  /// @param {string} ancestor - ID(SHA1) of the commit it may descend from.
++  /// @returns `true` if `commit` descends from `ancestor`.
++  pub fn graph_descendant_of(&self, commit: String, ancestor: String) -> crate::Result<bool> {
++    Ok(
++      self
++        .inner
++        .graph_descendant_of(git2::Oid::from_str(&commit)?, git2::Oid::from_str(&ancestor)?)?,
++    )
++  }
++
++  #[napi]
++  /// How many commits each of two commits has that the other does not.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   graphAheadBehind(local: string, upstream: string): AheadBehind;
++  /// }
++  /// ```
++  ///
++  /// @param {string} local - ID(SHA1) of one commit.
++  /// @param {string} upstream - ID(SHA1) of the other.
++  /// @returns How far `local` is ahead of `upstream`, and behind it.
++  pub fn graph_ahead_behind(&self, local: String, upstream: String) -> crate::Result<AheadBehind> {
++    let (ahead, behind) = self
++      .inner
++      .graph_ahead_behind(git2::Oid::from_str(&local)?, git2::Oid::from_str(&upstream)?)?;
++    Ok(AheadBehind {
++      ahead: ahead as u32,
++      behind: behind as u32,
++    })
++  }
++
++  #[napi]
++  /// Create a reference pointing to an object, or move one.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   createReference(name: string, oid: string, options?: CreateReferenceOptions | null): Reference;
++  /// }
++  /// ```
++  ///
++  /// @param {string} name - Full name of the reference (`refs/heads/main`).
++  /// @param {string} oid - ID(SHA1) it is to point to.
++  /// @param {CreateReferenceOptions} [options] - Whether to overwrite, and only where it points where expected.
++  /// @returns The reference.
++  /// @throws Throws error if it is there already (without `force`), or does not point to `currentId`.
++  pub fn create_reference(
++    &self,
++    this: napi::bindgen_prelude::Reference<Repository>,
++    env: Env,
++    name: String,
++    oid: String,
++    options: Option<CreateReferenceOptions>,
++  ) -> crate::Result<Reference> {
++    let id = git2::Oid::from_str(&oid)?;
++    let (force, current, message) = match options {
++      Some(o) => (o.force.unwrap_or(false), o.current_id, o.log_message.unwrap_or_default()),
++      None => (false, None, String::new()),
++    };
++    let current = current.map(|c| git2::Oid::from_str(&c)).transpose()?;
++    let inner = this.share_with(env, |repo| {
++      match current {
++        Some(c) => repo.inner.reference_matching(&name, id, true, c, &message),
++        None => repo.inner.reference(&name, id, force, &message),
++      }
++      .map_err(crate::Error::from)
++      .map_err(|e| e.into())
++    })?;
++    Ok(Reference { inner })
++  }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 5ccbcbf..6a6d1c3 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -12,6 +12,7 @@ pub mod commit;
+ pub mod config;
+ pub mod describe;
+ pub mod diff;
++pub mod graph;
+ mod error;
+ pub mod ignore;
+ pub mod index;
+@@ -20,7 +21,9 @@ pub mod mailmap;
+ pub mod merge;
+ pub mod note;
+ pub mod object;
++pub mod odb;
+ pub mod oid;
++pub mod packbuilder;
+ pub mod rebase;
+ pub mod reference;
+ pub mod reflog;
+@@ -35,6 +38,7 @@ pub mod status;
+ pub mod submodule;
+ pub mod tag;
+ pub mod tracing;
++pub mod transaction;
+ pub mod tree;
+ pub(crate) mod util;
+ pub mod worktree;
+diff --git a/src/odb.rs b/src/odb.rs
+new file mode 100644
+index 0000000..b56fc99
+--- /dev/null
++++ b/src/odb.rs
+@@ -0,0 +1,227 @@
++use crate::object::ObjectType;
++use crate::repository::Repository;
++use napi::bindgen_prelude::*;
++use napi_derive::napi;
++use std::io::Write;
++
++#[napi(object)]
++/// An object read from the object database: its type and its raw content.
++pub struct OdbObject {
++  /// Type of the object.
++  #[napi(js_name = "type")]
++  pub kind: ObjectType,
++  /// Raw content of the object (for a commit or a tree, the object as stored, without its header).
++  pub data: Buffer,
++}
++
++#[napi(object)]
++/// The header of an object in the object database: its type and size.
++pub struct OdbObjectHeader {
++  /// Type of the object.
++  #[napi(js_name = "type")]
++  pub kind: ObjectType,
++  /// Size of the object's content in bytes.
++  pub size: i64,
++}
++
++#[napi]
++/// A class to represent a git object database.
++///
++/// The object database holds every object of a repository (blobs, trees,
++/// commits and tags), loose or in packs.
++pub struct Odb {
++  pub(crate) inner: SharedReference<Repository, git2::Odb<'static>>,
++}
++
++#[napi]
++impl Odb {
++  #[napi]
++  /// Read an object from the database.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   read(oid: string): OdbObject;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to read.
++  /// @returns The object's type and raw content.
++  /// @throws Throws error if the object does not exist.
++  pub fn read(&self, oid: String) -> crate::Result<OdbObject> {
++    let object = self.inner.read(git2::Oid::from_str(&oid)?)?;
++    Ok(OdbObject {
++      kind: object.kind().into(),
++      data: object.data().to_vec().into(),
++    })
++  }
++
++  #[napi]
++  /// Read an object from the database, or `null` where there is none.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   find(oid: string): OdbObject | null;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to read.
++  /// @returns The object's type and raw content, or `null` if it does not exist.
++  pub fn find(&self, oid: String) -> Option<OdbObject> {
++    self.read(oid).ok()
++  }
++
++  #[napi]
++  /// Read the header of an object: its type and size, without its content.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   readHeader(oid: string): OdbObjectHeader;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to read.
++  /// @returns The object's type and size.
++  /// @throws Throws error if the object does not exist.
++  pub fn read_header(&self, oid: String) -> crate::Result<OdbObjectHeader> {
++    let (size, kind) = self.inner.read_header(git2::Oid::from_str(&oid)?)?;
++    Ok(OdbObjectHeader {
++      kind: kind.into(),
++      size: size as i64,
++    })
++  }
++
++  #[napi]
++  /// Whether an object is in the database.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   exists(oid: string): boolean;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to look for.
++  /// @returns `true` if the object exists.
++  pub fn exists(&self, oid: String) -> crate::Result<bool> {
++    Ok(self.inner.exists(git2::Oid::from_str(&oid)?))
++  }
++
++  #[napi]
++  /// Write an object to the database.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   write(type: ObjectType, data: Buffer): string;
++  /// }
++  /// ```
++  ///
++  /// @param {ObjectType} type - Type of the object (`Blob`, `Tree`, `Commit` or `Tag`).
++  /// @param {Buffer} data - Raw content of the object.
++  /// @returns ID(SHA1) of the object written.
++  pub fn write(&self, kind: ObjectType, data: Buffer) -> crate::Result<String> {
++    Ok(self.inner.write(kind.into(), data.as_ref())?.to_string())
++  }
++
++  #[napi]
++  /// Make a writer that takes in a pack, as it comes, into the database.
++  ///
++  /// Append the pack's bytes to it, then commit it: the pack is indexed and
++  /// stored, its objects then readable.
++  ///
++  /// @category Odb/Methods
++  /// @signature
++  /// ```ts
++  /// class Odb {
++  ///   packwriter(): OdbPackwriter;
++  /// }
++  /// ```
++  ///
++  /// @returns A writer of a pack into this database.
++  pub fn packwriter(&self, this: Reference<Odb>, env: Env) -> crate::Result<OdbPackwriter> {
++    let inner = this.share_with(env, |odb| {
++      odb
++        .inner
++        .packwriter()
++        .map(Some)
++        .map_err(crate::Error::from)
++        .map_err(|e| e.into())
++    })?;
++    Ok(OdbPackwriter { inner })
++  }
++}
++
++#[napi]
++/// A writer that takes a pack into an object database (`Odb.packwriter()`).
++pub struct OdbPackwriter {
++  pub(crate) inner: SharedReference<Odb, Option<git2::OdbPackwriter<'static>>>,
++}
++
++#[napi]
++impl OdbPackwriter {
++  #[napi]
++  /// Append bytes of the pack, as they come.
++  ///
++  /// @category OdbPackwriter/Methods
++  /// @signature
++  /// ```ts
++  /// class OdbPackwriter {
++  ///   append(data: Buffer): void;
++  /// }
++  /// ```
++  ///
++  /// @param {Buffer} data - The next bytes of the pack.
++  pub fn append(&mut self, data: Buffer) -> crate::Result<()> {
++    let writer = self.inner.as_mut().ok_or(crate::Error::PackwriterDone)?;
++    writer
++      .write_all(data.as_ref())
++      .map_err(|e| crate::Error::Io(e.to_string()))?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Finish the pack: index it and store it in the database.
++  ///
++  /// @category OdbPackwriter/Methods
++  /// @signature
++  /// ```ts
++  /// class OdbPackwriter {
++  ///   commit(): void;
++  /// }
++  /// ```
++  ///
++  /// @throws Throws error if the pack is incomplete or invalid, or was committed already.
++  pub fn commit(&mut self) -> crate::Result<()> {
++    let mut writer = self.inner.take().ok_or(crate::Error::PackwriterDone)?;
++    writer.commit()?;
++    Ok(())
++  }
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// Get the object database of this repository.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   odb(): Odb;
++  /// }
++  /// ```
++  ///
++  /// @returns The object database.
++  pub fn odb(&self, this: Reference<Repository>, env: Env) -> crate::Result<Odb> {
++    let inner = this.share_with(env, |repo| repo.inner.odb().map_err(crate::Error::from).map_err(|e| e.into()))?;
++    Ok(Odb { inner })
++  }
++}
+diff --git a/src/packbuilder.rs b/src/packbuilder.rs
+new file mode 100644
+index 0000000..5949c3d
+--- /dev/null
++++ b/src/packbuilder.rs
+@@ -0,0 +1,194 @@
++use crate::repository::Repository;
++use crate::revwalk::Revwalk;
++use napi::bindgen_prelude::*;
++use napi_derive::napi;
++
++#[napi]
++/// A class to build a pack of objects, as a fetch or a push sends them.
++///
++/// Objects are added, then the pack is written: its objects stored as deltas
++/// against each other where that is smaller. Give an object's path where it is
++/// known (`insert(oid, path)`): objects of like names are compared for deltas.
++pub struct PackBuilder {
++  pub(crate) inner: SharedReference<Repository, git2::PackBuilder<'static>>,
++}
++
++#[napi]
++impl PackBuilder {
++  #[napi]
++  /// Add one object to the pack.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   insert(oid: string, name?: string | null): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to add.
++  /// @param {string} [name] - The object's path, used to find objects to make deltas against.
++  pub fn insert(&mut self, oid: String, name: Option<String>) -> crate::Result<()> {
++    self.inner.insert_object(git2::Oid::from_str(&oid)?, name.as_deref())?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Add a commit, its tree and everything in it, to the pack.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   insertCommit(oid: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - ID(SHA1) of the commit.
++  pub fn insert_commit(&mut self, oid: String) -> crate::Result<()> {
++    self.inner.insert_commit(git2::Oid::from_str(&oid)?)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Add a tree and everything in it to the pack.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   insertTree(oid: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - ID(SHA1) of the tree.
++  pub fn insert_tree(&mut self, oid: String) -> crate::Result<()> {
++    self.inner.insert_tree(git2::Oid::from_str(&oid)?)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Add an object and, for a commit or a tree, everything it refers to.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   insertRecursive(oid: string, name?: string | null): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} oid - Git object ID(SHA1) to add.
++  /// @param {string} [name] - The object's path, used to find objects to make deltas against.
++  pub fn insert_recursive(&mut self, oid: String, name: Option<String>) -> crate::Result<()> {
++    self.inner.insert_recursive(git2::Oid::from_str(&oid)?, name.as_deref())?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Add the commits a revwalk walks, and everything they refer to that the
++  /// walk's hidden commits do not: what a fetch of those commits needs.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   insertWalk(revwalk: Revwalk): void;
++  /// }
++  /// ```
++  ///
++  /// @param {Revwalk} revwalk - The walk: commits pushed, and those hidden that the other side has.
++  pub fn insert_walk(&mut self, revwalk: &mut Revwalk) -> crate::Result<()> {
++    self.inner.insert_walk(&mut revwalk.inner)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Set the number of threads used to look for deltas (0: as many as the computer has).
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   setThreads(threads: number): number;
++  /// }
++  /// ```
++  ///
++  /// @param {number} threads - Number of threads.
++  /// @returns The number of threads that will be used.
++  pub fn set_threads(&mut self, threads: u32) -> u32 {
++    self.inner.set_threads(threads)
++  }
++
++  #[napi]
++  /// How many objects the pack holds.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   objectCount(): number;
++  /// }
++  /// ```
++  pub fn object_count(&self) -> u32 {
++    self.inner.object_count() as u32
++  }
++
++  #[napi]
++  /// How many objects have been written.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   written(): number;
++  /// }
++  /// ```
++  pub fn written(&self) -> u32 {
++    self.inner.written() as u32
++  }
++
++  #[napi]
++  /// Write the pack, and return it.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   writeBuffer(): Buffer;
++  /// }
++  /// ```
++  ///
++  /// @returns The pack's bytes.
++  pub fn write_buffer(&mut self) -> crate::Result<Buffer> {
++    let mut buf = git2::Buf::new();
++    self.inner.write_buf(&mut buf)?;
++    Ok(buf.to_vec().into())
++  }
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// Make a builder of a pack of this repository's objects.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   packBuilder(): PackBuilder;
++  /// }
++  /// ```
++  ///
++  /// @returns A pack builder.
++  pub fn pack_builder(&self, this: Reference<Repository>, env: Env) -> crate::Result<PackBuilder> {
++    let inner = this.share_with(env, |repo| {
++      repo
++        .inner
++        .packbuilder()
++        .map_err(crate::Error::from)
++        .map_err(|e| e.into())
++    })?;
++    Ok(PackBuilder { inner })
++  }
++}
+diff --git a/src/reference.rs b/src/reference.rs
+index 7e2eb69..e6eec07 100644
+--- a/src/reference.rs
++++ b/src/reference.rs
+@@ -533,3 +533,49 @@ impl Repository {
+     Ok(Reference { inner })
+   }
+ }
++
++#[napi(object)]
++/// A reference's name, and the object it points to (a symbolic reference's, resolved).
++pub struct ReferenceTarget {
++  /// Full name of the reference.
++  pub name: String,
++  /// ID(SHA1) of the object it points to, or `null` where it points to nothing (an unborn branch).
++  pub target: Option<String>,
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// List the repository's references, all or those whose names match a glob, with what each points to.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   listReferences(glob?: string | null): ReferenceTarget[];
++  /// }
++  /// ```
++  ///
++  /// @param {string} [glob] - Only the references whose names match it (`refs/heads/*`).
++  /// @returns The references, each with the object it points to.
++  pub fn list_references(&self, glob: Option<String>) -> crate::Result<Vec<ReferenceTarget>> {
++    let refs = match glob {
++      Some(g) => self.inner.references_glob(&g)?,
++      None => self.inner.references()?,
++    };
++    let mut out = Vec::new();
++    for r in refs {
++      let r = r?;
++      let Some(name) = r.name() else { continue };
++      let target = match r.target() {
++        Some(id) => Some(id.to_string()),
++        None => r.resolve().ok().and_then(|d| d.target()).map(|id| id.to_string()),
++      };
++      out.push(ReferenceTarget {
++        name: name.to_string(),
++        target,
++      });
++    }
++    Ok(out)
++  }
++}
+diff --git a/src/transaction.rs b/src/transaction.rs
+new file mode 100644
+index 0000000..53934e1
+--- /dev/null
++++ b/src/transaction.rs
+@@ -0,0 +1,130 @@
++use crate::repository::Repository;
++use napi::bindgen_prelude::*;
++use napi_derive::napi;
++
++#[napi]
++/// A class to change several references at once.
++///
++/// Each reference is locked first (`lockRef`), then given its new target or
++/// removed; nothing changes until the transaction is committed, and the locks
++/// are let go of then, or when the transaction is dropped uncommitted.
++pub struct Transaction {
++  pub(crate) inner: SharedReference<Repository, Option<git2::Transaction<'static>>>,
++}
++
++#[napi]
++impl Transaction {
++  #[napi]
++  /// Lock a reference, so that nothing else changes it until this transaction is done.
++  ///
++  /// @category Transaction/Methods
++  /// @signature
++  /// ```ts
++  /// class Transaction {
++  ///   lockRef(refname: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} refname - Full name of the reference (`refs/heads/main`).
++  /// @throws Throws error if the reference is locked already.
++  pub fn lock_ref(&mut self, refname: String) -> crate::Result<()> {
++    let tx = self.inner.as_mut().ok_or(crate::Error::TransactionDone)?;
++    tx.lock_ref(&refname)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Set a locked reference's target, when the transaction is committed.
++  ///
++  /// @category Transaction/Methods
++  /// @signature
++  /// ```ts
++  /// class Transaction {
++  ///   setTarget(refname: string, oid: string, reflogMessage: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} refname - Full name of the reference, locked.
++  /// @param {string} oid - ID(SHA1) it is to point to.
++  /// @param {string} reflogMessage - Message for the reflog.
++  pub fn set_target(&mut self, refname: String, oid: String, reflog_message: String) -> crate::Result<()> {
++    let tx = self.inner.as_mut().ok_or(crate::Error::TransactionDone)?;
++    tx.set_target(&refname, git2::Oid::from_str(&oid)?, None, &reflog_message)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Remove a locked reference, when the transaction is committed.
++  ///
++  /// @category Transaction/Methods
++  /// @signature
++  /// ```ts
++  /// class Transaction {
++  ///   remove(refname: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} refname - Full name of the reference, locked.
++  pub fn remove(&mut self, refname: String) -> crate::Result<()> {
++    let tx = self.inner.as_mut().ok_or(crate::Error::TransactionDone)?;
++    tx.remove(&refname)?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Make every change, and let go of the locks.
++  ///
++  /// @category Transaction/Methods
++  /// @signature
++  /// ```ts
++  /// class Transaction {
++  ///   commit(): void;
++  /// }
++  /// ```
++  pub fn commit(&mut self) -> crate::Result<()> {
++    let tx = self.inner.take().ok_or(crate::Error::TransactionDone)?;
++    tx.commit()?;
++    Ok(())
++  }
++
++  #[napi]
++  /// Make none of the changes, and let go of the locks now.
++  ///
++  /// @category Transaction/Methods
++  /// @signature
++  /// ```ts
++  /// class Transaction {
++  ///   abort(): void;
++  /// }
++  /// ```
++  pub fn abort(&mut self) {
++    self.inner.take();
++  }
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// Start a transaction to change several references at once.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   transaction(): Transaction;
++  /// }
++  /// ```
++  ///
++  /// @returns A transaction.
++  pub fn transaction(&self, this: Reference<Repository>, env: Env) -> crate::Result<Transaction> {
++    let inner = this.share_with(env, |repo| {
++      repo
++        .inner
++        .transaction()
++        .map(Some)
++        .map_err(crate::Error::from)
++        .map_err(|e| e.into())
++    })?;
++    Ok(Transaction { inner })
++  }
++}
+diff --git a/tests/graph.spec.ts b/tests/graph.spec.ts
+new file mode 100644
+index 0000000..2e2bf0c
+--- /dev/null
++++ b/tests/graph.spec.ts
+@@ -0,0 +1,28 @@
++import { describe, expect, it } from 'vitest';
++import { openRepository } from '../index';
++import { useFixture } from './fixtures';
++
++describe('graph', () => {
++  it("knows a commit's parents", async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.getCommit(repo.head().target()!);
++    expect(head.parentCount()).toBe(1);
++    expect(head.parentIds()).toEqual(['b33e0101b828225f77eeff4dfa31259dcf379002']);
++    const walk = repo.revwalk();
++    walk.pushHead();
++    let root = '';
++    for (let c = walk.next(); c; c = walk.next()) root = c;
++    expect(repo.getCommit(root).parentIds()).toEqual([]);
++  });
++
++  it('knows which commit descends from which, and how far apart they are', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    const parent = repo.getCommit(head).parentIds()[0]!;
++    expect(repo.graphDescendantOf(head, parent)).toBe(true);
++    expect(repo.graphDescendantOf(parent, head)).toBe(false);
++    expect(repo.graphDescendantOf(head, head)).toBe(false);
++    expect(repo.graphAheadBehind(head, parent)).toEqual({ ahead: 1, behind: 0 });
++    expect(repo.graphAheadBehind(parent, head)).toEqual({ ahead: 0, behind: 1 });
++  });
++});
+diff --git a/tests/odb.spec.ts b/tests/odb.spec.ts
+new file mode 100644
+index 0000000..eb757f2
+--- /dev/null
++++ b/tests/odb.spec.ts
+@@ -0,0 +1,77 @@
++import { describe, expect, it } from 'vitest';
++import { hashObjectOid, initRepository, openRepository } from '../index';
++import { useFixture } from './fixtures';
++import { makeTmpDir } from './tmp';
++
++describe('odb', () => {
++  it('reads an object: its type and its content as stored', async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    const odb = repo.odb();
++    const commit = repo.getCommit('a01e9888e46729ef4aa68953ba19b02a7a64eb82');
++    const raw = odb.read(commit.id());
++    expect(raw.type).toBe('Commit');
++    expect(raw.data.toString('utf8')).toContain(`tree ${commit.treeId()}\n`);
++    expect(odb.read(commit.treeId()).type).toBe('Tree');
++    const blob = commit.tree().getName('second')!.id();
++    expect(odb.read(blob)).toEqual({ type: 'Blob', data: Buffer.from('second\n') });
++    expect(odb.readHeader(blob)).toEqual({ type: 'Blob', size: 7 });
++  });
++
++  it('says where there is no such object', async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    const odb = repo.odb();
++    const none = '0123456789012345678901234567890123456789';
++    expect(odb.exists(none)).toBe(false);
++    expect(odb.find(none)).toBeNull();
++    expect(() => odb.read(none)).toThrow();
++    expect(odb.exists('a01e9888e46729ef4aa68953ba19b02a7a64eb82')).toBe(true);
++  });
++
++  it('writes objects of each type, by the ids git gives them', async () => {
++    const p = await makeTmpDir('odb-write');
++    const repo = await initRepository(p);
++    const odb = repo.odb();
++    const blob = odb.write('Blob', Buffer.from('hello\n'));
++    expect(blob).toBe(hashObjectOid('Blob', Buffer.from('hello\n')));
++    expect(blob).toBe('ce013625030ba8dba906f756967f9e9ca394464a');
++    const tree = odb.write('Tree', Buffer.concat([Buffer.from('100644 hello.txt\0'), Buffer.from(blob, 'hex')]));
++    expect(repo.getTree(tree).getName('hello.txt')?.id()).toBe(blob);
++    const message = 'First\n';
++    const who = 'Ada <ada@example.org> 1700000000 +0000';
++    const commit = odb.write('Commit', Buffer.from(`tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${message}`));
++    expect(repo.getCommit(commit).message()).toBe(message);
++    expect(repo.getCommit(commit).parentIds()).toEqual([]);
++  });
++
++  it('takes in a pack, as it comes', async () => {
++    const from = await openRepository(await useFixture('commits'));
++    const pb = from.packBuilder();
++    const walk = from.revwalk();
++    walk.pushHead();
++    pb.insertWalk(walk);
++    const pack = pb.writeBuffer();
++
++    const to = await initRepository(await makeTmpDir('odb-pack'));
++    const odb = to.odb();
++    const head = from.head().target()!;
++    expect(odb.exists(head)).toBe(false);
++    const writer = odb.packwriter();
++    for (let i = 0; i < pack.length; i += 10) writer.append(pack.subarray(i, i + 10));
++    writer.commit();
++    expect(odb.exists(head)).toBe(true);
++    expect(to.getCommit(head).message()).toBe(from.getCommit(head).message());
++    expect(() => writer.commit()).toThrow('committed already');
++  });
++
++  it('refuses a pack that is not one', async () => {
++    const to = await initRepository(await makeTmpDir('odb-bad-pack'));
++    const writer = to.odb().packwriter();
++    // Refused as it comes in, or when committed.
++    expect(() => {
++      writer.append(Buffer.from('PACK but not really'));
++      writer.commit();
++    }).toThrow();
++  });
++});
+diff --git a/tests/packbuilder.spec.ts b/tests/packbuilder.spec.ts
+new file mode 100644
+index 0000000..ad68117
+--- /dev/null
++++ b/tests/packbuilder.spec.ts
+@@ -0,0 +1,53 @@
++import { describe, expect, it } from 'vitest';
++import { openRepository } from '../index';
++import { useFixture } from './fixtures';
++
++describe('packbuilder', () => {
++  it('builds a pack of what a walk reaches, and no more', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    const parent = repo.getCommit(head).parentIds()[0]!;
++
++    const all = repo.packBuilder();
++    const walk = repo.revwalk();
++    walk.push(head);
++    all.insertWalk(walk);
++    const every = all.objectCount();
++
++    const since = repo.packBuilder();
++    const newer = repo.revwalk();
++    newer.push(head);
++    newer.hide(parent);
++    since.insertWalk(newer);
++    expect(since.objectCount()).toBeGreaterThan(0);
++    expect(since.objectCount()).toBeLessThan(every);
++
++    const pack = since.writeBuffer();
++    expect(pack.subarray(0, 4).toString()).toBe('PACK');
++    expect(pack.readUInt32BE(8)).toBe(since.objectCount());
++    expect(since.written()).toBe(since.objectCount());
++  });
++
++  it('takes objects one at a time, with their paths', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const commit = repo.getCommit(repo.head().target()!);
++    const pb = repo.packBuilder();
++    expect(pb.setThreads(1)).toBe(1);
++    pb.insert(commit.id());
++    pb.insert(commit.treeId());
++    pb.insert(commit.tree().getName('first')!.id(), 'first');
++    expect(pb.objectCount()).toBe(3);
++    pb.insertRecursive(commit.id());
++    expect(pb.objectCount()).toBeGreaterThan(3);
++  });
++
++  it('takes a commit or a tree with everything in it', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const commit = repo.getCommit(repo.head().target()!);
++    const trees = repo.packBuilder();
++    trees.insertTree(commit.treeId());
++    const commits = repo.packBuilder();
++    commits.insertCommit(commit.id());
++    expect(commits.objectCount()).toBe(trees.objectCount() + 1);
++  });
++});
+diff --git a/tests/transaction.spec.ts b/tests/transaction.spec.ts
+new file mode 100644
+index 0000000..eb5fb33
+--- /dev/null
++++ b/tests/transaction.spec.ts
+@@ -0,0 +1,78 @@
++import { describe, expect, it } from 'vitest';
++import { openRepository } from '../index';
++import { useFixture } from './fixtures';
++
++describe('transaction', () => {
++  it('changes several references at once, when committed', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    const parent = repo.getCommit(head).parentIds()[0]!;
++    repo.createReference('refs/heads/gone', head);
++
++    const tx = repo.transaction();
++    tx.lockRef('refs/heads/one');
++    tx.lockRef('refs/heads/two');
++    tx.lockRef('refs/heads/gone');
++    tx.setTarget('refs/heads/one', head, 'one');
++    tx.setTarget('refs/heads/two', parent, 'two');
++    tx.remove('refs/heads/gone');
++    // Nothing yet.
++    expect(repo.findReference('refs/heads/one')).toBeNull();
++    expect(repo.findReference('refs/heads/gone')).not.toBeNull();
++    tx.commit();
++    expect(repo.getReference('refs/heads/one').target()).toBe(head);
++    expect(repo.getReference('refs/heads/two').target()).toBe(parent);
++    expect(repo.findReference('refs/heads/gone')).toBeNull();
++    expect(() => tx.commit()).toThrow('committed already');
++  });
++
++  it('cannot lock what another transaction holds', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const first = repo.transaction();
++    first.lockRef('refs/heads/main');
++    expect(() => repo.transaction().lockRef('refs/heads/main')).toThrow();
++    first.commit();
++  });
++});
++
++describe('createReference', () => {
++  it('makes a reference, or moves one only when forced or where it points as expected', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    const parent = repo.getCommit(head).parentIds()[0]!;
++    expect(repo.createReference('refs/heads/new', parent, { logMessage: 'made' }).target()).toBe(parent);
++    expect(() => repo.createReference('refs/heads/new', head)).toThrow();
++    expect(repo.createReference('refs/heads/new', head, { force: true }).target()).toBe(head);
++    // Where it points somewhere else now: refused.
++    expect(() => repo.createReference('refs/heads/new', parent, { currentId: parent })).toThrow();
++    expect(repo.createReference('refs/heads/new', parent, { currentId: head }).target()).toBe(parent);
++  });
++});
++
++describe('transaction abort', () => {
++  it('lets go of its locks at once, changing nothing', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    const tx = repo.transaction();
++    tx.lockRef('refs/heads/aborted');
++    tx.setTarget('refs/heads/aborted', head, 'never');
++    tx.abort();
++    expect(repo.findReference('refs/heads/aborted')).toBeNull();
++    const again = repo.transaction();
++    again.lockRef('refs/heads/aborted');
++    again.commit();
++    expect(() => tx.commit()).toThrow('committed already');
++  });
++});
++
++describe('listReferences', () => {
++  it('lists references with what they point to, all or by glob', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const head = repo.head().target()!;
++    repo.createReference('refs/kuraa/one', head);
++    const all = repo.listReferences();
++    expect(all).toContainEqual({ name: 'refs/heads/main', target: head });
++    expect(all).toContainEqual({ name: 'refs/kuraa/one', target: head });
++    expect(repo.listReferences('refs/kuraa/*')).toEqual([{ name: 'refs/kuraa/one', target: head }]);
++  });
++});

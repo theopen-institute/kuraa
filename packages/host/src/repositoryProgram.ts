@@ -2,6 +2,7 @@
 // question asked as the host asked it before, the same commands with the same flags,
 // so nothing changes but where they are said. Objects named by id are read through
 // one git that keeps running (`cat-file --batch`), not a git started for each.
+import { libgit, libgitError } from '@kuraa/git-native';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -9,6 +10,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Duplex } from 'node:stream';
 import { devNull } from 'node:os';
 import { Git, gitEnv, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import { LibgitRepository } from './repositoryLibgit.js';
 import {
   parseCommit, type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
   type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
@@ -795,7 +797,15 @@ export class ProgramRepository implements Repository {
   }
 }
 
-/** The repository a host or a tool works in, through the git program: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). */
+/**
+ * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
+ * the git program, or libgit2 in this process where KURAA_GIT=libgit2 (0221, step 3), the git program then asked
+ * for what libgit2 is not.
+ */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  return ProgramRepository.at(dir, env);
+  const program = ProgramRepository.at(dir, env);
+  if (process.env.KURAA_GIT !== 'libgit2') return program;
+  const lg = libgit();
+  if (!lg) throw new Error(`KURAA_GIT=libgit2, but libgit2 is not here: ${libgitError()}`);
+  return new LibgitRepository(lg, dir, env, program);
 }

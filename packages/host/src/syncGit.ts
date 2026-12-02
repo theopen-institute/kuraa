@@ -3,6 +3,7 @@
 // sync written before those (1.5), only where the device has it.
 import type { SyncGit } from '@kuraa/run-kit';
 import { NotHere, type Repository } from './repository.js';
+import { LibgitRepository } from './repositoryLibgit.js';
 import { ProgramRepository } from './repositoryProgram.js';
 
 /** The workspace's repository as a sync is given it (run-kit's SyncGit; 0221, step 2). */
@@ -13,8 +14,9 @@ export function syncGitOf(repo: Repository): SyncGit {
     },
     run(args, o) {
       // Only where the git program is (a sync written before 1.5).
-      if (!(repo instanceof ProgramRepository)) throw new NotHere('Running git');
-      return repo.git.run(args, o);
+      const program = repo instanceof ProgramRepository ? repo : repo instanceof LibgitRepository ? repo.program : null;
+      if (!program) throw new NotHere('Running git');
+      return program.git.run(args, o);
     },
     setting: (key) => repo.setting(key),
     settings: (key) => repo.settings(key),

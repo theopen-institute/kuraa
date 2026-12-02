@@ -1,0 +1,7 @@
+{
+  "esGit": {
+    "repository": "https://github.com/toss/es-git",
+    "commit": "326e27351a5c717ded07e7b1d7b27644938ad637",
+    "libgit2": "1.9 (git2 0.20.4, vendored)"
+  }
+}

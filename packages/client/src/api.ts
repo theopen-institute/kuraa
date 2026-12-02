@@ -226,6 +226,8 @@ export interface OutsideLinkView {
   state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
   why?: string[];
   at?: string;
+  /** Where it is, as a page of the feature that keeps it (the Library's item a note is on): the banner's link to it. */
+  shownAt?: { feature: string; page: string; arg: Json; label: string };
 }
 /** Whose a reference key is, and what it reaches: never the key itself. */
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
@@ -602,10 +604,6 @@ export class HostApi {
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
   async outsideLink(path: string) {
     return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
-  }
-  /** Every link this computer keeps, kept in step now: how each stands after. */
-  async syncOutsideLinks() {
-    return (await this.json<{ links: OutsideLinkView[] }>('/api/outside-links/sync', { method: 'POST', body: '{}' })).links;
   }
   /** A document unlinked: what it is linked to taken out of its header; the document stays, the workspace's own. */
   async unlinkOutside(path: string, by: { name: string; email: string }) {

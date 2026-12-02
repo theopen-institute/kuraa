@@ -1,11 +1,12 @@
 # Lint, typecheck and the unit tests, on every push to main and every pull
-# request. A release runs them here only: the Release workflow starts once this
-# passes on a commit of main with a version tag (release.yml).
+# request, and on a release commit (pnpm release pushes it to release/v<version>,
+# decision 0228). A release runs them here only: the Release workflow starts once
+# this passes on a commit with a version tag (release.yml).
 name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
 
 permissions:

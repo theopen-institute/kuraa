@@ -161,6 +161,7 @@ async function keepInWorkspace() {
     </header>
     <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
     <p v-for="w in info?.why ?? []" :key="w" class="note-warn" data-testid="note-why">{{ w }}</p>
+    <p v-for="w in info?.rewritten ?? []" :key="w" class="note-said muted" data-testid="note-rewritten">{{ w }}</p>
     <p v-for="w in why" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
     <div ref="box" class="note-body" />
     <footer class="note-foot">
@@ -180,6 +181,7 @@ async function keepInWorkspace() {
 .note-state-conflict, .note-state-not-sent { color: var(--warn, #b45309); }
 .note-close { border: 0; background: none; font-size: var(--fs-20); line-height: 1; padding: 0 var(--sp-2); color: var(--muted); }
 .note-warn { margin: 6px 18px 0; font-size: var(--fs-12); color: var(--warn, #b45309); }
+.note-said { margin: var(--sp-6) var(--sp-18) 0; font-size: var(--fs-12); }
 .note-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-8) var(--sp-18); }
 .note-body .prose { min-height: 100%; outline: none; }
 .note-foot { display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-18) var(--sp-12); border-top: 1px solid var(--border); }

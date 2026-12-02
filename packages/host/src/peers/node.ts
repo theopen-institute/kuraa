@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
-import type { Capability, Policy } from './policy.js';
+import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
 import crypto from 'hypercore-crypto';
 import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
@@ -40,7 +40,8 @@ import { outputRefs } from './outputs.js';
 import { isVersion } from '../selfupdate.js';
 import { heardNewerProtocol, heardRelease, kuraaVersion } from './versions.js';
 import { branchTips } from './tips.js';
-import { GitTransfer, PEER_SPACES } from './transfer.js';
+import { GitTransfer } from './transfer.js';
+import { Access } from './access.js';
 // Where another device's spaces are fetched to is transfer.ts's; what peers.ts imports of it from here, still here.
 export { PEER_SPACES } from './transfer.js';
 // Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
@@ -309,6 +310,8 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
   readonly bridge: GitBridge;
+  /** Who may do what, as the records said when the members last changed (access.ts). */
+  private readonly access: Access;
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
   private readonly transfer: GitTransfer;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
@@ -368,6 +371,14 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // Who may do what, and what it reaches of this node, read as it is when asked (becomeMember replaces options).
+    this.access = new Access({
+      git: () => this.o.git,
+      myKey: () => this.myKey,
+      identity: this.identity,
+      closing: () => this.closing,
+      sayHealth: () => this.transfer.sayHealth(),
+    });
     // What git serving and fetching reach of this node, read as it is when they ask (becomeMember replaces options).
     this.transfer = new GitTransfer({
       git: () => this.o.git,
@@ -379,8 +390,8 @@ export class PeerNode {
       binDir: () => this.bridge.binDir,
       isOut: (device) => this.isOut(device),
       can: (device, cap) => this.can(device, cap),
-      hintsFrom: (device) => this.hintsFrom(device),
-      hiddenRefs: (device) => this.hiddenRefs(device),
+      hintsFrom: (device) => this.access.hintsFrom(device),
+      hiddenRefs: (device) => this.access.hiddenRefs(device),
     }, o.maxFetchBytes);
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1052,20 +1063,10 @@ export class PeerNode {
     this.hintsTimer.unref();
   }
 
-  /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. */
-  /**
-   * Whether to take where to reach others (relays, DHT nodes, addresses) from a
-   * device: only one that is someone here, a person's or a server's (0099), not
-   * one let in by a link a moment ago; at its first hello and every one after
-   * (0112: the second was taken from anyone accepted).
-   */
-  private hintsFrom(key: string): boolean {
-    return !this.access?.policy.founded || this.access.personOf.has(key);
-  }
-
   /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
   private readonly dhtPassedOver = new Set<string>();
 
+  /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. */
   private noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
     const before = JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]);
     // Said only to devices it is paired with: a hello without it says nothing either way.
@@ -1263,40 +1264,34 @@ export class PeerNode {
     return this.signingKeyNow();
   }
 
-  /** Who may write where, as the policy said when the members last changed (mayWrite). */
-  private access: { policy: Policy; personOf: Map<string, string> } | null = null;
-
-  /**
-   * Whether a device's person may change a file, by the workspace's write rules
-   * (0066): for live rooms, which take edits only from devices that may make
-   * them. Anyone may where there is no policy, or no rule for the file; a
-   * server's device, nowhere (0099).
-   */
+  /** Whether a device's person may change a file, by the workspace's write rules (access.ts, mayWrite). */
   mayWrite(device: string, path: string): boolean {
-    const a = this.access;
-    if (a?.policy.isServer(a.personOf.get(device) ?? null)) return false;
-    // A device that is no one yet (0099: let in by a link, its join not come; a server's before its join counts):
-    // no edit of it is taken, nor does it lead a room, where there is a policy.
-    if (a?.policy.founded && device !== this.myKey && !a.personOf.get(device)) return false;
-    if (!a || !a.policy.founded || !a.policy.rules.size) return true;
-    return a.policy.mayWrite(a.personOf.get(device) ?? null, path);
+    return this.access.mayWrite(device, path);
   }
 
   /** Whether a device (this one too) is a server's, as the policy said when the members last changed (0099). */
   isServerDevice(device: string): boolean {
-    const a = this.access;
-    return !!a?.policy.isServer(a.personOf.get(device) ?? null);
+    return this.access.isServerDevice(device);
   }
 
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   can(device: string, cap: Capability): boolean {
-    const a = this.access;
-    return !!a?.policy.can(a.personOf.get(device) ?? null, cap);
+    return this.access.can(device, cap);
   }
 
   /** Whose a device is (its person's identity ID; a server's key, for a server's: 0099), as the records said when the members last changed; null if no one's known. */
   personOfDevice(device: string): string | null {
-    return this.access?.personOf.get(device) ?? null;
+    return this.access.personOfDevice(device);
+  }
+
+  /** Whether a device's person may read a space: yes, no, or not known here yet (access.ts, spaceAccess). */
+  spaceAccess(device: string, space: string): 'read' | 'no' | 'unknown' {
+    return this.access.spaceAccess(device, space);
+  }
+
+  /** Whether a device's person may read a file of a space (null: the workspace's own, which anyone in it reads) (0066). */
+  mayReadSpace(device: string, space: string | null): boolean {
+    return this.access.mayReadSpace(device, space);
   }
 
   /**
@@ -1321,18 +1316,6 @@ export class PeerNode {
     setTimeout(() => link.close(), LET_GO_MS).unref();
   }
 
-  private async updateAccess(): Promise<void> {
-    const personOf = new Map<string, string>();
-    for (const d of [this.myKey, ...(await this.identity.members()).map((m) => m.key)]) {
-      const id = await this.identity.whoIs(d);
-      if (id) personOf.set(d, id);
-    }
-    const wasExposed = this.can(this.myKey, 'exposed');
-    this.access = { policy: await this.identity.policy(), personOf };
-    // Taken in as a server just now (0121): how it stands said to the members connected, and every few minutes after.
-    if (!wasExposed && this.can(this.myKey, 'exposed') && !this.closing) void this.transfer.sayHealth().catch(() => undefined);
-  }
-
   /** Read the removed devices again (after a change), and tell git which keys sign for which devices. */
   async refresh(): Promise<void> {
     this.removedKeys = new Set(await this.identity.removed());
@@ -1344,7 +1327,7 @@ export class PeerNode {
       delete this.hints.tcp[k];
     }
     if (pruned) this.saveHints();
-    await this.updateAccess().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
+    await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
     for (const d of [{ key: this.myKey, name: this.name }, ...(await this.identity.members())]) {
@@ -1510,13 +1493,13 @@ export class PeerNode {
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       ...(paired ? { heads: same?.heads ?? (await this.heads()) } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
-      ...(paired ? { spaces: await this.spaceHeads(link.key, same?.spaces) } : {}),
+      ...(paired ? { spaces: await this.access.spaceHeads(link.key, same?.spaces) } : {}),
       ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.o.git)) } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.
       // The relay this device runs: only to someone here (0112), not to a device let in by a link a moment ago.
-      ...(paired && this.relayOffered && this.hintsFrom(link.key) ? { relay: this.relayOffered, relayPublic: this.relayPublic } : {}),
+      ...(paired && this.relayOffered && this.access.hintsFrom(link.key) ? { relay: this.relayOffered, relayPublic: this.relayPublic } : {}),
       ...(paired && this.o.relays?.length ? { relays: this.o.relays.filter(isRelayKey).slice(0, 4) } : {}),
       ...(paired ? { tcp: this.publicAddress ? [this.publicAddress] : [] } : {}),
       ...(paired && this.dhtAddress ? { dht: this.dhtAddress } : {}),
@@ -1752,7 +1735,7 @@ export class PeerNode {
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
-    const rules = this.access?.policy.rulesVersion ?? 12;
+    const rules = this.access.policy?.rulesVersion ?? 12;
     if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin }, rules)) {
       const known = this.versions.get(link.key);
       this.versions.delete(link.key);
@@ -1778,7 +1761,7 @@ export class PeerNode {
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
       link.outputs = readOutputs(h.outputs);
-      if (h.workspace === this.ws.id && this.hintsFrom(link.key)) this.noteHints(link.key, h);
+      if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.noteHints(link.key, h);
       if (h.workspace === this.ws.id) await this.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
       if (JSON.stringify([link.heads, link.spaces]) !== before) this.events.refs?.(link);
@@ -1886,7 +1869,7 @@ export class PeerNode {
     if (same) await this.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
-    if (same && this.hintsFrom(link.key)) this.noteHints(link.key, h);
+    if (same && this.access.hintsFrom(link.key)) this.noteHints(link.key, h);
     this.hints.seen[link.key] = Date.now();
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.can(this.myKey, 'exposed')) void this.transfer.sayHealth(link).catch(() => undefined);
@@ -2140,48 +2123,6 @@ export class PeerNode {
     this.events.members?.();
   }
 
-  /**
-   * Refs a device may not fetch (0066): every space but those its person may
-   * read, and every other device's spaces as fetched here. Git sends nothing
-   * that only hidden refs reach, and takes no want for what it did not show.
-   */
-  private hiddenRefs(device: string): string[] {
-    const hidden = [PEER_SPACES, SPACES];
-    const a = this.access;
-    if (!a) return hidden;
-    const person = a.personOf.get(device) ?? null;
-    for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
-    return hidden;
-  }
-
-  /** The tips of the spaces a device's person may read, as this device has them (`<id>/<branch>` → commit), for its hello (0066). */
-  private async spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>> {
-    const refs = listed ?? (await this.o.git.refs(SPACES));
-    const a = this.access;
-    const person = a?.personOf.get(device) ?? null;
-    const heads: Record<string, string> = {};
-    for (const { name: ref, oid } of refs) {
-      const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
-      if (m && a?.policy.mayRead(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid;
-    }
-    return heads;
-  }
-
-  /** Whether a device's person may read a space: yes, no, or not known here yet (its operation has not come) (0071). */
-  spaceAccess(device: string, space: string): 'read' | 'no' | 'unknown' {
-    const a = this.access;
-    if (!a || !a.policy.founded || !a.policy.spaces.has(space)) return 'unknown';
-    return a.policy.mayRead(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
-  }
-
-  /** Whether a device's person may read a file of a space (null: the workspace's own, which anyone in it reads) (0066). */
-  mayReadSpace(device: string, space: string | null): boolean {
-    if (space === null) return true;
-    const a = this.access;
-    if (!a || !a.policy.founded) return false;
-    return a.policy.mayRead(a.personOf.get(device) ?? null, space);
-  }
-
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     this.transfer.serveGit(link, service, protocol, stream);
@@ -2211,7 +2152,7 @@ export class PeerNode {
   async broadcastRefs(heads: Record<string, string>, outputs: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
-    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, outputs, spaces: await this.spaceHeads(link.key, listed) });
+    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, outputs, spaces: await this.access.spaceHeads(link.key, listed) });
   }
 
   /** Tell every connected device something. */

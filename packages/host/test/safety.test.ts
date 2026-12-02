@@ -580,6 +580,21 @@ describe('host safety', () => {
     expect(existsSync(join(dir, 'drafts'))).toBe(false);
   });
 
+  it('sets nothing going once it is stopping: an edit coming as it stops writes and commits nothing after, nor keeps the process alive', async () => {
+    await start({ ...FAST, flushMs: 50, idleCommitMs: 100, maxCommitMs: 200 });
+    const a = await connect('notes.md');
+    const rec = record();
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // An edit said to the host once its rooms are saved, while its pages are still connected.
+    const host = running.host as unknown as { onClientChange(room: string, user: typeof ALICE): void };
+    await running.close({ saved: () => host.onClientChange(rec.room, ALICE) });
+    expect(Object.values(rec.timers).filter(Boolean)).toEqual([]);
+    await sleep(500);
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(file()).toBe(NOTES);
+    a.destroy();
+  });
+
   it('syncing talks to its remote outside the save queue: a slow remote holds up no saving', async () => {
     git(dir, 'config', 'protocol.ext.allow', 'always');
     git(dir, 'remote', 'add', 'origin', 'ext::sleep 3');

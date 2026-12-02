@@ -655,7 +655,16 @@ export class Host {
       this.peers?.close(pushed),
     ]);
     await this.runner.close();
+    // What was said to the host after its room was saved (pages are connected until the relay closes): kept for the
+    // next start, as edits that could not be written are, and nothing left waiting to write or commit it later.
+    await this.serial(async () => {
+      for (const rec of this.records.values()) {
+        this.clearTimers(rec);
+        if (rec.dirty && this.leads(rec)) await this.saveUnsaved(rec).catch(() => undefined);
+      }
+    }).catch(() => undefined);
     await this.relay.close();
+    for (const rec of this.records.values()) this.clearTimers(rec);
     this.git.close();
     this.log(`stopped in ${Date.now() - began} ms (saved in ${savedIn} ms)`);
   }
@@ -1184,6 +1193,8 @@ export class Host {
     if (!rec) return;
     rec.dirty = true;
     if (user) rec.contributors.set(user.email || user.name, user);
+    // Stopping: what comes now is saved by close (or kept for the next start), never by a wait set going that outlives it.
+    if (this.closed) return;
     // Written and committed by the device that leads the session (0077); this person's own annotations, by their device (0082).
     if (!this.leads(rec)) {
       if (this.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.serial(() => this.writeOwn(rec)).catch((e) => this.log(`could not write your own beside ${rec.path}: ${e}`)), this.timings.flushMs);
@@ -1227,6 +1238,7 @@ export class Host {
    * MAX_IDLE_ROOMS are kept so; past that, the one used longest ago closes now.
    */
   private scheduleDrop(rec: RoomRecord): void {
+    if (this.closed) return;
     if (rec.timers.drop) clearTimeout(rec.timers.drop);
     rec.timers.drop = setTimeout(() => this.drop(rec), this.timings.dropMs);
     const idle = [...this.records.values()].filter((r) => r.timers.drop && !this.relay.clients(r.room));
@@ -2785,7 +2797,7 @@ export class Host {
   /** Commit a room after a wait (the usual one, or `ms`). */
   commitSoon(name: string, ms = this.timings.idleCommitMs): void {
     const rec = this.byRoom.get(name);
-    if (!rec || (!rec.uncommitted && !rec.dirty)) return;
+    if (!rec || (!rec.uncommitted && !rec.dirty) || this.closed) return;
     if (rec.timers.commit) clearTimeout(rec.timers.commit);
     rec.timers.commit = setTimeout(() => void this.commitRoom(rec).catch((e) => this.log(`commit failed: ${e}`)), ms);
   }

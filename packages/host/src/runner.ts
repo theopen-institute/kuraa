@@ -148,6 +148,8 @@ interface Job {
   /** Interrupt was asked for: a run still waiting for its session to start then never runs. */
   cancel(): void;
   cancelled: Promise<typeof CANCELLED>;
+  /** Whether interrupt has been asked for: looked at last thing before the run is given to its session. */
+  interrupted: boolean;
   /** Given to its session to run: only then is what it made the chunk's output (0136). */
   reached: boolean;
 }
@@ -838,10 +840,13 @@ export class Runner {
       by: { name: req.by.name, color: req.by.color },
       queuedAt: new Date().toISOString(), finishedAt: null, ms: null,
     };
-    let cancel!: () => void;
-    const cancelled = new Promise<typeof CANCELLED>((resolve) => (cancel = () => resolve(CANCELLED)));
+    const job: Job = { record, engine: req.engine, code: req.code, header: req.header, cancel: () => undefined, cancelled: null!, interrupted: false, reached: false };
+    job.cancelled = new Promise<typeof CANCELLED>((resolve) => (job.cancel = () => {
+      job.interrupted = true;
+      resolve(CANCELLED);
+    }));
     const queue = this.queues.get(path) ?? [];
-    queue.push({ record, engine: req.engine, code: req.code, header: req.header, cancel, cancelled, reached: false });
+    queue.push(job);
     this.queues.set(path, queue);
     this.tellRun(path, record);
     void this.pump(path);
@@ -1055,11 +1060,14 @@ export class Runner {
     }
     record.basis = { session: s.id, steps: [...s.history] };
     // What its code can read, as it starts: kept with its outputs, so they can be made again from it.
-    const made = await this.o.madeFrom?.(path).catch((e: Error) => {
+    const made = await this.unlessCancelled(job, Promise.resolve(this.o.madeFrom?.(path).catch((e: Error) => {
       this.o.log(`could not say what ${path} was run from: ${e.message}`);
       return undefined;
-    });
+    })));
     if (made) record.madeFrom = made;
+    // Interrupted as it was about to start (0136): it never starts. Given to the session now, it would run whole, the
+    // interrupt having gone to an engine with nothing to stop.
+    if (job.interrupted) throw CANCELLED;
     this.setInfo(s, 'busy');
     job.reached = true;
     try {

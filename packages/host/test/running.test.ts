@@ -288,3 +288,18 @@ describe('a session that cannot start', () => {
     expect((await t.finished(t.run('later'))).state).toBe('done');
   });
 });
+
+describe('an interrupt', () => {
+  it('as a run starts, while what it reads is asked, is not lost: the run never reaches its session (0136)', async () => {
+    let asked!: () => void;
+    const asking = new Promise<void>((r) => (asked = r));
+    let answer!: (made: MadeFrom) => void;
+    const t = setup({ madeFrom: () => { asked(); return new Promise((r) => (answer = r)); } });
+    const record = t.run('a');
+    await asking;
+    t.runner.interrupt('doc.Rmd');
+    answer({} as MadeFrom);
+    expect((await t.finished(record)).state).toBe('cancelled');
+    expect(t.opened[0]!.ran).toEqual([]);
+  });
+});

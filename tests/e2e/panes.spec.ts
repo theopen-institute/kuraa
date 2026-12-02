@@ -166,6 +166,15 @@ test('each place as it was left: shown again by its tab, by Back, and after a re
   await page.reload();
   await expect(title()).toHaveText('Long');
   await expect.poll(scrolled).toBe(1200);
+  // Renamed while shown (Rename…): opened again under its new name, still where it was.
+  await page.getByTestId(`file:${folder}/long.md`).click({ button: 'right' });
+  await page.getByTestId('context:rename').click();
+  await page.getByTestId('rename').getByLabel('Filename').fill('longer.md');
+  await page.getByTestId('rename').getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByTestId(`file:${folder}/longer.md`)).toBeVisible();
+  await expect(page.getByTestId(`tab:${folder}/longer.md`)).toBeAttached();
+  await expect(title()).toHaveText('Long');
+  await expect.poll(scrolled).toBe(1200);
 });
 
 test('tabs and files dragged into a pane or to a new pane beside; dividers dragged; all as it was after a reload; a deleted file gone back from', async ({ page }) => {

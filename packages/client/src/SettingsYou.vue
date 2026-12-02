@@ -48,7 +48,8 @@ function themeDone() {
   editing.value = null;
   chooserKey.value++;
 }
-const emit = defineEmits<{ saveSettings: [settings: Settings] }>();
+/** Your settings changed: those given (the host and access code, or your name, email and colour), the rest as they are. */
+const emit = defineEmits<{ saveSettings: [settings: Partial<Settings>] }>();
 
 // You on this computer: through the host, where it listens only on this computer (0047).
 const personShell = shallowRef<PersonShell | null>(null);
@@ -84,7 +85,7 @@ defineExpose({ pending });
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
     </div>
     <section v-show="!sub" class="settings-part">
-      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @save="(s) => emit('saveSettings', s)" />
+      <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
     </section>
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">

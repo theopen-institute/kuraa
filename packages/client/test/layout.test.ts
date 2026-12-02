@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
 // offers of it, one page or two side by side.
 import { describe, expect, it } from 'vitest';
-import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
+import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -280,6 +280,22 @@ describe('the rest', () => {
     const back = shown(l).back![0]!;
     expect(back.kind === 'folder' && [back.folder, back.paths]).toEqual(['novel', ['novel/one.md', 'notes.md']]);
     expect(renamed(l, 'elsewhere', 'x')).toBe(l);
+  });
+
+  it('says what a rename moved, tab by tab, for where the person was in each to follow (0178)', () => {
+    let l = single(file('book/one.md'));
+    l = open(l, file('notes.md'));
+    l = open(l, file('book/two.md'), { tab: true });
+    const tabs = Object.values(l.groups)[0]!.tabs;
+    const after = renamed(l, 'book', 'novel');
+    expect(movedTargets(l, after)).toEqual([
+      { tab: tabs[0]!.id, from: file('book/one.md'), to: file('novel/one.md') },
+      { tab: tabs[1]!.id, from: file('book/two.md'), to: file('novel/two.md') },
+    ]);
+    // A tab left as it was (one shown, which follows its editor): nothing of it moved.
+    const skipped = renamed(l, 'book', 'novel', (t) => t.id === tabs[1]!.id);
+    expect(movedTargets(l, skipped)).toEqual([{ tab: tabs[0]!.id, from: file('book/one.md'), to: file('novel/one.md') }]);
+    expect(movedTargets(l, renamed(l, 'elsewhere', 'x'))).toEqual([]);
   });
 
   it('a divider moved shares its two panes, neither below the smallest share', () => {

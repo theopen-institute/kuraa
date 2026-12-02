@@ -80,5 +80,8 @@ takes a few seconds, and far less once vitest has the graph.
 
 ## Not done
 
-- **Release branches are kept** on origin (`release/v<version>`), one for each release. The tag
-  would be enough to keep the commit; the branch is only what the workflows are started from.
+- ~~**Release branches are kept** on origin (`release/v<version>`), one for each release.~~ Since 2
+  December 2026 (the owner: *"will the release/v0.19.2 branch ever get merged or deleted?"*, and, told
+  it could go: *"yes"*): the tag keeps the commit, and the branch is only what the workflows are
+  started from, so the Release workflow deletes it once it has published, and each `pnpm release`
+  deletes any release or candidate branch (0237) on origin that origin's `main` has already.

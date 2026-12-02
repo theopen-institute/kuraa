@@ -52,6 +52,10 @@ X + F, the code released. The fix's run on `main` is not another one: it goes wi
 Release commits stay on `release/**`, where Check alone runs: a version change never starts a whole
 Tauri and Browsers run.
 
+**Once its fix is in `main` on origin** (merged by merge-to-main, and `main` pushed), the candidate
+branch is done with: the next `pnpm release` deletes it on origin, as it does a release branch left
+over (0228).
+
 ## Also: 0228's merge into main, put right
 
 0228 merged a release into `main` here as `main`'s own tree with the version set. That is the merge

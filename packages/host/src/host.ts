@@ -1095,6 +1095,16 @@ export class Host {
     return this.sessions.roomVector(name);
   }
 
+  /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
+  committedSvOf(name: string, commit: string): Uint8Array | null {
+    return this.sessions.committedSvOf(name, commit);
+  }
+
+  /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
+  cannotSave(name: string): Promise<boolean> {
+    return this.sessions.cannotSave(name);
+  }
+
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
   setSession(name: string, session: string): void {
     this.sessions.setSession(name, session);

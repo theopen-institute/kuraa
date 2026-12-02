@@ -262,6 +262,8 @@ export class Saving {
     rec.contributors.clear();
     noteBase(rec, committed);
     rec.lastCommit = committed;
+    // The text written last, as the room was then: what the commit holds (0246, said with it to the others).
+    rec.committedSv = st.branch === rec.branch ? rec.flushedSv : null;
     rec.lastCommitAt = new Date().toISOString();
     this.port.broadcast(rec, { type: 'committed', at: rec.lastCommitAt, commit: committed, message: text });
     // The devices in the session (and any other with the file open) hear of it: the next to lead builds on it.

@@ -49,6 +49,8 @@ export interface RoomRecord {
   basesAt: Map<string, Uint8Array>;
   /** The room's state vector when its text was last known to be the file's. */
   flushedSv: Uint8Array | null;
+  /** How far the room's edits went in its last commit (`lastCommit`, on the branch checked out): what it proves it wrote (0246). */
+  committedSv: Uint8Array | null;
   /** The file text as last written or seen, parsed. */
   previous: ParsedDocument;
   /** The git blob id of the file's text as last written or seen (blobId): a change on the disk is any other. */
@@ -135,6 +137,7 @@ export function newRecord(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'ty
     bases: init.baseCommit ? [init.baseCommit] : [],
     basesAt: new Map(),
     flushedSv: null,
+    committedSv: null,
     dirty: false,
     uncommitted: false,
     committedHash: null,

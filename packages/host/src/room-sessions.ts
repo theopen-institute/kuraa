@@ -134,6 +134,23 @@ export class RoomSessions {
     return commit ? { commit, sv: rec.flushedSv } : null;
   }
 
+  /** How far a room's edits went in a commit it made (its last; 0246): null if not known. */
+  committedSvOf(name: string, commit: string): Uint8Array | null {
+    const rec = this.port.rooms().named(name);
+    return rec?.lastCommit === commit ? rec.committedSv : null;
+  }
+
+  /**
+   * Whether this device, leading a room, cannot save it now (0246): it has edits to write or commit, and saving
+   * fails, or is paused (git in the middle of an operation, a format this Kuraa does not know, no branch).
+   */
+  async cannotSave(name: string): Promise<boolean> {
+    const rec = this.port.rooms().named(name);
+    if (!rec || !leads(rec) || !(rec.dirty || rec.uncommitted)) return false;
+    if (rec.failures > 0) return true;
+    return !!pausedBecause(await this.host.readGitState());
+  }
+
   /** A named version of a room this device leads, asked for by another device in its session. */
   async namedVersion(name: string, message: string): Promise<string | null> {
     const rec = this.port.rooms().named(name);

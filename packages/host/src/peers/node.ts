@@ -245,6 +245,16 @@ const TUNNEL_AFTER_MS = 20_000;
 /** The most tunnels a device passes on for one other device at once. */
 const MAX_PASSED_ON = 16;
 
+/**
+ * The most `git upload-pack`s run here for one device at once (serveGit): a device
+ * fetches its branches and its outputs, one fetch of each at a time (queueFetch);
+ * any more are refused, not each given a process.
+ */
+const MAX_UPLOADS = 4;
+
+/** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
+const LET_GO_MS = 1000;
+
 /** How a device is connected here: on the local network, over TCP to a public address, through another device, or by the DHT. */
 export type Via = 'lan' | 'tcp' | 'tunnel' | 'internet';
 
@@ -300,8 +310,12 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
   readonly bridge: GitBridge;
-  // Kept for the firewall, which must answer at once.
+  // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
+  /** Links of devices out of the workspace, to be closed in a moment (letGo). */
+  private readonly lettingGo = new WeakSet<PeerLink>();
+  /** The `git upload-pack`s running for each device now (serveGit). */
+  private readonly uploads = new Map<string, number>();
   private closing = false;
   /** This computer's person's key as last read (from its file, unless given). */
   private personRead: { stamp: string; person: Person | null } | null = null;
@@ -711,7 +725,8 @@ export class PeerNode {
    * connected to in this workspace, passed on, for a member of it.
    */
   private tunnelAsked(link: PeerLink, ask: TunnelAsk, stream: Duplex): void {
-    if (!link.accepted || this.closing) return void stream.destroy();
+    // Nor for, nor to, a device out since it was let in (isOut), while it is let go of.
+    if (!link.accepted || this.closing || this.removedKeys.has(link.key) || this.removedKeys.has(ask.to)) return void stream.destroy();
     const here = localNodes(this.computer).get(ask.to);
     if (here) {
       if (here.ws?.id === this.ws.id) return here.tunnelArrived(ask.from, stream, !!ask.also);
@@ -1265,6 +1280,28 @@ export class PeerNode {
     return this.access?.personOf.get(device) ?? null;
   }
 
+  /**
+   * Whether a device is out of the workspace (0072: removed, its key dropped or
+   * revoked, or its person taken out), as the records said when the members last
+   * changed. Its link, if it was let in before, is being let go of (letGo):
+   * meanwhile nothing is served to it, sent it, or taken from it, but the
+   * records saying it is out.
+   */
+  isOut(device: string): boolean {
+    return this.removedKeys.has(device);
+  }
+
+  /**
+   * A link of a device out of the workspace: closed in a moment (LET_GO_MS), so it
+   * hears first that it is out (one reached only through this device would never
+   * hear otherwise); once only, however often its removal is said.
+   */
+  private letGo(link: PeerLink): void {
+    if (this.lettingGo.has(link)) return;
+    this.lettingGo.add(link);
+    setTimeout(() => link.close(), LET_GO_MS).unref();
+  }
+
   private async updateAccess(): Promise<void> {
     const personOf = new Map<string, string>();
     for (const d of [this.myKey, ...(await this.identity.members()).map((m) => m.key)]) {
@@ -1556,6 +1593,9 @@ export class PeerNode {
       return;
     }
     if (!link.accepted) return;
+    // Out of the workspace since it was let in, and being let go of: only its asking for the records it lacks
+    // answered, so it learns it is out (answerWant: never the secret); nothing else it says is taken.
+    if (this.removedKeys.has(link.key) && m.type !== 'want') return;
     if (m.type === 'refs') {
       link.heads = readHeads(m.heads);
       link.spaces = readHeads(m.spaces);
@@ -1656,6 +1696,8 @@ export class PeerNode {
     this.versions.delete(link.key);
     // Again, from a device already accepted: what it now knows of the members.
     if (link.accepted) {
+      // Out since it was let in: nothing it now says is taken, and it is let go of (letGo), whoever took it out.
+      if (this.removedKeys.has(link.key)) return this.letGo(link);
       // A device is let in as one workspace's, or a related one's: it does not become another's (0071).
       if (h.workspace !== link.hello?.workspace) return link.close();
       const before = JSON.stringify([link.heads, link.spaces]);
@@ -1940,7 +1982,7 @@ export class PeerNode {
       // device would otherwise never hear it is out. Then let go of.
       const l = this.links.get(k);
       if (l?.accepted) l.send({ type: 'records', records: forDevice(taken, k, removed) });
-      if (l) setTimeout(() => l.close(), 1000).unref();
+      if (l) this.letGo(l);
       this.o.log(`peers: ${k.slice(0, 8)}… is out of the workspace`);
     }
     for (const r of taken) {
@@ -2007,6 +2049,9 @@ export class PeerNode {
       if (records.length && l.hello?.workspace === this.ws.id) l.send({ type: 'records', records });
       l.send(await this.helloFor(l, same));
     }
+    // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,
+    // then let go of. Else its link, let in before, stayed open, and it went on fetching and hearing rooms (0072).
+    for (const l of this.links.values()) if (l.accepted && removed.has(l.key)) this.letGo(l);
     this.events.members?.();
   }
 
@@ -2054,11 +2099,20 @@ export class PeerNode {
 
   /** Let a paired device fetch: `git upload-pack`, nothing that writes; no space its person may not read (0066). */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
-    if (!link.accepted || service !== 'git-upload-pack') return void stream.destroy();
+    // Not for a device out since it was let in (isOut), while it is let go of.
+    if (!link.accepted || this.removedKeys.has(link.key) || service !== 'git-upload-pack') return void stream.destroy();
+    // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
+    const running = this.uploads.get(link.key) ?? 0;
+    if (running >= MAX_UPLOADS) return void stream.destroy();
     // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
     void protocol;
+    this.uploads.set(link.key, running + 1);
     // Protocol v0, the refs it may not fetch hidden, and fetching by id refused (repositoryProgram.ts, uploadPackArgs).
-    this.o.git.serveFetch(stream, { hidden: this.hiddenRefs(link.key) });
+    void this.o.git.serveFetch(stream, { hidden: this.hiddenRefs(link.key) }).finally(() => {
+      const left = (this.uploads.get(link.key) ?? 1) - 1;
+      if (left > 0) this.uploads.set(link.key, left);
+      else this.uploads.delete(link.key);
+    });
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();
@@ -2180,7 +2234,7 @@ export class PeerNode {
   async broadcastRefs(heads: Record<string, string>, outputs: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
-    for (const link of this.links.values()) if (link.accepted) link.send({ type: 'refs', heads, outputs, spaces: await this.spaceHeads(link.key, listed) });
+    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, outputs, spaces: await this.spaceHeads(link.key, listed) });
   }
 
   /** Tell every connected device something. */

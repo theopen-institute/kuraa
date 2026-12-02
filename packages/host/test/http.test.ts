@@ -15,6 +15,8 @@ describe('sameToken', () => {
     expect(sameToken('', 'abc')).toBe(false);
     expect(sameToken(null, 'abc')).toBe(false);
     expect(sameToken(undefined, 'abc')).toBe(false);
+    // Nothing matches an empty token: git with no password (kuraa:) and a room with no code send one.
+    expect(sameToken('', '')).toBe(false);
   });
 });
 

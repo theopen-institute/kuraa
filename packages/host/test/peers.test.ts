@@ -644,6 +644,28 @@ describe('equal members, and forks', () => {
     await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
   });
 
+  // The audit of 2026-12: someone taken out kept the link their device had to the device that took them out, and a
+  // device that paid no heed to being out went on fetching from it and hearing its rooms.
+  it('let go of the link of someone taken out, even if their device pays no heed: nothing more is fetched by it (0072)', async () => {
+    const { a, b, dirB } = await pair();
+    const aKey = a.host.peers!.node.myKey;
+    const bKey = b.host.peers!.node.myKey;
+    const bo = (await personFor(dirB)).id;
+    await until(() => !!a.host.peers!.node.links.get(bKey)?.accepted && !!b.host.peers!.node.links.get(aKey)?.accepted, 15_000, 'the two linked');
+    const remote = git(dirB, 'remote');
+    expect(await b.host.peers!.node.fetch(remote)).toBe(true);
+    // Bo's device takes none of the records it is sent: it does not hear it is out, and keeps its link.
+    (b.host.peers!.node as unknown as { takeRecords: () => Promise<void> }).takeRecords = async () => undefined;
+    await a.host.peers!.removePerson(bo);
+    // At once, while it is told: nothing served it.
+    expect(await b.host.peers!.node.fetch(remote)).toBe(false);
+    // Then let go of, and not let in again.
+    await until(() => !a.host.peers!.node.links.get(bKey)?.accepted, 5_000, 'Bo’s link let go of');
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(a.host.peers!.node.links.get(bKey)?.accepted ?? false).toBe(false);
+    expect(await b.host.peers!.node.fetch(remote)).toBe(false);
+  }, 60_000);
+
   it('keep what someone may not change as it was (0066)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);

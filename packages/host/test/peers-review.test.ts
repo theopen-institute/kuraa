@@ -5,7 +5,7 @@
 // what a device says on the local network tied to where it says it from.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { duplexPair, type Duplex } from 'node:stream';
+import { PassThrough, duplexPair, type Duplex } from 'node:stream';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,7 @@ import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluate, makeOp, type Po
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink } from '../src/peers/link.js';
+import { PeerNode } from '../src/peers/node.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
@@ -261,19 +262,31 @@ describe('edits passed on in a room', () => {
       links.set(key, l);
       return l;
     };
+    // Devices out of the workspace (0072), their links being let go of.
+    const out = new Set<string>();
     const node = {
       links,
       ws: { id: WS },
       myKey: ME,
       mayWrite: (k: string) => k !== BARRED,
       mayReadSpace: () => true,
+      isOut: (k: string) => out.has(k),
       identity: { personOf: async (k: string) => ({ key: k, name: `person of ${k.slice(0, 1)}` }) },
     };
     const r = new Rooms(host as never, node as never);
     const forwarder = link(FORWARDER);
     r.message(forwarder, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
-    return { r, applied, awareness, forwarder, link };
+    return { r, applied, awareness, forwarder, link, out };
   }
+
+  // The audit of 2026-12: someone taken out on this device kept the link they had to it, and their device went on
+  // being sent the room's edits and having its own taken.
+  it('takes nothing from a device out of the workspace', () => {
+    const { r, applied, forwarder, out } = rooms();
+    out.add(FORWARDER);
+    r.message(forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED });
+    expect(applied).toEqual([]);
+  });
 
   it('takes an edit passed on only if the device it was made on may change the document too; credits whom the records say', async () => {
     const { r, applied, forwarder } = rooms();
@@ -304,10 +317,23 @@ describe('edits passed on in a room', () => {
 
 // 0136: a device let in could say it opened rooms without end, each kept here while it stayed connected.
 describe('the rooms a device says it has open', () => {
+  // The audit of 2026-12: a device taken out was still sent the room's edits on the link it had.
+  it('do not count a device out of the workspace among those with a document open', () => {
+    const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
+    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+    const out = new Set<string>();
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: (k: string) => out.has(k) };
+    const r = new Rooms(host as never, node as never);
+    r.message(link, { type: 'room', op: 'open', key: 'main\0notes.md\0pandoc@1', session: 's', sv: new Uint8Array() });
+    expect(r.devicesWith('notes.md')).toEqual([link]);
+    out.add(link.key);
+    expect(r.devicesWith('notes.md')).toEqual([]);
+  });
+
   it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
     const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
-    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true };
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: () => false };
     const r = new Rooms(host as never, node as never);
     const opened: string[] = [];
     r.onOpened = (_link, path) => opened.push(path);
@@ -360,6 +386,40 @@ describe('a stream between devices', () => {
     expect(stream.readableLength).toBeLessThan(3 * 1024 * 1024);
     a.close();
     y.destroy();
+  });
+
+  // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
+  // and one taken out kept fetching on the link it had.
+  it('runs a few git upload-packs for a device at once, the rest refused; none for one out of the workspace', async () => {
+    const dir = tmp('serve');
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
+    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined });
+    const serve = (key: string) => {
+      const stream = new PassThrough();
+      (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, 'git-upload-pack', '', stream);
+      return stream;
+    };
+    const advertised = (s: PassThrough) => new Promise<void>((r) => s.once('data', () => r()));
+    const bo = 'b'.repeat(64);
+    const streams = Array.from({ length: 6 }, () => serve(bo));
+    expect(streams.map((s) => s.destroyed)).toEqual([false, false, false, false, true, true]);
+    // Each of the four runs (git says what it has), another device's not counted against them.
+    await Promise.all(streams.slice(0, 4).map(advertised));
+    const cy = serve('c'.repeat(64));
+    expect(cy.destroyed).toBe(false);
+    // One done, another may begin.
+    streams[0]!.destroy();
+    let again = serve(bo);
+    for (let i = 0; i < 200 && again.destroyed; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      again = serve(bo);
+    }
+    expect(again.destroyed).toBe(false);
+    // A device out of the workspace (0072), its link being let go of: nothing served it.
+    (node as unknown as { removedKeys: Set<string> }).removedKeys = new Set(['d'.repeat(64)]);
+    expect(serve('d'.repeat(64)).destroyed).toBe(true);
+    for (const s of [...streams, cy, again]) s.destroy();
   });
 });
 

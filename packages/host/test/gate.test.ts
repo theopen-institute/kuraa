@@ -1,7 +1,7 @@
 // Who may change what, where work comes in: cutoffs, and merges made again (gate.ts, decision 0066 step 4).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -298,6 +298,33 @@ describe('the gate, step 4', () => {
         const g = await gate(r.git, r.base, merged.commit, c);
         expect(g.refused.map((x) => x.commit)).not.toContain(merged.commit);
       }
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('keeps a refused change out of where the other side moved the file, and a device making the merge again takes it (0222)', async () => {
+    const r = repo();
+    const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    // Ada moves her file (the same content under a new name); Bo, who may not change it, changes it where it was.
+    renameSync(join(r.dir, 'notes.md'), join(r.dir, 'field.md'));
+    const left = await commitSigned(r.git, ['notes.md', 'field.md'], 'Rename notes.md to field.md', ada.key, join(r.dir, '.git', 'tmp'));
+    run(r.dir, 'checkout', '-q', '-f', '-b', 'side', r.base);
+    const right = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
+    run(r.dir, 'checkout', '-q', '-f', 'main');
+    const h = await startHost({ dir: r.dir });
+    try {
+      h.host.gate = (x, y) => gate(h.host.git, x, y, ctx);
+      const onAdas = await h.host.merge(left, right);
+      expect((await h.host.merge(right, left)).commit).toBe(onAdas.commit);
+      // Bo's change is in neither place: the file is where Ada moved it, as she has it.
+      expect(run(r.dir, 'ls-tree', '--name-only', onAdas.commit).split('\n')).toEqual(['field.md', 'free.md']);
+      expect(run(r.dir, 'show', `${onAdas.commit}:field.md`)).toBe('# Notes\n\nThe tide was out.');
+      expect(run(r.dir, 'log', '-1', '--format=%B', onAdas.commit)).toContain('Kept field.md as it was: not Bo to change');
+      // Another device making the merge again (plainly: Bo's change moved with the file) takes its word for field.md.
+      const remakeCtx: GateContext = { ...ctx, remake: (a, b) => h.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(h.host.mergeSignature) };
+      expect(run(r.dir, 'show', `${await h.host.remakeMergeTree(left, right)}:field.md`)).toContain('Bo’s tide.');
+      expect((await gate(r.git, r.base, onAdas.commit, remakeCtx)).refused.map((x) => x.commit)).not.toContain(onAdas.commit);
     } finally {
       await h.close();
     }

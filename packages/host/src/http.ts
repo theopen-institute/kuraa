@@ -128,9 +128,9 @@ export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string
   return null;
 }
 
-/** Whether a token given matches, in time that does not depend on where they differ. */
+/** Whether a token given matches, in time that does not depend on where they differ. Nothing matches an empty one. */
 export function sameToken(given: string | null | undefined, token: string): boolean {
-  if (typeof given !== 'string') return false;
+  if (typeof given !== 'string' || !token) return false;
   const digest = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(digest(given), digest(token));
 }

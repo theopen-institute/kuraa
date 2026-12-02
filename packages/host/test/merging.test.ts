@@ -401,6 +401,34 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     const out = await mergeCommits(g, base, git(dir, 'rev-parse', 'HEAD'), opts(dir, new Map([['chapter.md', null]])));
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('chapter.md');
   });
+
+  it('keep a change out of where the other side moved the file, as well as where it was (0222)', async () => {
+    const dir = repo();
+    const g = ProgramRepository.at(dir);
+    const base = git(dir, 'rev-parse', 'main');
+    const moved = '# Field notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained.\n';
+    const bos = '# Notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained all day.\n';
+    // Ada moves notes.md, as the host records it; Bo, who may not change it, changes it where it was.
+    const ada = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': moved }, [], `Rename notes.md to field/notes.md\n\n${movedTrailer('notes.md', 'field/notes.md')}`);
+    const bo = make(dir, [base], 'Bo', { 'notes.md': bos });
+    // Kept as Ada has it, whichever device merges: not there.
+    const keeps = new Map([['notes.md', null]]);
+    const out = await mergeCommits(g, ada, bo, opts(dir, keeps));
+    expect((await mergeCommits(g, bo, ada, opts(dir, keeps))).commit).toBe(out.commit);
+    expect(git(dir, 'ls-tree', '-r', '--name-only', out.commit).split('\n')).toEqual(['field/notes.md', 'gone.md', 'plot.png']);
+    expect(git(dir, 'show', `${out.commit}:field/notes.md`)).toBe(moved.trimEnd());
+    const message = git(dir, 'show', '-s', '--format=%B', out.commit);
+    expect(message).toContain('Kept field/notes.md as it was: not Bo to change');
+    expect(message).toContain('Kept notes.md as it was: not Bo to change');
+    // The same, where the content says the move and the host did not.
+    const unsaid = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': readFileSync(join(dir, 'notes.md')) });
+    const plain = await mergeCommits(g, unsaid, bo, opts(dir, keeps));
+    expect(git(dir, 'show', `${plain.commit}:field/notes.md`)).not.toContain('all day');
+    // Where it is the move that is kept out (Ada's, Bo's change taken), Bo's change goes where she moved it, as before.
+    const taken = await mergeCommits(g, bo, ada, opts(dir, new Map([['notes.md', git(dir, 'rev-parse', `${bo}:notes.md`)]])));
+    expect(git(dir, 'show', `${taken.commit}:field/notes.md`)).toContain('It rained all day.');
+    expect(git(dir, 'show', `${taken.commit}:notes.md`)).toBe(bos.trimEnd());
+  });
 });
 
 describe('the git it runs (0151)', () => {

@@ -802,7 +802,7 @@ done, nothing changing for people; all five built).
   computer (what any reference manager exports), its path the "credential", one library, read only, no notes; with
   Zotero's, both are searched, cited from into one bibliography, each entry saying where it came from, and listed as
   cited (`references.test.ts`: two reference sources, side by side). It is built and tested, not among the sources
-  the app offers: whether people are offered it is the owner's to say. The page's words for notes still say Zotero
+  the app offers (the owner: *"Don't offer csl json for now"*). The page's words for notes still say Zotero
   ("Link to a Zotero note…", "In Zotero"), as only Zotero's library has notes.
 - **Then, each a part**: (2) citing, the bibliography, browsing and notes into the Library's host half, the keys
   and which libraries are on staying the core's (the person's); (3) notes kept in step with documents, and the
@@ -917,6 +917,9 @@ rest (*"wait on spacing settings"*) until every component's styles were written 
   okay if components have more control. Some components need full access, and it's okay if users want
   to take that risk. Other components, like styles and themes, don't need that, and users can be more
   confident installing them."*
+- **A CSL JSON file is not offered as a reference library, for now** (step 10). *"Don't offer csl json for now."*
+  `@kuraa/references-file` stays built and tested, the proof that the Library is written against any source, and is
+  not among the sources the app offers.
 - **Block renderers: the page draws, the host keeps** (step 12). Asked how exports and Preview get a diagram
   that only a page can draw, the owner chose the page drawing each block and the host keeping it, a block no one
   has drawn since it changed exported as its text, saying so: no browser on a server.

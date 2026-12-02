@@ -84,6 +84,8 @@ export interface LogOptions {
   grep?: string;
   /** Only commits that deleted one of `paths`. */
   deleted?: boolean;
+  /** Only commits that added one of `paths`. */
+  added?: boolean;
 }
 
 /** A process the repository started that something talks to (http-backend). */
@@ -296,7 +298,8 @@ export interface Repository {
   fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult>;
   push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
   /** Let another device fetch over `stream` (upload-pack, protocol v0): none of the refs under `hidden`. */
-  serveFetch(stream: Duplex, o: { hidden: string[] }): void;
+  /** Serve a device's fetch over `stream` (upload-pack, protocol v0, `hidden` refs not offered): settles when it ends. */
+  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void>;
   /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
 }

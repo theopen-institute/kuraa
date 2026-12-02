@@ -455,7 +455,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               </div>
               <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
               <div v-if="kind === 'engines' && editable" class="component-switches">
-                <label class="pref-check"><input v-model="f.runCode" type="checkbox" data-testid="pref-run"> {{ S.preferences.run }}
+                <label class="pref-check"><input v-model="f.runCode" type="checkbox" :disabled="flagged('runCode')" data-testid="pref-run"> {{ S.preferences.run }}
                   <span :class="['pref-status', shownEnvironment ? (shownEnvironment.available ? 'ok' : 'no') : '']" data-testid="pref-environments">
                     {{ shownEnvironment ? (shownEnvironment.available ? S.preferences.runsIn(shownEnvironment.label) : shownEnvironment.message) : S.preferences.noEnvironment }}
                   </span>
@@ -466,7 +466,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
               <div v-if="kind === 'environments' && editable && view!.environments.length > 1" class="component-switches">
                 <label class="field">
                   <span>{{ S.preferences.where }}</span>
-                  <select v-model="f.environment" data-testid="pref-environment">
+                  <select v-model="f.environment" :disabled="flagged('environment')" data-testid="pref-environment">
                     <option value="">{{ S.preferences.onlyOne }}</option>
                     <option v-for="e in view!.environments" :key="e.id" :value="e.id">{{ e.label }}</option>
                   </select>

@@ -325,6 +325,25 @@ describe('one leader per session (0077)', () => {
     for (const t of [one.text(), two.text(), file(leader), file(other)]) expect(count(t, 'said RStudio')).toBe(1);
   });
 
+  it('a change the app makes on a device that does not lead the room (a header) keeps what the others typed and is in no commit yet', async () => {
+    // Nothing committed while this goes on: the leader's typing is in the session alone, not in the other device's file.
+    const { devices } = await workspace(2, { idleCommitMs: 60_000, maxCommitMs: 120_000 });
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    one.type('The tide', 'Unsaved: ');
+    await until(() => (roomText(leader) ?? '').includes('Unsaved: '), 10_000, 'Ada’s typing in the room');
+    // Bo opens it on the other device, joining the session; before anyone types again, a feature there sets a header field.
+    const two = await person(other, BO);
+    await until(() => session(other) === session(leader) && (roomText(other) ?? '').includes('Unsaved: '), 20_000, 'Bo’s device in Ada’s session');
+    expect(file(other)).not.toContain('Unsaved');
+    expect(await other.host.host.serial(() => other.host.host.setHeader('notes.md', { synopsis: 'A day at the shore.' }))).toBe(true);
+    await until(() => (roomText(leader) ?? '').includes('A day at the shore'), 10_000, 'the header in the session');
+    await until(() => one.text().includes('A day at the shore') && two.text().includes('A day at the shore'), 10_000, 'the header with both people');
+    for (const t of [roomText(leader)!, roomText(other)!, one.text(), two.text()]) expect(count(t, 'Unsaved: The tide')).toBe(1);
+    await until(() => file(leader).includes('A day at the shore'), 10_000, 'written by the device that leads the room');
+    expect(file(leader)).toContain('Unsaved: The tide');
+  });
+
   it('the leader leaves while others type: the next goes on with the same document, building on its last commit', async () => {
     const { devices } = await workspace(3, { dropMs: 300 });
     const sorted = [...devices].sort((a, b) => (a.key < b.key ? -1 : 1));

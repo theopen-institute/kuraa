@@ -219,6 +219,20 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(library.getByTestId('signed-in-shared')).toBeVisible();
     const shared = await kept(library);
     expect([...shared.keys, ...shared.databases].filter((k) => k.startsWith('kuraa@') || k.startsWith('kuraa:'))).toEqual([]);
+    // Her sign-in there (Your sign-in…) offers no passkey added and no browser approved: the next person at that
+    // computer could make either theirs (the server refuses them there too).
+    await library.goto(`${origin}/auth/account`);
+    await expect(library.getByText('Signed in as on a shared computer: add or remove passkeys')).toBeVisible();
+    await expect(library.getByTestId('auth-add-passkey')).toHaveCount(0);
+    await expect(library.getByTestId('auth-approve')).toHaveCount(0);
+    // At her own browser, both, once her passkey is used again if some minutes have passed since she signed in there.
+    await web.goto(`${origin}/auth/account`);
+    const confirmIt = web.getByTestId('auth-confirm');
+    const add = web.getByTestId('auth-add-passkey');
+    await expect(add.or(confirmIt)).toBeVisible();
+    if (await confirmIt.isVisible()) await confirmIt.click();
+    await expect(add).toBeVisible();
+    await expect(web.getByTestId('auth-approve')).toBeVisible();
   } finally {
     // With its pages still open (a room among them): the server closes at once all the same (it took minutes, its
     // web side waiting for the browsers' connections to end).

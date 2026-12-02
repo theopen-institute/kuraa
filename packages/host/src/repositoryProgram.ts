@@ -609,6 +609,7 @@ export class ProgramRepository implements Repository {
       ...(o.since ? [`--since=${o.since.toISOString()}`] : []),
       ...(o.grep ? [`--grep=${o.grep}`] : []),
       ...(o.deleted ? ['--diff-filter=D'] : []),
+      ...(o.added ? ['--diff-filter=A'] : []),
       ...o.from,
       ...(o.not?.length ? ['--not', ...o.not] : []),
       '--',
@@ -772,14 +773,20 @@ export class ProgramRepository implements Repository {
     return this.network(['push', '--porcelain', remote, ...refspecs], o);
   }
 
-  serveFetch(stream: Duplex, o: { hidden: string[] }): void {
+  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
     const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', join(this.dir, '.git')], { env: uploadPackEnv(), detached: false });
     child.stderr.resume();
     stream.pipe(child.stdin);
     child.stdout.pipe(stream);
-    child.on('error', () => stream.destroy());
     stream.on('error', () => child.kill());
     stream.on('close', () => child.kill());
+    return new Promise((done) => {
+      child.on('close', () => done());
+      child.on('error', () => {
+        stream.destroy();
+        done();
+      });
+    });
   }
 
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {

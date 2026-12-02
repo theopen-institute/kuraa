@@ -1,6 +1,7 @@
 // Files and names that work on every computer a workspace goes to, Windows too.
-import { constants } from 'node:fs';
+import { constants, lstatSync, readdirSync } from 'node:fs';
 import { lstat, open, rename, type FileHandle } from 'node:fs/promises';
+import { join } from 'node:path';
 
 /** Names Windows keeps for devices, with or without an extension (nul.txt is the device too). */
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
@@ -67,4 +68,34 @@ export async function keepMode(fh: FileHandle, target: string, executable?: bool
   if (executable === true) mode |= (mode & 0o444) >> 2;
   else if (executable === false) mode &= ~0o111;
   if (was || executable !== undefined) await fh.chmod(mode);
+}
+
+/**
+ * A workspace path (relative, with '/') as the disk names what it finds there (0158): where the file system takes a
+ * name in another case, or another form of its accents, for a file it has under another (macOS, Windows), the name
+ * it has, part by part; as given where the disk has it so, or has nothing there. So one file is never two (two rooms
+ * trading each other's writes as outside changes, and git, which minds case, committing neither).
+ */
+export function spelledOnDisk(dir: string, rel: string): string {
+  try {
+    lstatSync(join(dir, rel));
+  } catch {
+    return rel;
+  }
+  const fold = (n: string) => n.normalize('NFC').toLowerCase();
+  const parts: string[] = [];
+  let at = dir;
+  for (const part of rel.split('/')) {
+    let names: string[];
+    try {
+      names = readdirSync(at);
+    } catch {
+      return rel;
+    }
+    const name = names.includes(part) ? part : names.find((n) => n.normalize('NFC') === part.normalize('NFC')) ?? names.find((n) => fold(n) === fold(part));
+    if (name === undefined) return rel;
+    parts.push(name);
+    at = join(at, name);
+  }
+  return parts.join('/');
 }

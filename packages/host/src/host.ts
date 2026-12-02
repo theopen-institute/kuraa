@@ -11,7 +11,7 @@ import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
-import { NON_INTERACTIVE } from './git.js';
+import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Entry, Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
@@ -44,7 +44,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { clearTimers, leads, newId, newRecord, noteBase, recordKey, roomKey, roomName, RoomTable, stopTimers, type PreparedRecord, type RoomRecord } from './room-records.js';
+import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -971,10 +971,7 @@ export class Host {
     const joined = !rec.dirty && this.peers ? await this.peers.rooms.join(roomKey(rec)).catch(() => null) : null;
     if (this.records.named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
     if (joined) {
-      rec.session = joined.session;
-      rec.leading = false;
-      rec.flushedSv = null;
-      noteBase(rec, joined.base);
+      joinSession(rec, joined.session, joined.base);
       this.log(`joined ${rec.path}'s session on another device`);
       return { state: joined.state };
     }
@@ -985,8 +982,7 @@ export class Host {
       return undefined;
     }) : undefined;
     if (this.records.named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
-    rec.session = newId();
-    rec.leading = true;
+    startSession(rec);
     // Afresh, written by a client id of its own: never the state of a session before.
     const doc = this.current(rec);
     const state = encodeDoc(doc, seeding?.(rec.type, doc, this.parsedOf(rec, doc)));
@@ -1189,14 +1185,8 @@ export class Host {
     if (this.closed) return;
     const key = roomKey(rec);
     const leading = leads(rec);
-    rec.generation = newId();
-    rec.room = roomName(this.workspace, rec);
-    this.records.renamed(rec, room);
-    rec.session = null;
-    rec.leading = true;
-    rec.flushedSv = null;
-    rec.waitingSince = null;
-    stopTimers(rec, ['lead']);
+    this.records.renew(rec, this.workspace);
+    leaveSession(rec);
     rec.state = state;
     if (!leading) rec.dirty = false;
     void this.serial(async () => {
@@ -1455,8 +1445,7 @@ export class Host {
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
         }
         committed = await this.commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.policyTrailer())]));
-        rec.previous = rec.type.parse(now);
-        rec.lastHash = blobId(now);
+        fileSeen(rec, now);
         rec.dirty = false;
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
         // put back as the branch checked out has them.
@@ -2151,8 +2140,7 @@ export class Host {
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
   private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
     const was = await this.textAt(this.refFor(rec.path), rec.path);
-    rec.previous = rec.type.parse(text);
-    rec.lastHash = blobId(text);
+    fileSeen(rec, text);
     if (was === text) return;
     await this.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
     this.log(`outside change to ${rec.path} committed, for the device that leads its room`);
@@ -2200,8 +2188,7 @@ export class Host {
     // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
     const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
     const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
-    rec.previous = theirs;
-    rec.lastHash = blobId(text);
+    fileSeen(rec, text, theirs);
     if (merged.conflicts === 0) {
       this.applyDoc(rec, rec.type.parse(merged.text).doc, merged.text);
       if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
@@ -2614,8 +2601,7 @@ export class Host {
         if (before !== null) await this.writeAtomic(this.resolvePath(rec.path), before);
         else await rm(this.resolvePath(rec.path), { force: true });
         const text = before ?? '';
-        rec.previous = rec.type.parse(text);
-        rec.lastHash = blobId(text);
+        fileSeen(rec, text);
         rec.dirty = true;
         rec.uncommitted = false;
       }
@@ -2626,8 +2612,7 @@ export class Host {
         const abs = this.resolvePath(rec.path);
         const now = existsSync(abs) ? await this.readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
-        rec.previous = rec.type.parse(now);
-        rec.lastHash = blobId(now);
+        fileSeen(rec, now);
         rec.committedHash = null;
       }
       for (const rec of kept) this.commitSoon(rec.room);
@@ -2758,9 +2743,7 @@ export class Host {
       } catch (e) {
         this.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
       }
-      rec.leading = false;
-      stopTimers(rec, ['flush', 'commit', 'max', 'retry']);
-      rec.editingSince = null;
+      handOver(rec);
       this.peers?.rooms.handedOver(rec.room);
     }).catch((e) => this.log(`could not hand ${rec.path} over: ${e}`));
   }
@@ -2791,8 +2774,7 @@ export class Host {
         }
       }
       if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
-      rec.leading = true;
-      rec.waitingSince = null;
+      takeLead(rec);
       const baseText = base ? await this.textAt(base, rec.path) : null;
       const abs = this.resolvePath(rec.path);
       const bytes = existsSync(abs) ? await readNoFollow(abs) : null;
@@ -2801,13 +2783,11 @@ export class Host {
       rec.dirty = true;
       rec.committedHash = null;
       if (baseText !== null && disk !== null && disk !== baseText) {
-        rec.previous = rec.type.parse(baseText);
-        rec.lastHash = blobId(baseText);
+        fileSeen(rec, baseText);
         await this.applyOutside(rec, disk, true);
       } else {
         if (disk !== null) {
-          rec.previous = rec.type.parse(disk);
-          rec.lastHash = blobId(disk);
+          fileSeen(rec, disk);
         }
         await this.flushNow(rec);
       }
@@ -2851,20 +2831,8 @@ export class Host {
     return this.serial(async () => {
       const rec = this.records.named(name);
       if (!rec?.session || !this.relay.isOpen(name) || rec.dirty && leads(rec) || !ready()) return false;
-      const old = rec.room;
-      rec.generation = newId();
-      rec.room = roomName(this.workspace, rec);
-      rec.session = session;
-      rec.state = state;
-      rec.leading = false;
-      rec.dirty = false;
-      rec.flushedSv = null;
-      rec.waitingSince = null;
-      stopTimers(rec, ['flush', 'commit', 'max', 'lead']);
-      rec.editingSince = null;
-      rec.bases = [];
-      noteBase(rec, base);
-      this.records.renamed(rec, old);
+      const old = this.records.renew(rec, this.workspace);
+      moveToSession(rec, session, state, base);
       this.log(`moved ${rec.path} to another device's session of it`);
       this.relay.broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room });
       this.relay.closeRoom(old);
@@ -3369,8 +3337,7 @@ export class Host {
     } catch {
       return this.applyOutside(rec, next, true);
     }
-    rec.previous = rec.type.parse(next);
-    rec.lastHash = blobId(next);
+    fileSeen(rec, next);
     if (ours !== live) this.applyDoc(rec, rec.type.parse(ours).doc, ours);
     // The room holds more than the file: written from it by the device that leads it.
     rec.dirty = true;
@@ -3994,14 +3961,10 @@ function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[
   return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
 }
 
+export { blobId };
+
 /** Whether a string is a blob id, as blobId makes. */
 const isBlobId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
-
-/** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
-export function blobId(text: string | Buffer): string {
-  const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
-  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
-}
 
 /** A room as other devices know it. */
 export interface RoomView {

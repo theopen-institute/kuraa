@@ -789,6 +789,37 @@ index 7e2eb69..e6eec07 100644
 +    Ok(out)
 +  }
 +}
+diff --git a/src/remote.rs b/src/remote.rs
+index 115ef31..5c0a567 100644
+--- a/src/remote.rs
++++ b/src/remote.rs
+@@ -972,6 +972,26 @@ impl Repository {
+     Ok(remotes)
+   }
+ 
++  #[napi]
++  /// Delete an existing persisted remote.
++  ///
++  /// All remote-tracking branches and configuration settings for the remote will be removed.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   deleteRemote(name: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} name - The name of the remote to delete.
++  /// @throws Throws error if the remote does not exist.
++  pub fn delete_remote(&self, name: String) -> crate::Result<()> {
++    self.inner.remote_delete(&name)?;
++    Ok(())
++  }
++
+   #[napi]
+   /// Get remote from repository.
+   ///
 diff --git a/src/status.rs b/src/status.rs
 index 2d61f36..2911220 100644
 --- a/src/status.rs
@@ -1174,6 +1205,29 @@ index 0000000..ad68117
 +    expect(commits.objectCount()).toBe(trees.objectCount() + 1);
 +  });
 +});
+diff --git a/tests/remote.spec.ts b/tests/remote.spec.ts
+index 6cfc31c..617bf1e 100644
+--- a/tests/remote.spec.ts
++++ b/tests/remote.spec.ts
+@@ -27,6 +27,18 @@ describe('remote', () => {
+     expect(remote.name()).toEqual('origin');
+   });
+ 
++  it('delete remote, with its remote-tracking references', async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    repo.createRemote('origin', 'git@github.com:toss/empty.git');
++    repo.createReference('refs/remotes/origin/main', repo.head().target()!);
++    repo.deleteRemote('origin');
++    expect(repo.remoteNames()).toEqual([]);
++    expect(repo.findReference('refs/remotes/origin/main')).toBeNull();
++    expect(repo.config().findString('remote.origin.url')).toBeNull();
++    expect(() => repo.deleteRemote('origin')).toThrow();
++  });
++
+   it('create remote with fetch refspec', async () => {
+     const p = await useFixture('empty');
+     const repo = await openRepository(p);
 diff --git a/tests/status.spec.ts b/tests/status.spec.ts
 index 97a0dbc..75cdc16 100644
 --- a/tests/status.spec.ts

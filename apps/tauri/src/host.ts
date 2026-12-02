@@ -29,6 +29,7 @@ import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type Wr
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
 import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
@@ -50,14 +51,8 @@ const { values: flags } = parseArgs({
 const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
-/** The Electron app's data folder (its userData: app data, then `kuraa`), which this app keeps using. */
-export function appDataFolder(): string {
-  if (process.env.KURAA_USER_DATA) return resolve(process.env.KURAA_USER_DATA);
-  const home = homedir();
-  if (process.platform === 'darwin') return join(home, 'Library', 'Application Support', 'kuraa');
-  if (process.platform === 'win32') return join(process.env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'kuraa');
-  return join(process.env.XDG_CONFIG_HOME ?? join(home, '.config'), 'kuraa');
-}
+/** The app's data folder, as the shell has it too (dataFolder.ts). */
+export { appDataFolder };
 
 /** Where the log is kept: with the data when it is given (tests), else where the system keeps apps' logs (as Electron's app.getPath('logs')). */
 function logFolder(data: string): string {

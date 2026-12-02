@@ -23,7 +23,7 @@ import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
-import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
+import { bootstrapNode, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
 import { Identity, MAX_PROOF } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
@@ -32,7 +32,6 @@ import { checkLink, decodeLink, linkProofFor, linkProven, withoutSecret } from '
 import { joinLan } from './lan.js';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { Socket } from 'node:net';
-import { readFile, writeFile } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { addressGroup, dialTcp, listenTcp, parseAddress } from './tcp.js';
 import { recordKey, revokeKeyMessage, shortKey, type MemberRecord } from './records.js';
@@ -42,6 +41,7 @@ import { heardNewerProtocol, heardRelease, kuraaVersion } from './versions.js';
 import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
+import { HintsStore, type Hints } from './hints.js';
 // Where another device's spaces are fetched to is transfer.ts's; what peers.ts imports of it from here, still here.
 export { PEER_SPACES } from './transfer.js';
 // Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
@@ -255,13 +255,6 @@ const localNodes = (computer: string) => computers.get(computer) ?? computers.se
 /** Addresses on a local network (private, link-local, this computer): a TCP connection from one is on the local network. */
 const LOCAL_ADDRESS = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.|::1$|f[cd][0-9a-f]{2}:|fe80:|::ffff:(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.))/i;
 
-/** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen. */
-interface Hints {
-  tcp: Record<string, string[]>;
-  relays: string[];
-  seen: Record<string, number>;
-}
-
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */
@@ -360,10 +353,14 @@ export class PeerNode {
   private readonly tunnelTimers = new Map<string, NodeJS.Timeout>();
   /** Tunnels this device passes on now, for each device that asked. */
   private readonly passing = new Map<string, number>();
-  private hints: Hints = { tcp: {}, relays: [], seen: {} };
+  /** What this device remembers of the others between runs (hints.ts). */
+  private readonly hintsStore: HintsStore;
+  /** The hints as they are now: read and changed in place here, kept by the store. */
+  private get hints(): Hints {
+    return this.hintsStore.data;
+  }
   /** Links this device has answered an `also` on, so the device there connects (heardAlso). */
   private readonly alsoAnswered = new WeakSet<PeerLink>();
-  private hintsTimer: NodeJS.Timeout | undefined;
   /** Records this device has passed on to the devices connected (membersChanged); a device connecting later asks (want). */
   private readonly told = new Set<string>();
 
@@ -371,6 +368,12 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // What this device remembers of the others, and what it reaches of this node.
+    this.hintsStore = new HintsStore({
+      stateDir: () => this.o.stateDir,
+      log: (m) => this.o.log(m),
+      dht: () => this.swarm?.dht,
+    });
     // Who may do what, and what it reaches of this node, read as it is when asked (becomeMember replaces options).
     this.access = new Access({
       git: () => this.o.git,
@@ -452,7 +455,7 @@ export class PeerNode {
       return;
     }
     await this.bridge.start();
-    this.hints = await this.readHints();
+    await this.hintsStore.read();
     if (this.closing) return;
     localNodes(this.computer).set(this.myKey, this);
     // The process's DHT node, shared with every other workspace's swarm (dht.ts); this workspace's own key.
@@ -510,7 +513,7 @@ export class PeerNode {
       const address = hint.slice(at + 1);
       // Kept too: once joined, this device goes on reaching that server the same way.
       this.hints.tcp[key] = [...new Set([address, ...(this.hints.tcp[key] ?? [])])].slice(0, 4);
-      this.saveHints();
+      this.hintsStore.save();
       this.dialTcpTo(key, address);
     }
     this.swarm.dht.on('network-change', () => {
@@ -1043,58 +1046,6 @@ export class PeerNode {
     return { kind: dht.randomized ? 'hard' : dht.firewalled ? 'router' : 'open', tcp, lan };
   }
 
-  private get hintsFile(): string {
-    return join(this.o.stateDir, 'hints.json');
-  }
-
-  private async readHints(): Promise<Hints> {
-    try {
-      const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {} };
-    } catch {
-      return { tcp: {}, relays: [], seen: {} };
-    }
-  }
-
-  /** Kept soon (once for a burst of changes). */
-  private saveHints(): void {
-    clearTimeout(this.hintsTimer);
-    this.hintsTimer = setTimeout(() => void writeFile(this.hintsFile, JSON.stringify(this.hints), { mode: 0o600 }).catch(() => undefined), 1000);
-    this.hintsTimer.unref();
-  }
-
-  /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
-  private readonly dhtPassedOver = new Set<string>();
-
-  /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. */
-  private noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
-    const before = JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]);
-    // Said only to devices it is paired with: a hello without it says nothing either way.
-    if (Array.isArray(h.tcp)) {
-      const tcp = h.tcp.filter((a) => parseAddress(a)).slice(0, 4);
-      if (tcp.length) this.hints.tcp[key] = tcp;
-      else delete this.hints.tcp[key];
-    }
-    const relays = (Array.isArray(h.relays) ? h.relays : []).filter(isRelayKey);
-    if (relays.length) this.hints.relays = [...new Set([...relays, ...this.hints.relays])].slice(0, 8);
-    if (JSON.stringify([this.hints.tcp[key] ?? [], this.hints.relays]) !== before) this.saveHints();
-    // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts). The DHT takes an IPv4
-    // address alone: a name (a server's --public-address) is looked up first, and one it cannot take is passed over,
-    // never thrown here, where it would stop this hello and the link with it.
-    const at = parseAddress(h.dht);
-    if (at) {
-      void dhtNodeAt(at).then((node) => {
-        if (!node) {
-          // Said once: each hello names it again.
-          if (!this.dhtPassedOver.has(at.host)) this.o.log(`peers: ${h.dht} is no DHT node to start from (not an IPv4 address, nor a name with one): passed over`);
-          this.dhtPassedOver.add(at.host);
-          return;
-        }
-        (this.swarm?.dht as unknown as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
-      }).catch((e: Error) => this.o.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
-    }
-  }
-
   /**
    * Whether this computer is behind a router that changes its port for each
    * connection: connecting directly through one takes a few tries, one every
@@ -1326,7 +1277,7 @@ export class PeerNode {
       delete this.hints.seen[k];
       delete this.hints.tcp[k];
     }
-    if (pruned) this.saveHints();
+    if (pruned) this.hintsStore.save();
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
@@ -1446,7 +1397,7 @@ export class PeerNode {
       if (!this.closing && !this.live(key)) this.unban(key);
       if (!link.accepted || this.closing) return;
       this.hints.seen[key] = Date.now();
-      this.saveHints();
+      this.hintsStore.save();
       this.events.closed?.(link);
       // Gone: the others hear it, and the workspace is looked up again on the schedule from its start.
       this.tellPresence();
@@ -1761,7 +1712,7 @@ export class PeerNode {
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
       link.outputs = readOutputs(h.outputs);
-      if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.noteHints(link.key, h);
+      if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ws.id) await this.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
       if (JSON.stringify([link.heads, link.spaces]) !== before) this.events.refs?.(link);
@@ -1869,7 +1820,7 @@ export class PeerNode {
     if (same) await this.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
-    if (same && this.access.hintsFrom(link.key)) this.noteHints(link.key, h);
+    if (same && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
     this.hints.seen[link.key] = Date.now();
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.can(this.myKey, 'exposed')) void this.transfer.sayHealth(link).catch(() => undefined);
@@ -2172,10 +2123,7 @@ export class PeerNode {
     if (this.key && localNodes(this.computer).get(this.myKey) === this) localNodes(this.computer).delete(this.myKey);
     this.lan?.leave();
     this.tcp?.stop();
-    if (this.hintsTimer) {
-      clearTimeout(this.hintsTimer);
-      await writeFile(this.hintsFile, JSON.stringify(this.hints), { mode: 0o600 }).catch(() => undefined);
-    }
+    await this.hintsStore.flush();
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
     await this.releaseRelay?.();

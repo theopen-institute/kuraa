@@ -4,7 +4,7 @@
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { workspacePath, type ShownType } from '@kuraa/kernel';
+import { workspacePath } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
@@ -16,6 +16,7 @@ import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
+import { useShownFiles } from './shownFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -49,8 +50,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, matchInShown, type MatchTarget } from './docActions.js';
-import type { FilePlaces } from '@kuraa/editor-kit';
+import { keepingFields, type MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -547,45 +547,13 @@ async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
   if (shownAt(p)) {
-    const key = shownKey(p);
-    const places = shownPlaces.get(key);
-    if (places) revealInShown(places, target);
-    else {
-      shownMatches.clear();
-      shownMatches.set(key, target);
-    }
+    revealMatch(p, target);
     return;
   }
   await nextTick();
   editor.value?.reveal(target);
 }
 
-/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
-const shownPlaces = new Map<string, FilePlaces>();
-/** A match to bring into view in a shown file once its view offers its places (it is still loading). */
-const shownMatches = new Map<string, MatchTarget>();
-const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
-/** How long a match brought into view in a shown file stays marked. */
-const MATCH_MARKED_MS = 2500;
-let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
-/**
- * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
- * and marked a moment (under search's layer).
- */
-function revealInShown(places: FilePlaces, target: MatchTarget) {
-  const at = matchInShown(places.text, target);
-  if (!at) return;
-  places.reveal(at.from);
-  if (matchMarked) {
-    clearTimeout(matchMarked.timer);
-    matchMarked.places.mark('search', []);
-  }
-  places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
-  matchMarked = { places, timer: setTimeout(() => {
-    places.mark('search', []);
-    matchMarked = null;
-  }, MATCH_MARKED_MS) };
-}
 
 /**
  * Ask again who may change a pane's file. The last asked wins, for the file still shown there. What was
@@ -1755,63 +1723,19 @@ watch([layout, drafts], keepLayout);
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
 /** What a file is called: its title, or its filename. */
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
-/** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
-const shownAt = (p: string | null): ShownType | undefined => {
-  // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
-  const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
-  return id ? shownTypes.value.find((t) => t.id === id) : undefined;
-};
-/** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
-const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
-function shownMountOf(p: string, t: ShownType, tab: string | null) {
-  const key = `${api.value.baseUrl}|${t.id}|${p}|${tab ?? ''}`;
-  let m = shownMounts.get(key);
-  if (!m) {
-    const view = allViews.value[t.id]!;
-    const host = api.value;
-    m = (element) => {
-      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
-      const own = document.createElement('div');
-      own.className = 'shown-file-view';
-      const layer = document.createElement('div');
-      layer.className = 'shown-file-layer';
-      layer.dataset.testid = 'shown-file-layer';
-      element.append(own, layer);
-      let stopFeatures: (() => void) | null = null;
-      let closed = false;
-      let offered: FilePlaces | null = null;
-      const placesKey = `${host.baseUrl}|${p}`;
-      const unmount = view.mount(own, {
-        path: p,
-        name: nameOf(p),
-        file: (o) => host.rawFile(p, o?.signal),
-        // Its type's service in the host, if it has one (0219), asked as the person looking.
-        request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: person() }),
-        // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
-        ...(tab ? { place: tabPlaces.get(tab)?.shown, keep: (place: unknown) => keepPlace(tab, { shown: place }) } : {}),
-        // Its places, once it names them: each feature in use that acts on such a file started on it.
-        offer: (places) => {
-          if (closed) return;
-          offered = places;
-          shownPlaces.set(placesKey, places);
-          // A search match it was opened at (0213), now that it can be found.
-          const match = shownMatches.get(placesKey);
-          shownMatches.delete(placesKey);
-          if (match) revealInShown(places, match);
-          if (!stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
-        },
-      });
-      return () => {
-        closed = true;
-        stopFeatures?.();
-        unmount();
-        if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
-      };
-    };
-    shownMounts.set(key, m);
-  }
-  return m;
-}
+// Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
+const { shownAt, shownMountOf, revealMatch } = useShownFiles({
+  api: () => api.value,
+  shownTypes,
+  views: () => allViews.value,
+  fileAt,
+  files: () => files.value,
+  nameOf,
+  person,
+  placeOf: (tab) => tabPlaces.get(tab)?.shown,
+  keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
+  startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
+});
 /** What the open file is called: its title, or its filename. */
 const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 

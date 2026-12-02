@@ -45,6 +45,50 @@ const MAX_REPAIRS = 4;
 const MAX_OUTPUT = 256 * 1024 * 1024;
 /** The most of a render's log kept and sent. */
 const MAX_LOG = 200_000;
+/** The most renders with no environment (0107) at once on a host: each a worker in the host's process, with pandoc's memory. */
+const STANDALONE_RENDERS = 2;
+
+/** So many at a time; the rest wait their turn, in order. */
+class Slots {
+  private used = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(private readonly most: () => number) {}
+
+  /**
+   * A slot, once one is free, as the function that gives it back; `waits` is called if it must wait. Rejects if
+   * `signal` is aborted first (the host closing).
+   */
+  take(signal: AbortSignal, waits: () => void): Promise<() => void> {
+    let given = false;
+    const release = () => {
+      if (given) return;
+      given = true;
+      // Handed on to whoever waited longest, else free.
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.used--;
+    };
+    if (this.used < this.most()) {
+      this.used++;
+      return Promise.resolve(release);
+    }
+    if (signal.aborted) return Promise.reject(new Error('The host is closing.'));
+    waits();
+    return new Promise((resolve, reject) => {
+      const go = () => {
+        signal.removeEventListener('abort', stop);
+        resolve(release);
+      };
+      const stop = () => {
+        this.waiting.splice(this.waiting.indexOf(go), 1);
+        reject(new Error('The host is closing.'));
+      };
+      this.waiting.push(go);
+      signal.addEventListener('abort', stop, { once: true });
+    });
+  }
+}
 
 export interface RenderState {
   path: string;
@@ -138,6 +182,10 @@ export class Renders {
   /** One render at a time per document. */
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly closing = new AbortController();
+  /** Renders where code runs, at once on this host: as many as its sessions. */
+  private readonly engines = new Slots(() => this.o.runner.maxSessions);
+  /** Renders with no environment (0107), at once on this host. */
+  private readonly alone = new Slots(() => STANDALONE_RENDERS);
 
   constructor(private readonly o: {
     root: string;
@@ -421,10 +469,17 @@ export class Renders {
     const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
     const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
+    let release: (() => void) | null = null;
     try {
       let result: RenderResult;
       const input = await prepare();
       const route = await this.route(path, format, input);
+      if (!('why' in route)) {
+        // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
+        // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
+        release = await ('alone' in route ? this.alone : this.engines).take(this.closing.signal, () => progress('Waiting for another render…'));
+        state.progress = null;
+      }
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
       else if ('alone' in route) {
         // Rendered with no environment (0107): given what it reads, as the host lets it have it.
@@ -483,6 +538,7 @@ export class Renders {
       } else state.state = 'failed';
     } finally {
       tools?.release();
+      release?.();
       state.progress = null;
       state.finishedAt = new Date().toISOString();
       await emptyDir(scratch).catch(() => undefined);

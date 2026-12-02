@@ -267,4 +267,25 @@ describe('renders at once', () => {
     expect(read).toHaveLength(1);
     expect(read[0]).toContain('{.comment-start id="0" author="Ed"}tide');
   });
+
+  it('in documents that need no environment are so many on a host; the rest wait their turn, saying so (0107)', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let now = 0;
+    let most = 0;
+    const renders = setup(async (ctx) => {
+      most = Math.max(most, ++now);
+      await held;
+      now--;
+      return made(ctx);
+    });
+    const started = await Promise.all(['a.md', 'b.md', 'c.md'].map((p) => renders.render(p, 'html', null)));
+    await until(() => now === 2);
+    await sleep(30);
+    expect(now).toBe(2);
+    expect(started.filter((s) => s.state.progress === 'Waiting for another render…')).toHaveLength(1);
+    release();
+    for (const s of started) expect((await s.done).state).toBe('done');
+    expect(most).toBe(2);
+  });
 });

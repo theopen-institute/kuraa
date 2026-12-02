@@ -66,7 +66,7 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
-  /** The most sessions at once, each a document's with an engine (default: DEFAULT_MAX_SESSIONS). */
+  /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
    * Render documents a renderer with no environment renders (Markdown, by the
@@ -418,6 +418,11 @@ export class Runner {
   /** Whether documents are rendered where code runs even where a renderer with no environment would render them (0107). */
   get renderWhereCodeRuns(): boolean {
     return !!this.o.options?.renderWhereCodeRuns;
+  }
+
+  /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  get maxSessions(): number {
+    return this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
   }
 
   /** The longest a render may take, in ms. */

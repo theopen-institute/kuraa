@@ -189,6 +189,8 @@ export interface YourReferenceLibrary extends ReferenceLibraryInfo {
   on: boolean;
   /** Its notes may be edited in place from Kuraa (0191): only where the person said so. */
   edits?: boolean;
+  /** What is marked on its PDFs on the person's devices may be written to it (0251): only where they said so. */
+  marks?: boolean;
   copy: { updated: string | null; size: number; problem: string | null } | null;
 }
 /** A document linked to something outside the workspace (0191), and how it stands: as the host's outside-links.ts. */

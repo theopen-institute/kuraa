@@ -5,7 +5,8 @@
 > [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md) (reMarkable) as they are, each given a
 > little more.
 
-**Status: going ahead; step 1 built** (the contracts and the components: see *Step 1, as built*), after a spike run
+**Status: built, steps 1 to 4** (the contracts and the components; the link and its keeper; what is seen; ink: see
+*Step 1, as built* and *Steps 2 to 4, as built*); step 5, real papers, is the owner's to try. After a spike run
 against the owner's library and tablet (`spikes/zotero-remarkable`; see *The spike, as run*). A PDF from Zotero is sent clean to the tablet, and what is
 marked on it there (highlights, handwriting) is written to Zotero, by Kuraa, as Zotero's own annotations on that
 PDF. One way: from the tablet to Zotero.
@@ -260,12 +261,67 @@ against the field note as the owner's tablet left it.
   (`DeviceSend.file`): nothing is added to the contract for it. Finding a PDF anywhere on the tablet, for adopting,
   is step 3's.
 
+## Steps 2 to 4, as built
+
+The owner: *"go ahead with step 2, and keep going as far as possible"*. Ink came with highlights (step 4 with step
+2): its conversion was built in step 1, and nothing else in it differs.
+
+- **The keeper** (`@kuraa/host`, `pdf-links.ts`): a link's record and its map of marks, as above, kept beside the
+  person's key (`pdf-links.json`, readable only by them; `pdf-link-host.ts`). One for every workspace a process serves,
+  as their keys and pairings are, started by each host that manages its person and has devices and reference
+  libraries, reaching them through the last such host started (`PdfLinkWorld`: a device, a library, whether marks may
+  be written to it, a PDF's glyphs, labels, news of change). A round as above; one thing at a time (rounds, links
+  made and ended); every minute, a moment (3 s) after the device or the library says it changed, and at once on
+  starting, to catch up. Told of change only while there are links, as the Library is only while notes are linked.
+- **Making a link**: `send` (the library's file, checked against the MD5 the library gives, sent as it is into
+  `‹the device's folder›/‹the source's label›/`, named by the item's title) or `link` (a PDF already on the device,
+  only where it is the same file: the same MD5). Deletions in the library are asked from the moment it is made: what
+  was deleted before is not the link's. Its first round straight away. `copy`: a round with nothing kept, the same
+  keys, so a link made later finds them (`exists`, taken as they are, their colour the library's from then).
+- **Who owns what, as built**: a change is written at the version last written; refused (changed there), the
+  annotation is read, its colour taken as the library's from then where it is not the colour last written (the
+  library says which colour it keeps: `PdfAnnotationWritten.colour`, run contract 2.1, since Zotero keeps the nearest
+  of its eight), and written again at its version there without it. Deleted there: `deleted-there`, never written.
+  Erased on the device: deleted where still at the version written, else kept and `gone-here`.
+- **Stopped, saying why** (each round tries again): writing marks to the library off, the key gone or unable to
+  write, the device not paired, the PDF gone from the device (what was written stays), the library's file replaced
+  (another MD5: *Unlink it, and send the new one*). What is not written is said, not stopped for: a mark on a page
+  added on the device, ink tied to typed text.
+- **The device finds a PDF anywhere** (run contract 2.1, `DeviceSend.find`): the reMarkable component's
+  `findDocument`, a PDF or EPUB anywhere in the library; once found, its file and marks may be read as those under
+  Kuraa's folder are, and nothing else outside it (the promise at pairing: a document is read when opened, brought
+  in or linked).
+- **Writing marks to a library is the person's to switch on**, library by library, beside editing its notes:
+  Settings › Components › Reference libraries, *Write what you mark on its PDFs on your devices to ‹source›, as their
+  annotations* (kept with the key, `marks`; `POST /api/references/library { marks }`), only where the key may write.
+- **Routes** (`pdf-link-routes.ts`, only where the host manages its person): `GET /api/pdf-links`, `POST …/send`,
+  `…/link`, `…/copy`, `…/keep`, `DELETE /api/pdf-links?id=`, and `GET …/match?device=&document=`, the library's file a
+  PDF on the device is (by its MD5, the libraries switched on in turn), with whether marks may be written to it.
+- **The page's side** (feature contract 3.1, the core's `pdfLinks`: `PdfLinkService`): the Library's item page has
+  **Send to ‹device›** beside **Open PDF**, for each device paired that takes a PDF and the PDF is not on yet; under a
+  file linked, *On your ‹device› · 8 marks in ‹source› · in step 9:14*, what was not written (its reasons on
+  hovering), what was deleted there or kept there, **Copy marks now** (a round now) and **Unlink**. A PDF opened from
+  the Devices view says *From ‹source› · 8 marks written to ‹source› · in step …* with **Unlink**; one not linked that
+  is a library's file says *The same PDF as ‹title› in ‹source› (‹library›)*, with **Copy marks** and **Link**, or why
+  marks may not be written there. Both look again as links change here, a moment after the device syncs, and every
+  half minute.
+- **Tests**: the keeper's (`pdf-links.test.ts`): the field note's marks on its PDF, a tablet and a library of the
+  test's own that keeps annotations as Zotero does: sent as it is and linked; written with their marks' keys, nothing
+  twice; a change at its version, an erased mark's annotation deleted; one worked on there kept; one deleted there
+  not written again; a colour changed there left; linked only where the same file; a copy, then a link finding it;
+  a page added on the tablet said; stopped, saying why, for each reason; kept across restarts. In the browser
+  (`pdf-links.spec.ts`): writing marks off, said; sent from the item's page, the link under its file; marked on the
+  tablet, written when asked (Zotero's own rectangle and sort index for *described the same sequence:*, four ink);
+  opened from the Devices view, linked; unlinked, copied once, linked again, nothing written twice.
+
 ## Not decided
 
 - **Zotero to the tablet.** Zotero's annotations drawn into the PDF when sent (seen, not erasable there), the PDF
   replaced in place with them (marks keep their places, as pages do not move; untried), or written into the
   tablet's page files as its own highlights (both ways; the most risk, and beyond what Kuraa promises at pairing).
   The map's *made on* is for this.
+- **Opening the item from a PDF's bar** in the Devices view: it names the item, but the Library's page for it is
+  another feature's (0236's `shownAt` is a linked document's banner's, the core's).
 - **Always on: a server.** A seat (0170) can hold its person's key and pairing (0206), and is one of their computers;
   but a seat stops 15 minutes after it was last used, so a server would need a keeper per seat that runs while no one
   is signed in, and saying at pairing that the server's operator can read the pairing (a reMarkable pairing reaches

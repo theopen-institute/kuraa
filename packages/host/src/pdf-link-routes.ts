@@ -81,7 +81,7 @@ export const pdfLinkRoutes: Route[] = [
           const found = lib?.fileByHash ? await lib.fileByHash(md5) : null;
           if (!found || !lib) continue;
           const it = await lib.item(found.item);
-          return { source: source.id, library: info.id, libraryName: info.name, item: found.item, file: found.key, title: String(it?.csl.title ?? ''), mayWrite: await world.mayWrite(source.id, info.id) };
+          return { source: source.id, sourceLabel: source.label, library: info.id, libraryName: info.name, item: found.item, file: found.key, title: String(it?.csl.title ?? ''), mayWrite: await world.mayWrite(source.id, info.id) };
         }
       }
       return null;

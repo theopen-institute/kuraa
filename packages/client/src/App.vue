@@ -14,6 +14,7 @@ import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
+import { useDocumentNotices, useNotices } from './notices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -87,12 +88,8 @@ const { componentFormats, allEditors, allViews, registry, shownTypes, hostRegist
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 const editingSettings = ref(!isComplete(settings.value));
-/** What went wrong last (an Error from the host, or a message), shown in plain words (ErrorBanner). */
-const error = shallowRef<unknown>(null);
-const notice = shallowRef<Notice | null>(null);
-const fail = (e: unknown) => {
-  error.value = e;
-};
+// What went wrong last, and a note (notices.ts).
+const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
 const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub } = useWorkspaces({
@@ -223,8 +220,8 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
-  notify: (text, kind = 'info') => (notice.value = { kind, text }),
-  ui: { askText, askConfirm, notify: (text, kind = 'info') => (notice.value = { kind, text }) },
+  notify,
+  ui: { askText, askConfirm, notify },
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
   commandList: () => commandList(),
   openMatch: (p, target) => void openMatch(p, target),
@@ -254,7 +251,7 @@ const fh = useFeatureHost({
   mountTextEditor: (element, o) => {
     const t = registry.value.get(o.type);
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
-    return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
+    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.spelling });
   },
   documentShown: () => !!(path.value && type.value && !viewing.value),
   // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
@@ -1154,11 +1151,6 @@ watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?
     p.showSource = false;
   }
 });
-// A note about the document being left goes with it; one about anything else (an update ready
-// to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
-watch(path, () => {
-  if (notice.value?.document) notice.value = null;
-});
 
 /**
  * What the main area shows instead of a document (0096): a folder, in one of
@@ -1954,27 +1946,8 @@ watchEffect(() => {
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));
-// One note is shown at a time: the app's or the open document's own (an outside edit merged, saving
-// going again), whichever was said last. A note kept from before this document was opened (0136)
-// is thus not in the way of what the document says, and is shown again once that fades.
-const documentNoticeGone = shallowRef<Notice | null>(null);
-const documentNotice = computed(() => {
-  const n = status.value?.notice ?? null;
-  return n && n !== documentNoticeGone.value ? n : null;
-});
-const documentSaidLast = ref(false);
-watch(notice, (n) => {
-  if (n) documentSaidLast.value = false;
-});
-watch(() => status.value?.notice, (n) => {
-  if (n) documentSaidLast.value = true;
-});
-const shownNotice = computed(() => (documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
-/** A note dismissed, or faded: the app's is let go of; the document's is not shown again. */
-function dismissNotice(n: Notice) {
-  if (n === notice.value) notice.value = null;
-  else documentNoticeGone.value = n;
-}
+// The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
+const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openDocument = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 

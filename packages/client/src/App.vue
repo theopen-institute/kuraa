@@ -2,7 +2,7 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
@@ -31,6 +31,7 @@ import { useTabPlaces } from './tabPlaces.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
+import { useListedFiles } from './listedFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -138,30 +139,6 @@ const toolsKey = ref(0);
 const addingWorkspace = ref(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
-/** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
-const liveTitles = shallowRef(new Map<string, string | null>());
-/** Their conflicts as they are being edited, likewise. */
-const liveConflicts = shallowRef(new Map<string, number>());
-const setLiveTitle = (p: string, t: string | null) => {
-  if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);
-};
-const setLiveConflicts = (p: string, n: number) => {
-  if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
-};
-/** The files, with the open documents' live titles and conflicts; what features keep beside a document (0082), and its own files (0109), are shown with it, not apart. */
-const shownFiles = computed(() => {
-  const live = liveTitles.value;
-  const c = liveConflicts.value;
-  // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
-  const listed = files.value.filter((f) => !f.of && !f.path.slice(f.path.lastIndexOf('/') + 1).startsWith('.kuraa-'));
-  if (!live.size && !c.size) return listed;
-  return listed.map((f) => {
-    let out = f;
-    if (live.has(f.path) && 'title' in f && f.title !== live.get(f.path)) out = { ...out, title: live.get(f.path)! };
-    if (c.has(f.path) && (f.conflicts ?? 0) !== c.get(f.path)) out = { ...out, conflicts: c.get(f.path) || undefined };
-    return out;
-  });
-});
 
 // Features (0082, 0091): how each the host has stands for the open workspace,
 // which this person hid, the client halves in use with what each is given, their
@@ -682,10 +659,9 @@ watch(() => api.value.baseUrl, () => {
   inviting.value = null;
 });
 
-/** A file of the list, as shown (with its live title), by path. */
-const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
-/** What a file is called: its title, or its filename. */
-const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
+// The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
+// and the window's title (listedFiles.ts).
+const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName } = useListedFiles({ files, path, drafts, workspace });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   api: () => api.value,
@@ -698,14 +674,6 @@ const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
-});
-/** What the open file is called: its title, or its filename. */
-const fileName = computed(() => (path.value ? nameOf(path.value) : null));
-
-watchEffect(() => {
-  // A draft (0097) has no name of its own yet: the workspace's alone.
-  const own = path.value && drafts.value.has(path.value) ? null : fileName.value;
-  document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));

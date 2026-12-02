@@ -11,7 +11,6 @@
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/format-pandoc": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "vue": "^3.5.45"

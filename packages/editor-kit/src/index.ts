@@ -376,7 +376,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 1;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 2;
+export const FORMAT_API_MINOR = 3;
 
 /** A format, as a component gives it. */
 export interface Format {

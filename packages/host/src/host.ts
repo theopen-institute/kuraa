@@ -932,8 +932,8 @@ export class Host {
     return this.commits.commitIntoSpace(id, paths, message, coAuthors);
   }
 
-  /** The branch checked out, or HEAD where none is (its commit checked out alone). */
-  branchName(): Promise<string> {
+  /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
+  branchName(): Promise<string | null> {
     return this.commits.branchName();
   }
 

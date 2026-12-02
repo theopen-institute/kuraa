@@ -27,6 +27,14 @@ has a test that fails without its fix.
   counted against the sign-in limit are kept to 10,000 of each, the one waiting longest let go of first. Each address
   was limited already; many addresses (IPv6 gives anyone thousands) were not.
 
+## The host
+
+- **One notion of the branch checked out.** Two coexisted: what may be written was judged by git's own files (none
+  where an earlier commit is checked out alone), while `branchName()` asked git and said `HEAD` there, so checks for
+  no branch after it could never fire. `branchName()` now reads the same files and says none; where a name is needed
+  as a key (rooms are kept by branch, a welcome says the branch to check out, the page is told it), `HEAD` is written
+  there, explicitly.
+
 ## The hub
 
 - **A workspace's folder is told the owner alone.** A hub listening on the network, or a seat's on a server, told

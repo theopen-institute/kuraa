@@ -67,9 +67,9 @@ export class RoomOpening {
     return rec;
   }
 
-  /** The room for a file on the branch checked out (HEAD where none is: branchName), if it has one here. */
+  /** The room for a file on the branch checked out (none where no branch is: rooms are only on branches), if it has one here. */
   async roomHere(path: string): Promise<RoomRecord | undefined> {
-    return this.port.rooms().at(await this.host.branchName(), path);
+    return this.port.rooms().at((await this.host.branchName()) ?? 'HEAD', path);
   }
 
   /** A room asked for again: not dropped. */

@@ -29,6 +29,7 @@ import { eventHash, resolve, resolveAll, revocationCounts, vouchCounts, type Ide
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
+import { add, heldAdd, heldDrop, latestBy, latestEach, saidKey, type Held } from './recordIndex.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 
 // The invite-link codec is invite.ts's; what the tests import of it from here, still here.
@@ -89,46 +90,6 @@ export class PeopleTooMany extends Error {
 const MAX_LINK_TOPICS = 32;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
 const GRACE_MS = 3600_000;
-
-/** Add to a list kept under a key: not copied for each (a key may have thousands). */
-function add<T>(lists: Map<string, T[]>, key: string, value: T): void {
-  const list = lists.get(key);
-  if (list) list.push(value);
-  else lists.set(key, [value]);
-}
-
-/** What a list of records holds, looked up (Identity.keepRecord). */
-interface Held {
-  of: MemberRecord[];
-  sigs: Set<string>;
-  /** Key events by their hash; policy operations by theirs. */
-  events: Set<string>;
-  ops: Set<string>;
-  /** What a device said of itself, by kind and device (records.ts, aboutItself). */
-  about: Map<string, MemberRecord[]>;
-  /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
-  said: Map<string, MemberRecord[]>;
-}
-
-const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
-
-function heldAdd(held: Held, r: MemberRecord): void {
-  held.sigs.add(r.sig);
-  if (r.kind === 'key-event' && r.event) held.events.add(eventHash(r.event));
-  if (r.kind === 'policy') held.ops.add(r.subject);
-  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
-  if (byPerson(r.kind)) add(held.said, saidKey(r), r);
-}
-
-/** No longer held (a record of a kind only the latest of is kept). */
-function heldDrop(held: Held, r: MemberRecord): void {
-  held.sigs.delete(r.sig);
-  const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
-  const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
-  const left = lists?.get(key)?.filter((x) => x !== r);
-  if (lists && left?.length) lists.set(key, left);
-  else lists?.delete(key);
-}
 
 /** The ID of the identity whose log this is (its inception's hash). */
 const person0 = (events: KeyEvent[]) => resolve(events)!.id;
@@ -407,7 +368,7 @@ export class Identity {
    * that is taken of it.
    */
   private about(device: string, list: MemberRecord[]): MemberRecord[] {
-    const signs = this.latest('signs', device, list);
+    const signs = latestBy('signs', device, list);
     if (!signs) return [];
     const key = signs.subject;
     const vouches = list.filter((r) => r.kind === 'vouch' && r.subject === key);
@@ -646,24 +607,6 @@ export class Identity {
     return [...list];
   }
 
-  /** The latest record of a kind a device made about itself (signs). */
-  private latest(kind: RecordKind, by: string, list: MemberRecord[]): MemberRecord | undefined {
-    let best: MemberRecord | undefined;
-    for (const r of list) if (r.kind === kind && r.by === by && (!best || r.at > best.at || (r.at === best.at && r.sig > best.sig))) best = r;
-    return best;
-  }
-
-  /** The latest record of a kind each device made about itself, by device, in the order the devices first appear. */
-  private latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, MemberRecord> {
-    const best = new Map<string, MemberRecord>();
-    for (const r of list) {
-      if (r.kind !== kind) continue;
-      const now = best.get(r.by);
-      if (!now || r.at > now.at || (r.at === now.at && r.sig > now.sig)) best.set(r.by, r);
-    }
-    return best;
-  }
-
   /**
    * What the records kept to (keepRecord) hold, looked up rather than each looked at again for every
    * record kept (thousands come at once, from anyone, and each event would be hashed again): by
@@ -690,7 +633,7 @@ export class Identity {
     if (aboutItself(r.kind)) {
       // Only the latest of what a device says about itself is kept.
       const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
-      const now = this.latest(r.kind, r.by, said);
+      const now = latestBy(r.kind, r.by, said);
       if (now && (now.at > r.at || (now.at === r.at && now.sig > r.sig))) return false;
       drop = said;
     }
@@ -786,7 +729,7 @@ export class Identity {
     const signsWith = new Map<string, string>();
     const names = new Map<string, string>();
     // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
-    for (const [by, latest] of this.latestEach('signs', list)) {
+    for (const [by, latest] of latestEach('signs', list)) {
       signsWith.set(by, latest.subject);
       if (latest.name) names.set(by, latest.name);
     }
@@ -893,7 +836,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const hex = key.publicKey.toString('hex');
     const name = await this.deviceName();
-    const latest = this.latest('signs', self, await this.records());
+    const latest = latestBy('signs', self, await this.records());
     if (latest?.subject === hex && latest.name === name) return;
     // With this device's name (0072): what the others call it.
     await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name });
@@ -1300,7 +1243,7 @@ export class Identity {
     const policy = await this.policy(records);
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!policy.founded || !policy.heads.length || !(await this.devices(records)).in.has(self)) return false;
-    if ((this.latest('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
+    if ((latestBy('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
     await this.decide('ack', createHash('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads });
     return true;
   }
@@ -1311,7 +1254,7 @@ export class Identity {
    */
   async holdsJoin(device: string, link: string, signer: string): Promise<boolean> {
     const records = await this.records();
-    const heads = this.latest('ack', device, records)?.policyHeads ?? [];
+    const heads = latestBy('ack', device, records)?.policyHeads ?? [];
     if (!heads.length) return false;
     const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
     const joins = new Set([...entries].filter(([, e]) => e.op.t === 'join' && e.op.link === link && e.signer === signer).map(([id]) => id));
@@ -1344,7 +1287,7 @@ export class Identity {
     // What each person's devices hold of the policy: all their acknowledged heads descend from.
     const held = new Map<string, Set<string>>();
     for (const device of new Set(records.filter((r) => r.kind === 'ack').map((r) => r.by))) {
-      const ack = this.latest('ack', device, records)!;
+      const ack = latestBy('ack', device, records)!;
       const person = personOfKey(w.signsWith.get(device) ?? '');
       if (!person) continue;
       const seen = held.get(person) ?? new Set<string>();

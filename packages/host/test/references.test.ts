@@ -6,7 +6,7 @@
 // tests' own stands in for Zotero.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -267,6 +267,41 @@ describe('reference libraries on a host', () => {
     expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['hale2019', 'hall2017city', 'okafor2020']);
     // What the bibliography holds is not offered again from the libraries.
     expect((await search('a', '.kuraa/references.json')).items).toEqual([]);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  /** What .kuraa/references.json held before it was the workspace's bibliography: the library the workspace cited from. */
+  const FORMER_CHOICE = '{\n  "source": "refs",\n  "library": "lib/1",\n  "name": "My Library",\n  "file": "references.json"\n}\n';
+  const HALL_ENTRY = { id: 'hall2017city', type: 'article-journal', title: 'The City as a Refuge', custom: { refs: 'http://refs.test/items/HALL' } };
+
+  it('cites over what .kuraa/references.json held before it was the bibliography: the library the workspace cited from', async () => {
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/references.json'), FORMER_CHOICE);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Cite from Refs: My Library');
+    await start();
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    const r = await post('/api/references/cite', { item: 'http://refs.test/items/HALL', by: ANA });
+    expect(r.status).toBe(200);
+    expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['hall2017city']);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 30_000);
+
+  it('moves a references.json at the top into .kuraa where .kuraa/references.json is still the library the workspace cited from (0195)', async () => {
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/references.json'), FORMER_CHOICE);
+    writeFileSync(join(dir, 'references.json'), `${JSON.stringify([HALL_ENTRY], null, 2)}\n`);
+    writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\nbibliography: references.json\n---\n\nAs shown [@hall2017city].\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Cite hall2017city from Refs');
+    await start();
+    await expect.poll(() => existsSync(join(dir, 'references.json')), { timeout: 15_000 }).toBe(false);
+    expect(JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8'))).toEqual([HALL_ENTRY]);
+    expect(readFileSync(join(dir, 'paper.md'), 'utf8')).toBe('---\ntitle: Paper\n---\n\nAs shown [@hall2017city].\n');
+    // In one commit: the file moved, written over what was there, the header no longer naming it.
+    const moved = git(dir, 'log', '--format=%H', '-F', '--grep', 'Move references.json into .kuraa, read with every document (0195)');
+    expect(moved).toMatch(/^[0-9a-f]{40}$/);
+    expect(git(dir, 'show', '--name-only', '--format=', moved).split('\n').sort()).toEqual(['.kuraa/references.json', 'paper.md', 'references.json']);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
 

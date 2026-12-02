@@ -5,17 +5,15 @@
 // the dialog says so, as an admin, who may invite and remove others too
 // (0066). Making one turns syncing on, if it was not. The links made here are
 // listed, to revoke.
-import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
+import ModalDialog from './ModalDialog.vue';
 import PairingCode from './PairingCode.vue';
 
 const props = defineProps<{ api: HostApi; workspace: string; syncing: boolean }>();
 const emit = defineEmits<{ close: [] }>();
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('close'));
 
 const forWhom = ref<'one' | 'anyone'>('one');
 const EXPIRY = [
@@ -94,7 +92,7 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="invite-title" @mousedown.self="emit('close')">
+  <ModalDialog labelledby="invite-title" @escape="emit('close')" @backdrop="emit('close')">
     <div class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
       <p class="naming-hint">
@@ -158,5 +156,5 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         </template>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

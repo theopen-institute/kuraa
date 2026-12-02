@@ -490,3 +490,13 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
 export function conflictsIn(text: string, type: DocumentType | undefined): number {
   return type?.conflicts ? type.conflicts(text) : countMarkers(text);
 }
+
+/** Work names a policy this device does not hold yet (peers/gate.ts): it is brought in once the policy has come. */
+export class WaitingForPolicy extends Error {
+  constructor(readonly heads: string[]) {
+    super(`waiting for the workspace's policy (${heads.map((h) => h.slice(0, 8)).join(', ')}) before bringing this work in`);
+  }
+}
+
+/** Work another device has that is not brought in as it is, nor tried again until it changes (0071): a space's history whose first commits are refused. */
+export class NotBrought extends Error {}

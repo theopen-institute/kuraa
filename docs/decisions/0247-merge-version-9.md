@@ -41,11 +41,15 @@ changed comes with its own. Code, tables, math and the header keep their spaces 
 ## A library's diff3, tried and not taken
 
 The line merge (diff3, and the longest common subsequence under it) was to be node-diff3's (MIT, used by
-OpenStreetMap's iD and isomorphic-git), for less of Kuraa's own to keep. Over every two-parent merge in Kuraa's
-repository (591), it kept conflicts in five files Kuraa's own merged cleanly, two of them exactly as the people
-who merged them did; it merged one more cleanly. Both find a longest common subsequence, but where lines repeat (a
-closing brace, a blank line, a table's bars) they match different ones, and a change then touches another
-where it did not. So Kuraa's own stays. It runs under Bare and on iOS as any of the host's JavaScript does.
+OpenStreetMap's iD and isomorphic-git), for less of Kuraa's own to keep. Both were made to merge every two-parent
+merge in Kuraa's repository (591), all else alike, and each file where they differed (15) was held against what the
+people who merged it committed, not against either. node-diff3 kept conflicts in all 15; Kuraa's own merged five of
+them cleanly and rightly (two exactly as committed, three but for what was changed by hand after: a decision
+renumbered, a line), where node-diff3's conflicts there ran to 40–414 lines (a whole table). Of the rest, Kuraa's
+own came nearer what was committed in seven, node-diff3 in three. Neither merged anything wrongly without saying.
+Both find a longest common subsequence, but where lines repeat (a closing brace, a blank line, a table's bars)
+they match different ones, and a change then touches another where it did not. So Kuraa's own stays: on its
+merits, not to merge as before. It runs under Bare and on iOS as any of the host's JavaScript does.
 
 ## Measured
 

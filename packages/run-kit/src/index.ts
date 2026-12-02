@@ -1511,12 +1511,28 @@ export interface DrawnDocument {
 }
 
 /**
- * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; step 3 adds writing them.
+ * An edit of a device's page, made in Kuraa (0252, step 3): a stroke drawn (in the page's units, on the page itself:
+ * `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how wide), or
+ * a mark deleted by its id. @since 2.1
+ */
+export type PageEdit =
+  | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'delete'; page: string; id: string };
+
+/**
+ * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; and written (step 3).
  * @since 2.1
  */
 export interface DevicePages {
   /** One document of the library, by its id. Throws, in words, where it is gone or cannot be read. */
   read(id: string): Promise<DrawnDocument>;
+  /**
+   * Edits made to a document's pages, written to the device as edits of their own (never a page replaced): to the
+   * document as the device has it now, whatever changed there meanwhile, so a mark gone meanwhile is not deleted again.
+   * Its new version, and the id each stroke added has there (in the order given). Throws, in words, where it cannot.
+   * Absent where the device cannot be written; the core gives it only while the person allows it (0252).
+   */
+  edit?(id: string, edits: PageEdit[]): Promise<{ version: string; added: string[] }>;
 }
 
 /** A device opened with a credential: the abilities it has. */

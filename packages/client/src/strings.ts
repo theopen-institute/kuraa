@@ -853,6 +853,8 @@ export const S = {
     pair: 'Pair',
     pairingNow: 'Pairing…',
     remove: 'Remove pairing',
+    writes: 'Edit its pages from Kuraa',
+    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
     removeAsk: (label: string) => `Remove the pairing with your ${label} from this computer? What was sent stays on the ${label}.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
     notHere: 'Devices are paired on the computer running this host, while it is not open to the network.',

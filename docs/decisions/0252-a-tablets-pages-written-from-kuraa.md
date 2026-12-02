@@ -6,7 +6,7 @@
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
 
-**Status: decided; step 2 built.** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
+**Status: decided; steps 2 and 3 built (3 to be tried on the tablet).** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
 *The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the
 device but only the pages edited; ink edited in the Devices view; a linked notebook's typed text both ways, its
 handwriting read only there; highlights on PDFs alone): *"they stand, start step 2"*.
@@ -172,9 +172,32 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      kept relative to its character, so its height says where the tablet hangs a group from that line.
    - **Not yet**: a PDF's pages added on the tablet (said, not shown); a page's template as the tablet draws it (its
      own images); each point's own width (a stroke is as wide as its points on average, as 0181's drawings are).
-3. **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes, the setting, the promise's new words,
-   the pen, eraser and their sizes, undo of the last edit, the page kept before each write. Tests against the stand-in
-   for the cloud, the edits read back by the component's own reading; then tried on the tablet.
+3. *Built; to be tried on the tablet.* **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes,
+   the setting, the promise's new words, the pen, eraser and their sizes, undo of the last edit, the page kept before
+   each write. Tests against the stand-in for the cloud, the edits read back by the component's own reading; then tried
+   on the tablet. As built:
+   - **The switch** (Settings › Components › Devices, under the pairing: *Edit its pages from Kuraa*, with what it
+     means): kept with the pairing on this computer (`writes`), kept when the device is paired again, never carried to
+     another computer with it. While it is off the core gives the Devices feature the device without `pages.edit`, so
+     nothing of the feature can write; `GET /api/devices` says `writes` (null where the device cannot), `POST
+     /api/devices/writes` sets it. The reMarkable's promise at pairing says the new words.
+   - **The contract**: `DevicePages.edit(id, edits)` and `PageEdit` (a stroke drawn, a mark deleted), still 2.1 (not yet
+     released). Edits apply to the document as it is when written, so a mark deleted meanwhile is let be.
+   - **The component** (`edit.ts`, `KuraaFolder.edit`): as the spike found: Kuraa's one UUID as an author, named in the
+     page and in `.content` by the number the document gives it; ids above every id on the page; a stroke at the end of
+     the page's first layer, its points 8 quarters wide and the pen's width their scale; a deletion as the tablet makes
+     one; a page with no file given the skeleton of another page of the document (else one made). Each page written is
+     kept first, as its bytes were (`before/<document>/<page>.<time>.rm`, the last five), and a write refused for a stale
+     generation is made again from the document read anew (as many times as a read is tried).
+   - **The feature**: `POST edit` (edits bounded: 500 at once, 20,000 points a stroke), refused in words while writing is
+     off; `GET pages` says `editable`.
+   - **The view**: *Read*, *Pen*, *Eraser* above the pages (`InkBar.vue`), the pen's kind (ballpoint, fineliner,
+     marker), colour (black, grey, blue, red) and width (thin, medium, thick: 2, 4, 8 units); a stroke drawn is shown at
+     once and written a moment later (`inkEdits.ts`), those drawn quickly written together, one write at a time; the
+     eraser deletes each stroke it touches (the tablet's and Kuraa's, on the page or hung from the text); Undo (and ⌘Z)
+     takes back the last (a stroke erased is drawn again where it was, on the page itself). A write that fails is said,
+     and the pages read again. Over a PDF, the layer is above the page's text only while a pen or the eraser is held
+     (`PdfView`'s `overlayActive`). Where writing is off, the view says where to switch it on.
 4. **Highlights** on PDFs: made from a selection of the PDF's text, deleted.
 5. **A linked notebook's typed text, both ways**: the merge, the document no longer read only, what a notebook cannot
    hold said.

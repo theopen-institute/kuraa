@@ -920,7 +920,14 @@ export interface DevicePages {
   pages: DevicePage[];
   /** The document linked to it in this workspace (0191), if one is (a notebook). */
   linked: string | null;
+  /** Whether its pages may be written from here now (0252): the device can, and the person allows it. */
+  editable: boolean;
 }
+
+/** An edit of a device's page made here (0252, step 3): a stroke drawn, in the page's units on the page itself, or a mark deleted. */
+export type DevicePageEdit =
+  | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'delete'; page: string; id: string };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
@@ -997,6 +1004,11 @@ export interface DeviceService {
    * line of typed text where it is. Null where the device cannot say. Stopped by `signal`.
    */
   pages(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DevicePages | null>;
+  /**
+   * Edits made here written to a document's pages (0252, step 3): its new version, and the id each stroke added has
+   * there. Rejects, saying why (writing to the device is off, the document is gone).
+   */
+  edit(device: string, id: string, edits: DevicePageEdit[]): Promise<{ version: string; added: string[] }>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. */
   onMarks(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */

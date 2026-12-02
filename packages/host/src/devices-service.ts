@@ -58,7 +58,14 @@ export function devicesService(host: Host): DevicesService {
       const k = await devicesOf(host).paired(device(id).id);
       return k ? { account: k.account.name } : null;
     },
-    connection: (id) => devicesOf(host).connection(device(id)),
+    // Without its pages' `edit` while writing to them is off (0252): the person's switch, asked at each use.
+    connection: async (id) => {
+      const d = device(id);
+      const c = await devicesOf(host).connection(d);
+      if (!c?.pages?.edit || await devicesOf(host).writes(d.id)) return c;
+      const { edit: _off, ...pages } = c.pages;
+      return { ...c, pages };
+    },
     onChange: (id, fn) => devicesOf(host).onChange(device(id), fn),
     rendered: async (asked) => {
       const path = pathOf(host, asked);

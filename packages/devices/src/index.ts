@@ -21,9 +21,12 @@
 //   GET  document   ?device=&id=: one document of its library, read now to show: a PDF or an EPUB as it is there, a
 //                   notebook's pages as JSON
 //   GET  pages      ?device=&id=: one document of its library, its pages as the device draws them (0252, step 2):
-//                   each stroke, highlight and line of typed text where it is; null where the device cannot say
+//                   each stroke, highlight and line of typed text where it is; null where the device cannot say;
+//                   `editable`, whether its pages may be written from here now
+//   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, step 3): its new
+//                   version and the ids of the strokes added; refused while the person has not allowed it
 import { LINKED_DOCUMENTS_SERVICE, companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService, type SentComment } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
 import { nameable, notebooks } from './notebooks.js';
 
@@ -60,6 +63,28 @@ function commentsOf(v: unknown): SentComment[] | null {
     if (!Array.isArray(replies) || replies.length > 500 || replies.some((r) => !r || !s(r.by, 200) || !s(r.text, 20_000))) return null;
   }
   return v as SentComment[];
+}
+
+/** The most edits written at once, and points in a stroke: more than a person draws between two writes. */
+const MOST_EDITS = 500;
+const MOST_POINTS = 20_000;
+
+/** Edits as a request gives them, bounded as any request is; null where they are not edits. */
+function editsOf(v: unknown): PageEdit[] | null {
+  if (!Array.isArray(v) || !v.length || v.length > MOST_EDITS) return null;
+  const s = (x: unknown, most: number) => typeof x === 'string' && x.length > 0 && x.length <= most;
+  const n = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 100_000;
+  for (const e of v as Record<string, unknown>[]) {
+    if (!e || typeof e !== 'object' || !s(e.page, 100)) return null;
+    if (e.kind === 'delete') {
+      if (!s(e.id, 60)) return null;
+    } else if (e.kind === 'stroke') {
+      const pts = e.points;
+      if (!s(e.pen, 40) || !/^#[0-9a-f]{6}$/i.test(String(e.colour)) || !n(e.width) || (e.width as number) <= 0) return null;
+      if (!Array.isArray(pts) || pts.length < 2 || pts.length % 2 || pts.length > MOST_POINTS * 2 || !pts.every(n)) return null;
+    } else return null;
+  }
+  return v as PageEdit[];
 }
 
 export const devicesFeature = defineFeature({
@@ -279,7 +304,21 @@ export const devicesFeature = defineFeature({
           if (!c.pages) return { body: null };
           const doc = await c.pages.read(id);
           const linked = doc.format === 'notebook' ? (await books.linksByNotebook()).get(`${device}:${id}`) ?? null : null;
-          return { body: { ...doc, linked } as unknown as Json };
+          // Whether its pages may be written from here (0252): the device can, and the person allows it (the core gives
+          // `edit` only then). An EPUB's pages are the tablet's own layout: not written.
+          return { body: { ...doc, linked, editable: !!c.pages.edit && doc.format !== 'epub' } as unknown as Json };
+        }),
+
+        // Edits made here written to a document's pages (0252, step 3): only while the person allows it.
+        route('POST', 'edit', async ({ body }) => {
+          const s = personal();
+          if (isAnswer(s)) return s;
+          const b = (body ?? {}) as Record<string, unknown>;
+          const edits = editsOf(b.edits);
+          if (!edits) return fail(400, 'Those are not edits of a page.');
+          const { device, c } = await connected(s, str(b.device));
+          if (!c.pages?.edit) return fail(403, `Editing your ${device.label}’s pages from Kuraa is off. Switch it on in Settings › Components › Devices.`);
+          return { body: (await c.pages.edit(str(b.id), edits)) as unknown as Json };
         }),
       ],
     };

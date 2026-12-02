@@ -319,6 +319,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       library: (device) => api.value.deviceLibrary(device),
       open: (device, id, opts) => api.value.deviceDocument(device, id, opts),
       pages: (device, id, opts) => api.value.devicePages(device, id, opts),
+      edit: (device, id, edits) => api.value.editDevicePages(device, id, edits),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);

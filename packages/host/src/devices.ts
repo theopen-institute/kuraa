@@ -15,6 +15,11 @@
 //   (0242); the core gives it the PDF's text where it lies, as the format it shows
 //   PDFs with reads it (`DeviceContext.pdfText`).
 //
+// - Writing to a device's pages from Kuraa (0252) is off until the person switches
+//   it on, device by device (`writes`, kept with the pairing on this computer, and
+//   kept when it is made again). While it is off, the device is given to the
+//   Devices feature without its pages' `edit` (devices-service.ts).
+//
 // What is done with the devices (sending, the marks made on what was sent, their
 // libraries, notebooks brought in and linked) is the Devices feature's (0196, step
 // 10), given them as the core's `devices` service (devices-service.ts).
@@ -31,6 +36,8 @@ interface Kept {
   account: DeviceAccount;
   /** Taken from your settings' store (0206): forgotten here when it is taken out there. */
   fromStore?: boolean;
+  /** Its pages may be written from Kuraa (0252): switched on here, by the person. Never travels with the pairing. */
+  writes?: boolean;
 }
 
 /** This computer's person's pairings, and each device opened once, shared by every workspace a process serves. */
@@ -69,8 +76,9 @@ export class PersonDevices {
   /** Pair with what the person entered, and keep the pairing: whose account it reaches. */
   async pair(device: Device, secret: string): Promise<DeviceAccount> {
     const { credential, account } = await device.pair(secret, await this.context(device.id));
+    const writes = (await this.paired(device.id))?.writes;
     this.forget(device.id);
-    await this.store.keep(device.id, { credential, account });
+    await this.store.keep(device.id, { credential, account, ...(writes ? { writes } : {}) });
     // Whoever was listening for it hears the new pairing's changes.
     void this.hear(device);
     return account;
@@ -82,9 +90,23 @@ export class PersonDevices {
    * listening for the device hears it through this pairing.
    */
   async adopt(device: Device, travelled: { credential: string; account: DeviceAccount }): Promise<void> {
+    const writes = (await this.paired(device.id))?.writes;
     this.forget(device.id);
-    await this.store.keep(device.id, { credential: travelled.credential, account: travelled.account, fromStore: true });
+    await this.store.keep(device.id, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(writes ? { writes } : {}) });
     void this.hear(device);
+  }
+
+  /** Whether the device's pages may be written from Kuraa (0252): off unless the person switched it on here. */
+  async writes(device: string): Promise<boolean> {
+    return !!(await this.paired(device))?.writes;
+  }
+
+  /** Writing to the device's pages from Kuraa switched on or off, for its pairing here. Refused where it is not paired. */
+  async setWrites(device: string, on: boolean): Promise<void> {
+    const k = await this.paired(device);
+    if (!k) throw new Error('Pair it first.');
+    const { writes: _was, ...rest } = k;
+    await this.store.keep(device, on ? { ...rest, writes: true } : rest);
   }
 
   /** The pairing removed from this computer, with what the component remembered. */

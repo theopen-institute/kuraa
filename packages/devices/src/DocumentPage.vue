@@ -13,10 +13,16 @@
 // typed text, every stroke where it is), and a PDF's pages with what is written and
 // highlighted on them drawn over each. Else as before: a notebook as blocks, a PDF
 // without its marks.
-import { computed, createApp, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+//
+// Since step 3, where the person allows their pages to be written (Settings): a pen
+// and an eraser over them (InkBar.vue), each edit shown at once and written to the
+// device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last.
+import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
+import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
+import { inkEdits } from './inkEdits.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
@@ -39,6 +45,18 @@ const doc = shallowRef<DeviceDocument | null>(null);
 const drawn = shallowRef<DevicePages | null>(null);
 const failed = ref<string | null>(null);
 let stop: AbortController | null = null;
+const root = useTemplateRef<HTMLElement>('root');
+
+/** Drawing and erasing on its pages (0252, step 3), where they may be written. */
+const ink = inkEdits({
+  drawn,
+  write: (edits) => devices!.edit(arg.device!, arg.id!, edits),
+  reread: async () => {
+    const p = await devices!.pages(arg.device!, arg.id!);
+    if (p) drawn.value = p;
+  },
+});
+const editable = computed(() => !!drawn.value?.editable);
 
 /** When the library says the document last changed, as it said before the copy shown was read. */
 let shownModified: string | null | undefined;
@@ -78,7 +96,8 @@ async function read() {
 let looking = false;
 async function lookAgain() {
   // A notebook, or what is drawn on a PDF's pages, changes on the device; a PDF's file itself does not.
-  if (looking || stop?.signal.aborted || !devices?.open || !devices.library) return;
+  // Not while edits made here are on their way: what is shown is ahead of the device.
+  if (looking || stop?.signal.aborted || !devices?.open || !devices.library || ink.busy()) return;
   if (doc.value?.format !== 'notebook' && !(drawn.value && doc.value?.format === 'pdf')) return;
   looking = true;
   try {
@@ -88,7 +107,7 @@ async function lookAgain() {
     const signal = stop!.signal;
     if (drawn.value) {
       const p = await devices.pages(arg.device!, arg.id!, { signal });
-      if (signal.aborted || !p) return;
+      if (signal.aborted || !p || ink.busy()) return;
       shownModified = now;
       drawn.value = p;
       return;
@@ -114,12 +133,25 @@ const onVisible = () => {
 const stops = [devices?.onMarks(() => void lookAgain()), devices?.onChange(() => void lookAgain())];
 document.addEventListener('visibilitychange', onVisible);
 
+/** ⌘Z (Ctrl+Z): the last edit taken back, while this document is the one in view and nothing typed is focused. */
+function onKey(e: KeyboardEvent) {
+  if (!editable.value || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  const t = e.target as HTMLElement | null;
+  if (t?.closest('input, textarea, select, [contenteditable="true"]') || !root.value?.offsetParent) return;
+  e.preventDefault();
+  ink.undo();
+}
+window.addEventListener('keydown', onKey);
+
 onMounted(read);
 let saved: string | null = null;
 onBeforeUnmount(() => {
   stop?.abort();
   clearInterval(timer);
   document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('keydown', onKey);
+  // Edits still waiting are written as it closes.
+  ink.stop();
   for (const s of stops) s?.();
   if (saved) URL.revokeObjectURL(saved);
 });
@@ -158,16 +190,35 @@ async function bringIn(link: boolean) {
   }
 }
 
-/** A PDF's page, from 1, as the device draws what is on it: its strokes, highlights and typed text. */
-const overlay = computed(() => {
+const marked = (x: DevicePages['pages'][number]) => !!(x.strokes.length || x.groups.length || x.highlights.length || x.text);
+/**
+ * What is put over a PDF's pages: made again only when what decides it changes (pages that may be drawn on: every
+ * page; else those with marks); each page's layer follows its page as it changes (drawn, erased, read again).
+ */
+const overlayKey = computed(() => {
   const p = drawn.value;
-  if (!p || p.format !== 'pdf') return undefined;
-  const byPage = new Map(p.pages.filter((x) => x.pdfPage !== null).map((x) => [x.pdfPage! + 1, x]));
-  const k = p.dpi / 72;
+  if (!p || p.format !== 'pdf') return null;
+  return `${p.dpi}:${p.editable ? 'all' : p.pages.filter(marked).map((x) => x.id).join(',')}`;
+});
+/** A PDF's page, from 1, as the device draws what is on it: its strokes, highlights and typed text; drawn on, where it may be. */
+const overlay = computed(() => {
+  if (!overlayKey.value) return undefined;
   return (n: number, el: HTMLElement, size: { width: number; height: number }) => {
-    const page = byPage.get(n);
-    if (!page || (!page.strokes.length && !page.groups.length && !page.highlights.length && !page.text)) return;
-    const app = createApp(PageInk, { page, width: size.width * k, height: size.height * k, over: true });
+    const pageOf = () => drawn.value?.pages.find((x) => x.pdfPage === n - 1);
+    const first = pageOf();
+    if (!first || (!drawn.value!.editable && !marked(first))) return;
+    const k = drawn.value!.dpi / 72;
+    const app = createApp({
+      render: () => {
+        const page = pageOf();
+        return page ? h(PageInk, {
+          page, width: size.width * k, height: size.height * k, over: true,
+          tool: editable.value ? ink.tool : null,
+          onDraw: (pts: number[]) => ink.draw(page.id, pts),
+          onErase: (id: string, pts: number[]) => ink.erase(page.id, id, pts),
+        }) : null;
+      },
+    });
     app.mount(el);
     return () => app.unmount();
   };
@@ -182,9 +233,11 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 </script>
 
 <template>
-  <div class="device-doc" data-testid="device-document">
+  <div ref="root" class="device-doc" data-testid="device-document">
+    <InkBar v-if="pdf && editable" :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)" />
+    <p v-else-if="pdf && drawn" class="device-doc-added muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>
     <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
-    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" />
+    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" :overlay-active="editable && ink.tool.mode !== 'look'" />
     <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
       <p class="device-doc-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>
@@ -205,10 +258,19 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
         <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="ctx.open(brought)">{{ S.open }}</button>
       </p>
       <p v-if="bringFailed" class="device-notebook-said device-doc-warn" role="alert">{{ bringFailed }}</p>
+      <InkBar v-if="drawn && editable" class="device-notebook-ink" :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)" />
+      <p v-else-if="drawn" class="device-notebook-said muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>
       <template v-if="drawn">
         <section v-for="(p, i) in drawn.pages" :key="p.id" class="device-drawn-page" :data-testid="`device-notebook-page:${i + 1}`">
           <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
-          <PageInk :page="p" :width="sizeOf(p).width" :height="sizeOf(p).height" />
+          <PageInk
+            :page="p"
+            :width="sizeOf(p).width"
+            :height="sizeOf(p).height"
+            :tool="editable ? ink.tool : null"
+            @draw="(pts: number[]) => ink.draw(p.id, pts)"
+            @erase="(id: string, pts: number[]) => ink.erase(p.id, id, pts)"
+          />
         </section>
       </template>
       <section v-for="(blocks, i) in drawn ? [] : doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
@@ -261,6 +323,7 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 .device-notebook-text.style-checked::before { content: '☑'; position: absolute; left: 2px; }
 .device-notebook-text.style-numbered::before { content: attr(data-number) '.'; position: absolute; left: 0; }
 .device-drawn-page { max-width: 680px; margin: 0 auto 16px; }
+.device-notebook-ink { position: sticky; top: 33px; z-index: 1; margin: -16px -16px 16px; }
 .device-drawn-page .page-ink { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .device-doc-added { margin: 0; padding: var(--sp-6) var(--sp-12); font-size: var(--fs-12); border-bottom: 1px solid var(--border); background: var(--bg); }
 .device-notebook-drawing { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; }

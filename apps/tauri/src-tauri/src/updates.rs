@@ -204,7 +204,9 @@ impl Updates {
         let running = semver::Version::parse(&crate::code::running(app).version).ok();
         let updater = app
             .updater_builder()
-            .version_comparator(move |current, remote| remote.version > running.clone().unwrap_or(current))
+            // Never one older than what runs, the shell's own or code downloaded since (0243): a release that goes back
+            // ships as a newer version.
+            .version_comparator(move |current, remote| remote.version > running.clone().map_or(current.clone(), |r| r.max(current)))
             .build()
             .map_err(|e| e.to_string())?;
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Ok(None) };
@@ -240,6 +242,11 @@ impl Updates {
             )
             .await
             .map_err(|e| e.to_string())?;
+        // The version latest.json says is the one its signature names (0243): whoever controls latest.json could else
+        // offer an older release's signed files as a newer version, and the app would go back to it.
+        let key = crate::code::public_key(app).ok_or("no key to check the update with")?;
+        let claimed = semver::Version::parse(&version).map_err(|e| e.to_string())?;
+        signed_as(&bytes, &update.signature, &key, &claimed).map_err(|e| format!("{version} not taken: {e}"))?;
         *self.ready.lock().unwrap() = Some(Arc::new(Ready::Full(update, bytes)));
         Ok(Some(version))
     }
@@ -374,6 +381,38 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Whether a full update's files are, by their signature, the version said (0243). `tauri signer sign` signs, with the
+/// files, a comment naming the file signed; a release names its files by its version (`Kuraa-1.2.3-mac-arm64.app.tar.gz`,
+/// `Kuraa_1.2.3_x64-setup.exe`). The version latest.json says is not signed, the file's name is.
+pub fn signed_as(bytes: &[u8], signature: &str, key: &str, version: &semver::Version) -> Result<(), String> {
+    use base64::Engine;
+    use minisign_verify::{PublicKey, Signature};
+    let b64 = |s: &str| -> Result<String, String> {
+        let raw = base64::engine::general_purpose::STANDARD.decode(s.trim()).map_err(|e| format!("not base64: {e}"))?;
+        String::from_utf8(raw).map_err(|e| e.to_string())
+    };
+    let key = PublicKey::decode(&b64(key)?).map_err(|e| format!("the key: {e}"))?;
+    let signature = Signature::decode(&b64(signature)?).map_err(|e| format!("the signature: {e}"))?;
+    key.verify(bytes, &signature, true).map_err(|e| format!("the signature is not good: {e}"))?;
+    let file = signature.trusted_comment().split('\t').find_map(|f| f.strip_prefix("file:")).ok_or("its signature names no file")?;
+    if names_version(file, &version.to_string()) {
+        Ok(())
+    } else {
+        Err(format!("its signature is for {file}, not {version}"))
+    }
+}
+
+/// Whether a file's name has the version in it as a release names it: between `-` or `_` and `-`, `_` or a `.` not
+/// followed by a digit (1.2.3 is not in 1.2.30).
+fn names_version(file: &str, version: &str) -> bool {
+    file.match_indices(version).any(|(i, _)| {
+        let rest = &file[i + version.len()..];
+        let before = file[..i].ends_with(['-', '_']);
+        let after = rest.starts_with(['-', '_']) || (rest.starts_with('.') && !rest[1..].starts_with(|c: char| c.is_ascii_digit()));
+        before && after
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -396,6 +435,25 @@ mod tests {
             assert_eq!(notes(not), None);
         }
         assert_eq!(notes_of(&json!({ "version": "1.0.0" })), None);
+    }
+
+    #[test]
+    fn a_full_update_is_taken_only_as_the_version_its_signature_names() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-keys");
+        let read = |name: &str| (std::fs::read(dir.join(name)).unwrap(), std::fs::read_to_string(dir.join(format!("{name}.sig"))).unwrap());
+        let key = std::fs::read_to_string(dir.join("update.key.pub")).unwrap();
+        let v = |s: &str| semver::Version::parse(s).unwrap();
+        let (new, new_sig) = read("Kuraa-1.2.3-mac-arm64.app.tar.gz");
+        let (old, old_sig) = read("Kuraa-1.2.0-mac-arm64.app.tar.gz");
+        assert_eq!(signed_as(&new, &new_sig, &key, &v("1.2.3")), Ok(()));
+        // An older release's files, said to be 1.2.3: refused.
+        assert!(signed_as(&old, &old_sig, &key, &v("1.2.3")).unwrap_err().contains("not 1.2.3"));
+        // Files and a signature that are not each other's: refused.
+        assert!(signed_as(&old, &new_sig, &key, &v("1.2.3")).is_err());
+        assert!(names_version("Kuraa_1.2.3_x64-setup.exe", "1.2.3"));
+        assert!(names_version("Kuraa_1.2.3_amd64.AppImage", "1.2.3"));
+        assert!(!names_version("Kuraa-1.2.30-mac-arm64.app.tar.gz", "1.2.3"));
+        assert!(!names_version("Kuraa-11.2.3-mac-arm64.app.tar.gz", "1.2.3"));
     }
 
     #[test]

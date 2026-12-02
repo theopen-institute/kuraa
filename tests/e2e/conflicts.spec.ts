@@ -1,5 +1,6 @@
-// Conflicts a merge kept: both versions in the page, who wrote each, and a way
-// to choose; the sidebar counts them until they are settled.
+// Conflicts a merge kept: both versions in the page, who wrote each, what both
+// started from (0247), and a way to choose; the sidebar counts them until they
+// are settled.
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { KEYS } from './env.js';
 import { execFileSync } from 'node:child_process';
@@ -22,8 +23,8 @@ async function ownContext(browser: Browser): Promise<BrowserContext> {
 }
 
 const version = (by: string, commit: string, text: string) => `::: {.version by="${by}" commit="${commit}"}\n${text}\n:::`;
-const conflict = (a: string, b: string) => `:::: {.conflict}\n${version('Ada', '3f2c1e0', a)}\n\n${version('Bo', '9a41d7b', b)}\n::::`;
-const DOC = `---\ntitle: Field notes\n---\n\n# Methods\n\n${conflict('Collected in spring.', 'Collected over two weeks in March.')}\n\nDried at 60 °C.\n\n${conflict('Ada counted.', 'Bo counted.')}\n`;
+const conflict = (a: string, b: string, original: string) => `:::: {.conflict}\n${version('Ada', '3f2c1e0', a)}\n\n${version('Bo', '9a41d7b', b)}\n\n::: {.original}\n${original}\n:::\n::::`;
+const DOC = `---\ntitle: Field notes\n---\n\n# Methods\n\n${conflict('Collected in spring.', 'Collected over two weeks in March.', 'Collected.')}\n\nDried at 60 °C.\n\n${conflict('Ada counted.', 'Bo counted.', 'Someone counted.')}\n`;
 
 test('a conflict block shows both versions, and choosing settles it for everyone', async ({ browser }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-conflicts-'));
@@ -55,6 +56,8 @@ test('a conflict block shows both versions, and choosing settles it for everyone
     await expect(first.getByTestId('conflict-version')).toHaveCount(2);
     await expect(first.getByTestId('conflict-version').nth(0)).toContainText('Ada · 3f2c1e0');
     await expect(first.getByTestId('conflict-version').nth(1)).toContainText('Collected over two weeks in March.');
+    await expect(first.getByTestId('conflict-original')).toContainText('Before both changes');
+    await expect(first.getByTestId('conflict-original')).toContainText('Collected.');
 
     // The versions can be edited before choosing; the rest of the page as usual.
     await ada.getByText('Dried at 60 °C.').click();

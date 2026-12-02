@@ -1,4 +1,4 @@
-// Prose merged word by word, in any script (0025, 0158).
+// Prose merged word by word, in any script (0025, 0158), its line breaks as spaces (0247).
 import { describe, expect, it } from 'vitest';
 import { mergeWords, wordTokens } from '../src/index.js';
 
@@ -32,5 +32,24 @@ describe('words to merge by', () => {
     const p = 'The samples were collected in spring. They were dried.';
     expect(mergeWords(p, p.replace('spring', 'early spring'), p.replace('dried', 'frozen'))).toBe('The samples were collected in early spring. They were frozen.');
     expect(mergeWords('a red boat', 'a blue boat', 'a green boat')).toBeNull();
+  });
+
+  it('counts a line break in prose as a space, each kept as the side that changed it had it (0247)', () => {
+    const base = 'one two three four five six';
+    const wrapped = 'one two three\nfour five six';
+    // As text, the rewrapped word and the changed one beside it clash; as prose, they do not.
+    expect(mergeWords(base, wrapped, 'one two THREE four five six')).toBeNull();
+    expect(mergeWords(base, wrapped, 'one two THREE four five six', { looseSpaces: true })).toBe('one two THREE four five six');
+    expect(mergeWords(base, wrapped, 'one two three four FIVE six', { looseSpaces: true })).toBe('one two three\nfour FIVE six');
+    expect(mergeWords(base, 'one two three four FIVE six', wrapped, { looseSpaces: true })).toBe('one two three\nfour FIVE six');
+    // Rewrapped on both sides, otherwise: the first side's break where both moved one, each one's elsewhere.
+    expect(mergeWords(base, 'one\ntwo three four five six', 'one two three four\nfive six', { looseSpaces: true })).toBe('one\ntwo three four\nfive six');
+    expect(mergeWords(base, 'one two three\nfour five six', 'one two three  four five six', { looseSpaces: true })).toBe(wrapped);
+    // Words still clash.
+    expect(mergeWords(base, 'one two 3 four five six', 'one two III four five six', { looseSpaces: true })).toBeNull();
+    // A blank line (a paragraph's end) is not a space: no word is matched across it.
+    const paras = 'one two\n\nthree four';
+    expect(mergeWords(paras, 'one two\n\nthree FOUR', 'ONE two\n\nthree four', { looseSpaces: true })).toBe('ONE two\n\nthree FOUR');
+    expect(mergeWords(paras, 'one two three four', 'one TWO\n\nthree four', { looseSpaces: true })).toBeNull();
   });
 });

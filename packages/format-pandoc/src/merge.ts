@@ -14,12 +14,23 @@
 //   ::: {.version by="Bo" commit="9a41d7b"}
 //   The samples were collected over two weeks in March.
 //   :::
+//
+//   ::: {.original}
+//   The samples were collected.
+//   :::
 //   ::::
 //
-// A block one side deleted and the other changed is kept, changed. The header
-// (YAML) cannot hold a div: there, the second version of a line both changed is
-// kept beside the first as a comment.
-import { diff3, mergeWords, type MergeResult, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
+// The last, where there was one, is what both started from (0247): it is not
+// kept with "keep both", but can be chosen like either version.
+//
+// A block one side deleted and the other changed is kept, changed. A block one
+// side moved (the same text gone from one place and come at one other) and the
+// other changed is changed where it was moved to (0247). Prose (paragraphs,
+// headings, quotes, lists) rewrapped on one side merges word by word with words
+// changed on the other: its line breaks count as spaces. The header (YAML)
+// cannot hold a div: there, the second version of a line both changed is kept
+// beside the first as a comment, and what both started from as another.
+import { diff3, hunksBy, matchesBy, mergeWords, ORIGINAL, type MergeResult, type MergeSide, type ParsedDocument } from '@kuraa/kernel';
 
 interface Block {
   /** Its source, with the blank lines after it. */
@@ -31,23 +42,25 @@ interface Block {
 
 const attr = (v: string) => v.replace(/["\\\n]/g, '');
 
-/** A conflict block holding both versions. */
-export function conflictBlock(a: string, b: string, sides: [MergeSide, MergeSide]): string {
+/** A conflict block holding both versions, and what both started from where there was something. */
+export function conflictBlock(a: string, b: string, sides: [MergeSide, MergeSide], original = ''): string {
   const version = (text: string, s: MergeSide) =>
     `::: {.version by="${attr(s.by)}"${s.commit ? ` commit="${attr(s.commit.slice(0, 7))}"` : ''}}\n${text.trimEnd()}\n:::`;
-  return `:::: {.conflict}\n${version(a, sides[0])}\n\n${version(b, sides[1])}\n::::`;
+  const before = original.trim() ? `\n\n::: {.${ORIGINAL}}\n${original.trimEnd()}\n:::` : '';
+  return `:::: {.conflict}\n${version(a, sides[0])}\n\n${version(b, sides[1])}${before}\n::::`;
 }
 
-/** Whether a fenced div's attributes (`{.conflict}`) mark a conflict block, or one of its versions. */
+/** Whether a fenced div's attributes (`{.conflict}`) mark a conflict block, one of its versions, or what they started from. */
 export const isConflictAttrs = (attrs: string) => /(^|[\s{])\.conflict(?=[\s}]|$)/.test(attrs);
 export const isVersionAttrs = (attrs: string) => /(^|[\s{])\.version(?=[\s}]|$)/.test(attrs);
+export const isOriginalAttrs = (attrs: string) => /(^|[\s{])\.original(?=[\s}]|$)/.test(attrs);
 
 /** Count the conflict blocks in a document's text. */
 export function countConflicts(text: string): number {
   return (text.match(/^:{3,}\s*\{[^}\n]*\.conflict(?=[\s}])[^}\n]*\}\s*$/gm) ?? []).length;
 }
 
-/** Merge the header's YAML line by line; a line both changed keeps the second version as a comment. */
+/** Merge the header's YAML line by line; a line both changed keeps the second version as a comment, and the original as another. */
 function mergeYaml(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): { text: string; conflicts: number } {
   const lines = (t: string) => t.split('\n');
   let conflicts = 0;
@@ -56,10 +69,87 @@ function mergeYaml(base: string, a: string, b: string, sides: [MergeSide, MergeS
     if ('ok' in chunk) out.push(...chunk.ok);
     else {
       conflicts++;
-      out.push(...chunk.conflict.a, ...chunk.conflict.b.map((l) => `# ${attr(sides[1].by)} wrote: ${l}`));
+      out.push(
+        ...chunk.conflict.a,
+        ...chunk.conflict.b.map((l) => `# ${attr(sides[1].by)} wrote: ${l}`),
+        ...chunk.conflict.base.map((l) => `# ${ORIGINAL}: ${l}`),
+      );
     }
   }
   return { text: out.join('\n'), conflicts };
+}
+
+/** Blocks whose words are prose: a line break in them is a space (merged with looseSpaces). Not code, tables, math, YAML. */
+const PROSE = new Set(['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'footnote_def', 'definition_list']);
+
+const byKey = (x: Block) => x.key;
+
+/**
+ * Where side `x` moved a block and side `y` kept, changed or moved it too: the
+ * base and `y` with that block put where `x` put it, so that the merge carries
+ * `y`'s change there and leaves nothing behind. A move is a block's text gone
+ * from one place and come at one other, the text once in the base and once in
+ * `x` (as files, 0222: the same content, never a guess by likeness). Where `y`
+ * deleted the block, or changed it with others around it, nothing is moved: the
+ * merge then keeps it where `x` put it, as before.
+ */
+function followMoves(o: Block[], x: Block[], y: Block[]): { o: Block[]; y: Block[] } {
+  const counts = (bs: Block[]) => {
+    const m = new Map<string, number>();
+    for (const b of bs) m.set(b.key, (m.get(b.key) ?? 0) + 1);
+    return m;
+  };
+  const co = counts(o);
+  const cx = counts(x);
+  const cy = counts(y);
+  const mx = matchesBy(o, x, byKey);
+  const my = matchesBy(o, y, byKey);
+  const oOfX = new Int32Array(x.length).fill(-1);
+  mx.forEach((j, i) => {
+    if (j >= 0) oOfX[j] = i;
+  });
+  const yMatched = new Set(my);
+  // Blocks `y` changed in place, one for one: a stretch of the base it replaced by as many blocks.
+  const yChanged = new Int32Array(o.length).fill(-1);
+  for (const h of hunksBy(o, y, byKey)) {
+    if (h.base[1] === h.other[1]) for (let k = 0; k < h.base[1]; k++) yChanged[h.base[0] + k] = h.other[0] + k;
+  }
+  const moves: { i: number; j: number; yv: number }[] = [];
+  o.forEach((b, i) => {
+    if (mx[i]! >= 0 || b.kind === 'front_matter' || !b.key.trim() || co.get(b.key) !== 1 || cx.get(b.key) !== 1) return;
+    const j = x.findIndex((z) => z.key === b.key);
+    if (oOfX[j]! >= 0) return;
+    let yv = my[i]!;
+    if (yv < 0 && cy.get(b.key) === 1) {
+      const t = y.findIndex((z) => z.key === b.key);
+      if (!yMatched.has(t)) yv = t;
+    }
+    if (yv < 0) yv = yChanged[i]!;
+    if (yv >= 0) moves.push({ i, j, yv });
+  });
+  if (!moves.length) return { o, y };
+  moves.sort((p, q) => p.j - q.j);
+  const movedTo = new Map(moves.map((m) => [m.j, m]));
+  const gone = new Set(moves.flatMap((m) => [o[m.i]!, y[m.yv]!]));
+  const o2 = o.filter((b) => !gone.has(b));
+  const y2 = y.filter((b) => !gone.has(b));
+  const movedFrom = new Set(moves.map((m) => m.i));
+  for (const m of moves) {
+    // After the nearest block before it in `x` that is in the base and in `y` (kept there, or changed in place), or
+    // that was moved there already; else first. A block `y` changed counts: a move reads either way (B put before A
+    // is A put after B), and the block beside it may be the one `y` changed.
+    let after: [Block, Block] | null = null;
+    for (let j = m.j - 1; j >= 0 && !after; j--) {
+      const earlier = movedTo.get(j);
+      const p = oOfX[j]!;
+      const inY = p >= 0 ? (my[p]! >= 0 ? my[p]! : yChanged[p]!) : -1;
+      if (earlier) after = [o[earlier.i]!, y[earlier.yv]!];
+      else if (p >= 0 && !movedFrom.has(p) && inY >= 0 && !gone.has(y[inY]!)) after = [o[p]!, y[inY]!];
+    }
+    o2.splice(after ? o2.indexOf(after[0]) + 1 : 0, 0, o[m.i]!);
+    y2.splice(after ? y2.indexOf(after[1]) + 1 : 0, 0, y[m.yv]!);
+  }
+  return { o: o2, y: y2 };
 }
 
 /** Whether a text ends with a newline, then perhaps spaces and tabs, then a newline. */
@@ -87,10 +177,13 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
     const base = read(baseText);
     const a = read(aText);
     const b = read(bText);
+    // Blocks each side moved, followed: the first side's moves, then the second's.
+    const first = followMoves(base.blocks, a.blocks, b.blocks);
+    const second = followMoves(first.o, first.y, a.blocks);
     const pieces: string[] = [];
     let yamlConflicts = 0;
     const joined = (blocks: readonly Block[]) => blocks.map((x) => x.key).join('\n\n');
-    for (const chunk of diff3(base.blocks, a.blocks, b.blocks, (x, y) => x.key === y.key)) {
+    for (const chunk of diff3(second.o, second.y, first.y, byKey)) {
       if ('ok' in chunk) {
         for (const x of chunk.ok) pieces.push(x.text);
         continue;
@@ -119,8 +212,9 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
           pieces.push(...gy.map((z) => z.text));
           continue;
         }
-        const words = mergeWords(joined(go), joined(gx), joined(gy));
-        pieces.push(words ?? conflictBlock(joined(gx), joined(gy), sides));
+        const looseSpaces = [...go, ...gx, ...gy].every((z) => PROSE.has(z.kind));
+        const words = mergeWords(joined(go), joined(gx), joined(gy), { looseSpaces });
+        pieces.push(words ?? conflictBlock(joined(gx), joined(gy), sides, joined(go)));
       }
     }
     let out = a.leading;

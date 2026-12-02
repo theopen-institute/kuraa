@@ -598,8 +598,10 @@ computer alone has nothing to sync with, so there is no setting for it
 have the same document open, they edit it together live, in one session of it; what is done apart
 reaches the other devices through git as soon as they meet, and their sessions become one
 ([0077](docs/decisions/0077-one-leader-per-room.md)). Merges read documents and never stop: a passage both
-sides changed differently stays in the document with both versions, to choose between there
-([0025](docs/decisions/0025-merging.md)).
+sides changed differently stays in the document with both versions and, below them, what both started
+from, to choose between there; a paragraph one side moved and the other changed is changed where it was
+moved to, and prose rewrapped on one side merges with words changed on the other
+([0025](docs/decisions/0025-merging.md), [0247](docs/decisions/0247-merge-version-9.md)).
 
 ```sh
 # On the first device (inviting makes the workspace shared; its host syncs it from then on):

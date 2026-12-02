@@ -1,13 +1,14 @@
 // Conflict blocks in the editor: where a merge kept two versions of a passage
 // (see ../merge.ts), the page shows both, who wrote each, and a way to choose:
-// keep one, or keep both one after the other. Choosing is an ordinary edit, so
+// keep one, or keep both one after the other. Below them, dimmed, what both
+// started from (0247), which can be chosen too: neither change kept. Choosing is an ordinary edit, so
 // it reaches everyone, and nothing has to be chosen straight away: the rest of
 // the document is edited as usual, and so are the versions themselves.
 import type { EditorContext } from '@kuraa/editor-kit';
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
-import { isConflictAttrs, isVersionAttrs } from '../merge.js';
+import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
 import { hasClass } from '../attributes.js';
 
 const DIV = 'fenced_div';
@@ -110,7 +111,14 @@ class ConflictView implements NodeView {
     if (!readOnly) {
       bar.append(button('Keep both', 'Keep both versions, one after the other', 'conflict-keep-both', () => {
         const pos = getPos();
-        if (pos !== undefined) resolve(view, pos, [...Array(view.state.doc.nodeAt(pos)?.childCount ?? 0).keys()]);
+        const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
+        if (pos === undefined || !node) return;
+        // Every child but what both started from.
+        const keep: number[] = [];
+        node.forEach((child, _offset, i) => {
+          if (!(child.type.name === DIV && isOriginalAttrs(String(child.attrs.attrs)))) keep.push(i);
+        });
+        resolve(view, pos, keep);
       }));
     }
     this.contentDOM = el('div', 'conflict-versions');
@@ -187,6 +195,43 @@ class VersionView implements NodeView {
   }
 }
 
+/** What both versions started from: dimmed, below them, and chosen like them. */
+class OriginalView implements NodeView {
+  dom: HTMLElement;
+  contentDOM: HTMLElement;
+
+  constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, readOnly: boolean) {
+    this.dom = el('div', 'conflict-version conflict-original');
+    this.dom.dataset.testid = 'conflict-original';
+    const bar = el('div', 'conflict-version-bar');
+    bar.contentEditable = 'false';
+    bar.append(el('span', 'conflict-by', 'Before both changes'));
+    if (!readOnly) {
+      bar.append(button('Keep this', 'Keep the passage as it was, and drop both changes', 'conflict-keep', () => {
+        const pos = getPos();
+        if (pos === undefined) return;
+        const $pos = view.state.doc.resolve(pos);
+        resolve(view, $pos.before(), [$pos.index()]);
+      }));
+    }
+    this.contentDOM = el('div', 'conflict-version-body');
+    this.dom.append(bar, this.contentDOM);
+    void node;
+  }
+
+  update(node: PMNode): boolean {
+    return node.type.name === DIV && isOriginalAttrs(String(node.attrs.attrs));
+  }
+
+  stopEvent(e: Event): boolean {
+    return (e.target as HTMLElement).closest?.('.conflict-version-bar') !== null;
+  }
+
+  ignoreMutation(m: MutationRecord | { type: 'selection'; target: Node }): boolean {
+    return !this.contentDOM.contains(m.target);
+  }
+}
+
 class PlainDivView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
@@ -196,7 +241,7 @@ class PlainDivView implements NodeView {
   }
   update(node: PMNode): boolean {
     const attrs = String(node.attrs.attrs);
-    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column')) return false;
+    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column')) return false;
     this.dom.dataset.attrs = String(node.attrs.attrs);
     return true;
   }
@@ -208,10 +253,12 @@ export function conflictViews(readOnly: boolean, ctx?: EditorContext): Record<st
     [DIV]: (node, view, getPos) => {
       const attrs = String(node.attrs.attrs);
       if (isConflictAttrs(attrs)) return new ConflictView(node, view, getPos, readOnly);
-      if (isVersionAttrs(attrs)) {
+      if (isVersionAttrs(attrs) || isOriginalAttrs(attrs)) {
         const pos = getPos();
         const parent = pos === undefined ? null : view.state.doc.resolve(pos).parent;
-        if (parent?.type.name === DIV && isConflictAttrs(String(parent.attrs.attrs))) return new VersionView(node, view, getPos, readOnly, ctx);
+        if (parent?.type.name === DIV && isConflictAttrs(String(parent.attrs.attrs))) {
+          return isVersionAttrs(attrs) ? new VersionView(node, view, getPos, readOnly, ctx) : new OriginalView(node, view, getPos, readOnly);
+        }
       }
       return new PlainDivView(node);
     },

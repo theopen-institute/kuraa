@@ -33,7 +33,8 @@ import type { FormatCommands } from '@kuraa/editor-kit';
 import { DEVICE_MARKS_CHANGED, workspaceFiles, workspaceReferences } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
-import { APP_KEYS, isMac, keyMatches } from './keys.js';
+import { APP_KEYS, isMac, keyLabel, keyMatches } from './keys.js';
+import { linkAtCursor } from './linkBubble.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
@@ -558,7 +559,8 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       attributes: layout
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
         : { class: 'prose', spellcheck: 'true', 'data-testid': 'editor' },
-      // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it.
+      // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
+      // where it goes beside it, with Open (0250: linkBubble).
       handleDOMEvents: {
         // What features offer beside a selection shows only while the editor has the focus (drawn again, nothing else).
         focus: () => {
@@ -868,6 +870,44 @@ function drawFeatures() {
   selectionBar.value = { top: at(end.bottom) + 6, left: Math.max(8, end.left - outer.left + box.scrollLeft - 12), items: actions };
 }
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
+
+// The link the cursor is in (0250): beside it, where it goes and Open, as a plain click in a link puts the cursor there
+// to edit it (⌘-click opens it straight away). Not where the document may not be changed: a plain click opens it there.
+const linkBubble = shallowRef<{ top: number; left: number; above: boolean; href: string; text: string; editable: boolean } | null>(null);
+function drawLinkBubble() {
+  const v = view.value;
+  const box = scroller.value;
+  const at = v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus() ? linkAtCursor(v) : null;
+  if (!at || !box || !v) {
+    if (linkBubble.value) linkBubble.value = null;
+    return;
+  }
+  const outer = box.getBoundingClientRect();
+  const c = v.coordsAtPos(at.pos);
+  // Over the line where what features offer with the selection is under it (a document's link selected whole).
+  const above = !!selectionBar.value;
+  linkBubble.value = {
+    top: (above ? c.top - 6 : c.bottom + 6) - outer.top + box.scrollTop,
+    left: Math.max(8, c.left - outer.left + box.scrollLeft - 12),
+    above,
+    href: at.href,
+    text: at.text,
+    editable: at.mark,
+  };
+}
+watch([tick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawLinkBubble, { flush: 'post' });
+function openBubbleLink() {
+  const b = linkBubble.value;
+  if (b) emit('openLink', b.href);
+}
+/** Edit the link: as ⌘K does in it (the format's own: its address changed, or the link taken away). */
+function editBubbleLink() {
+  const v = view.value;
+  if (!v) return;
+  const mac = isMac();
+  const e = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true });
+  v.someProp('handleKeyDown', (f) => f(v, e));
+}
 // How the features stand changed (their settings, say): drawn again with it.
 watch(() => props.features, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
@@ -1022,6 +1062,19 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
       ><svg v-if="m.kind !== 'tag' && m.icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in m.icon.paths" :key="i" :d="d" /></svg><template v-else>{{ m.label }}</template></button>
       <div v-if="selectionBar" class="selection-actions" role="toolbar" :aria-label="S.features.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
         <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
+      </div>
+      <div
+        v-if="linkBubble"
+        :class="['link-bubble', { above: linkBubble.above }]"
+        role="toolbar"
+        :aria-label="S.editor.linkBubble"
+        :style="{ top: `${linkBubble.top}px`, left: `${linkBubble.left}px` }"
+        data-testid="link-bubble"
+        @mousedown.stop.prevent
+      >
+        <span class="link-bubble-to" :title="linkBubble.href" data-testid="link-bubble-to">{{ linkBubble.text }}</span>
+        <button type="button" :title="S.editor.openLinkKeys(keyLabel('Mod-Click'))" data-testid="link-bubble-open" @click="openBubbleLink">{{ S.editor.openLink }}</button>
+        <button v-if="linkBubble.editable" type="button" :title="keyLabel('Mod-k')" data-testid="link-bubble-edit" @click="editBubbleLink">{{ S.editor.editLink }}</button>
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />

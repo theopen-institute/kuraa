@@ -190,6 +190,50 @@ test('[[ and # link to a heading, shown after its document’s title, still foun
   await expect(page.getByTestId('editor')).toContainText('Boats.');
 });
 
+test('a plain click in a link puts the cursor there and shows where it goes beside it, with Open and Edit (0250)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/link-bubble-${stamp}`;
+  await make(`${folder}/storm.md`, `---\ntitle: Storm ${stamp}\n---\n\nRain all day.\n`);
+  const storm = (await idOf(`${folder}/storm.md`))!;
+  const filler = Array.from({ length: 40 }, (_, i) => `Line ${i} of the crossing.`).join('\n\n');
+  await make(
+    `${folder}/notes.md`,
+    `---\ntitle: Notes ${stamp}\n---\n\nRead [the web page](https://example.org/page) and [doc:${storm}](doc:${storm}), then [the quay](#the-quay).\n\n${filler}\n\n# The Quay\n\nBoats.\n`,
+  );
+  await open(page, `${folder}/notes.md`);
+  const editor = page.getByTestId('editor');
+  const bubble = page.getByTestId('link-bubble');
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+
+  // A web address: shown, Edit as ⌘K, Open beside the app.
+  await editor.locator('a', { hasText: 'the web page' }).click();
+  await expect(bubble.getByTestId('link-bubble-to')).toHaveText('https://example.org/page');
+  await bubble.getByTestId('link-bubble-edit').click();
+  const ask = page.getByTestId('ask');
+  await expect(ask.locator('input')).toHaveValue('https://example.org/page');
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+  const popup = page.waitForEvent('popup');
+  await editor.locator('a', { hasText: 'the web page' }).click();
+  await bubble.getByTestId('link-bubble-open').click();
+  await (await popup).close();
+  // The cursor out of the link: nothing beside it.
+  await editor.locator('p', { hasText: 'Line 3 of' }).click();
+  await expect(bubble).toBeHidden();
+
+  // A heading of this document: scrolled to it.
+  await editor.locator('a', { hasText: 'the quay' }).click();
+  await bubble.getByTestId('link-bubble-open').click();
+  await expect(editor.locator('h1', { hasText: 'The Quay' })).toBeInViewport();
+
+  // A document's link (one piece, selected whole): its title, no Edit; Open opens it.
+  await editor.getByTestId('doc-link').click();
+  await expect(bubble.getByTestId('link-bubble-to')).toHaveText(`‘Storm ${stamp}’`);
+  await expect(bubble.getByTestId('link-bubble-edit')).toBeHidden();
+  await bubble.getByTestId('link-bubble-open').click();
+  await expect(editor).toContainText('Rain all day.');
+});
+
 test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
   await openComponents(page);

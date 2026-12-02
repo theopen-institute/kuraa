@@ -1,7 +1,7 @@
 // Showing a view of the sidebar in the browser tests (0190): the files by ‹ in
 // the bar above another view, Search by the magnifier above the files, any other
 // view (the Library, Devices, the example's) from the menu of the shown view's
-// name in the bar (0229), back from Search first.
+// name in the bar (0232), back from Search first.
 import type { Page } from '@playwright/test';
 
 export async function showView(page: Page, key: string): Promise<void> {

@@ -6,7 +6,7 @@
 // Below it, the view shown (0190): the first (the file tree), with a quiet bar
 // above it, its name and at its right a magnifier, Search; or Search, or another
 // view, with ‹ in the bar back to the first. The view's name in the bar is a
-// menu of every view (0229: Files, the Library, Devices, what components add). The choice remembered for you in
+// menu of every view (0232: Files, the Library, Devices, what components add). The choice remembered for you in
 // this browser, by workspace. Search's view is its field, and what the search
 // finds for what is typed there. At its foot, the button that puts the sidebar
 // away (at its left, where the core's button that brings it back is drawn) and
@@ -43,7 +43,7 @@ const stop = ctx.onChange(() => {
 onBeforeUnmount(stop);
 
 // The views: the first (the file tree) is the sidebar's own; all of them (the Library, Devices, any a component adds) are
-// in the menu of the view's name in the bar (0229), and Search is the magnifier above the first. Views are keyed `feature:view`; Search's key has no colon,
+// in the menu of the view's name in the bar (0232), and Search is the magnifier above the first. Views are keyed `feature:view`; Search's key has no colon,
 // so it is never a view's.
 const SEARCH = 'search';
 /** Settings' icon at the sidebar's foot (0186, 0190): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
@@ -88,7 +88,7 @@ function back() {
   if (from) void nextTick(focusShown);
 }
 /**
- * The views, in the menu of the shown one's name in the bar (0229): the files first, then the others, as components
+ * The views, in the menu of the shown one's name in the bar (0232): the files first, then the others, as components
  * add them; the one shown checked. Not in the workspaces' menu (0190 had them there): that menu is the workspaces'.
  */
 const viewMenu = computed(() => workspace.value.open && views.value.length > 1);
@@ -226,7 +226,7 @@ onBeforeUnmount(() => stopDrop());
   <nav class="pane pane-left" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
-           Its menu: the workspaces (the views are in the bar's, 0229). -->
+           Its menu: the workspaces (the views are in the bar's, 0232). -->
       <div class="sidebar-title">
         <ConnectionLight v-if="workspace.open" :info="connection" />
         <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
@@ -273,7 +273,7 @@ onBeforeUnmount(() => stopDrop());
     <div class="sidebar-main">
       <!-- The bar above the view (0190), quiet: at the files, their name and the magnifier (Search) at its right; at
            Search, ‹ and its field; at another view, ‹ and its name. ‹ goes back to the files. The name, where there are
-           other views, opens a menu of them all (0229). -->
+           other views, opens a menu of them all (0232). -->
       <div v-if="shown && (!atFirst || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
         <template v-if="atFirst">
           <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
@@ -368,7 +368,7 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-bar:has(.sidebar-back) { padding-left: var(--sp-6); }
 .sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 .sidebar-bar-title.shown { color: var(--text); font-weight: 600; }
-/* The view's name as a menu of the views (0229): as quiet as the name alone, a small ▾ after it; only as wide as it is,
+/* The view's name as a menu of the views (0232): as quiet as the name alone, a small ▾ after it; only as wide as it is,
    so its menu opens under it. */
 .sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .sidebar-bar .sidebar-bar-views:hover:not(:disabled) { background: var(--selected); color: var(--text); }

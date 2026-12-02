@@ -7,7 +7,7 @@
 // Apart below them, where the host allows it, Add a workspace… (a new one, one
 // joined from an invite link, or a folder opened); with none open, Settings….
 // A layout's own items (`more`, 0190) are added below these, apart, where it is
-// opened (App.vue); the sidebar's views are no longer among them (0229).
+// opened (App.vue); the sidebar's views are no longer among them (0232).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 import type { HubWorkspace } from './api.js';

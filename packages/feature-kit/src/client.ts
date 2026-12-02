@@ -194,7 +194,7 @@ export interface ConnectionInfo {
 
 /**
  * An item of a layout's own in a menu the core draws for it: the menu of workspaces (0190), or a menu of the layout's
- * alone (`LayoutContext.menu`, 0229: the sidebar's views under their name). Checked where it is what is shown.
+ * alone (`LayoutContext.menu`, 0232: the sidebar's views under their name). Checked where it is what is shown.
  */
 export interface WorkspaceMenuItem {
   label: string;
@@ -223,7 +223,7 @@ export interface LayoutContext extends FeatureClientContext {
    */
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
   /**
-   * A menu of the layout's own items, under an element, drawn as the core's menus are (0229: the sidebar's views,
+   * A menu of the layout's own items, under an element, drawn as the core's menus are (0232: the sidebar's views,
    * under the name of the one shown). @since 2.15
    */
   menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;

@@ -1,4 +1,4 @@
-# 0229 · The sidebar's views under the files' name
+# 0232 · The sidebar's views under the files' name
 
 **Status: built.** The word *Files* in the quiet bar above the files is a menu: every view of the
 sidebar, the files first, then the Library, Devices and what other components add, the one shown

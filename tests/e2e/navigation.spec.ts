@@ -155,7 +155,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the sidebar\'s views (0190, 0229): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
+test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `views-${id}.md`;
@@ -186,7 +186,7 @@ test('the sidebar\'s views (0190, 0229): the files with a quiet bar, Search from
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
-  // The workspaces' menu: the workspaces alone, no views (0229).
+  // The workspaces' menu: the workspaces alone, no views (0232).
   const menu = page.getByTestId('context-menu');
   await page.getByTestId('workspace-switcher').click();
   await expect(menu.getByTestId(/^workspace:/).first()).toBeVisible();

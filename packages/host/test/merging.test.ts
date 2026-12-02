@@ -402,6 +402,32 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('chapter.md');
   });
 
+  it('say each file kept, however many, beyond what one argument to a program may hold; the commit as before (0222)', async () => {
+    const dir = repo();
+    const g = ProgramRepository.at(dir);
+    const base = git(dir, 'rev-parse', 'HEAD');
+    // Bo adds 6,000 files with long names, none his to add: the merge says a line of each, some 1.4 MB, past one
+    // argument's limit on Linux (128 KB) and a whole command line's on macOS (1 MB).
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: 'Not his.\n', encoding: 'utf8' }).trim();
+    const names = Array.from({ length: 6000 }, (_, i) => `${'a field note kept by the shore '.repeat(7)}${String(i).padStart(4, '0')}.md`);
+    const many = execFileSync('git', ['mktree'], { cwd: dir, input: names.map((n) => `100644 blob ${blob}\t${n}\n`).join(''), encoding: 'utf8' }).trim();
+    const root = execFileSync('git', ['mktree'], { cwd: dir, input: `${git(dir, 'ls-tree', base)}\n040000 tree ${many}\tmany\n`, encoding: 'utf8' }).trim();
+    const theirs = git(dir, 'commit-tree', root, '-p', base, '-m', 'Bo');
+    const keeps = new Map(names.map((n) => [`many/${n}`, null]));
+    const out = await mergeCommits(g, base, theirs, opts(dir, keeps));
+    expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('many');
+    const message = execFileSync('git', ['show', '-s', '--format=%B', out.commit], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 24 });
+    expect(message.length).toBeGreaterThan(1_200_000);
+    expect(message).toContain(`Kept many/${names[5999]} as it was: not theirs to change`);
+    // A merge with a short message is the commit `-m` made of it: devices merging alike still make the same commit.
+    const small = await mergeCommits(g, base, theirs, opts(dir, new Map([[`many/${names[0]}`, null]])));
+    const at = git(dir, 'show', '-s', '--format=%ct', theirs);
+    const env = { ...process.env, GIT_AUTHOR_NAME: 'Kuraa', GIT_AUTHOR_EMAIL: 'merge@kuraa.invalid', GIT_AUTHOR_DATE: `@${at} +0000`, GIT_COMMITTER_NAME: 'Kuraa', GIT_COMMITTER_EMAIL: 'merge@kuraa.invalid', GIT_COMMITTER_DATE: `@${at} +0000` };
+    const [p1, p2] = git(dir, 'show', '-s', '--format=%P', small.commit).split(' ');
+    const byArgument = execFileSync('git', ['commit-tree', '--no-gpg-sign', git(dir, 'rev-parse', `${small.commit}^{tree}`), '-p', p1!, '-p', p2!, '-m', git(dir, 'show', '-s', '--format=%B', small.commit)], { cwd: dir, env, encoding: 'utf8' }).trim();
+    expect(byArgument).toBe(small.commit);
+  });
+
   it('keep a change out of where the other side moved the file, as well as where it was (0222)', async () => {
     const dir = repo();
     const g = ProgramRepository.at(dir);

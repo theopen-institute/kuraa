@@ -1,0 +1,99 @@
+// A document's live editor drawn in a component's element (0148: `mountEditor`, App.vue's): the app's own editor,
+// embedded (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs,
+// the features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
+import { getCurrentInstance, h, render } from 'vue';
+import { Selection } from 'prosemirror-state';
+import type { EditorView as PMView } from 'prosemirror-view';
+import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
+import type { TypeRegistry } from '@kuraa/kernel';
+import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
+import type { HostApi, RunInfo } from './api.js';
+import type { BoundCommand } from './commands.js';
+import type { ActiveFeature } from './features.js';
+import type { Settings } from './settings.js';
+import { S } from './strings.js';
+import EmbeddedEditor from './EmbeddedEditor.vue';
+
+export interface EmbedContext {
+  api: () => HostApi;
+  settings: () => Settings;
+  /** A file's type, as the file list says it. */
+  fileType: (p: string) => string | null | undefined;
+  registry: () => TypeRegistry;
+  /** What the host runs. */
+  run: () => RunInfo | null;
+  /** A format's editor module, unless this person turned it off. */
+  formatEditor: (typeId: string) => FormatEditor | undefined;
+  features: () => ActiveFeature[];
+  featureCommands: () => BoundCommand[];
+  featureItems: (feature: string, entries: FeatureMenuEntry[]) => FeatureMenuItem[];
+  spelling: () => Spelling | undefined;
+  /** As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules. */
+  writableUntilKnown: () => boolean;
+  /** A link ⌘-clicked in it: the app's to follow. */
+  openLink: (href: string) => void;
+}
+
+/** `mountEditor` for components, made in the app's setup (its context is the app's). */
+export function useEmbedEditor(ctx: EmbedContext) {
+  const appContext = getCurrentInstance()!.appContext;
+  function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
+    const id = ctx.fileType(p);
+    const t = id ? ctx.registry().get(id) : undefined;
+    if (!t) throw new Error(S.editor.cannotEmbed(p));
+    const vnode = h(EmbeddedEditor, {
+      api: ctx.api(),
+      settings: ctx.settings(),
+      path: p,
+      type: t,
+      run: ctx.run(),
+      formatEditor: ctx.formatEditor(t.id),
+      features: ctx.features(),
+      featureCommands: ctx.featureCommands(),
+      featureItems: ctx.featureItems,
+      spelling: ctx.spelling(),
+      writableUntilKnown: ctx.writableUntilKnown(),
+      onGone: (to: string | null) => o?.onGone?.(to),
+      compact: !!o?.compact,
+      onOpenLink: ctx.openLink,
+    });
+    vnode.appContext = appContext;
+    render(vnode, element);
+    let gone = false;
+    const view = (): PMView | null => (gone ? null : ((vnode.component?.exposed as { view?: () => PMView | null } | null)?.view?.() ?? null));
+    return {
+      view,
+      focus(at = 'start') {
+        const go = (tries: number) => {
+          if (gone) return;
+          const v = view();
+          if (!v) {
+            if (tries < 400) setTimeout(() => go(tries + 1), 25);
+            return;
+          }
+          // Its start is its title, where the page shows one (0055).
+          const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') : null;
+          if (title) {
+            title.focus();
+            const r = document.createRange();
+            r.setStart(title, 0);
+            r.collapse(true);
+            window.getSelection()?.removeAllRanges();
+            window.getSelection()?.addRange(r);
+            title.scrollIntoView({ block: 'nearest' });
+            return;
+          }
+          v.dispatch(v.state.tr.setSelection(at === 'start' ? Selection.atStart(v.state.doc) : Selection.atEnd(v.state.doc)).scrollIntoView());
+          v.focus();
+        };
+        go(0);
+      },
+      destroy() {
+        if (gone) return;
+        gone = true;
+        render(null, element);
+      },
+    };
+  }
+  return { mountEmbedded };
+}

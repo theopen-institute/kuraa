@@ -141,7 +141,7 @@ export class SpaceMoves {
     await this.host.serial(async () => {
       await this.host.requireWritable();
       await this.host.commitAll();
-      const branch = await this.host.branchName();
+      const branch = await this.host.git.branch();
       if (!branch) throw new Error('No branch is checked out');
       const from = this.host.spaces.spaceOf(path);
       if (from === target) return;
@@ -172,8 +172,8 @@ export class SpaceMoves {
   async carrySpaces(from: string, to: string, isFolder: boolean): Promise<void> {
     const moved = this.host.spaces?.entries().filter(([p]) => (isFolder ? p.startsWith(`${from}/`) : p === from)) ?? [];
     if (!moved.length) return;
-    const branch = await this.host.branchName();
-    if (!branch) return;
+    const branch = await this.host.git.branch();
+    if (!branch) throw new Error('No branch is checked out');
     const bySpace = new Map<string, { path: string; content?: null }[]>();
     for (const [p, id] of moved) {
       const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;

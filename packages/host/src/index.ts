@@ -24,7 +24,6 @@ export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
 export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/peers.js';
 
-/** Call `fn` when a device of a workspace runs a newer kuraa than this one (it will not sync until this one is updated). */
 /** Say which version of kuraa this process runs, as released (0099): devices on an older one learn a newer is out. */
 export async function setKuraaVersion(version: string | null): Promise<void> {
   (await import('./peers/versions.js')).setKuraaVersion(version);
@@ -37,6 +36,7 @@ export async function onNewerRelease(fn: (version: string) => void): Promise<() 
   return () => versionNews.off('release', fn);
 }
 
+/** Call `fn` when a device of a workspace runs a newer kuraa than this one (it will not sync until this one is updated). */
 export async function onNewerVersion(fn: (protocol?: number, workspace?: string) => void): Promise<() => void> {
   const { versionNews } = await import('./peers/versions.js');
   versionNews.on('newer', fn);

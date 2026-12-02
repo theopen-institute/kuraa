@@ -307,15 +307,13 @@ export class RoomTable {
     return from;
   }
 
-  /** A room forgotten here (Host.forget): by its key, if it is still the room there, and by its name. */
+  /**
+   * A room forgotten here (Host.forget), or closed for good, its file gone (closeGone): by its key and by its name,
+   * each only where it is still the room there. A room opened since at the same file (one made again under its
+   * name, while this one's closing waited) is another room, and stays.
+   */
   forget(rec: RoomRecord): void {
     if (this.byKey.get(rec.key) === rec) this.byKey.delete(rec.key);
-    this.byName.delete(rec.room);
-  }
-
-  /** A room closed for good, its file gone (Host.closeGone): whatever room is at its key, and its name. */
-  remove(rec: RoomRecord): void {
-    this.byKey.delete(rec.key);
-    this.byName.delete(rec.room);
+    if (this.byName.get(rec.room) === rec) this.byName.delete(rec.room);
   }
 }

@@ -36,6 +36,15 @@ export function filesFolderOf(doc: string): string {
 }
 
 /**
+ * Whether a name a component gives one of a document's own files (a device's drawing, a note's image) keeps it in
+ * that folder: a relative path of names, none empty, `.` or `..`, and no backslash or NUL. A name that would reach
+ * another file of the workspace is refused, not written there.
+ */
+export function isOwnFileName(name: string): boolean {
+  return !!name && !/[\\\0]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..');
+}
+
+/**
  * The document whose own files a path is among (`a/report.md.files/x.png` →
  * `a/report.md`), or null. Known by name alone: a folder named as a file with
  * an extension, then `.files`. The outermost such folder counts.

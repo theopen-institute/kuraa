@@ -95,7 +95,7 @@ export class RoomClosing {
     if (!told) this.port.relay().closeRoom(rec.room);
     // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
     rec.gone = true;
-    this.port.rooms().remove(rec);
+    this.port.rooms().forget(rec);
     this.port.relay().release(rec.room);
   }
 

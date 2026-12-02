@@ -298,7 +298,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     }
     const made: { path: string; bytes: Uint8Array }[] = [];
     for (const key of images) {
-      if (have.has(key) || !l.library.image) continue;
+      // A key as the library gives its attachments' (and as `have` reads them back): never a path elsewhere.
+      if (have.has(key) || !l.library.image || !/^[A-Z0-9]{8}$/.test(key)) continue;
       try {
         const f = await l.library.image(uri, key);
         const ext = f ? IMAGE_EXT[f.type] : undefined;

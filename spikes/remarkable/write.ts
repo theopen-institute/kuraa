@@ -5,6 +5,7 @@
 //   node_modules/.bin/tsx spikes/remarkable/write.ts prepare   copies of the two recorded documents into Kuraa/Spike
 //   node_modules/.bin/tsx spikes/remarkable/write.ts show      what their pages hold now (each page kept in out/write/)
 //   node_modules/.bin/tsx spikes/remarkable/write.ts write     the edits below, one commit per document
+//   node_modules/.bin/tsx spikes/remarkable/write.ts round2    the second round, after what the first showed (below)
 //   node_modules/.bin/tsx spikes/remarkable/write.ts restore   each page put back as it was first kept
 //   node_modules/.bin/tsx spikes/remarkable/write.ts dry       the edits on the recorded files, nothing sent (out/write/dry/)
 //
@@ -140,16 +141,22 @@ async function show() {
 
 // --- write ------------------------------------------------------------------------------------------
 
-/** Ids for what Kuraa adds to one page: its author, counters above any it used there before. */
+/**
+ * Ids for what Kuraa adds to one page: its author, counters above any on the page, whoever's (a Lamport clock). The
+ * first round counted from Kuraa's own alone, and the tablet dropped every stroke or highlight whose counter was below
+ * its left neighbour's (typed text it kept).
+ */
 function minter(blocks: readonly RmBlock[]) {
   let max = 0;
   const see = (id: CrdtId | undefined) => {
-    if (id && id.authorId === KURAA_AUTHOR) max = Math.max(max, id.counter);
+    if (id && id.counter < 2 ** 40) max = Math.max(max, id.counter);
   };
   for (const b of blocks) {
     if ('item' in b) see(b.item.itemId);
     if (b.type === 'rootText') for (const i of b.text.items) see({ authorId: i.itemId.authorId, counter: i.itemId.counter + (typeof i.value === 'string' ? i.value.length - 1 : 0) });
     if (b.type === 'treeNode') see(b.nodeId);
+    if (b.type === 'sceneTree') see(b.treeId);
+    if (b.type === 'rootText') for (const st of b.text.styles.values()) see(st.timestamp);
   }
   return (n = 1): CrdtId => {
     const id = { authorId: KURAA_AUTHOR, counter: max + 1 };
@@ -201,16 +208,16 @@ class PageEdit {
       type: 'sceneLineItem', ...common(2, 2), parentId: parent,
       item: { ...item, value: { tool: tool as never, color: color as never, thicknessScale: 1, startingLength: 0, points: points(path), timestampId: { authorId: 0, counter: 1 } } },
     });
-    this.done.push(`added a stroke (${what}) as ${crdtKey(item.itemId)} in ${crdtKey(parent)}`);
+    this.done.push(`added a stroke (${what}) as ${crdtKey(item.itemId)} in ${crdtKey(parent)} after ${crdtKey(item.leftId)}`);
   }
 
-  highlight(parent: CrdtId, text: string, start: number, rectangles: { x: number; y: number; w: number; h: number }[], color = 3) {
+  highlight(parent: CrdtId, text: string, start: number | undefined, rectangles: { x: number; y: number; w: number; h: number }[], color = 3) {
     const itemId = this.mint();
     this.blocks.push({
       type: 'sceneGlyphItem', ...common(1, 1), parentId: parent,
       item: { itemId, leftId: lastIn(this.blocks, parent), rightId: END_MARKER, deletedLength: 0, value: { start, length: text.length, color: color as never, text, rectangles } },
     });
-    this.done.push(`added a highlight "${text}" as ${crdtKey(itemId)} (${rectangles.length} rectangle(s))`);
+    this.done.push(`added a highlight "${text}" as ${crdtKey(itemId)} after ${crdtKey(lastIn(this.blocks.slice(0, -1), parent))}, start ${start ?? 'left out'} (${rectangles.length} rectangle(s))`);
   }
 
   /** Deleted as the tablet deletes: the item kept in its place in the sequence, with no value and a deleted length of one. */
@@ -352,6 +359,45 @@ async function write() {
   log('\nNow sync the tablet and look (see what to check in the chat); then run `show` to see what the tablet made of it.');
 }
 
+/**
+ * The second round, on the pages as the tablet saved them after the first, with counters above the page's (the
+ * minter): the notebook's two strokes again; and on the PDF's first page three highlights, to tell whether the tablet
+ * checks a highlight's offset: one with the offset estimated as the first round did (its first-round twin was dropped),
+ * one on the page's third line where the estimate is exact (lines counted as two characters each), one with none.
+ */
+async function round2() {
+  const rm = await api();
+  const docs = await testDocs(rm);
+  if (!docs.notebook || !docs.pdf) throw new Error('Run prepare first.');
+  {
+    const { content, pages } = await pagesOf(rm, docs.notebook);
+    const p = pages[0]!;
+    const before = parseRm(p.bytes!);
+    if (before.version !== 6) throw new Error('not v6');
+    const e = new PageEdit(before.blocks);
+    e.stroke(LAYER, [[-450, 1350], [-150, 1350], [-150, 1500], [-450, 1500], [-450, 1350]], 'the box again, in Layer 1');
+    const groups = e.blocks.filter((b) => b.type === 'treeNode' && b.anchor);
+    const lastGroup = groups[groups.length - 1];
+    if (lastGroup?.type === 'treeNode') e.stroke(lastGroup.nodeId, [[680, 195], [800, 195]], `the underline again, in ${crdtKey(lastGroup.nodeId)}`);
+    await commit(rm, docs.notebook, content, new Map([[p.id, e]]), NOTEBOOK.name);
+  }
+  {
+    const { content, pages } = await pagesOf(rm, docs.pdf);
+    const pdf = await rm.getPdf(docs.pdf);
+    const p1 = pages.find((p) => p.redir === 0)!;
+    const s1 = parseRm(p1.bytes!);
+    if (s1.version !== 6) throw new Error('not v6');
+    const e1 = new PageEdit(s1.blocks);
+    const { runs, text, width } = await pageRuns(pdf, 0);
+    for (const [words, keepStart] of [['Nobody came for three days.', true], ['What people said', true], ['Three themes run through every interview:', false]] as const) {
+      const h = phrase(runs, text, width, words);
+      e1.highlight(LAYER, words, keepStart ? h.start : undefined, h.rectangles);
+    }
+    await commit(rm, docs.pdf, content, new Map([[p1.id, e1]]), PDF.name);
+  }
+  log('\nNow sync the tablet and look; then run `show`.');
+}
+
 /** The same edits on the recorded files, nothing sent: each page as it would be written, and read back. */
 async function dry() {
   for (const doc of [NOTEBOOK, PDF]) {
@@ -417,9 +463,9 @@ async function restore() {
 }
 
 const cmd = process.argv[2];
-const run = { prepare, show, write, restore, dry }[cmd as 'show'];
+const run = { prepare, show, write, round2, restore, dry }[cmd as 'show'];
 if (!run) {
-  log('prepare | show | write | restore | dry');
+  log('prepare | show | write | round2 | restore | dry');
   process.exit(1);
 }
 await run();

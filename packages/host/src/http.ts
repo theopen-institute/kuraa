@@ -213,7 +213,7 @@ const workspaceRoutes: Route[] = [
     // Its own name, the same on every device (0061), read again in case it was changed outside the app.
     name: (await host.refreshName()) ?? host.name,
     named: host.sharedName !== null,
-    branch: await host.branchName(),
+    branch: (await host.branchName()) ?? 'HEAD',
     head: await host.git.head(),
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
@@ -331,7 +331,7 @@ async function followOrders(host: Host, change: (orders: Map<string, string[]>) 
 
 const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
-    const branch = await host.branchName();
+    const branch = (await host.branchName()) ?? 'HEAD';
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
     const paths = await host.listFiles();
     // Documents are shown by their title: null if one has none, absent for files that are not documents.

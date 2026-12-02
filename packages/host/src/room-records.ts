@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { DocumentType, ParsedDocument } from '@kuraa/kernel';
 import type { PresenceUser } from '@kuraa/session/server';
 import type { Mine } from './features.js';
+import { blobId } from './git.js';
 
 /** What a room waits to do: write (flush), commit (commit, max), close (drop), try again (retry), lead (lead), write this person's own (own). */
 export interface RoomTimers {
@@ -163,6 +164,68 @@ export function noteBase(rec: RoomRecord, commit: string | null): void {
   if (rec.bases.at(-1) !== commit) rec.bases = [...rec.bases.filter((b) => b !== commit), commit].slice(-8);
 }
 
+// A room's session, and whether this device leads it (0077), change only through these: a room in no session is always
+// led here; one joined or moved to is led by another device, until this one takes it over (takeLead).
+
+/** A session started here, from the room's file (or edits kept from before): this device leads it. */
+export function startSession(rec: RoomRecord): void {
+  rec.session = newId();
+  rec.leading = true;
+}
+
+/** Another device's session joined: led there, on the commit it holds; the room's text no longer known to be the file's. */
+export function joinSession(rec: RoomRecord, session: string, base: string | null): void {
+  rec.session = session;
+  rec.leading = false;
+  rec.flushedSv = null;
+  noteBase(rec, base);
+}
+
+/** This device leads the room's session now (takeOver): waiting for nothing more. */
+export function takeLead(rec: RoomRecord): void {
+  rec.leading = true;
+  rec.waitingSince = null;
+}
+
+/** The lead of the room's session given up (a device with a lower key came into it): nothing more to write or commit here. */
+export function handOver(rec: RoomRecord): void {
+  rec.leading = false;
+  stopTimers(rec, ['flush', 'commit', 'max', 'retry']);
+  rec.editingSince = null;
+}
+
+/** The room's session left here (the relay let it go): in none, this device leads the room, its text no longer known to be the file's. */
+export function leaveSession(rec: RoomRecord): void {
+  rec.session = null;
+  rec.leading = true;
+  rec.flushedSv = null;
+  rec.waitingSince = null;
+  stopTimers(rec, ['lead']);
+}
+
+/**
+ * Moved to another device's session of the file (switchRoom): its state to open, led there, on the commit it holds
+ * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it.
+ */
+export function moveToSession(rec: RoomRecord, session: string, state: Uint8Array, base: string | null): void {
+  rec.session = session;
+  rec.state = state;
+  rec.leading = false;
+  rec.dirty = false;
+  rec.flushedSv = null;
+  rec.waitingSince = null;
+  stopTimers(rec, ['flush', 'commit', 'max', 'lead']);
+  rec.editingSince = null;
+  rec.bases = [];
+  noteBase(rec, base);
+}
+
+/** The room's file as last written or seen is now this text (`parsed`, where it is parsed already): a change on the disk is any other. */
+export function fileSeen(rec: RoomRecord, text: string, parsed: ParsedDocument = rec.type.parse(text)): void {
+  rec.previous = parsed;
+  rec.lastHash = blobId(text);
+}
+
 /** These of a room's waits stopped. */
 export function stopTimers(rec: RoomRecord, kinds: readonly (keyof RoomTimers)[]): void {
   for (const k of kinds) {
@@ -234,10 +297,14 @@ export class RoomTable {
     this.byName.set(rec.room, rec);
   }
 
-  /** A room's name in the relay is new (`rec.room`, which was `from`): a session left, or moved to another. */
-  renamed(rec: RoomRecord, from: string): void {
+  /** A room's next session given a name of its own (0077: a new generation), as a session is left or moved to another: its name until now. */
+  renew(rec: RoomRecord, workspace: string): string {
+    const from = rec.room;
+    rec.generation = newId();
+    rec.room = roomName(workspace, rec);
     this.byName.delete(from);
     this.byName.set(rec.room, rec);
+    return from;
   }
 
   /** A room forgotten here (Host.forget): by its key, if it is still the room there, and by its name. */

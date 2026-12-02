@@ -35,7 +35,7 @@ export class RoomClosing {
    * first, and whoever has it open is told where it went (`to`, null if deleted).
    */
   async dropRoom(path: string, to: string | null = null): Promise<void> {
-    const key = recordKey(await this.host.branchName(), path);
+    const key = recordKey((await this.host.branchName()) ?? 'HEAD', path);
     const rec = this.port.rooms().get(key);
     if (rec) {
       // Written and committed until the file holds all the room does (0136): a commit is several git commands

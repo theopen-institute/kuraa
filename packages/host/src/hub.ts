@@ -821,7 +821,7 @@ export class Hub {
     const ws = node && (await node.identity.workspace());
     if (!e || !h || !node || !ws?.secret) return null;
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.host.branchName(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.host.branchName()) ?? 'HEAD', records: await node.identity.records() },
       // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       name: e.name,

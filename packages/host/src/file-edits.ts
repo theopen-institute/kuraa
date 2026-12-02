@@ -171,7 +171,7 @@ export class FileEdits {
     // Where a document was before the move, if it moved itself.
     const before = (path: string) => movedBy(moves.map(([from, to]) => [to, from] as const))(path) ?? path;
     const names = moves.map(([from]) => from.slice(from.lastIndexOf('/') + 1));
-    const branch = await this.host.branchName();
+    const branch = (await this.host.branchName()) ?? 'HEAD';
     const changed: string[] = [];
     const left: string[] = [];
     for (const path of await this.host.listFiles()) {

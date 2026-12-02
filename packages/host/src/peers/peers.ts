@@ -591,7 +591,8 @@ export class Peers {
   private memberOptions() {
     return {
       git: this.host.git,
-      branch: () => this.host.branchName(),
+      // The branch a device joining checks out, as said in a welcome: HEAD where none is (0243).
+      branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,

@@ -298,9 +298,11 @@ describe('reference libraries on a host', () => {
     await expect.poll(() => existsSync(join(dir, 'references.json')), { timeout: 15_000 }).toBe(false);
     expect(JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8'))).toEqual([HALL_ENTRY]);
     expect(readFileSync(join(dir, 'paper.md'), 'utf8')).toBe('---\ntitle: Paper\n---\n\nAs shown [@hall2017city].\n');
-    // In one commit: the file moved, written over what was there, the header no longer naming it.
-    const moved = git(dir, 'log', '--format=%H', '-F', '--grep', 'Move references.json into .kuraa, read with every document (0195)');
-    expect(moved).toMatch(/^[0-9a-f]{40}$/);
+    // In one commit: the file moved, written over what was there, the header no longer naming it. Waited for: the
+    // files are written before the commit is made, and on a slow machine it comes a moment after (CI, 88fe7e5a).
+    const movedBy = () => git(dir, 'log', '--format=%H', '-F', '--grep', 'Move references.json into .kuraa, read with every document (0195)');
+    await expect.poll(movedBy, { timeout: 15_000 }).toMatch(/^[0-9a-f]{40}$/);
+    const moved = movedBy();
     expect(git(dir, 'show', '--name-only', '--format=', moved).split('\n').sort()).toEqual(['.kuraa/references.json', 'paper.md', 'references.json']);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);

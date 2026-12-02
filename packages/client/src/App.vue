@@ -3,7 +3,7 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
-import { browserStorage, otherVersion, type OpenIn, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -21,13 +21,14 @@ import { useVersions, type Viewing } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
+import { useWorkspaceSync } from './workspaceSync.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { AppProps, EditorStatus, WorkspaceLink } from './types.js';
+import type { AppProps, EditorStatus } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -50,9 +51,8 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
-import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
@@ -319,82 +319,11 @@ const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(
 /** Files…: the plain list of the workspace's files (the menu at the upper left). */
 const listingFiles = ref(false);
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
-/** How a workspace syncs, for its row in the menu: null where it syncs with nothing (or that is not known yet). */
-const syncOf = (l: WorkspaceLink | null | undefined, busy: boolean): WorkspaceSync | null =>
-  l && (l.devices || l.online) ? { pending: l.online?.pending ?? 0, busy: busy || !!l.online?.busy, failed: !!l.online?.failed, lines: syncLines(l) } : null;
-/** The layout's own items in the workspaces' menu as last opened (0190: the sidebar's other views), below the workspaces. */
-let layoutMenuItems: WorkspaceMenuItem[] = [];
-const workspaceItems = (): MenuItem[] => {
-  const hubs = hubItems();
-  const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
-  return [...hubs, ...more];
-};
-const hubItems = (): MenuItem[] => {
-  if (!hub.value) return [];
-  const current = ready.value ? chosen.value : null;
-  const syncs: Record<string, WorkspaceSync> = {};
-  for (const w of hub.value) {
-    const sync = w.id === current ? syncOf(link.value, syncing.value) : syncOf(otherLinks.value.get(w.id), othersSyncing.value.has(w.id));
-    if (sync) syncs[w.id] = sync;
-  }
-  return workspaceMenuItems(
-    { workspaces: hub.value, current, name: workspaceTitle.value, canAdd: canAdd.value, syncs },
-    {
-      switch: (id) => void switchWorkspace(id),
-      add: () => (addingWorkspace.value = true),
-      settings: () => openSettings(ready.value ? 'workspace' : 'you'),
-      sync: (id) => void (id === current ? syncNow() : syncOther(id)),
-    },
-  );
-};
-/** The workspaces' menu drawn again, if it is open, with how each syncs now. */
-const redrawWorkspaceMenu = () => {
-  if (coreMenu.value) coreMenu.value = { ...coreMenu.value, items: workspaceItems() };
-};
-
-// The other workspaces' syncing (0101): asked of each as the menu opens, so it
-// says how each stands, and syncs any of them, without switching to it.
-const otherLinks = shallowRef(new Map<string, WorkspaceLink>());
-const othersSyncing = shallowRef(new Set<string>());
-function loadOtherLinks() {
-  const current = ready.value ? chosen.value : null;
-  for (const w of hub.value ?? []) {
-    if (w.id === current || w.error) continue;
-    void loadWorkspaceLink(hubApi.value.workspaceApi(w.id)).then((l) => {
-      otherLinks.value = new Map(otherLinks.value).set(w.id, l);
-      redrawWorkspaceMenu();
-    });
-  }
-}
-async function syncOther(id: string) {
-  if (othersSyncing.value.has(id)) return;
-  const name = hub.value?.find((w) => w.id === id)?.name ?? id;
-  othersSyncing.value = new Set(othersSyncing.value).add(id);
-  const other = hubApi.value.workspaceApi(id);
-  try {
-    const r = await other.sync();
-    notice.value = { kind: r.ok ? 'info' : 'warn', text: S.workspaceSwitcher.syncedOther(name, r.message) };
-  } catch (e) {
-    const said = e instanceof ApiError && (e.body as { message?: string } | undefined)?.message;
-    notice.value = { kind: 'warn', text: S.workspaceSwitcher.syncedOther(name, said || (e as Error).message) };
-  } finally {
-    const next = new Set(othersSyncing.value);
-    next.delete(id);
-    othersSyncing.value = next;
-    otherLinks.value = new Map(otherLinks.value).set(id, await loadWorkspaceLink(other));
-    redrawWorkspaceMenu();
-  }
-}
 const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
-  workspaceMenu: (at, more) => {
-    layoutMenuItems = more ?? [];
-    const box = at.getBoundingClientRect();
-    coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
-    loadOtherLinks();
-  },
+  workspaceMenu: (at, more) => openWorkspaceMenu(at, more),
   // A menu of the layout's own (0232: the sidebar's views, under the name of the one shown).
   menu: (at, items) => {
     const box = at.getBoundingClientRect();
@@ -1225,27 +1154,23 @@ watch([api, ready], ([a, isReady], _was, onCleanup) => {
   }));
 }, { immediate: true });
 
-/**
- * How the open workspace syncs, apart from any document: its devices and its
- * online copies, for the light beside its name and Sync now in its menu. Asked
- * every few seconds (less often while the window is hidden).
- */
-const link = shallowRef<WorkspaceLink | null>(null);
-let linkTimer: ReturnType<typeof setTimeout> | undefined;
-async function loadLink() {
-  clearTimeout(linkTimer);
-  const asked = api.value;
-  const next = await loadWorkspaceLink(asked);
-  if (asked !== api.value) return;
-  link.value = next;
-  linkTimer = setTimeout(() => void loadLink(), document.hidden ? 30_000 : 5_000);
-}
-watch([api, ready], () => {
-  link.value = null;
-  clearTimeout(linkTimer);
-  if (ready.value) void loadLink();
-}, { immediate: true });
-onBeforeUnmount(() => clearTimeout(linkTimer));
+// How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
+// (workspaceSync.ts).
+const { link, hubItems, openWorkspaceMenu } = useWorkspaceSync({
+  hubApi,
+  api,
+  hub,
+  chosen,
+  ready,
+  canAdd,
+  workspaceTitle: () => workspaceTitle.value,
+  coreMenu,
+  notice,
+  refreshTree: () => refreshTree(),
+  switchWorkspace: (id) => switchWorkspace(id),
+  addWorkspace: () => (addingWorkspace.value = true),
+  openSettings: (section) => openSettings(section),
+});
 
 /**
  * A file shown in a pane was renamed (to `to`) or deleted (null), here or on another device, and its room closed:
@@ -1342,27 +1267,6 @@ const { mountEmbedded } = useEmbedEditor({
   openLink,
 });
 
-/** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
-const syncing = ref(false);
-async function syncNow() {
-  if (syncing.value) return;
-  syncing.value = true;
-  const asked = api.value;
-  try {
-    const r = await asked.sync();
-    if (asked === api.value) notice.value = { kind: r.ok ? 'info' : 'warn', text: r.message };
-    await refreshTree();
-  } catch (e) {
-    // Refused (409): it says why, as a sync that did not go through.
-    const said = e instanceof ApiError && (e.body as { message?: string } | undefined)?.message;
-    if (asked === api.value) notice.value = { kind: 'warn', text: said || (e as Error).message };
-  } finally {
-    syncing.value = false;
-    if (asked === api.value) void loadLink();
-  }
-}
-// The workspaces' menu, if open, follows how the open one syncs.
-watch([link, syncing], () => redrawWorkspaceMenu());
 
 // The workspace renamed (here, or on another device: 0061): the list of workspaces says so too.
 watch(() => workspace.value?.name, (now, was) => {

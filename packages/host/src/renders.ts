@@ -373,7 +373,7 @@ export class Renders {
       if (this.current.get(key) === entry) this.current.delete(key);
     };
     // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
-    const asked: Asked = path.endsWith('/') ? { compile: compile ?? {} } : format === 'docx' && comments?.length ? { comments } : {};
+    const asked: Asked = path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {};
     let route: RenderRoute;
     try {
       route = await this.route(path, format);
@@ -444,10 +444,10 @@ export class Renders {
       this.o.log(`could not find the drawings of ${path}'s blocks: ${e.message}`);
       return { found: [], undrawn: 0 };
     });
-    // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
+    // A document's comments (0216): given to a renderer that takes them for the format (0242), else, for Word, put
+    // into a copy of its text in scratch as pandoc's markup (below, once the route is known), never into the workspace.
     const comments = joined ? undefined : asked.comments;
     let commented: Commented | null = null;
-    if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
       if (drawings.found.length) {
@@ -469,7 +469,6 @@ export class Renders {
       for (const f of joined.files ?? []) await copyFile(f.from, join(scratch, 'in', f.name));
       return input;
     };
-    const resources = joined ? { resources: joined.resources } : commented ? { resources: [resolve(this.o.root, posix.dirname(path))] } : {};
     // Links the components in use resolve (0182: a document by its id): to its section of a book, else its words alone.
     const links = await this.renderLinks(path, joined).catch((e: Error) => {
       this.o.log(`could not resolve the links in ${path}: ${e.message}`);
@@ -480,13 +479,21 @@ export class Renders {
     const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
     const isBibliography = (await lstat(own).catch(() => null))?.isFile() && !isFormerLibraryChoice(await readFile(own, 'utf8').catch(() => null));
     const bibliography = isBibliography ? { bibliography: [own] } : {};
-    const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
     let release: (() => void) | null = null;
     try {
       let result: RenderResult;
-      const input = await prepare();
+      let input = await prepare();
       const route = await this.route(path, format, input);
+      const renderer = 'alone' in route ? route.alone : 'engine' in route ? route.engine.renderer : null;
+      const takes = !!comments?.length && !!renderer?.takesComments?.includes(format);
+      if (comments?.length && !takes && format === 'docx') {
+        // A renderer that does not take them (engine-r): as pandoc's markup for Word's comments, in a copy.
+        commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
+        input = await prepare();
+      }
+      const resources = joined ? { resources: joined.resources } : commented ? { resources: [resolve(this.o.root, posix.dirname(path))] } : {};
+      const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!] } : {}) };
       if (!('why' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
         // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
@@ -535,7 +542,8 @@ export class Renders {
       }
       state.needs = result.needs ? this.o.runner.toolOffer(result.needs.tool) : null;
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
-      state.message = result.ok && commented ? `${result.message} ${Renders.said(commented)}` : result.message;
+      const put = commented ?? (takes ? result.comments : undefined);
+      state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : result.message;
       if (result.ok && result.output) {
         const bytes = await readOutput(scratch, result.output);
         if (!bytes) {
@@ -585,7 +593,7 @@ export class Renders {
   }
 
   /** What a Word render with comments says of them (0216): how many there are, and how many are at the start. */
-  private static said(c: Commented): string {
+  private static said(c: { placed: number; atStart: number }): string {
     const n = (k: number) => `${k} ${k === 1 ? 'comment' : 'comments'}`;
     if (!c.placed && !c.atStart) return 'No comments to put in.';
     return `With ${n(c.placed + c.atStart)}${c.atStart ? ` (${c.atStart} at the start: on the whole document, or their words not found)` : ''}.`;

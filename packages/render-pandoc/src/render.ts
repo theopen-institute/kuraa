@@ -26,6 +26,7 @@ import { runTypst } from './typst.js';
 import { runPandoc } from './wasi.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
+import { putComments, type CommentsPut } from './sent-comments.js';
 
 const NAMES: Record<RenderFormat, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 /** What a render's log keeps. */
@@ -160,6 +161,10 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   }
   placeDrawings(tree, (req.drawings ?? []).filter((d) => drawn.has(d.file)), (d) => drawn.get(d.file)!);
 
+  // A document's comments, as Word's own (0216, 0242), each on its words in the tree.
+  let commented: CommentsPut | undefined;
+  if (req.comments && ext === 'docx') commented = putComments(tree as { blocks: [] }, req.comments);
+
   // 2. What it refers to, copied in; the tree pointing at the copies.
   const images: Node[] = [];
   const raws: Node[] = [];
@@ -249,7 +254,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);
     if (!typst.ok) return { ok: false, message: `The document could not be rendered: ${typst.message}`, log: await log() };
   }
-  return { ok: true, output: `out/document.${ext}`, message: [`Rendered to ${NAMES[ext]}.`, ...notes].join(' '), log: await log() };
+  return { ok: true, output: `out/document.${ext}`, message: [`Rendered to ${NAMES[ext]}.`, ...notes].join(' '), log: await log(), ...(commented ? { comments: commented } : {}) };
 }
 
 /** A Word file with its placement styles aligned (layout.ts), if pandoc made any. */

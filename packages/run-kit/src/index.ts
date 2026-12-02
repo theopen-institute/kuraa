@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 6;
+export const RUN_API_MINOR = 7;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -536,6 +536,14 @@ export interface RenderRequest {
    * hold is the header's file's.
    */
   bibliography?: string[];
+  /**
+   * A document's comments (0216, 0242), described apart from any format, to put into what it makes as that format's
+   * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
+   * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
+   * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
+   * markup of the document's format. Given only for a format the renderer names in `takesComments`. @since 1.7
+   */
+  comments?: SentComment[];
 }
 
 export interface RenderResult {
@@ -555,6 +563,11 @@ export interface RenderResult {
    * here may download: the app offers to, and renders again when it is there.
    */
   needs?: { tool: string };
+  /**
+   * Where it was given `comments`: how many it put on their words, and how many at the start (on the whole document,
+   * or their words not found). The host says so after its message. @since 1.7
+   */
+  comments?: { placed: number; atStart: number };
 }
 
 /**
@@ -579,6 +592,12 @@ export interface Renderer {
   unavailable(format: RenderFormat): Promise<string | null>;
   /** Why this render is better made where code runs (a PDF asking for LaTeX), or null. */
   prefersEngine?(req: RenderRequest): Promise<string | null>;
+  /**
+   * The formats it puts a document's comments into, as their own (`RenderRequest.comments`): ['docx']. To a renderer
+   * without, the host gives none; where it renders Pandoc's Markdown to Word, the host puts them into a copy of the
+   * text as pandoc's markup for Word's comments, as it did before 1.7. @since 1.7
+   */
+  takesComments?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
   /**
    * File extensions it converts into Markdown, lower case, with the dot
@@ -691,6 +710,8 @@ export interface DocumentRenderer {
   formats: RenderFormat[];
   /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
   describes?: RenderFormatInfo[];
+  /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. @since 1.7 */
+  takesComments?: RenderFormat[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 
@@ -1435,7 +1456,7 @@ export interface PdfOrigin {
   sent: string;
 }
 
-/** A comment drawn into a PDF sent (0181, step 4), as the annotations feature gives one. @since 1.4 */
+/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4), or put into a render (0216: `RenderRequest.comments`, @since 1.7). @since 1.4 */
 export interface SentComment {
   quote: { exact: string; prefix?: string; suffix?: string } | null;
   by: string;

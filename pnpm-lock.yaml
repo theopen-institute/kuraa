@@ -1408,6 +1408,9 @@ importers:
       '@myriaddreamin/typst-ts-web-compiler':
         specifier: 0.8.0-rc4
         version: 0.8.0-rc4
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

@@ -7,7 +7,7 @@ import type { MergeResult, MergeSide } from './merge.js';
 export { countMarkers, diff3, matches, mergeLines, mergeWords, wordTokens, type MergeChunk, type MergeResult, type MergeSide } from './merge.js';
 export { alignedSourceMap, sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
-export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
+export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { folderName, pathForTitle, slugify } from './filenames.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';

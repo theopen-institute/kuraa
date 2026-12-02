@@ -1138,6 +1138,12 @@ export interface ReferenceSource {
   description?: string;
   /** What the credential is called ('API key'), an example of one, and how to get one (with which permissions). */
   credential: { label: string; placeholder?: string; help?: string };
+  /**
+   * Whether its credential may go to the person's other computers (0206), sealed in their settings' store when they
+   * say so (*Use on all my computers*): a key, the same anywhere, may. Absent: no, it stays on the computer it was given
+   * to. @since 1.5
+   */
+  travels?: boolean;
   /** Check a credential: who it is and what it reaches. Throws, in words for people, if it is not one. */
   connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
   /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
@@ -1383,6 +1389,12 @@ export interface Device {
   pairing: { label: string; placeholder?: string; help?: string };
   /** What a pairing lets Kuraa do there, said before pairing ('read and change everything in your reMarkable cloud'), and what Kuraa does with it. */
   reach: string;
+  /**
+   * Whether its pairing may go to the person's other computers (0206), sealed in their settings' store when they say
+   * so: `true`, as a key may; `'if-allowed'`, only where they allow it first (a pairing the device's account may count
+   * as one device, and refuse on another: tried before it is offered as a matter of course). Absent: no. @since 1.5
+   */
+  travels?: boolean | 'if-allowed';
   /** Pair with what was entered: the credential to keep, and whose account it is. Throws, in words for people. */
   pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
   /** Open it with a kept credential. */

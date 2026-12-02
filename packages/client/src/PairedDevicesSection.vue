@@ -60,6 +60,11 @@ async function pair(id: string) {
   if (!error.value) code.value = { ...code.value, [id]: '' };
 }
 
+/** A pairing put on all your computers or taken off them, or allowed to be (0206). */
+async function share(id: string, change: { on?: boolean; allow?: boolean }) {
+  await act(id, 'share', () => props.api.shareDevice(id, change));
+}
+
 async function unpair(id: string, label: string) {
   if (!(await askConfirm(S.pairedDevices.removeAsk(label), S.pairedDevices.remove, true))) return;
   await act(id, 'unpair', () => props.api.unpairDevice(id));
@@ -78,6 +83,18 @@ async function unpair(id: string, label: string) {
         <p v-if="d.account.limits" class="pref-note" data-testid="devices-limits">{{ d.account.limits }}</p>
         <button type="button" :disabled="!!busy" data-testid="devices-remove" @click="unpair(d.id, d.label)">{{ S.pairedDevices.remove }}</button>
         <p class="muted components-note">{{ S.pairedDevices.removeElsewhere(d.label) }}</p>
+        <!-- On all your computers (0206): where its device asks first, allowed or not (reMarkable: to be tried). -->
+        <template v-if="d.sharing?.travels">
+          <label v-if="d.sharing.travels === 'if-allowed'" class="pref-check">
+            <input type="checkbox" :checked="d.sharing.allowed" :disabled="!!busy" data-testid="devices-allow" @change="share(d.id, { allow: ($event.target as HTMLInputElement).checked })">
+            <span>{{ S.sharing.allow(d.label) }}</span>
+          </label>
+          <label v-if="d.sharing.travels === true || d.sharing.allowed" class="pref-check">
+            <input type="checkbox" :checked="d.sharing.shared" :disabled="!!busy || !!d.sharing.why" data-testid="devices-share" @change="share(d.id, { on: ($event.target as HTMLInputElement).checked })">
+            <span>{{ S.sharing.onAll }}</span>
+          </label>
+          <p class="muted components-note" data-testid="devices-share-about">{{ d.sharing.why ?? (d.sharing.travels === 'if-allowed' ? S.sharing.allowAbout(d.label) : S.sharing.about) }}</p>
+        </template>
       </template>
       <template v-else>
         <!-- What a pairing reaches, said before it is made. -->

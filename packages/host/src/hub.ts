@@ -63,6 +63,7 @@ import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
 import { YouKeeper } from './youStore.js';
+import { takeShared } from './shared-credentials.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -389,6 +390,8 @@ export class Hub {
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) h.host.changes?.youChanged();
+          // The credentials you share among your computers (0206), taken in as they change: here, or from another.
+          for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
         },
       });
       void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
@@ -562,7 +565,10 @@ export class Hub {
         knownKeys: (id) => this.knownKeys(id),
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
+        youCredentials: () => this.you,
       });
+      // What your other computers share (0206), taken in as the workspace opens.
+      void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
       this.hosts.set(e.id, h);
       this.errors.delete(e.id);
     } catch (err) {

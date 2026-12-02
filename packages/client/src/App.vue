@@ -30,6 +30,7 @@ import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
+import { useSettingsWindow } from './settingsWindow.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -53,7 +54,6 @@ import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
-import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationContext, navigationEvents, Prefetcher, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
@@ -447,35 +447,12 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, remo
   historyKey,
 });
 
-/**
- * The Settings window (decisions 0060, 0064): you, the open document, the open
- * workspace, and the host, opened at one of them: the one asked for, else
- * the one last shown.
- */
-const settingsOpen = ref(false);
-const settingsSection = ref<SettingsSection>('you');
-/** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
-const settingsAt = shallowRef<ComponentsPlace | null>(null);
-function openSettings(section?: SettingsSection) {
-  docMenu.value = null;
-  if (section) settingsSection.value = section;
-  settingsAt.value = null;
-  settingsOpen.value = true;
-}
-/** Settings at a place (0183): a section, or in Components a kind's tab and one component's own settings. */
-function openSettingsAt(place: SettingsPlace) {
-  const { section, ...at } = place;
-  openSettings(section);
-  if (section === 'components') settingsAt.value = at;
-}
-/** ⌘,: Settings, at what is in front of you: the open document, else the workspace. */
-function openSettingsHere() {
-  openSettings(path.value && type.value && !viewing.value ? 'document' : workspace.value ? 'workspace' : 'you');
-}
-/** The host's settings saved: it has reopened every workspace with them; the page starts again with them too. */
-function hostSettingsSaved() {
-  location.reload();
-}
+// The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
+const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({
+  docMenu,
+  documentOpen: () => !!(path.value && type.value && !viewing.value),
+  workspaceOpen: () => !!workspace.value,
+});
 
 
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */

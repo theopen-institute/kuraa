@@ -252,7 +252,13 @@ export interface ShownGlyph {
   x1: number;
   /** Its baseline, from the page's top. */
   base: number;
-  /** Its font's ascent above the baseline and descent below it, and its cap height (null where the font does not say), each in points, positive. */
+  /** Its font's size here, in points (its size as set, scaled as the page draws it). */
+  size: number;
+  /**
+   * Its font's ascent above the baseline and descent below it (0 where the font does not say), and its cap height
+   * (null where it does not say), each in points, positive, as the font gives them: how a reader draws a highlight on
+   * it is the reader's (0251: Zotero's, in the host's pdf-marks.ts).
+   */
   ascent: number;
   descent: number;
   cap: number | null;

@@ -6,7 +6,8 @@
 > little more.
 
 **Status: built, steps 1 to 4** (the contracts and the components; the link and its keeper; what is seen; ink: see
-*Step 1, as built* and *Steps 2 to 4, as built*); step 5, real papers, is the owner's to try. After a spike run
+*Step 1, as built* and *Steps 2 to 4, as built*); step 5 tried on the owner's library, reading only (*Step 5, as
+tried*), writing to it from their tablet theirs to try. After a spike run
 against the owner's library and tablet (`spikes/zotero-remarkable`; see *The spike, as run*). A PDF from Zotero is sent clean to the tablet, and what is
 marked on it there (highlights, handwriting) is written to Zotero, by Kuraa, as Zotero's own annotations on that
 PDF. One way: from the tablet to Zotero.
@@ -90,6 +91,7 @@ line of them as Zotero does:
 
 - **Across**, from the first character's left to the last's right.
 - **Up**, from the font's descent to its **cap height** (the font descriptor's `CapHeight`), not its ascent.
+  *Corrected in step 5*: to its ascent, its cap height only where that is lower; over the whole line (below).
 - **Its place in Zotero's order** (`annotationSortIndex`, page | offset | top): the offset counted as Zotero counts
   it, the glyphs before it that are not spaces, a ligature one glyph.
 - **Its text** is the PDF's, as Zotero would take it, not the tablet's.
@@ -314,6 +316,43 @@ The owner: *"go ahead with step 2, and keep going as far as possible"*. Ink came
   tablet, written when asked (Zotero's own rectangle and sort index for *described the same sequence:*, four ink);
   opened from the Devices view, linked; unlinked, copied once, linked again, nothing written twice.
 
+## Step 5, as tried (reading only)
+
+The owner, going away: *"Go as far as you can on the current plan without my help."* Nothing was written to their
+library or their tablet: real PDFs and the owner's own highlights in Zotero were read, to try what was built on them.
+The two scripts are kept (`spikes/zotero-remarkable/real-papers.ts`, `real-highlights.ts`), to try again.
+
+**A PDF's glyphs on real papers** (`real-papers.ts`: a dozen of the library's PDFs, books among them, up to 606
+pages): on every PDF with text, the glyphs read from the drawing give the text pdf.js gives (100%, two at 100.2 and
+100.3%, ligatures' letters); the longest read in 5.5 s (kept by its MD5 once read). Two were scans, with no text
+(the tablet's boxes, as they are, there). Most fonts give a cap height; two PDFs' fonts gave none. Pages whose box
+does not start at 0 (one at 82, 96; one at −10, −42) read as they should.
+
+**Drawn as Zotero draws, checked against the owner's own highlights** (`real-highlights.ts`: 176 highlights on the
+8 PDFs they highlighted most, each given to `highlightAsDrawn` as if a tablet had drawn it, its rectangles as the
+tablet's boxes, its text as the tablet's text, and what is drawn compared with what Zotero drew). All 176 found on
+their words. The first rule, the cap height for every line's top, matched the field note and one other PDF exactly,
+but not the rest; Zotero's own code says why (its reader's `selection.js`, its pdf.js's `evaluator.js` and
+`module/`, read for this):
+
+- A glyph's box goes from its font's **descent to its ascent**, the **cap height instead only where it is lower**; an
+  ascent of more than an em is taken as 0.75 em, a descent of more than half an em as 0.25 em, and those two where the
+  font gives none. `ShownGlyph` gives the font's size and its measures as the font gives them (0 where it says
+  nothing), and the host's pdf-marks.ts applies Zotero's rule.
+- A line's top and bottom are **the whole line's**, every glyph on it (but spaces), not only those highlighted.
+- Its order: the offset counts **every glyph but spaces**, those with no text of their own too; its top is from the
+  page's height (its box's, not from 0), of the rectangle reaching furthest right (Zotero's reader sorts by the right
+  edge for it).
+
+With these: one PDF exact on every edge of every highlight; over all eight, 64% of edges within 0.01 point, the bottom
+almost always, the top off by a constant a PDF (mostly under a point, 2.3 at most: Zotero's fork reads some fonts'
+ascents otherwise than pdf.js does), a line's right end short by about 2 points in two PDFs; 91% drawn in as many
+lines as Zotero's; the sort offset Zotero's in two thirds (where it is not, Zotero orders a page's characters its own
+way: only the sidebar's order differs). Close enough to look like Zotero's own (the owner, of the field note's:
+*"they now look like highlights I'd make there"*); exact only with Zotero's own reading of fonts. Taking a line to
+its end where a passage goes on to the next was tried, and taken out: a line drawn word by word, with no spaces
+between, is not found whole by the glyphs drawn next to each other.
+
 ## Not decided
 
 - **Zotero to the tablet.** Zotero's annotations drawn into the PDF when sent (seen, not erasable there), the PDF
@@ -330,7 +369,9 @@ The owner: *"go ahead with step 2, and keep going as far as possible"*. Ink came
   stays on keeps links as any computer does.
 - **Text typed on a page** on the tablet: whether it can be read on a PDF, and whether Zotero takes a text
   annotation from its API.
-- **The fallback for a font with no cap height**, and how Zotero draws a line in one: seen on one PDF only.
+- **Exact to Zotero's own drawing on every PDF** (*Step 5*): its fork's reading of some fonts' ascents, a line's end
+  in two PDFs, and the order it gives a page's characters.
+- **Writing to the owner's library from their tablet**, on real papers: theirs to try (step 5).
 - **Pages with no text** (scans): the tablet's boxes, as they are; whether to say more.
 - **EPUBs**: the tablet lays them out in pages of its own, so a place on one is not a place in Zotero's.
 - **Linked files** (an attachment Zotero keeps only on the person's computer): its web API cannot reach them; the

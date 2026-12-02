@@ -74,8 +74,9 @@ async function pageGlyphs(page: PDFPageProxy, caps: Map<string, number>): Promis
     const m0 = font?.fontMatrix?.[0] || 0.001;
     const size = ts.size;
     const em = (v: number | undefined, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-    const ascent = Math.abs(em(font?.ascent, 0.8)) * size;
-    const descent = Math.abs(em(font?.descent, -0.2)) * size;
+    // As the font gives them: 0 where it says nothing (a reader then takes its own).
+    const ascent = Math.abs(em(font?.ascent, 0)) * size;
+    const descent = Math.abs(em(font?.descent, 0)) * size;
     const capOf = font?.name ? caps.get(font.name) : undefined;
     const cap = capOf ? (capOf / 1000) * size : null;
     // Text space to the page: the size and horizontal scale, rise, the text matrix, then the page's.
@@ -94,7 +95,8 @@ async function pageGlyphs(page: PDFPageProxy, caps: Map<string, number>): Promis
       // Page space (y upwards) to points from the page's top left.
       const x0 = Math.min(ax, bx) - left, x1 = Math.max(ax, bx) - left;
       const base = top - (ay + by) / 2;
-      out.push({ text: g.unicode ?? '', x0, x1, base, ascent: ascent * Math.abs(trm[3]), descent: descent * Math.abs(trm[3]), cap: cap === null ? null : cap * Math.abs(trm[3]) });
+      const scale = Math.abs(trm[3]);
+      out.push({ text: g.unicode ?? '', x0, x1, base, size: size * scale, ascent: ascent * scale, descent: descent * scale, cap: cap === null ? null : cap * scale });
       x += w + ((g.isSpace ? ts.ws : 0) + ts.cs) * ts.direction;
     }
     ts.tm = times([1, 0, 0, 1, x * hs, 0], ts.tm);

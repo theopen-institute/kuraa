@@ -64,7 +64,8 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
 
   it('makes each from its mark, with the key the mark gives, version 0, a write token, and no comment or tags', async () => {
     const out = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }, { annotation: underline }]);
-    expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number) }, { id: keyFor(underline.from), version: expect.any(Number) }]);
+    // Each with the colour Zotero keeps: the nearest of its eight for a highlight, as drawn for ink.
+    expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number), colour: '#5fb236' }, { id: keyFor(underline.from), version: expect.any(Number), colour: '#000000' }]);
     const sent = z.posted.at(-1)!;
     expect(sent.token).toMatch(/^[0-9a-f]{32}$/);
     expect(sent.objects[0]).toEqual({
@@ -128,7 +129,7 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
   it('sends a write a gateway lost again, with the same token, and makes it once', async () => {
     z.refusals.push({ status: 502 });
     const out = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }]);
-    expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number) }]);
+    expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number), colour: '#5fb236' }]);
     expect(await lib.annotations!('ATTACH01')).toHaveLength(1);
   });
 

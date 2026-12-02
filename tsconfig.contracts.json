@@ -15,7 +15,7 @@
     "packages/feature-ui/src/**/*.vue",
     "packages/component-test/src",
     // The host the test kit carries: its declarations of packages that have none.
-    "packages/host/src/pdfjs-worker.d.ts",
+    "packages/format-pdf/src/pdfjs-worker.d.ts",
     "packages/host/src/peers/vendor.d.ts",
     // What Vite gives a module (`?url`: feature-ui's pdf.js worker), as the app's build has it.
     "apps/web/src/vite-env.d.ts",

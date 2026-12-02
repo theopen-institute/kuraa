@@ -1,14 +1,18 @@
-// Placing ink made on a device by the PDF's own text (docs/decisions/0181-devices.md, step 3), on the owner's
-// field note as Kuraa rendered and sent it, at the four places their ink is (as @kuraa/device-remarkable reads
+// Placing ink made on a device by the PDF's own text (docs/decisions/0181-devices.md, step 3; the component's since
+// 0242, the text read by the PDF format's layout), on the owner's field note as Kuraa rendered and sent it, at the four places their ink is (as @kuraa/device-remarkable reads
 // them from their page: points from the page's top, x from its middle). What the owner said they marked: an
 // underline under "who had been helped before spoke", a circle round "and some".
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lineText, pdfText, placeInk, type PdfPage } from '../src/pdf-text.js';
 import { readable, readableQuote } from '@kuraa/kernel';
+import { pdfFile } from '@kuraa/format-pdf';
+import type { PdfPage } from '@kuraa/run-kit';
+import { lineText, placeInk } from '../src/place.js';
 
-const PDF = new Uint8Array(readFileSync(new URL('./field-note.pdf', import.meta.url)));
-const NOTE = readFileSync(new URL('./field-note.md', import.meta.url), 'utf8');
+const PDF = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
+const NOTE = readFileSync(new URL('./fixtures/field-note.md', import.meta.url), 'utf8');
+/** The PDF's text where it lies, as the host gives it a device: the PDF format's. */
+const pdfText = (pdf: Uint8Array) => pdfFile.layout!(pdf);
 /** The ink's boxes, as the component gives them (229 dpi), with the page's middle added. */
 const at = (page: PdfPage, b: { x: number; y: number; w: number; h: number }) => ({ x0: page.width / 2 + b.x, y0: b.y, x1: page.width / 2 + b.x + b.w, y1: b.y + b.h });
 const UNDERLINE = { x: -178.27, y: 514.29, w: 158.4, h: 3.5 };

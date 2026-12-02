@@ -11,13 +11,13 @@
 // taken back to the source: a passage as the annotations format names one (0082: the quote, 32 characters either
 // side, and where it starts and ends).
 //
-// Placing ink (step 3): by the PDF's own text where it lies (the core's `devices` service reads it): the words it is
-// over (a circle, an underline), else the line beside it (a note in the margin, an arrow), each then placed as a
-// highlight's text is; else it is about the page, and says what it was near. Ink the device keeps relative to typed
-// text (a page added on the tablet) is about the page it is on.
+// Placing ink (step 3): the device's component says what text it is about, by the PDF's own text where it lies
+// (0242: `DeviceInk.about`): the words it is over (a circle, an underline), else the line beside it (a note in the
+// margin, an arrow), each then placed here as a highlight's text is; else it is about the page, and says what it was
+// near. Ink the device keeps relative to typed text (a page added on the tablet) is about the page it is on.
 import search from 'approx-string-match';
 import { readable, readableQuote } from '@kuraa/kernel';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, PdfPage, SentItem } from '@kuraa/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, SentItem } from '@kuraa/run-kit';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */
 export interface Passage { exact: string; prefix: string; suffix: string; start: number; end: number }
@@ -106,8 +106,6 @@ export interface DeviceMarkView {
   passage: Passage | null;
 }
 
-/** The most items' files kept in memory at once (the oldest let go first). */
-const SENT_FILES = 64;
 /** The most items' marks kept in memory at once (the oldest let go first). */
 const MARKED_PAGES = 256;
 /** What each device has sent, listed at most this often (it lists the whole library), unless asked afresh. */
@@ -117,12 +115,12 @@ const SENT_MS = 60_000;
 export const madeFrom = (origin: PdfOrigin, path: string) => origin.path === path || origin.path === '/' || (origin.path.endsWith('/') && path.startsWith(origin.path));
 
 /**
- * What the devices have sent and the marks made on it, read from them and kept in this process's memory: each item's
- * PDF once (what was sent never changes), with where it came from and, when asked, its text; its marks once for each
- * of its versions (marking it makes another), and again once the device says it changed, or when asked afresh.
+ * What the devices have sent and the marks made on it, read from them and kept in this process's memory: what each
+ * has sent, with where each came from (as the device reads it from the file: `SentItem.origin`); each item's marks
+ * once for each of its versions (marking it makes another), and again once the device says it changed, or when asked
+ * afresh.
  */
 export class SentMarks {
-  private readonly files = new Map<string, { origin: Promise<PdfOrigin | null>; text: () => Promise<PdfPage[] | null> }>();
   private readonly pages = new Map<string, Promise<MarkedPage[]>>();
   private readonly listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
 
@@ -132,23 +130,6 @@ export class SentMarks {
   changed(device: string): void {
     this.listed.delete(device);
     for (const key of [...this.pages.keys()]) if (key.startsWith(`${device}\0`)) this.pages.delete(key);
-  }
-
-  file(device: string, connection: DeviceConnection, item: SentItem) {
-    const key = `${device}\0${item.id}`;
-    let f = this.files.get(key);
-    if (!f) {
-      const svc = this.devices();
-      const bytes = connection.send!.file(item).catch(() => null);
-      let text: Promise<PdfPage[] | null> | null = null;
-      f = {
-        origin: bytes.then((b) => (b && svc ? svc.origin(b) : null)),
-        text: () => (text ??= bytes.then((b) => (b && svc ? svc.pdfText(b).catch(() => null) : null))),
-      };
-      this.files.set(key, f);
-      if (this.files.size > SENT_FILES) this.files.delete(this.files.keys().next().value!);
-    }
-    return f;
   }
 
   /** The marks made on an item sent, read from the device once for each of its versions. */
@@ -190,8 +171,7 @@ export class SentMarks {
       if (!connection?.send || !connection.marks) continue;
       try {
         for (const item of await this.sent(device.id, connection, !!o.fresh)) {
-          const file = this.file(device.id, connection, item);
-          const from = await file.origin;
+          const from = item.origin;
           if (!from || from.workspace !== workspace || !madeFrom(from, path)) continue;
           for (const page of await this.marksOf(device.id, connection, item, !!o.fresh)) {
             const common = { device, sent: item.name, page: page.page === null ? null : page.page + 1 };
@@ -203,13 +183,12 @@ export class SentMarks {
                 marks.push({ id, ...common, kind: 'highlight', text: m.text, colour: m.colour, passage });
                 continue;
               }
-              // Ink: by the PDF's text where it lies, on a page of the PDF; about the page otherwise.
+              // Ink: by what the device says it is about, on a page of the PDF; about the page otherwise.
               let placed: DeviceMarkView['placed'] = 'anchored';
               let text: string | null = null;
               let passage: Passage | null = null;
-              const pdf = m.box && page.page !== null ? (await file.text())?.[page.page] : undefined;
-              if (m.box && pdf) {
-                const at = svc.placeInk(pdf, { x0: pdf.width / 2 + m.box.x, y0: m.box.y, x1: pdf.width / 2 + m.box.x + m.box.w, y1: m.box.y + m.box.h });
+              const at = page.page !== null ? m.about : undefined;
+              if (at) {
                 placed = at.how;
                 text = at.text;
                 passage = at.how !== 'near' && at.text ? placeHighlight(source, at.text) : null;

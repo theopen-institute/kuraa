@@ -572,12 +572,28 @@ importers:
 
   packages/device-remarkable:
     dependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@pdf-lib/fontkit':
+        specifier: 1.1.1
+        version: 1.1.1
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       rmapi-js:
         specifier: 14.4.3
         version: 14.4.3
+    devDependencies:
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
 
   packages/devices:
     dependencies:
@@ -906,6 +922,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@pdf-lib/standard-fonts':
+        specifier: 1.0.0
+        version: 1.0.0
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
@@ -1000,12 +1019,6 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
-      '@pdf-lib/fontkit':
-        specifier: 1.1.1
-        version: 1.1.1
-      '@pdf-lib/standard-fonts':
-        specifier: 1.0.0
-        version: 1.0.0
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1039,12 +1052,6 @@ importers:
       lib0:
         specifier: 0.2.120
         version: 0.2.120
-      pdf-lib:
-        specifier: 1.17.1
-        version: 1.17.1
-      pdfjs-dist:
-        specifier: 6.5.438
-        version: 6.5.438
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1082,6 +1089,9 @@ importers:
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
+      '@kuraa/device-remarkable':
+        specifier: workspace:*
+        version: link:../device-remarkable
       '@kuraa/devices':
         specifier: workspace:*
         version: link:../devices
@@ -1145,6 +1155,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       prosemirror-transform:
         specifier: ^1.12.5
         version: 1.12.5

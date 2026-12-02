@@ -207,6 +207,22 @@ export interface ShownType {
    * device, bounded, its answer kept); the client never does, so what it needs is loaded only once it is called.
    */
   text?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownText>;
+  /**
+   * Where the text is on each page of one of its files, where it has pages of text (0242: a PDF's): line by line,
+   * each character where it lies, in points from the page's top left. What places marks made on a printout (ink on
+   * a tablet) by the words under them, and comments drawn beside their passages. Given the file's bytes; reads
+   * nothing else and evaluates nothing in them. Rejects where the file cannot be read, or once `signal` is aborted.
+   * The host runs it; the client never does. @since 1.4 (the format contract)
+   */
+  layout?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownPage[]>;
+}
+
+/** A page of a shown file, as its text lies on it (ShownType.layout), in points. */
+export interface ShownPage {
+  width: number;
+  height: number;
+  /** Top to bottom: each line's top and bottom from the page's top, and its characters left to right. */
+  lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
 }
 
 /** A shown file's text (ShownType.text). */

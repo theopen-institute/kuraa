@@ -107,8 +107,9 @@ for (const pkg of NATIVE) {
   cpSync(addon, join(host, 'native', native, `${pkg}.node`));
 }
 cpSync(web, join(host, 'web'), { recursive: true });
-// The host's own files read at run time (its font for what it draws into PDFs: 0181), beside the bundle.
-cpSync(join(ROOT, 'packages/host/assets'), join(host, 'assets'), { recursive: true });
+// Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
+// draws into PDFs (0181; its own since 0242, the host's before).
+cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(host, 'assets'), { recursive: true });
 // Not pandoc or Typst (and its fonts): the app fetches them when they are first needed (0135).
 // Git's symbolic links (libexec/git-core: 145 of its commands by name, each a link to git, and git-remote-https
 // and the like to git-remote-http) become two-line scripts that run what they pointed at: Tauri's bundler copies a

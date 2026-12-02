@@ -1,5 +1,5 @@
-// A document's comments drawn into the PDF sent to a device (decision 0181, step
-// 4), so the conversation goes on there. The owner chose PDF annotations; their
+// A document's comments drawn into the PDF sent to a reMarkable (decision 0181, step
+// 4; the device's since 0242, the host's before), so the conversation goes on there. The owner chose PDF annotations; their
 // reMarkable draws an annotation's appearance but opens nothing when one is
 // tapped (the spike: a sticky note's icon shown, its text never). So each comment
 // is what can be seen without a tap:
@@ -28,13 +28,13 @@ import {
   setLineWidth, setStrokingRgbColor, showText, stroke,
 } from 'pdf-lib';
 import { readable } from '@kuraa/kernel';
-import { lineText, pdfText, type PdfPage } from './pdf-text.js';
+import type { PdfPage, SentComment } from '@kuraa/run-kit';
+import { lineText } from './place.js';
 
-/** A comment as sent: on a passage (as an annotation names it) or the document, by whom, and its replies. */
-export type { SentComment } from '@kuraa/run-kit';
-import type { SentComment } from '@kuraa/run-kit';
-
-/** The font comments are written in: beside the host's source, or beside its bundle (the desktop app's, the server's). */
+/**
+ * The font comments are written in: beside this package's source, or beside the bundle it is built into (the desktop
+ * app's, the server's: their staging copies this package's assets there).
+ */
 function fontBytes(): Uint8Array {
   for (const rel of ['../assets/fonts/DejaVuSans.ttf', './assets/fonts/DejaVuSans.ttf']) {
     const path = fileURLToPath(new URL(rel, import.meta.url));
@@ -169,7 +169,7 @@ export interface Drawn { pdf: Uint8Array; inMargin: number; atEnd: number }
  * The PDF with its comments drawn in: highlights on their passages, the comments in boxes in the margin beside them,
  * and those with no room or no place on a page of comments at the end.
  */
-export async function withComments(bytes: Uint8Array, comments: SentComment[]): Promise<Drawn> {
+export async function withComments(bytes: Uint8Array, comments: SentComment[], pdfText: (pdf: Uint8Array) => Promise<PdfPage[]>): Promise<Drawn> {
   if (!comments.length) return { pdf: bytes, inMargin: 0, atEnd: 0 };
   const pages = await pdfText(bytes);
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });

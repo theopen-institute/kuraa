@@ -376,7 +376,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 1;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 3;
+export const FORMAT_API_MINOR = 4;
 
 /** A format, as a component gives it. */
 export interface Format {
@@ -408,7 +408,7 @@ export function isFormat(v: unknown): v is Format {
  */
 export type {
   DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
-  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
+  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
 } from '@kuraa/kernel';
 export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
 

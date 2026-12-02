@@ -54,8 +54,16 @@ export interface WebOptions {
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
-/** Requests to the sign-in API, from one address, a minute. */
+/** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
 const TRIES_A_MINUTE = 60;
+/**
+ * What of the sign-in API counts against an address: what guesses (a code typed) or costs (a pairing, or a passkey's
+ * question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
+ * while it waits (its id is not to be guessed), nor what a session asks: two people behind one address, pairing at
+ * once, were both refused, and their codes given up.
+ */
+const counted = (path: string, method: string) =>
+  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -177,7 +185,7 @@ export class Web {
     return direct;
   }
 
-  /** Whether an address has asked too often this minute (the sign-in API, codes looked up). */
+  /** Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up). */
   private tooOften(req: IncomingMessage): boolean {
     const who = this.clientOf(req);
     const now = Date.now();
@@ -221,8 +229,9 @@ export class Web {
     if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
 
     if (path.startsWith('/auth/api/')) {
-      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.api(req, res, path.slice('/auth/api'.length), method, url);
+      const api = path.slice('/auth/api'.length);
+      if (counted(api, method) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+      return this.api(req, res, api, method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
     // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the

@@ -542,6 +542,20 @@ describe('a server’s web side (0170)', () => {
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
 
+  it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {
+    const s = await server();
+    const b = new Browser(s.origin);
+    const pair = await b.call<{ id: string }>('/auth/api/pair', {});
+    // Every second and a half for ten minutes would be 400; two people behind one address, pairing at once, twice that.
+    for (let i = 0; i < 80; i++) expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(200);
+    expect((await b.call('/auth/api/info')).status).toBe(200);
+    // What guesses still is counted: a passkey's question asked too often, from one address, is refused.
+    const asked: number[] = [];
+    for (let i = 0; i < 61; i++) asked.push((await b.call('/auth/api/signin', {})).status);
+    expect(asked.slice(0, 58).every((x) => x === 200)).toBe(true);
+    expect(asked.at(-1)).toBe(429);
+  }, 60_000);
+
   it('starts a seat again only once it has stopped: never a hub closing handed out, nor two on its folder (0174)', async () => {
     const data = tmp('data');
     const seatId = 'cd34ef56ab78cd90';

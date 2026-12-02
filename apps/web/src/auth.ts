@@ -42,7 +42,7 @@ const errorLine = () => el('p', { className: 'error', role: 'alert' });
 async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const res = await fetch(`/auth/api${path}`, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
   const answer = (await res.json().catch(() => ({}))) as T & { error?: string; confirm?: boolean };
-  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}`), { confirm: answer.confirm === true });
+  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}`), { confirm: answer.confirm === true, status: res.status });
   return answer;
 }
 
@@ -164,14 +164,22 @@ function pair(): void {
       err,
       button('Back', start, { link: true }),
     );
+    // Asked after every second and a half; less often while the server says too often, or cannot be reached, rather
+    // than the code given up.
+    let wait = 1500;
     for (;;) {
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, wait));
       if (!document.body.contains(err)) return;
-      const s = await call<Approval>(`/pair/${id}`).catch((e: Error) => {
-        err.textContent = e.message;
-        return null;
-      });
-      if (!s) return;
+      const s = await call<Approval>(`/pair/${id}`).catch((e: Error & { status?: number }) => (e.status === undefined || e.status === 429 ? 'again' as const : e));
+      if (s === 'again') {
+        wait = Math.min(wait * 2, 30_000);
+        continue;
+      }
+      if (s instanceof Error) {
+        err.textContent = s.message;
+        return;
+      }
+      wait = 1500;
       if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
       const given = await keysGiven(s, present, box);
       // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.

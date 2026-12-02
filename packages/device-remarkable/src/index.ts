@@ -28,7 +28,7 @@ import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
 
-export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
+export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 export { drawable, withComments } from './comments.js';

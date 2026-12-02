@@ -9,7 +9,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { pdfTextOf, type PdfTextItem } from '@kuraa/feature-ui';
 import type { ShownPage, ShownText } from '@kuraa/kernel';
-import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { Encodings, Font, FontNames } from '@pdf-lib/standard-fonts';
 
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker ??= pdfjsWorker;
@@ -18,10 +18,20 @@ const stopped = (signal?: AbortSignal) => {
   if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error('Stopped');
 };
 
-/** Each page of a PDF read with pdf.js, as `each` reads it, in order. Rejects where pdf.js cannot read it, or once `signal` is aborted. */
-async function eachPage<T>(bytes: Uint8Array, o: { signal?: AbortSignal } | undefined, each: (page: PDFPageProxy) => Promise<T>): Promise<T[]> {
+/**
+ * Each page of a PDF read with pdf.js, as `each` reads it, in order. Rejects where pdf.js cannot read it, or once
+ * `signal` is aborted. `fonts`: pdf.js's fonts given with their measures (ascent, descent, name), for glyphs.ts.
+ * `withDoc`: told the document before its pages are read (its page labels).
+ */
+export async function eachPage<T>(
+  bytes: Uint8Array,
+  o: { signal?: AbortSignal } | undefined,
+  each: (page: PDFPageProxy, n: number) => Promise<T>,
+  more: { fonts?: boolean; withDoc?: (doc: PDFDocumentProxy) => Promise<void> } = {},
+): Promise<T[]> {
   stopped(o?.signal);
   const task = getDocument({
+    fontExtraProperties: !!more.fonts,
     // A copy, and a plain Uint8Array (pdf.js refuses a Node Buffer), which pdf.js may take over.
     data: new Uint8Array(bytes),
     useSystemFonts: false,
@@ -37,11 +47,12 @@ async function eachPage<T>(bytes: Uint8Array, o: { signal?: AbortSignal } | unde
   o?.signal?.addEventListener('abort', abort, { once: true });
   try {
     const doc = await task.promise;
+    await more.withDoc?.(doc);
     const out: T[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       stopped(o?.signal);
       const page = await doc.getPage(n);
-      out.push(await each(page));
+      out.push(await each(page, n));
       page.cleanup();
     }
     stopped(o?.signal);

@@ -20,7 +20,10 @@ import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
 import type { DeviceHighlight, DeviceInk, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
 import { placeInk } from './place.js';
-import { DPI, inkMarks, strokesOf } from './ink.js';
+import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
+
+/** A box on a page, in points: `x` from its middle, `y` from its top. */
+type Rect = { x: number; y: number; w: number; h: number };
 import { notebookBlocks } from './notebook.js';
 
 /** rmapi-js's client (its class is not exported by name). */
@@ -51,15 +54,17 @@ export class TimedOut extends Error {}
 
 /**
  * Highlight fragments joined into passages: a fragment that starts where the one before it ends (give or take the
- * space between lines), in the same colour, goes on it. In the page's order where they say where they start.
+ * space between lines), in the same colour, goes on it. In the page's order where they say where they start. A
+ * passage keeps every fragment's boxes (`rects`), where they have them.
  */
-export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number }>(fragments: T[]): T[] {
+export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number; rects?: unknown[] }>(fragments: T[]): T[] {
   const placed = fragments.every((f) => f.start !== undefined) ? [...fragments].sort((a, b) => a.start! - b.start!) : fragments;
   const out: T[] = [];
   for (const f of placed) {
     const last = out[out.length - 1];
     if (last && last.colour === f.colour && last.start !== undefined && f.start !== undefined && f.start >= last.start + last.length - 1 && f.start <= last.start + last.length + 3) {
-      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start };
+      const rects = last.rects && f.rects ? { rects: [...last.rects, ...f.rects] } : {};
+      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start, ...rects };
     } else out.push({ ...f });
   }
   return out;
@@ -243,14 +248,21 @@ export class KuraaFolder {
       if (p.deleted?.value) continue;
       const page = pages.get(p.id);
       if (!page || page.version !== 6) continue;
-      const fragments: { id: string; text: string; colour: string; start?: number; length: number }[] = [];
+      const fragments: { id: string; text: string; colour: string; start?: number; length: number; rects: Rect[] }[] = [];
+      // A fragment's boxes are in the page's units, as ink's points are: in points, `x` from the page's middle (0251).
+      const k = this.dpi / 72;
+      const r3 = (n: number) => Math.round(n * 1000) / 1000;
       for (const b of page.blocks) {
         if (b.type !== 'sceneGlyphItem' || !b.item.value || b.item.deletedLength) continue;
         const g = b.item.value;
         if (!g.text.trim()) continue;
-        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length });
+        const rects = (g.rectangles ?? []).map((r) => ({ x: r3(r.x / k), y: r3(r.y / k), w: r3(r.w / k), h: r3(r.h / k) }));
+        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length, rects });
       }
-      const highlights = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      const highlights = joined(fragments).map((f): DeviceHighlight => ({
+        kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, hex: hexOf(f.colour),
+        ...(f.start !== undefined ? { start: f.start } : {}), ...(f.rects.length ? { rects: f.rects } : {}),
+      }));
       const marks: (DeviceHighlight | DeviceInk)[] = [...highlights, ...inkMarks(p.id, strokesOf(page.blocks), this.dpi)];
       if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
     }

@@ -377,8 +377,8 @@ export interface PassageMark {
  * `@since 1.n` were added in 1.x and are all there in 2.0; what is added now says `@since 2.n`.
  */
 export const FORMAT_API_VERSION = 2;
-/** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 0;
+/** The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251). */
+export const FORMAT_API_MINOR = 1;
 
 /** A format, as a component gives it. */
 export interface Format {

@@ -5,8 +5,8 @@
 > [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md) (reMarkable) as they are, each given a
 > little more.
 
-**Status: proposed.** Nothing built but a spike, run against the owner's library and tablet
-(`spikes/zotero-remarkable`; see *The spike, as run*). A PDF from Zotero is sent clean to the tablet, and what is
+**Status: going ahead; step 1 built** (the contracts and the components: see *Step 1, as built*), after a spike run
+against the owner's library and tablet (`spikes/zotero-remarkable`; see *The spike, as run*). A PDF from Zotero is sent clean to the tablet, and what is
 marked on it there (highlights, handwriting) is written to Zotero, by Kuraa, as Zotero's own annotations on that
 PDF. One way: from the tablet to Zotero.
 
@@ -222,6 +222,43 @@ each reader).
 4. **Ink.**
 5. **Tried on real papers** from the owner's library before it is called done: other fonts (one whose descriptor
    gives no cap height), landscape and rotated pages, pages cropped or zoomed on the tablet.
+
+## Step 1, as built
+
+The owner: *"go ahead with step 1"*. Nothing yet keeps a link or is seen: what step 2 builds on, each part tested
+against the field note as the owner's tablet left it.
+
+- **A PDF's glyphs** (`@kuraa/format-pdf`, `glyphs.ts`; the format contract 2.1, `ShownType.glyphs` and
+  `ShownGlyphPage` in `@kuraa/kernel`): every glyph each page draws, from the page's own drawing (pdf.js's operator
+  list, the text state kept as the PDF's text operators set it, advancing as pdf.js's canvas does), with its font's
+  ascent, descent and cap height, the page's box in its own space and its label. The cap height is read from the
+  font's descriptor with pdf-lib, which the format now uses as the host does: pdf.js reads it but does not give it
+  out of its worker. `layout` stays as it was, for placing ink by the words near it. Tested: the glyphs of
+  *described the same sequence:* span 308.582 to 442.136, and their descent and cap height 367.014 and 376.958, the
+  very edges of the highlight the owner made in Zotero; a ligature one glyph (Libertinus has fi, fl, ff, ffi, ffl and
+  ft); a font with no descriptor, its ascent and no cap height.
+- **The device's marks where they lie** (`@kuraa/device-remarkable`; the run contract 2.1): a highlight keeps each
+  fragment's box (`DeviceHighlight.rects`, in points from the page's top middle, as ink's `box`; a passage over
+  lines keeps every line's) and its colour as shown (`hex`); ink gives its strokes (`DeviceInk.strokes`: points,
+  pen width in points, colour), where it is placed at all. Its id was already by its first stroke, as 0251 asks.
+- **The conversions** (`@kuraa/host`, `pdf-marks.ts`): `highlightAsDrawn` and `inkAsDrawn`, a device's mark and a
+  page's glyphs into an annotation to write (`PdfAnnotationWrite`), in the file's own space, as above. Tested with the
+  field note's marks as the reMarkable component reads them (`test/fixtures/field-note-marks.json`, its first
+  page's) on its PDF: the highlight on *described the same sequence:* comes to Zotero's own rectangle and sort index
+  (offset 946, top 415); a passage over two lines two rectangles, its text the PDF's; *I never trusted the council*
+  starts at its first word, not at the quotation mark the tablet's box takes in; the tablet's boxes as they are where
+  the words are not on the page; the underline under its line, the margin note right of the text.
+- **Zotero's annotations** (`@kuraa/references-zotero`, `annotations.ts`; the run contract 2.1's optional calls on a
+  reference library): `fileByHash` (the copy keeps attachments' MD5, its format 5, attachments fetched again once),
+  `annotations`, `writeAnnotations` (new ones with the key made from their mark and version 0, in batches with a write
+  token; one there already `exists`; a change only at its version, `changed` or `gone` otherwise, never a comment or
+  tags; a highlight's colour the nearest of Zotero's eight, ink's as drawn), `deleteAnnotation` at a version, and
+  `deleted` since a version. The API client sends a DELETE, takes 404 as an annotation gone where asked, and sends a
+  write with a token again, as it was, when a gateway answers 502 or 504. Tested against `fake-zotero.ts`, which now
+  does what the spike saw Zotero do.
+- **A PDF's MD5 on the tablet** is the core's to work out (step 2), from the file the device already gives
+  (`DeviceSend.file`): nothing is added to the contract for it. Finding a PDF anywhere on the tablet, for adopting,
+  is step 3's.
 
 ## Not decided
 

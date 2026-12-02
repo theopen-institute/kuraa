@@ -6,8 +6,10 @@
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
 
-**Status: proposed.** Nothing built but a spike, run against the owner's tablet (`spikes/remarkable/write.ts`; see
-*The spike, as run*).
+**Status: decided; step 2 built.** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
+*The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the
+device but only the pages edited; ink edited in the Devices view; a linked notebook's typed text both ways, its
+handwriting read only there; highlights on PDFs alone): *"they stand, start step 2"*.
 
 The owner, asked what would make a reMarkable's documents editable from Kuraa:
 
@@ -147,9 +149,26 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
 ## The build order
 
 1. *Done.* The spike.
-2. **The page drawn as it is**, in the Devices view: `pages.read`, the component's reading of a page whole (its
+2. *Built.* **The page drawn as it is**, in the Devices view: `pages.read`, the component's reading of a page whole (its
    groups placed by their anchors, its highlights, its template), the view drawing it over the PDF (the shared PDF view
-   given a layer above each page) or the template. Nothing written yet. Tests on the recorded pages.
+   given a layer above each page) or the template. Nothing written yet. Tests on the recorded pages. As built:
+   - **The component** (`pages.ts`): each page's strokes (pen, colour, width, points), highlights (words, a rectangle
+     a line), and typed text (its block, its paragraphs in their styles, read by the same `typedText` bringing a
+     notebook in reads); a group anchored to the text says which character by its paragraph and offset, so the view,
+     which lays the text out, hangs it there. An eraser's strokes are not drawn; a page with no file is blank. A
+     highlight's colour is its colour code's: the Paper Pro writes its packed colour as opaque black whatever the
+     colour (the owner's yellow and green highlights all `ff000000`), so a packed colour is taken only where it is not
+     black. Step 4 writes a highlight's code, and its packed colour as the tablet does.
+   - **The contract**: run contract 2.1, `DeviceConnection.pages.read` and its `DrawnDocument`. The Devices feature's
+     `GET pages`; the client's `devices.pages`, null where the device cannot say (its document shown as before).
+   - **The view** (`PageInk.vue`): a page drawn in its own units, scaled to the width it has: a notebook's page on its
+     template (dots, lines or squares, small, medium or large, roughly), or a layer over a PDF's page (`PdfView`'s new
+     `overlay`: something of the caller's over each page as it is drawn, under its text, so the text is still
+     selected). The typed text is laid out here, so a group's height is the top of its character's line as laid out
+     here; the tablet's line heights are not known exactly (rmc's, an established reader of the format, are used), to
+     be set by eye against the tablet.
+   - **Not yet**: a PDF's pages added on the tablet (said, not shown); a page's template as the tablet draws it (its
+     own images); each point's own width (a stroke is as wide as its points on average, as 0181's drawings are).
 3. **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes, the setting, the promise's new words,
    the pen, eraser and their sizes, undo of the last edit, the page kept before each write. Tests against the stand-in
    for the cloud, the edits read back by the component's own reading; then tried on the tablet.

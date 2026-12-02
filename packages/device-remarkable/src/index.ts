@@ -97,7 +97,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
     },
-    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in.',
+    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
 
     async pair(secret: string, _ctx: DeviceContext) {
       const code = secret.trim().toLowerCase();
@@ -198,13 +198,23 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             }
           },
         },
-        // Notebooks put in the Kuraa folder (only there: what pairing said Kuraa reads), each as a document.
+        // Notebooks put in the Kuraa folder, listed; one anywhere in the library found when asked (0233: browsed, then
+        // brought in or linked); each as a document.
         captures: {
           async list() {
             try {
               return (await (await folder()).documents()).filter((d) => d.format === 'notebook').map(({ format: _f, ...d }) => d);
             } catch (e) {
               throw inWords(e, 'when listing the notebooks in the Kuraa folder');
+            } finally {
+              void keep();
+            }
+          },
+          async find(id) {
+            try {
+              return await (await folder()).findNotebook(id);
+            } catch (e) {
+              throw inWords(e, 'when looking for a notebook in your library');
             } finally {
               void keep();
             }

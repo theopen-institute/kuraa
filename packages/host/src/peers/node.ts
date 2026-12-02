@@ -26,7 +26,9 @@ import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
-import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
+import { Identity, MAX_PROOF, type Member, type WorkspaceIdentity } from './identity.js';
+import { TOPIC_WEEK, belongs, belongsFor, lanKeyFor, topicsFor } from './topics.js';
+import { checkLink, decodeLink, linkProofFor, linkProven, withoutSecret } from './invite.js';
 import { joinLan } from './lan.js';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { Socket } from 'node:net';
@@ -35,8 +37,10 @@ import { createHmac } from 'node:crypto';
 import { addressGroup, dialTcp, listenTcp, parseAddress } from './tcp.js';
 import { recordKey, revokeKeyMessage, shortKey, type MemberRecord } from './records.js';
 import { outputRefs, outputsRefspec } from './outputs.js';
-import { EventEmitter } from 'node:events';
-import { compareVersions, isVersion } from '../selfupdate.js';
+import { isVersion } from '../selfupdate.js';
+import { heardNewerProtocol, heardRelease, kuraaVersion } from './versions.js';
+// Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
+export { kuraaVersion, setKuraaVersion, versionNews } from './versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame, type TunnelAsk } from './link.js';
 
 export interface NodeOptions {
@@ -174,38 +178,12 @@ const LAN_FALLBACK_MS = 5_000;
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
 
-/**
- * News for whoever runs this process (the desktop app updates itself on it):
- * 'newer', when a device of a workspace speaks a newer protocol than this one
- * (PROTOCOL), so this kuraa is out of date.
- */
-export const versionNews = new EventEmitter();
-
-/** The version of kuraa this process runs, as released (setKuraaVersion); null: not a release (pnpm dev, tests). */
-let ownVersion: string | null = null;
-/** The release this process runs (setKuraaVersion), or null: shown beside the other devices' (0155). */
-export const kuraaVersion = (): string | null => ownVersion;
-
-/**
- * Say which version of kuraa this is (the desktop app's, a release's: 0099), in
- * hellos: a device that runs an older one then knows a newer one is out. Not a
- * version (`dev`), said not.
- */
-export function setKuraaVersion(version: string | null): void {
-  ownVersion = version && isVersion(version) ? version : null;
-}
-
 /** A device not seen for this long is away: dialled every AWAY_DIAL_MS at most (lookup). */
 const DAY_MS = 24 * 3600_000;
 const AWAY_DIAL_MS = 6 * 3600_000;
 
 /** How many of a computer's other workspaces it says it is in, at most (0053, 0099: a server holds many). */
 const MAX_ALSO = 1024;
-
-/** When a newer release, or protocol, was last told of (versionNews): once an hour at most, whatever devices say. */
-let releaseToldAt = 0;
-let protocolToldAt = 0;
-const NEWS_MS = 3600_000;
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
 export function digestOf(records: MemberRecord[]): string {
@@ -1013,7 +991,7 @@ export class PeerNode {
 
   /**
    * What an invite link made here says about reaching the workspace, besides
-   * the DHT (identity.ts, hints): relays named (here or by members), and servers
+   * the DHT (invite.ts, hints): relays named (here or by members), and servers
    * that take TCP, this one's or members', as `key@host:port`. A device joining
    * from a network the DHT cannot cross, or both ends on hard networks, gets in
    * through them.
@@ -1517,11 +1495,12 @@ export class PeerNode {
     // device's key (on the local network, from the DHT, a member once) can connect, and this hello goes before
     // anything is heard. A device joining says it, asking to be let in.
     const told = paired || link.belongs || !!this.o.joining;
+    const version = kuraaVersion();
     return {
       type: 'hello',
       protocol: PROTOCOL,
       minProtocol: MIN_PROTOCOL,
-      ...(ownVersion && told ? { version: ownVersion } : {}),
+      ...(version && told ? { version } : {}),
       workspace: this.ws.id,
       forkedFrom: this.ws.forkedFrom,
       ...(told ? { name: this.name } : {}),
@@ -1771,10 +1750,7 @@ export class PeerNode {
       if (typeof h.version === 'string' && isVersion(h.version)) this.releases.set(link.key, h.version);
       else this.releases.delete(link.key);
     }
-    if (inWorkspace && ownVersion && typeof h.version === 'string' && isVersion(h.version) && compareVersions(h.version, ownVersion) > 0 && Date.now() - releaseToldAt > NEWS_MS) {
-      releaseToldAt = Date.now();
-      versionNews.emit('release', h.version);
-    }
+    if (inWorkspace) heardRelease(h.version);
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
@@ -1786,11 +1762,7 @@ export class PeerNode {
       // The oldest forgotten: any device can say hello.
       if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);
       if (known !== theirs) this.o.log(`peers: ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
-      if (theirs > PROTOCOL && inWorkspace && Date.now() - protocolToldAt > NEWS_MS) {
-        protocolToldAt = Date.now();
-        // With the protocol it speaks and the workspace it is in (0121: a server switches only where its devices do).
-        versionNews.emit('newer', theirs, this.ws.id);
-      }
+      if (theirs > PROTOCOL && inWorkspace) heardNewerProtocol(theirs, this.ws.id);
       link.send({ type: 'bye', reason: theirs > PROTOCOL ? 'this device runs an older kuraa: update it to sync' : 'the other device runs an older kuraa: update that one to sync' });
       this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);

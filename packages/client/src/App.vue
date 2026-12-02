@@ -6,20 +6,21 @@ import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, on
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { isShownType, TypeRegistry, workspacePath, type FormatType, type ShownType } from '@kuraa/kernel';
-import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
+import { workspacePath, type ShownType } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
-import { loadEditorsOff, saveEditorsOff } from './editor-choices.js';
+import { saveEditorsOff } from './editor-choices.js';
+import { useFormats } from './formats.js';
+import { useDocumentNotices, useNotices } from './notices.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
@@ -74,36 +75,21 @@ const LAYOUT_KEY = 'kuraa:layout';
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
-/**
- * Formats from components' client halves (0196, step 7), as the page loads them (the feature host): after the app's
- * own, whose types, editors and views come first where both have an id.
- */
-const componentFormats = shallowRef<Format[]>([]);
-const allTypes = computed<FormatType[]>(() => {
-  const own = new Set(props.types.map((t) => t.id));
-  return [...props.types, ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
-});
-const allEditors = computed<Record<string, FormatEditor>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))), ...props.editors }));
-const allViews = computed<Record<string, FormatView>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.view ? [[f.type.id, f.view]] : []))), ...props.views }));
-const registry = computed(() => {
-  const r = new TypeRegistry();
-  for (const t of allTypes.value) if (!isShownType(t)) r.register(t);
-  return markRaw(r);
-});
-/** The shown types (0198: a PDF) that are on at the host and that this client has a view for. */
-const shownTypes = computed(() => {
-  const on = workspace.value?.types.map((t) => t.id);
-  return allTypes.value.filter((t): t is ShownType => isShownType(t) && !!allViews.value[t.id] && (!on || on.includes(t.id)));
+// The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
+// turned off, and a file's type by them (formats.ts).
+const { componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+  types: () => props.types,
+  editors: () => props.editors,
+  views: () => props.views,
+  workspace: () => workspace.value,
+  fileAt: (p) => fileAt(p),
+  isDraft: (p) => drafts.value.has(p),
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 const editingSettings = ref(!isComplete(settings.value));
-/** What went wrong last (an Error from the host, or a message), shown in plain words (ErrorBanner). */
-const error = shallowRef<unknown>(null);
-const notice = shallowRef<Notice | null>(null);
-const fail = (e: unknown) => {
-  error.value = e;
-};
+// What went wrong last, and a note (notices.ts).
+const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
 const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub } = useWorkspaces({
@@ -234,8 +220,8 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
-  notify: (text, kind = 'info') => (notice.value = { kind, text }),
-  ui: { askText, askConfirm, notify: (text, kind = 'info') => (notice.value = { kind, text }) },
+  notify,
+  ui: { askText, askConfirm, notify },
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
   commandList: () => commandList(),
   openMatch: (p, target) => void openMatch(p, target),
@@ -265,7 +251,7 @@ const fh = useFeatureHost({
   mountTextEditor: (element, o) => {
     const t = registry.value.get(o.type);
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
-    return mountText(element, t, editorFor(t.id), o, { notify: (text, kind = 'info') => (notice.value = { kind, text }), spelling: props.shell.spelling });
+    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.spelling });
   },
   documentShown: () => !!(path.value && type.value && !viewing.value),
   // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
@@ -325,13 +311,20 @@ function onPageAloneKey(e: KeyboardEvent) {
   e.stopPropagation();
   fh.setPageAlone(false);
 }
+// Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
+// to its starting page): once everything on the page has had the key.
+function onBackspace(e: KeyboardEvent) {
+  if (backspaceGoesBack(e)) e.preventDefault();
+}
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreen);
   window.addEventListener('keydown', onPageAloneKey, true);
+  window.addEventListener('keydown', onBackspace);
 });
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreen);
   window.removeEventListener('keydown', onPageAloneKey, true);
+  window.removeEventListener('keydown', onBackspace);
 });
 watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
@@ -400,7 +393,7 @@ const views = fh.views;
 const navEvents = navigationEvents();
 const prefetcher = new Prefetcher();
 onBeforeUnmount(() => prefetcher.stop());
-/** The core's own menus, opened for navigation: the workspaces'. */
+/** The core's own menus, opened for navigation: the workspaces', a layout's own (0232). */
 const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(null);
 /** Files…: the plain list of the workspace's files (the menu at the upper left). */
 const listingFiles = ref(false);
@@ -480,6 +473,11 @@ const navApp: NavigationApp = {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
+  },
+  // A menu of the layout's own (0232: the sidebar's views, under the name of the one shown).
+  menu: (at, items) => {
+    const box = at.getBoundingClientRect();
+    coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
   },
   settings: () => openSettings(ready.value ? 'workspace' : 'you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
@@ -695,8 +693,8 @@ async function loadAccess(group: string) {
   }
 }
 const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none. */
-const outsideLinks = ref(new Map<string, OutsideLinkView | null>());
+/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none; replaced whole as one changes. */
+const outsideLinks = shallowRef(new Map<string, OutsideLinkView | null>());
 const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
 async function loadOutsideLink(p: string) {
   const asked = api.value;
@@ -716,11 +714,10 @@ const loadAllLinks = () => {
   }
 };
 const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
-/** What the banner above a linked document asks: kept in step now, here instead, or unlinked; the link asked again after. */
-async function linkAct(p: string, what: 'sync' | 'take-over' | 'unlink') {
+/** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
+async function linkAct(p: string, what: 'take-over' | 'unlink') {
   try {
-    if (what === 'sync') await api.value.syncOutsideLinks();
-    else if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
+    if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
     else await api.value.unlinkOutside(p, person());
   } finally {
     await loadOutsideLink(p);
@@ -998,17 +995,12 @@ async function moveOutOfCloud(id: string) {
   }
 }
 
-// Each format's editor module, unless this person turned it off (Components).
-const editorsOff = ref(loadEditorsOff());
-const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : allEditors.value[typeId]);
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
 const header = computed(() => {
   const spec = type.value ? editorFor(type.value.id)?.header : undefined;
   const e = editor.value;
   return spec && e?.view ? { view: e.view, spec, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
 });
-/** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
-const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOff.value.includes(id))));
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 function setEditorsOff(ids: string[]) {
@@ -1158,11 +1150,6 @@ watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?
     p.viewing = null;
     p.showSource = false;
   }
-});
-// A note about the document being left goes with it; one about anything else (an update ready
-// to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
-watch(path, () => {
-  if (notice.value?.document) notice.value = null;
 });
 
 /**
@@ -1949,18 +1936,6 @@ function shownMountOf(p: string, t: ShownType, tab: string | null) {
   }
   return m;
 }
-/** A file's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
-const typeAt = (p: string | null) => {
-  const id = fileAt(p)?.type ?? (p && drafts.value.has(p) ? hostRegistry.value.resolve(p)?.id ?? null : null);
-  return id ? registry.value.get(id) : undefined;
-};
-/** Whether a file's type here is not the host's (another version): it is not opened. */
-const mismatchAt = (p: string | null) => {
-  const t = typeAt(p);
-  const h = t ? workspace.value?.types.find((x) => x.id === t.id) : undefined;
-  return !!t && !!h && h.version !== t.version;
-};
-
 /** What the open file is called: its title, or its filename. */
 const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 
@@ -1971,35 +1946,8 @@ watchEffect(() => {
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));
-// The types the host has on: offered for new files. (Files report their own type.)
-const hostRegistry = computed(() => {
-  const on = workspace.value?.types.map((t) => t.id);
-  if (!on) return registry.value;
-  const r = new TypeRegistry();
-  for (const t of registry.value.all()) if (on.includes(t.id)) r.register(t);
-  return markRaw(r);
-});
-// One note is shown at a time: the app's or the open document's own (an outside edit merged, saving
-// going again), whichever was said last. A note kept from before this document was opened (0136)
-// is thus not in the way of what the document says, and is shown again once that fades.
-const documentNoticeGone = shallowRef<Notice | null>(null);
-const documentNotice = computed(() => {
-  const n = status.value?.notice ?? null;
-  return n && n !== documentNoticeGone.value ? n : null;
-});
-const documentSaidLast = ref(false);
-watch(notice, (n) => {
-  if (n) documentSaidLast.value = false;
-});
-watch(() => status.value?.notice, (n) => {
-  if (n) documentSaidLast.value = true;
-});
-const shownNotice = computed(() => (documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
-/** A note dismissed, or faded: the app's is let go of; the document's is not shown again. */
-function dismissNotice(n: Notice) {
-  if (n === notice.value) notice.value = null;
-  else documentNoticeGone.value = n;
-}
+// The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
+const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openDocument = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
@@ -2487,7 +2435,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 >⋯</button>
                 <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
                   <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
-                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" />
+                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" :show="(at, how) => showPage(at.feature, at.page, at.arg, { in: how })" />
                   <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
                   <div v-if="v.active && !v.pane.showSource && (fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
                     <span>{{ S.menu.conflicts(fileAt(v.path)!.conflicts!) }}</span>

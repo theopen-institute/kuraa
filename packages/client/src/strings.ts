@@ -234,7 +234,6 @@ export const S = {
     /** The latest version in the history, this session. */
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
-    workspaceDetails: (branch: string, head: string | null) => `Branch ${branch}${head ? `, version ${head}` : ''}`,
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
@@ -243,7 +242,9 @@ export const S = {
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
-    leaveOwner: 'As its owner, give the role to someone else first (in their view, under People).',
+    /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
+    leaveOwner: 'Make someone else the owner first',
+    leaveOwnerTitle: 'You are the owner: to leave, first make someone else the owner (open them under People)',
     leave: 'Leave',
     leaveAsk: (name: string) => `Leave ${quote(name)}? You are taken out of the workspace: your computers stop syncing with everyone here, and everyone is told. You keep your copy of everything up to now, and someone in it can invite you back.`,
     help: 'Markdown and shortcuts',
@@ -648,18 +649,27 @@ export const S = {
     dismiss: 'OK',
   },
 
-  // A document linked to something outside the workspace (0191): the banner above it.
+  // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
+  // said on hovering.
   outsideLink: {
-    to: (what: 'note' | 'notebook', source: string, name: string | null) =>
-      what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,
-    both: (source: string) => `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`,
-    from: (source: string) => `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`,
-    byYou: 'You linked it.',
-    by: (name: string) => `${name} linked it.`,
-    inStep: (date: string) => `In step, ${date}.`,
-    waiting: 'Not kept in step yet.',
-    sync: 'Sync now',
-    syncing: 'Syncing…',
+    to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),
+    about: (what: 'note' | 'notebook', source: string, name: string | null, both: boolean) => {
+      const which = what === 'note' ? `A note in ${source}${name ? ` (${name})` : ''}` : `${name ? `The notebook ${name}` : 'A notebook'} on your ${source}`;
+      const way = both
+        ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
+        : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
+      return `${which}. ${way}`;
+    },
+    readOnly: 'Read only',
+    by: (name: string) => `Linked by ${name}`,
+    show: 'Show it',
+    inStep: (at: string) => {
+      const d = new Date(at);
+      const today = d.toDateString() === new Date().toDateString();
+      return `In step ${today ? d.toLocaleTimeString([], { timeStyle: 'short' }) : d.toLocaleDateString([], { dateStyle: 'medium' })}`;
+    },
+    inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
+    waiting: 'Not in step yet',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
@@ -1194,7 +1204,7 @@ export const S = {
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Kept in the workspace.`,
+    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to everyone using this host, in every workspace on it.',
     hostElsewhere: 'Applies to everyone using this host. Only whoever runs it can change it.',
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */

@@ -227,8 +227,10 @@ export const OLDER_EDITOR = 'a note written by an older editor of Zotero’s';
 /** What the note holds that a document cannot hold the same, found before it is read. */
 function lostIn(root: Element, version: number | null, keyOf: (uri: string) => string | null): string[] {
   const lost = new Set<string>();
-  if (version === null) lost.add(OLDER_EDITOR);
-  else if (!NOTE_VERSIONS.includes(version as 8)) lost.add(`a note saved by a version of Zotero’s editor this does not know (${version})`);
+  // An empty note (one just started, 0239, or emptied: its HTML nothing at all) has no form of its own to lose.
+  if (version === null) {
+    if ((root.innerHTML ?? '').trim()) lost.add(OLDER_EDITOR);
+  } else if (!NOTE_VERSIONS.includes(version as 8)) lost.add(`a note saved by a version of Zotero’s editor this does not know (${version})`);
   for (const el of root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre')) {
     const s = styleOf(el);
     if (s['text-align'] || s['padding-left'] || s['margin-left'] || el.hasAttribute('data-indent')) lost.add('aligned or indented paragraphs');

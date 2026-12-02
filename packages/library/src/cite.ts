@@ -1,6 +1,6 @@
 // Citing from a reference library into a CSL JSON bibliography (0177; moved from the host's core into the Library,
 // 0196 step 10): an item's entry and the key it is cited by, written so that two people citing different works merge.
-import { slugify } from '@kuraa/kernel';
+import { isFormerLibraryChoice, slugify, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { CslItem, ReferenceItem } from '@kuraa/run-kit';
 
 /** What a style can use is written; these are not (they are read by everyone in the workspace, and cite nothing). */
@@ -51,6 +51,8 @@ export function citedEntry(item: ReferenceItem, source: string, key: string): Cs
 /** The entries of a CSL JSON bibliography's text (none for no file); throws, in words, for one that is not. */
 export function readEntries(text: string | null, file: string): CslItem[] {
   if (text === null || !text.trim()) return [];
+  // What the workspace's bibliography's path held before it was one: none yet, replaced as it is written.
+  if (file === WORKSPACE_BIBLIOGRAPHY && isFormerLibraryChoice(text)) return [];
   let v: unknown;
   try {
     v = JSON.parse(text);

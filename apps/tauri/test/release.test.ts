@@ -1,17 +1,21 @@
 // pnpm release <version> (scripts/release.mjs), run on a copy in a repository
-// made for the test, whose origin is a folder beside it: it makes nothing while
-// origin's main has moved on, and says how to take back what a refused push
-// leaves (0136).
-import { execFileSync, spawnSync } from 'node:child_process';
+// made for the test, whose origin is a folder beside it. It releases a commit
+// of origin's main and nothing merged after it: the release commit and its tag
+// pushed alone, then merged into main here (0228); it makes nothing when origin
+// has the tag, and says how to take back what a refused push leaves (0136).
+import { execFile, execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
-// Never the settings or hooks of whoever runs the tests.
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Re Lease', GIT_AUTHOR_EMAIL: 're@example.org', GIT_COMMITTER_NAME: 'Re Lease', GIT_COMMITTER_EMAIL: 're@example.org' };
+// Never the settings or hooks of whoever runs the tests, nor a repository it was started in.
+const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Re Lease', GIT_AUTHOR_EMAIL: 're@example.org', GIT_COMMITTER_NAME: 'Re Lease', GIT_COMMITTER_EMAIL: 're@example.org' };
+for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: ENV, stdio: 'pipe' }).trim();
 
 /** A checkout at version 0.1.0 with the release script in it, and its origin; `other`: a second checkout of the same origin. */
@@ -32,71 +36,183 @@ function repository(): { dir: string; origin: string; other: string } {
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'Initial');
   git(dir, 'remote', 'add', 'origin', origin);
-  git(dir, 'push', '-q', 'origin', 'main');
+  git(dir, 'push', '-q', '-u', 'origin', 'main');
   git(base, 'clone', '-q', origin, other);
   return { dir, origin, other };
 }
-const release = (dir: string, ...args: string[]) => {
-  const r = spawnSync(execPath, [join(dir, 'scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' });
-  return { status: r.status, said: r.stdout + r.stderr };
-};
+/** A commit in dir adding name, pushed to origin's main if push. */
+function commit(dir: string, name: string, push = false): string {
+  writeFileSync(join(dir, `${name}.md`), `${name}.\n`);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', name);
+  if (push) git(dir, 'push', '-q', 'origin', 'HEAD:main');
+  return git(dir, 'rev-parse', 'HEAD');
+}
+// Run as a child, not blocking this process: the GitHub the last test makes up answers from here.
+const release = (dir: string, ...args: string[]) =>
+  new Promise<{ status: number; said: string }>((done) => {
+    const child = execFile(execPath, [join(dir, 'scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
+      done({ status: child.exitCode ?? 1, said: stdout + stderr }));
+  });
 const version = (dir: string, at = 'HEAD') => (JSON.parse(git(dir, 'show', `${at}:apps/tauri/package.json`)) as { version: string }).version;
 
 describe('pnpm release', () => {
-  it('commits, tags and pushes both to origin', () => {
+  it('pushes the release commit and its tag alone, then merges it into main here', async () => {
     const { dir, origin } = repository();
-    expect(release(dir, '0.2.0', '--dry-run')).toMatchObject({ status: 0 });
-    expect(version(dir)).toBe('0.1.0');
-    const r = release(dir, '0.2.0');
-    expect(r.said).toContain('release: pushed v0.2.0');
-    expect(r.status).toBe(0);
-    expect(version(origin, 'main')).toBe('0.2.0');
-    expect(git(origin, 'rev-parse', 'v0.2.0^{commit}')).toBe(git(origin, 'rev-parse', 'main'));
-  });
-
-  it('makes nothing while origin’s main has commits this one does not', () => {
-    const { dir, other } = repository();
-    writeFileSync(join(other, 'more.md'), 'More.\n');
-    git(other, 'add', '-A');
-    git(other, 'commit', '-q', '-m', 'More');
-    git(other, 'push', '-q', 'origin', 'main');
-    const before = git(dir, 'rev-parse', 'HEAD');
-    const r = release(dir, '0.2.0');
-    expect(r.status).toBe(1);
-    expect(r.said).toContain("release: origin's main has commits this one does not");
-    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before);
+    const pushed = git(dir, 'rev-parse', 'HEAD');
+    expect(await release(dir, '0.2.0', '--dry-run')).toMatchObject({ status: 0 });
     expect(git(dir, 'tag', '--list')).toBe('');
+    const r = await release(dir, '0.2.0');
+    expect(r.said).toContain('release: pushed v0.2.0');
+    expect(r.said).toContain("release: main has v0.2.0's version");
+    expect(r.status).toBe(0);
+    // On origin: the release commit, the tested commit with the version, on its own branch and tagged; main as it was.
+    const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    expect(git(origin, 'rev-parse', 'release/v0.2.0')).toBe(released);
+    expect(git(origin, 'rev-parse', `${released}^`)).toBe(pushed);
+    expect(git(origin, 'diff', '--name-only', pushed, released)).toBe('apps/tauri/package.json');
+    expect(version(origin, released)).toBe('0.2.0');
+    expect(git(origin, 'rev-parse', 'main')).toBe(pushed);
+    // Here: main merged it, and the checkout has the version.
+    expect(git(dir, 'rev-parse', 'HEAD^2')).toBe(released);
+    expect(version(dir)).toBe('0.2.0');
     expect(git(dir, 'status', '--porcelain')).toBe('');
-    // Brought in, it releases.
-    git(dir, 'pull', '-q', '--rebase', 'origin', 'main');
-    expect(release(dir, '0.2.0').status).toBe(0);
   });
 
-  it('makes nothing when origin has the tag already', () => {
+  it('leaves out what was merged after the commit released', async () => {
+    const { dir, origin, other } = repository();
+    const tested = git(dir, 'rev-parse', 'HEAD');
+    // Pushed by another computer after the commit tested, and merged here but not pushed.
+    commit(other, 'More', true);
+    commit(dir, 'Later');
+    const r = await release(dir, '0.2.0', '--at', tested);
+    expect(r.status).toBe(0);
+    expect(r.said).toContain("release: leaving out what origin's main has after it, for the next release (1):");
+    expect(r.said).toMatch(/ More\n/);
+    const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    expect(git(origin, 'rev-parse', `${released}^`)).toBe(tested);
+    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/More|Later/);
+    // Main here keeps what it had, and has the version.
+    expect(git(dir, 'log', '--first-parent', '--format=%s', '-3')).toBe('Merge release v0.2.0: its version into main\nLater\nInitial');
+    expect(version(dir)).toBe('0.2.0');
+    // Without --at (no GitHub to ask): origin's main as it is, More with it, never what is only here.
+    const next = await release(dir, '0.3.0', '--untested');
+    expect(next.status).toBe(0);
+    const third = git(origin, 'rev-parse', 'v0.3.0^{commit}');
+    expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More/);
+    expect(git(origin, 'ls-tree', '--name-only', third)).not.toMatch(/Later/);
+    expect(version(dir)).toBe('0.3.0');
+  });
+
+  it('releases only a commit of origin’s main, and a version above the last released', async () => {
+    const { dir } = repository();
+    const here = commit(dir, 'Unpushed');
+    const r = await release(dir, '0.2.0', '--at', here);
+    expect(r.status).toBe(1);
+    expect(r.said).toContain("is not on origin's main");
+    expect(git(dir, 'tag', '--list')).toBe('');
+    expect((await release(dir, '0.2.0', '--at', 'HEAD~1')).status).toBe(0);
+    // 0.2.0 is out, but released from a commit before the version was in main: still not to be released again.
+    const again = await release(dir, '0.2.0', '--at', 'origin/main');
+    expect(again.said).toContain('v0.2.0 is a tag already');
+    // Nor what the last release has already.
+    const old = await release(dir, '0.3.0', '--at', 'origin/main');
+    expect(old.status).toBe(1);
+    expect(old.said).toContain('is in v0.2.0 already');
+    commit(dir, 'Second', true);
+    const lower = await release(dir, '0.1.5', '--at', 'origin/main');
+    expect(lower.said).toContain('0.1.5 is not above the app');
+  });
+
+  it('makes nothing when origin has the tag already', async () => {
     const { dir, other } = repository();
     git(other, 'tag', '-a', 'v0.2.0', '-m', 'Elsewhere');
     git(other, 'push', '-q', 'origin', 'v0.2.0');
-    const r = release(dir, '0.2.0');
+    git(other, 'tag', '-d', 'v0.2.0');
+    // Not fetched here yet: the release asks origin.
+    const r = await release(dir, '0.2.0');
     expect(r.status).toBe(1);
-    expect(r.said).toContain('release: v0.2.0 is a tag on origin already');
-    expect(git(dir, 'tag', '--list')).toBe('');
+    expect(r.said).toMatch(/release: v0\.2\.0 is a tag (on origin )?already/);
   });
 
-  it('says how to take back the commit and the tag when origin refuses the push', () => {
+  it('says how to take back the tag when origin refuses the push, and changes nothing else', async () => {
     const { dir, origin } = repository();
     // Origin takes no version tags from this person (as the repository's ruleset would refuse another's).
     writeFileSync(join(origin, 'hooks/pre-receive'), '#!/bin/sh\necho "tags are the owner\'s to push" >&2\nexit 1\n');
     chmodSync(join(origin, 'hooks/pre-receive'), 0o755);
     const before = git(dir, 'rev-parse', 'HEAD');
-    const r = release(dir, '0.2.0');
+    const r = await release(dir, '0.2.0');
     expect(r.status).toBe(1);
     expect(r.said).toContain('release: the push was refused, so nothing is released');
     expect(r.said).toContain('git tag -d v0.2.0');
-    expect(r.said).toContain('git reset --hard HEAD~1');
     expect(version(origin, 'main')).toBe('0.1.0');
-    // What it says to do takes the checkout back to where it was.
-    git(dir, 'tag', '-d', 'v0.2.0');
-    git(dir, 'reset', '-q', '--hard', 'HEAD~1');
+    expect(git(origin, 'tag', '--list')).toBe('');
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before);
+    git(dir, 'tag', '-d', 'v0.2.0');
+    expect(git(dir, 'tag', '--list')).toBe('');
+  });
+
+  it('releases with main’s checkout busy, and merges into main once it is not', async () => {
+    const { dir, origin } = repository();
+    writeFileSync(join(dir, 'Initial.md'), 'Being written.\n');
+    git(dir, 'add', 'Initial.md');
+    const r = await release(dir, '0.2.0');
+    expect(r.status).toBe(0);
+    expect(r.said).toContain('release: v0.2.0 is out, but main here does not have its version yet');
+    expect(r.said).toContain('pnpm release --into-main');
+    expect(git(origin, 'tag', '--list')).toBe('v0.2.0');
+    expect(version(dir)).toBe('0.1.0');
+    git(dir, 'reset', '-q', '--hard');
+    const into = await release(dir, '--into-main');
+    expect(into).toMatchObject({ status: 0 });
+    expect(version(dir)).toBe('0.2.0');
+    expect(git(dir, 'rev-parse', 'HEAD^2')).toBe(git(dir, 'rev-parse', 'v0.2.0^{commit}'));
+  });
+
+  it('takes the newest commit of main that passed Check, Tauri and Browsers', async () => {
+    const { dir, origin } = repository();
+    const passed = git(dir, 'rev-parse', 'HEAD');
+    const browsersFailed = commit(dir, 'Second', true);
+    const running = commit(dir, 'Third', true);
+    const at = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
+    const workflow_runs = [
+      ...['Check', 'Tauri', 'Browsers'].map((n) => at(passed, n, 'success')),
+      at(browsersFailed, 'Check', 'success'),
+      at(browsersFailed, 'Tauri', 'success'),
+      at(browsersFailed, 'Browsers', 'failure'),
+      at(running, 'Check', 'success'),
+      at(running, 'Tauri', null, 'in_progress'),
+    ];
+    const asked: string[] = [];
+    const github = createServer((req, res) => {
+      asked.push(req.url ?? '');
+      res.setHeader('content-type', 'application/json');
+      const sha = new URL(req.url ?? '', 'http://x').searchParams.get('head_sha');
+      res.end(JSON.stringify({ workflow_runs: sha ? workflow_runs.filter((r) => r.head_sha === sha) : workflow_runs }));
+    });
+    await new Promise<void>((ok) => github.listen(0, '127.0.0.1', ok));
+    try {
+      const prior = ENV.GITHUB_API_URL;
+      ENV.GITHUB_API_URL = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
+      ENV.KURAA_RELEASE_REPO = 'someone/kuraa';
+      try {
+        const r = await release(dir, '0.2.0');
+        expect(r.said).toContain(`release: releasing ${passed.slice(0, 8)} Initial`);
+        expect(r.said).toContain('for the next release (2):');
+        expect(r.status).toBe(0);
+        expect(git(origin, 'rev-parse', 'v0.2.0^{commit}^')).toBe(passed);
+        expect(asked[0]).toContain('/repos/someone/kuraa/actions/runs?branch=main&event=push');
+        // Asked for one that has not passed them all: refused, and why.
+        const refused = await release(dir, '0.3.0', '--at', browsersFailed);
+        expect(refused.status).toBe(1);
+        expect(refused.said).toContain('Browsers failed on it (https://example.org/Browsers)');
+      } finally {
+        if (prior === undefined) delete ENV.GITHUB_API_URL;
+        else ENV.GITHUB_API_URL = prior;
+        delete ENV.KURAA_RELEASE_REPO;
+      }
+    } finally {
+      github.close();
+    }
   });
 });

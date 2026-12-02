@@ -1,0 +1,217 @@
+// What a workspace is, kept on this device as git keeps its remotes (0028), never in the files people commit:
+// the repository's own git config, and beside it in .git/kuraa (see identity.ts for the whole of it).
+//
+// - The workspace's id and secret, the one it was forked from, its genesis (its pin), and this device's name: git
+//   config (`kuraa.*`), for this computer's user alone (0136).
+// - This device's key pair: .git/kuraa/device.json, readable only by its owner.
+// - The devices git fetches from: remotes whose URL is `kuraa://<device key>`; devices removed before (0072),
+//   `kuraa.removed`; links revoked or used, `kuraa.revokedlinks`. Identity makes these what the records say.
+// - The link this device joined by: .git/kuraa/joined-link.
+import { randomBytes } from 'node:crypto';
+import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import type { Repository } from '../repository.js';
+import { reservedName } from '../files.js';
+import { keptKey, type KeyPair } from '../keys.js';
+
+export interface Member {
+  /** The remote's name: `laptop`. */
+  name: string;
+  /** The device's public key, hex. */
+  key: string;
+}
+
+export interface WorkspaceIdentity {
+  /** The workspace's id, hex: names it to people and peers; not a secret. */
+  id: string;
+  /** The workspace's secret, hex: devices find each other by it. */
+  secret: string;
+  /** The workspace this one was forked from (`<id>@<commit>`), if any. */
+  forkedFrom: string | null;
+}
+
+export const KURAA_SCHEME = 'kuraa://';
+
+export const hex = /^[0-9a-f]+$/;
+
+/** A name a git remote can have: letters, digits, dots, dashes; not empty. */
+export function remoteName(name: string): string {
+  const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
+  // long. A device says its own name to every other, each of which makes a remote of it.
+  let ok = clean.replace(/\.{2,}/g, '.').slice(0, 64);
+  for (let was = ''; was !== ok; ) {
+    was = ok;
+    ok = ok.replace(/^[-.]+|[-.]+$/g, '').replace(/\.lock$/, '');
+  }
+  // Remotes are folders under .git/refs/remotes: none Windows could not make (con, nul, …).
+  return !ok ? 'device' : reservedName(ok) ? `${ok}-device` : ok;
+}
+
+/** When a file last changed, as its time and size; '' if there is none (a cache of what was read from it is kept to it). */
+export async function fileStamp(file: string): Promise<string> {
+  try {
+    const st = await stat(file);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return '';
+  }
+}
+
+/** The repository's own git config, and the files beside it in .git/kuraa, that say what this workspace is (Identity). */
+export class WorkspaceConfig {
+  constructor(private readonly git: Repository, private readonly stateDir: string) {}
+
+  async get(key: string): Promise<string | null> {
+    return (await this.config()).get(key.toLowerCase())?.at(-1) ?? null;
+  }
+
+  async getAll(key: string): Promise<string[]> {
+    return [...((await this.config()).get(key.toLowerCase()) ?? [])];
+  }
+
+  /**
+   * The repository's own git config (`kuraa.*`, its remotes), read again only
+   * when the file has changed (0072): asked for at every turn, as records are,
+   * and each read a git process.
+   */
+  private async config(): Promise<Map<string, string[]>> {
+    const file = join(this.stateDir, '..', 'config');
+    const stamp = await fileStamp(file);
+    if (stamp && this.configCache?.stamp === stamp) return this.configCache.values;
+    const values = new Map<string, string[]>();
+    for (const [key, value] of await this.git.ownSettings()) values.set(key, [...(values.get(key) ?? []), value]);
+    this.configCache = stamp ? { stamp, values } : null;
+    return values;
+  }
+
+  private configCache: { stamp: string; values: Map<string, string[]> } | null = null;
+
+  /** A change to the repository's settings (a setting, a remote): what is cached of them is read again after. */
+  async write(change: (git: Repository) => Promise<unknown>): Promise<unknown> {
+    try {
+      return await change(this.git);
+    } finally {
+      this.configCache = null;
+    }
+  }
+
+  /**
+   * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
+   * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
+   * beside it never were (writePrivate). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
+   */
+  async closeConfig(): Promise<void> {
+    if (process.platform === 'win32') return;
+    await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
+  }
+
+  /** The workspace's identity, or null if this repository is not yet a peer workspace. */
+  async workspace(): Promise<WorkspaceIdentity | null> {
+    const id = await this.get('kuraa.workspace');
+    const secret = await this.get('kuraa.secret');
+    if (!id || !secret) return null;
+    return { id, secret, forkedFrom: await this.get('kuraa.forkedfrom') };
+  }
+
+  /** Make this repository a workspace of its own (the first device): a new id and secret. */
+  async found(): Promise<WorkspaceIdentity> {
+    const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: null };
+    await this.adopt(ws);
+    return ws;
+  }
+
+  /**
+   * Make this copy a workspace of its own, forked from the one it was: a new id
+   * and secret, the original's id and the commit it was forked at kept, and its
+   * devices kept as remotes to fetch from (never merged from on their own).
+   */
+  async fork(commit: string): Promise<WorkspaceIdentity> {
+    const old = await this.workspace();
+    if (!old) throw new Error('This repository is not a workspace shared between devices, so there is nothing to fork from');
+    const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
+    await this.adopt(ws);
+    await this.write((g) => g.setSetting('kuraa.originsecret', old.secret));
+    await this.closeConfig();
+    return ws;
+  }
+
+  /** The secret of the workspace this one was forked from, to meet its devices. */
+  async originSecret(): Promise<string | null> {
+    return this.get('kuraa.originsecret');
+  }
+
+  /** Take on a workspace's identity (a device joining it). */
+  async adopt(ws: WorkspaceIdentity): Promise<void> {
+    if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
+    await this.write((g) => g.setSetting('kuraa.workspace', ws.id));
+    // For this user alone before the secret is in it (0136).
+    await this.closeConfig();
+    await this.write((g) => g.setSetting('kuraa.secret', ws.secret));
+    const forkedFrom = ws.forkedFrom;
+    if (forkedFrom) await this.write((g) => g.setSetting('kuraa.forkedfrom', forkedFrom));
+    else await this.write((g) => g.unsetSetting('kuraa.forkedfrom'));
+  }
+
+  /**
+   * What this device is called to its peers: the name it was given, or else
+   * KURAA_DEVICE_NAME (pnpm dev sets it, so a development copy on the same
+   * computer as the app is told apart), or else the computer's name.
+   */
+  async deviceName(): Promise<string> {
+    return (await this.get('kuraa.devicename')) ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, ''));
+  }
+
+  async setDeviceName(name: string): Promise<void> {
+    await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
+  }
+
+  /** This device's key pair, made the first time it is asked for (keys.ts). */
+  deviceKey(): Promise<KeyPair> {
+    return keptKey(join(this.stateDir, 'device.json'));
+  }
+
+  /** The kuraa:// remotes: the devices git fetches from. */
+  async remotes(): Promise<Member[]> {
+    const out: Member[] = [];
+    for (const [k, values] of await this.config()) {
+      const m = /^remote\.(.+)\.url$/.exec(k);
+      const url = values.at(-1) ?? '';
+      if (m && url.startsWith(KURAA_SCHEME)) {
+        const key = url.slice(KURAA_SCHEME.length).replace(/\/$/, '');
+        if (hex.test(key) && key.length === 64) out.push({ name: m[1]!, key });
+      }
+    }
+    return out;
+  }
+
+  /** The genesis this workspace is pinned to (made since policies, or joined by a link that names it); null: one from before. */
+  async pin(): Promise<string | null> {
+    return this.get('kuraa.genesis');
+  }
+
+  async setPin(genesis: string): Promise<void> {
+    if (!/^[0-9a-f]{64}$/.test(genesis)) throw new Error('Not a genesis');
+    await this.write((g) => g.setSetting('kuraa.genesis', genesis));
+  }
+
+  /** Links that no longer let anyone in: revoked, or used (for one person). */
+  async revokedLinks(): Promise<string[]> {
+    return this.getAll('kuraa.revokedlinks');
+  }
+
+  /** The link this device joined by, shown to devices it meets that do not know it yet. */
+  async joinedLink(): Promise<string | null> {
+    try {
+      return (await readFile(join(this.stateDir, 'joined-link'), 'utf8')).trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setJoinedLink(link: string): Promise<void> {
+    await mkdir(this.stateDir, { recursive: true });
+    await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
+  }
+}

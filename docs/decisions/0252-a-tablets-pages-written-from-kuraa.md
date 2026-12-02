@@ -167,6 +167,9 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      selected). The typed text is laid out here, so a group's height is the top of its character's line as laid out
      here; the tablet's line heights are not known exactly (rmc's, an established reader of the format, are used), to
      be set by eye against the tablet.
+   - **The owner, against their tablet**: *"The lines I wrote are a bit higher in kuraa than in the notebook, but
+     roughly similar."* To be set from a measure, not by eye: a line drawn on the tablet just under a typed line is
+     kept relative to its character, so its height says where the tablet hangs a group from that line.
    - **Not yet**: a PDF's pages added on the tablet (said, not shown); a page's template as the tablet draws it (its
      own images); each point's own width (a stroke is as wide as its points on average, as 0181's drawings are).
 3. **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes, the setting, the promise's new words,

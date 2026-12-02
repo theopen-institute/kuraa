@@ -1,0 +1,123 @@
+// The app's own keys (App.vue's), a mouse's back and forward buttons, and what the desktop app's own menu asks of the
+// page. While a dialog is open, what would act on the page beneath it waits.
+import { onBeforeUnmount, onMounted, type Ref } from 'vue';
+import { dialogOpen } from './focus.js';
+import { APP_KEYS, backspaceGoesBack, keyMatches } from './keys.js';
+import type * as L from './layout.js';
+import type { Shell } from './shell.js';
+import { S } from './strings.js';
+import type { Notice } from './types.js';
+
+export interface AppKeysContext {
+  shell: () => Shell;
+  /** Whether a workspace is open. */
+  ready: Readonly<Ref<boolean>>;
+  layout: Readonly<Ref<L.Layout>>;
+  helpOpen: Readonly<Ref<boolean>>;
+  settingsOpen: Readonly<Ref<boolean>>;
+  pageAlone: Readonly<Ref<boolean>>;
+  /** Whether a layout draws navigation (it can be put away only then). */
+  navigationDrawn: () => boolean;
+  navHidden: Readonly<Ref<boolean>>;
+  setNavHidden: (hidden: boolean) => void;
+  notice: Ref<Notice | null>;
+  openSettingsHere: () => void;
+  openSettings: () => void;
+  toggleHelp: () => void;
+  newDocument: () => void;
+  openFolder: () => Promise<void>;
+  toggleBeside: () => void;
+  goTab: (dir: -1 | 1, group?: string) => void;
+  /** A feature's command or panel, by its keys. */
+  commandKey: (e: KeyboardEvent) => void;
+}
+
+/** What the desktop app's menu asks, done only while no dialog is open: one opened beneath it would be what it then acts on. */
+const unlessDialog = (fn: () => void) => () => {
+  if (!dialogOpen()) fn();
+};
+
+export function useAppKeys(ctx: AppKeysContext) {
+  const { ready, layout, helpOpen, pageAlone } = ctx;
+
+  // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
+  // to its starting page): once everything on the page has had the key.
+  function onBackspace(e: KeyboardEvent) {
+    if (backspaceGoesBack(e)) e.preventDefault();
+  }
+
+  // ⌘, (Ctrl+,) opens Settings at what is in front of you; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
+  // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
+    const k = (spec: string) => keyMatches(e, spec);
+    if (k(APP_KEYS.menu) && !dialogOpen()) {
+      e.preventDefault();
+      ctx.openSettingsHere();
+    } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
+      e.preventDefault();
+      ctx.toggleHelp();
+    } else if (dialogOpen()) {
+      // Keys for the page wait while a dialog is open.
+    } else if (k(APP_KEYS.preferences)) {
+      e.preventDefault();
+      ctx.openSettings();
+    } else if (k(APP_KEYS.newDocument)) {
+      e.preventDefault();
+      ctx.newDocument();
+    } else if (k(APP_KEYS.navigation) && ctx.navigationDrawn() && !pageAlone.value) {
+      e.preventDefault();
+      ctx.setNavHidden(!ctx.navHidden.value);
+    } else if (k(APP_KEYS.beside) && ready.value && !pageAlone.value) {
+      // The pane beside, opened or closed (0192).
+      e.preventDefault();
+      ctx.toggleBeside();
+    } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
+      // Back and forward in the active pane's tab (0192).
+      e.preventDefault();
+      ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
+    } else {
+      // A feature's command or panel, by its keys (0082, 0089, 0091).
+      ctx.commandKey(e);
+    }
+  };
+
+  /** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
+  function onMouseBack(e: MouseEvent) {
+    if ((e.button !== 3 && e.button !== 4) || !ready.value || dialogOpen()) return;
+    const group = (e.target as Element | null)?.closest?.<HTMLElement>('[data-testid="pane"]')?.dataset.group;
+    e.preventDefault();
+    ctx.goTab(e.button === 3 ? -1 : 1, group && layout.value.groups[group] ? group : layout.value.active);
+  }
+
+  onMounted(() => {
+    window.addEventListener('keydown', onBackspace);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouseBack);
+    const shell = ctx.shell();
+    shell.onHelp?.(() => {
+      if (!helpOpen.value) ctx.toggleHelp();
+    });
+    // The desktop app's own menu: Settings (⌥⌘,) and Open Folder (⌘O) are the page's, as in a browser.
+    shell.onPreferences?.(() => {
+      if (!ctx.settingsOpen.value) ctx.openSettings();
+    });
+    // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+    shell.onOpenFolder?.(unlessDialog(() => void ctx.openFolder()));
+    // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
+    shell.onNewDocument?.(unlessDialog(() => ctx.newDocument()));
+    // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
+    // is in its release notes, which open in the browser (0143).
+    shell.onUpdateReady?.((version, notes) => {
+      // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
+      const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => ctx.shell().restartToUpdate?.(), testid: 'update-restart' }];
+      if (notes && /^https:\/\//i.test(notes)) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
+      ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
+    });
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onBackspace);
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('mouseup', onMouseBack);
+  });
+}

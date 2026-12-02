@@ -152,4 +152,4 @@ const engine = {
   },
 };
 
-export default { apiVersion: 1, name: 'test-tools', tools: [tool], environments: [environment], engines: [engine] };
+export default { apiVersion: 2, name: 'test-tools', tools: [tool], environments: [environment], engines: [engine] };

@@ -137,11 +137,15 @@ describe('run components', () => {
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, OLD] } }))
-      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 1.${RUN_API_MINOR}`);
+      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 2.${RUN_API_MINOR}`);
+    // One written for 1.x (before 0242's 2.0): refused, a component from elsewhere built against it too.
+    const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 1, apiMinor: 7 };
+    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, first] } }))
+      .rejects.toThrow(`first was written for version 1 of the run component API; this host speaks version 2.${RUN_API_MINOR}.`);
     // A minor newer than the host's (0196): written for what this host does not have yet.
     const later = { ...defineRunComponent({ name: 'later', engines: [] }), apiMinor: 99 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, later] } }))
-      .rejects.toThrow(`later was written for version 1.99 of the run component API; this host speaks version 1.${RUN_API_MINOR}: it needs a newer Kuraa.`);
+      .rejects.toThrow(`later was written for version 2.99 of the run component API; this host speaks version 2.${RUN_API_MINOR}: it needs a newer Kuraa.`);
     await expect(startHost({ dir, port: 0, run: { engines: ['python'], components: standardRunComponents } })).rejects.toThrow('Unknown engine "python". Known: r.');
     await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
     const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });

@@ -147,10 +147,11 @@ export const devicesFeature = defineFeature({
           const { device, c } = await connected(s, str(b.device));
           if (!c.send) throw new Error(`Documents cannot be sent to a ${device.label}.`);
           if (!c.send.formats.includes('pdf')) throw new Error(`A ${device.label} does not take PDFs.`);
-          const made = await s.sendable(str(b.path), comments.length ? comments : undefined);
+          // The PDF as rendered; where it came from and its comments written and drawn in by the device (0242).
+          const made = await s.rendered(str(b.path));
           const name = `${nameable(made.title)}${comments.length ? ' (with comments)' : ''} · ${sentStamp(new Date())}`;
-          const item = await c.send.send(made.pdf, 'pdf', name, [nameable(made.workspace)]);
-          return { body: { name: item.name, folder: item.folder, device: device.label, ...(made.inMargin !== undefined ? { inMargin: made.inMargin, atEnd: made.atEnd! } : {}) } };
+          const item = await c.send.send(made.pdf, 'pdf', name, [nameable(made.workspace)], { origin: made.origin, ...(comments.length ? { comments } : {}) });
+          return { body: { name: item.name, folder: item.folder, device: device.label, ...(item.inMargin !== undefined ? { inMargin: item.inMargin, atEnd: item.atEnd ?? 0 } : {}) } };
         }),
 
         route('GET', 'marks', async ({ query }) => {
@@ -209,7 +210,7 @@ export const devicesFeature = defineFeature({
             if (c.send && c.marks && workspace) {
               try {
                 for (const item of await marks.sent(device.id, c, fresh)) {
-                  const from = await marks.file(device.id, c, item).origin;
+                  const from = item.origin;
                   if (!from || from.workspace !== workspace) continue;
                   const pages = await marks.marksOf(device.id, c, item, fresh);
                   const all = pages.flatMap((p) => p.marks);

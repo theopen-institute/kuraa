@@ -26,7 +26,7 @@ const route = (method: Route['method'], path: string, handle: Route['handle']): 
 
 const NOT_HERE = 'Devices are paired with your own account, only on the computer running this host, while it is not open to the network.';
 
-const devices = (host: Host) => personDevices((m) => host.log(m));
+const devices = (host: Host) => personDevices((m) => host.log(m), () => host.shown);
 
 function personal(host: Host): void {
   if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);

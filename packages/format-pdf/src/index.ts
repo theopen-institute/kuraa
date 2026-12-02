@@ -22,4 +22,6 @@ export const pdfFile: ShownType = {
   icon: () => pdfIcon,
   // Its text, as its view counts places in it (0202), for search to find words in (0213): read by the host alone.
   text: async (bytes, o) => (await import('./text.js')).pdfFileText(bytes, o),
+  // Where its text lies on each page (0242), to place ink made on a printout and draw comments beside their passages.
+  layout: async (bytes, o) => (await import('./text.js')).pdfLayout(bytes, o),
 };

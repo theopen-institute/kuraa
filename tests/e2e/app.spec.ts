@@ -149,3 +149,31 @@ test('a named version is committed; a past version reads as rendered or source',
   await expect(past).toHaveCount(0);
   await expect(page.getByTestId('editor')).toContainText('Clearer by noon.');
 });
+
+test('Backspace never takes the window back a page where no text is typed, and still deletes where it is', async ({ page }) => {
+  const path = await createNotes();
+  await page.goto(`/?token=${E2E.token}&name=Keys`);
+  await openFile(page, path);
+  // What became of each Backspace once the whole page had it: prevented, so the desktop app's WebKit does not go back.
+  await page.evaluate(() => {
+    const seen: boolean[] = ((window as unknown as { backspaces: boolean[] }).backspaces = []);
+    window.addEventListener('keydown', (e) => void (e.key === 'Backspace' && seen.push(e.defaultPrevented)));
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { backspaces: boolean[] }).backspaces);
+  const url = page.url();
+  // On a button (nothing to delete, and nothing else takes the key): prevented, ⇧ too.
+  await page.getByRole('button', { name: 'New document', exact: true }).focus();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Shift+Backspace');
+  await expect.poll(seen).toEqual([true, true]);
+  // In a field of a dialog: left to the field, which deletes.
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByTestId('settings-tab-you').click();
+  const name = page.getByTestId('settings-window').getByTestId('settings-you').getByLabel('Your name');
+  await name.click();
+  await name.press('End');
+  await name.press('Backspace');
+  await expect.poll(seen).toEqual([true, true, false]);
+  await expect(name).toHaveValue('Key');
+  expect(page.url()).toBe(url);
+});
